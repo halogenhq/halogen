@@ -32,7 +32,7 @@ final class CopyCategoryToSelected extends Action
             ->pastLabel(__('Copied the category to other posts'))
             ->icon(Icon::FolderInput)
             ->requiresConfirmation()
-            ->modalDescription(__("The selected posts take this post's category and subcategory."))
+            ->modalDescription(__('Replaces their category and subcategory'))
             ->modalSubmitActionLabel(__('Copy category'))
             ->accessSelectedRecords(CopyCategoryInput::class, fn (Columns $input): Column => $input->posts)
             ->visibleUsing(fn (Post $post): bool => $post->category_id !== null);
@@ -45,7 +45,7 @@ final class CopyCategoryToSelected extends Action
         $copied->each(fn (Post $post): bool => $post->forceFill(['category_id' => $record->category_id, 'subcategory_id' => $record->subcategory_id])->save());
 
         return ActionResult::success($skipped->isEmpty()
-            ? __('Copied the category to :copied posts.', ['copied' => $copied->count()])
-            : __('Copied the category to :copied posts; you may not edit :skipped.', ['copied' => $copied->count(), 'skipped' => $skipped->count()]));
+            ? __('Copied the category to :copied posts', ['copied' => $copied->count()])
+            : __('Copied the category to :copied posts; you may not edit :skipped', ['copied' => $copied->count(), 'skipped' => $skipped->count()]));
     }
 }

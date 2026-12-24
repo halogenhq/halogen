@@ -199,7 +199,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1.")
+        .assert_notified(Status::Success, "Deleted 1")
         .assert_no_toast_action("undo");
 
     let undo = app
@@ -211,7 +211,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2.")
+        .assert_notified(Status::Success, "Deleted 2")
         .undo_url();
     app.post(&undo)
         .acting_as_past_challenge(&moderator)
@@ -223,7 +223,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notification(Notification::new("Undone.").status(Status::Success));
+        .assert_notification(Notification::new("Undone").status(Status::Success));
     for id in [second, third] {
         assert_eq!(Comment::find_or_fail(id).await?.deleted_at, None);
     }
@@ -238,7 +238,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Restore: done for 1, skipped 1.");
+        .assert_notified(Status::Warning, "Restore: done for 1, skipped 1");
     assert_eq!(Comment::find_or_fail(first).await?.deleted_at, None);
     Ok(())
 }
@@ -405,12 +405,9 @@ async fn a_comment_in_the_trash_leaves_its_posts_count_and_view(app: Application
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.reload_only(&["lazyEntries.dates-words-and-comments"])
+    view.reload_only(&["lazyEntries.comments"])
         .await
-        .has_count("lazyEntries.dates-words-and-comments.values.comments", 1)
-        .equals(
-            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
-            json!(kept.body),
-        );
+        .has_count("lazyEntries.comments.values.comments", 1)
+        .equals("lazyEntries.comments.values.comments.0.values.body", json!(kept.body));
     Ok(())
 }

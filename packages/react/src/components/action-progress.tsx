@@ -30,7 +30,7 @@ export function ActionProgress() {
         <ul
             data-action-progress=""
             aria-label={t('actions.queued.running')}
-            className="flex flex-col gap-2 border-b bg-muted/40 px-page py-2"
+            className="flex flex-col gap-2 border-b bg-muted/40 px-4 sm:px-6 xl:px-8 py-2"
         >
             {runs.map((run) => (
                 <Run key={run.id} run={run} />

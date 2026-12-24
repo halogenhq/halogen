@@ -129,7 +129,7 @@ async fn engine_keys_narrow_the_authors_list_export_and_selection(app: Applicati
         .await
         .assert_ok()
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1.");
+        .assert_notified(Status::Success, "Deleted 1");
     app.assert_model_missing(&own).await;
     app.assert_model_exists(&other).await;
     app.assert_model_exists(&missed).await;

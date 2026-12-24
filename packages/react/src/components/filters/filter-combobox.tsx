@@ -101,7 +101,7 @@ export function FilterCombobox({
             value={choice.value}
             label={choice.label}
             index={index}
-            className={cn(multiple && CHECKBOX_ITEM, index !== undefined && 'absolute inset-x-0 h-control')}
+            className={cn(multiple && CHECKBOX_ITEM, index !== undefined && 'absolute inset-x-0 h-8')}
             style={index !== undefined ? { top: index * row } : undefined}
         >
             {multiple && <CheckboxMark />}

@@ -87,7 +87,7 @@ pub mod generate_account_page {
                     .label("Current password")
                     .password()
                     .current_password()
-                    .hint("Needed to change your email address."),
+                    .hint("Required to change your email"),
             ))
         }
 

@@ -65,7 +65,7 @@ it('deletes the selection', function () {
     actingAs(user('admin'));
 
     bulkDelete(['keys' => [...keysOf($one, $two), (string) $one->id]])->assertStatus(302)->assertRedirect('/admin/posts?page=1');
-    expect(toasted())->toBe(['status' => 'success', 'title' => 'Deleted 2.'])->and(Post::query()->pluck('id')->all())->toBe([$kept->id]);
+    expect(toasted())->toBe(['status' => 'success', 'title' => 'Deleted 2'])->and(Post::query()->pluck('id')->all())->toBe([$kept->id]);
     Event::assertDispatchedTimes(RecordDeleted::class, 2);
 });
 
@@ -80,13 +80,13 @@ it('leaves what the policy, another record or the reach of the user keeps, and s
     bulkDelete(['keys' => [...keysOf(...$posts), '999', 'nope']]);
     expect(toasted())->toBe([
         'status' => 'warning',
-        'title' => 'Deleted 1, skipped 8.',
-        'body' => "Post 1, Post 2, Post 3 and 2 more skipped: Unfeature it first. Post 6 failed: Still in use by other records, so it can't be deleted. 2 skipped.",
+        'title' => 'Deleted 1, skipped 8',
+        'body' => 'Post 1, Post 2, Post 3 and 2 more skipped: Unfeature it first. Post 6 failed: Other records use it. Change those first. 2 skipped.',
     ]);
     assertDatabaseCount('posts', 6);
 
     bulkDelete(['keys' => keysOf($posts[0])]);
-    expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'Deleted 0, skipped 1.']);
+    expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'Deleted 0, skipped 1']);
 });
 
 it('deletes what the query of the list matches, but the records unticked since', function () {
@@ -94,12 +94,12 @@ it('deletes what the query of the list matches, but the records unticked since',
     actingAs(user('admin'));
 
     bulkDelete(['all' => true, 'except' => [...keysOf($posts[1]), 'nope']], '?search=rust&page=2');
-    expect(toasted()['title'])->toBe('Deleted 2.')->and(Post::query()->pluck('title')->all())->toBe(['rust two', 'go']);
+    expect(toasted()['title'])->toBe('Deleted 2')->and(Post::query()->pluck('title')->all())->toBe(['rust two', 'go']);
 });
 
 it('deletes nothing where the list leaves out a part of the query, and says so of a hidden filter too', function () {
     article(['title' => 'rust one', 'featured' => true]);
-    $stale = ['status' => 'danger', 'title' => "The list's filters no longer match this page, so nothing ran. Check them, then select the records again."];
+    $stale = ['status' => 'danger', 'title' => 'The filters have changed, so nothing ran. Select the records again.'];
     actingAs(user('admin'));
     foreach (['filter[unknown]=1', 'filter[status][]=draft&filter[status][]=gone', 'filter[featured]=maybe', 'tab=gone'] as $query) {
         bulkDelete(['all' => true], "?search=rust&{$query}")->assertRedirect('/admin/posts?page=1');
@@ -115,7 +115,7 @@ it('deletes nothing where the list leaves out a part of the query, and says so o
     }
     assertDatabaseCount('posts', 1);
     bulkDelete(['all' => true], '?filter[]=');
-    expect(toasted()['title'])->toBe('Deleted 1.');
+    expect(toasted()['title'])->toBe('Deleted 1');
 });
 
 it("deletes nothing out of the user's reach", function () {
@@ -125,9 +125,9 @@ it("deletes nothing out of the user's reach", function () {
     actingAs($freelancer);
 
     bulkDelete(['keys' => keysOf($other)]);
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Deleted 0, skipped 1.', 'body' => '1 skipped.']);
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Deleted 0, skipped 1', 'body' => '1 skipped.']);
     bulkDelete(['all' => true]);
-    expect(toasted()['title'])->toBe('Deleted 0.');
+    expect(toasted()['title'])->toBe('Deleted 0');
     assertDatabaseCount('posts', 1);
 });
 
@@ -136,7 +136,7 @@ it('refuses a selection that is too large, malformed or of a list that the user 
     actingAs(user('admin'));
 
     bulkDelete(['keys' => array_map(strval(...), range(1, 1001))])->assertRedirect('/admin/posts?page=1');
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Select at most 1000 records at once.']);
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Select at most 1000 records at once']);
     foreach ([[], ['keys' => '1'], ['keys' => [['1']]], ['all' => false], ['all' => true, 'keys' => ['1']], ['keys' => ['1'], 'except' => ['2']], ['all' => true, 'versions' => ['1' => 1]]] as $selection) {
         postJson('/admin/posts/bulk-actions/delete', $selection)->assertStatus(400);
     }

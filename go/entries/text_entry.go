@@ -27,6 +27,7 @@ type TextEntry struct {
 
 	iconColor    schema.Color
 	iconPosition schema.IconPosition
+	icons        []schema.ValueIcon
 	withoutWrap  bool
 	translatable bool
 	// The disk of the HTML's images, or nil to leave their sources as stored.
@@ -231,6 +232,21 @@ func (e *TextEntry) IconColor(color schema.Color) *TextEntry {
 	return e
 }
 
+// Icons sets the icon of each value, as table.ValueIcon gives it: in the
+// value's Badge, or before a single value shown as text. It wins over Icon,
+// and a later icon of a value replaces the earlier one.
+func (e *TextEntry) Icons(icons ...schema.ValueIcon) *TextEntry {
+	e.icons = bind.AddIcons(e.icons, icons)
+
+	return e
+}
+
+// EnumIcons shows the icon of each of values, such as each constant of an
+// enum type, from their Icon method.
+func (e *TextEntry) EnumIcons[E schema.Iconed](values ...E) *TextEntry {
+	return e.Icons(bind.EnumIcons(values)...)
+}
+
 // IconPosition puts the icon before or after the value.
 func (e *TextEntry) IconPosition(position schema.IconPosition) *TextEntry {
 	e.iconPosition = position
@@ -318,7 +334,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", b.entry.Name))
 		}
 	}
-	text := schema.TextEntry{EntryBase: b.base, TextFormat: format, IconColor: e.iconColor, IconPosition: e.iconPosition}
+	text := schema.TextEntry{EntryBase: b.base, TextFormat: format, IconColor: e.iconColor, IconPosition: e.iconPosition, Icons: e.icons}
 	if render != nil {
 		state := b.entry.State
 		b.entry.State = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {

@@ -101,8 +101,8 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 
 	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
 		AssertRedirect(subscribersList).
-		AssertFlash("toasts.0.title", "Unsubscribe is running in the background.").
-		AssertFlash("toasts.0.body", "You'll get a notification when it's done.").
+		AssertFlash("toasts.0.title", "Unsubscribe is running in the background").
+		AssertFlash("toasts.0.body", "You'll get a notification when it's done").
 		AssertFlash("toasts.0.status", "info")
 	halogentest.AssertActionQueued(t, queue, "subscribers", "unsubscribe-selected")
 	halogentest.AssertBulkBatch(t, queue, 3)
@@ -134,7 +134,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 		t.Errorf("the run's events name %v readers, not 100, 99 and 50", told)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
-		return n.Title == "Unsubscribe: done for 249, skipped 1." && n.Status == schema.StatusWarning
+		return n.Title == "Unsubscribe: done for 249, skipped 1" && n.Status == schema.StatusWarning
 	})
 }
 
@@ -203,7 +203,7 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 		t.Errorf("the cancelled run unsubscribed %d readers", count)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
-		return n.Title == "Unsubscribe: done for 0, skipped 250." && n.Body != nil && *n.Body == "250 not attempted: the run was cancelled."
+		return n.Title == "Unsubscribe: done for 0, skipped 250" && n.Body != nil && *n.Body == "250 not attempted: the run was cancelled."
 	})
 	// A cancelled run shows once more, then leaves the pages.
 	linh.Get(subscribersList).AssertProp("queuedRuns", []any{})
@@ -279,9 +279,9 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 
 	halogentest.CallAction(linh.From(view), view, "send-issue", nil).
 		AssertRedirect(view).
-		AssertFlash("toasts.0.title", "Send is running in the background.")
+		AssertFlash("toasts.0.title", "Send is running in the background")
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
-		return n.Title == fmt.Sprintf("Sent to %d readers.", readers) && n.Status == schema.StatusSuccess
+		return n.Title == fmt.Sprintf("Sent to %d readers", readers) && n.Status == schema.StatusSuccess
 	})
 	// The run on the queue is the issue's own, as a send during the request.
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
@@ -412,10 +412,10 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	}
 
 	remind().
-		AssertFlash("toasts.0.title", "Remind pending readers is running in the background.").
+		AssertFlash("toasts.0.title", "Remind pending readers is running in the background").
 		AssertFlash("toasts.0.status", "info")
 	remind().
-		AssertFlash("toasts.0.title", "Remind pending readers is running already.").
+		AssertFlash("toasts.0.title", "Remind pending readers is running already").
 		AssertFlash("toasts.0.status", "warning")
 	halogentest.AssertActionQueued(t, queue, "subscribers", "remind-pending-readers")
 	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "mail" {
@@ -434,10 +434,10 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 		return message.Subject == "Confirm your subscription to The Forge"
 	})
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
-		return n.Title == fmt.Sprintf("%d pending readers were reminded.", pending) && n.Status == schema.StatusSuccess
+		return n.Title == fmt.Sprintf("%d pending readers were reminded", pending) && n.Status == schema.StatusSuccess
 	})
 
-	remind().AssertFlash("toasts.0.title", "Remind pending readers is running in the background.")
+	remind().AssertFlash("toasts.0.title", "Remind pending readers is running in the background")
 	if batches := queue.Batches(); len(batches) != 2 {
 		t.Errorf("the next reminder queued %d batches in all", len(batches))
 	}

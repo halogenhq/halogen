@@ -391,22 +391,17 @@ describe('CommandPalette', () => {
         });
     });
 
-    it('searches in a field without a fill at the control height, named by its placeholder, over hints for its keys', () => {
+    it('searches in a field named by its placeholder, over hints for its keys', () => {
         page();
         palette();
-        const input = screen.getByRole('combobox', { name: 'Type a page, an action or a record…' });
-        expect(input.dataset.slot).toBe('input-group-control');
-        expect(input.closest('.bg-input\\/30')).toBeNull();
-        const field = input.closest('[data-slot="input-group"]')!.className.split(' ');
-        expect(field).toEqual(expect.arrayContaining(['dark:bg-transparent', 'h-control']));
+        const input = screen.getByRole('combobox', { name: 'Search pages, actions and records' });
+        expect(input.dataset.slot).toBe('command-input');
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
         // UI SDK wraps a key's name in a left-to-right isolate.
         expect(hints.textContent).toBe('MoveOpenEscClose');
         expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
         expect(hints.className).toContain('max-md:hidden');
         expect(hints.className).toContain('pointer-coarse:hidden');
-        // Core's pattern puts the highlighted command and the keys on the menus' accent, above a dark popover.
-        expect(input.closest('[role="dialog"]')?.classList).toContain('command-menu');
     });
 
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,
@@ -415,7 +410,7 @@ describe('CommandPalette', () => {
         setPlatform('apple');
         page();
         palette();
-        const hints = document.querySelector('.command-menu [aria-hidden="true"].border-t');
+        const hints = screen.getByText('Move').closest('[aria-hidden="true"]');
         expect(hints?.textContent).toContain('EscClose');
         expect(hints?.textContent).not.toContain('⎋');
     });

@@ -362,7 +362,7 @@ async fn slides_whose_actions_listener_fails_stay_with_their_meetup(app: Applica
         .await
         .assert_reported::<db::AfterCommitError>()
         .assert_halogen()
-        .assert_notified(Status::Success, "Slides uploaded.");
+        .assert_notified(Status::Success, "Slides uploaded");
 
     let slides = Meetup::find_or_fail(rust.id).await?.slides.0;
     assert_eq!(slides.len(), 1, "{slides:?}");

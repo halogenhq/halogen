@@ -1,4 +1,4 @@
-// The table defaults: "Create & create another" on the comment form, and Issues without it; the Comments queue's
+// The table defaults: "Create and add another" on the comment form, and Issues without it; the Comments queue's
 // default sort and its arrow; the posts' rows that link to their edit page and prefetch it with the record's cache
 // tags; a save that invalidates those tags; and a prefetch that runs no side effect, such as becoming the page a guest
 // returns to after logging in. It creates two approved comments from readers named for the run, and saves a seeded
@@ -72,10 +72,10 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await submitLogin(page);
     await page.waitForURL('/admin/forge');
 
-    // "Create & create another" returns to a blank create form, with the toast.
+    // "Create and add another" returns to a blank create form, with the toast.
     await page.goto('/admin/forge/comments/create');
     await fillComment(page, `First reader ${run}`);
-    await page.getByRole('button', { name: 'Create & create another' }).click();
+    await page.getByRole('button', { name: 'Create and add another' }).click();
     await toast(page, 'Comment created').waitFor();
     await page.waitForLoadState('networkidle');
     expect(new URL(page.url()).pathname, 'create another stays on the create page').toBe('/admin/forge/comments/create');
@@ -91,7 +91,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await page.goto('/admin/forge/issues/create');
     await page.getByLabel('Number', { exact: true }).waitFor();
     await expect(
-        page.getByRole('button', { name: 'Create & create another' }),
+        page.getByRole('button', { name: 'Create and add another' }),
         'Issues, numbered one at a time, offer no create another',
     ).toHaveCount(0);
 

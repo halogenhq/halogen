@@ -46,7 +46,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                 .enum_options()
                 .required()
                 .default(RedirectStatus::MovedPermanently)
-                .helper_text("301 unless the old link comes back."),
+                .helper_text("301 unless the old link comes back"),
         ))
     }
 

@@ -168,7 +168,7 @@ func TestTheAPIAndAnAIClientAreToldThatMeetupsUseTheHall(t *testing.T) {
 
 	halogentest.NewAPI(t, client, "estate", "/estate/api", staff).Scopes(ai.ScopeRead, ai.ScopeDelete).
 		WithHeader("If-Match", "*").Delete("halls", hall.ID).
-		AssertStatus(409).AssertJSONPath("detail", "Still in use by other records, so it can't be deleted.")
+		AssertStatus(409).AssertJSONPath("detail", "Other records use it. Change those first.")
 
 	mcp := halogentest.NewMCP(t, client, "estate", "/estate/mcp", staff).Scopes(ai.ScopeRead, ai.ScopeDelete)
 	mcp.Accept(mcp.Tool("delete-record", map[string]any{"resource": "halls", "key": hall.ID})).AssertToolError("refused")

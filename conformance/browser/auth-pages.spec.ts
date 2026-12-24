@@ -46,12 +46,12 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.goto('/admin/login');
     await page.getByRole('link', { name: 'Forgot password?' }).click();
     await page.waitForURL('/admin/forgot-password');
-    await page.getByRole('heading', { name: 'Forgot your password?' }).waitFor();
+    await page.getByRole('heading', { name: 'Forgot password' }).waitFor();
     await audit(page, 'the reset request');
     const sentLinks = links(resetLinks).length;
     await page.getByLabel('Email address').fill(email);
-    await page.getByRole('button', { name: 'Email password reset link' }).click();
-    const answer = page.getByText(`If an account matches ${email}, we've emailed it a link to reset its password.`);
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const answer = page.getByText(`If ${email} has an account, a reset link is on its way`);
     await expect(answer, 'the answer takes the place of the form').toBeFocused();
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
     await audit(page, 'the answer to a reset request');
@@ -85,9 +85,9 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.goto('/admin/forge/posts?page=2');
     await page.waitForURL('/admin/verify-email');
     const sentVerifications = links(verifyLinks).length;
-    await page.getByRole('button', { name: 'Resend verification email' }).click();
+    await page.getByRole('button', { name: 'Send again' }).click();
     await expect(
-        toast(page, "We've emailed you a new verification link."),
+        toast(page, "New link sent"),
         'the prompt sends a new link',
     ).toBeVisible();
 
@@ -104,14 +104,14 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('Current password').fill('wrong-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await page.getByRole('button', { name: 'Update password' }).click();
+    await passwordForm.getByRole('button', { name: 'Save' }).click();
     await passwordForm.getByText('The password is incorrect.').waitFor();
     await expect(passwordForm.getByLabel('New password'), 'a failed update clears the passwords').toHaveValue('');
     await passwordForm.getByLabel('Current password').fill('second-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await page.getByRole('button', { name: 'Update password' }).click();
-    await toast(page, 'Password updated.').waitFor();
+    await passwordForm.getByRole('button', { name: 'Save' }).click();
+    await toast(page, 'Password updated').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/forge/profile');
 
     // A new email needs the current password, and waits aside for the link that it sends to the new address, whose
@@ -123,8 +123,8 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await account.getByLabel('Current password').fill('third-password');
     const sentToNew = links(changeLinks).length;
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await toast(page, `We've emailed a link to ${newEmail}. Your address changes once you open it.`).waitFor();
+    await toast(page, `Open the link sent to ${newEmail} to finish the change`).waitFor();
     await expect(account.getByLabel('Email', { exact: true }), 'the old address stays').toHaveValue(email);
     await page.goto(await nextLink(changeLinks, sentToNew));
-    await toast(page, `Your email address is now ${newEmail}.`).waitFor();
+    await toast(page, `Your email address is now ${newEmail}`).waitFor();
 });

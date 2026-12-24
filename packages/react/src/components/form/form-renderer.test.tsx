@@ -3,6 +3,7 @@ import type { Component, FormStore, FormValues, ResourceRecord, ResponsiveCount 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { FormCard } from '@/components/patterns/form-card';
 import { useFormStore } from '@/hooks/use-form-store';
 import { opened } from '@/test/form';
 
@@ -53,6 +54,22 @@ describe('FormRenderer', () => {
 
         fireEvent.click(screen.getByRole('switch'));
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
+    });
+
+    it('names the zone of several fields once, after the last, and by field across a clock change', async () => {
+        const picker = (name: string, label: string) =>
+            ({ component: 'DateTimePicker', name, label, required: false, timezone: 'Europe/Berlin' }) as Component;
+        const store = renderForm({ opens_at: '2027-01-10T09:00:00Z', closes_at: '2027-01-20T09:00:00Z' }, [
+            picker('opens_at', 'Opens at'),
+            picker('closes_at', 'Closes at'),
+        ]);
+        const zone = await screen.findByText((_, line) => !!line?.id && line.textContent === 'GMT+1');
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Europe/Berlin');
+        expect(screen.getByText('Time zone')).toBeTruthy();
+        for (const name of ['Opens at', 'Closes at'])
+            expect((await screen.findByRole('textbox', { name })).getAttribute('aria-describedby')).toContain(zone.id);
+        act(() => store.store.setValue('closes_at', '2027-07-20T09:00:00Z'));
+        expect([...zone.children].map((line) => line.textContent)).toEqual(['Opens at: GMT+1', 'Closes at: GMT+2']);
     });
 
     it('is dirty once a value differs from the one it started with', () => {
@@ -113,7 +130,9 @@ describe('FormRenderer', () => {
         const code = screen.getByLabelText('Code');
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
         expect(code).toHaveProperty('disabled', true);
-        expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
+        expect(document.getElementById('code-error')?.textContent).toBe(
+            "This field can't be worked out. Tell an admin.",
+        );
     });
 
     it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', async () => {
@@ -253,11 +272,6 @@ describe('FormRenderer', () => {
         ] as Component[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
-        // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
-        const label = screen.getByText('Words').className.split(' ');
-        expect(label).toEqual(expect.arrayContaining(['text-sm', 'font-medium', 'leading-snug']));
-        expect(label).not.toContain('text-xs');
-        expect(label).not.toContain('text-muted-foreground');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);
@@ -345,7 +359,7 @@ describe('FormRenderer layout', () => {
         });
     });
 
-    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', async () => {
+    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },
             { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
@@ -366,13 +380,6 @@ describe('FormRenderer layout', () => {
         // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
         expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
-        // A date's input is as high as a text input and an affixed one, the density's control height.
-        const date = await screen.findByLabelText('Published at');
-        expect(date.closest('[data-slot="input-group"]')!.className).toMatch(/(^|\s)h-control(\s|$)/);
-        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
-        expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
-            /(^|\s)h-control(\s|$)/,
-        );
     });
 
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
@@ -422,34 +429,42 @@ describe("FormRenderer's page template", () => {
         render(<Form />);
     }
 
-    const card = (label: string) => screen.getByLabelText(label).closest('.section-card');
+    const card = (label: string) => screen.getByLabelText(label).closest('[data-halogen-card]');
 
     it('holds the components that no section holds in a card of their own, each run apart, on a page (U7)', () => {
         renderIn('page');
         expect(card('Title')).not.toBeNull();
         expect(card('Slug')).toBe(card('Title'));
-        expect(card('Kicker')?.getAttribute('aria-labelledby')).not.toBeNull();
         expect(card('Kicker')).not.toBe(card('Title'));
         expect(card('Note')).not.toBe(card('Title'));
         expect(card('Note')).not.toBe(card('Kicker'));
         // The section is a card of the page, never a card in a card.
-        expect(card('Kicker')?.parentElement?.closest('.section-card')).toBeNull();
+        expect(card('Kicker')?.parentElement?.closest('[data-halogen-card]')).toBeNull();
     });
 
-    it("holds a page's cards to a form's width, unless one is a section with its title beside its fields", () => {
-        const cell = (label: string) => card(label)!.parentElement!.classList;
-        renderIn('page');
-        expect(cell('Title')).toContain('max-w-form');
-        expect(cell('Kicker')).toContain('max-w-form');
-        cleanup();
-        renderIn(
-            'page',
-            sections.map((component) =>
-                component.component === 'Section' ? ({ ...component, aside: true } as Component) : component,
-            ),
-        );
-        expect(cell('Title')).not.toContain('max-w-form');
-        expect(cell('Kicker')).not.toContain('max-w-form');
+    it('draws a toggle that spans an aside section as a row of its card, and one in a column as it is', () => {
+        const toggle = (name: string, props = {}) => ({
+            component: 'Toggle',
+            name,
+            label: name,
+            required: false,
+            ...props,
+        });
+        const full = { columnSpan: { default: 'full' } };
+        const columns = { default: 1, md: 2 };
+        renderIn('page', [
+            {
+                component: 'Section',
+                heading: 'A',
+                aside: true,
+                columns,
+                children: [toggle('row', full), toggle('cell')],
+            },
+            { component: 'Section', heading: 'B', columns, children: [toggle('plain', full)] },
+        ] as Component[]);
+        const row = (name: string) =>
+            !!screen.getByRole('switch', { name }).closest('[data-halogen-field]')?.classList.contains('toggle-row');
+        expect([row('row'), row('cell'), row('plain')]).toEqual([true, false, false]);
     });
 
     it('adds no card around the components of a form in a modal, which is their frame', () => {
@@ -458,13 +473,38 @@ describe("FormRenderer's page template", () => {
         expect(card('Note')).toBeNull();
     });
 
+    it("parts a form card's sections by a line, but not from one that hides", () => {
+        const schema = [
+            { component: 'Toggle', name: 'published', label: 'Published', required: false },
+            { ...sections.find(({ component }) => component === 'Section')!, visibleWhen: published },
+            {
+                component: 'Section',
+                heading: 'More',
+                children: [{ component: 'TextInput', name: 'more', label: 'More', required: false }],
+            },
+        ] as Component[];
+        function Form() {
+            const store = useFormStore({ components: schema, operation: 'create' });
+            return (
+                <FormCard footer={null}>
+                    <FormRenderer store={store} resourceUrl="/admin/profile" fillsPage />
+                </FormCard>
+            );
+        }
+        render(<Form />);
+        expect(document.querySelectorAll('[data-halogen-card]').length).toBe(1);
+        expect(screen.getAllByRole('separator', { hidden: true }).length).toBe(1);
+        fireEvent.click(screen.getByLabelText('Published'));
+        expect(screen.getAllByRole('separator', { hidden: true }).length).toBe(2);
+    });
+
     it("lays a section's columns out by the section's own width: two on a page and one in a 448 px modal", () => {
         for (const place of ['page', 'modal'] as const) {
             renderIn(place);
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
             expect(grid.parentElement!.className).toBe('@container');
-            expect(grid.closest('[data-slot="section-body"]')).not.toBeNull();
+            expect(grid.closest('[data-slot="card-content"]')).not.toBeNull();
             expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
@@ -476,7 +516,7 @@ describe("FormRenderer's page template", () => {
     it("spaces its fields by the density's field gaps", () => {
         renderIn('page');
         const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-field-x gap-y-field');
+        expect(grid.className).toContain('gap-x-4 gap-y-5');
     });
 });
 
@@ -575,11 +615,7 @@ describe('FormRenderer on the View page', () => {
         expect(screen.getByText('Beats').tagName).toBe('LEGEND');
         for (const text of ['Name', 'Avatar', 'Email verified', 'Beats']) {
             const classes = screen.getByText(text).className.split(' ');
-            expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'font-medium', 'text-muted-foreground']));
-            expect(
-                classes.filter((name) => name.endsWith('text-sm')),
-                text,
-            ).toEqual([]);
+            expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'text-muted-foreground']));
         }
     });
 });

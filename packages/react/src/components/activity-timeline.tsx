@@ -7,6 +7,7 @@ import {
     type FieldComponent,
     isPresented,
     type PanelUser,
+    avatarClass,
     initials,
     previewRestore,
     restorableFields,
@@ -16,10 +17,12 @@ import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { FieldValue } from '@/components/entries/field-value';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia } from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { cn } from '@/lib/cn';
@@ -42,13 +45,10 @@ export function ActivitySection({ url }: { url?: string | null }) {
             title={t('activity.heading')}
             actions={
                 url && (
-                    <Link
-                        href={url}
-                        className="relative hit-area inline-flex items-center gap-1 text-sm text-primary-text link-underline"
-                    >
+                    <Button variant="link" size="sm" render={<Link href={url} />}>
                         {t('activity.view_all')}
-                        <ArrowRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
-                    </Link>
+                        <ArrowRightIcon aria-hidden="true" data-icon="inline-end" className="rtl:rotate-180" />
+                    </Button>
                 )
             }
         >
@@ -63,7 +63,7 @@ function Timeline() {
     const t = useTranslator();
     const writing = useIsWriting();
     const activity = usePage<{ activity?: ActivityPage | null }>().props.activity;
-    if (!activity?.data.length) return <p className="text-sm text-muted-foreground">{t('activity.empty')}</p>;
+    if (!activity?.data.length) return <EmptyState size="compact" title={t('activity.empty')} titleAs="p" />;
     return (
         // Pages through `activity` alone, leaving the page's address as it is.
         <InfiniteScroll
@@ -118,52 +118,44 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
         }
     };
     return (
-        <li className="flex gap-3 border-b py-3 last:border-b-0">
-            <ActorAvatar actor={entry.actor} />
-            <div className="min-w-0 flex-1">
-                <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                        <p className="text-sm">
-                            <span className="font-medium">{actorName(entry, t)}</span>{' '}
-                            <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
-                        </p>
-                        {date && (
-                            <time
-                                suppressHydrationWarning
-                                dateTime={date.machine}
-                                title={date.full}
-                                className="block text-xs text-muted-foreground"
-                            >
-                                {date.text}
-                            </time>
-                        )}
-                        {source && (
-                            <p suppressHydrationWarning title={source.full} className="text-xs text-muted-foreground">
-                                {t('activity.restored_from', { time: source.text })}
-                            </p>
-                        )}
-                    </div>
-                    {restorable.length > 0 && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={previewing}
-                            onClick={() => void restore(restorable)}
-                        >
-                            <RotateCcwIcon aria-hidden="true" data-icon="inline-start" />
-                            {t('activity.restore.label')}
-                        </Button>
-                    )}
-                </div>
+        <Item size="sm" render={<li />} className="items-start px-0">
+            <ItemMedia>
+                <ActorAvatar actor={entry.actor} />
+            </ItemMedia>
+            <ItemContent className="min-w-0">
+                <p className="wrap-anywhere">
+                    <span className="font-medium">{actorName(entry, t)}</span>{' '}
+                    <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
+                </p>
+                {date && (
+                    <ItemDescription>
+                        <time suppressHydrationWarning dateTime={date.machine} title={date.full}>
+                            {date.text}
+                        </time>
+                    </ItemDescription>
+                )}
+                {source && (
+                    <ItemDescription suppressHydrationWarning title={source.full}>
+                        {t('activity.restored_from', { time: source.text })}
+                    </ItemDescription>
+                )}
                 <ActivityChanges
                     changes={entry.changes}
                     className="mt-2"
                     // The entry's button restores its one change.
                     onRestore={restorable.length > 1 && !previewing ? (field) => void restore([field]) : undefined}
                 />
-            </div>
+            </ItemContent>
+            {restorable.length > 0 && (
+                <ItemActions>
+                    <Button variant="outline" size="sm" disabled={previewing} onClick={() => void restore(restorable)}>
+                        <RotateCcwIcon aria-hidden="true" data-icon="inline-start" />
+                        {t('activity.restore.label')}
+                    </Button>
+                </ItemActions>
+            )}
             {preview && <RestoreDialog entry={entry} preview={preview} onClose={() => setPreview(null)} />}
-        </li>
+        </Item>
     );
 }
 
@@ -189,9 +181,11 @@ export function activityLabel(entry: ActivityEntry, t: ReturnType<typeof useTran
 
 function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
     return (
-        <Avatar className="size-8 shrink-0 rounded-lg">
-            {actor?.avatarUrl && <AvatarImage src={actor.avatarUrl} alt="" className="rounded-lg" />}
-            <AvatarFallback className="rounded-lg text-foreground">{actor ? initials(actor.name) : ''}</AvatarFallback>
+        <Avatar>
+            {actor?.avatarUrl && <AvatarImage src={actor.avatarUrl} alt="" />}
+            <AvatarFallback className={actor ? avatarClass(actor.name) : undefined}>
+                {actor ? initials(actor.name) : ''}
+            </AvatarFallback>
         </Avatar>
     );
 }
@@ -219,8 +213,7 @@ export function ActivityChanges({
                         {onRestore && change.restorable && (
                             <Button
                                 variant="ghost"
-                                iconOnly
-                                size="xs"
+                                size="icon-xs"
                                 aria-label={t('activity.restore.field', {
                                     label: change.label,
                                 })}
@@ -236,7 +229,7 @@ export function ActivityChanges({
                             <span className="text-muted-foreground italic">{t('activity.changed')}</span>
                         ) : isLong(change) ? (
                             <Collapsible>
-                                <CollapsibleTrigger className="text-sm text-primary-text link-underline">
+                                <CollapsibleTrigger render={<Button variant="link" size="sm" className="h-auto p-0" />}>
                                     {t('activity.show_change')}
                                 </CollapsibleTrigger>
                                 <CollapsibleContent className="mt-1 grid gap-1">
@@ -299,7 +292,7 @@ function Loading() {
         <div aria-busy="true" className="flex flex-col gap-3 py-3">
             {[0, 1].map((row) => (
                 <div key={row} className="flex gap-3">
-                    <Skeleton className="size-8 rounded-lg" />
+                    <Skeleton className="size-8 rounded-full" />
                     <div className="flex flex-1 flex-col gap-2">
                         <Skeleton className="h-4 w-1/2" />
                         <Skeleton className="h-3 w-1/4" />

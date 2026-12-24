@@ -132,7 +132,7 @@ function startRecordPage(
 
 function startForm(form: (Drawn & Localized) | undefined, operation: Operation = 'create') {
     startLocales(form);
-    if (form) preload(form.components, operation);
+    if (form) void preload(form.components, operation);
 }
 
 type Localized = { locales?: unknown };

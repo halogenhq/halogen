@@ -50,7 +50,7 @@ func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
 	client.ActingAs(author).WithoutRedirects().From("/admin/forge").
 		PostJSON("/admin/forge/user-menu/actions/clear-my-drafts", map[string]any{}).
 		AssertRedirect("/admin/forge")
-	halogentest.AssertNotified(t, client.ActingAs(author).Get("/admin/forge").AssertOK(), schema.StatusSuccess, "Deleted 2 drafts.")
+	halogentest.AssertNotified(t, client.ActingAs(author).Get("/admin/forge").AssertOK(), schema.StatusSuccess, "Deleted 2 drafts")
 	for _, draft := range mine {
 		if exists, err := model.Query[models.Post]().WhereEq("id", draft.ID).Exists(ctx); err != nil || exists {
 			t.Errorf("the draft %s stays: %v", draft.Title, err)

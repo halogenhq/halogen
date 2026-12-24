@@ -42,7 +42,7 @@ func Tags() *Resource[models.Tag] {
 					MaxLength(255).
 					Rules(rule.AlphaNum).
 					Unique(),
-			)
+			).MaxWidth(schema.WidthLG)
 		}).
 		Table(func(t *models.Tag) *table.Table {
 			return table.New(

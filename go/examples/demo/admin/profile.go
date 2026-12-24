@@ -38,10 +38,10 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				// Each section beside its heading, as the panel's own on this page.
-				form.NewSection("Account").Aside().Schema(
+				form.NewSection("Account").Aside().Columns(2).Schema(
 					form.NewTextInput(&p.Name).Required().MaxLength(255),
 					form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
-					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
+					form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Revealable().HelperText("Required to change your email"),
 				),
 				form.NewSection("About you").Aside().Schema(
 					// The staff form's portrait: a square that the editor crops
@@ -54,7 +54,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 						Directory("avatars").
 						Visibility(schema.FileVisibilityPublic).
 						MaxSize(1024),
-					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
+					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Shown under your articles"),
 					form.NewRadio(&p.Locale).
 						Label("Language").
 						Options(form.Option("en", ownName("English")), form.Option("vi", ownName("Tiếng Việt"))).
@@ -79,7 +79,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved").Status(schema.StatusSuccess), nil
 		})
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
 // its header, which stays in view.
@@ -55,32 +55,33 @@ export function usePinnedOffsets(table: TableRef, key: string) {
     }, [table, key]);
 }
 
-// The table that didn't fit its box: the width it needs with its rows' actions in words, and the columns it showed.
-type Fold = { key: string; width: number; columns: number };
+// The least width that a table takes from its title for, in rem: about 35 characters, since a title is what people scan.
+const TITLE_LEAST = 17;
 
-// Makes a table that would scroll fit its box where it can: the gaps between its columns narrow first, by its
-// `data-tight`, and then its rows' actions fold, which this returns. It compares the width that the table needs with the
-// words rather than its width as it is, which folding them shrinks. `key` names what the width comes from, whose change
-// measures it anew, as the first action to show (`hasActions`) does. That is before the paint. Later only a box of another
-// width changes either: a cell whose control or value comes late makes the table scroll, since a word on the screen may be
-// under the pointer.
+// Makes a table that would scroll fit its box where it can: the gaps between the columns narrow first, by `data-tight`,
+// and then the record's title gives way, by the box's `--title-measure`. A table still too wide scrolls under its pinned
+// columns, and its rows' actions stay whole. `key` names what the width comes from, whose change measures it anew, as the
+// first action to show (`hasActions`) does. That is before the paint. Later only a box of another width changes either: a
+// cell whose control or value comes late makes the table scroll, since a word on the screen may be under the pointer.
 export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
-    const [fold, setFold] = useState<Fold | null>(null);
-    const folded = fold?.key === key;
     useLayoutEffect(() => {
         const element = table.current;
         const box = boxOf(table);
         if (!element || !box) return;
-        const overflows = () => box.scrollWidth > box.clientWidth;
-        // A container query shows some columns by the box's width.
-        const columns = () =>
-            [...box.querySelectorAll<HTMLElement>('thead th')].filter((head) => head.offsetWidth > 0).length;
+        const excess = () => box.scrollWidth - box.clientWidth;
         const fit = () => {
-            if (folded && (box.clientWidth >= fold.width || columns() !== fold.columns)) return setFold(null);
+            box.style.removeProperty('--title-measure');
             element.removeAttribute('data-tight');
-            if (!overflows()) return;
+            if (excess() <= 0) return;
             element.setAttribute('data-tight', '');
-            if (!folded && overflows()) setFold({ key, width: box.scrollWidth, columns: columns() });
+            const over = excess();
+            const title = element.querySelector<HTMLElement>('[data-title-measure]');
+            if (over <= 0 || !title) return;
+            const least = TITLE_LEAST * Number.parseFloat(getComputedStyle(document.documentElement).fontSize || '16');
+            // A narrow box's own measure may be less.
+            if (title.offsetWidth > least) {
+                box.style.setProperty('--title-measure', `${Math.max(least, title.offsetWidth - over)}px`);
+            }
         };
         let width = box.clientWidth;
         const observer = new ResizeObserver(() => {
@@ -91,14 +92,13 @@ export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
         observer.observe(box);
         fit();
         return () => observer.disconnect();
-    }, [table, key, hasActions, folded, fold]);
-    return folded;
+    }, [table, key, hasActions]);
 }
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
 // table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
-// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header's last row, the columns' names,
-// from the end of its checkbox's cell.
+// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
+// cell, and stands on its last row, the columns' names.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,
@@ -124,7 +124,7 @@ export function useStickyHeader(
             if (!cover.current) return;
             cover.current.style.setProperty('--table-head-offset', `${offset}px`);
             cover.current.style.setProperty('--table-head-top', `${height - names}px`);
-            cover.current.style.setProperty('--table-head-height', `${names}px`);
+            cover.current.style.setProperty('--table-head-height', `${height}px`);
             cover.current.style.setProperty('--table-head-start', `${start}px`);
         };
         const schedule = () => {

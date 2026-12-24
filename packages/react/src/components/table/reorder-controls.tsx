@@ -2,6 +2,7 @@ import { ArrowDownUpIcon, CheckIcon } from 'lucide-react';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { Button } from '@/components/patterns/button';
 import { TableHead } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The rows that move, which only a list that the user reorders loads.
@@ -36,7 +37,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     const load = () => void reorderChunk();
     return (
         <Button
-            variant={reordering ? 'primary' : 'outline'}
+            variant={reordering ? 'default' : 'outline'}
             onPointerEnter={load}
             onFocus={load}
             onClick={() => onToggle(!reordering)}
@@ -47,10 +48,10 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     );
 }
 
-export function ReorderHead({ rowSpan }: { rowSpan?: number }) {
+export function ReorderHead({ rowSpan, className }: { rowSpan?: number; className?: string }) {
     const t = useTranslator();
     return (
-        <TableHead rowSpan={rowSpan} className="w-10 ps-(--cell-padding)">
+        <TableHead rowSpan={rowSpan} className={cn('w-9', className)}>
             <span className="sr-only">{t('forms.fields.sortable.column')}</span>
         </TableHead>
     );

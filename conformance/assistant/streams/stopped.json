@@ -21,7 +21,7 @@
         },
         {
             "event": "stop",
-            "reason": "The user stopped it."
+            "reason": "The user stopped it"
         },
         {
             "event": "end",
@@ -60,7 +60,7 @@
         },
         {
             "type": "abort",
-            "reason": "The user stopped it."
+            "reason": "The user stopped it"
         },
         {
             "type": "finish",

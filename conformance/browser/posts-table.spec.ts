@@ -181,7 +181,7 @@ test('the posts table', async ({ page, browser, run }) => {
         authorCells.length,
         "the select filter keeps An Pham's posts, fifteen of them seeded",
     ).toBeGreaterThanOrEqual(15);
-    for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toBe('An Pham');
+    for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toMatch(/(^|\n)An Pham$/);
 
     // A published post may be edited but not deleted, so its menu has no Delete item. Its row still has a checkbox,
     // since "Copy category to selected" files any post that the editor may edit.
@@ -223,7 +223,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await toast(page, 'Deleted 2.').waitFor();
+    await toast(page, 'Deleted 2').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
 });
 
@@ -235,13 +235,13 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     const headers = () =>
         columnHeaders(table(page))
             .filter({ hasNot: page.getByRole('checkbox') });
-    // The height that the density gives a row, which a title and its excerpt can outgrow.
+    // The spacing that the density gives a row, whose height a title and its excerpt can outgrow.
     const rowHeight = () =>
         rows(page)
             .first()
             .getByRole('cell')
             .first()
-            .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--row-h'));
+            .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--spacing'));
     // The height is read once the rows that the first render draws have settled.
     await expect.poll(rowHeight, 'the density gives the rows their height').not.toBe('');
     const defaultHeight = await rowHeight();

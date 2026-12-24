@@ -31,12 +31,19 @@ import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indi
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
-import { PageHeader } from '@/components/patterns/page-header';
+import {
+    PageActionsBar,
+    PageActionsRegion,
+    PageDockProvider,
+    PageHeader,
+    useIsDocked,
+} from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useKeptList } from '@/hooks/use-kept-list';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -62,7 +69,9 @@ type Props = LayoutProps & { children: ReactNode };
 export default function AppLayout(props: Props) {
     return (
         <PanelProvider>
-            <Shell {...props} />
+            <PageDockProvider>
+                <Shell {...props} />
+            </PageDockProvider>
         </PanelProvider>
     );
 }
@@ -76,6 +85,7 @@ function Shell({
     description,
     breadcrumbs = [],
     actions,
+    docksActions = false,
     headerFilters,
     maxContentWidth,
     children,
@@ -138,7 +148,20 @@ function Shell({
                 {part}
             </ErrorBoundary>
         );
-    const pageActions = guarded(actions);
+    const guardedActions = guarded(actions);
+    const pageActions =
+        actionsBefore.length || actionsAfter.length ? (
+            <>
+                <RenderHook hook="pageHeaderActionsBefore" />
+                {guardedActions}
+                <RenderHook hook="pageHeaderActionsAfter" />
+            </>
+        ) : (
+            guardedActions
+        );
+    const isPhone = useIsBelow('sm');
+    const isDocked = useIsDocked();
+    const isActionsBarShown = isPhone && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -149,16 +172,9 @@ function Shell({
             }
             title={headingText ?? title}
             description={description}
+            // The room of those that move to the bar as the page scrolls stays, so that the page doesn't move.
             actions={
-                actionsBefore.length || actionsAfter.length ? (
-                    <>
-                        <RenderHook hook="pageHeaderActionsBefore" />
-                        {pageActions}
-                        <RenderHook hook="pageHeaderActionsAfter" />
-                    </>
-                ) : (
-                    pageActions
-                )
+                !isActionsBarShown ? pageActions : docksActions ? null : <div className="h-9 pointer-coarse:h-11" />
             }
             filters={guarded(headerFilters)}
             beforeHeading={
@@ -181,10 +197,11 @@ function Shell({
                 data-halogen-layout=""
                 data-halogen-density={panel.density}
                 data-without-topbar={panel.withoutTopbar ? '' : undefined}
+                // An `undefined` would drop the registry's own widths.
                 style={
                     {
-                        '--sidebar-width': panel.sidebar?.width ?? 'var(--sidebar-width-open)',
-                        '--sidebar-width-icon': panel.sidebar?.collapsedWidth ?? 'var(--sidebar-width-rail)',
+                        ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
+                        ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
                     } as CSSProperties
                 }
             >
@@ -197,16 +214,13 @@ function Shell({
                         event.preventDefault();
                         heading.current?.focus();
                     }}
-                    className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-toast focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-label focus:shadow-md focus:ring-2 focus:ring-ring"
+                    className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
                 >
                     {t('layout.skip_to_content')}
                 </a>
                 {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-                {/*
-                The page is a sheet in the room that the docked sidebar leaves, however wide its content would be. Its
-                corners cut the top bar and the action bar, which stick to the window.
-            */}
-                <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
+                {/* The frame's corners cut the top bar and the action bar, which stick to the window. */}
+                <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip">
                     {!panel.withoutTopbar && (
                         <AppSidebarHeader
                             title={title}
@@ -223,8 +237,9 @@ function Shell({
                     <SidePanelDock>
                         <PageContent
                             className={cn(
-                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
-                                width ? MAX_WIDTHS[width] : 'max-w-content',
+                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
+                                pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
+                                width ? MAX_WIDTHS[width] : 'max-w-7xl',
                             )}
                             aria-busy={slowVisit || undefined}
                         >
@@ -257,6 +272,8 @@ function Shell({
                             </div>
                         </PageContent>
                     </SidePanelDock>
+                    {isActionsBarShown && <PageActionsBar isDock={docksActions}>{pageActions}</PageActionsBar>}
+                    <PageActionsRegion />
                 </SidebarInset>
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
@@ -275,8 +292,8 @@ function Shell({
                         <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
                     </Suspense>
                 )}
-                <RenderHook hook="bodyEnd" />
             </ShellSidebarProvider>
+            <RenderHook hook="bodyEnd" />
         </SidePanelProvider>
     );
 }
@@ -305,8 +322,8 @@ function PageSkeleton({ url }: { url: string }) {
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
         <>
-            {title && <h1 className="page-title">{title}</h1>}
-            <div role="status" className="flex flex-col gap-region [--skeleton-delay:0s]">
+            {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
+            <div role="status" className="flex flex-col gap-6">
                 <span className="sr-only">{t('controls.pending')}</span>
                 {!title && <Skeleton aria-hidden className="h-8 w-48" />}
                 <Skeleton aria-hidden className="h-8 w-full max-w-96" />
@@ -335,7 +352,7 @@ function ContentBreadcrumbs({
     const { hasToggle } = useShellSidebar();
 
     return (
-        <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
+        <div className="flex min-h-8 min-w-0 items-center gap-2 empty:hidden">
             {panel.withoutTopbar && hasToggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
             {panel.withoutTopbar && <EnvironmentBadge className="ms-auto" />}

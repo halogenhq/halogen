@@ -32,7 +32,7 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	page := halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()
 
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã xuất bản.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã xuất bản")
 	toast := halogentest.Toasts(t, page)[0]
 	if len(toast.Actions) != 1 || toast.Actions[0].Label != "Xem bài viết" || toast.Actions[0].URL == nil || !strings.HasSuffix(*toast.Actions[0].URL, at) {
 		t.Errorf("the toast's actions are %+v, not View post", toast.Actions)

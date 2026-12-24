@@ -144,17 +144,49 @@ describe("a dashboard's filters", () => {
                 .map((button) => button.textContent),
         ).toEqual(['Apply', 'Reset']);
         expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
-        // One row that wraps, each field as wide as its control, rather than the form's grid of whole rows.
+        // One line that wraps rather than the form's grid of whole rows.
         const fields = form.querySelector<HTMLElement>('[data-halogen-form]')!;
         expect(fields.className).toContain('flex-wrap');
         expect(fields.className).not.toMatch(/(^|\s)grid(\s|$)/);
-        expect(form.querySelector('[data-halogen-field="TextInput"]')!.className).toContain('min-w-column');
         expect(form.className).not.toContain('justify-end');
         cleanup();
 
         const { container } = render(<Dashboard {...props} />);
         expect(screen.queryByRole('form')).toBeNull();
         expect(container.querySelector('[data-halogen-section]')).toBeNull();
+    });
+
+    it("puts each filter's label inside its control, tied to it", async () => {
+        mockPage();
+        const options = [{ value: 'news', label: 'News' }];
+        const day = { component: 'DateTimePicker', required: false, withoutTime: true };
+        const components = [
+            {
+                component: 'DateRangePicker',
+                label: 'Days',
+                children: [
+                    { ...day, name: 'from', label: 'From' },
+                    { ...day, name: 'to', label: 'To' },
+                ],
+            },
+            { component: 'Select', name: 'section', label: 'Section', required: false, searchable: true, options },
+            { component: 'Select', name: 'period', label: 'Period', required: false, options },
+            { component: 'TextInput', name: 'q', label: 'Query', required: false },
+            { component: 'TextInput', name: 'code', label: 'Code', required: false, hint: 'Four letters' },
+        ];
+        await draw(layoutOf(page({ filters: { columns: {}, components } })).headerFilters);
+        const form = screen.getByRole('form', { name: 'Filters' });
+        for (const name of ['From', 'To', 'Section', 'Query']) {
+            const control = await within(form).findByLabelText(name);
+            expect(control.tagName, name).toBe('INPUT');
+            expect(control.closest('[data-slot="input-group"]')?.querySelector('label')?.textContent, name).toBe(name);
+        }
+        const period = within(form).getByLabelText('Period');
+        expect(period.tagName).toBe('BUTTON');
+        expect(period.textContent).toContain('Period');
+        // A hint keeps the line that it shares with the label.
+        expect(within(form).getByLabelText('Code').closest('[data-slot="input-group"]')).toBeNull();
+        expect(within(form).getByText('Four letters')).toBeTruthy();
     });
 
     it('gives a phone the Filters button in place of the row, so that the widgets start on the first screen', async () => {
@@ -169,11 +201,8 @@ describe("a dashboard's filters", () => {
         Element.prototype.animate = () => animation as unknown as Animation;
         try {
             fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-            // A sheet headed and padded as the list's View sheet is.
             const sheet = await screen.findByRole('dialog', { name: 'Filters' });
             expect(sheet.dataset.presentation).toBe('sheet');
-            expect(sheet.className).toContain('p-4');
-            expect(within(sheet).getByText('Filters').className).toContain('text-section-title');
         } finally {
             delete (Element.prototype as Partial<Element>).animate;
         }
@@ -188,7 +217,7 @@ describe("a dashboard's filters", () => {
         expect(within(row).getByText('Query')).toBeTruthy();
         expect(within(row).queryByText('Tenant')).toBeNull();
         expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
-        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
+        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
         expect(within(row).queryByRole('button')).toBeNull();
     });
 

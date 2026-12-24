@@ -46,7 +46,7 @@ test('a moderator works the pending comments from one page to the next', async (
 
     await page.keyboard.press('a');
     await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
-    await toast(page, 'Đã duyệt bình luận.', 'Thông báo').waitFor();
+    await toast(page, 'Đã duyệt bình luận', 'Thông báo').waitFor();
     await expect(place, 'the approved comment has no place in the tab').not.toContainText('trên');
     await expect(next, 'and still leads to the next one').toBeVisible();
     await page.getByRole('heading', { level: 1 }).click();
@@ -68,7 +68,7 @@ test('a moderator works the pending comments from one page to the next', async (
     await expect(author, 'K goes back').toHaveValue(readers[1]);
 });
 
-test("the links keep their place beside a title that wraps, and end the actions' row on a phone", async ({
+test("the links keep their place beside a title that wraps, and stay beside it on a phone, whose form holds the actions", async ({
     page,
     run,
 }) => {
@@ -100,8 +100,8 @@ test("the links keep their place beside a title that wraps, and end the actions'
     await expect(async () => {
         const [links, heading] = [await box(place), await box(title)];
         expect(links.x, 'beside the title').toBeGreaterThanOrEqual(heading.x + heading.width);
-        const { y, height } = await box(more);
-        expect(y + height / 2, "the actions' menu and the links are one row").toBeCloseTo(links.y + links.height / 2, 0);
+        const [menu, save] = [await box(more), await box(page.getByRole('button', { name: vi['resources.form.save'], exact: true }))];
+        expect(menu.y + menu.height / 2, "the actions' menu and Save are one row").toBeCloseTo(save.y + save.height / 2, 0);
     }).toPass();
     await more.click();
     await expect(page.getByRole('menuitem', { name: 'Duyệt', exact: true }), 'the menu holds every action').toBeVisible();

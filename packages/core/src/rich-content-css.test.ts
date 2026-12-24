@@ -32,5 +32,5 @@ it("draws links, quotes, code and highlights in the theme's colours", () => {
     expect(value('a', 'color')).toBe('var(--primary-text)');
     expect(value('blockquote', 'color')).toBe('var(--muted-foreground)');
     expect(value('code', 'background-color')).toBe('var(--muted)');
-    expect(value('mark', 'background-color')).toBe('var(--warning-subtle)');
+    expect(value('mark', 'background-color')).toBe('color-mix(in oklab, var(--warning) 20%, transparent)');
 });

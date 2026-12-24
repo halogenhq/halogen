@@ -51,6 +51,15 @@ return [
             ->colors(OrderStatus::colors()),
         // #endregion infolists/text-entry/14
     ]),
+    'infolists/text-entry/badge-icon' => Infolist::make([
+        // #region infolists/text-entry/badge-icon
+        TextEntry::make($order->status)
+            ->badge()
+            ->labels(OrderStatus::labels())
+            ->colors(OrderStatus::colors())
+            ->icons(OrderStatus::icons()),
+        // #endregion infolists/text-entry/badge-icon
+    ]),
     'infolists/text-entry/15' => Infolist::make([
         // #region infolists/text-entry/15
         TextEntry::make($product->name)->color(Color::Success),
@@ -199,6 +208,11 @@ return [
         // #region infolists/text-entry/27
         TextEntry::make($customer->tags)->list(),
         // #endregion infolists/text-entry/27
+    ]),
+    'infolists/text-entry/avatar' => Infolist::make([
+        // #region infolists/text-entry/avatar
+        TextEntry::make($customer->name)->avatar(),
+        // #endregion infolists/text-entry/avatar
     ]),
     'infolists/text-entry/28' => Infolist::make([
         // #region infolists/text-entry/28

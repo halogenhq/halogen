@@ -44,12 +44,12 @@ func (TestStream) Authorize(ctx context.Context, user *models.User, meetup *mode
 func (TestStream) Handle(ctx context.Context, state *form.State, m *models.Meetup, _ *models.User) (*action.Result, error) {
 	url, _ := state.Get(&m.StreamURL)
 	if url == nil || !strings.HasPrefix(*url, "https://") {
-		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Enter the stream's https:// address first."))
+		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Enter the stream's https:// address first"))
 	}
 	response, err := httpclient.Timeout(5*time.Second).Head(ctx, *url)
 	if err != nil || !response.Successful() {
 		return action.Notify(halogen.NewNotification(lang.Get(ctx, "The stream doesn't answer. Check its address, or start the broadcast.")).Status(schema.StatusWarning)), nil
 	}
 
-	return action.Notify(halogen.NewNotification(lang.Get(ctx, "The stream answers.")).Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(lang.Get(ctx, "The stream answers")).Status(schema.StatusSuccess)), nil
 }

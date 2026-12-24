@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
+import { type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChartControls, chartMarks, ChartWidget } from '@/components/widgets/chart';
+import { ChartControls, chartMarks, ChartTools, ChartWidget } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
 
 beforeEach(() => {
@@ -26,7 +27,21 @@ const weekly: Chart = {
 };
 
 function draw(data: Chart, heading: string | null = 'Posts') {
-    return render(<ChartWidget data={data} heading={heading} />);
+    return render(<ChartCard data={data} heading={heading} />);
+}
+
+function ChartCard({ data, heading }: { data: Chart; heading: string | null }) {
+    const [withData, setWithData] = useState(false);
+    return (
+        <>
+            <ChartTools data={data} heading={heading} withData={withData} onWithData={setWithData} />
+            <ChartWidget data={data} heading={heading} withData={withData} />
+        </>
+    );
+}
+
+function showData() {
+    fireEvent.click(screen.getByRole('button', { name: 'Show the data' }));
 }
 
 function fire(name: 'start' | 'finish', method: string) {
@@ -36,50 +51,33 @@ function fire(name: 'start' | 'finish', method: string) {
 }
 
 describe('ChartWidget', () => {
-    it('draws on a canvas hidden from assistive technology, and names its legend after the chart', () => {
-        draw(weekly);
-        expect(screen.queryByRole('img')).toBeNull();
-        expect(screen.getByRole('img', { hidden: true }).tagName).toBe('CANVAS');
-        cleanup();
-        draw({ ...weekly, datasets: [...weekly.datasets, { ...weekly.datasets[0]!, label: 'Drafts' }] }, null);
-        expect(screen.getByRole('list', { name: /Chart/ })).toBeTruthy();
+    it('names its drawing and its legend after the chart', async () => {
+        draw({ ...weekly, datasets: [...weekly.datasets, { label: 'Drafts', data: [1, 2] }] });
+        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
+        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('PostsDrafts');
     });
 
-    it('marks each label of its category axis, as its axis writes it', () => {
-        const { container } = draw(weekly);
-        const labels = [...container.querySelectorAll(`[${CHART_LABELS_HOOK}]`)].map((label) => label.textContent);
-        expect(labels).toEqual(['Nov 23', 'Nov 30']);
+    it("lists a pie's slices in its legend, and leaves one series without one", () => {
+        draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
+        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('ZebraAnt');
+        cleanup();
+        draw(weekly);
+        expect(screen.queryByRole('list')).toBeNull();
     });
 
     it('lists its values with each bucket in full, and says that the last one is still in progress', () => {
         draw(weekly);
+        showData();
         const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);
         expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
     });
 
-    it("opens its values from a line that is a whole target's height", () => {
+    it('keeps its values folded, named after the chart once they show', () => {
         draw(weekly);
-        expect(screen.getByText('Show the data').classList).toContain('hit-area');
-    });
-
-    it('holds its values in a region of its own height that the keyboard scrolls', () => {
-        draw(weekly);
-        const values = screen.getByRole('group', { name: 'Data of Posts' });
-        expect(values.tabIndex).toBe(0);
-        expect(values.classList).toContain('max-h-64');
-    });
-
-    it("lists a pie's slices in full in a legend named after the chart, and a single series without one", () => {
-        draw({ type: 'pie', labels: ['News', 'Guides'], datasets: [{ label: 'Posts', data: [3, 5] }] }, 'Sections');
-        const legend = screen.getByRole('list', { name: 'Sections legend' });
-        expect(
-            within(legend)
-                .getAllByRole('listitem')
-                .map((item) => item.textContent),
-        ).toEqual(['News', 'Guides']);
-        cleanup();
-        draw(weekly);
-        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.queryByRole('table')).toBeNull();
+        showData();
+        expect(screen.getByRole('button', { name: 'Hide the data' }).getAttribute('aria-expanded')).toBe('true');
+        expect(within(screen.getByRole('group', { name: 'Data of Posts' })).getByRole('table')).toBeTruthy();
     });
 
     it('shows its empty state, with the link to where its data comes from', () => {
@@ -97,12 +95,12 @@ describe('ChartWidget', () => {
     it('holds one height whatever it draws, a lower one above a list, and its own when it is lower', () => {
         const height = (data: Chart, size?: 'compact') => {
             const { container } = render(<ChartWidget data={data} size={size} />);
-            const box = container.querySelector('canvas')!.closest<HTMLElement>('[style]')!.style.blockSize;
+            const box = container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize;
             cleanup();
             return box;
         };
         expect((['bar', 'line', 'doughnut', 'radar'] as const).map((type) => height({ ...weekly, type }))).toEqual(
-            Array(4).fill('256px'),
+            Array(4).fill('220px'),
         );
         expect(height(weekly, 'compact')).toBe('160px');
         expect(height({ ...weekly, maxHeight: 120 })).toBe('120px');

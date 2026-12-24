@@ -18,11 +18,12 @@ import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { FormCard } from '@/components/patterns/form-card';
 import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
-import { fittingCount, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { fittingCount, takenWidth, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 
 afterEach(() => {
@@ -114,12 +115,6 @@ describe('Toolbar', () => {
         }
     });
 
-    // P72 audit 3: the "More" button is as high as the band of controls it ends.
-    it('sizes its "More" button by the control height', () => {
-        render(<Toolbar items={items} label="Post actions" />);
-        expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).toContain('size-control');
-    });
-
     it('hides its "More" button while every control fits', () => {
         render(<Toolbar items={items} label="Post actions" />);
         expect(outOfRow()).toEqual([false, false, false]);
@@ -161,6 +156,15 @@ describe('Toolbar', () => {
     });
 });
 
+describe('takenWidth', () => {
+    it('is what fits of the controls with their menu, and no more than a short row needs', () => {
+        expect(takenWidth([80, 90], 300, 8, 36, false), 'all of them, without a menu').toBe(178);
+        expect(takenWidth([80, 90, 100], 220, 8, 36, false), 'one and the menu').toBe(124);
+        expect(takenWidth([80, 90], 60, 8, 36, true), 'the menu alone').toBe(36);
+        expect(takenWidth([], 300, 8, 36, false)).toBe(0);
+    });
+});
+
 describe('PageHeader', () => {
     it('heads the page with its title, description and actions', () => {
         render(
@@ -172,7 +176,37 @@ describe('PageHeader', () => {
         );
         expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy();
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
-        expect(screen.getByRole('group', { name: 'Actions' }).parentElement?.className).toBe('page-header-actions');
+        expect(screen.getByRole('group', { name: 'Actions' })).toBeTruthy();
+    });
+
+    it('leaves the title what a toolbar takes less than its share of the row', () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+        render(<PageHeader title="Posts" actions={<Toolbar items={items} label="Actions" />} />);
+        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
+        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
+    });
+
+    it("leaves an action's open dialog out of the room that the actions take", () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: this.hasAttribute('popover') ? 1280 : 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+        render(
+            <PageHeader
+                title="Posts"
+                actions={
+                    <>
+                        <Toolbar items={items} label="Actions" />
+                        <div popover="manual" />
+                    </>
+                }
+            />,
+        );
+        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
+        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
     });
 
     it("puts the page's filters under the title's row, across the header", () => {
@@ -183,39 +217,15 @@ describe('PageHeader', () => {
                 filters={<form aria-label="Filters" />}
             />,
         );
-        const filters = screen.getByRole('form', { name: 'Filters' }).parentElement!;
-        const row = screen.getByRole('heading', { level: 1 }).closest('.page-header-row')!;
-        expect(filters.previousElementSibling).toBe(row);
+        const filters = screen.getByRole('form', { name: 'Filters' });
+        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
+        expect(row.contains(screen.getByRole('button', { name: 'New post' }))).toBe(true);
         expect(row.contains(filters)).toBe(false);
+        expect(row.compareDocumentPosition(filters)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 });
 
 describe('Button', () => {
-    const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ');
-
-    it('has a height, a text size and a fill under the pointer for each of its looks', () => {
-        render(
-            <>
-                <Button>Save</Button>
-                <Button variant="outline" size="sm">
-                    Export
-                </Button>
-                <Button variant="ghost" size="lg" iconOnly aria-label="Close" />
-                <Button variant="danger">Delete</Button>
-                <Button variant="danger" tinted>
-                    Delete the account
-                </Button>
-            </>,
-        );
-        expect(classes('Save')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-primary']));
-        expect(classes('Export')).toEqual(
-            expect.arrayContaining(['h-control-sm', 'text-sm', 'bg-card', 'hover:bg-accent']),
-        );
-        expect(classes('Close')).toEqual(expect.arrayContaining(['size-control-lg', 'hover:bg-accent']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-danger']));
-        expect(classes('Delete the account')).toEqual(expect.arrayContaining(['h-control', 'bg-destructive/10']));
-    });
-
     it('keeps its name and its focus while what it started runs, and runs nothing twice', () => {
         const onClick = vi.fn();
         const { rerender } = render(
@@ -244,12 +254,13 @@ describe('Button', () => {
                 <AlertDialogContent>
                     <AlertDialogTitle>Delete the post?</AlertDialogTitle>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction variant="danger">Delete</AlertDialogAction>
+                    <AlertDialogAction variant="destructive">Delete</AlertDialogAction>
                 </AlertDialogContent>
             </AlertDialog>,
         );
-        expect(classes('Cancel')).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'color-danger']));
+        expect(screen.getByRole('button', { name: 'Delete' }).className, 'the one that destroys is filled').toContain(
+            'bg-(--tone)',
+        );
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
@@ -258,7 +269,7 @@ describe('Button', () => {
 describe('ActionButton', () => {
     const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ');
 
-    it('fills a coloured button, outlines it with `outlined`, and draws one without a colour on the control surface', () => {
+    it('fills a coloured button in its tone, outlines it with `outlined`, and leaves one without a colour alone', () => {
         render(
             <>
                 <ActionButton color="success">Publish</ActionButton>
@@ -269,9 +280,8 @@ describe('ActionButton', () => {
             </>,
         );
         expect(classes('Publish')).toEqual(expect.arrayContaining(['bg-(--tone)', 'color-success']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)', 'bg-card', 'color-danger']));
-        expect(classes('Export')).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
-        expect(classes('Export')).not.toContain('bg-background');
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)/50', 'color-danger']));
+        expect(classes('Export').some((name) => name.startsWith('color-'))).toBe(false);
     });
 
     it("colours the text of a link and an icon alone, and a badge in its colour's tint", () => {
@@ -293,7 +303,7 @@ describe('ActionButton', () => {
             expect(classes(name)).toEqual(expect.arrayContaining(['text-(--tone-text)', color]));
             expect(classes(name)).not.toContain('bg-(--tone)');
         }
-        expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone-subtle)', 'color-warning']));
+        expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
     });
 
     it("takes a row's height until it names a size, and a line of text's inside one", () => {
@@ -307,10 +317,8 @@ describe('ActionButton', () => {
                 </ActionButton>
             </>,
         );
-        expect(classes('Row')).toContain('h-control-sm');
-        expect(classes('Form')).toContain('h-control');
-        expect(classes('Page')).toContain('size-control-lg');
-        expect(classes('Line')).toEqual(expect.arrayContaining(['h-6', 'hit-area']));
+        const size = (name: string) => screen.getByRole('button', { name }).getAttribute('data-size');
+        expect(['Row', 'Form', 'Page', 'Line'].map(size)).toEqual(['sm', 'default', 'icon-lg', 'xs']);
     });
 
     it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
@@ -344,7 +352,7 @@ describe('StatusBadge and Banner', () => {
             <>
                 <StatusBadge color="warning">In review</StatusBadge>
                 <Banner tone="danger" title="Not saved">
-                    The post changed since you opened it.
+                    The post has changed. Reload and try again.
                 </Banner>
                 <Banner tone="info">Drafts are private.</Banner>
             </>,
@@ -352,9 +360,6 @@ describe('StatusBadge and Banner', () => {
         const badge = screen.getByText('In review').parentElement;
         expect(badge?.className).toContain('color-warning');
         expect(badge?.tagName).toBe('SPAN');
-        // P72 audit 7: core's pattern draws the badge whole, as a small rounded rectangle, not the registry's pill.
-        expect(badge?.className.split(' ')).toContain('status-badge');
-        expect(badge?.hasAttribute('data-slot')).toBe(false);
         expect(badge?.hasAttribute('data-halogen-badge')).toBe(true);
         expect(badge?.getAttribute('data-halogen-color')).toBe('warning');
         expect(screen.getByRole('alert').textContent).toContain('Not saved');
@@ -372,10 +377,7 @@ describe('ResponsiveDialog', () => {
             </ResponsiveDialog>,
         );
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
-        // P72: on the line of a snug heading, as a sheet's close is, and 44 px under a coarse pointer.
-        expect([...screen.getByRole('button', { name: 'Close' }).classList]).toEqual(
-            expect.arrayContaining(['absolute', 'end-3', 'top-3', 'hit-area']),
-        );
+        expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
         cleanup();
 
         windowWidth(390);
@@ -409,19 +411,6 @@ describe('ResponsiveDialog', () => {
         rerender(dialog(false));
         expect(isWindowBottomCovered()).toBe(false);
     });
-
-    it('is a modal, whose buttons sit on its own surface rather than in a band', async () => {
-        render(
-            <ResponsiveDialog open>
-                <ResponsiveDialogContent>
-                    <DialogTitle>Schedule</DialogTitle>
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>,
-        );
-        const dialog = await screen.findByRole('dialog');
-        expect(dialog.classList).toContain('responsive-dialog');
-        expect(dialog.classList).toContain('modal');
-    });
 });
 
 describe('DialogContent', () => {
@@ -437,7 +426,6 @@ describe('DialogContent', () => {
         const dialog = await screen.findByRole('dialog', { name: 'Recovery codes' });
         expect(dialog.hasAttribute('data-halogen-modal')).toBe(true);
         const close = within(dialog).getByRole('button', { name: translations['layout.close'] });
-        expect([...close.classList]).toEqual(expect.arrayContaining(['absolute', 'end-3', 'top-3', 'hit-area']));
         fireEvent.click(close);
         expect(onOpenChange.mock.calls[0][0]).toBe(false);
 
@@ -453,10 +441,9 @@ describe('DialogContent', () => {
 });
 
 describe('FilterButton and FilterChips', () => {
-    it('counts the active filters after its label, as plain text in a button one control high', () => {
+    it('counts the active filters after its label', () => {
         const { rerender } = render(<FilterButton count={2} />);
         const button = screen.getByRole('button', { name: 'Filters 2' });
-        expect(button.className.split(' ')).toContain('h-control');
         rerender(<FilterButton count={0} />);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(button);
     });
@@ -501,13 +488,6 @@ describe('SelectionBar', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
         expect(onSelect).toHaveBeenCalledOnce();
         expect(onClear).toHaveBeenCalledOnce();
-        expect(bar.className.split(' ')).toContain('selection-bar');
-        expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
-            'size-control-sm',
-        );
-        expect(screen.getByRole('button', { name: 'Select all 40 posts' }).className.split(' ')).toEqual(
-            expect.arrayContaining(['relative', 'hit-area']),
-        );
     });
 });
 
@@ -527,14 +507,12 @@ describe('Section', () => {
         );
         const section = screen.getByRole('group', { name: 'Publishing' });
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
-        expect(section.hasAttribute('data-variant')).toBe(false);
         expect(within(section).getByRole('heading', { level: 2, name: 'Publishing' })).toBeTruthy();
         expect(within(section).getByRole('heading', { level: 3, name: 'Embargo' })).toBeTruthy();
-        expect(screen.getByRole('group', { name: 'Embargo' }).getAttribute('data-variant')).toBe('compact');
-        const header = section.querySelector('[data-slot="section-header"]')!;
+        const header = section.querySelector('[data-slot="card-header"]')!;
         expect(header.textContent).toContain('When the post goes out.');
         expect(header.contains(screen.getByRole('button', { name: 'Schedule' }))).toBe(true);
-        const body = section.querySelector('[data-slot="section-body"]')!;
+        const body = section.querySelector('[data-slot="card-content"]')!;
         expect(body.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
     });
 
@@ -556,6 +534,22 @@ describe('Section', () => {
         expect(screen.getByLabelText('Publish at')).toBeTruthy();
     });
 
+    it("sets an aside's title on the page beside its card, and in a card that holds it already", () => {
+        const section = (
+            <Section title="Account" aside footer={<button type="button">Save</button>}>
+                <input aria-label="Name" />
+            </Section>
+        );
+        const cardOf = (element: HTMLElement) => element.closest('[data-halogen-card]');
+        const { rerender } = render(section);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBeNull();
+        expect(cardOf(screen.getByLabelText('Name'))).not.toBeNull();
+        expect(cardOf(screen.getByRole('button', { name: 'Save' }))).toBe(cardOf(screen.getByLabelText('Name')));
+        rerender(<FormCard footer={null}>{section}</FormCard>);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).not.toBeNull();
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBe(cardOf(screen.getByLabelText('Name')));
+    });
+
     it('takes another role, such as a landmark, under the same name', () => {
         render(
             <Section role="region" title="AI access">
@@ -568,7 +562,7 @@ describe('Section', () => {
 });
 
 describe('PopupSearch', () => {
-    it("searches a popup's options in a field's look, apart from the popup's own slab", async () => {
+    it("searches a popup's options from a named field", async () => {
         render(
             <Combobox<string> items={['news']} defaultOpen>
                 <ComboboxTrigger>Category</ComboboxTrigger>
@@ -580,14 +574,12 @@ describe('PopupSearch', () => {
         );
         const search = await screen.findByRole('combobox', { name: 'Search Category' });
         expect(search.getAttribute('placeholder')).toBe('Search…');
-        const group = search.closest('[data-slot="input-group"]')!;
-        expect([...group.classList]).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
-        expect(group.parentElement?.getAttribute('data-slot')).not.toBe('combobox-content');
+        expect(screen.queryByRole('button', { name: /open/i })).toBeNull();
     });
 });
 
 describe('EmptyState', () => {
-    it('takes a compact size, a heading of its level and what follows its actions', () => {
+    it('takes a heading of its level and what follows its actions', () => {
         render(
             <EmptyState
                 size="compact"
@@ -597,8 +589,9 @@ describe('EmptyState', () => {
                 end="End"
             />,
         );
-        const state = screen.getByRole('heading', { name: 'No messages', level: 3 }).closest('.empty-state')!;
-        expect(state.getAttribute('data-size')).toBe('compact');
+        const state = screen
+            .getByRole('heading', { name: 'No messages', level: 3 })
+            .closest('[data-halogen-empty-state]')!;
         expect(state.lastChild?.textContent).toBe('End');
     });
 });
@@ -617,8 +610,7 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        const bar = screen.getByRole('button', { name: 'Save' }).parentElement!;
+        const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
         expect(bar.className.split(' ')).toContain('sticky-action-bar');
-        expect(bar.hasAttribute('data-sticky-action-bar')).toBe(true);
     });
 });

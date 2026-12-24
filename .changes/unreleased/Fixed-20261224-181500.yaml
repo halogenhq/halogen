@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A table that fits has no shadow at its end and doesn''t scroll sideways, a coloured row''s pinned cells hide the text that scrolls under them, and a group''s name and a summary''s heading line up with the cells. On a phone, an icon column''s counts stand on their label''s line, a relation manager''s toolbar leaves no empty band, "Managed by" wraps beside Revoke, and the filters'' Close stands level with their heading.'
+time: 2026-12-24T18:15:00.000000+07:00

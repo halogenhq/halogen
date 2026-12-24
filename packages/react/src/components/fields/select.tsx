@@ -4,9 +4,8 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
 import {
-    Affixes,
     Chips,
     ClearButton,
     isLocked,
@@ -20,8 +19,7 @@ import {
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { SelectContent } from '@/components/patterns/select';
-import { Select as SelectRoot, SelectValue } from '@/components/ui/select';
+import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useLanguage, useTranslator } from '@/lib/i18n';
@@ -78,6 +76,9 @@ export type Choice = {
     waiting?: boolean;
     invalid: boolean;
     describedBy?: string;
+    // The label that its control draws, in a row of filters.
+    labelInside?: string;
+    affixes?: Pick<Select, 'prefix' | 'prefixIcon' | 'suffix' | 'suffixIcon'>;
     onBlur?: () => void;
     messages: Messages;
     // When the field sets one.
@@ -112,6 +113,10 @@ export function SelectField(props: Props) {
         : (dependent?.options ?? codes?.preferred ?? component.options ?? []);
     const optionGroups = codes ? [{ label: '', options: codes.others }] : (component.optionGroups ?? []);
     const options = [...ungrouped, ...optionGroups.flatMap((group) => group.options)];
+    // Chips take the start of their box, and a prefix the place before it.
+    const hasAffixes = !!(component.prefix || component.prefixIcon || component.suffix || component.suffixIcon);
+    const hasChips = !!multiple && (remote || !!searchable || !!component.reorderable);
+    const labelInside = useLabelInside(component) && !hasAffixes && !hasChips;
     const choice: Choice = {
         name,
         id,
@@ -145,6 +150,8 @@ export function SelectField(props: Props) {
         waiting: searchesNothing && !disabled && !!parentLabel,
         invalid: !!error,
         describedBy: ariaDescribedBy,
+        labelInside: labelInside ? component.label : undefined,
+        affixes: component,
         onBlur,
         messages: {
             loading: t('forms.fields.select.searching'),
@@ -187,36 +194,34 @@ export function SelectField(props: Props) {
     const search = JSON.stringify(related.params);
 
     return (
-        <Field data-invalid={!!error}>
-            <FieldHeading component={component} id={id} />
-            <Affixes component={component}>
-                {remote && multiple ? (
-                    <RelationshipMultiple
-                        key={search}
-                        {...list}
-                        labels={Array.isArray(optionLabel) ? optionLabel : []}
-                        related={related}
-                    />
-                ) : remote ? (
-                    <RelationshipSingle
-                        key={search}
-                        {...single}
-                        label={typeof optionLabel === 'string' ? optionLabel : undefined}
-                        related={related}
-                    />
-                ) : multiple ? (
-                    // Its chips are what the user orders, which a select without a search doesn't draw.
-                    searchable || choice.reorderable ? (
-                        <SearchableMultiple {...list} />
-                    ) : (
-                        <PlainMultiple {...list} />
-                    )
-                ) : searchable ? (
-                    <SearchableSingle {...single} />
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
+            {!labelInside && <FieldHeading component={component} id={id} />}
+            {remote && multiple ? (
+                <RelationshipMultiple
+                    key={search}
+                    {...list}
+                    labels={Array.isArray(optionLabel) ? optionLabel : []}
+                    related={related}
+                />
+            ) : remote ? (
+                <RelationshipSingle
+                    key={search}
+                    {...single}
+                    label={typeof optionLabel === 'string' ? optionLabel : undefined}
+                    related={related}
+                />
+            ) : multiple ? (
+                // Its chips are what the user orders, which a select without a search doesn't draw.
+                searchable || choice.reorderable ? (
+                    <SearchableMultiple {...list} />
                 ) : (
-                    <PlainSingle {...single} />
-                )}
-            </Affixes>
+                    <PlainMultiple {...list} />
+                )
+            ) : searchable ? (
+                <SearchableSingle {...single} />
+            ) : (
+                <PlainSingle {...single} />
+            )}
             <FieldHelperText component={component} id={id} value={value} />
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
@@ -325,9 +330,9 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative @md:max-w-field-select">
-                <Trigger choice={choice}>
-                    <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
+            <div data-slot="select" className="relative @md:max-w-80">
+                <Trigger choice={choice} clears={clears && value !== null}>
+                    <ChosenValue choice={choice} />
                 </Trigger>
                 {clears && <SelectClear render={<ClearButton />} />}
             </div>
@@ -339,8 +344,16 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
 }
 
 // The server that renders the page may name a code otherwise than the browser.
-function ChosenValue({ choice, className }: { choice: Choice; className?: string }) {
-    return <SelectValue className={className} suppressHydrationWarning={choice.codes} />;
+function ChosenValue({ choice }: { choice: Choice }) {
+    return (
+        <SelectValue className="min-w-0">
+            {(state) => (
+                <span className="truncate" suppressHydrationWarning={choice.codes}>
+                    {state.placeholder ? choice.placeholder : state.label}
+                </span>
+            )}
+        </SelectValue>
+    );
 }
 
 function PlainMultiple({ choice, value, onChange }: ListProps) {

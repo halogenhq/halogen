@@ -53,7 +53,11 @@ describe('CheckboxListField', () => {
         expect(document.getElementById(published.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
             'Readers can see it.',
         );
-        expect(screen.getByRole('checkbox', { name: 'Archived' }).getAttribute('aria-disabled')).toBe('true');
+        const archived = screen.getByRole('checkbox', { name: 'Archived' });
+        expect(archived.getAttribute('aria-disabled')).toBe('true');
+        const isRow = (checkbox: HTMLElement) =>
+            checkbox.closest('[data-slot="field"]')!.classList.contains('choice-row');
+        expect([isRow(published), isRow(archived)], 'a label alone takes the whole row').toEqual([false, true]);
         fireEvent.click(published);
         expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search Title' }), { target: { value: 'pub' } });
@@ -61,7 +65,7 @@ describe('CheckboxListField', () => {
             'true',
         ]);
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
-        expect(screen.getByRole('status').textContent).toBe('No options match.');
+        expect(screen.getByRole('status').textContent).toBe('No options match');
     });
 
     it("loads a relationship's records from the field-options endpoint", async () => {

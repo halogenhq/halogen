@@ -28,7 +28,6 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -76,6 +75,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+			// The list colors each post's section.
+			query = query.With("category")
 			if user.Role.IsWriter() {
 				return query.Where("user_id", "=", user.ID)
 			}
@@ -148,119 +149,118 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				// Side by side once the form has 48 rem: the aside's 320 px
 				// leave the writing column a readable measure.
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
-					form.NewSection("Content").Schema(
-						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
-						form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
-						form.NewGrid().Schema(
-							form.NewToggleButtons(&p.Stage).
-								EnumOptions(workflow...).
-								EnumColors(workflow...).
-								EnumIcons(workflow...).
-								Default(models.StageDraft).
-								Grouped(),
+					form.NewGroup().Schema(
+						form.NewSection("Content").Schema(
+							form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
+							form.NewTextarea(&p.Excerpt).
+								Rows(3).
+								Autosize().
+								MaxLength(500).
+								RequiredIf(&p.Stage, models.StageReady).
+								HelperText("Required before the post is ready").
+								BelowContent(form.NewCharacterCountSlot()).
+								ColumnSpanFull(),
+							contentEditor(p),
+							// Covers are licensed: the local disk is private, and the
+							// previews use signed URLs that expire. The website's cover
+							// slot is 16:9 and 640 pixels wide.
+							form.NewFileUpload(&p.Cover).
+								Image().
+								Disk("local").
+								Directory("covers").
+								AcceptedFileTypes("image/jpeg", "image/png", "image/webp").
+								MaxSize(2048).
+								ImageAspectRatio(form.AspectRatio{Width: 16, Height: 9}).
+								ImageDimensions(form.ImageDimensions{MinWidth: 640}).
+								ColumnSpanFull(),
+							form.NewCheckbox(&p.CoverLicensed).
+								Label("Licensed cover").
+								HelperText("The magazine holds the rights to this cover").
+								Accepted().
+								VisibleWhen(form.Field(&p.Cover).Filled()),
+						),
+						form.NewSection("Details").Columns(2).Schema(
+							form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
 							// An editor tags a post with a topic the magazine
 							// hasn't covered yet without leaving it.
 							form.NewBelongsToManySelect(&p.Tags, "name").Label("Tags").CreateOptionForm(),
-						),
-						// An editor files a contributor's post: they see its
-						// category but list none to choose.
-						form.NewGrid().Schema(
+							// An editor files a contributor's post: they see its
+							// category but list none to choose.
 							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
+							// Writers see the reviewer an editor chose but can't
+							// change it. Only verified staff review, found by name
+							// or email, and the editor tells them apart by their
+							// portraits.
+							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+								Label("Reviewer").
+								EditableFor(policies.AssignReviewer).
+								QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+									return query.WhereNotNull("email_verified_at")
+								}).
+								SearchableColumns("name", "email").
+								OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
+									return reviewer.Name + " (" + reviewer.Email + ")"
+								}).
+								OptionImageFunc(func(reviewer *models.User) string {
+									if url := avatar(reviewer); url != nil {
+										return *url
+									}
+									return ""
+								}).
+								VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
+							form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
+							// Đồng, read and grouped as the staff member's
+							// language writes them.
+							form.NewTextInput(&p.Fee).
+								Money("VND").
+								MinValue(0).
+								VisibleFor(policies.ViewFee),
+							form.NewGrid().ResponsiveColumns(always(2)).ColumnSpanFull().Schema(
+								entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
+								entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
+							),
 						),
-						// Writers see the reviewer an editor chose but can't
-						// change it. Only verified staff review, found by name
-						// or email, and the editor tells them apart by their
-						// portraits.
-						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
-							Label("Reviewer").
-							EditableFor(policies.AssignReviewer).
-							QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
-								return query.WhereNotNull("email_verified_at")
-							}).
-							SearchableColumns("name", "email").
-							OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
-								return reviewer.Name + " (" + reviewer.Email + ")"
-							}).
-							OptionImageFunc(func(reviewer *models.User) string {
-								if url := avatar(reviewer); url != nil {
-									return *url
-								}
-								return ""
-							}).
-							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
-						form.NewTextarea(&p.Excerpt).
-							Rows(3).
-							Autosize().
-							MaxLength(500).
-							RequiredIf(&p.Stage, models.StageReady).
-							HelperText("The teaser under the headline, which a post needs before it's ready.").
-							BelowContent(form.NewCharacterCountSlot()).
-							ColumnSpanFull(),
-						contentEditor(p),
-						// Covers are licensed: the local disk is private, and the
-						// previews use signed URLs that expire. The website's cover
-						// slot is 16:9 and 640 pixels wide.
-						form.NewFileUpload(&p.Cover).
-							Image().
-							Disk("local").
-							Directory("covers").
-							AcceptedFileTypes("image/jpeg", "image/png", "image/webp").
-							MaxSize(2048).
-							ImageAspectRatio(form.AspectRatio{Width: 16, Height: 9}).
-							ImageDimensions(form.ImageDimensions{MinWidth: 640}).
-							ColumnSpanFull(),
-						form.NewCheckbox(&p.CoverLicensed).
-							Label("Licensed cover").
-							HelperText("The magazine holds the rights to this cover.").
-							Accepted().
-							VisibleWhen(form.Field(&p.Cover).Filled()),
-						form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
-						// Đồng, read and grouped as the staff member's
-						// language writes them.
-						form.NewTextInput(&p.Fee).
-							Money("VND").
-							MinValue(0).
-							HelperText("What the magazine pays a freelance writer.").
-							VisibleFor(policies.ViewFee),
-						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
-						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Publishing").
-							Description("When and to whom readers see the post.").
 							Icon(schema.IconSend).
-							Compact().
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
+								// Two to a line in the aside, in the order that a
+								// post goes through them.
+								form.NewToggleButtons(&p.Stage).
+									EnumOptions(workflow...).
+									EnumColors(workflow...).
+									EnumIcons(workflow...).
+									Default(models.StageDraft).
+									ResponsiveColumns(always(2)),
 								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
 									VisibleWhen(form.Field(&p.Published).IsTrue()).
 									EditableFor(policies.PublishPosts),
-								form.NewDatePicker(&p.ExpiresOn).HelperText("The last day the post is shown."),
+								form.NewDatePicker(&p.ExpiresOn).HelperText("Last day on the website"),
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
-									Descriptions(visibilityDescriptions()).
-									Default(models.VisibilityPublic).
-									Inline(),
+									Descriptions(descriptionsOf([]models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}, models.Visibility.Description)).
+									Default(models.VisibilityPublic),
 								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
-									HelperText("Pin the post to the top of the home page.").
+									HelperText("Shown at the top of the home page").
 									VisibleFor(policies.FeaturePosts),
 							),
 						form.NewSection("Search engines").
 							Icon(schema.IconSearch).
-							Compact().
 							Collapsed().
 							Schema(
 								form.NewTextInput(&p.SEOTitle).
 									Label("SEO title").
 									DeriveFrom(&p.Title, schema.DeriveTransformCopy).
 									MaxLength(255).
-									HelperText("Follows the title until edited."),
+									HelperText("Created from the title"),
 								form.NewTextInput(&p.CanonicalURL).
 									Label("Canonical URL").
 									URL().
@@ -268,7 +268,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									Hint(form.Markdown("Set on **import**")).
 									HintColor(schema.ColorInfo).
 									HintIcon(schema.IconLock).
-									HintIconTooltip("An imported post points search engines at the address where it first ran."),
+									HintIconTooltip("An imported post points search engines at the address where it first ran"),
 							),
 					),
 				),
@@ -279,7 +279,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// offers to pull the syndication partners' feed.
 		Table(func(p *models.Post) *table.Table {
 			return postsTable(p).Tabs(
-				table.NewTab("all").Label("All").Icon(schema.IconList),
+				table.NewTab("all").Label("All").Icon(schema.IconList).BadgeCount(),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
 				table.NewTab("needs_review").Label("No reviewer").Icon(schema.IconScanEye).
@@ -354,7 +354,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			previewPost(),
 			addComment(comments),
 		).
-		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("Every post of the title, from pitch to publication.")).
+		RecordSubNavigation(postPages()).
 		// The newsletter's issues that lead with the post, under its form and
 		// its article.
 		RelationManagers(PostIssues())
@@ -367,9 +367,12 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).Toggleable().CardBadge(),
-		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
-		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
+		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).
+			IconFunc(func(post *models.Post) schema.Icon { return post.Stage.Icon() }).
+			Toggleable().CardBadge(),
+		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
+		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().
+			ColorFunc(func(post *models.Post) schema.Color { return post.Category.Swatch() }).VisibleFor(policies.ViewAnyCategories).CardMeta(),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
 		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 		table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
@@ -498,7 +501,7 @@ func dayFirst(cell string) string {
 func savedPost(ctx context.Context, posts *Resource[models.Post], post *models.Post) *halogen.Notification {
 	body := post.Title
 	if post.Published {
-		body = lang.Get(ctx, ":title is live: readers see this version now.", "title", post.Title)
+		body = lang.Get(ctx, ":title is live: readers see this version now", "title", post.Title)
 	}
 	toast := halogen.NewNotification(lang.Get(ctx, "Post saved")).Status(schema.StatusSuccess).Body(body)
 	if view, err := posts.ViewURL(ctx, post); err == nil {
@@ -611,15 +614,11 @@ type Publish struct {
 	posts *Resource[models.Post]
 }
 
-// Definition shows the action on the posts that aren't published yet, with
-// the headline that readers will see in its modal.
+// Definition shows the action on the posts that aren't published yet.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
 	return d.Label("Publish").PastLabel("Published").
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
-		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
-			return i18n.LabelWith("Readers see “:title” on the website.", "title", post.Title)
-		}).
 		// Alt and Shift with P, which a field's typing never presses.
 		KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift()).
 		Schema(func(in *PublishInput) []form.Component {
@@ -627,7 +626,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 				form.NewDateTimePicker(&in.PublishedAt).
 					Label("Publish at").
 					MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-					HelperText("The date readers see, now if empty. To publish later, choose Schedule instead."),
+					HelperText("Leave empty to use the current time"),
 			}
 		}).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
@@ -675,7 +674,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Published.")).
+	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Published")).
 		Status(schema.StatusSuccess).
 		Body(post.Title).
 		Persistent().
@@ -718,8 +717,7 @@ func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInp
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
 					Required().
-					AfterDate(form.RelativeDateNow).
-					HelperText("The post waits in the editorial calendar until then."),
+					AfterDate(form.RelativeDateNow),
 			}
 		}).
 		ModalHeading("Schedule the post").
@@ -739,7 +737,7 @@ func (SchedulePost) Handle(ctx context.Context, post *models.Post, _ *models.Use
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Scheduled.")), nil
+	return action.Success(lang.Get(ctx, "Scheduled")), nil
 }
 
 // Fill starts the modal from the time that Publish's modal holds.
@@ -758,7 +756,7 @@ type PublishSelected struct{}
 func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
 	return d.Label("Publish").PastLabel("Published").
 		RequiresConfirmation().
-		ModalDescription("Readers see the selected posts that are ready at once.").
+		ModalDescription("Only posts that are ready are published").
 		DeselectRecordsAfterCompletion().
 		RateLimit(rate.PerMinute(10)).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
@@ -948,11 +946,11 @@ func mayMove(ctx context.Context, user *models.User, post *models.Post, _, to mo
 	ready := to == models.StageReady
 	switch {
 	case user.Role.IsWriter() && ready:
-		return auth.Deny(lang.Get(ctx, "The editors review a post before it's ready."))
+		return auth.Deny(lang.Get(ctx, "The editors review a post before it's ready"))
 	case user.Role.IsWriter():
 		return SubmitForReview{}.Authorize(ctx, user, post)
 	case ready && (post.Excerpt == nil || strings.TrimSpace(*post.Excerpt) == ""):
-		return auth.Deny(lang.Get(ctx, "A ready post needs an excerpt."))
+		return auth.Deny(lang.Get(ctx, "A ready post needs an excerpt"))
 	}
 
 	return nil
@@ -964,15 +962,6 @@ func pinned(p *models.Post) schema.Icon {
 	}
 
 	return ""
-}
-
-func visibilityDescriptions() map[string]string {
-	descriptions := map[string]string{}
-	for _, visibility := range []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate} {
-		descriptions[string(visibility)] = visibility.Description()
-	}
-
-	return descriptions
 }
 
 // SyncPartnerFeed pulls the partners' feed into the posts: each new article
@@ -992,7 +981,7 @@ type feedArticle struct {
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Sync partner feed").PastLabel("Synced the partner feed").
 		RequiresConfirmation().
-		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
+		ModalDescription("New articles become drafts. Existing titles and excerpts are overwritten.")
 }
 
 // Authorize lets the editors sync the feed.
@@ -1043,7 +1032,7 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Synced the partner feed: :filed new, :updated updated.", "filed", filed, "updated", updated)), nil
+	return action.Success(lang.Get(ctx, "Synced the partner feed: :filed new, :updated updated", "filed", filed, "updated", updated)), nil
 }
 
 // MaxDrafts is how many unpublished posts a writer keeps at once, in /admin

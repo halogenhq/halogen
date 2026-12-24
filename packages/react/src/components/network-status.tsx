@@ -88,9 +88,9 @@ export const NetworkStatus = memo(function NetworkStatus() {
 
     return (
         // Under the sticky top bar, by its height's token, so that it stays in view as the page scrolls.
-        <div data-network-status="" role="status" className="sticky top-topbar z-sticky">
+        <div data-network-status="" role="status" className="sticky top-(--header-height) z-10">
             {!online && (
-                <p className="flex items-center gap-2 border-b border-warning/40 bg-warning-subtle px-page py-2 text-sm text-warning-text">
+                <p className="flex items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 sm:px-6 xl:px-8 py-2 text-sm text-warning-text">
                     <WifiOffIcon aria-hidden="true" className="size-4 shrink-0" />
                     {t('network.offline')}
                 </p>

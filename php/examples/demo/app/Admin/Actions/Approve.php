@@ -52,6 +52,6 @@ final class Approve extends Action
     {
         $this->moderate($record, CommentStatus::Approved);
 
-        return ActionResult::success(__('Comment approved.'));
+        return ActionResult::success(__('Comment approved'));
     }
 }

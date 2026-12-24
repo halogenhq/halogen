@@ -1,9 +1,8 @@
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import { memo, useCallback, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { EnvironmentBadge } from '@/components/environment-indicator';
 import { PanelLink } from '@/components/panel-link';
 import { NameTip } from '@/components/patterns/tip';
@@ -37,20 +36,17 @@ const SIDEBAR_ID = 'halogen-sidebar';
 // Only a panel with tenants draws the tenant menu.
 export const TenantMenu = lazyExport(() => import('@/components/shell/tenant-menu'), 'TenantMenu');
 
-// As high as the menu's trigger, so that what follows it doesn't move as it arrives (UX-062). The sidebar sits on the
-// skeleton's own tone, so it takes the sidebar's next step.
+// As high as the menu's trigger, so that what follows it doesn't move as it arrives (UX-062).
 export function TenantMenuPlaceholder({ placement }: { placement: 'sidebar' | 'topbar' }) {
     return placement === 'sidebar' ? (
-        <Skeleton className="h-12 w-full bg-sidebar-accent group-data-[collapsible=icon]:size-8" />
+        <Skeleton className="h-12 w-full group-data-[collapsible=icon]:size-8" />
     ) : (
         <Skeleton className="h-10 w-40 shrink-0" />
     );
 }
 
-// The registry's width on a phone.
-const SIDEBAR_WIDTH_OVER_PAGE = '18rem';
-
-export function SidebarToggle() {
+// Pulled out by `className` where its icon, rather than its box, lines up with what is under it.
+export function SidebarToggle({ className }: { className?: string }) {
     const t = useTranslator();
     const { overPage, expanded, toggle } = useShellSidebar();
     return (
@@ -61,9 +57,8 @@ export function SidebarToggle() {
             render={
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="sm"
-                    className={disclosureToggle}
+                    size="icon-sm"
+                    className={className}
                     data-sidebar="trigger"
                     aria-expanded={expanded}
                     aria-controls={overPage ? undefined : SIDEBAR_ID}
@@ -114,9 +109,7 @@ export const AppSidebar = memo(function AppSidebar() {
                             ) : (
                                 <>
                                     <BrandMonogram panel={panel} />
-                                    <span className="truncate font-semibold text-sidebar-accent-foreground">
-                                        {panel.brandName}
-                                    </span>
+                                    <span className="truncate font-semibold">{panel.brandName}</span>
                                 </>
                             )}
                         </SidebarMenuButton>
@@ -129,7 +122,7 @@ export const AppSidebar = memo(function AppSidebar() {
                     </Suspense>
                 )}
             </SidebarHeader>
-            <SidebarContent className="scroll-fade-b">
+            <SidebarContent>
                 <RenderHook hook="sidebarNavStart" />
                 <NavMain />
                 <RenderHook hook="sidebarNavEnd" />
@@ -159,10 +152,11 @@ export const AppSidebar = memo(function AppSidebar() {
     return (
         <Sidebar
             side={side}
-            variant="inset"
             collapsible={collapsible}
-            // The registry gives a sidebar that never collapses no variant, which the sheet beside it reads.
-            {...(collapsible === 'none' && { 'data-variant': 'inset', className: 'peer p-2' })}
+            variant="inset"
+            // The registry gives a sidebar that never collapses no variant, which the frame beside it reads, and lets
+            // it scroll away with the page.
+            {...(collapsible === 'none' && { 'data-variant': 'inset', className: 'peer sticky top-0 h-svh p-2' })}
             id={SIDEBAR_ID}
             data-halogen-sidebar=""
             data-halogen-state={collapsed ? 'collapsed' : 'expanded'}
@@ -200,15 +194,14 @@ function SidebarSheet({
                 data-sidebar="sidebar"
                 data-slot="sidebar"
                 data-mobile="true"
-                className="w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground"
-                style={{ '--sidebar-width': SIDEBAR_WIDTH_OVER_PAGE } as CSSProperties}
+                className="w-72 gap-0 bg-sidebar p-0 text-sidebar-foreground"
             >
                 <SheetHeader className="sr-only">
                     <SheetTitle>{heading}</SheetTitle>
                 </SheetHeader>
                 <div className="flex h-full w-full flex-col">{children}</div>
                 <SheetClose
-                    render={<Button variant="ghost" iconOnly size="sm" className="absolute end-2 top-2" />}
+                    render={<Button variant="ghost" size="icon-sm" className="absolute end-2 top-2" />}
                     aria-label={closeLabel}
                 >
                     <XIcon aria-hidden="true" />

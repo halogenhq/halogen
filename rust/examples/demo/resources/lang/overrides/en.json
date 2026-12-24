@@ -2,11 +2,11 @@
     "activity.event.reindexed": "Reindexed",
     "tenancy.menu.label": "Switch publication",
     "tenancy.menu.search.label": "Search publications",
-    "tenancy.menu.search.empty": "No publication matches.",
-    "tenancy.waiting": "You aren't a member of any publication yet. Once someone adds you to one, you'll find it here.",
+    "tenancy.menu.search.empty": "No publication matches",
+    "tenancy.waiting": "You're not in a publication yet. Ask an editor to add you.",
     "oauth.consent.all_tenants": "Every publication of yours, now and later",
     "ai.tokens.all_tenants": "Every publication of yours, now and later",
     "ai.tokens.chosen_tenants": "Chosen publications",
-    "ai.tokens.invalid_tenants": "Choose among the publications you belong to.",
-    "ai.tokens.tenants_required": "Choose at least one publication, or all of them."
+    "ai.tokens.invalid_tenants": "Choose a publication from the list",
+    "ai.tokens.tenants_required": "Choose at least one publication"
 }

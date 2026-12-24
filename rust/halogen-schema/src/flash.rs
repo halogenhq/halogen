@@ -8,7 +8,7 @@ use crate::{IconNodes, Notification, UndoneRun};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flash {
-    /// The toasts to show, in the order the request sent them, such as a save's "Created." and the
+    /// The toasts to show, in the order the request sent them, such as a save's "Created" and the
     /// toast of the resource's `after_create` hook beside it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub toasts: Vec<Notification>,
@@ -77,13 +77,13 @@ mod tests {
     #[test]
     fn the_toasts_keep_their_order_and_leave_out_an_empty_body() {
         let toasts = round_trip(Flash {
-            toasts: vec![toast("Created."), toast("Confirmation email sent")],
+            toasts: vec![toast("Created"), toast("Confirmation email sent")],
             ..Flash::default()
         });
         assert_eq!(
             toasts,
             json!({ "toasts": [
-                { "title": "Created.", "status": "success" },
+                { "title": "Created", "status": "success" },
                 { "title": "Confirmation email sent", "status": "success" },
             ] })
         );

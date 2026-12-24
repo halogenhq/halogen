@@ -40,7 +40,7 @@ export function SubNavigation({ items, children }: Props) {
         <div
             data-halogen-sub-navigation={position}
             className={cn(
-                'flex min-w-0 gap-region',
+                'flex min-w-0 gap-3 sm:gap-5',
                 column ? 'items-start' : 'flex-col',
                 column && position === 'end' && 'flex-row-reverse',
             )}
@@ -54,13 +54,16 @@ export function SubNavigation({ items, children }: Props) {
                     orientation={column ? 'vertical' : 'horizontal'}
                     className="flex-col"
                 >
-                    <div ref={edges} className={cn('relative', !column && ['tab-row', FADE.start, FADE.end])}>
-                        {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
-                        <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
+                    <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
+                        <div ref={setRow} className={cn(!column && 'overflow-x-auto')}>
                             <TabsList
                                 variant="line"
                                 aria-label={label}
-                                className={cn(column ? 'w-full' : 'justify-start')}
+                                className={cn(
+                                    column
+                                        ? 'w-full'
+                                        : 'w-max min-w-full justify-start gap-6 p-0 shadow-[inset_0_-1px_var(--border)] group-data-horizontal/tabs:h-11 max-sm:gap-4',
+                                )}
                             >
                                 {items.map((item) => (
                                     <TabsTrigger
@@ -68,9 +71,21 @@ export function SubNavigation({ items, children }: Props) {
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
-                                        className="flex-none group-data-vertical/tabs:min-h-nav-item"
+                                        className={cn(
+                                            'flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
+                                            // The labels keep the page's edge, and their targets meet between them.
+                                            !column &&
+                                                'before:absolute before:-inset-x-2 before:inset-y-0 sm:before:-inset-x-3',
+                                        )}
                                     >
-                                        {item.icon && <Icon name={item.icon} aria-hidden="true" />}
+                                        {/* A phone's row has room for the labels of a record's pages alone. */}
+                                        {item.icon && (
+                                            <Icon
+                                                name={item.icon}
+                                                aria-hidden="true"
+                                                className={item.label ? 'max-sm:hidden' : undefined}
+                                            />
+                                        )}
                                         {item.label}
                                         {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
                                     </TabsTrigger>
@@ -88,6 +103,6 @@ export function SubNavigation({ items, children }: Props) {
 
 // The fade over each edge of the row where items scroll out of view, as `watchScrollEdges` marks it.
 const FADE = {
-    start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-raised before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-(--duration-fast) rtl:before:bg-linear-to-l data-[scrolled-start]:before:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-raised after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r data-[scrolled-end]:after:opacity-100',
+    start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-1 before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-100 rtl:before:bg-linear-to-l data-[scrolled-start]:before:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-1 after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-r data-[scrolled-end]:after:opacity-100',
 };

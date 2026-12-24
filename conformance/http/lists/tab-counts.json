@@ -25,7 +25,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "tabCounts": { "needs_review": 0, "scheduled": 0 } }
+                "props": { "tabCounts": { "all": 60, "needs_review": 0, "scheduled": 0 } }
             }
         }
     ]

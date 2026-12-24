@@ -100,12 +100,32 @@ describe('DataTableBoard', () => {
         expect((await screen.findByText('Author', { selector: 'dt' })).className).not.toContain('sr-only');
     });
 
+    it('leads the line under the title with a swatch, and leaves the only text of the facts without a label', async () => {
+        const category = { component: 'SelectColumn', name: 'category_id', label: 'Category', card: 'meta' };
+        const options = [{ value: '1', label: 'News' }];
+        const swatch = { category_id: { color: 'info' as const } };
+        const show = renderBoard(
+            [
+                text('excerpt', 'Excerpt', { card: 'description' }),
+                text('author', 'Author', { card: 'meta' }),
+                { ...category, options } as unknown as Column,
+            ],
+            { can: { '1': ['view'] } },
+        );
+        show([{ ...records[0], excerpt: 'What changed', category_id: '1', $cells: swatch }]);
+        const excerpt = (await screen.findByText('What changed')).closest('[data-column]')!;
+        expect(excerpt.previousElementSibling?.getAttribute('data-column')).toBe('category_id');
+        expect(screen.getByText('Author', { selector: 'dt' }).className).toBe('sr-only');
+    });
+
     it("holds a card's actions and its columns in its menu, whose choice writes as a drop does", async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         renderBoard([]);
         fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
         expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Move to' }));
+        const move = screen.getByRole('menuitem', { name: 'Move to' });
+        expect(move.closest('[role=group]')).not.toBeNull();
+        fireEvent.click(move);
         const present = await screen.findByRole('menuitemradio', { name: 'Draft', checked: true });
         expect(within(present.parentElement!).getAllByRole('menuitemradio')).toHaveLength(2);
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ready' }));
@@ -136,7 +156,7 @@ describe('DataTableBoard', () => {
                     {
                         status: 'success',
                         title: 'Post saved',
-                        body: 'Rust in production moved to Ready. The list leaves it out because of its search, tab or filters.',
+                        body: 'Rust in production moved to Ready, hidden by the current filters',
                     },
                 ],
             }),

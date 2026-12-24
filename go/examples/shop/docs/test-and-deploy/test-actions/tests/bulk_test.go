@@ -22,7 +22,7 @@ func TestASelectionShipsItsOpenOrders(t *testing.T) {
 
 	keys := []any{pending.Number, delivered.Number}
 	list := halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", keys, nil)
-	halogentest.AssertNotification(t, list, halogen.NewNotification("Mark as shipped: done for 1, skipped 1.").
+	halogentest.AssertNotification(t, list, halogen.NewNotification("Mark as shipped: done for 1, skipped 1").
 		Body(delivered.Number+" skipped: Only a pending or processing order ships.").
 		Status(schema.StatusWarning))
 	stored := client.Find[models.Order](pending.ID)

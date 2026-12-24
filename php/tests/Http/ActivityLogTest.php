@@ -215,7 +215,7 @@ it('logs a page\'s save, a refusal and a job\'s own event', function () {
     actingAs($ada);
 
     [$denied, $run, $saved] = array_column((array) data_get(activity(), 'records.data'), 'entry');
-    expect($denied)->toMatchArray(['kind' => 'security', 'event' => 'authorization_denied', 'label' => 'Was denied a page'])
+    expect($denied)->toMatchArray(['kind' => 'security', 'event' => 'authorization_denied', 'label' => 'Tried to open a page without access'])
         ->and(data_get($denied, 'changes.*.new'))->toBe(['GET', "/ledger/posts/{$post->id}/edit"])
         ->and($run)->toMatchArray(['kind' => 'action', 'event' => 'reindexed', 'label' => 'Reindexed', 'recordUrl' => "/ledger/posts/{$post->id}"])
         ->and($saved)->toMatchArray(['kind' => 'updated', 'event' => 'page_saved', 'label' => 'Saved', 'resource' => 'settings', 'resourceLabel' => 'Settings'])
@@ -301,7 +301,7 @@ it('refuses a restore of what the log kept no value of, and of another\'s entry'
     patch("/ledger/posts/{$post->id}", ['title' => 'Rubbish']);
     $entry = logged()[0]->id;
     postJson("/ledger/posts/{$post->id}/activity/{$entry}/restore", ['fields' => ['fee', 'author_id']])->assertUnprocessable()->assertJson(['errors' => [
-        'fee' => ['This entry kept no earlier value of Fee.'], 'author_id' => ['This entry kept no earlier value of author_id.'],
+        'fee' => ['This entry kept no earlier value of Fee'], 'author_id' => ['This entry kept no earlier value of author_id'],
     ]]);
     postJson("/ledger/posts/{$post->id}/activity/{$entry}/restore", ['fields' => []])->assertUnprocessable()->assertJsonValidationErrorFor('fields');
     postJson("/ledger/posts/{$other->id}/activity/{$entry}/restore", ['fields' => ['title']])->assertNotFound();

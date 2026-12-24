@@ -64,7 +64,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Comment approved.");
+        .assert_notified(Status::Success, "Comment approved");
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(rude.id, ())
@@ -73,7 +73,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Comment marked as spam.");
+        .assert_notified(Status::Success, "Comment marked as spam");
     assert_eq!(Comment::find_or_fail(kind.id).await?.status, CommentStatus::Approved);
     assert_eq!(Comment::find_or_fail(rude.id).await?.status, CommentStatus::Spam);
 
@@ -173,7 +173,7 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
             .assert_record_action_hidden::<Approve>(comment.id)
             .assert_record_action_disabled::<MarkAsSpam>(
                 comment.id,
-                Some("Only moderators and editors moderate comments."),
+                Some("Only moderators and editors moderate comments"),
             );
         app.halogen()
             .tenant(&forge)
@@ -238,7 +238,7 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2.");
+        .assert_notified(Status::Success, "Deleted 2");
     for id in [second, third] {
         assert!(
             Comment::find_or_fail(id).await?.deleted_at.is_some(),
@@ -338,7 +338,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The comment changed since you opened it.");
+        .assert_notified(Status::Danger, "The comment has changed. Reload and try again.");
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Spam);
 
     // A moderator moved to another desk while the queue was open is refused, and the page shows the

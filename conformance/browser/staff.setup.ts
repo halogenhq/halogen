@@ -30,7 +30,7 @@ setup('admin logs in', async ({ page }) => {
     await page.waitForURL(CHALLENGE);
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
     await page.getByLabel('Recovery code', { exact: true }).fill(ADMIN_RECOVERY_CODE);
-    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await page.waitForURL('/admin/forge');
     await dashboardReady(page);
     await replaceRecoveryCodes(page, 'admin');

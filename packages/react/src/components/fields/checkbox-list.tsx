@@ -10,8 +10,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
-import { controlState, fieldSurface } from '@/components/fields/control-state';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -63,6 +62,7 @@ export function CheckboxListField(props: Props) {
                 ? checked.filter((key) => !shown.has(key))
                 : [...checked, ...enabled.map((option) => option.value).filter((key) => !checked.includes(key))],
         );
+    const selectsAll = !!bulkToggleable && enabled.length > 0 && maxItems == null;
     const grid = (options: SelectOption[], gridProps: ComponentProps<'div'>) => (
         <ChoiceGrid
             columns={gridColumns(component.columns ?? {})}
@@ -76,17 +76,22 @@ export function CheckboxListField(props: Props) {
                 const optionId = index === 0 ? id : `${id}-${index}`;
                 const isChecked = checked.includes(option.value);
                 const description = descriptions[option.value] ?? option.description;
+                const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked);
                 return (
-                    <Field key={option.value} orientation="horizontal">
+                    <Field
+                        key={option.value}
+                        orientation="horizontal"
+                        className={cn(!description && 'choice-row')}
+                        data-disabled={unavailable || undefined}
+                    >
                         <Checkbox
                             id={optionId}
                             checked={isChecked}
                             onCheckedChange={(on) => check(option.value, on === true)}
                             onBlur={onBlur}
-                            disabled={disabled || disabledOptions.has(option.value) || (full && !isChecked)}
+                            disabled={unavailable}
                             aria-invalid={!!error}
                             aria-describedby={description ? descriptionId(optionId) : undefined}
-                            className={fieldSurface}
                         />
                         <FieldContent>
                             <FieldLabel htmlFor={optionId} className="font-normal">
@@ -103,8 +108,25 @@ export function CheckboxListField(props: Props) {
     );
 
     return (
-        <FieldSet data-invalid={!!error}>
+        <FieldSet
+            data-invalid={!!error}
+            className={cn(selectsAll && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])}
+        >
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
+            {selectsAll && (
+                <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="-my-1.5 px-0"
+                    disabled={disabled}
+                    onClick={checkAll}
+                >
+                    {allChecked
+                        ? t('forms.fields.checkbox_list.deselect_all')
+                        : t('forms.fields.checkbox_list.select_all')}
+                </Button>
+            )}
             {searchable && (
                 <Input
                     type="search"
@@ -114,22 +136,7 @@ export function CheckboxListField(props: Props) {
                     aria-label={t('forms.fields.checkbox_list.search', { label: component.label })}
                     aria-controls={`${id}-options`}
                     disabled={disabled}
-                    className={cn('h-control', controlState({ disabled }))}
                 />
-            )}
-            {bulkToggleable && enabled.length > 0 && maxItems == null && (
-                <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="self-start"
-                    disabled={disabled}
-                    onClick={checkAll}
-                >
-                    {allChecked
-                        ? t('forms.fields.checkbox_list.deselect_all')
-                        : t('forms.fields.checkbox_list.select_all')}
-                </Button>
             )}
             <div
                 id={`${id}-options`}

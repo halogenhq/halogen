@@ -69,9 +69,7 @@ describe('uploadError', () => {
         expect(
             uploadError(answer(422, { message: 'Too big.', errors: { file: ['The cover may be 2 MB at most.'] } })),
         ).toBe('The cover may be 2 MB at most.');
-        expect(uploadError(answer(403, { message: 'You may not change the cover.' }))).toBe(
-            'You may not change the cover.',
-        );
+        expect(uploadError(answer(403, { message: "You can't change the cover" }))).toBe("You can't change the cover");
         expect(uploadError(new Error('offline'))).toBeUndefined();
     });
 });

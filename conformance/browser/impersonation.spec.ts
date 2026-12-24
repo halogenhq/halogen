@@ -1,5 +1,5 @@
 // An admin's "Impersonate" on the Staff list: Linh Tran, the seeded admin, acts as An Pham, the seeded author, sees the
-// panel as she does under a banner that says so, and "Stop impersonating" brings back the admin's own session. An
+// panel as she does under a banner that says so, and "Return to your account" brings back the admin's own session. An
 // admin's own row offers no impersonation. The admin logs in to a session of the scenario's own, which impersonating
 // changes, rather than the one that the other scenarios load.
 import { expect, logInThroughForm, records, test } from './support';
@@ -16,13 +16,13 @@ test('an admin sees the panel as a writer, then stops', async ({ page, errors })
     await staff.filter({ hasText: 'An Pham' }).getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Impersonate' }).click();
     await page.waitForURL('/admin/forge');
-    const banner = page.getByRole('alert').filter({ hasText: "You're acting as An Pham" });
+    const banner = page.getByRole('alert').filter({ hasText: "Acting as An Pham" });
     await expect(banner).toBeVisible();
 
     // The banner stays across visits, until the admin stops.
     await page.goto('/admin/forge/posts');
     await expect(banner).toBeVisible();
-    await banner.getByRole('button', { name: 'Stop impersonating' }).click();
+    await banner.getByRole('button', { name: 'Return to your account' }).click();
     await page.waitForURL('/admin/forge');
     await expect(banner).toHaveCount(0);
     await page.goto('/admin/forge/staff?search=Linh%20Tran');

@@ -144,7 +144,7 @@ describe('createConversation', () => {
 
         fetch.mockResolvedValueOnce(
             stream(
-                ...answered('Done.').map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId: 'm2' } : chunk)),
+                ...answered('Done').map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId: 'm2' } : chunk)),
             ),
         );
         await conversation.send('Thanks');

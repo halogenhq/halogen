@@ -521,6 +521,9 @@ final class Declarations
                     DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->helperText('Venues book their rooms by the quarter hour.')
                         ->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
                 ]),
+                Form::make([
+                    DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->hiddenLabel()->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
+                ]),
             ],
         ];
     }
@@ -667,7 +670,7 @@ final class Declarations
                     TextColumn::computed('words', fn (Post $post): int => str_word_count($post->title))->numeric(0),
                 ]),
                 self::columns(fn (Columns $post): array => [
-                    TextColumn::relationship($post->author->name)->sortable()->searchable(),
+                    TextColumn::relationship($post->author->name)->avatar()->sortable()->searchable(),
                     TextColumn::count($post->author)->label('Authors'),
                     TextColumn::sum($post->author->id)->label('Author ids'),
                 ]),
@@ -767,7 +770,7 @@ final class Declarations
             ])->recordActions([])->toolbarActions([]))],
             'select-column-relationship' => [self::list(fn (Columns $post): Table => Table::make([
                 TextColumn::make($post->title),
-                SelectColumn::relationship($post->author->name)->label('Author'),
+                SelectColumn::relationship($post->author->name)->label('Author')->colorUsing(fn (): ?Color => null),
             ])->recordActions([])->toolbarActions([]))],
             'board' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::make($post->stage)->columns(['draft' => 'Draft', 'ready' => 'Ready'])
@@ -777,6 +780,7 @@ final class Declarations
             'calendar' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title))),
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title)->color(Color::Success))),
             ],
             'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
             'summaries' => [

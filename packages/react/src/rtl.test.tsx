@@ -151,7 +151,6 @@ describe('a right-to-left page', () => {
         const group = screen.getByLabelText('Slug').closest('[data-slot=input-group]')!;
         expect(group.querySelector('[data-align=inline-start]')?.textContent).toBe('/posts/');
         expect(group.querySelector('[data-align=inline-end]')?.textContent).toBe('.html');
-        expect(group.querySelector('[data-align=inline-start]')?.className).toContain('border-e');
     });
 
     it("places a modal's close button at its inline end", () => {

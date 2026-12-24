@@ -16,6 +16,7 @@ import {
     type CustomField,
     type CustomFieldProps,
     type DateRangePicker,
+    type DateTimePicker,
     type FieldBase,
     type FieldComponent,
     type FieldSnapshot,
@@ -33,24 +34,32 @@ import {
 import type { PerSize } from '@halogenhq/core/grid';
 import { fieldUpload } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
-import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, hasHelperText, hasHint, useLabelInside } from '@/components/fields/field-label';
 import * as textInput from '@/components/fields/text-input';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
-import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
+import { ControlPlaceholder, LabelledPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
 
 // `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
 // the record's files, `downloadUrls` download them and `details` say what the viewer shows of them, by field path.
-export type FormFiles = { target: UploadTarget; urls?: FileUrls; downloadUrls?: FileUrls; details?: FileDetailsByPath };
+export type FormFiles = {
+    target: UploadTarget;
+    urls?: FileUrls;
+    downloadUrls?: FileUrls;
+    details?: FileDetailsByPath;
+    // Whom the form is about, whose initials an empty avatar shows.
+    person?: string;
+};
 
 // The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {
@@ -81,6 +90,7 @@ export type FormContext = {
     nested?: boolean;
     // Each label of fields fused into one control is for screen readers alone.
     fused?: boolean;
+    labelLinks?: Record<string, ReactNode>;
     // In a grid of their own `columns`, one column each.
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
@@ -89,6 +99,7 @@ const TextareaField = lazyExport(chunks.Textarea, 'TextareaField');
 const SelectField = lazyExport(chunks.Select, 'SelectField');
 const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
 const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerField');
+const SharedZoneField = lazyExport(chunks.DateTimePicker, 'SharedZoneField');
 const DateRangePickerField = lazyExport(chunks.DateRangePicker, 'DateRangePickerField');
 const TimePickerField = lazyExport(chunks.TimePicker, 'TimePickerField');
 const CheckboxListField = lazyExport(chunks.CheckboxList, 'CheckboxListField');
@@ -120,6 +131,31 @@ export function RangeField({ component, context }: { component: DateRangePicker;
         <Suspense fallback={<RangeFieldPlaceholder component={component} />}>
             <DateRangePickerField component={component} start={startEnd} end={endEnd} />
         </Suspense>
+    );
+}
+
+// The one zone of several date and time inputs, which hides once all of them do.
+export function ZoneItem({
+    id,
+    inputs,
+    context: { store },
+    className,
+    style,
+}: {
+    id: string;
+    inputs: DateTimePicker[];
+    context: FormContext;
+    className?: string;
+    style?: CSSProperties;
+}) {
+    const values = useFormSelector(store, (form) => inputs.map(({ name }) => form.values[name]));
+    const hidden = useFormSelector(store, () => inputs.every(({ name }) => store.getField(name).state.hidden));
+    return (
+        <div hidden={hidden} className={className} style={style}>
+            <Suspense fallback={null}>
+                <SharedZoneField id={id} inputs={inputs} values={values} />
+            </Suspense>
+        </div>
     );
 }
 
@@ -383,6 +419,7 @@ function FileUploadControl({
             downloadUrls={files?.downloadUrls?.[path]}
             details={files?.details?.[path]}
             names={names}
+            person={files?.person}
             trackUpload={store.trackUpload}
         />
     );
@@ -491,6 +528,14 @@ function showsReadOnly(component: FieldComponent) {
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {
+    const labelInside = useLabelInside(component);
+    if (labelInside && (component.component === 'Select' || component.component === 'DateTimePicker')) {
+        return (
+            <Field>
+                <LabelledPlaceholder label={component.label} />
+            </Field>
+        );
+    }
     return (
         <Field>
             <FieldHeading component={component} id={id} />
@@ -506,9 +551,9 @@ function FieldPlaceholder({ component, id }: { component: FieldComponent; id: st
 // As tall as the textarea's rows, which size the field until its content does.
 function TextareaPlaceholder({ rows }: { rows: number }) {
     return (
-        <div
+        <Skeleton
             aria-hidden="true"
-            className="animate-pulse rounded-lg border border-input bg-muted/40 text-base md:text-sm"
+            className="rounded-lg text-base md:text-sm"
             style={{ height: `calc(${rows}lh + 1rem + 2px)` }}
         />
     );
@@ -520,12 +565,9 @@ function EditorPlaceholder({ component, id }: { component: FieldBase; id: string
     return (
         <Field>
             <FieldHeading component={component} id={id} />
-            <div
-                role="status"
-                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input bg-muted/40"
-            >
-                <div className="h-9 border-b border-input" />
-                <div className="min-h-40" />
+            <div role="status" className="flex flex-col gap-2">
+                <Skeleton className="h-9 rounded-lg" />
+                <Skeleton className="min-h-38 rounded-lg" />
                 <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
             </div>
         </Field>

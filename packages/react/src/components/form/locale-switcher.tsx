@@ -83,7 +83,7 @@ export function ContentLocaleSwitcher({
                             render={
                                 <Segment
                                     value={code}
-                                    className="h-control-sm text-muted-foreground aria-pressed:text-foreground"
+                                    className="h-7 text-muted-foreground aria-pressed:text-foreground"
                                 />
                             }
                         >

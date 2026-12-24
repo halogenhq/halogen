@@ -17,8 +17,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { useSlot } from '@/hooks/use-slot';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
-import { PageHeader } from '@/components/patterns/page-header';
+import {
+    HeaderActions,
+    headerSlots,
+    ResourceHeaderActions,
+    type PrimaryChoice,
+} from '@/components/actions/header-actions';
+import { FormActionsBar } from '@/components/form/form-actions-bar';
+import { PageActionsRegion, PageDockProvider, PageHeader } from '@/components/patterns/page-header';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 import { english } from '@/test/catalog';
 
@@ -208,8 +214,8 @@ describe("A page header's actions (U8)", () => {
     it('fills one primary action, sets the destructive ones apart and keeps the others in order', () => {
         const items = [publish, remove, archive, edit, purge];
         expect(headerSlots(items, shown, 'edit')).toEqual({
-            primary: edit,
-            rest: [publish, archive],
+            primary: publish,
+            rest: [archive, edit],
             folded: [],
             destructive: [remove, purge],
         });
@@ -220,28 +226,33 @@ describe("A page header's actions (U8)", () => {
             folded: [],
             destructive: [remove, purge],
         });
-        expect(headerSlots(items, (action) => action !== edit, 'edit').primary).toBe(publish);
+        expect(headerSlots(items, (action) => action !== publish, 'edit').primary).toBe(edit);
         expect(headerSlots([archive, { ...publish, outlined: true }], shown, 'auto').primary).toBeUndefined();
     });
 
-    it("draws the View page's Edit filled at the row's end, the others outlined, and Delete at the menu's end", async () => {
-        render(
-            <HeaderActions
-                resource={resource}
-                record={{ id: 1, title: 'Hello' }}
-                actions={[publish, remove, archive, edit]}
-                states={{ edit: { url: '/admin/posts/1/edit' }, publish: {}, archive: {}, delete: {} }}
-                choice="edit"
-            />,
+    it("fills the View page's declared action in the primary, before Edit, and keeps Delete at the menu's end", async () => {
+        const view = (actions: Action[]) => (
+            <PageHeader
+                title="Hello"
+                actions={
+                    <HeaderActions
+                        resource={resource}
+                        record={{ id: 1, title: 'Hello' }}
+                        actions={actions}
+                        states={{ edit: { url: '/admin/posts/1/edit' }, publish: {}, archive: {}, delete: {} }}
+                        choice="edit"
+                    />
+                }
+            />
         );
+        const { rerender } = render(view([remove, { ...archive, color: 'warning', outlined: true }, edit]));
         const row = screen.getByRole('group', { name: 'Page actions' });
-        const editLink = within(row).getByRole('link', { name: 'Edit' });
-        expect(row.lastElementChild?.contains(editLink)).toBe(true);
-        expect(editLink.className).toContain(colorClass('primary', 'solid'));
-        expect(within(row).getByRole('button', { name: 'Publish' }).className).toContain(
-            colorClass('success', 'outline'),
-        );
-        expect(within(row).getByRole('button', { name: 'Archive' }).className).toContain('bg-card');
+        expect(row.lastElementChild?.contains(within(row).getByRole('link', { name: 'Edit' }))).toBe(true);
+        rerender(view([publish, remove, { ...archive, color: 'warning', outlined: true }, edit]));
+        const main = within(row).getByRole('button', { name: 'Publish' });
+        expect(row.lastElementChild?.contains(main)).toBe(true);
+        expect(main.dataset.halogenColor).toBe('primary');
+        expect(within(row).getByRole('button', { name: 'Archive' }).dataset.halogenColor).toBeUndefined();
         expect(within(row).queryByRole('button', { name: 'Delete' })).toBeNull();
 
         fireEvent.click(within(row).getByRole('button', { name: 'More' }));
@@ -253,48 +264,117 @@ describe("A page header's actions (U8)", () => {
         ).toEqual(['Delete']);
     });
 
-    it("keeps a list's main action beside a phone's title, and folds a record's actions into one menu", async () => {
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
-        const items = [publish, edit];
-        const states = { edit: { url: '/admin/posts/1/edit' }, publish: {} };
-        const record = { id: 1, title: 'Hello' };
-        const { rerender } = render(
+    it('draws only the danger that an action declares, on the header and in its menus', async () => {
+        const revoke: Action = { name: 'revoke', label: 'Revoke', requiresConfirmation: false };
+        const pin: Action = { name: 'pin', label: 'Pin', color: 'info', requiresConfirmation: false };
+        const drop: Action = { name: 'drop', label: 'Drop', color: 'danger', requiresConfirmation: true };
+        render(
             <PageHeader
                 title="Hello"
                 actions={
-                    <HeaderActions resource={resource} record={record} actions={items} states={states} choice="edit" />
-                }
-            />,
-        );
-        const row = () => screen.getByRole('group', { name: 'Page actions' });
-        const controls = () =>
-            [...row().querySelectorAll('button, a')].filter((control) => !control.closest('[inert]'));
-        expect(controls().map((control) => control.getAttribute('aria-label'))).toEqual(['More']);
-        fireEvent.click(within(row()).getByRole('button', { name: 'More' }));
-        const menu = await screen.findByRole('menu');
-        expect(
-            within(menu)
-                .getAllByRole('menuitem')
-                .map((item) => item.textContent),
-        ).toEqual(['Publish', 'Edit']);
-
-        rerender(
-            <PageHeader
-                title="Posts"
-                actions={
-                    <ResourceHeaderActions
+                    <HeaderActions
                         resource={resource}
-                        actions={[sync]}
-                        states={{ 'sync-partner-feed': {} }}
-                        primary={<a href="/admin/posts/create">New post</a>}
+                        record={{ id: 1, title: 'Hello' }}
+                        actions={[revoke, archive, { group: [pin, drop] }]}
+                        states={{ revoke: { color: 'danger' }, archive: { color: 'warning' }, pin: {}, drop: {} }}
+                        choice="none"
                     />
                 }
             />,
         );
-        expect(controls().map((control) => control.getAttribute('aria-label') ?? control.textContent)).toEqual([
-            'More',
-            'New post',
-        ]);
+        const row = screen.getByRole('group', { name: 'Page actions' });
+        const shown = within(row).getByRole('button', { name: 'Revoke' });
+        expect(shown.dataset.halogenColor).toBe('danger');
+        expect(shown.dataset.halogenButton).toBe('solid');
+        expect(within(row).getByRole('button', { name: 'Archive' }).dataset.halogenColor).toBeUndefined();
+        fireEvent.click(within(row).getByRole('button', { name: 'More' }));
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getByRole('menuitem', { name: 'Drop' }).dataset.variant).toBe('destructive');
+        const item = within(menu).getByRole('menuitem', { name: 'Pin' });
+        expect(item.dataset.variant).toBe('default');
+        expect(item.className).not.toContain(colorClass('info', 'text'));
+    });
+
+    describe('on a phone', () => {
+        beforeEach(() => void vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390));
+
+        const row = () => screen.getByRole('group', { name: 'Page actions' });
+        const controls = () =>
+            [...row().querySelectorAll('button, a')]
+                .filter((control) => !control.closest('[inert]'))
+                .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+        const menuItems = async () => {
+            fireEvent.click(within(row()).getByRole('button', { name: 'More' }));
+            const menu = await screen.findByRole('menu');
+            return within(menu)
+                .getAllByRole('menuitem')
+                .map((item) => item.textContent);
+        };
+        const header = (actions: Action[], choice: PrimaryChoice) => (
+            <PageHeader
+                title="Hello"
+                actions={
+                    <HeaderActions
+                        resource={resource}
+                        record={{ id: 1, title: 'Hello' }}
+                        actions={actions}
+                        states={{ edit: { url: '/admin/posts/1/edit' }, publish: {}, archive: {}, delete: {} }}
+                        choice={choice}
+                        controls={<button type="button">Discussion</button>}
+                    />
+                }
+            />
+        );
+
+        it("docks a record's main action beside the others' menu, and leaves the page's controls by the title", async () => {
+            render(
+                <PageDockProvider>
+                    {header([publish, archive, edit], 'edit')}
+                    <PageActionsRegion />
+                </PageDockProvider>,
+            );
+            expect(row().closest('[data-page-actions-bar]')).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Discussion' }).closest('[data-page-actions-bar]')).toBeNull();
+            expect(controls()).toEqual(['More', 'Publish']);
+            expect(await menuItems()).toEqual(['Archive', 'Edit']);
+        });
+
+        it('keeps the actions by the title when none is the main one', () => {
+            render(<PageDockProvider>{header([archive], 'edit')}</PageDockProvider>);
+            expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
+            expect(controls()).toEqual(['More', 'Discussion']);
+        });
+
+        it("puts them all in the menu of the form's bar, whose Save is the main one", async () => {
+            render(
+                <PageDockProvider>
+                    {header([publish, archive, remove], 'none')}
+                    <FormActionsBar sticky>
+                        <button type="button">Save</button>
+                    </FormActionsBar>
+                </PageDockProvider>,
+            );
+            const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
+            expect(bar.contains(row())).toBe(true);
+            expect(await menuItems()).toEqual(['Publish', 'Archive', 'Delete']);
+        });
+
+        it("keeps a list's New beside its menu", () => {
+            render(
+                <PageHeader
+                    title="Posts"
+                    actions={
+                        <ResourceHeaderActions
+                            resource={resource}
+                            actions={[sync]}
+                            states={{ 'sync-partner-feed': {} }}
+                            primary={<a href="/admin/posts/create">New post</a>}
+                        />
+                    }
+                />,
+            );
+            expect(controls()).toEqual(['More', 'New post']);
+        });
     });
 
     it("folds a group with the default trigger into the one More menu, before the destructive actions, and keeps a labelled group's own", async () => {
@@ -483,7 +563,7 @@ describe('DataTableBulkBar', () => {
     }
 
     // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
-    it('shows the bulk actions only once records are selected, and runs its other actions at once', () => {
+    it('shows the bulk actions only once records are selected, and runs its other actions at once', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const { container } = render(<Toolbar selected={[]} />);
         expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
@@ -500,7 +580,7 @@ describe('DataTableBulkBar', () => {
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         fireEvent.click(within(bar).getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
-        expect(within(dialog).getByText('The file holds 2 records. Choose its columns.')).not.toBeNull();
+        expect(within(dialog).getByText('2 records')).not.toBeNull();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
         expect(post).toHaveBeenCalledWith(
             '/admin/posts/exports',
@@ -688,8 +768,8 @@ describe("A page header's control height", () => {
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
-        expect(classes('Sync partner feed')).toContain('h-control');
-        expect(classes('Open actions')).toContain('size-control');
-        expect(classes('More')).toContain('size-control');
+        expect(classes('Sync partner feed')).toContain('h-8');
+        expect(classes('Open actions')).toContain('size-8');
+        expect(classes('More')).toContain('size-8');
     });
 });

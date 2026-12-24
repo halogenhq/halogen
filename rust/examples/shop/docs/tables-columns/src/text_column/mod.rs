@@ -236,6 +236,18 @@ pub mod font_family {
     }
 }
 
+pub mod avatar {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/text-column/avatar
+            TextColumn::new(Customer::name).avatar(),
+            //#endregion tables/text-column/avatar
+        ))
+    }
+}
+
 pub mod icon {
     //#region tables/text-column/21
     use halogen::Icon;

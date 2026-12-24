@@ -4,6 +4,8 @@ import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
+import { FormActionsBar } from '@/components/form/form-actions-bar';
+import { PageDockProvider, PageHeader } from '@/components/patterns/page-header';
 import { toast } from '@/lib/toast';
 import { english } from '@/test/catalog';
 
@@ -52,6 +54,23 @@ describe('PageHeaderActions', () => {
         );
         fireEvent.click(trigger);
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it("folds into the menu of the form's bar on a phone", () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        render(
+            <PageDockProvider>
+                <PageHeader
+                    title="Settings"
+                    actions={<PageHeaderActions actions={[purge]} states={{ 'purge-cache': {} }} />}
+                />
+                <FormActionsBar sticky>
+                    <button type="button">Save</button>
+                </FormActionsBar>
+            </PageDockProvider>,
+        );
+        const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
+        expect(within(bar as HTMLElement).getByRole('button', { name: 'More' })).toBeTruthy();
     });
 
     it("hides an action without a state, and shows a denial's notification instead of running", () => {

@@ -1,12 +1,12 @@
-import { colorClass, type Discussion } from '@halogenhq/core';
+import { type Discussion } from '@halogenhq/core';
 import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussions';
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSidePanel } from '@/components/patterns/side-panel';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
@@ -19,10 +19,7 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
     const { props } = usePage();
     const seenKey = lastSeenKey(props, discussion.url);
-    const side = useSidePanel('discussion', {
-        title: t('discussions.title'),
-        description: t('discussions.description'),
-    });
+    const side = useSidePanel('discussion', { title: t('discussions.title'), isSheet: true });
     const open = side.isOpen;
     const [unread, setUnread] = useState(0);
 
@@ -48,19 +45,16 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
         <>
             <Button
                 variant="outline"
-                // The header's controls share the density's control height, and a phone's icon alone is as wide.
-                className="max-sm:min-w-control"
+                // As the header's other actions. A phone's icon alone is as wide.
+                size="lg"
+                className="max-sm:min-w-9"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}
                 onClick={side.open}
             >
                 <MessageCircleIcon aria-hidden />
                 <span className="max-sm:sr-only">{t('discussions.button')}</span>
-                {unread > 0 && (
-                    <span aria-hidden className={cn('status-badge', colorClass('gray', 'subtle'))}>
-                        {unread}
-                    </span>
-                )}
+                {unread > 0 && <StatusBadge aria-hidden>{unread}</StatusBadge>}
             </Button>
             {side.portal(
                 <Suspense fallback={null}>

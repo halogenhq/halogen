@@ -12,7 +12,7 @@ const WIDTHS: Record<Width, string> = {
     '5xl': 'sm:max-w-5xl!',
     '6xl': 'sm:max-w-6xl!',
     '7xl': 'sm:max-w-7xl!',
-    full: 'sm:max-w-full-inset!',
+    full: 'sm:max-w-[calc(100%-2rem)]!',
 };
 
 export function modalWidth(width: Width | null | undefined, fallback: Width) {

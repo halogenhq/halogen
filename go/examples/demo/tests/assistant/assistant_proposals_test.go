@@ -153,15 +153,15 @@ func TestAnApprovedAttachAndDetachChangeTheSectionThatTheCardNames(t *testing.T)
 	attach["input"] = map[string]any{"lead_editor": true}
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("run-action", attach),
-		halogentest.TextReply("Attached."),
+		halogentest.TextReply("Added"),
 		halogentest.CallReply("run-action", change("detach", category.Slug)),
-		halogentest.TextReply("Detached."),
+		halogentest.TextReply("Removed"),
 	)
 	conversation := halogentest.NewAssistant(t, client, "/desk", manager)
 
 	asked := conversation.Send("Give them the section")
 	card := cardOf(t, asked)
-	if want := "Attach “" + category.Name + "” (User “" + owner.Name + "”, Beats)"; card.Summary != want {
+	if want := "Add existing “" + category.Name + "” (User “" + owner.Name + "”, Beats)"; card.Summary != want {
 		t.Errorf("the card says %q, not %q", card.Summary, want)
 	}
 	if len(card.Records) != 1 || card.Count != nil || card.Records[0].Title != category.Name || card.Records[0].URL == nil || !strings.Contains(*card.Records[0].URL, "/"+category.Slug) {
@@ -176,7 +176,7 @@ func TestAnApprovedAttachAndDetachChangeTheSectionThatTheCardNames(t *testing.T)
 	}
 
 	asked = conversation.Send("Take it back")
-	if card, want := cardOf(t, asked), "Detach “"+category.Name+"” (User “"+owner.Name+"”, Beats)"; card.Summary != want {
+	if card, want := cardOf(t, asked), "Remove “"+category.Name+"” (User “"+owner.Name+"”, Beats)"; card.Summary != want {
 		t.Errorf("the card says %q, not %q", card.Summary, want)
 	}
 	conversation.Approve(asked)

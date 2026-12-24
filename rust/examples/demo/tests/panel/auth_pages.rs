@@ -22,8 +22,8 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::{event, mail};
 use serde_json::json;
 
-const CHANGE_SENT: &str = "We've emailed a link to new@example.test. Your address changes once you open it.";
-const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
+const CHANGE_SENT: &str = "Open the link sent to new@example.test to finish the change";
+const CHANGE_EXPIRED: &str = "This link has expired. Change your address again.";
 
 /// The profile's input, in English.
 fn profile() -> FormData<Profile> {
@@ -168,7 +168,7 @@ async fn an_account_mail_is_in_its_readers_language(app: Application) -> laravel
             && email.subject() == "Xác minh địa chỉ email mới của bạn"
             && email
                 .html()
-                .is_some_and(|html| html.contains("Mở liên kết bên dưới để đặt new@example.test"))
+                .is_some_and(|html| html.contains("Mở liên kết bên dưới để dùng new@example.test"))
     });
     mail.assert_queued_where::<EmailChangeNotice>(|email| {
         email.has_to("minh@example.test")

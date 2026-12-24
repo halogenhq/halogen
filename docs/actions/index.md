@@ -21,7 +21,7 @@ An action is a button that does one job, such as cancelling an order. You define
 
 For example, this action cancels an order after your team confirms:
 
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/actions/index/admin/cancel_order.go#actions/index/write-an-action-2]{meta='title="admin/cancel_order.go"'}
 
@@ -277,6 +277,8 @@ By default, an action's label comes from its name, so `CancelOrder` becomes "Can
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/trigger-label]{meta='title="app/Admin/OrderResource.php"'}
 
+In a row, a toolbar or a modal, the button takes this color. A page's header fills one action with the panel's primary color: the first with a color of its own that isn't outlined. The others there stay neutral. Only `danger` keeps its red, in the header and in its three-dot menu, since it warns of what the action does.
+
 You may call these methods in the action's definition to change it everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action]:php[Call them in `using` on the listed class] to change one place.
 
 ### Naming what it did
@@ -293,7 +295,7 @@ An action may look like a :rust[`button`]:go[`Button`]:php[`button`], a :rust[`l
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/trigger-styles]{meta='title="app/Admin/OrderResource.php"'}
 
-If the header has no room for all of its actions, the rest go into a menu. On a phone, a list keeps its main action beside the title, and a record puts all of its actions in the menu.
+If the header has no room for all of its actions, the rest go into a menu. On a phone, a list keeps its main action beside the title. A record's actions move to a bar at the bottom of the screen, with the main one as a button and the rest in a menu. On the edit page, that menu sits beside **Save**.
 
 ### Changing the size and icon position
 

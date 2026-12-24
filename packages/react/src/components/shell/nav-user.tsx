@@ -1,4 +1,12 @@
-import { colorClass, localeName, type MenuItem, type PanelUser, isPanelUrl, initials } from '@halogenhq/core';
+import {
+    avatarClass,
+    colorClass,
+    localeName,
+    type MenuItem,
+    type PanelUser,
+    isPanelUrl,
+    initials,
+} from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Fragment, memo, useRef } from 'react';
@@ -92,11 +100,13 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                                 ref={trigger}
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
-                                <UserAvatar user={auth.user} fallbackClassName="bg-sidebar-accent" />
+                                <UserAvatar user={auth.user} />
                                 <div className="grid flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-medium">{auth.user.name}</span>
                                     {auth.user.email && (
-                                        <span className="truncate text-xs text-sidebar-muted">{auth.user.email}</span>
+                                        <span className="truncate text-xs text-sidebar-foreground/70">
+                                            {auth.user.email}
+                                        </span>
                                     )}
                                 </div>
                                 <ChevronsUpDownIcon className="ms-auto size-4" />
@@ -106,7 +116,8 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" iconOnly className="size-8 rounded-full" />}
+                        // On a coarse pointer the button is wider than the avatar, which ends where the page does.
+                        render={<Button variant="ghost" size="icon" className="rounded-full pointer-coarse:-me-1.5" />}
                     >
                         <UserAvatar user={auth.user} />
                         {/* Named as the sidebar's menu is, by the user's name and email address. */}
@@ -215,13 +226,12 @@ function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: s
     );
 }
 
-// The sidebar sits on the muted tone, so its avatar takes the sidebar's next step.
-function UserAvatar({ user, fallbackClassName }: { user: PanelUser; fallbackClassName?: string }) {
+function UserAvatar({ user }: { user: PanelUser }) {
     return (
         <Avatar aria-hidden="true">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             {/* Decorative, as the image is: the user's name follows it. */}
-            <AvatarFallback aria-hidden="true" className={fallbackClassName}>
+            <AvatarFallback aria-hidden="true" className={avatarClass(user.name)}>
                 {initials(user.name)}
             </AvatarFallback>
         </Avatar>

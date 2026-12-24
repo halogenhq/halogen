@@ -2333,6 +2333,10 @@
             "additionalProperties": false,
             "description": "A layout that shows a table's records on a calendar, from the moment that a column of theirs holds. A record that the user moves writes its columns through `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.",
             "properties": {
+                "color": {
+                    "$ref": "#/$defs/Color",
+                    "description": "The color of the records on the days, `primary` unless set."
+                },
                 "defaultView": {
                     "$ref": "./query.schema.json#/$defs/CalendarView",
                     "description": "The view that opens when the query names none, the month unless set."
@@ -3805,6 +3809,10 @@
                         "helperText": {
                             "description": "Text shown under the inputs.",
                             "type": "string"
+                        },
+                        "hiddenLabel": {
+                            "description": "Whether the label is only read out to screen readers.",
+                            "type": "boolean"
                         },
                         "label": {
                             "description": "The label of the range, which names its group of inputs.",
@@ -6771,7 +6779,7 @@
             "additionalProperties": false
         },
         "Notification": {
-            "description": "A message shown to the user as a toast, such as \"Saved.\", or kept in their notifications.",
+            "description": "A message shown to the user as a toast, such as \"Saved\", or kept in their notifications.",
             "properties": {
                 "actions": {
                     "description": "The links under the body, such as \"View\" for the record that the notification is about.",
@@ -9924,7 +9932,7 @@
                     "maximum": 9007199254740991
                 },
                 "createAnother": {
-                    "description": "Whether the create page offers \"Create & create another\".",
+                    "description": "Whether the create page offers \"Create and add another\".",
                     "type": "boolean"
                 },
                 "defaultGroup": {
@@ -10574,6 +10582,13 @@
                         "iconPosition": {
                             "$ref": "#/$defs/IconPosition",
                             "description": "Where the icon sits: before the value by default, or after it."
+                        },
+                        "icons": {
+                            "description": "The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.",
+                            "items": {
+                                "$ref": "#/$defs/ValueIcon"
+                            },
+                            "type": "array"
                         }
                     }
                 }
@@ -10583,6 +10598,10 @@
             "description": "How a text column or entry formats its value.",
             "type": "object",
             "properties": {
+                "avatar": {
+                    "description": "Whether the initials of the person that the value names show before it, in a tone that the name picks.",
+                    "type": "boolean"
+                },
                 "badge": {
                     "description": "Whether the value shows as a badge.",
                     "type": "boolean"

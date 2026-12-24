@@ -29,13 +29,11 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { controlState, groupControlState } from '@/components/fields/control-state';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -162,77 +160,75 @@ export function MarkdownEditorField(props: Props) {
     };
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
-            <Tabs
-                value={tab}
-                onValueChange={(next) => next !== null && setTab(next)}
-                className={cn(
-                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-                    error && 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40',
-                    controlState({ readOnly, disabled }),
-                )}
-            >
-                <TabsList variant="line" className="h-9 w-full justify-start border-b border-border px-1">
-                    <TabsTrigger value="write" className="flex-none px-2">
-                        {t('forms.fields.editor.write')}
-                    </TabsTrigger>
-                    <TabsTrigger value="preview" className="flex-none px-2">
-                        {t('forms.fields.editor.preview')}
-                    </TabsTrigger>
-                </TabsList>
-                <TabsContent value="write" keepMounted>
-                    {!locked && (
-                        <EditorToolbar
-                            groups={component.toolbarButtons}
-                            label={t('forms.fields.editor.toolbar', { label })}
-                            renderTool={(tool) => {
-                                if (tool === 'attachFiles' && !target) return null;
-                                const { icon: ToolIcon, label: toolLabel, keys } = tools[tool];
-                                return (
-                                    <ToolButton key={tool} label={t(toolLabel)} keys={keys} onClick={() => run(tool)}>
-                                        <ToolIcon aria-hidden="true" />
-                                    </ToolButton>
-                                );
+            <InputGroup className="h-auto">
+                <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
+                    <InputGroupAddon align="block-start" className="border-b">
+                        <TabsList variant="line">
+                            <TabsTrigger value="write">{t('forms.fields.editor.write')}</TabsTrigger>
+                            <TabsTrigger value="preview">{t('forms.fields.editor.preview')}</TabsTrigger>
+                        </TabsList>
+                    </InputGroupAddon>
+                    <TabsContent value="write" keepMounted>
+                        {!locked && (
+                            <InputGroupAddon align="block-start" className="border-b">
+                                <EditorToolbar
+                                    groups={component.toolbarButtons}
+                                    label={t('forms.fields.editor.toolbar', { label })}
+                                    renderTool={(tool) => {
+                                        if (tool === 'attachFiles' && !target) return null;
+                                        const { icon: ToolIcon, label: toolLabel, keys } = tools[tool];
+                                        return (
+                                            <ToolButton
+                                                key={tool}
+                                                label={t(toolLabel)}
+                                                keys={keys}
+                                                onClick={() => run(tool)}
+                                            >
+                                                <ToolIcon aria-hidden="true" />
+                                            </ToolButton>
+                                        );
+                                    }}
+                                />
+                            </InputGroupAddon>
+                        )}
+                        <InputGroupTextarea
+                            ref={textarea}
+                            id={id}
+                            name={name}
+                            required={required}
+                            disabled={disabled}
+                            readOnly={readOnly ?? undefined}
+                            placeholder={placeholder ?? undefined}
+                            maxLength={maxLength ?? undefined}
+                            minLength={minLength ?? undefined}
+                            value={text}
+                            onChange={(event) => write(event.target.value)}
+                            onKeyDown={onKeyDown}
+                            onBlur={onBlur}
+                            aria-invalid={!!error}
+                            aria-describedby={ariaDescribedBy}
+                            spellCheck
+                            className="block min-h-40 w-full resize-y font-mono"
+                            style={{
+                                minHeight: component.minHeight ?? undefined,
+                                maxHeight: component.maxHeight ?? undefined,
                             }}
                         />
-                    )}
-                    <Textarea
-                        ref={textarea}
-                        id={id}
-                        name={name}
-                        required={required}
-                        disabled={disabled}
-                        readOnly={readOnly ?? undefined}
-                        placeholder={placeholder ?? undefined}
-                        maxLength={maxLength ?? undefined}
-                        minLength={minLength ?? undefined}
-                        value={text}
-                        onChange={(event) => write(event.target.value)}
-                        onKeyDown={onKeyDown}
-                        onBlur={onBlur}
-                        aria-invalid={!!error}
-                        aria-describedby={ariaDescribedBy}
-                        spellCheck
-                        // The editor's frame draws the field's border and rings around its tabs, toolbar and text.
-                        className={cn(
-                            'block min-h-40 resize-y rounded-none border-0 bg-transparent px-3 py-2 font-mono text-sm focus-visible:ring-0 aria-invalid:ring-0 disabled:bg-transparent md:text-sm dark:bg-transparent dark:disabled:bg-transparent',
-                            groupControlState({ disabled }),
-                        )}
+                    </TabsContent>
+                    <TabsContent
+                        value="preview"
+                        className="min-h-40 overflow-y-auto px-2.5 py-2"
                         style={{
                             minHeight: component.minHeight ?? undefined,
                             maxHeight: component.maxHeight ?? undefined,
                         }}
-                    />
-                </TabsContent>
-                <TabsContent
-                    value="preview"
-                    className="min-h-40 overflow-y-auto px-3 py-2"
-                    style={{ minHeight: component.minHeight ?? undefined, maxHeight: component.maxHeight ?? undefined }}
-                >
-                    {tab === 'preview' && <Preview markdown={text} />}
-                </TabsContent>
-            </Tabs>
+                    >
+                        {tab === 'preview' && <Preview markdown={text} />}
+                    </TabsContent>
+                </Tabs>
+            </InputGroup>
             {target && (
                 <input
                     ref={picker}

@@ -29,7 +29,7 @@ func ProfilePage() *halogen.Page[Byline, models.User] {
 	return halogen.NewPage[Byline]("Profile", policies.ViewPortal).
 		Form(func(b *Byline) *form.Form {
 			return form.New(
-				form.NewTextInput(&b.Name).Required().MaxLength(255).HelperText("Printed under your articles."),
+				form.NewTextInput(&b.Name).Required().MaxLength(255).HelperText("Shown under your articles"),
 				form.NewAIAccess(),
 			)
 		}).
@@ -41,6 +41,6 @@ func ProfilePage() *halogen.Page[Byline, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved").Status(schema.StatusSuccess), nil
 		})
 }

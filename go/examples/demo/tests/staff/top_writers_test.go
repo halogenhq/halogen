@@ -139,7 +139,7 @@ func TestABulkDeleteSkipsAWriterWhosePostsArentHandedOver(t *testing.T) {
 
 	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.CallBulkAction(admin.From(list).WithoutRedirects(), list, "delete", []any{writer.ID, departed.ID}, nil).AssertRedirect(list)
-	halogentest.AssertNotified(t, admin.Get(list).AssertOK(), schema.StatusWarning, "Deleted 1, skipped 1.")
+	halogentest.AssertNotified(t, admin.Get(list).AssertOK(), schema.StatusWarning, "Deleted 1, skipped 1")
 	client.AssertModelExists(writer).AssertModelMissing(departed)
 }
 

@@ -29,16 +29,14 @@ impl halogen::Page for EditPublicationProfilePage {
             TextInput::new(PublicationProfile::name).required().max_length(255),
             TextInput::new(PublicationProfile::tagline)
                 .max_length(255)
-                .helper_text("The line under the title on the website's masthead."),
+                .helper_text("Shown under the name on the website"),
             FileUpload::new(PublicationProfile::logo)
                 .image()
                 .disk("public")
                 .directory("publications")
                 .visibility(FileVisibility::Public)
                 .max_size(512),
-            ColorPicker::new(PublicationProfile::color)
-                .label("Accent")
-                .helper_text("The title's accent on the website."),
+            ColorPicker::new(PublicationProfile::color).label("Accent"),
         ))
     }
 
@@ -61,7 +59,7 @@ impl halogen::Page for EditPublicationProfilePage {
             .logo(profile.logo)
             .color(profile.color)
             .await?;
-        Ok(ActionResult::success(lang::get!("Publication saved.")))
+        Ok(ActionResult::success(lang::get!("Publication saved")))
     }
 }
 

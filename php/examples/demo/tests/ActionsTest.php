@@ -104,7 +104,7 @@ it('dates and publishes a post from the header of its section, for the save to w
     expect($draft->refresh()->published)->toBeFalse();
 
     $contributor = actAs(Role::Contributor);
-    $run(Post::query()->whereBelongsTo($contributor)->firstOrFail())->assertForbidden()->assertJsonPath('message', 'An editor publishes your posts.');
+    $run(Post::query()->whereBelongsTo($contributor)->firstOrFail())->assertForbidden()->assertJsonPath('message', 'An editor publishes your posts');
 });
 
 it("asks a meetup's stream whether it answers", function () {
@@ -115,7 +115,7 @@ it("asks a meetup's stream whether it answers", function () {
     foreach (['success', 'warning'] as $status) {
         $run(['online' => true, 'stream_url' => 'https://live.theforge.example/rust'])->assertOk()->assertJsonPath('notification.status', $status);
     }
-    $run(['online' => true])->assertUnprocessable()->assertJsonPath('message', "Enter the stream's https:// address first.");
+    $run(['online' => true])->assertUnprocessable()->assertJsonPath('message', "Enter the stream's https:// address first");
     Http::assertSentCount(2);
 });
 
@@ -148,9 +148,9 @@ it("clears a writer's drafts of the title, and nobody else's", function () {
 });
 
 it('counts in the language of the reader', function () {
-    expect(Plural::of(1, 'Deleted :count draft.', 'Deleted :count drafts.'))->toBe('Deleted 1 draft.');
+    expect(Plural::of(1, 'Deleted :count draft', 'Deleted :count drafts'))->toBe('Deleted 1 draft');
     app()->setLocale('vi');
-    expect(Plural::of(3, 'Deleted :count draft.', 'Deleted :count drafts.'))->toBe('Đã xóa 3 bản nháp.');
+    expect(Plural::of(3, 'Deleted :count draft', 'Deleted :count drafts'))->toBe('Đã xóa 3 bản nháp');
 });
 
 it('pins a venue where OpenStreetMap finds its address', function () {

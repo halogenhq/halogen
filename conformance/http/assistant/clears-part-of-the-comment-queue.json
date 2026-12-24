@@ -301,7 +301,7 @@
                             "summary": "Đã chạy Duyệt",
                             "records": "$any",
                             "notification": {
-                                "title": "Duyệt: đã xong 40.",
+                                "title": "Duyệt: đã xong 40",
                                 "status": "success",
                                 "actions": [
                                     {

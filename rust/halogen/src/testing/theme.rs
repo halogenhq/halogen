@@ -334,7 +334,7 @@ mod tests {
             "a token that refers to the theme's"
         );
         assert_eq!(light["--radius"], "0.75rem");
-        assert_eq!(light["--row-h"], "3rem");
+        assert_eq!(light["--spacing"], "0.25rem");
         let dark = tokens(&sheets, &preset.colors, Mode::Dark, Density::Compact);
         assert_eq!(dark["--primary"], "#7c3aed");
         assert_eq!(
@@ -342,7 +342,7 @@ mod tests {
             "a token that the theme leaves as it is"
         );
         assert_eq!(
-            dark["--row-h"], "2.25rem",
+            dark["--spacing"], "0.2rem",
             "the density of the stylesheet that it imports"
         );
 

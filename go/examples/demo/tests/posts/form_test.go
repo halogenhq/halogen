@@ -163,7 +163,7 @@ func TestTheEditorReadsThePostsInVietnamese(t *testing.T) {
 			t.Errorf("the %s field reads %v, want %s", name, got, label)
 		}
 	}
-	if help := formField(t, form, "excerpt")["helperText"]; help != "Đoạn giới thiệu dưới tiêu đề, bài viết cần có trước khi sẵn sàng." {
+	if help := formField(t, form, "excerpt")["helperText"]; help != "Cần có thì bài mới sẵn sàng" {
 		t.Errorf("the excerpt's help reads %v", help)
 	}
 	if suffix := formField(t, form, "reading_time")["suffix"]; suffix != "phút" {
@@ -178,25 +178,28 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 
 	row := layout(t, page, "Flex", "")
 	children := row["children"].([]any)
-	if row["from"] != "3xl" || children[0].(map[string]any)["heading"] != "Nội dung" || children[1].(map[string]any)["grow"] != false {
+	if row["from"] != "3xl" || children[1].(map[string]any)["grow"] != false {
 		t.Errorf("the content doesn't sit beside an aside that keeps its width from 3xl: %v", row)
 	}
+	content := children[0].(map[string]any)["children"].([]any)[0].(map[string]any)
+	if want := []any{"title", "excerpt", "content", "cover", "cover_licensed"}; content["heading"] != "Nội dung" || !slices.Equal(names(content), want) {
+		t.Errorf("the form starts with %v", content)
+	}
+	details := layout(t, page, "Section", "Chi tiết")
+	if want := []any{"user_id", "tags", "category_id", "subcategory_id", "reviewer_id", "reading_time"}; !is(t, details["columns"], `{"default": 1, "md": 2}`) || !slices.Equal(names(details)[:len(want)], want) {
+		t.Errorf("the Details section is %v", details)
+	}
 	publishing := layout(t, page, "Section", "Xuất bản")
-	if publishing["description"] != "Khi nào và những ai đọc được bài viết." || publishing["collapsible"] != true || publishing["compact"] != true {
+	if publishing["collapsible"] != true {
 		t.Errorf("the Publishing section is %v", publishing)
 	}
-	if want := []any{"published", "published_at", "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
+	if want := []any{"stage", "published", "published_at", "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
 		t.Errorf("the Publishing section holds %v", names(publishing))
 	}
 	search := layout(t, page, "Section", "Công cụ tìm kiếm")
 	if search["collapsed"] != true || !slices.Equal(names(search), []any{"seo_title", "canonical_url"}) {
 		t.Errorf("the Search engines section is %v", search)
 	}
-	grid := layout(t, page, "Grid", "")
-	if !is(t, grid["columns"], `{"default": 1, "md": 2}`) || !slices.Equal(names(grid), []any{"stage", "tags"}) {
-		t.Errorf("the first grid is %v", grid)
-	}
-
 	// The fields inside layouts are validated and written like the form's
 	// own.
 	editor.WithoutRedirects().
@@ -252,17 +255,17 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 	page := author.Get("/admin/forge/posts/create").AssertOK()
 
 	stage := formField(t, page, "stage")
-	if stage["component"] != "ToggleButtons" || stage["default"] != "draft" || stage["grouped"] != true {
+	if stage["component"] != "ToggleButtons" || stage["default"] != "draft" || !is(t, stage["columns"], `{"default": 2}`) {
 		t.Errorf("the stage is %v", stage)
 	}
 	// One enum gives the buttons their labels, colors and icons.
-	if !is(t, stage["colors"], `{"pitch": "gray", "draft": "gray", "in_review": "warning", "ready": "success"}`) ||
+	if !is(t, stage["colors"], `{"pitch": "gray", "draft": "info", "in_review": "warning", "ready": "success"}`) ||
 		!is(t, stage["icons"], `{"pitch": "lightbulb", "draft": "pencil-line", "in_review": "scan-eye", "ready": "circle-check"}`) {
 		t.Errorf("the stage's buttons are colored %v with icons %v", stage["colors"], stage["icons"])
 	}
 	visibility := formField(t, page, "visibility")
-	if visibility["component"] != "Radio" || visibility["default"] != "public" || visibility["inline"] != true ||
-		!is(t, visibility["descriptions"], `{"public": "Anyone on the website.", "members": "Readers who are signed in.", "private": "Only the staff."}`) {
+	if visibility["component"] != "Radio" || visibility["default"] != "public" ||
+		!is(t, visibility["descriptions"], `{"members": "Logged-in readers", "private": "Only the staff"}`) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 	comments := formField(t, page, "comments_enabled")

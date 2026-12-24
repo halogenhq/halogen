@@ -141,13 +141,9 @@ func (a Audience) Label() string {
 func (a Audience) Description() string {
 	switch a {
 	case AudienceBeginners:
-		return "New to the meetup's stack."
+		return "New to the topic"
 	case AudienceExperts:
-		return "Shipping it in production."
-	case AudienceStudents:
-		return "At university or a bootcamp."
-	case AudienceTeams:
-		return "Companies that send a group."
+		return "Shipping it in production"
 	}
 
 	return ""

@@ -1,11 +1,9 @@
 import type { OneTimeCodeInput } from '@halogenhq/core';
 import { resetLayoutProps, setLayoutProps } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // `code` in the form, which phones and password managers fill, and which submits the form once the last digit is in.
@@ -16,6 +14,7 @@ export function CodeField({ length, error, disabled }: { length: number; error?:
         name: 'code',
         label: t('auth.multi_factor.code'),
         required: true,
+        withoutRequiredMark: true,
         length,
         submitOnCompletion: true,
         autofocus: true,
@@ -59,7 +58,7 @@ export function RecoveryCodeField({ error, disabled }: { error?: string; disable
                 required
                 disabled={disabled}
                 aria-invalid={!!error}
-                className={cn('font-mono', fieldSurface)}
+                className="font-mono"
             />
             <FieldError>{error}</FieldError>
         </Field>

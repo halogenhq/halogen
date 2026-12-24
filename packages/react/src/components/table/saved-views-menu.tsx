@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/patterns/button';
+import { Button, type ButtonVariant } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -21,10 +21,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
-import { fieldSurface } from '@/components/fields/control-state';
 import { SubmitButton } from '@/components/submit-button';
 
 // As the server validates it.
@@ -41,6 +41,7 @@ type Props = {
     layout: TableLayout;
     onApply: (url: string) => void;
     onLayout: (layout: TableLayout) => void;
+    variant?: ButtonVariant;
     className?: string;
 };
 
@@ -57,7 +58,17 @@ export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 
 }
 
 // A change waits for a write or a visit in flight, which it would interrupt.
-export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLayout, className }: Props) {
+export function SavedViewsMenu({
+    views,
+    shown,
+    url,
+    base,
+    layout,
+    onApply,
+    onLayout,
+    variant = 'outline',
+    className,
+}: Props) {
     const t = useTranslator();
     const visiting = useIsVisiting();
     const [naming, setNaming] = useState<Naming>();
@@ -85,7 +96,7 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="outline" className={cn('min-w-0', className)} />}
+                    render={<Button variant={variant} className={cn('min-w-0', className)} />}
                     aria-label={
                         selected &&
                         [t('table.views.trigger', { name: selected.name }), isEdited && t('table.views.edited')]
@@ -100,10 +111,8 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
                     )}
                     <ChevronDownIcon aria-hidden="true" className="ms-auto text-muted-foreground" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-72">
-                    {groups.length === 0 && (
-                        <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('table.views.empty')}</p>
-                    )}
+                <DropdownMenuContent align={variant === 'ghost' ? 'end' : 'start'} className="w-72">
+                    {groups.length === 0 && <EmptyState size="compact" titleAs="p" title={t('table.views.empty')} />}
                     {groups.map((group) => (
                         <DropdownMenuGroup key={group.name}>
                             <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
@@ -265,12 +274,11 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                                 required
                                 autoComplete="off"
                                 aria-invalid={!!errors.name || undefined}
-                                className={fieldSurface}
                             />
                             <FieldError>{errors.name}</FieldError>
                         </Field>
                         {!renaming && (
-                            <Field orientation="horizontal">
+                            <Field orientation="horizontal" className="choice-row">
                                 <Checkbox
                                     id={`${id}-default`}
                                     checked={isDefault}
@@ -284,7 +292,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                             </Field>
                         )}
                         {!renaming && canShare && (
-                            <Field orientation="horizontal">
+                            <Field orientation="horizontal" className="choice-row">
                                 <Checkbox
                                     id={`${id}-shared`}
                                     checked={shared}

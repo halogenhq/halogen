@@ -338,13 +338,13 @@ func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {
 	}
 	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email", "secret"}, Format: "csv"}).
 		AssertUnprocessable().
-		AssertJSONPath("errors.columns.0", "The export has no column secret.")
+		AssertJSONPath("errors.columns.0", "The export has no column secret")
 	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{}, Format: "csv"}).
 		AssertUnprocessable().
-		AssertJSONPath("errors.columns.0", "Choose at least one column to export.")
+		AssertJSONPath("errors.columns.0", "Choose at least one column")
 	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Format: "pdf"}).
 		AssertUnprocessable().
-		AssertJSONPath("errors.format.0", "Choose one of the export's kinds of file.")
+		AssertJSONPath("errors.format.0", "Choose a format from the list")
 }
 
 func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
@@ -393,7 +393,7 @@ func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
 		admin.Get(link).
 			AssertStatus(http.StatusGone).
 			AssertInertia("Halogen/Error").
-			AssertProp("error.message", "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.")
+			AssertProp("error.message", "Files are kept for 2 days. Run it again for a new one.")
 		client.Command("halogen:prune").AssertSuccessful()
 	}
 	files.AssertMissing(written[0])

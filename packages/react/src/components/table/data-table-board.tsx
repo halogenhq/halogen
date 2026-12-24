@@ -44,6 +44,8 @@ const parts = createParts(boardPrimitive, { column: 'div', item: 'div', handle: 
 type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };
 
 type Props = {
+    // On the list's card, whose edge the columns keep clear of.
+    isOnCard?: boolean;
     resource: Resource;
     // The resource's address, which a reorder writes under.
     base: string;
@@ -65,6 +67,7 @@ type Props = {
 
 // A list's records in columns by the value of one of theirs, whose cards the user moves between them.
 export function DataTableBoard({
+    isOnCard = false,
     resource,
     base,
     board,
@@ -184,7 +187,9 @@ export function DataTableBoard({
             'aria-busy': loading,
             className: cn(
                 'flex min-h-72 items-stretch gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:has-data-dragging:snap-none max-sm:scroll-px-4 max-sm:px-4',
-                loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
+                // Under a wide list too, the columns run to the card's edge.
+                isOnCard && '-mx-4 scroll-px-4 px-4',
+                loading && 'opacity-60 transition-opacity duration-100',
             ),
             children: ({ lists: shown }: { lists: Record<string, string[]> }) => (
                 <>
@@ -269,7 +274,10 @@ export function DataTableBoard({
     return (
         <WithSnapshot source={rows.selection} select={isSelecting}>
             {(selecting) => (
-                <div data-selecting={selecting ? '' : undefined} className="group/board flex flex-col gap-2">
+                <div
+                    data-selecting={selecting ? '' : undefined}
+                    className={cn('group/board flex min-w-0 flex-col gap-2', isOnCard && 'px-4 pb-4')}
+                >
                     {tree}
                 </div>
             )}
@@ -309,7 +317,7 @@ function Lane({ lane, shown, selects, resource, query, loading, onVisit, childre
     return (
         <section
             aria-labelledby={heading}
-            className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted transition-colors duration-(--duration-fast) has-data-over:border-ring/50 has-data-over:bg-accent sm:max-w-88 sm:min-w-60 sm:flex-1"
+            className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-card-muted outline-ring/50 transition-colors duration-100 has-data-over:bg-accent has-data-over:outline-1 sm:max-w-88 sm:min-w-64 sm:flex-1 contrast-more:outline-1"
         >
             <Heading className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
                 {lane.icon ? (
@@ -392,7 +400,7 @@ function BoardHandle({ value, label, instructions }: { value: string; label: str
                     value={value}
                     aria-describedby={instructions}
                     className="relative hit-area cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-                    render={<Button variant="ghost" iconOnly size="xs" />}
+                    render={<Button variant="ghost" size="icon-xs" />}
                 />
             }
         >

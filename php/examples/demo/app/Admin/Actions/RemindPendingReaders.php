@@ -37,7 +37,7 @@ final class RemindPendingReaders extends ResourceAction
             ->pastLabel(__('Reminded pending readers'))
             ->icon(Icon::MailCheck)
             ->requiresConfirmation()
-            ->modalDescription(__("Each reader who hasn't confirmed their address gets the link again."))
+            ->modalDescription(__("Emails every reader who hasn't confirmed"))
             ->queue('mail')
             ->withoutOverlapping();
     }
@@ -50,6 +50,6 @@ final class RemindPendingReaders extends ResourceAction
             ->get();
         $pending->each(fn (Subscriber $reader) => $reader->sendConfirmation());
 
-        return ActionResult::success(Plural::of($pending->count(), 'One pending reader was reminded.', ':count pending readers were reminded.'));
+        return ActionResult::success(Plural::of($pending->count(), 'One pending reader was reminded', ':count pending readers were reminded'));
     }
 }

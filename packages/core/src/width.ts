@@ -20,16 +20,16 @@ const SHORT_CODE = 8;
 // The longest placeholder that a number's width shows whole, at the size that a phone draws it.
 const SHORT_PLACEHOLDER = 10;
 
-// The class that narrows a text input to what it holds, from the tokens `--field-width-*`: a number, an amount of money
+// The class that narrows a text input to what it holds, as a number, an amount of money
 // or a short code. Any other text spans its column, and a narrower column narrows these too.
 export function fieldWidth(
     input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix' | 'placeholder'>,
 ): string | undefined {
-    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-field-money';
+    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-52';
     if (input.type === 'number') {
-        return (input.placeholder?.length ?? 0) > SHORT_PLACEHOLDER ? 'max-w-field-money' : 'max-w-field-number';
+        return (input.placeholder?.length ?? 0) > SHORT_PLACEHOLDER ? 'max-w-52' : 'max-w-32';
     }
     const short = input.maxLength != null && input.maxLength <= SHORT_CODE;
     const plain = !input.type && !input.mask && !input.prefix && !input.suffix;
-    return short && plain ? 'max-w-field-code' : undefined;
+    return short && plain ? 'max-w-32' : undefined;
 }

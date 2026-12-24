@@ -24,7 +24,7 @@
                     "toasts": [
                         {
                             "status": "danger",
-                            "title": "The list's filters no longer match this page, so nothing ran. Check them, then select the records again.",
+                            "title": "The filters have changed, so nothing ran. Select the records again.",
                             "$etc": true
                         }
                     ]

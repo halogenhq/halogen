@@ -83,16 +83,11 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
                 // Out of the cell or the entry that opened it, whose styles cap an image.
                 container={body}
                 initialFocus="content"
-                className={cn(
-                    'responsive-dialog modal gap-3 sm:max-w-5xl',
-                    (several || file.viewer !== 'audio') && 'h-dvh',
-                )}
+                className={cn('responsive-dialog gap-3 sm:max-w-5xl', (several || file.viewer !== 'audio') && 'h-dvh')}
                 onKeyDown={onKeyDown}
             >
                 <DialogHeader className="gap-1 pe-8">
-                    <DialogTitle className="truncate leading-snug" title={file.name}>
-                        {file.name}
-                    </DialogTitle>
+                    <DialogTitle className="leading-snug wrap-anywhere">{file.name}</DialogTitle>
                     <DialogDescription>{facts.join(' · ')}</DialogDescription>
                 </DialogHeader>
                 <Stage key={index} file={file} zoom={zoom} onZoom={setZoom} />
@@ -164,8 +159,7 @@ function IconButton({ icon: Icon, label, flips, disabled, onClick }: IconButtonP
     return (
         <Button
             variant="outline"
-            size="sm"
-            iconOnly
+            size="icon-sm"
             className="aria-disabled:opacity-50"
             aria-label={label}
             aria-disabled={disabled || undefined}
@@ -310,7 +304,7 @@ function ZoomedImage({ file, url, zoom, onZoom, onReady, onError }: MediaProps) 
             aria-label={t('files.viewer.image', { zoom: zoom * 100 })}
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={zoom > 1 ? 0 : -1}
-            className="flex size-full overflow-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            className="flex size-full overflow-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onDoubleClick={() => onZoom(zoom === 1 ? 2 : 1)}
         >
             <img

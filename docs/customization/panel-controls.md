@@ -52,7 +52,7 @@ A `Section` puts a title above a part of a page. It accepts these props:
 | `actions`, `footer` | Add content at the end of the header and below the content. |
 | `variant` | `card` by default. `compact` has less space, and `flat` has no frame. |
 | `secondary` | Uses a quieter background. |
-| `aside` | Puts the title beside the content, when there is room. |
+| `aside` | Puts the title on the page, beside the card or above it when there is no room. |
 | `headingLevel` | 2 by default. Use 3 for a section inside another. |
 | `collapsible` | Lets the user close it. It then needs a `title`. |
 | `defaultOpen` | Whether it starts open. The default is `true`. |

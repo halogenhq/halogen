@@ -25,7 +25,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
-import { FormRenderer } from '@/components/form/form-renderer';
+import { cardsWidth, FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
@@ -205,12 +205,14 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = processing && autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
+    const size = wizard ? 'default' : 'lg';
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
             <>
                 <SubmitButton
                     ref={save}
+                    size={size}
                     pending={sending && !another}
                     disabled={busy}
                     focusableWhenDisabled={processing}
@@ -218,14 +220,14 @@ function DraftedForm({
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
                 {!record && resource.table.createAnother && (
-                    <SubmitButton name={ANOTHER} variant="outline" pending={another} disabled={busy}>
+                    <SubmitButton name={ANOTHER} size={size} variant="outline" pending={another} disabled={busy}>
                         {t('resources.form.create_another')}
                     </SubmitButton>
                 )}
             </>
         );
     const cancel = (
-        <Button variant="outline" render={<PanelLink href={base} />}>
+        <Button variant="outline" size={size} render={<PanelLink href={base} />}>
             {t('actions.cancel')}
         </Button>
     );
@@ -272,7 +274,7 @@ function DraftedForm({
             }}
             className={formWidth(resource.form)}
         >
-            <div className="flex flex-col gap-sections">
+            <div className="flex flex-col gap-3 sm:gap-5">
                 <RecordPresence presence={presence} />
                 <RecordChangedBanner
                     change={change}
@@ -335,7 +337,10 @@ function DraftedForm({
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {!wizard && (
-                    <FormActionsBar sticky={!!resource.formActionsAreSticky}>
+                    <FormActionsBar
+                        sticky={!!resource.formActionsAreSticky}
+                        className={cardsWidth(resource.form.components, record ? 'edit' : 'create')}
+                    >
                         {submit()}
                         {cancel}
                         {statusLine}

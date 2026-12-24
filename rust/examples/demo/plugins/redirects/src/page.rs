@@ -38,10 +38,10 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
                 .label("Link")
                 .required()
                 .max_length(2048)
-                .helper_text("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
+                .helper_text("For example, https://theforge.example/posts/a-headline"),
             TextEntry::new(LinksOverview::answer)
                 .label("Where it leads")
-                .placeholder("Check a link to see where it leads."),
+                .placeholder("Check a link to see where it leads"),
             TextEntry::new(LinksOverview::post_links).label("Post links"),
             TextEntry::new(LinksOverview::kept).label("Old links kept"),
         ))
@@ -90,17 +90,14 @@ async fn where_it_leads(link: &str) -> laravel::Result<(String, Status)> {
     Ok(match redirect {
         Some(redirect) => (
             lang::get!(
-                ":path leads to :to, with a :code.",
+                ":path leads to :to, with a :code",
                 path = path,
                 to = redirect.to_path,
                 code = redirect.status.code()
             ),
             Status::Success,
         ),
-        None => (
-            lang::get!(":path has no redirect: the website serves it as it is.", path = path),
-            Status::Info,
-        ),
+        None => (lang::get!(":path has no redirect", path = path), Status::Info),
     })
 }
 

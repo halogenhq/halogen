@@ -15,11 +15,11 @@ import {
 } from '@halogenhq/core';
 import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, PinIcon, SearchIcon } from 'lucide-react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -60,7 +60,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
     const sorts = wanted === '' && movable.length > 1;
     return (
         <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2">
-            <div className="flex min-h-control-sm items-center justify-between gap-2">
+            <div className="flex min-h-7 items-center justify-between gap-2">
                 <h3 id={`${id}-heading`} className="text-sm font-medium">
                     {t('table.columns')}
                 </h3>
@@ -71,19 +71,17 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                 )}
             </div>
             {columns.length >= SEARCHED_FROM && (
-                <div className="relative">
-                    <SearchIcon
-                        aria-hidden="true"
-                        className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
+                <InputGroup>
+                    <InputGroupInput
                         value={search}
                         onValueChange={setSearch}
                         aria-label={t('table.layout.search')}
                         placeholder={t('table.layout.search')}
-                        className={cn('h-control ps-8', fieldSurface)}
                     />
-                </div>
+                    <InputGroupAddon>
+                        <SearchIcon aria-hidden="true" />
+                    </InputGroupAddon>
+                </InputGroup>
             )}
             <SortableInstructions id={`${id}-instructions`} />
             {found.length === 0 && (
@@ -133,11 +131,12 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                                 </Label>
                                 <IconButton
                                     label={t('table.layout.pin', { label })}
+                                    variant={isPinned ? 'secondary' : 'ghost'}
                                     aria-pressed={isPinned}
                                     disabled={isKept}
                                     onClick={() => onChange(withPinned(layout, name, !isPinned, measure(name)))}
                                 >
-                                    <PinIcon className={isPinned ? 'text-primary-text' : 'text-muted-foreground'} />
+                                    <PinIcon aria-hidden="true" />
                                 </IconButton>
                                 <ColumnOptions
                                     label={label}
@@ -154,7 +153,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                                 />
                             </>
                         );
-                        const place = 'flex min-h-8 items-center gap-2 rounded-md px-1 has-[label:hover]:bg-inset';
+                        const place = 'flex min-h-8 items-center gap-2 rounded-md px-1 has-[label:hover]:bg-muted';
                         return isKept ? (
                             <li key={name} data-column={name} className={place}>
                                 {row}
@@ -209,20 +208,7 @@ function ColumnOptions({ label, name, group, width, onWidth, onMove }: OptionsPr
     return (
         <Popover>
             <Tooltip type="label">
-                <TooltipTrigger
-                    render={
-                        <PopoverTrigger
-                            render={
-                                <Button
-                                    variant="ghost"
-                                    iconOnly
-                                    size="xs"
-                                    className="relative hit-area text-muted-foreground"
-                                />
-                            }
-                        />
-                    }
-                >
+                <TooltipTrigger render={<PopoverTrigger render={<Button variant="ghost" size="icon-xs" />} />}>
                     <EllipsisVerticalIcon aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>{t('table.layout.options', { label })}</TooltipContent>
@@ -259,17 +245,7 @@ function IconButton({
     return (
         <Tooltip type="label">
             <TooltipTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        iconOnly
-                        size="xs"
-                        className="relative hit-area"
-                        aria-label={label}
-                        focusableWhenDisabled
-                        {...props}
-                    />
-                }
+                render={<Button variant="ghost" size="icon-xs" aria-label={label} focusableWhenDisabled {...props} />}
             >
                 {children}
             </TooltipTrigger>
@@ -310,7 +286,6 @@ function WidthField({ width, label, onChange }: WidthFieldProps) {
                 onValueChange={setTyped}
                 onBlur={commit}
                 onKeyDown={(event) => event.key === 'Enter' && commit()}
-                className={cn('h-control', fieldSurface)}
             />
         </div>
     );

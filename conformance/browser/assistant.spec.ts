@@ -1,6 +1,6 @@
 // The newsroom asks The Forge's assistant, whose provider is the script that both Forges read,
 // `conformance/assistant/script.json`: it makes the panel's own tool calls as the user, and words its answer from what
-// they returned. Minh Nguyen, an editor, finds the posts in review in a table of the answer that sorts in place, and
+// they returned. Minh Nguyen, an editor, finds the posts in review in the answer, whose table sorts in place in a wider panel, and
 // opens it as a page with the assistant beside it; his publish of the ready posts is `assistant-publish.spec.ts`, which
 // runs last. He also shares a draft's form, whose excerpt takes the assistant's suggestion as he accepts it, while the
 // title that he typed stays. On a phone the assistant covers the page, over everything else, and the table stacks as
@@ -76,7 +76,7 @@ const sidebarBadge = async (page: Page) => {
     );
 };
 
-test('an editor finds the posts in review in a table of the answer, which sorts in place', async ({ page }) => {
+test('an editor finds the posts in review in the answer, which sorts in place as a table in a wider panel', async ({ page }) => {
     await signIn(page, 'editor');
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, vi);
@@ -86,10 +86,17 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
     // The step says what it did, and the screen's own title heads its card alone.
     await expect(desk.getByText(vi['assistant.did.showed'], { exact: true })).toBeVisible();
     const screen = desk.getByRole('region', { name: REVIEW_DESK, exact: true });
-    const table = screen.getByRole('table');
-    await expect(records(table).first(), 'the seed has posts in review').toBeVisible();
+    const found = screen.getByRole('list', { name: 'Bài viết', exact: true }).getByRole('listitem');
+    await expect(found.first(), 'the seed has posts in review').toBeVisible();
     await expect(screen.getByRole('link', { name: vi['assistant.screen.open'], exact: true })).toBeVisible();
     await audit(page, 'a screen in the assistant');
+
+    // The panel takes a share of the window at most.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await panel.getByRole('separator').focus();
+    for (let step = 0; step < 20; step++) await page.keyboard.press('ArrowLeft');
+    const table = screen.getByRole('table');
+    await expect(records(table).first(), 'a wider panel holds the table').toBeVisible();
 
     // The table sorts in place, from the part's own URL, and no second question goes.
     const sorted = (descending: boolean) =>
@@ -325,7 +332,7 @@ test("an answer's image and outside links draw nothing that leaves the panel", a
     );
     const panel = await openAssistant(page, en);
     const answer = await ask(panel, en, 'Summarise the report');
-    await expect(answer).toContainText('Done.');
+    await expect(answer).toContainText('Done');
     await expect(answer.getByRole('img'), 'the image is not drawn').toHaveCount(0);
     await expect(answer.getByRole('link'), 'the only link stays in the panel').toHaveCount(1);
     await expect(answer.getByRole('link', { name: 'the post', exact: true })).toHaveAttribute(

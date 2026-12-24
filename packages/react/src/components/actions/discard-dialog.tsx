@@ -1,7 +1,6 @@
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -16,14 +15,14 @@ export function DiscardDialog({ open, onKeep, onDiscard }: Props) {
     const t = useTranslator();
     return (
         <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-            <AlertDialogContent data-halogen-modal="" className="modal">
+            <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('actions.modal.unsaved.heading')}</AlertDialogTitle>
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.modal.unsaved.keep')}</AlertDialogCancel>
-                    <AlertDialogAction variant="danger" onClick={onDiscard}>
+                    <AlertDialogAction variant="destructive" onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -1,12 +1,15 @@
-import { isBuiltin, shownComponents, shownFields, type Form, type FormValues } from '@halogenhq/core';
-import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
+import { shownComponents, shownFields, type Form, type FormValues } from '@halogenhq/core';
+import { LabelledPlaceholder } from '@/components/form/field-placeholder';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { Field } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
-// The row that the filters draw under the page header's title.
-export const FILTERS_ROW = 'flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field';
+// The line that the filters draw beside the page header's title, or under it. Each label stands in its control, or before
+// one that has no place for it, so that the line is as high as a button, and a message under a control takes a line of
+// its own.
+export const FILTERS_ROW =
+    'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 [&_[data-halogen-field]>[data-slot=field-label]]:shrink-0 [&_[data-slot=field-error]]:basis-full [&_[data-slot=field-set]>legend]:sr-only [&_[data-slot=field]]:w-auto [&_[data-slot=field]]:flex-row [&_[data-slot=field]]:flex-wrap [&_[data-slot=field]]:items-center [&_[data-slot=field]>*]:w-auto [&_[data-halogen-field=DateTimePicker]]:flex-row [&_[data-halogen-field=DateTimePicker]]:flex-wrap [&_[data-halogen-field=DateTimePicker]]:items-center [&_[data-slot=input-group]]:w-auto [&_[data-slot=input-group]]:max-w-none [&_[data-slot=input-group-control]]:w-27 [&_[data-slot=input-group-control]]:flex-none max-md:[&_[data-slot=input-group-control]]:w-32 [&_[data-slot=input-group-control][role=combobox]]:w-40 [&_[data-slot=select-trigger]]:w-auto! [&_[data-slot=select-trigger]]:max-w-full [&_[data-slot=select-trigger]]:min-w-40';
 
 // An empty filter is left out of the query string, so that its default holds.
 export function applied(values: FormValues): FormValues {
@@ -17,7 +20,7 @@ export function applied(values: FormValues): FormValues {
     );
 }
 
-// Each filter's label over its control's place, then the buttons' places, so that the widgets under the row stay where
+// Each filter's label in its control's place, then the buttons' places, so that the widgets under the row stay where
 // they are as the filters take it.
 export function DashboardFiltersLoading({ filters, values }: { filters: Form; values: FormValues }) {
     const t = useTranslator();
@@ -30,26 +33,17 @@ export function DashboardFiltersLoading({ filters, values }: { filters: Form; va
             className={FILTERS_ROW}
         >
             <div className={FILTERS_ROW}>
-                {shownComponents(filters.components, 'create').map((component) =>
-                    isBuiltin(component) && component.component === 'DateRangePicker' ? (
-                        <div key={component.label} className="max-w-full min-w-column">
-                            <RangeFieldPlaceholder component={component} />
-                        </div>
-                    ) : (
-                        shownFields([component])
-                            .filter((field) => field.component !== 'Hidden')
-                            .map((field) => (
-                                <Field key={field.name} className="w-auto max-w-full min-w-column">
-                                    <span className="flex min-h-5 items-center text-sm font-medium">{field.label}</span>
-                                    <ControlPlaceholder />
-                                </Field>
-                            ))
-                    ),
-                )}
+                {shownFields(shownComponents(filters.components, 'create'))
+                    .filter((field) => field.component !== 'Hidden')
+                    .map((field) => (
+                        <Field key={field.name}>
+                            <LabelledPlaceholder label={field.label} />
+                        </Field>
+                    ))}
             </div>
             <div className="flex flex-none gap-2">
                 {buttons.map((label) => (
-                    <Skeleton key={label} className="h-control border border-transparent px-2.5 text-sm font-medium">
+                    <Skeleton key={label} className="h-8 border border-transparent px-2.5 text-sm font-medium">
                         <span className="invisible">{label}</span>
                     </Skeleton>
                 ))}

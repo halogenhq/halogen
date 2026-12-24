@@ -9,10 +9,9 @@ import { useShownActions } from '@/components/fields/form-actions';
 import { ItemButton } from '@/components/fields/item-button';
 import { SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -275,7 +274,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                 <Trash2Icon />
             </ItemButton>
             <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent className="modal">
+                <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('forms.fields.repeater.confirm_delete', { label: heading })}
@@ -287,7 +286,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
-                            variant="danger"
+                            variant="destructive"
                             onClick={() => {
                                 setOpen(false);
                                 onDelete();

@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from 'react';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -28,7 +27,7 @@ type Props = {
     heading: string;
     description: string;
     fields: MergeField[];
-    // What choosing each side reads, as "Keep mine" and "Take theirs".
+    // What choosing each side reads, as "Keep mine" and "Use theirs".
     sides: Record<Side, string>;
     initial: Side;
     confirm: string;
@@ -54,7 +53,7 @@ export function MergeDialog(props: Props) {
                 if (!open) props.onDismiss();
             }}
         >
-            <AlertDialogContent data-halogen-modal="" className="modal">
+            <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.heading}</AlertDialogTitle>
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>

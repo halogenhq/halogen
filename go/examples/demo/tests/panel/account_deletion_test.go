@@ -57,7 +57,7 @@ func TestAStaffWriterAndAnImpersonatingAdminKeepTheAccount(t *testing.T) {
 	admin := tests.Staff(t, ctx, models.RoleAdmin)
 
 	client.ActingAs(author).Get("/write/forge/profile").AssertOK().
-		AssertProp("accountDeletion.denial", "Quản trị viên đóng tài khoản nhân sự từ danh sách Nhân sự.")
+		AssertProp("accountDeletion.denial", "Quản trị viên đóng tài khoản nhân sự từ danh sách Nhân sự")
 	halogentest.WithPasswordConfirmed(client.ActingAs(author), author).
 		Delete("/write/forge/profile").AssertStatus(http.StatusForbidden)
 

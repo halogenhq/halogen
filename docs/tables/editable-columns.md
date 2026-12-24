@@ -136,6 +136,20 @@ List each value once, or the panel doesn't start. Each one must also be a value 
 List each value once, or the panel doesn't start.
 :::
 
+### Showing a color beside the value
+
+You may show a small square of color before the value of each row. Return the color from :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/select_column.rs#tables/editable-cells/select-column-swatch]{meta='title="src/admin/resources/orders.rs" preview="Orders with a status select in each row, with a dark square before Shipped, a blue one before Processing and an amber one before Pending."'}
+
+::include[../../go/examples/shop/docs/tables/editable-cells/select-column/admin/orders.go#tables/editable-cells/select-column-swatch]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/select-column-swatch]{meta='title="app/Admin/OrderResource.php"'}
+
+Your function receives the record. If it returns :rust[`None`]:go[`""`]:php[`null`], the row has no square. On a card, the square takes the place of the column's label.
+
+If the color comes from a related record, such as the category of a product, load that record in the resource's :rust[`query`]:go[`QueryFunc`]:php[`query`].
+
 ### Disabling a choice
 
 An order may have to ship through an action that also records the date. To show a choice that nobody can pick, use :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`]:
@@ -282,6 +296,7 @@ These methods work on a select:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Choices | `enum_options`, `options` | `EnumOptions`, `Options` | `SelectColumn::enum`, `options` | Set the choices. |
+| Color | `color_with` | `ColorFunc` | `colorUsing` | Show a color before the value. |
 | Disabled choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show choices that nobody can pick. |
 | Search | `searchable_options` | `SearchableOptions` | `searchableOptions` | Add a search box. |
 | Empty choice | `placeholder` | `Placeholder` | `placeholder` | Set the text for no value. |

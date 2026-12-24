@@ -38,7 +38,7 @@ func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
-				return lang.Get(ctx, "This issue has been sent, so it can't change."), nil
+				return lang.Get(ctx, "This issue has been sent, so it can't change"), nil
 			}
 			return "", nil
 		}).

@@ -2,6 +2,7 @@ import { FileInput, FileInputDropzone, FileInputTrigger, type FileRejection } fr
 import { UploadIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -15,6 +16,8 @@ type DropZoneProps = {
     room: number;
     // A smaller zone says so with its own button.
     replacing?: boolean;
+    // Draws the zone as one low row, beside an avatar.
+    row?: boolean;
     invalid?: boolean;
     ariaDescribedBy?: string;
     // A file pasted while the focus is in the zone counts as dropped.
@@ -38,6 +41,7 @@ export function FileDropZone({
     accept,
     room,
     replacing,
+    row = false,
     invalid,
     ariaDescribedBy,
     pastes = true,
@@ -58,7 +62,12 @@ export function FileDropZone({
                 replacing ? (
                     <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" />
+                    // In a sentence, the zone's edge says that it's invalid, and a thin ring keeps off the words.
+                    <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto p-0 underline focus-visible:ring-2 aria-invalid:border-transparent aria-invalid:not-focus-visible:ring-0"
+                    />
                 )
             }
         >
@@ -83,29 +92,42 @@ export function FileDropZone({
             className={cn('flex flex-col gap-1', className)}
         >
             <FileInputDropzone
+                render={<Empty />}
                 className={cn(
-                    'rounded-lg border border-dashed border-input text-sm text-muted-foreground transition-colors hover:bg-muted/50 data-dragging:border-primary data-dragging:bg-primary/5 data-drag-reject:border-destructive data-drag-reject:bg-destructive/5',
-                    replacing
-                        ? 'flex flex-wrap items-center gap-2 p-2'
-                        : 'flex flex-col items-center gap-1 p-6 text-center',
+                    'gap-2 border border-input data-dragging:bg-muted data-drag-reject:border-destructive',
+                    replacing && 'flex-row flex-wrap justify-start p-2 text-start',
+                    row && 'min-h-18 flex-row flex-wrap justify-center gap-x-3 gap-y-1 px-3 py-2',
                     invalid && 'border-destructive',
                 )}
             >
                 {replacing ? (
                     <>
                         {trigger}
-                        <span>{t('forms.fields.file_upload.drop_replace')}</span>
+                        <EmptyDescription>{t('forms.fields.file_upload.drop_replace')}</EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
+                    </>
+                ) : row ? (
+                    <>
+                        <EmptyDescription className="flex items-center gap-2">
+                            <UploadIcon aria-hidden="true" className="size-4 shrink-0" />
+                            <span>
+                                {t('forms.fields.file_upload.drop')} {trigger}
+                            </span>
+                        </EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
                     </>
                 ) : (
-                    <>
-                        <UploadIcon aria-hidden="true" className="size-5" />
-                        <p>
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <UploadIcon aria-hidden="true" />
+                        </EmptyMedia>
+                        <EmptyDescription>
                             {t(multiple ? 'forms.fields.file_upload.drop_many' : 'forms.fields.file_upload.drop')}{' '}
                             {trigger}
-                        </p>
-                    </>
+                        </EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
+                    </EmptyHeader>
                 )}
-                {children}
             </FileInputDropzone>
             {refused.length > 0 && (
                 <ul role="alert" className="flex flex-col gap-0.5 text-sm text-destructive">

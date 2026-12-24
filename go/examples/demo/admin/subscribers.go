@@ -99,7 +99,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				form.NewHidden(&s.Source).Default("panel"),
 				form.NewToggle(&in.SendConfirmation).
 					Label("Send confirmation email").
-					HelperText("Mails the link that confirms the address, as the website does.").
+					HelperText("Sends a confirmation email").
 					Default(true).
 					VisibleOn(schema.OperationCreate).
 					VisibleWhen(form.Field(&s.Status).Eq(models.SubscriberStatusPending)).
@@ -175,7 +175,6 @@ func Subscribers() *Resource[models.Subscriber] {
 				FiltersFormSchema(
 					table.NewFiltersSection("Subscription").Filters("status", "confirmed_at", "created_at"),
 					table.NewFiltersSection("Segment").
-						Description("Readers who match every rule, or any rule of an Or group.").
 						Collapsible().
 						Filters("builder"),
 				).
@@ -217,7 +216,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				return []form.Component{
 					form.NewToggle(&in.MaskAddresses).
 						Label("Mask the addresses").
-						HelperText("For a sponsor's report. The mailing service needs the whole addresses."),
+						HelperText("For sponsor reports. Mailing needs full addresses."),
 				}
 			})
 		}).
@@ -244,7 +243,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					return []form.Component{
 						form.NewToggle(&in.SendConfirmation).
 							Label("Send the confirmation email").
-							HelperText("Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it."),
+							HelperText("Every new address gets a confirmation email"),
 					}
 				})
 		}).
@@ -289,7 +288,7 @@ func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}])
 	return d.Label("Remind pending readers").PastLabel("Reminded pending readers").
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
-		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
+		ModalDescription("Emails every reader who hasn't confirmed").
 		Queue("mail").
 		WithoutOverlapping()
 }
@@ -314,7 +313,7 @@ func (RemindPendingReaders) Handle(ctx context.Context, _ *models.User, _ struct
 			return nil, err
 		}
 	}
-	return action.Success(lang.Choice(ctx, len(pending), "One pending reader was reminded.", ":count pending readers were reminded.")), nil
+	return action.Success(lang.Choice(ctx, len(pending), "One pending reader was reminded", ":count pending readers were reminded")), nil
 }
 
 func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {

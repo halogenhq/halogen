@@ -102,7 +102,7 @@ final class IssueResource extends Resource
 
     public function formLocked(Model $issue): ?string
     {
-        return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change.") : null;
+        return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change") : null;
     }
 
     public function ai(Columns $issue): AiAccess
@@ -120,13 +120,13 @@ final class IssueResource extends Resource
     {
         return Form::make([
             Wizard::make([
-                Step::make(__('Compose'))->key('compose')->description(__("The subject line and the editor's note."))->icon(Icon::PenLine)->schema([
+                Step::make(__('Compose'))->key('compose')->icon(Icon::PenLine)->schema([
                     TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
                     TextInput::make($issue->subject)->required()->maxLength(150),
                     TextInput::make($issue->preheader)
                         ->translatable()
                         ->maxLength(150)
-                        ->helperText(__("The line that email clients show after the subject, in each reader's language.")),
+                        ->helperText(__('Shown after the subject in the inbox')),
                     MorphToSelect::make($issue->lead, [
                         MorphType::make(Post::class, fn (Columns $post) => $post->title)->label(__('Post'))->tableSelect(),
                         MorphType::make(Meetup::class, fn (Columns $meetup) => $meetup->title)
@@ -146,16 +146,16 @@ final class IssueResource extends Resource
                         ])
                         ->mergeTags(['first_name' => __('First name'), 'email' => __('Email')]),
                 ]),
-                Step::make(__('Sections'))->key('sections')->description(__('The headings, stories and sponsors, in order.'))->icon(Icon::LayoutList)->schema([$this->sections($issue)]),
-                Step::make(__('Sending time'))->key('sending-time')->description(__('When the issue goes out.'))->icon(Icon::CalendarClock)->schema([
-                    Callout::make(__('Issues go out on Hanoi time'))
-                        ->description(__('The send time is Asia/Ho_Chi_Minh, whatever your own time zone.'))
+                Step::make(__('Sections'))->key('sections')->icon(Icon::LayoutList)->schema([$this->sections($issue)]),
+                Step::make(__('Sending time'))->key('sending-time')->icon(Icon::CalendarClock)->schema([
+                    Callout::make(__('Sent on Hanoi time'))
+                        ->description(__('Not your own time zone'))
                         ->status(Status::Warning),
                     // What the editor checks first, since nobody takes a sent issue back.
                     UnorderedList::make([
-                        __('Send a test issue to yourself and read it on a phone.'),
-                        __("Check that every story's link opens."),
-                        __("Confirm the sponsor's blurb with them."),
+                        __('Send a test issue to yourself and read it on a phone'),
+                        __("Check that every story's link opens"),
+                        __("Confirm the sponsor's blurb with them"),
                     ]),
                     ToggleButtons::boolean($issue->track_opens)->required()->default(false),
                     // The mailing alone marks an issue sent.
@@ -184,7 +184,7 @@ final class IssueResource extends Resource
                 Select::records($story->post_id, Post::class, fn (Columns $post) => $post->title)
                     ->label(__('Post'))
                     ->searchable()
-                    ->helperText(__("The magazine's post that the story is, if it is one."))
+                    ->helperText(__('Only if the magazine published it'))
                     ->afterStateUpdated(fn (FormState $state) => $this->fillStory($state, $story)),
                 TextInput::make($story->title)->required()->maxLength(150),
                 Textarea::make($story->summary)->required()->rows(3)->maxLength(500),

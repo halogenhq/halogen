@@ -45,7 +45,7 @@ func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *actio
 // Authorize offers the action to the writers alone, who keep drafts here.
 func (ClearMyDrafts) Authorize(ctx context.Context, user *models.User) error {
 	if !user.Role.IsWriter() {
-		return auth.Deny(lang.Get(ctx, "Only writers keep drafts here."))
+		return auth.Deny(lang.Get(ctx, "Only writers keep drafts here"))
 	}
 
 	return nil
@@ -80,5 +80,5 @@ func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) 
 	if err != nil {
 		return nil, err
 	}
-	return action.Success(lang.Choice(ctx, count, "Deleted :count draft.", "Deleted :count drafts.")), nil
+	return action.Success(lang.Choice(ctx, count, "Deleted :count draft", "Deleted :count drafts")), nil
 }

@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // Category is a section of the magazine, such as News or Releases under it,
@@ -33,6 +35,25 @@ type Category struct {
 	// Comments are the readers' comments on the section's posts, which its
 	// editors moderate.
 	Comments []Comment `json:"comments,omitzero" model:"has_many_through,through=posts.comments"`
+}
+
+// Swatch is the section's color in the panel, or "" for a section without
+// one: that of its series in the chart of each week's posts, which takes the
+// theme's chart colors by name.
+func (c *Category) Swatch() schema.Color {
+	if c == nil {
+		return ""
+	}
+	switch c.Slug {
+	case "news":
+		return schema.ColorPrimary
+	case "opinion":
+		return schema.CustomColor("teal")
+	case "tutorials":
+		return schema.CustomColor("orange")
+	}
+
+	return ""
 }
 
 // RouteKeyName names a section in its URLs by its slug.

@@ -124,7 +124,7 @@ func (rp *RecordPage[D, M, U]) MountFunc(mount func(ctx context.Context, user *U
 }
 
 // SubmitFunc takes the form's validated data for the record, and returns
-// the toast to show, or nil for the panel's "Saved.". A page without one
+// the toast to show, or nil for the panel's "Saved". A page without one
 // shows its form read-only.
 func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user *U, record *M, data D) (*Notification, error)) *RecordPage[D, M, U] {
 	rp.page.SubmitFunc(func(ctx context.Context, user *U, data D) (*Notification, error) {

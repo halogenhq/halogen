@@ -77,7 +77,7 @@ export function CellControl({
         >
             {children}
             {error && (
-                <span role="alert" className="text-xs text-danger">
+                <span role="alert" className="text-xs text-destructive">
                     {error}
                 </span>
             )}

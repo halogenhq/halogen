@@ -1,5 +1,5 @@
-// The width of the Post form: the post's record tabs sit above it, so the form starts at their first label and takes
-// the page's width (P72, audit 9); its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
+// The width of the Post form: the post's record tabs sit above it, and its cards start where the page's title does
+// and take the page's width; its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
 // Publishing and Search engines sections, which keep an aside's width, once the form's own region is 48 rem (768 px)
 // wide, as it is beside the docked sidebar on a 1440 px window. On a 1024 px window the region is narrower and the
 // sections stack, whatever the window's breakpoint. A staff member's form, without an aside, keeps 48 rem, while the
@@ -46,19 +46,11 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
         .toBe(0);
     const tablist = page.getByRole('navigation', { name: 'Pages' }).getByRole('tablist');
     const tabs = await box(tablist);
-    // The row pulls back by its padding and the first tab's, so the first label starts at the content's edge.
-    const label = await tablist
-        .getByRole('tab')
-        .first()
-        .evaluate((tab) => {
-            const style = getComputedStyle(tab);
-            const inset = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
-            return tab.getBoundingClientRect().left + inset;
-        });
+    const heading = await box(page.getByRole('heading', { level: 1 }));
     const content = await box(section(page, 'Content'));
     const publishing = await box(section(page, 'Publishing'));
     expect(tabs.y + tabs.height, "the post's record tabs sit above the form").toBeLessThanOrEqual(content.y);
-    expect(Math.abs(content.x - label), "the form starts at the first tab's label").toBeLessThanOrEqual(1);
+    expect(content.x, "the form's card starts where the page's title does").toBeCloseTo(heading.x, 0);
     expect(publishing.x, 'the aside sits beside the main column').toBeGreaterThanOrEqual(content.x + content.width);
     expect(content.width, 'the main column takes the room that is left').toBeGreaterThan(publishing.width);
 

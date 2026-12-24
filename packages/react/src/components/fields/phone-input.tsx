@@ -2,7 +2,6 @@ import { errorId, type FieldProps, type PhoneInput, textValue } from '@halogenhq
 import { formatPhone, movePhone, phoneCountries, readPhone } from '@halogenhq/core/phone';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, useState } from 'react';
-import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
@@ -17,7 +16,6 @@ import {
 } from '@/components/ui/input-group';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { cn } from '@/lib/cn';
 import { useLanguage, useTranslator } from '@/lib/i18n';
 
 // The input keeps what the user types as it is, so that the caret never jumps, and groups the digits once they leave it.
@@ -47,13 +45,9 @@ export function PhoneInputField(props: FieldProps<PhoneInput>) {
     };
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
-            <InputGroup
-                ref={setGroup}
-                aria-disabled={disabled || undefined}
-                className={cn('h-control', controlState({ readOnly, disabled }))}
-            >
+            <InputGroup ref={setGroup} aria-disabled={disabled || undefined}>
                 <InputGroupAddon align="inline-start">
                     <Country
                         countries={countries}
@@ -75,7 +69,7 @@ export function PhoneInputField(props: FieldProps<PhoneInput>) {
                     readOnly={readOnly ?? undefined}
                     placeholder={placeholder ?? undefined}
                     autoComplete={component.autocomplete ?? 'tel'}
-                    className={cn('tabular-nums rtl:text-end', groupControlState({ disabled }))}
+                    className="tabular-nums rtl:text-end"
                     onChange={(event) => type(event.target.value)}
                     onBlur={settle}
                     aria-invalid={!!error}

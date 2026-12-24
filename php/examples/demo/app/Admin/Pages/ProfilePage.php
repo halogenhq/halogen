@@ -50,13 +50,14 @@ final class ProfilePage extends FormPage
     public function form(Columns $profile): Form
     {
         return Form::make([
-            Section::make(__('Account'))->aside()->schema([
+            Section::make(__('Account'))->aside()->columns(2)->schema([
                 TextInput::make($profile->name)->required()->maxLength(255),
                 TextInput::make($profile->email)->email()->required()->maxLength(255),
                 TextInput::make($profile->input('current_password'))
                     ->password()
                     ->currentPassword()
-                    ->hint(__('Needed to change your email address.'))
+                    ->revealable()
+                    ->helperText(__('Required to change your email'))
                     ->requiredWhen(field($profile->email)->eq($this->user->email ?? '')->not()),
             ]),
             Section::make(__('About you'))->aside()->schema([
@@ -69,7 +70,7 @@ final class ProfilePage extends FormPage
                     ->directory('avatars')
                     ->visibility(FileVisibility::Public)
                     ->maxSize(1_024),
-                Textarea::make($profile->bio)->rows(3)->maxLength(500)->helperText(__('Printed under your articles.')),
+                Textarea::make($profile->bio)->rows(3)->maxLength(500)->helperText(__('Shown under your articles')),
                 // A reader finds their language by its own name.
                 Radio::make($profile->locale)->label(__('Language'))->options(['en' => 'English', 'vi' => 'Tiếng Việt'])->required()->inline(),
             ]),
@@ -92,6 +93,6 @@ final class ProfilePage extends FormPage
         EmailChange::request($this->user, Str::lower($data->email));
         $this->user->forceFill(['name' => $data->name, 'avatar' => $data->avatar, 'bio' => $data->bio, 'locale' => $data->locale])->save();
 
-        return Notification::make(__('Profile saved.'))->status(Status::Success);
+        return Notification::make(__('Profile saved'))->status(Status::Success);
     }
 }

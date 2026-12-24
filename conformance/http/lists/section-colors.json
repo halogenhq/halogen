@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A select column's cell carries the color that its function gives the record, beside the label of the related record: the posts' sections take the colors of their series in the chart above the list.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "id" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 1,
+                                    "$cells": { "category_id": { "label": "News", "color": "primary" }, "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 3,
+                                    "$cells": { "category_id": { "label": "Tutorials", "color": "custom:orange" }, "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 10,
+                                    "$cells": { "category_id": { "label": "Opinion", "color": "custom:teal" }, "$etc": true },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

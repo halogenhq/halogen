@@ -35,6 +35,6 @@ final class RedirectPolicy
 
     private static function answer(bool $isAllowed): Response
     {
-        return $isAllowed ? Response::allow() : Response::deny(__("The editors keep the website's links."));
+        return $isAllowed ? Response::allow() : Response::deny(__("The editors keep the website's links"));
     }
 }

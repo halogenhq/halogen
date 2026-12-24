@@ -25,7 +25,7 @@ Every panel has a login page at `/login` under its own address, such as `/admin/
 
 By default, a guest who asks for a page of the panel sees the login page first. Once logged in, they land on the page they asked for. You may also [open some pages to guests](authorization.md#guest-access).
 
-If the login fails, the page answers "These credentials do not match our records." It keeps the address and empties the password. The message is the same for a wrong password, an unknown address and someone your [access rule](index.md#panel-access) refuses.
+If the login fails, the page answers "Your login details are wrong. Check them and try again." It keeps the address and empties the password. The message is the same for a wrong password, an unknown address and someone your [access rule](index.md#panel-access) refuses.
 
 The form works before the page has finished loading its JavaScript. Password managers can fill it in, because its fields have the autocomplete values `username` and `current-password`.
 

@@ -14,8 +14,7 @@ import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { disclosureToggle } from '@/components/fields/control-state';
-import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, LEGEND_ROW, RequiredMark } from '@/components/fields/field-label';
 import {
     AddBetween,
     AddButton,
@@ -107,7 +106,11 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
     return (
         // A fieldset is at least as wide as its content, and an item's header doesn't wrap: on a phone the items would
         // widen the field past its column rather than cut their headings short.
-        <FieldSet data-invalid={!!error} className="min-w-0">
+        <FieldSet
+            data-invalid={!!error}
+            data-empty={count === 0 || undefined}
+            className={cn('min-w-0', count === 0 && EMPTY)}
+        >
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div
                 ref={root}
@@ -129,6 +132,9 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         </FieldSet>
     );
 }
+
+// An empty list is one line, its label and its Add button.
+const EMPTY = cn(LEGEND_ROW, 'justify-between [&>p]:basis-full [&>[role=alert]]:basis-full');
 
 type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
     index: number;
@@ -206,7 +212,7 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
 
 // A cell holds one of the item's components, across the whole cell. The handle and the actions sit in a box of the
 // inputs' height, at their top, on their middle. Where the table is too narrow for its columns, a row's cells wrap,
-// each under its column's label.
+// each under its column's label, and the handle and the actions take the line over them.
 function TableItem(props: RowProps) {
     const { component, itemKey, instructions } = props;
     const { context, handle, actions, error, errorId } = useRow(props);
@@ -218,11 +224,17 @@ function TableItem(props: RowProps) {
             value={itemKey}
             sortable={instructions !== undefined}
             render={
-                <TableRow className="@max-xl/rows:flex @max-xl/rows:flex-wrap @max-xl/rows:items-end @max-xl/rows:gap-x-2 @max-xl/rows:gap-y-3 @max-xl/rows:p-3" />
+                <TableRow className="@max-xl/rows:relative @max-xl/rows:flex @max-xl/rows:flex-wrap @max-xl/rows:items-end @max-xl/rows:gap-x-2 @max-xl/rows:gap-y-3 @max-xl/rows:p-3" />
             }
         >
             {handle && (
-                <TableCell className={cn('w-0 pe-0 align-top @max-xl/rows:w-auto', y, STACKED)}>
+                <TableCell
+                    className={cn(
+                        'w-0 pe-0 align-top @max-xl/rows:absolute @max-xl/rows:start-3 @max-xl/rows:top-3 @max-xl/rows:w-auto',
+                        y,
+                        STACKED,
+                    )}
+                >
                     <div className={CONTROL_ROW}>{handle}</div>
                 </TableCell>
             )}
@@ -236,7 +248,7 @@ function TableItem(props: RowProps) {
                         STACKED,
                         component.table?.[column]?.width
                             ? '@max-xl/rows:w-(--column-width)'
-                            : '@max-xl/rows:min-w-column @max-xl/rows:flex-1',
+                            : '@max-xl/rows:min-w-56 @max-xl/rows:flex-1',
                     )}
                     style={{ '--column-width': component.table?.[column]?.width } as CSSProperties}
                 >
@@ -246,7 +258,14 @@ function TableItem(props: RowProps) {
                     {context.renderItems(cell, columns, context)}
                 </TableCell>
             ))}
-            <TableCell className={cn('w-0 ps-0 align-top @max-xl/rows:ms-auto @max-xl/rows:w-auto', y, STACKED)}>
+            <TableCell
+                className={cn(
+                    'w-0 ps-0 align-top @max-xl/rows:-order-1 @max-xl/rows:w-full',
+                    !handle && '@max-xl/rows:has-[>:only-child:empty]:hidden',
+                    y,
+                    STACKED,
+                )}
+            >
                 <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>{actions}</div>
                 {error && <FieldError id={errorId}>{error}</FieldError>}
             </TableCell>
@@ -302,14 +321,14 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
-// A text is aligned within its input, and a toggle or a checkbox within the cell.
+// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
 const CELL_ALIGNMENTS: Record<Alignment, string> = {
     start: '',
-    center: 'text-center [&_input]:text-center [&_[data-orientation=horizontal]]:justify-center [&_[data-slot=field-content]]:flex-none',
-    end: 'text-end [&_input]:text-end [&_[data-orientation=horizontal]]:justify-end [&_[data-slot=field-content]]:flex-none',
+    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
+    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
 };
 
-const CONTROL_ROW = 'flex h-control items-center';
+const CONTROL_ROW = 'flex h-8 items-center';
 
 // The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
 // column's control.
@@ -319,7 +338,7 @@ function ColumnHead({ column }: { column: RepeaterColumn }) {
             className={cn(
                 column.alignment && ALIGNMENTS[column.alignment],
                 column.wrapHeader && 'whitespace-normal',
-                !column.width && 'min-w-column',
+                !column.width && 'min-w-56',
             )}
             style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
@@ -407,16 +426,7 @@ export function RepeaterItem({
                 {actions}
                 {collapsible && (
                     <CollapsibleTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                iconOnly
-                                size="sm"
-                                className={disclosureToggle}
-                                aria-label={heading}
-                            />
-                        }
+                        render={<Button type="button" variant="ghost" size="icon-sm" aria-label={heading} />}
                     >
                         <ChevronDownIcon
                             aria-hidden="true"

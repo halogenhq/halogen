@@ -92,9 +92,8 @@ describe('DateRangePickerField', () => {
         expect(writes.start).not.toHaveBeenCalled();
     });
 
-    // P72: the ends kept the registry's page grey beside a row of fields on the card.
-    it("draws each end's date as a field draws its control: on the card, inside a quiet edge when read-only, muted when disabled", () => {
-        const look = (readOnly: boolean, disabled: boolean) => {
+    it("marks each end's date as read-only or disabled, which the field says for its label", () => {
+        const both = (readOnly: boolean, disabled: boolean) => {
             const props = (component: typeof starts | typeof ends, id: string) => ({
                 component: { ...component, readOnly },
                 value: null,
@@ -106,26 +105,25 @@ describe('DateRangePickerField', () => {
                 <DateRangePickerField
                     component={range}
                     start={props(starts, 'starts_at')}
-                    end={props(ends, 'ends_at')}
+                    end={props(ends, 'bothat')}
                 />,
             );
-            const classes = ['Starts at', 'Ends at'].map((label) =>
-                screen.getByLabelText(label).closest('[data-slot="input-group"]')!.className.split(' '),
-            );
+            const inputs = ['Starts at', 'Ends at'].map((label) => {
+                const input = screen.getByLabelText<HTMLInputElement>(label);
+                return [input.readOnly, input.disabled];
+            });
             cleanup();
-            return classes;
+            return inputs;
         };
-        for (const end of look(false, false)) {
-            expect(end).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'text-foreground']));
-            expect(end).not.toContain('bg-transparent');
-        }
-        for (const end of look(true, false))
-            expect(end).toEqual(expect.arrayContaining(['border-border', 'bg-transparent!']));
-        for (const end of look(false, true)) {
-            expect(end).toEqual(
-                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
-            );
-        }
+        expect(both(false, false)).toEqual([
+            [false, false],
+            [false, false],
+        ]);
+        expect(both(true, false)).toEqual([
+            [true, false],
+            [true, false],
+        ]);
+        expect(both(false, true).map(([, disabled]) => disabled)).toEqual([true, true]);
     });
 
     it('clears both ends when either date is cleared', () => {
@@ -143,12 +141,12 @@ describe('a date range', () => {
     const ends = { ...starts, name: 'ends_at', label: 'Ends at' };
 
     // Holds each end's value in state.
-    function Range({ errors = {} }: { errors?: { start?: string; end?: string } }) {
+    function Range({ errors = {}, hiddenLabel }: { errors?: { start?: string; end?: string }; hiddenLabel?: boolean }) {
         const [from, setFrom] = useState<FormDataConvertible>(null);
         const [to, setTo] = useState<FormDataConvertible>(null);
         return (
             <DateRangePickerField
-                component={{ label: 'When', children: [] } as never}
+                component={{ label: 'When', hiddenLabel, children: [] } as never}
                 start={{
                     component: starts,
                     value: from,
@@ -162,6 +160,12 @@ describe('a date range', () => {
         );
     }
 
+    it('reads a hidden label out alone', () => {
+        render(<Range hiddenLabel />);
+        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
+        expect(screen.getByText('When').className).toContain('sr-only');
+    });
+
     it('says that the other end is empty once one end alone holds a date (UX-011)', () => {
         render(<Range />);
         const start = screen.getByLabelText('Starts at');
@@ -169,7 +173,7 @@ describe('a date range', () => {
         fireEvent.change(start, { target: { value: '12/01/2026' } });
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
         fireEvent.blur(start);
-        expect(screen.getByText('Enter both dates: Ends at is empty.').id).toBe('ends_at-error');
+        expect(screen.getByText('Enter both dates: Ends at is empty').id).toBe('ends_at-error');
         expect(end.getAttribute('aria-invalid')).toBe('true');
         expect(end.getAttribute('aria-describedby')).toContain('ends_at-error');
         expect(start.getAttribute('aria-invalid')).not.toBe('true');
@@ -191,11 +195,12 @@ describe('a date range', () => {
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
     });
 
-    it("keeps the zone's offset on the row of the end's controls, above its error (UX-069)", () => {
+    it("says the zone's offset once, after its last end, for both ends", () => {
         render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
         const offset = screen.getByText('GMT+7');
-        const row = screen.getByRole('group', { name: 'Time of Ends at' }).parentElement!;
-        expect(offset.parentElement).toBe(row);
-        expect(row.contains(screen.getByText('Pick an end.'))).toBe(false);
+        expect(screen.getByText('Pick an end.').closest('[data-invalid=true]')).not.toBeNull();
+        expect(offset.closest('[data-halogen-field="DateTimePicker"]')?.textContent).toContain('Ends at');
+        for (const name of ['Starts at', 'Ends at'])
+            expect(screen.getByRole('textbox', { name }).getAttribute('aria-describedby')).toContain(offset.id);
     });
 });

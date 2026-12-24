@@ -84,7 +84,7 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
             TextInput::make($item->title)->required()->maxLength(255)->columnSpanFull(),
             TimePicker::make($item->starts_at)->required()->minutesStep(5),
             TextInput::make($item->minutes)->minValue(5)->maxValue(240),
-            Toggle::make($item->confirmed)->helperText(__('Agreed with its speaker: it can move, but not go.')),
+            Toggle::make($item->confirmed)->helperText(__('Agreed with its speaker: it can move, but not go')),
         ])->columns(2);
     }
 

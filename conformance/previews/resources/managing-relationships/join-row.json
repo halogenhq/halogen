@@ -98,7 +98,7 @@
         },
         {
           "name": "detach",
-          "label": "Detach",
+          "label": "Remove",
           "icon": "link-off",
           "color": "danger",
           "requiresConfirmation": true,
@@ -109,7 +109,7 @@
       "headerActions": [
         {
           "name": "attach",
-          "label": "Attach",
+          "label": "Add existing",
           "icon": "link",
           "requiresConfirmation": false,
           "schema": [
@@ -188,7 +188,7 @@
   ],
   "props": {
     "press": [
-      "Attach"
+      "Add existing"
     ]
   },
   "options": {

@@ -30,7 +30,7 @@ export function SliderField(props: FieldProps<Slider>) {
         : [label];
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <SliderRoot
                 id={id}
                 value={shown}
@@ -60,7 +60,7 @@ export function SliderField(props: FieldProps<Slider>) {
                             aria-label={name}
                             aria-describedby={ariaDescribedBy}
                             data-invalid={error ? '' : undefined}
-                            className="relative block size-4 shrink-0 rounded-full border border-ring bg-background ring-ring/50 transition-shadow select-none hit-area hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 data-disabled:pointer-events-none data-invalid:border-danger"
+                            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 data-disabled:pointer-events-none data-invalid:border-destructive pointer-coarse:after:-inset-4"
                         />
                     ))}
                 </SliderControl>

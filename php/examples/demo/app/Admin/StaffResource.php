@@ -144,7 +144,6 @@ final class StaffResource extends Resource
                         ->label(__('Time zone'))
                         ->nullable()
                         ->placeholder(__("Hanoi, the newsroom's"))
-                        ->helperText(__('The panel shows them times in this zone.'))
                         ->hiddenOn(Operation::Create),
                     // A round portrait, which the staff page and the website crop alike. The website shows it, so its URL is public.
                     FileUpload::make($user->avatar)
@@ -158,7 +157,7 @@ final class StaffResource extends Resource
                 ]),
                 // An invited colleague sets their own password.
                 Tab::make(__('Security'))->key('security')->icon(Icon::KeyRound)->hiddenOn(Operation::Create)->schema([
-                    Section::make(__('Password'))->description(__('Leave it blank to keep the current one.'))->schema([
+                    Section::make(__('Password'))->description(__('Leave it blank to keep the current one'))->schema([
                         TextInput::make($user->password)
                             ->password()
                             ->revealable()
@@ -169,19 +168,19 @@ final class StaffResource extends Resource
                             ->password(),
                     ])->footerActions([SaveSectionAction::make()]),
                     // Admins rotate a departing writer's token and hand a new colleague theirs.
-                    Section::make(__('API access'))->description(__("The magazine's API reads the token."))->icon(Icon::Lock)->visibleFor('manageApiTokens')->schema([
+                    Section::make(__('API access'))->description(__("The magazine's API reads the token"))->icon(Icon::Lock)->visibleFor('manageApiTokens')->schema([
                         TextInput::make($user->api_token)
                             ->label(__('API token'))
                             ->nullable()
                             ->minLength(32)
                             ->maxLength(255)
-                            ->helperText(__('A regenerated token takes effect once saved.'))
+                            ->helperText(__('A regenerated token takes effect once saved'))
                             ->suffixAction(RegenerateApiToken::class)
                             ->suffixAction(ClientAction::copy('Copy', $user->api_token)->label(__('Copy'))->icon(Icon::Copy)),
                     ]),
-                    Section::make(__('Multi-factor authentication'))->description(__('Set up on their own profile.'))->icon(Icon::ShieldCheck)->schema([
+                    Section::make(__('Two-factor authentication'))->description(__('Set up on their own profile'))->icon(Icon::ShieldCheck)->schema([
                         TextEntry::computed('multi_factor_authentication', fn (User $member): string => $member->hasSecondFactor() ? 'on' : 'off')
-                            ->label(__('Second factor'))
+                            ->label(__('Two-factor'))
                             ->badge()
                             ->labels(['on' => __('Set up'), 'off' => __('Not set up')])
                             ->colors(['on' => Color::Success, 'off' => Color::Warning]),
@@ -190,7 +189,7 @@ final class StaffResource extends Resource
                 Tab::make(__('Beats'))->key('beats')->icon(Icon::Folder)->badgeCount($user->categories)->schema([
                     CheckboxList::belongsToMany($user->categories->name)
                         ->label(__('Beats'))
-                        ->helperText(__('The sections they cover.'))
+                        ->helperText(__('The sections they cover'))
                         ->searchable()
                         ->columns(2),
                 ]),
@@ -217,7 +216,6 @@ final class StaffResource extends Resource
                 ->wrapHeader()
                 ->numeric(1)
                 ->suffix(' '.__('min'))
-                ->tooltip(__('Counted from the content of their posts'))
                 ->toggleable(),
         ])->filters([
             TernaryFilter::nullable($user->email_verified_at)->name('verified')->label(__('Email verified')),

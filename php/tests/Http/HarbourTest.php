@@ -82,14 +82,14 @@ describe('a login field', function () {
             ->and($page->inertiaProps('form.components.0'))->toMatchArray(['name' => 'name', 'label' => 'Name', 'autocomplete' => 'username', 'required' => true]);
 
         postJson('/harbour/login', ['email' => 'ada@example.com', 'password' => 'secret-password'])->assertJsonValidationErrors(['name']);
-        postJson('/harbour/login', ['name' => 'ada@example.com', 'password' => 'secret-password'])->assertJsonValidationErrors(['name' => 'credentials']);
+        postJson('/harbour/login', ['name' => 'ada@example.com', 'password' => 'secret-password'])->assertJsonValidationErrors(['name' => 'login details']);
         postJson('/harbour/login', ['name' => 'ada', 'password' => 'secret-password'])->assertRedirect('/harbour');
         assertAuthenticatedAs(Sailor::query()->sole());
     });
 
     it('limits its failures and names them on the field', function () {
         foreach (range(1, 5) as $ignored) {
-            postJson('/harbour/login', ['name' => 'ada', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'credentials']);
+            postJson('/harbour/login', ['name' => 'ada', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'login details']);
         }
         postJson('/harbour/login', ['name' => 'ADA', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'Too many']);
     });
@@ -183,7 +183,7 @@ describe('a social login', function () {
         returns($provider)->assertRedirect($isIn ? '/harbour' : '/harbour/login');
         expect(Auth::check())->toBe($isIn);
         if (! $isIn) {
-            expect(harbourToasts())->toBe(['No account matches this login.']);
+            expect(harbourToasts())->toBe(['No account uses this login. Try another way to log in.']);
         }
         expect(Sailor::query()->count())->toBe(1);
     })->with([
@@ -206,7 +206,7 @@ describe('a social login', function () {
         foreach (['ada@example.com', 'nobody@example.com'] as $at => $email) {
             elsewhere('github', $email, id: "12{$at}");
             returns()->assertRedirect('/harbour/login');
-            expect(harbourToasts())->toBe(['No account matches this login.']);
+            expect(harbourToasts())->toBe(['No account uses this login. Try another way to log in.']);
             assertGuest();
         }
         Event::assertDispatchedTimes(Failed::class, 2);
@@ -226,7 +226,7 @@ describe('a social login', function () {
 
     it('goes back when the user changes their mind', function () {
         get('/harbour/auth/github/callback?error=access_denied')->assertRedirect('/harbour/login');
-        expect(harbourToasts())->toBe(['The login was cancelled.']);
+        expect(harbourToasts())->toBe(['Login cancelled']);
     });
 
     it('is limited by the account elsewhere on a network', function () {
@@ -234,11 +234,11 @@ describe('a social login', function () {
         foreach (range(1, 5) as $ignored) {
             returns();
         }
-        expect(harbourToasts())->toBe(array_fill(0, 5, 'No account matches this login.'));
+        expect(harbourToasts())->toBe(array_fill(0, 5, 'No account uses this login. Try another way to log in.'));
         returns();
         expect(harbourToasts())->toBe(['Too many attempts. Try again later.']);
         returns(ip: '192.0.2.2');
-        expect(harbourToasts())->toBe(['No account matches this login.']);
+        expect(harbourToasts())->toBe(['No account uses this login. Try another way to log in.']);
     });
 });
 
@@ -268,13 +268,13 @@ describe('an email change', function () {
         actingAs($ada);
 
         patch('/harbour/profile', ['name' => 'ada', 'email' => 'new@example.com', 'current_password' => 'secret-password'])->assertRedirect('/harbour/profile');
-        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toContain("We've emailed a link to new@example.com. Your address changes once you open it.");
+        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toContain('Open the link sent to new@example.com to finish the change');
         [$verify] = changeLinks();
         get($verify)->assertRedirect('/harbour');
-        expect($ada->refresh()->email)->toBe('new@example.com')->and(harbourToasts())->toBe(['Your email address is now new@example.com.']);
+        expect($ada->refresh()->email)->toBe('new@example.com')->and(harbourToasts())->toBe(['Your email address is now new@example.com']);
 
         get($verify)->assertRedirect('/harbour');
-        expect(harbourToasts())->toBe(['This link is invalid or has expired.']);
+        expect(harbourToasts())->toBe(['This link has expired. Change your address again.']);
         Event::assertDispatchedTimes(EmailChangeRequested::class, 1);
         Event::assertDispatchedTimes(EmailChanged::class, 1);
     });
@@ -324,13 +324,13 @@ describe('an email change', function () {
         post('/harbour/logout');
 
         get($revert)->assertRedirect('/harbour/login');
-        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['The email address ada@example.com is kept.']);
+        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['Your email address stays ada@example.com']);
         assertGuest();
         Event::assertDispatchedTimes(EmailChangeReverted::class, 1);
         harbourToasts();
         actingAs($ada);
         get($verify);
-        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['This link is invalid or has expired.']);
+        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['This link has expired. Change your address again.']);
     })->with(['before the change' => [false], 'after it' => [true]]);
 
     it('refuses a link that someone else opens, that is over or that was altered', function () {
@@ -364,9 +364,9 @@ describe('an email change', function () {
         actingAs($ada);
 
         patch('/harbour/profile', ['name' => 'ada', 'email' => 'bob@example.com', 'current_password' => 'secret-password'])->assertRedirect('/harbour/profile');
-        expect(harbourToasts())->toBe(["We've emailed a link to bob@example.com. Your address changes once you open it.", 'Saved.']);
+        expect(harbourToasts())->toBe(['Open the link sent to bob@example.com to finish the change', 'Saved']);
         get(changeLinks('bob@example.com')[0]);
-        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['This link is invalid or has expired.']);
+        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['This link has expired. Change your address again.']);
     });
 
     it('waits for the second factor', function () {
@@ -430,7 +430,7 @@ describe('an impersonation', function () {
 
         delete('/harbour/impersonation')->assertRedirect('/harbour');
         assertAuthenticatedAs($ada);
-        expect(harbourToasts())->toBe(['You\'re back in your own account.']);
+        expect(harbourToasts())->toBe(['Back in your own account']);
         expect(get('/harbour/sailors')->assertOk()->inertiaProps('auth'))->not->toHaveKey('impersonation');
         deleteJson('/harbour/impersonation')->assertNotFound();
         Event::assertDispatched(ImpersonationStarted::class, fn (ImpersonationStarted $event): bool => [$event->actor, $event->impersonated] === [$ada->id, $bob->id]);
@@ -463,7 +463,7 @@ describe('an impersonation', function () {
             postJson("/harbour/sailors/{$other->id}/actions/impersonate")->assertForbidden();
         }
         actAs($bob);
-        postJson("/harbour/sailors/{$kim->id}/actions/impersonate")->assertForbidden()->assertJsonPath('message', "You can't act as other users.");
+        postJson("/harbour/sailors/{$kim->id}/actions/impersonate")->assertForbidden()->assertJsonPath('message', "You can't act as other users");
         delete('/harbour/impersonation');
 
         $link = (string) post("/harbour/sailors/{$bob->id}/actions/impersonate", [], ['X-Inertia' => 'true'])->headers->get('X-Inertia-Location');
@@ -489,7 +489,7 @@ describe('an impersonation', function () {
         $bob = Sailor::join('bob', ['password' => 'another-password']);
         actAs($bob);
 
-        deleteJson('/harbour/profile')->assertForbidden()->assertJsonPath('message', "You can't delete an account that you act as.");
+        deleteJson('/harbour/profile')->assertForbidden()->assertJsonPath('message', 'Return to your account to delete it');
         patch('/harbour/profile', ['name' => 'bob', 'email' => 'ada2@example.com'])->assertRedirect('/harbour/confirm-password');
         getJson('/harbour/multi-factor-authentication/app/create')->assertStatus(423);
         Notification::assertNothingSent();

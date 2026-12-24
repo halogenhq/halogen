@@ -133,7 +133,7 @@ async fn the_tabs_badges_count_with_the_same_queries_however_many_posts(app: App
     let (_, _, list) = list(&app).await?;
     list.reload_only(&["tabCounts"])
         .await
-        .equals("tabCounts", json!({ "needs_review": 0, "scheduled": 0 }));
+        .equals("tabCounts", json!({ "all": 1, "needs_review": 0, "scheduled": 0 }));
     Log::start()
         .assert_same_with_more_posts(async || {
             list.reload_only(&["tabCounts"]).await.has("tabCounts");

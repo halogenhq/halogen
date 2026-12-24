@@ -79,7 +79,7 @@ func textColumn(t testing.TB) []conformance.Parts {
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
-				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Sortable().Searchable(),
+				table.NewRelationshipTextColumn(&p.Author, "name").Label("Author").Avatar().Sortable().Searchable(),
 				table.NewCountTextColumn(&p.Author).Label("Authors"),
 				table.NewSumTextColumn(&p.Author, "id").Label("Author ids"),
 			)

@@ -479,6 +479,22 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 }
 
+func TestARepeatableEntrysColumnsFollowTheItemsSize(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 4)).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }))
+	})
+
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"columns":{"default":1,"md":4}`; !strings.Contains(string(encoded), want) {
+		t.Fatalf("the entry is %s, without %s", encoded, want)
+	}
+}
+
 func TestASecondSchemaAddsToTheItemsAndASecondTableReplacesTheColumns(t *testing.T) {
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).

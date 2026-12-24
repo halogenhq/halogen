@@ -295,7 +295,7 @@ it('links and unlinks the records of an open relation', function () {
     tool($token, 'run-action', [...$link, 'action' => 'attach', 'input' => ['source' => 'script']])->assertJsonPath('result.structuredContent.outcomes.0.outcome', 'succeeded');
     $detach = [...$link, 'action' => 'detach'];
     // The tag's own resource is closed, so that the question names it by its key.
-    $asked = tool($token, 'run-action', $detach, client: FORMS)->assertJsonPath('result.inputRequests.confirm.params.message', "Detach “{$tag->id}” (Series “Rust”, Tags)?");
+    $asked = tool($token, 'run-action', $detach, client: FORMS)->assertJsonPath('result.inputRequests.confirm.params.message', "Remove “{$tag->id}” (Series “Rust”, Tags)?");
     expect($series->tags()->count())->toBe(1);
     tool($token, 'run-action', $detach, yes($asked), FORMS)->assertJsonPath('result.structuredContent.outcomes.0.outcome', 'succeeded');
     expect($series->tags()->count())->toBe(0);
@@ -418,7 +418,7 @@ function refusedRun(string $token, array $arguments, string $error = 'invalid'):
 it('tells no record from no selection, and what an action runs on to who may run it', function () {
     $desk = new Desk;
     $token = WireTestCase::token($desk->ada);
-    $empty = 'No record is selected, so nothing ran.';
+    $empty = 'Nothing is selected. Select a record first.';
 
     foreach ([['keys' => []], ['selection' => (object) []], ['selection' => ['keys' => []]], ['selection' => ['all' => true, 'search' => 'nowhere']]] as $none) {
         expect(refusedRun($token, ['action' => 'feature-selected', ...$none], 'empty'))->toBe($empty);

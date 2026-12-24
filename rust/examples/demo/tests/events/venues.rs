@@ -504,7 +504,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
         .with_cookies_from(&scheduled)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Meetup scheduled.");
+        .assert_notified(Status::Success, "Meetup scheduled");
     Ok(())
 }
 
@@ -744,7 +744,7 @@ async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app:
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Meetup cancelled.");
+        .assert_notified(Status::Success, "Meetup cancelled");
     let cancelled = Meetup::find_or_fail(coming.id).await?;
     assert!(cancelled.cancelled_at.is_some());
     assert_eq!(cancelled.cancellation_reason.as_deref(), Some("The loft floods."));

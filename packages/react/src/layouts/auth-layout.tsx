@@ -6,14 +6,15 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { PageFailed } from '@/components/page-failed';
 import { RenderHook } from '@/components/render-hook';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
 type Props = LayoutProps & { children: ReactNode };
 
-// The card starts at one height on every page and grows down, so that its title stays from step to step.
+// The card starts at one height on every page and grows down, so that its title stays from step to step. On a phone it
+// has no edge. Its content spaces what a page returns, a render hook's component included, so a page returns a fragment.
 export default function AuthLayout(props: Props) {
     return (
         <PanelProvider>
@@ -28,35 +29,40 @@ function Shell({ title, description, children }: Props) {
     return (
         <main
             data-halogen-density={panel.density}
-            className="flex min-h-svh flex-col items-center gap-region bg-background p-page pt-[max(var(--page-padding),16svh)]"
+            data-account-page=""
+            className="flex min-h-svh flex-col items-center gap-6 bg-background px-5 pt-12 pb-6 sm:bg-sidebar sm:px-6 sm:pt-[13svh]"
         >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
             <div
                 className={cn(
-                    'flex w-full flex-col items-start gap-region',
+                    'flex w-full flex-col items-start gap-6',
                     MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm'],
                 )}
             >
                 <div className="flex w-full items-center justify-between gap-2">
                     {panel.brandLogo ? (
-                        <BrandLogo panel={panel} />
+                        <BrandLogo panel={panel} className="min-w-0 object-contain object-left rtl:object-right" />
                     ) : (
-                        <div className="flex items-center gap-2.5 text-label font-semibold">
+                        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold wrap-anywhere">
                             <BrandMonogram panel={panel} />
                             {panel.brandName}
                         </div>
                     )}
-                    <EnvironmentBadge />
+                    <EnvironmentBadge className="shrink-0" />
                 </div>
-                <Card data-halogen-card="" data-halogen-auth-card="" className="auth-card w-full">
-                    <CardHeader>
+                <Card
+                    data-halogen-card=""
+                    data-halogen-auth-card=""
+                    className="w-full overflow-visible [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+                >
+                    <CardHeader className="max-sm:mt-4 max-sm:mb-6">
                         <CardTitle>
-                            <h1 className="page-title">{title}</h1>
+                            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
                         </CardTitle>
-                        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+                        {description && <CardDescription>{description}</CardDescription>}
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex flex-col gap-5">
                         <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
                             {children}
                         </ErrorBoundary>

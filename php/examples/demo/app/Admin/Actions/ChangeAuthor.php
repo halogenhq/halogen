@@ -40,8 +40,8 @@ final class ChangeAuthor extends Action
                 Select::relationship($post->user->name)->label(__('New author'))->required(),
             ])
             ->fillUsing(fn (Post $post): ChangeAuthorInput => new ChangeAuthorInput($post->user_id))
-            ->modalHeading(__('Hand the post over'))
-            ->modalDescription(__('The new author can edit, publish and delete it.'))
+            ->modalHeading(__('Change author'))
+            ->modalDescription(__('The new author can edit, publish and delete it'))
             ->modalSubmitActionLabel(__('Change author'))
             ->modalIcon(Icon::UserPen)
             ->modalWidth(Width::Md)
@@ -51,13 +51,13 @@ final class ChangeAuthor extends Action
     public function handle(Model $record, Input $input): ActionResult
     {
         $author = User::query()->findOrFail($input->user_id);
-        abort_if($record->user_id === $author->id, 409, __(':name already writes this post.', ['name' => $author->name]));
+        abort_if($record->user_id === $author->id, 409, __(':name already writes this post', ['name' => $author->name]));
         $record->forceFill(['user_id' => $author->id])->save();
 
         if (! $author->is(Auth::user())) {
             PostResource::about($record, Notification::make(fn (): string => __('A post is yours'))->icon(Icon::UserPen))->sendToDatabase($author);
         }
 
-        return ActionResult::success(__('Author changed.'));
+        return ActionResult::success(__('Author changed'));
     }
 }

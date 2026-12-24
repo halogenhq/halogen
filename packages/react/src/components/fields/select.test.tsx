@@ -33,6 +33,7 @@ describe('SelectField', () => {
         ));
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Draft');
+        expect(screen.getByText('Draft').className, 'a narrow box ends its text in an ellipsis').toContain('truncate');
         fireEvent.click(trigger);
         fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
@@ -52,14 +53,14 @@ describe('SelectField', () => {
     it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
         const look = (component: Select) => {
             controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
-            const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
+            const clear = screen.getByRole('button', { name: 'Clear' }).dataset.size;
             const trigger = screen.getByRole('combobox').className.split(' ');
             cleanup();
-            return { icon: icon!.split(' ').filter((name) => name.startsWith('size-')), trigger };
+            return { clear, trigger };
         };
         const plain = look({ ...base, options, nullable: true } as Select);
         const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
-        expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
+        expect(plain.clear).toBe(searchable.clear);
         expect(plain.trigger).toContain('max-md:text-base');
         expect(searchable.trigger).toContain('text-base');
         controlled(['draft'], (props) => (
@@ -239,14 +240,25 @@ describe('SelectField', () => {
         } as never);
         fireEvent.input(input, { target: { value: 'B' } });
         const note = () => document.querySelector('[data-slot="combobox-status"]')?.textContent;
-        await waitFor(() => expect(note()).toBe("The options couldn't be loaded."), { timeout: 3000 });
+        await waitFor(() => expect(note()).toBe("Couldn't load the options. Try again."), { timeout: 3000 });
         expect(screen.getByRole('option', { name: 'Ann' })).toBeTruthy();
     });
 
-    it('shows its affixes around the select', () => {
-        renderSelect(null, { ...reviewer, options: [], prefix: 'Room', suffix: 'floor' });
-        expect(screen.getByText('Room')).toBeTruthy();
-        expect(screen.getByText('floor')).toBeTruthy();
+    it.each([
+        ['a plain', {}, null, '[data-slot=select-trigger]'],
+        ['a searchable', { searchable: true }, null, '[data-slot=input-group]'],
+        ['a multiple', { multiple: true, searchable: true }, ['draft'], '[data-slot=combobox-chips]'],
+    ])("shows its affixes inside %s select's box", (_, kind, value, box) => {
+        controlled(value, (props) => (
+            <SelectField
+                component={{ ...base, options, prefix: 'Room', suffix: 'floor', ...kind } as Select}
+                optionsUrl={url}
+                {...props}
+            />
+        ));
+        const control = document.querySelector(box)!;
+        expect(control.contains(screen.getByText('Room'))).toBe(true);
+        expect(control.contains(screen.getByText('floor'))).toBe(true);
     });
 
     it('moves a chosen option of a reorderable select, which writes the new order', () => {
@@ -380,8 +392,6 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger).toHaveProperty('disabled', false);
         expect(trigger.getAttribute('aria-readonly')).toBe('true');
-        expect(trigger.classList).toContain('border-border');
-        expect(trigger.classList).toContain('bg-transparent!');
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
         cleanup();
         serveOptions([]);
@@ -396,7 +406,6 @@ describe('SelectField', () => {
         });
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', false);
-        expect(input.closest('[data-slot=input-group]')?.classList).toContain('border-border');
         expect(screen.queryByRole('button')).toBeNull();
     });
 
@@ -644,6 +653,7 @@ describe('SelectField that searches the options of another field', () => {
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', true);
         expect(input.getAttribute('placeholder')).toBe('Choose Lead type first');
+        expect(input.className, 'a narrow box shows that its placeholder goes on').toContain('text-ellipsis');
         cleanup();
 
         controlled(null, (props) => (
@@ -730,12 +740,12 @@ describe("a field's control takes the density's height", () => {
         field('draft', (props) => (
             <SelectField component={{ ...base, options }} optionsUrl="/admin/posts" {...props} />
         ));
-        expect(classes(screen.getByRole('combobox'))).toContain('data-[size=default]:h-control');
+        expect(classes(screen.getByRole('combobox'))).toContain('data-[size=default]:h-8');
         cleanup();
         field(null, (props) => (
             <SelectField component={{ ...base, options, searchable: true }} optionsUrl="/admin/posts" {...props} />
         ));
-        expect(classes(screen.getByRole('combobox').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByRole('combobox').closest('[data-slot="input-group"]'))).toContain('h-8');
         cleanup();
         field(['draft'], (props) => (
             <SelectField
@@ -745,7 +755,7 @@ describe("a field's control takes the density's height", () => {
             />
         ));
         expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
-            expect.arrayContaining(['min-h-control', 'py-0.5']),
+            expect.arrayContaining(['min-h-8']),
         );
     });
 });

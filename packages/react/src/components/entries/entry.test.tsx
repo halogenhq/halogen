@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Component, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,13 @@ function shown(value: unknown, component: EntryComponent = entry) {
 }
 
 describe('EntryView', () => {
+    it('is the container that its images and colors narrow by, which a copy button beside them would empty', () => {
+        const color = { component: 'ColorEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
+        render(<EntryView component={color} value="#0ea5e9" />);
+        const containers = screen.getByRole('group', { name: 'Views' }).querySelectorAll('[class*="@container"]');
+        expect([...containers].map((element) => element.className.split(' ').includes('flex-1'))).toEqual([true]);
+    });
+
     it.each([
         ['a number', 42, '42'],
         ['a boolean', true, 'Yes'],
@@ -146,6 +153,25 @@ describe('EntryView', () => {
         expect(shown('2026-03-04', { ...entry, format: 'date' })).toBe(day);
     });
 
+    it("shows a value's icon in its badge, or before its text in place of the entry's", async () => {
+        const icons = [{ value: 'review', icon: 'eye' as const }];
+        const view = (props: Partial<TextEntry>, value = 'review') => (
+            <EntryView
+                component={{ ...entry, component: 'TextEntry', icons, icon: 'circle', ...props }}
+                value={value}
+            />
+        );
+        const { container, rerender } = render(view({ badge: true }));
+        await waitFor(() => expect(container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
+        expect(container.querySelectorAll('svg')).toHaveLength(1);
+        rerender(view({}));
+        await waitFor(() =>
+            expect(container.querySelector('p')?.previousElementSibling?.matches('.lucide-eye')).toBe(true),
+        );
+        rerender(view({}, 'draft'));
+        await waitFor(() => expect(container.querySelector('.lucide-circle')).not.toBeNull());
+    });
+
     it('shows a list as a line, one item per line, or bullet points, up to its limit', () => {
         expect(shown(['rust', 'react', 'inertia'], { ...entry, limitList: 2 })).toBe('rust, react and 1 more');
         cleanup();
@@ -215,6 +241,8 @@ describe('EntryView', () => {
             'themedark',
             'size—',
         ]);
+        // A box that scrolled sideways would hold nothing that takes the focus.
+        for (const cell of screen.getAllByRole('cell')) expect(cell.className).toContain('wrap-anywhere');
         cleanup();
         render(
             <EntryView
@@ -304,27 +332,20 @@ describe('an entry’s presentation', () => {
                 />,
             );
             const shown = ['First!', 'Second'].map((body) => screen.getByText(body).parentElement!);
-            const list = shown[0].parentElement!.className;
             cleanup();
-            return { list, item: shown[0].className };
+            return shown[0].className.split(' ');
         };
-        const rows = items(comments, true);
-        expect(rows.list).toContain('entry-rows');
-        expect(rows.item).not.toMatch(/\b(rounded-lg|border|p-4)\b/);
+        const card = 'rounded-lg';
+        expect(items(comments, true)).toContain('border-b');
+        expect(items(comments, true)).not.toContain(card);
         // In a grid inside a card, each item sits under a hairline, so that one never runs into the next.
-        const grid = items({ ...comments, grid: { default: 2 } } as EntryComponent, true);
-        expect(grid.list).not.toContain('entry-rows');
-        expect(grid.list).toContain('entry-grid');
-        expect(grid.item).not.toContain('border');
-        const plainGrid = items({ ...comments, grid: { default: 2 }, contained: false } as EntryComponent, true);
-        expect(plainGrid.list).not.toContain('entry-grid');
-        const cards = items(comments);
-        expect(cards.list).not.toContain('entry-rows');
-        expect(cards.item).toContain('rounded-lg');
-        expect(cards.item).toContain('border');
-        const plain = items({ ...comments, contained: false } as EntryComponent, true);
-        expect(plain.list).not.toContain('entry-rows');
-        expect(plain.item).not.toContain('border');
+        const grid = { ...comments, grid: { default: 2 } } as EntryComponent;
+        expect(items(grid, true)).toContain('border-t');
+        expect(items(grid, true)).not.toContain(card);
+        expect(items(comments)).toEqual(expect.arrayContaining([card, 'border']));
+        for (const plain of [comments, grid]) {
+            expect(items({ ...plain, contained: false } as EntryComponent, true).join(' ')).not.toMatch(/\bborder/);
+        }
     });
 
     it('aligns a table column’s cells as its header', () => {

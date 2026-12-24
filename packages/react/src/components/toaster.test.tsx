@@ -38,7 +38,7 @@ describe('Toaster', () => {
     it("drops a phone's toasts from the top while a sheet or a drawer covers the window's bottom", async () => {
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         render(<Toaster />);
-        await show({ status: 'success', title: 'Undone.' });
+        await show({ status: 'success', title: 'Undone' });
         const region = screen.getByRole('region', { name: 'Notifications' });
         expect(region.getAttribute('data-side')).toBe('bottom');
         let uncover = () => {};
@@ -74,10 +74,10 @@ describe('Toaster', () => {
                 status: 'success',
                 title: 'Published',
                 actions: [{ name: 'view', label: 'View post', url: '/admin/posts/1', requiresConfirmation: false }],
-                button: { label: 'Retry', onClick: () => {} },
+                button: { label: 'Try again', onClick: () => {} },
             });
             expect(screen.getByRole('link', { name: 'View post' })).toBeTruthy();
-            expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
             expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
         } finally {
             vi.mocked(usePage).mockReset();
@@ -91,11 +91,11 @@ describe('Toaster', () => {
             title: 'Not saved',
             body: 'The network is down.',
             actions: [{ name: 'view', label: 'View post', url: '/admin/posts/1', requiresConfirmation: false }],
-            button: { label: 'Retry', onClick: () => {} },
+            button: { label: 'Try again', onClick: () => {} },
         });
-        const retry = screen.getByRole('button', { name: 'Retry' });
+        const retry = screen.getByRole('button', { name: 'Try again' });
         const row = retry.parentElement as HTMLElement;
-        expect([...row.children].map((child) => child.textContent)).toEqual(['View post', 'Retry']);
+        expect([...row.children].map((child) => child.textContent)).toEqual(['View post', 'Try again']);
         expect(screen.getByText('The network is down.').nextElementSibling).toBe(row);
         // The close button keeps its own place at the toast's end, centred on the title's line.
         const close = screen.getByRole('button', { name: 'Close' });
@@ -119,12 +119,12 @@ describe('Toaster', () => {
 
     it('names each toast by its title and describes it by its body, with its status as its type', async () => {
         render(<Toaster />);
-        await show({ status: 'danger', title: 'Not saved', body: 'The post changed since you opened it.' });
+        await show({ status: 'danger', title: 'Not saved', body: 'The post has changed. Reload and try again.' });
         const item = screen.getByText('Not saved').closest('[data-slot="toast"]') as HTMLElement;
         expect(item.getAttribute('data-type')).toBe('error');
         expect(document.getElementById(item.getAttribute('aria-labelledby')!)?.textContent).toBe('Not saved');
         expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
-            'The post changed since you opened it.',
+            'The post has changed. Reload and try again.',
         );
         expect(item.querySelector('[data-slot="toast-icon"]')?.className).toContain('color-danger');
     });
@@ -143,11 +143,11 @@ describe('Toaster', () => {
         });
         observer.observe(document.body, { subtree: true, childList: true, characterData: true });
         try {
-            await show({ status: 'danger', title: 'Not saved', body: 'The post changed since you opened it.' });
+            await show({ status: 'danger', title: 'Not saved', body: 'The post has changed. Reload and try again.' });
             await show({ status: 'success', title: 'Post saved' });
             await waitFor(() =>
                 expect(heard).toEqual([
-                    'assertive: Not saved. The post changed since you opened it.',
+                    'assertive: Not saved. The post has changed. Reload and try again.',
                     'polite: Post saved',
                 ]),
             );
@@ -186,9 +186,9 @@ describe('Toaster', () => {
     it('closes a toast by its Close button, and runs and closes the button the renderer put on it', async () => {
         const retry = vi.fn();
         render(<Toaster />);
-        await show({ status: 'warning', title: 'Offline', button: { label: 'Retry', onClick: retry } });
+        await show({ status: 'warning', title: 'Offline', button: { label: 'Try again', onClick: retry } });
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
             await settle();
         });
         expect(retry).toHaveBeenCalledTimes(1);
@@ -271,7 +271,7 @@ describe('Toaster', () => {
         });
         try {
             render(<Toaster />);
-            await show({ status: 'success', title: 'Approve: done for 2.', actions: [undo('closed')] });
+            await show({ status: 'success', title: 'Approve: done for 2', actions: [undo('closed')] });
             fireEvent.click(screen.getByRole('button', { name: 'Close' }));
             await waitFor(() =>
                 expect(request).toHaveBeenCalledWith(

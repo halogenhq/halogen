@@ -155,7 +155,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Created");
     let created = Post::first_where(Post::title.eq("From the manager"))
         .await?
         .expect("created");
@@ -664,7 +664,7 @@ async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Published.");
+        .assert_notified(Status::Success, "Published");
     assert!(Post::find_or_fail(post.id).await?.published);
     Ok(())
 }

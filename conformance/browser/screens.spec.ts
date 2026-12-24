@@ -48,7 +48,7 @@ test.describe.serial('a screen for the team', () => {
         const screen = answer.getByRole('region', { name: TITLE, exact: true });
         await expect(screen.getByText('Published', { exact: true })).toBeVisible();
         await expect(screen.getByRole('region', { name: 'Every published post, by section', exact: true })).toBeVisible();
-        await expect(records(screen.getByRole('table')).first()).toBeVisible();
+        await expect(screen.getByRole('list', { name: 'The latest', exact: true }).getByRole('listitem').first()).toBeVisible();
 
         // Saving opens the saved screen. The seed's screen of the same title is the admin's too, so the list's link is
         // found by its address.
@@ -133,7 +133,7 @@ test.describe.serial('a screen for the team', () => {
         await signIn(page, 'admin');
         await page.goto('/admin/forge/screens');
         const link = page.getByRole('link', { name: TITLE, exact: true }).first();
-        expect(await linesOf(link), 'the pins, the share and the time wrap under the title').toBe(1);
+        expect(await linesOf(link.getByText(TITLE, { exact: true })), 'the pins, the share and the time wrap under the title').toBe(1);
         await link.click();
         const chart = page.getByRole('region', { name: 'Every published post, by section', exact: true });
         const latest = page.getByRole('region', { name: 'The latest', exact: true });

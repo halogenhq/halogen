@@ -20,11 +20,11 @@ var ViewDelivery = ability.NewRecord("DeliveryPolicy", "view", func(context.Cont
 
 // CreateDelivery lets the provider's script report an issue on an editor's
 // token.
-var CreateDelivery = ability.New("DeliveryPolicy", "create", editors("The editors write the newsletter."))
+var CreateDelivery = ability.New("DeliveryPolicy", "create", editors("The editors write the newsletter"))
 
 // UpdateDelivery lets the provider's script report an issue again.
 var UpdateDelivery = ability.NewRecord("DeliveryPolicy", "update", func(ctx context.Context, user *models.User, _ *models.Delivery) error {
-	return editors("The editors write the newsletter.")(ctx, user)
+	return editors("The editors write the newsletter")(ctx, user)
 })
 
 // DeleteDelivery lets nobody delete a delivery, which the provider reported.

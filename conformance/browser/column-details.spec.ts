@@ -52,10 +52,18 @@ test("the posts' Published centres its icon under its heading, in either directi
         const { x, width } = (await part.boundingBox())!;
         return x + width / 2;
     };
+    // Of the heading's words, whose cell has a padding of its own on either side.
+    const headingMiddle = () =>
+        posts.getByRole('columnheader', { name: 'Published', exact: true }).evaluate((cell) => {
+            const words = document.createRange();
+            words.selectNodeContents(cell);
+            const { x, width } = words.getBoundingClientRect();
+            return x + width / 2;
+        });
     for (const direction of ['ltr', 'rtl']) {
         await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
         await expect(async () => {
-            expect(Math.abs((await middle(icon)) - (await middle(published))), direction).toBeLessThan(1);
+            expect(Math.abs((await middle(icon)) - (await headingMiddle())), direction).toBeLessThan(1);
         }).toPass();
     }
 });

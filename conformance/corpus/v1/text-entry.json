@@ -36,6 +36,12 @@
                                 "value": "published",
                                 "color": "success"
                             }
+                        ],
+                        "icons": [
+                            {
+                                "value": "published",
+                                "icon": "check"
+                            }
                         ]
                     },
                     {
@@ -245,7 +251,7 @@
             ]
         },
         {
-            "name": "a related record's attribute and a computed state",
+            "name": "a related person's name with an avatar and a computed state",
             "infolist": {
                 "columns": {
                     "default": 1,
@@ -255,7 +261,8 @@
                     {
                         "component": "TextEntry",
                         "label": "Author",
-                        "name": "author__name"
+                        "name": "author__name",
+                        "avatar": true
                     },
                     {
                         "component": "TextEntry",

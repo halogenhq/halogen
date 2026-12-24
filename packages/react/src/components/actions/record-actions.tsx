@@ -89,15 +89,6 @@ export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlot
     return { primary, menu };
 }
 
-// The slots of a table too narrow for its actions' words: the icon stands for the action that has one, and the menu
-// takes the one that has none.
-export function foldedSlots({ primary, menu }: RowSlots): RowSlots {
-    if (!primary || 'group' in primary) return { primary, menu };
-    if (primary.icon) return { primary: { ...primary, view: 'iconButton' }, menu };
-    if (!menu) return { menu: { group: [primary] } };
-    return { menu: { ...menu, group: [primary, ...menu.group] } };
-}
-
 export function isShown(item: ActionItem, states: Record<string, RecordActionState>) {
     return actionsOf([item]).some((action) => states[action.name]);
 }
@@ -106,18 +97,20 @@ type RowProps = Props & {
     slots: RowSlots;
     // The slots that any row of the page fills, which every row keeps room for, so that they line up.
     reserved: { primary: boolean; menu: boolean };
+    // One slot alone, for a card that holds them apart, where nothing lines up and an empty one keeps no room.
+    only?: 'primary' | 'menu';
 };
 
 // A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
 export function RowActions(props: RowProps) {
-    const { view, slots, reserved, inline } = props;
+    const { view, slots, reserved, inline, only } = props;
     const shown = recordActionRun(props, useTranslator());
     const title = recordTitle(props.resource, props.record);
     const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record), title };
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
         if (isShown(item, shown.states)) return render(item);
-        if (!isReserved) return null;
+        if (!isReserved || only) return null;
         // An invisible copy of the slot's trigger, which holds its width.
         const placeholder = Object.fromEntries(actionsOf([item]).map((action) => [action.name, {}]));
         return (
@@ -127,11 +120,17 @@ export function RowActions(props: RowProps) {
         );
     };
     return (
-        <div className="flex items-center justify-end gap-3 [&_[data-halogen-button=link]]:text-sm">
-            {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
-            {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
+        <div className="flex items-center justify-end gap-1">
+            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(quiet(item), 0, drawn))}
+            {only !== 'primary' && slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
     );
+}
+
+// A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
+// fills the button that confirms it.
+function quiet(item: ActionItem): ActionItem {
+    return 'group' in item || item.view ? item : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
 }
 
 type Drawn = ActionRun & {

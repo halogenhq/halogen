@@ -28,13 +28,13 @@ test("an agenda's slots reorder by keyboard alone, and the new order is announce
     await expect(handle).toHaveAccessibleDescription(/Nhấn Space hoặc Enter để nhấc lên/);
 
     await page.keyboard.press('Space');
-    await expect(announced('Đã nhấc Keynote, vị trí 3 trên 3.')).toBeAttached();
+    await expect(announced('Đã nhấc Keynote, vị trí 3 trên 3')).toBeAttached();
     await page.keyboard.press('ArrowUp');
-    await expect(announced('Keynote, vị trí 2 trên 3.')).toBeAttached();
+    await expect(announced('Keynote, vị trí 2 trên 3')).toBeAttached();
     await page.keyboard.press('ArrowUp');
-    await expect(announced('Keynote, vị trí 1 trên 3.')).toBeAttached();
+    await expect(announced('Keynote, vị trí 1 trên 3')).toBeAttached();
     await page.keyboard.press('Space');
-    await expect(announced('Đã thả Keynote ở vị trí 1 trên 3.')).toBeAttached();
+    await expect(announced('Đã thả Keynote ở vị trí 1 trên 3')).toBeAttached();
     await expect.poll(order, 'the keynote opens the agenda').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
     await expect(handle, 'the handle keeps the focus').toBeFocused();
 
@@ -42,6 +42,6 @@ test("an agenda's slots reorder by keyboard alone, and the new order is announce
     await page.keyboard.press('Space');
     await page.keyboard.press('End');
     await page.keyboard.press('Escape');
-    await expect(announced('Đã đưa Keynote về vị trí 1 trên 3.')).toBeAttached();
+    await expect(announced('Đã đưa Keynote về vị trí 1 trên 3')).toBeAttached();
     await expect.poll(order, 'the order stays').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
 });

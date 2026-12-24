@@ -159,7 +159,6 @@ impl halogen::ResourceHooks for StaffResource {
                     Select::time_zone(User::timezone)
                         .label("Time zone")
                         .placeholder("Hanoi, the newsroom's")
-                        .helper_text("The panel shows them times in this zone.")
                         .hidden_on(Operation::Create),
                     // The website shows the portrait too, so it has a public URL.
                     // A round portrait, which the staff page and the website crop alike.
@@ -187,7 +186,7 @@ impl halogen::ResourceHooks for StaffResource {
                     .schema((
                         // A new password is saved on its own, without the profile changes still being made.
                         Section::new("Password")
-                            .description("Leave it blank to keep the current one.")
+                            .description("Leave it blank to keep the current one")
                             .footer_actions([SaveSectionAction])
                             .schema((
                                 TextInput::new(User::password)
@@ -203,28 +202,28 @@ impl halogen::ResourceHooks for StaffResource {
                         // else gets neither the section nor its field, and the server ignores a token they
                         // send.
                         Section::new("API access")
-                            .description("The magazine's API reads the token.")
+                            .description("The magazine's API reads the token")
                             .icon(Icon::Lock)
                             .visible_for(ability!(UserPolicy::manage_api_tokens))
                             .schema((TextInput::new(User::api_token)
                                 .label("API token")
                                 .min_length(32)
                                 .max_length(255)
-                                .helper_text("A regenerated token takes effect once saved.")
+                                .helper_text("A regenerated token takes effect once saved")
                                 .suffix_action::<RegenerateApiToken>()
                                 .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
                         // Each staff member sets their second factors up on their profile, and a colleague reads
                         // here whether they have. An admin resets them for someone who lost their phone, from the
                         // record's actions.
-                        Section::new("Multi-factor authentication")
-                            .description("Set up on their own profile.")
+                        Section::new("Two-factor authentication")
+                            .description("Set up on their own profile")
                             .icon(Icon::ShieldCheck)
                             .hidden_on(Operation::Create)
                             .schema((TextEntry::computed(
                                 "multi_factor_authentication",
                                 User::has_multi_factor_authentication,
                             )
-                            .label("Second factor")
+                            .label("Two-factor")
                             .badge()
                             .labels([(true, "Set up"), (false, "Not set up")])
                             .colors([(true, Color::Success), (false, Color::Warning)]),)),
@@ -237,7 +236,7 @@ impl halogen::ResourceHooks for StaffResource {
                     .badge_count(User::categories)
                     .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
                         .label("Beats")
-                        .helper_text("The sections they cover.")
+                        .helper_text("The sections they cover")
                         .searchable()
                         .columns(2),)),
             ),))
@@ -269,7 +268,6 @@ impl halogen::ResourceHooks for StaffResource {
                     .wrap_header()
                     .numeric(1)
                     .suffix(" min")
-                    .tooltip("Counted from the content of their posts")
                     .toggleable(),
             ))
             .filters((

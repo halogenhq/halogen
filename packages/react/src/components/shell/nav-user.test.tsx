@@ -64,7 +64,7 @@ describe('the user menu', () => {
         expect(put.mock.calls[0][2]).not.toHaveProperty('preserveState', false);
     });
 
-    it("shows a user without a photo by their initials on a muted circle, as the registry's avatar draws them", () => {
+    it("shows a user without a photo by their initials in their name's tone", () => {
         renderMenu();
         const avatar = screen
             .getByRole('button', { name: /Linh Tran/ })
@@ -73,7 +73,7 @@ describe('the user menu', () => {
         expect(avatar.className).toContain('after:rounded-full');
         const initials = avatar.querySelector<HTMLElement>('[data-slot="avatar-fallback"]')!;
         expect(initials.textContent).toBe('LT');
-        for (const role of ['rounded-full', 'bg-muted', 'text-muted-foreground'])
+        for (const role of ['rounded-full', 'bg-secondary', 'text-secondary-foreground'])
             expect(initials.className).toContain(role);
     });
 

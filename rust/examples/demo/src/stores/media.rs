@@ -104,10 +104,10 @@ impl MediaStore {
         if !is_image_name(&name) || extension(&name) != extension(&current.name) {
             errors.add(
                 "name",
-                "Give the image a file name without slashes that keeps its extension.",
+                "Give the image a file name without slashes that keeps its extension",
             );
         } else if disk.exists(&path(&name)).await? {
-            errors.add("name", "Another image of the library has this name.");
+            errors.add("name", "Another image of the library has this name");
         }
         if !errors.is_empty() {
             return Err(errors.into());

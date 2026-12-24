@@ -93,14 +93,14 @@ it('deletes in the open tenant alone', function (string $slug) {
         ->post("/newsroom/forge/{$slug}/bulk-actions/delete{$query}", [...$selection, 'input' => []], ['X-Inertia' => 'true'])->assertStatus(302)->assertRedirect($list);
 
     $delete(['keys' => $texts(...$theirs)]);
-    expect(toasted()['title'])->toBe('Deleted 0, skipped 2.')->and($left())->toBe([...$own, ...$theirs]);
+    expect(toasted()['title'])->toBe('Deleted 0, skipped 2')->and($left())->toBe([...$own, ...$theirs]);
 
     $delete(['keys' => $texts($theirs[0], $own[0])]);
-    expect(toasted()['title'])->toBe('Deleted 1, skipped 1.')->and($left())->toBe([$own[1], ...$theirs]);
+    expect(toasted()['title'])->toBe('Deleted 1, skipped 1')->and($left())->toBe([$own[1], ...$theirs]);
 
     // What another tenant's key leaves out is nothing of this one's.
     $delete(['all' => true, 'except' => $texts($theirs[0])]);
-    expect(toasted()['title'])->toBe('Deleted 1.')->and($left())->toBe($theirs);
+    expect(toasted()['title'])->toBe('Deleted 1')->and($left())->toBe($theirs);
 
     $delete(['all' => true], '');
     expect($left())->toBe($theirs);

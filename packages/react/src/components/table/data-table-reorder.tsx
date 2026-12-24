@@ -12,6 +12,7 @@ import type { Row } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 import { toast } from '@/lib/toast';
@@ -23,11 +24,13 @@ type Props = {
     base: string;
     rows: Row<ListFeatures, ResourceRecord>[];
     cells: (row: Row<ListFeatures, ResourceRecord>) => ReactNode;
+    // A record's own colour, over the opaque row that moves.
+    tint: (row: Row<ListFeatures, ResourceRecord>) => string | undefined;
     instructions: string;
     className?: string;
 };
 
-export function DataTableReorder({ resource, base, rows, cells, instructions, className }: Props) {
+export function DataTableReorder({ resource, base, rows, cells, tint, instructions, className }: Props) {
     const t = useTranslator();
     const byKey = new Map(rows.map((row) => [row.id, row]));
     const keyName = resource.recordRouteKeyName;
@@ -64,11 +67,11 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                                     data-record-row=""
                                     data-halogen-table-row=""
                                     data-halogen-state="unselected"
-                                    className="h-row bg-card"
+                                    className={cn('h-10 bg-card', tint(row))}
                                 />
                             }
                         >
-                            <TableCell data-halogen-table-cell="" className="w-10 ps-(--cell-padding) pe-0">
+                            <TableCell data-halogen-table-cell="" className="w-9 pe-0">
                                 <SortableHandle
                                     value={key}
                                     label={recordTitle(resource, row.original)}

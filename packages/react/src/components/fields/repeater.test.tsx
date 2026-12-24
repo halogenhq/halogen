@@ -70,8 +70,11 @@ const grace = { name: 'Grace', lead: false, email: '' };
 describe('RepeaterField', () => {
     it('adds an item of its fields defaults, up to its max items', async () => {
         const store = await renderForm();
+        const list = screen.getAllByRole('group', { name: 'Members' })[0].closest('fieldset')!;
+        expect(list.hasAttribute('data-empty'), 'an empty list is one line').toBe(true);
         const add = screen.getByRole('button', { name: 'Add to Members' });
         fireEvent.click(add);
+        expect(list.hasAttribute('data-empty')).toBe(false);
         expect(store.current.values.members).toEqual([{ name: 'New member', lead: false, email: '' }]);
         expect(screen.getByRole('group', { name: 'New member' })).toBeDefined();
         fireEvent.click(add);
@@ -95,12 +98,12 @@ describe('RepeaterField', () => {
         const handle = screen.getByRole('button', { name: 'Reorder Grace' });
         expect(document.getElementById(handle.getAttribute('aria-describedby')!)?.textContent).toMatch(/^Press Space/);
         fireEvent.keyDown(handle, { key: ' ' });
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Picked up Grace, position 2 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Picked up Grace, position 2 of 2'));
         fireEvent.keyDown(handle, { key: 'ArrowUp' });
         expect(store.current.values.members).toEqual([ada, grace]);
         fireEvent.keyDown(handle, { key: ' ' });
         expect(store.current.values.members).toEqual([grace, ada]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Grace at position 1 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Grace at position 1 of 2'));
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
     });
 
@@ -111,7 +114,7 @@ describe('RepeaterField', () => {
         fireEvent.keyDown(handle, { key: 'End' });
         fireEvent.keyDown(handle, { key: 'Escape' });
         expect(store.current.values.members).toEqual([ada, grace]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Moved Ada back to position 1 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Moved Ada back to position 1 of 2'));
     });
 
     it('moves, clones and deletes items with its buttons', async () => {
@@ -120,7 +123,7 @@ describe('RepeaterField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Move Grace up' }));
         expect(store.current.values.members).toEqual([grace, ada]);
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
-        fireEvent.click(screen.getByRole('button', { name: 'Clone Ada' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Duplicate Ada' }));
         expect(store.current.values.members).toEqual([grace, ada, ada]);
         expect(screen.queryByRole('button', { name: /^Clone/ })).toBeNull();
         fireEvent.click(screen.getAllByRole('button', { name: 'Delete Ada' })[0]);
@@ -137,7 +140,7 @@ describe('RepeaterField', () => {
         const instructions = document.activeElement?.getAttribute('aria-describedby');
         expect(document.getElementById(instructions!)?.textContent, 'the handle keeps its instructions').toBeTruthy();
         const { title, button } = vi.mocked(toast).mock.lastCall![0];
-        expect([title, button?.label]).toEqual(['Deleted Ada.', 'Undo']);
+        expect([title, button?.label]).toEqual(['Deleted Ada', 'Undo']);
         act(() => button!.onClick());
         expect(store.current.values.members).toMatchObject([ada, grace, { name: 'New member' }]);
         await waitFor(() => expect(document.activeElement?.id).toBe('members.0.name'));
@@ -174,12 +177,10 @@ describe('RepeaterField', () => {
         expect(document.getElementById('members.0.name')?.getAttribute('aria-invalid')).not.toBe('true');
     });
 
-    it("draws an open item's toggle unfilled, as a disclosure rather than a pressed button", async () => {
+    it('opens an item from a toggle that says so', async () => {
         await renderForm({ members: [ada] });
         const toggle = within(screen.getByRole('group', { name: 'Ada' })).getByRole('button', { name: 'Ada' });
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(toggle.className.split(' ')).toContain('aria-expanded:bg-transparent');
-        expect(toggle.className.split(' ')).not.toContain('aria-expanded:bg-muted');
     });
 
     it('names an item by its position while its label field is empty', async () => {
@@ -315,8 +316,8 @@ describe("RepeaterField's modes", () => {
         expect(screen.queryByRole('group', { name: 'Ada' })).toBeNull();
         const name = document.getElementById('members.1.name') as HTMLInputElement;
         expect(name.closest('td')).not.toBeNull();
-        expect(document.getElementById('members.1.lead')!.closest('td')!.classList).toContain('text-center');
-        expect(name.closest('td')!.classList).not.toContain('text-center');
+        expect(document.getElementById('members.1.lead')!.closest('td')!.classList).toContain('@xl/rows:text-center');
+        expect(name.closest('td')!.classList).not.toContain('@xl/rows:text-center');
         fireEvent.change(name, { target: { value: 'Grace Hopper' } });
         expect(store.current.values.members).toEqual([ada, { ...grace, name: 'Grace Hopper' }]);
         const handle = within(table).getByRole('button', {

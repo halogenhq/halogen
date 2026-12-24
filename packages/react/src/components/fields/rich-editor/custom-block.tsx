@@ -88,14 +88,14 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
                         <NameTip
                             name={t('forms.fields.editor.edit_block', { label: block.label })}
                             onClick={() => edit({ block, config, pos: getPos() })}
-                            render={<Button type="button" variant="ghost" iconOnly size="sm" />}
+                            render={<Button type="button" variant="ghost" size="icon-sm" />}
                         >
                             <PencilIcon aria-hidden="true" />
                         </NameTip>
                         <NameTip
                             name={t('forms.fields.editor.delete_block', { label: block.label })}
                             onClick={deleteNode}
-                            render={<Button type="button" variant="ghost" iconOnly size="sm" />}
+                            render={<Button type="button" variant="ghost" size="icon-sm" />}
                         >
                             <Trash2Icon aria-hidden="true" />
                         </NameTip>

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'On a form page, the actions stay in a bar at the bottom of the window, with the number of errors. On a phone, the page''s own actions fold into the same bar.'
+time: 2026-12-24T17:22:00.000000+07:00

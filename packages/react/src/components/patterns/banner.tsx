@@ -1,6 +1,7 @@
 import { colorClass, type Color } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/cn';
 
 export type BannerTone = 'info' | 'success' | 'warning' | 'danger';
@@ -29,17 +30,20 @@ export function Banner({
 }) {
     const { color, icon: Icon } = TONES[tone];
     return (
-        <div
+        <Alert
             role={tone === 'warning' || tone === 'danger' ? 'alert' : 'status'}
             data-tone={tone}
-            className={cn('status-banner', colorClass(color, 'surface'), className)}
+            className={cn(colorClass(color, 'surface'), className)}
         >
             <Icon aria-hidden="true" />
-            <div className="min-w-0">
-                {title && <p className="font-medium">{title}</p>}
-                {children}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="min-w-0 grow basis-64">
+                    {title && <AlertTitle>{title}</AlertTitle>}
+                    {/* The muted gray loses 4.5:1 against a tinted background. */}
+                    {children && <AlertDescription className="text-current">{children}</AlertDescription>}
+                </div>
+                {actions && <div className="ms-auto flex flex-wrap gap-2">{actions}</div>}
             </div>
-            {actions && <div data-banner-actions="">{actions}</div>}
-        </div>
+        </Alert>
     );
 }

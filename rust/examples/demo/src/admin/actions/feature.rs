@@ -21,7 +21,7 @@ impl Action<PostResource> for Feature {
             .icon_with(|post| if post.featured { Icon::PinOff } else { Icon::Pin })
             .color_with(|post| if post.featured { Color::Gray } else { Color::Primary })
             .authorization_notification()
-            .authorization_message("An editor features posts on the home page.")
+            .authorization_message("An editor features posts on the home page")
             .visible_with(|post| post.published || post.featured)
     }
 
@@ -33,9 +33,9 @@ impl Action<PostResource> for Feature {
         let featured = !post.featured;
         post.update().featured(featured).await?;
         let done = if featured {
-            "Featured on the home page."
+            "Featured on the home page"
         } else {
-            "Taken off the home page."
+            "Taken off the home page"
         };
         Ok(ActionResult::success(lang::get!(done)))
     }

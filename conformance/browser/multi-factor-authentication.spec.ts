@@ -86,18 +86,17 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     // them to set a second factor up before anything else.
     await submitLogin(page, email, 'a-long-password');
     await page.waitForURL('/admin/verify-email');
-    await page.getByRole('button', { name: 'Resend verification email' }).click();
-    await toast(page, "We've emailed you a new verification link.").waitFor();
+    await page.getByRole('button', { name: 'Send again' }).click();
+    await toast(page, "New link sent").waitFor();
     await page.goto(await lastLink(/https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'<\\]+/g));
     await page.waitForURL(SET_UP);
     await page.goto('/admin/forge/posts');
     await page.waitForURL(SET_UP);
-    await page.getByRole('heading', { name: 'Set up multi-factor authentication' }).waitFor();
+    await page.getByRole('heading', { name: 'Set up two-factor authentication' }).waitFor();
     await audit(page, 'the set-up page');
 
     // The app reads the QR code, or the setup key typed into it, and its code turns it on.
-    const app = page.getByRole('group', { name: 'Multi-factor authentication' });
-    await app.getByRole('button', { name: 'Set up', exact: true }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Authenticator app' });
     await expect(dialog.getByRole('img', { name: 'QR code of the setup key' })).toBeVisible();
     const secret = await dialog.getByLabel('Setup key', { exact: true }).inputValue();
@@ -130,16 +129,16 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.waitForURL(CHALLENGE);
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
     await page.getByLabel('Recovery code', { exact: true }).fill(recoveryCodes[0]);
-    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await page.waitForURL('/admin/forge');
     await logOut(page, name);
     await submitLogin(page, email, 'a-long-password');
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
     await page.getByLabel('Recovery code', { exact: true }).fill(recoveryCodes[0]);
-    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     // A code that matches none is checked against each of the seven hashed codes left, which the run's debug build
     // takes seconds to do.
-    await expect(page.getByText('This recovery code is invalid or has been used.')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Wrong or used code. Try another one.')).toBeVisible({ timeout: 20_000 });
 });
 
 test('the admin adds a passkey on their profile, logs in with it, and removes it', async ({
@@ -168,14 +167,14 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     let { authenticatorId } = await reader();
 
     await page.goto('/admin/forge/profile');
-    const section = page.getByRole('group', { name: 'Multi-factor authentication' });
-    await section.getByRole('button', { name: 'Add a passkey' }).click();
+    const section = page.getByRole('group', { name: 'Two-factor authentication' });
+    await section.getByRole('button', { name: 'Add passkey' }).click();
     await confirmAsAdmin(page);
-    await section.getByRole('button', { name: 'Add a passkey' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add a passkey' });
+    await section.getByRole('button', { name: 'Add passkey' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add passkey' });
     await dialog.getByLabel('Name', { exact: true }).fill('Newsroom laptop');
-    await dialog.getByRole('button', { name: 'Add a passkey' }).click();
-    await expect(toast(page, 'Passkey added.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add passkey' }).click();
+    await expect(toast(page, 'Passkey added')).toBeVisible();
     await expect(section.getByText('Newsroom laptop')).toBeVisible();
 
     // The virtual reader answers the login field's autofill as the page opens, without the pick that a person makes, so
@@ -193,7 +192,7 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
         .getByRole('navigation', { name: 'Other ways to confirm' })
         .getByRole('link', { name: 'Passkey' })
         .click();
-    await page.getByRole('button', { name: 'Use passkey' }).click();
+    await page.getByRole('button', { name: 'Use a passkey' }).click();
     await page.waitForURL('/admin/forge');
 
     // The login field's autofill signs her in with the passkey alone, with neither her password nor a second step.
@@ -209,6 +208,6 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     await remove();
     await confirmAsAdmin(page);
     await remove();
-    await expect(toast(page, 'Passkey removed.')).toBeVisible();
+    await expect(toast(page, 'Passkey removed')).toBeVisible();
     await expect(section.getByText('Newsroom laptop')).toBeHidden();
 });

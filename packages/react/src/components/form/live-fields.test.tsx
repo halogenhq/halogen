@@ -118,7 +118,7 @@ describe("an item's live field", () => {
         expect(name(1).value).toBe('Grace');
         expect(store.current.patches).toEqual({ 'speakers.1.bio': { hidden: true } });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Clone Item 1' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Duplicate Item 1' }));
         expect(store.current.patches).toEqual({ 'speakers.2.bio': { hidden: true } });
 
         fireEvent.click(screen.getAllByRole('button', { name: 'Delete Item 1' })[0]);
@@ -184,7 +184,7 @@ describe('a live field', () => {
         expect(await names()).toEqual(['Vietnam']);
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Dreamplex' } });
         await answer(pending[1], { fields: { country: { options: [] } } });
-        expect(await names()).toEqual(['No options found.']);
+        expect(await names()).toEqual(['No options found']);
     });
 
     it('drops an answer that a later change overtook', async () => {

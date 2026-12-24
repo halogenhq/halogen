@@ -17,47 +17,18 @@ vi.mock('@/lib/toast', async (original) => ({
 afterEach(cleanup);
 
 describe('TextInputField', () => {
-    it('reads as its value inside one quiet edge when read-only and when disabled, at full opacity (B18, U14, C3)', () => {
-        const look = (component: FieldBase, disabled = false) => {
+    it('says that it is read-only or disabled, on the input and on its field', () => {
+        const states = (component: FieldBase, disabled = false) => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
-            const input = screen.getByLabelText('Title');
-            const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
-            const affixes = [...box.querySelectorAll('[data-slot="input-group-addon"]')].map(
-                (affix) => affix.className,
-            );
-            const classes = { box: box.className, input: input.className, affixes };
+            const input = screen.getByLabelText<HTMLInputElement>('Title');
+            const field = input.closest('[data-slot="field"]')!.hasAttribute('data-disabled');
             cleanup();
-            return classes;
+            return { readOnly: input.readOnly, disabled: input.disabled, field };
         };
-        const editable = look(base);
-        const readOnly = look({ ...base, readOnly: true });
-        const disabled = look(base, true);
-        expect(editable.box).not.toContain('border-border');
-        // On the card, and in dark mode on the surface under it without the registry's translucent fill, inside the
-        // field's boundary.
-        expect(editable.box).toContain('bg-card');
-        expect(editable.box).toContain('dark:bg-transparent');
-        expect(editable.box).not.toContain('dark:bg-input/30');
-        expect(editable.box).toContain('border-input');
-        expect(readOnly.box).toContain('border-border');
-        expect(readOnly.box).toContain('bg-transparent!');
-        // Disabled looks as read-only does, its value in the foreground, with no inset slab and no fade.
-        expect(disabled.box).toBe(readOnly.box);
-        expect(disabled.box).toContain('text-foreground');
-        expect(disabled.box.split(' ')).not.toContain('text-muted-foreground');
-        expect(disabled.box).toContain('opacity-100!');
-        expect(disabled.box).not.toContain('bg-inset');
-
-        // An affixed input fades once at most, as its group, never twice.
-        const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
-        expect(affixed.box).toContain('opacity-100!');
-        expect(affixed.input).toContain('opacity-100!');
-        // Its affixes' dividers take the frame's colour, as an editable field's do.
-        const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
-            affix.split(' '),
-        );
-        expect(both.map((affix) => affix.includes('border-border'))).toEqual([true, true]);
-        expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
+        expect(states(base)).toEqual({ readOnly: false, disabled: false, field: false });
+        expect(states({ ...base, readOnly: true })).toEqual({ readOnly: true, disabled: false, field: false });
+        expect(states(base, true)).toEqual({ readOnly: false, disabled: true, field: true });
+        expect(states({ ...base, prefix: '/' } as FieldBase, true)).toMatchObject({ disabled: true, field: true });
     });
 
     it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
@@ -69,9 +40,9 @@ describe('TextInputField', () => {
             cleanup();
             return shown;
         };
-        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-field-number');
-        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-field-money');
-        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-field-code');
+        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-32');
+        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-52');
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-32');
         expect(width(base)).not.toContain('max-w-field');
         // A narrower column narrows it too.
         expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('w-full');
@@ -307,22 +278,21 @@ describe("TextInputField's details", () => {
         expect(screen.getByLabelText('Title')).toBe(input);
     });
 
-    it('shows a text prefix and suffix on muted add-ons', () => {
+    it("shows a text prefix and suffix as the group's add-ons, at its start and its end", () => {
         const component = { ...base, prefix: 'theforge.test/', suffix: '.html' };
         controlled('', (props) => <TextInputField component={component} {...props} />);
-        expect(screen.getByText('theforge.test/').closest('[data-slot="input-group-addon"]')?.className).toContain(
-            'bg-inset',
-        );
-        expect(screen.getByText('.html').closest('[data-slot="input-group-addon"]')?.className).toContain('bg-inset');
+        const align = (text: string) =>
+            screen.getByText(text).closest('[data-slot="input-group-addon"]')?.getAttribute('data-align');
+        expect([align('theforge.test/'), align('.html')]).toEqual(['inline-start', 'inline-end']);
     });
 });
 
 describe("a field's control takes the density's height", () => {
     it('as a text input, with or without an affix', () => {
         field('Hello', (props) => <TextInputField component={base} {...props} />);
-        expect(classes(screen.getByLabelText('Title'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title'))).toContain('h-8');
         cleanup();
         field('Hello', (props) => <TextInputField component={{ ...base, prefix: '/' } as FieldBase} {...props} />);
-        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-8');
     });
 });

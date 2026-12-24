@@ -14,7 +14,7 @@
             "response": {
                 "status": 403,
                 "component": "Halogen/Error",
-                "props": { "error": { "status": 403, "message": "Biên tập viên xuất bản bài của bạn." }, "$etc": true }
+                "props": { "error": { "status": 403, "message": "Biên tập viên xuất bản bài của bạn" }, "$etc": true }
             }
         },
         {

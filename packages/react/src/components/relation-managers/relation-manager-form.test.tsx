@@ -57,7 +57,9 @@ describe('RelationManagerForm', () => {
         expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Borrowing');
 
         cancel();
-        fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+        fireEvent.click(
+            within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }),
+        );
         await waitFor(() => expect(screen.queryByLabelText('Title')).toBeNull());
         cleanup();
 

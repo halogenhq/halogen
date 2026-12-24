@@ -29,22 +29,22 @@ final class PostPolicy
     {
         return $user->role->canEdit() || $user->role->isWriter()
             ? Response::allow()
-            : Response::deny(__("You don't write posts."));
+            : Response::deny(__("You don't write posts"));
     }
 
     public function update(User $user, Post $post): Response
     {
         return $this->writes($user, $post)
             ? Response::allow()
-            : Response::deny(__('You can only edit your own posts.'));
+            : Response::deny(__('You can only edit your own posts'));
     }
 
     public function delete(User $user, Post $post): Response
     {
         return match (true) {
-            $post->published => Response::deny(__('Unpublish the post before deleting it.')),
+            $post->published => Response::deny(__('Unpublish the post before deleting it')),
             $this->writes($user, $post) => Response::allow(),
-            default => Response::deny(__('You can only delete your own posts.')),
+            default => Response::deny(__('You can only delete your own posts')),
         };
     }
 
@@ -52,8 +52,8 @@ final class PostPolicy
     {
         return match ($user->role) {
             Role::Admin, Role::Editor, Role::Author => Response::allow(),
-            Role::Contributor => Response::deny(__('An editor publishes your posts.')),
-            default => Response::deny(__('You can only publish your own posts.')),
+            Role::Contributor => Response::deny(__('An editor publishes your posts')),
+            default => Response::deny(__('You can only publish your own posts')),
         };
     }
 
@@ -63,7 +63,7 @@ final class PostPolicy
 
         return $answer->denied() || $user->role->canEdit() || $post->user_id === $user->id
             ? $answer
-            : Response::deny(__('You can only publish your own posts.'));
+            : Response::deny(__('You can only publish your own posts'));
     }
 
     /** A writer sends a draft, and nothing that the editors already have. */
@@ -71,26 +71,26 @@ final class PostPolicy
     {
         return match ($post->stage) {
             Stage::Draft => $this->update($user, $post),
-            Stage::InReview => Response::deny(__('The post is already in review.')),
-            Stage::Pitch => Response::deny(__('An editor commissions a pitch before it\'s written.')),
-            Stage::Ready => Response::deny(__('The post is already reviewed.')),
+            Stage::InReview => Response::deny(__('The post is already in review')),
+            Stage::Pitch => Response::deny(__('An editor commissions a pitch before it\'s written')),
+            Stage::Ready => Response::deny(__('The post is already reviewed')),
         };
     }
 
     /** The board reads the review thread, and writes in it no more than in the post. */
     public function discuss(User $user, Post $post): Response
     {
-        return $this->writes($user, $post) ? Response::allow() : Response::deny(__("The post's writer and the editors discuss it."));
+        return $this->writes($user, $post) ? Response::allow() : Response::deny(__("The post's writer and the editors discuss it"));
     }
 
     public function changeAuthor(User $user, Post $post): Response
     {
-        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor hands posts over.'));
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor hands posts over'));
     }
 
     public function syncPartnerFeed(User $user): Response
     {
-        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor syncs the partner feed.'));
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor syncs the partner feed'));
     }
 
     public function feature(User $user): bool
@@ -102,7 +102,7 @@ final class PostPolicy
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__('An editor chooses the reviewer.'));
+            : Response::deny(__('An editor chooses the reviewer'));
     }
 
     /** A contributor lists no section, so an editor files their posts. */

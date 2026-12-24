@@ -184,7 +184,7 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 
 	_, err := resource.validate(requestContext(), schema.OperationCreate, nil, formWrite(`{"title":"Rust 1.92"}`))
 	invalid, ok := errors.AsType[*web.InputError](err)
-	if !ok || !slices.Contains(invalid.Fields.Messages("title"), "The title field's expressions never settle.") {
+	if !ok || !slices.Contains(invalid.Fields.Messages("title"), "The title field can't be worked out. Tell an admin.") {
 		t.Errorf("a title hidden while it is filled answers %v, not that its expressions never settle", err)
 	}
 }

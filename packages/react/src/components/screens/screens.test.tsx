@@ -98,7 +98,7 @@ const view: View = {
             dataUrl: '/admin/screens/s1/2',
             listUrl: '/admin/posts?tab=needs_review',
         },
-        { type: 'notice', text: "This part isn't available to you." },
+        { type: 'notice', text: "You don't have access to this part" },
     ],
 };
 
@@ -157,7 +157,7 @@ describe('a screen', () => {
         expect(document.querySelector('img')).toBeNull();
         expect(screen.queryByRole('link', { name: 'elsewhere' })).toBeNull();
         expect(screen.getByRole('link', { name: 'here' }).getAttribute('href')).toBe('/admin/posts');
-        expect(screen.getByText("This part isn't available to you.")).toBeTruthy();
+        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         expect(request.mock.calls.map(([call]) => call.url).sort()).toEqual([
             '/admin/screens/s1/0',
             '/admin/screens/s1/2',
@@ -201,8 +201,8 @@ describe('a screen', () => {
         });
         render(<ScreenView view={{ ...view, parts: [view.parts[0], view.parts[3]] }} place="page" />);
         const failed = await screen.findByRole('alert');
-        expect(failed.textContent).toContain('This widget could not be loaded.');
-        expect(screen.getByText("This part isn't available to you.")).toBeTruthy();
+        expect(failed.textContent).toContain("Couldn't load this");
+        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('Waiting for a reviewer')).toBeTruthy();
     });
@@ -260,11 +260,11 @@ describe("a screen's page", () => {
 
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(<ScreenActions saved={{ ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } }} />);
-        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
         expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
+        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     });
 });
 
@@ -277,10 +277,10 @@ describe("another user's screen", () => {
         };
         const shared = { ...saved, isOwn: false, shared: true };
         expect(header({ ...shared, owner: { id: 2, name: 'Grace' } })).toBe(
-            'What waitsWritten by Grace, saved Dec 17, 2026. The figures show what you may see.',
+            'What waitsBy Grace, saved Dec 17, 2026. You see only the data you have access to.',
         );
         cleanup();
-        expect(header(shared)).toContain('Written by a former user, saved Dec 17, 2026.');
+        expect(header(shared)).toContain('By a former user, saved Dec 17, 2026.');
         cleanup();
         expect(header(saved)).toBe('What waits');
     });
@@ -303,7 +303,18 @@ describe('a screen in a conversation', () => {
         );
     });
 
-    it("keeps an answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
+    it("draws an answer's records as lines while its panel is narrow", async () => {
+        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
+        render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
+        const title = await screen.findByText('Rust in production');
+        expect(title.closest('li')).toBeTruthy();
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.queryByRole('table')).toBeNull();
+        expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
+    });
+
+    it("keeps a wide answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
         const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
         render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
@@ -354,6 +365,14 @@ describe('a screen in a conversation', () => {
         rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
         expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
         expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
+    });
+
+    it('stays whole while the page that shows its screen lies under the panel', () => {
+        const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
+        render(<ScreenOutput view={view} conversation="c1" toolCall="t1" />);
+        expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+        width.mockRestore();
     });
 
     it("replaces the parts of the user's screen whose page shows", () => {

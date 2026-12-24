@@ -3,6 +3,9 @@ package schema
 // TextFormat is how a text column or entry formats its value, which [TextColumn] and [TextEntry]
 // share.
 type TextFormat struct {
+	// Avatar is whether the initials of the person that the value names show before it, in a tone that
+	// the name picks.
+	Avatar *bool `json:"avatar,omitzero"`
 	// Badge is whether the value shows as a badge.
 	Badge *bool `json:"badge,omitzero"`
 	// Bulleted is whether a list shows one item per line, each after a bullet.

@@ -23,9 +23,13 @@ use Halogen\RichContent\RichContentRenderer;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
 use Halogen\Schema\EntryBase;
+use Halogen\Schema\Icon;
 use Halogen\Schema\IconPosition;
 use Halogen\Schema\TextEntry as Schema;
+use Halogen\Schema\ValueIcon;
+use Halogen\Support\ByValue;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
 use Halogen\Table\Computed;
@@ -40,6 +44,9 @@ final class TextEntry extends Entry
     private Color|CustomColor|null $iconColor = null;
 
     private ?IconPosition $iconPosition = null;
+
+    /** @var array<Icon|CustomIcon> */
+    private array $icons = [];
 
     private bool $isUnwrapped = false;
 
@@ -149,6 +156,18 @@ final class TextEntry extends Entry
     public function iconPosition(IconPosition $position): self
     {
         $this->iconPosition = $position;
+
+        return $this;
+    }
+
+    /**
+     * Shows an icon with each value: in its `badge()`, or before a single value shown as text. It wins over `icon()`.
+     *
+     * @param  array<Icon|CustomIcon>  $icons  By value, as in `['draft' => Icon::Pencil]`.
+     */
+    public function icons(array $icons): self
+    {
+        $this->icons = array_replace($this->icons, $icons);
 
         return $this;
     }
@@ -273,6 +292,7 @@ final class TextEntry extends Entry
             $this->toFormat($this->column, $this->isUnwrapped ? false : Absent::Property, $this->rendersHtml()),
             iconColor: $this->iconColor ?? Absent::Property,
             iconPosition: $this->iconPosition ?? Absent::Property,
+            icons: ByValue::of($this->column, $this->icons, fn (mixed $value, Icon|CustomIcon $icon) => new ValueIcon($icon, $value)),
         );
     }
 }

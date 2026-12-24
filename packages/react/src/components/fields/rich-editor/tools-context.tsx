@@ -2,12 +2,10 @@ import { trim, type MergeTag, type RichEditorBlock, type RichEditorTool, type Te
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/patterns/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toolState } from './tools';
 
@@ -113,6 +111,7 @@ function LinkPopover({
     return (
         <Popover controller={controller}>
             <PopoverContent
+                aria-label={t('forms.fields.editor.link')}
                 initialFocus={() => address.current}
                 finalFocus={link?.anchor}
                 align="start"
@@ -136,7 +135,7 @@ function LinkPopover({
                             placeholder={t('forms.fields.editor.link_placeholder')}
                             value={link?.href ?? ''}
                             onChange={(event) => onHrefChange(event.target.value)}
-                            className={cn('h-control', fieldSurface)}
+                            className="h-8"
                         />
                     </Field>
                     <div className="flex justify-end gap-2">

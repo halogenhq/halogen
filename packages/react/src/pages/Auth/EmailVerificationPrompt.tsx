@@ -14,7 +14,7 @@ export default function EmailVerificationPrompt() {
     const t = useTranslator();
 
     return (
-        <div className="flex flex-col gap-3">
+        <>
             <Form action={`${panel.path}/verify-email`} method="post">
                 {({ processing }) => (
                     <SubmitButton pending={processing} className="w-full">
@@ -27,7 +27,7 @@ export default function EmailVerificationPrompt() {
             >
                 {t('layout.user_menu.logout')}
             </AuthLinkButton>
-        </div>
+        </>
     );
 }
 

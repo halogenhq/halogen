@@ -1,7 +1,6 @@
 import { type Action, colorClass, isSafeUrl, isPanelUrl } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
-import { Button as BareButton } from '@ui-sdk/react/button';
-import type { ComponentProps, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { Button, type ButtonProps } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
@@ -36,39 +35,6 @@ export function NotificationActions({ actions, panelPath, onAction, onFailure, o
         ));
 }
 
-// The action that a notification's title links to: its first page. A danger action, a run and a link to a new tab, such as
-// a download, keep a control that says what it does.
-export function mainAction(actions: Action[] | undefined): Action | undefined {
-    return actions?.find(
-        (action) =>
-            !!action.url &&
-            isSafeUrl(action.url) &&
-            !action.runUrl &&
-            !action.openUrlInNewTab &&
-            action.color !== 'danger',
-    );
-}
-
-export function NotificationLink({
-    action,
-    panelPath,
-    onAction,
-    onClose,
-    ...props
-}: { action: Action } & Pick<NotificationActionsProps, 'panelPath' | 'onAction' | 'onClose'> &
-    Omit<ComponentProps<typeof BareButton>, 'action' | 'render' | 'onClick'>) {
-    return (
-        <BareButton
-            {...props}
-            onClick={(event: MouseEvent) => {
-                onAction?.(action, event);
-                onClose?.();
-            }}
-            render={link(action.url!, action, panelPath)}
-        />
-    );
-}
-
 function NotificationAction({
     action,
     panelPath,
@@ -79,12 +45,11 @@ function NotificationAction({
     const view = action.view ?? 'link';
     const solid = !!action.color && !action.outlined;
     const props: ButtonProps = {
-        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'primary' : 'outline',
-        size: 'sm',
-        iconOnly: view === 'iconButton',
+        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'default' : 'outline',
+        size: view === 'iconButton' ? 'icon-sm' : 'sm',
         className: cn(
             // A link keeps the row's height, and reaches the target size beyond its box.
-            view === 'link' && 'relative h-control-sm hit-area',
+            view === 'link' && 'px-0',
             action.color &&
                 colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
         ),

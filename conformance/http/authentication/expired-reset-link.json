@@ -15,7 +15,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["This password reset link is invalid or has expired."] } }
+                "json": { "message": "$any", "errors": { "email": ["This link has expired. Request a new one."] } }
             }
         }
     ]

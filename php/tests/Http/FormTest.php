@@ -159,5 +159,5 @@ it('refuses a form whose conditions never settle', function () {
     };
 
     expect(fn () => app(RecordForm::class)->validate(['quote' => 'Hello'], $resource, null))
-        ->toThrow(ValidationException::class, "The quote field's expressions never settle.");
+        ->toThrow(ValidationException::class, "The quote field can't be worked out. Tell an admin.");
 });

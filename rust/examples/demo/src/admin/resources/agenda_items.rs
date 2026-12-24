@@ -57,7 +57,7 @@ impl halogen::ResourceHooks for AgendaItemResource {
                 .min_value(5)
                 .max_value(240)
                 .column_span(1),
-            Toggle::new(AgendaItem::confirmed).helper_text("Agreed with its speaker: it can move, but not go."),
+            Toggle::new(AgendaItem::confirmed).helper_text("Agreed with its speaker: it can move, but not go"),
         ))
     }
 

@@ -8,7 +8,7 @@ import { chunks } from '@/lib/page-chunks';
 
 const RecordNeighbours = lazyExport(chunks.recordNeighbours, 'RecordNeighbours');
 
-const placeholder = <Skeleton aria-hidden className="h-control w-22 @lg:w-36" />;
+const placeholder = <Skeleton aria-hidden className="h-8 w-22 @lg:w-36" />;
 
 // The records before and after the page's in the list that the user came from, on the same page of theirs, and the
 // record's place in it. A page that was opened from elsewhere has none. It ends the header's actions, where the links

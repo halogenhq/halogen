@@ -52,6 +52,6 @@ impl Action<MeetupResource> for UploadSlides {
         let mut names = meetup.slide_names.0.clone();
         names.extend(input.slide_names.0);
         meetup.update().slides(slides).slide_names(names).await?;
-        Ok(ActionResult::success(lang::get!("Slides uploaded.")))
+        Ok(ActionResult::success(lang::get!("Slides uploaded")))
     }
 }

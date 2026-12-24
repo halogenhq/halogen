@@ -84,7 +84,7 @@ it('says that a record could not be loaded, and asks again as it opens again', a
     peek('/admin/posts/4/peek');
     const trigger = screen.getByRole('button');
     fireEvent.click(trigger);
-    expect((await screen.findByRole('alert')).textContent).toBe('This could not be loaded.');
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load this. Try again.");
     fireEvent.click(trigger);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(trigger);

@@ -75,7 +75,7 @@
                     "toasts": [
                         {
                             "status": "danger",
-                            "title": "Có người đã thay đổi bài viết từ lúc bạn xem trước, nên chưa có gì được khôi phục.",
+                            "title": "Có người đã đổi bài viết sau khi bạn xem trước, nên chưa khôi phục gì",
                             "$etc": true
                         }
                     ],

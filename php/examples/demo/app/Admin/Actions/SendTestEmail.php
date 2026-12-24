@@ -13,6 +13,7 @@ use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FormState;
 use Halogen\Notification;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Status;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Auth;
@@ -33,9 +34,10 @@ final class SendTestEmail extends FormAction
         return $action
             ->label(__('Send a test email'))
             ->pastLabel(__('Sent a test email'))
+            ->icon(Icon::Send)
             ->rateLimit(Limit::perHour(5))
             ->rateLimitedNotificationUsing(fn (int $seconds): Notification => Notification::make(__('Five test emails an hour'))
-                ->body(__('Send the next one in :minutes minutes.', ['minutes' => (int) ceil($seconds / 60)]))
+                ->body(__('Send the next one in :minutes minutes', ['minutes' => (int) ceil($seconds / 60)]))
                 ->status(Status::Warning));
     }
 
@@ -50,6 +52,6 @@ final class SendTestEmail extends FormAction
         );
         $user->notify(new TestEmail((string) $state->get($columns->contact_email), (string) $state->get($columns->site_name)));
 
-        return ActionResult::success(__('Test email sent to :email.', ['email' => $user->email]));
+        return ActionResult::success(__('Test email sent to :email', ['email' => $user->email]));
     }
 }

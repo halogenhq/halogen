@@ -332,7 +332,7 @@ func (pg *Page[D, U]) WithoutActivityLog() *Page[D, U] {
 
 // SubmitFunc makes the page submit its form to submit, with the data that
 // the fields' rules validated, which returns the toast that the page then
-// shows, or nil for the panel's "Saved.". A page without one shows its
+// shows, or nil for the panel's "Saved". A page without one shows its
 // form read-only.
 func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data D) (*Notification, error)) *Page[D, U] {
 	pg.engine.hooked = append(pg.engine.hooked, "SubmitFunc")
@@ -358,7 +358,7 @@ type PageStore[D any, U auth.Authenticatable] interface {
 
 // Store makes the page read its data from store and write it there, as
 // [Page.MountFunc], [Page.VersionFunc] and [Page.SubmitFunc] do with the
-// store's Mount, Version and Save. A save shows the panel's "Saved.".
+// store's Mount, Version and Save. A save shows the panel's "Saved".
 func (pg *Page[D, U]) Store(store PageStore[D, U]) *Page[D, U] {
 	hooked := pg.engine.hooked
 	pg.MountFunc(store.Mount).

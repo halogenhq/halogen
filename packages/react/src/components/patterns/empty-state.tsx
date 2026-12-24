@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { cn } from '@/lib/cn';
 
 export function EmptyState({
@@ -24,18 +25,20 @@ export function EmptyState({
     className?: string;
 }) {
     return (
-        <div data-halogen-empty-state="" data-size={size} className={cn('empty-state', className)}>
-            {icon && (
-                <div data-empty-state-icon="" aria-hidden="true">
-                    {icon}
-                </div>
-            )}
-            <div>
-                <Title data-empty-state-title="">{title}</Title>
-                {description && <p className="max-w-md text-sm text-pretty text-muted-foreground">{description}</p>}
-            </div>
-            {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
+        <Empty data-halogen-empty-state="" className={cn(size !== 'compact' && 'py-12', className)}>
+            <EmptyHeader>
+                {icon && (
+                    <EmptyMedia variant="icon" aria-hidden="true">
+                        {icon}
+                    </EmptyMedia>
+                )}
+                <EmptyTitle>
+                    <Title>{title}</Title>
+                </EmptyTitle>
+                {description && <EmptyDescription>{description}</EmptyDescription>}
+            </EmptyHeader>
+            {actions && <EmptyContent className="flex-row flex-wrap justify-center">{actions}</EmptyContent>}
             {end}
-        </div>
+        </Empty>
     );
 }

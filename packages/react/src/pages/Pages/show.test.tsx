@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Show from '@/pages/Pages/Show';
@@ -39,7 +39,7 @@ it("asks which value to keep when another save overtook the page's, and saves th
     const conflict = { theirs: { site_name: 'The Kiln' }, version: 'v2' };
     await act(async () => options?.onSuccess?.({ props: {}, flash: { conflict } } as never, undefined as never));
     expect(await screen.findByRole('alertdialog', { name: 'Someone else saved changes first' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Take theirs' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use theirs' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await vi.waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(patch.mock.calls[1][1]).toEqual({ site_name: 'The Kiln', version: 'v2' });
@@ -64,10 +64,36 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     for (const link of contents.querySelectorAll('a')) {
         expect(document.getElementById(link.hash.slice(1)), link.hash).not.toBeNull();
     }
-    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('.form-card');
-    expect(cardOf('Save changes')!.textContent).toContain('About you');
-    expect(cardOf('Update password')!.textContent).toContain('New password');
-    expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
+    const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('[data-halogen-card]');
+    expect(cardOf('Save changes')?.textContent).toContain('About you');
+    expect(cardOf('Save')).not.toBe(cardOf('Save changes'));
+});
+
+it("holds an aside profile's Save in a bar of its form, and shows the person's initials for a portrait", async () => {
+    const components = [
+        { component: 'Section', heading: 'Account', aside: true, children: settings.page.form.components },
+        {
+            component: 'Section',
+            heading: 'About you',
+            aside: true,
+            children: [{ component: 'FileUpload', name: 'avatar', label: 'Portrait', avatar: true, image: true }],
+        },
+    ];
+    const profile = {
+        ...settings,
+        page: { ...settings.page, slug: 'profile', form: { columns: {}, components } },
+        isProfile: true,
+    } as unknown as Props;
+    const page = usePage();
+    vi.mocked(usePage).mockReturnValue({
+        ...page,
+        props: { ...page.props, auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } } },
+    } as unknown as ReturnType<typeof usePage>);
+    render(<Show {...profile} />);
+    expect(await screen.findByText('LT')).toBeTruthy();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save.closest('form')!.contains(save.closest('[data-sticky-action-bar]'))).toBe(true);
+    expect(save.closest('form')).not.toBe(screen.getByRole('button', { name: 'Save' }).closest('form'));
 });
 
 it('says that a save the network dropped was not saved, and sends it again', async () => {
@@ -84,7 +110,7 @@ it('says that a save the network dropped was not saved, and sends it again', asy
         options?.onFinish?.({} as never);
     });
     expect(screen.getByRole('alert').textContent).toContain('Not saved');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
     expect(patch).toHaveBeenCalledTimes(2);
 });

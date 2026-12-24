@@ -35,7 +35,7 @@ If someone takes over an account, they often change its password or add a passke
 |---|---|---|
 | Changed their password | A user sets a new password on their [profile](../users/profile.md). | |
 | Reset their password | A user sets one through a [reset link](../users/password-reset.md). | |
-| Turned on a second factor, Turned off a second factor | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
+| Turned on two-factor authentication, Turned off two-factor authentication | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
 | Replaced their recovery codes | A user asks for a fresh set. | |
 | Added a passkey, Removed a passkey | A user changes their passkeys. | |
 | Asked to change their email address | The new address gets its link. | |
@@ -44,7 +44,7 @@ If someone takes over an account, they often change its password or add a passke
 | Started acting as another user, Stopped acting as another user | An admin [acts as a colleague](../users/impersonation.md). The entry is the admin's. | The colleague's ID |
 | An account was deleted | A user deletes their own account. | The account's ID |
 | Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. A password reset revokes them all. | The token's name, and its scopes or whose it was |
-| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. A password reset disconnects them all. | The client's name and ID, and its scopes or whose it was |
+| Connected an app, Disconnected an app, Gave an app more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. A password reset disconnects them all. | The app's name and ID, and its scopes or whose it was |
 
 No entry holds a password, a code, a token or another secret.
 

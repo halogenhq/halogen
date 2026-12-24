@@ -103,4 +103,28 @@ describe('the login page', () => {
         expect(screen.queryByRole('button', { name: 'Log in with a passkey' })).toBeNull();
         expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('');
     });
+
+    describe("the link to a forgotten password's page", () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        const drawn = (password: object = {}) => {
+            vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
+            const [email, own] = props.form.components;
+            const form = { ...props.form, components: [email, { ...own, ...password }] } as AuthLoginProps['form'];
+            render(<Login {...props} form={form} requestPasswordResetUrl="/admin/password-reset/request" />);
+            return screen.getByRole('link', { name: 'Forgot password?' });
+        };
+        const follows = (after: Element, before: Element) =>
+            !!(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+        it('comes between the password and the button in the tab order', () => {
+            const link = drawn();
+            expect(follows(link, screen.getByLabelText('Password'))).toBe(true);
+            expect(follows(screen.getByRole('button', { name: 'Log in' }), link)).toBe(true);
+        });
+
+        it("goes under the button when the host's form gives the password's label line a hint", () => {
+            const link = drawn({ hint: 'As on the website' });
+            expect(follows(link, screen.getByRole('button', { name: 'Log in' }))).toBe(true);
+        });
+    });
 });

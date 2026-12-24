@@ -2,10 +2,10 @@
 import { isWindowBottomCovered } from '@halogenhq/core';
 import type { PendingVisit } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SidePanelDock, SidePanelProvider, useSidePanel } from '@/components/patterns/side-panel';
+import { SidePanelDock, SidePanelProvider, useHeldSidePanel, useSidePanel } from '@/components/patterns/side-panel';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
 
@@ -16,7 +16,8 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 // An owner with its own state, which the panel keeps as it draws the owner's content.
 function Owner({ id, title }: { id: string; title: string }) {
-    const side = useSidePanel(id, { title });
+    const side = useSidePanel(id, { title, isSheet: title === 'Notes' });
+    const { hold, release } = useHeldSidePanel();
     const [count, setCount] = useState(0);
     return (
         <>
@@ -24,9 +25,17 @@ function Owner({ id, title }: { id: string; title: string }) {
                 Open {title}
             </button>
             {side.portal(
-                <button type="button" onClick={() => setCount(count + 1)}>
-                    {title} counted {count}
-                </button>,
+                <>
+                    <button type="button" onClick={() => setCount(count + 1)}>
+                        {title} counted {count}
+                    </button>
+                    <button type="button" onClick={hold}>
+                        Save {title}
+                    </button>
+                    <button type="button" onClick={release}>
+                        Saved {title}
+                    </button>
+                </>,
             )}
             {side.tools(
                 <button type="button" onClick={() => setCount(0)}>
@@ -85,6 +94,21 @@ describe('the side panel', () => {
         expect(screen.queryByText(/Notes counted/)).toBeNull();
     });
 
+    it.each([
+        ['a phone, whose page it hides', 390, true],
+        ['a tablet, whose page shows beside it', 800, false],
+    ])('is modal on %s', async (_, width, modal) => {
+        renderPage(width);
+        const opener = screen.getByRole('button', { name: 'Open Notes' });
+        opener.focus();
+        fireEvent.click(opener);
+        const panel = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(panel.getAttribute('aria-modal')).toBe(modal ? 'true' : null);
+        fireEvent.keyDown(panel, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notes' })).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(opener));
+    });
+
     it('closes from its header, giving the focus back to what opened it', async () => {
         renderPage(1440);
         const opener = screen.getByRole('button', { name: 'Open Notes' });
@@ -104,17 +128,17 @@ describe('the side panel', () => {
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const panel = await screen.findByRole('region', { name: 'Notes' });
-        expect(panel.style.width).toBe('448px');
+        expect(panel.style.width).toBe('400px');
         const handle = await screen.findByRole('separator', { name: 'Resize the panel' });
         expect(handle.getAttribute('aria-controls')).toBe(panel.id);
         handle.focus();
         fireEvent.keyDown(handle, { key: 'ArrowLeft' });
-        expect(panel.style.width).toBe('464px');
+        expect(panel.style.width).toBe('416px');
         cleanup();
 
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
-        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('416px');
     });
 
     it('closes over the page as a link visits a page or a write lands on another, and stays docked beside it', async () => {
@@ -147,6 +171,14 @@ describe('the side panel', () => {
         fire('before', visit());
         expect(screen.queryByRole('dialog')).toBeNull();
         await open('dialog');
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        await open('dialog');
+        fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }));
+        fire('navigate', { page: {}, type: 'visit' });
+        fireEvent.click(screen.getByRole('button', { name: 'Saved Notes' }));
+        expect(screen.getByRole('dialog', { name: 'Notes' }), "the panel's own write keeps it").toBeTruthy();
         fire('navigate', { page: {}, type: 'visit' });
         expect(screen.queryByRole('dialog')).toBeNull();
         cleanup();
@@ -192,11 +224,27 @@ describe('the side panel', () => {
         renderPage(768);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
-        expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('448px');
-        expect(sheet.className).toContain('sm:w-(--side-panel-width)');
+        expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('400px');
+        expect(sheet.className).toContain('w-(--side-panel-width)');
         // UI SDK's dialog measures what the keyboard covers, which would hide the composer at the sheet's foot.
         expect(sheet.className).toContain('bottom-(--keyboard-inset)');
         expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
+        expect(document.querySelector('[data-slot="dialog-backdrop"]')).toBeNull();
+    });
+
+    it('comes up from the bottom of a phone over a backdrop, down to the on-screen keyboard', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const sheet = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(sheet.dataset.side).toBe('bottom');
+        expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
+        expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
+    });
+
+    it('fills a phone for an owner that asks for no sheet', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Assistant' }));
+        expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
     });
 
     it('closes with the page whose owner leaves', async () => {

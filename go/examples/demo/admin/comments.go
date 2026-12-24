@@ -109,7 +109,7 @@ func Comments() *Resource[models.Comment] {
 				// beside it before a moderator approves it.
 				table.NewRelationshipTextColumn(&c.Post, "title").Label("Post").Limit(40).
 					PeekFunc(func(p *models.Post) *entries.Peek {
-						return entries.NewPeek(&p.Title, &p.Stage).Relationship(&p.User, "name")
+						return entries.NewPeek(&p.Excerpt, &p.Stage).Relationship(&p.User, "name")
 					}).CardMeta(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				// The groups name the day already, so a narrow list leaves the
@@ -128,7 +128,7 @@ func Comments() *Resource[models.Comment] {
 				// each day with how many of its comments the tab holds, those that
 				// the moderator hasn't reached yet too.
 				DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
-				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon(schema.IconMessageSquare).
+				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one").EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
 				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
@@ -227,7 +227,7 @@ func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *actio
 
 // Handle publishes the reader's comment.
 func (Approve) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success(lang.Get(ctx, "Comment approved.")), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
+	return action.Success(lang.Get(ctx, "Comment approved")), model.Update(ctx, c, db.Values{"status": models.CommentStatusApproved, "lock_version": nextVersion})
 }
 
 // ApproveSelected publishes a selection.
@@ -254,7 +254,7 @@ func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *ac
 
 // Handle marks one comment as spam.
 func (MarkAsSpam) Handle(ctx context.Context, c *models.Comment, _ *models.User, _ struct{}) (*action.Result, error) {
-	return action.Success(lang.Get(ctx, "Comment marked as spam.")), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
+	return action.Success(lang.Get(ctx, "Comment marked as spam")), model.Update(ctx, c, db.Values{"status": models.CommentStatusSpam, "lock_version": nextVersion})
 }
 
 // MarkSelectedAsSpam clears spam from the queue.

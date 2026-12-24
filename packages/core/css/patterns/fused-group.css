@@ -2,13 +2,14 @@
  * Fused fields: one control made of several, such as a postal code and a city. While the group is 20rem wide or more,
  * the fields share one row in the group's columns and join into one box: each control drops its corners, its shadow
  * and its own ring, the ones after the first overlap the border before them, and the row draws one focus ring and one
- * invalid ring around them all, so nothing clips a ring. Narrower, where one row can't hold them, the fields stack as
+ * invalid ring around them all, so nothing clips a ring. A hint or a helper text would be in that ring, so a group with
+ * one leaves each control its own. Narrower, where one row can't hold them, the fields stack as
  * separate controls, each with its own border, corners and ring, closer together than the form's fields, so that they
  * still read as one.
  *
  * The rules name the controls a field draws, `input`, `input-group` and `select-trigger`, and outrank the registry's
  * focus and invalid rings, which a control would otherwise draw over its neighbour. Each control fills its field's
- * share of the group, whatever width its kind takes alone (`max-w-field-*`).
+ * share of the group, whatever width its kind takes alone.
  */
 
 @utility fused-group {
@@ -33,11 +34,11 @@
             @apply gap-x-0 rounded-lg;
         }
 
-        & [data-slot='grid']:has(:focus-visible) {
+        & [data-slot='grid']:not(:has([data-field-note])):has(:focus-visible) {
             box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
         }
 
-        & [data-slot='grid']:has([aria-invalid='true']) {
+        & [data-slot='grid']:not(:has([data-field-note])):has([aria-invalid='true']) {
             box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
 
             @variant dark {
@@ -59,7 +60,17 @@
 
         & [data-slot='grid'] > * :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger']) {
             border-radius: 0;
+        }
+
+        &
+            [data-slot='grid']:not(:has([data-field-note]))
+            > *
+            :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger']) {
             box-shadow: none;
+        }
+
+        & [data-field-note] {
+            @apply pe-3;
         }
 
         &

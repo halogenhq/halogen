@@ -1,47 +1,43 @@
 /*
  * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, above the safe
- * area. At rest it is the form's last row, which starts where the form's cards do. While the window holds it, which
- * core's `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, it takes the page's
- * colour under a hairline, from one side of its frame to the other. While one is on the page, the document scrolls a
- * focused control clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
- * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions.
+ * area. From `sm` it is a card, which starts where the form's cards do, and while the window holds it, which core's
+ * `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, the page's colour covers the
+ * gap under it. On a phone it takes the page's colour under a hairline, from one side of its frame to the other. While
+ * one is on the page, the document scrolls a focused control clear of it (`--sticky-offset-bottom`, which `tokens.css`
+ * reads), and toasts rise above it by `--toast-offset-bottom`, so that neither the focus nor a toast hides under the
+ * form's actions. `watchStuck` keeps its height, which a status or a second line of buttons changes. A phone's bar of
+ * the page's actions (`data-page-actions-bar`) does the same.
  */
 
 @utility sticky-action-bar {
-    @apply sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2;
-    padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
+    @apply sticky bottom-0 z-10;
+    padding-block-end: calc(--spacing(2) + env(safe-area-inset-bottom));
 
     &[data-stuck]::before {
-        @apply absolute inset-y-0 -z-1 border-t border-t-border bg-background;
+        @apply absolute inset-x-0 top-1/2 bottom-0 -z-1 bg-background;
         content: '';
-        inset-inline: calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1)
-            calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1);
+    }
+
+    @media (width < --theme(--breakpoint-sm)) {
+        padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
+
+        &[data-stuck]::before {
+            @apply inset-y-0 border-t border-t-border;
+            inset-inline: -100vw;
+        }
     }
 }
 
 /* The column that a page lies in, which cuts the bar at its sides however narrow the page is. */
 @utility sticky-action-bar-frame {
-    --sticky-action-bar-bleed-start: 100vw;
-    --sticky-action-bar-bleed-end: 100vw;
     @apply overflow-x-clip;
-}
-
-/* From `lg`, where a sub-navigation is a column beside the page, the bar stops at the gap on the column's side. */
-@media (width >= --theme(--breakpoint-lg)) {
-    [data-halogen-sub-navigation='start'] [data-sticky-action-bar] {
-        --sticky-action-bar-bleed-start: var(--region-gap);
-    }
-
-    [data-halogen-sub-navigation='end'] [data-sticky-action-bar] {
-        --sticky-action-bar-bleed-end: var(--region-gap);
-    }
 }
 
 :root {
     --toast-offset-bottom: --spacing(4);
 }
 
-:root:has([data-sticky-action-bar]) {
-    --sticky-offset-bottom: calc(var(--control-h) + --spacing(6) + env(safe-area-inset-bottom));
+:root:has([data-sticky-action-bar], [data-page-actions-bar]) {
+    --sticky-offset-bottom: var(--sticky-action-bar-height, calc(4.25rem + env(safe-area-inset-bottom)));
     --toast-offset-bottom: calc(var(--sticky-offset-bottom) + --spacing(4));
 }

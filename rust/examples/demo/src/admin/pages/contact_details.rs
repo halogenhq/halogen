@@ -26,11 +26,10 @@ impl halogen::RecordPage for ContactDetailsPage {
                 .required()
                 .max_length(255)
                 .unique_in(User::email)
-                .validation_message(RuleKind::Unique, "A colleague already has this address."),
+                .validation_message(RuleKind::Unique, "This email is already in use"),
             Select::time_zone(Contact::timezone)
                 .label("Time zone")
-                .placeholder("Hanoi, the newsroom's")
-                .helper_text("The panel shows them times in this zone."),
+                .placeholder("Hanoi, the newsroom's"),
         ))
     }
 

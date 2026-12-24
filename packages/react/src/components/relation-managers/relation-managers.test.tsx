@@ -49,12 +49,9 @@ describe('RelationManagers', () => {
         expect(screen.getByRole('tab', { name: /^Posts\s*12$/ }).getAttribute('aria-selected')).toBe('true');
         expect(screen.getByRole('tab', { name: /^Reviews\s*3\s*Awaiting review$/ })).toBeTruthy();
         expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe('line');
-        expect(screen.getByRole('tablist').className.split(' ')).toContain('tab-row');
-        // P72 audits 7 and 13: a count is a status badge, as a list tab's is, in gray unless the badge names a color.
-        const [plain, colored] = [screen.getByText('12'), screen.getByText('3')];
-        expect(plain.className.split(' ')).toEqual(expect.arrayContaining(['status-badge', 'color-gray']));
-        expect(colored.className.split(' ')).toEqual(expect.arrayContaining(['status-badge', 'color-warning']));
-        expect(colored.hasAttribute('data-slot')).toBe(false);
+        const color = (count: string) =>
+            screen.getByText(count).closest('[data-halogen-badge]')?.getAttribute('data-halogen-color');
+        expect([color('12'), color('3')]).toEqual(['gray', 'warning']);
         expect(screen.queryByRole('heading')).toBeNull();
     });
 
@@ -62,8 +59,9 @@ describe('RelationManagers', () => {
         const group = { name: 'writing', label: 'Writing', managers: [posts, reviews] } as RelationManagerTab;
         render(<RelationManagers tabs={[group]} resource={resource} record={record} />);
         expect(screen.getByRole('tab', { name: 'Writing' })).toBeTruthy();
-        const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-        expect(headings).toEqual(['Posts12', 'Reviews3 Awaiting review']);
+        expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+        expect(screen.getByRole('heading', { name: /^Posts\s*12$/ })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: /^Reviews\s*3 Awaiting review$/ })).toBeTruthy();
     });
 
     it('loads the table of a tab that opens at once, wherever the page is scrolled, once the URL names it', async () => {

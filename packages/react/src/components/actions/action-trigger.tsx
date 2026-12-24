@@ -15,6 +15,7 @@ import {
 import { Link } from '@inertiajs/react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { Spinner } from '@/components/patterns/spinner';
@@ -134,12 +135,11 @@ function CountBadge({ badge, inline, className }: { badge: NavigationBadge; inli
     return (
         <span
             className={cn(
-                'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums',
+                'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums',
                 !inline && 'absolute -end-1.5 -top-1.5 ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),
                 className,
             )}
-            title={badge.tooltip ?? undefined}
         >
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
@@ -259,9 +259,9 @@ export function DisabledTrigger({
 
 function MenuBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <span className={cn('status-badge ms-auto', colorClass(badge.color ?? 'primary', 'subtle'))}>
+        <StatusBadge color={badge.color ?? 'primary'} className="ms-auto">
             {badge.label}
-        </span>
+        </StatusBadge>
     );
 }
 

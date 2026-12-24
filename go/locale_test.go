@@ -74,13 +74,13 @@ func TestAPageSpeaksTheLocaleThatLocaleFuncPicks(t *testing.T) {
 		AssertProp("panel.timezone", "Asia/Ho_Chi_Minh").
 		AssertProp("form.components.1.label", "Mật khẩu")
 	messages := loadCatalog(t, client, page.Prop[string]("panel.catalogUrl"))
-	if messages["resources.created"] != "Đã tạo." || messages["resources.saved"] != "Đã lưu." {
+	if messages["resources.created"] != "Đã tạo" || messages["resources.saved"] != "Đã lưu" {
 		t.Errorf("the catalog holds %q and %q", messages["resources.created"], messages["resources.saved"])
 	}
 
 	english := client.WithHeader("Accept-Language", "fr").Get("/admin/login").AssertOK()
 	english.AssertProp("panel.locale", "en").AssertProp("form.components.1.label", "Password")
-	if got := loadCatalog(t, client, english.Prop[string]("panel.catalogUrl"))["resources.created"]; got != "Created." {
+	if got := loadCatalog(t, client, english.Prop[string]("panel.catalogUrl"))["resources.created"]; got != "Created" {
 		t.Errorf("a French browser reads %q", got)
 	}
 }
@@ -146,7 +146,7 @@ func TestAMemberReadsDatesInTheirOwnTimeZone(t *testing.T) {
 func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 	err := boot(t, halogen.NewPanel("admin", everyone).
 		Locale("v i").
-		Translations("vi", []byte(`{"resources.creatd": "Đã tạo."}`)).
+		Translations("vi", []byte(`{"resources.creatd": "Đã tạo"}`)).
 		Translations("v i", []byte(`{}`)).
 		Translations("pt-BR", []byte(`{}`)).
 		Timezone("Mars/Olympus").
@@ -215,7 +215,7 @@ func TestTheUserMenuSwitchesToALocaleThatItOffers(t *testing.T) {
 
 	guest.From("/admin/login").PutJSON("/admin/locale", map[string]string{"locale": "fr"}).
 		AssertUnprocessable().
-		AssertInvalidMessage("locale", "Choose one of the panel's languages.")
+		AssertInvalidMessage("locale", "Choose a language from the list")
 	guest.From("/admin/login").PutJSON("/admin/locale", map[string]string{}).AssertUnprocessable().AssertInvalid("locale")
 
 	client.ActingAs(&member{ID: 7}).From("/admin").WithoutRedirects().Put("/admin/locale", url.Values{"locale": {"en"}}).

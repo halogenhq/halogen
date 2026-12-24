@@ -1,10 +1,12 @@
 import {
+    avatarClass,
     errorId,
     type FieldProps,
     type FileDetails,
     type FileUpload,
     type UploadTarget,
     formatKilobytes,
+    initials,
 } from '@halogenhq/core';
 import { canShow } from '@halogenhq/core/files';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
@@ -16,7 +18,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
-import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
+import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
@@ -43,6 +45,8 @@ type Props = FieldProps<FileUpload> & {
     details?: Record<string, FileDetails>;
     // The value of the field that `fileNamesField` names: the names that the stored files had, by path.
     names?: unknown;
+    // Whose picture it is, whose initials an empty avatar shows.
+    person?: string;
     // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
 };
@@ -72,7 +76,7 @@ let nextKey = 0;
 // save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { target, path, urls, downloadUrls, details, names, trackUpload } = props;
+    const { target, path, urls, downloadUrls, details, names, person, trackUpload } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
         component;
     const panel = usePanel();
@@ -98,7 +102,7 @@ export function FileUploadField(props: Props) {
     const sortable = !locked && !!reorderable && !!multiple;
     const instructions = useId();
 
-    const items: Item[] = values.map((item) => ({
+    const items: FileItemValue[] = values.map((item) => ({
         value: item,
         label: uploaded.get(item)?.name ?? storedFileName(names, item) ?? fileName(item),
         preview: previews ? (uploaded.get(item)?.preview ?? urls?.[item]) : undefined,
@@ -204,12 +208,13 @@ export function FileUploadField(props: Props) {
             accept={accepted(acceptedFileTypes ?? [], !!image)}
             room={room}
             replacing={replacing}
+            row={layout === 'avatar'}
             invalid={!!error}
             ariaDescribedBy={ariaDescribedBy}
             pastes={!component.withoutPasting}
             onBlur={onBlur}
             onFiles={add}
-            className={cn(layout === 'avatar' && 'flex-1')}
+            className={cn(layout === 'avatar' && 'min-w-0 flex-1')}
         >
             {hints.length > 0 && (
                 <p>
@@ -248,8 +253,7 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     disabled={index === 0}
                                     aria-label={t('forms.fields.file_upload.move_up', {
                                         label: item.label,
@@ -261,8 +265,7 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     disabled={index === items.length - 1}
                                     aria-label={t('forms.fields.file_upload.move_down', {
                                         label: item.label,
@@ -277,8 +280,7 @@ export function FileUploadField(props: Props) {
                             <Button
                                 type="button"
                                 variant="ghost"
-                                iconOnly
-                                size="sm"
+                                size="icon-sm"
                                 aria-label={t('forms.fields.file_upload.remove', {
                                     label: item.label,
                                 })}
@@ -306,8 +308,7 @@ export function FileUploadField(props: Props) {
                         <Button
                             type="button"
                             variant="ghost"
-                            iconOnly
-                            size="sm"
+                            size="icon-sm"
                             aria-label={t('forms.fields.file_upload.remove', {
                                 label: file.name,
                             })}
@@ -335,8 +336,10 @@ export function FileUploadField(props: Props) {
         </>
     );
     const listed = items.length > 0 || pending.length > 0 || editing.length > 0;
-    const list = (className: string) =>
-        sortable ? (
+    // The files hold no error of the field's, whose colour they would take.
+    const list = (layout: string) => {
+        const className = cn('text-foreground', layout);
+        return sortable ? (
             <SortableList
                 keys={values}
                 onReorder={write}
@@ -348,17 +351,24 @@ export function FileUploadField(props: Props) {
         ) : (
             <ul className={className}>{rows(values)}</ul>
         );
+    };
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {layout === 'avatar' ? (
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-4">
                     {listed ? (
                         list('flex flex-col gap-2')
                     ) : (
-                        <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <UserIcon aria-hidden="true" className="size-8 text-muted-foreground" />
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
+                                person ? avatarClass(person) : 'bg-muted text-muted-foreground',
+                            )}
+                        >
+                            {person ? initials(person) : <UserIcon className="size-6" />}
                         </span>
                     )}
                     {zone}

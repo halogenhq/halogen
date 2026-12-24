@@ -2,7 +2,7 @@ import type { Translator } from '@halogenhq/core';
 import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useState } from 'react';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/kbd';
@@ -54,7 +54,7 @@ function ShortcutList({ heading, bindings, onRow }: { heading: string; bindings:
                 {bindings.map((binding) => (
                     <div
                         key={binding.id}
-                        className="flex min-h-(--control-h) items-center justify-between gap-4 border-b border-border last:border-b-0"
+                        className="flex min-h-8 items-center justify-between gap-4 border-b border-border last:border-b-0"
                     >
                         <dt className="flex flex-col">
                             {binding.label}
@@ -129,7 +129,6 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             <ResponsiveDialogContent className="sm:max-w-lg" initialFocus="content">
                 <DialogHeader>
                     <DialogTitle>{t('shortcuts.title')}</DialogTitle>
-                    <DialogDescription>{t('shortcuts.description')}</DialogDescription>
                 </DialogHeader>
                 <ShortcutList heading={t('shortcuts.panel')} bindings={panel} />
                 {page.length > 0 ? (

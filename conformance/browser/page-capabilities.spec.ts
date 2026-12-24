@@ -9,7 +9,7 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
     await page.goto('/admin/forge/website/settings');
 
     await expect(page.getByRole('note'), 'the reason shows above the form').toContainText(
-        'Only editors change the settings.',
+        'Only editors change the settings',
     );
     await expect(page.getByRole('textbox', { name: 'Site name' }), 'the fields are read-only').not.toBeEditable();
     await expect(page.getByRole('button', { name: 'Save changes' }), 'and there is no submit').toHaveCount(0);

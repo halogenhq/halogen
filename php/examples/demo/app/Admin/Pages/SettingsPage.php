@@ -61,17 +61,18 @@ final class SettingsPage extends FormPage
     public function form(Columns $settings): Form
     {
         return Form::make([
-            Section::make(__('Publication'))->description(__("The magazine's name, and where readers write to."))->aside()->inlineLabel()->schema([
+            Section::make(__('Publication'))->aside()->columns(2)->schema([
                 TextInput::make($settings->site_name)->required()->maxLength(100),
                 TextInput::make($settings->tagline)->maxLength(255),
                 TextInput::make($settings->contact_email)
                     ->email()
                     ->required()
-                    ->helperText(__("Where readers write to, and the sender of the magazine's mail."))
-                    ->hintAction(SendTestEmail::class),
-                Toggle::make($settings->comments_enabled_by_default)->label(__('Open new posts for comments')),
+                    ->helperText(__("Also the sender of the magazine's emails"))
+                    ->hintAction(SendTestEmail::class)
+                    ->columnSpanFull(),
+                Toggle::make($settings->comments_enabled_by_default)->label(__('Open new posts for comments'))->columnSpanFull(),
             ]),
-            Section::make(__('Search engines'))->description(__("The publisher's JSON-LD, which the website embeds in every page."))->aside()->schema([
+            Section::make(__('Search engines'))->description(__('Helps search engines show the magazine'))->aside()->schema([
                 CodeEditor::make($settings->structured_data)->language(Language::Json),
             ]),
         ]);

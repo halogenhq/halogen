@@ -57,7 +57,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     await audit(page, 'the import dialog');
 
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(dialog.getByText("Choose the file's column for Title.")).toBeVisible();
+    await expect(dialog.getByText("Choose the file's column for Title")).toBeVisible();
     await dialog.getByRole('combobox', { name: 'Title', exact: true }).click();
     await page.getByRole('option', { name: 'Headline', exact: true }).click();
     await dialog.getByRole('combobox', { name: 'Category' }).click();
@@ -145,7 +145,7 @@ test("a sign-up sheet's new reader is asked to confirm", async ({ browser, run }
     await choose(page, dialog, 'sign-ups.csv', ['Email,First name', `${email},Mai`]);
     const confirms = dialog.getByRole('switch', { name: 'Send the confirmation email' });
     await expect(confirms, 'no reader gets an email that nobody asked for').not.toBeChecked();
-    await expect(confirms).toHaveAccessibleDescription(/^Each new address in the file gets an email/);
+    await expect(confirms).toHaveAccessibleDescription('Every new address gets a confirmation email');
     await confirms.click();
     await expect(confirms).toBeChecked();
     await audit(page, "the import's dialog with its options");

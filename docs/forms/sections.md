@@ -35,7 +35,9 @@ On a wide page, you may place the heading to the left of the fields using :rust[
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/4]{meta='title="app/Admin/CustomerResource.php"'}
 
-The heading takes a third of the width. If the section is narrower than 48rem, it moves back above the fields.
+The heading stands on the page, and the fields are in a card of at most 48rem beside it. If the section is narrower than 48rem, the heading moves above the card.
+
+In such a section, a [toggle](toggle.md) that takes the full width becomes a row of the card, with its switch at the end.
 
 ### Saving space
 

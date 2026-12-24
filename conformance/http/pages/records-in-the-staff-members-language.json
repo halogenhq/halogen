@@ -11,55 +11,91 @@
                 "props": {
                     "resource": {
                         "form": {
-                            "components": {
-                                "$contains": [
-                                    {
-                                        "name": "kind",
-                                        "component": "ToggleButtons",
-                                        "options": [
-                                            { "value": "talk", "label": "Buổi nói chuyện" },
-                                            { "value": "workshop", "label": "Hội thảo thực hành" },
-                                            { "value": "social", "label": "Giao lưu" }
-                                        ],
-                                        "$etc": true
-                                    },
-                                    {
-                                        "name": "level",
-                                        "component": "Select",
-                                        "options": [{ "value": "open", "label": "Dành cho mọi người" }],
-                                        "optionGroups": [
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": [
                                             {
-                                                "label": "Thực hành",
-                                                "options": [
-                                                    { "value": "beginner", "label": "Cơ bản" },
-                                                    { "value": "intermediate", "label": "Trung cấp" }
-                                                ]
+                                                "component": "Group",
+                                                "children": {
+                                                  "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "name": "kind",
+                                                                    "component": "ToggleButtons",
+                                                                    "options": [
+                                                                        { "value": "talk", "label": "Buổi nói chuyện" },
+                                                                        { "value": "workshop", "label": "Hội thảo thực hành" },
+                                                                        { "value": "social", "label": "Giao lưu" }
+                                                                    ],
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                  ]
+                                                },
+                                                "$etc": true
                                             },
                                             {
-                                                "label": "Chuyên sâu",
-                                                "options": [
-                                                    { "value": "advanced", "label": "Nâng cao" },
-                                                    { "value": "masterclass", "label": "Lớp chuyên gia" }
-                                                ]
+                                                "component": "Group",
+                                                "children": {
+                                                  "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "name": "level",
+                                                                    "component": "Select",
+                                                                    "options": [{ "value": "open", "label": "Dành cho mọi người" }],
+                                                                    "optionGroups": [
+                                                                        {
+                                                                            "label": "Thực hành",
+                                                                            "options": [
+                                                                                { "value": "beginner", "label": "Cơ bản" },
+                                                                                { "value": "intermediate", "label": "Trung cấp" }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "label": "Chuyên sâu",
+                                                                            "options": [
+                                                                                { "value": "advanced", "label": "Nâng cao" },
+                                                                                { "value": "masterclass", "label": "Lớp chuyên gia" }
+                                                                            ]
+                                                                        }
+                                                                    ],
+                                                                    "$etc": true
+                                                                },
+                                                                {
+                                                                    "name": "languages",
+                                                                    "component": "Select",
+                                                                    "options": [
+                                                                        { "value": "vi", "label": "Tiếng Việt" },
+                                                                        { "value": "en", "label": "Tiếng Anh" },
+                                                                        { "value": "zh", "label": "Tiếng Trung" },
+                                                                        { "value": "ja", "label": "Tiếng Nhật" },
+                                                                        { "value": "ko", "label": "Tiếng Hàn" },
+                                                                        { "value": "fr", "label": "Tiếng Pháp" }
+                                                                    ],
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                  ]
+                                                },
+                                                "$etc": true
                                             }
-                                        ],
-                                        "$etc": true
-                                    },
-                                    {
-                                        "name": "languages",
-                                        "component": "Select",
-                                        "options": [
-                                            { "value": "vi", "label": "Tiếng Việt" },
-                                            { "value": "en", "label": "Tiếng Anh" },
-                                            { "value": "zh", "label": "Tiếng Trung" },
-                                            { "value": "ja", "label": "Tiếng Nhật" },
-                                            { "value": "ko", "label": "Tiếng Hàn" },
-                                            { "value": "fr", "label": "Tiếng Pháp" }
-                                        ],
-                                        "$etc": true
-                                    }
-                                ]
-                            },
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
                             "$etc": true
                         },
                         "infolist": {
@@ -129,7 +165,7 @@
                                         "component": "TextEntry",
                                         "labels": [
                                             { "value": "website", "label": "Trang web" },
-                                            { "value": "panel", "label": "Bảng quản trị" },
+                                            { "value": "panel", "label": "Trang quản trị" },
                                             { "value": "import", "label": "Nhập từ tệp" }
                                         ],
                                         "$etc": true
@@ -150,7 +186,7 @@
                                                     "name": "source",
                                                     "options": [
                                                         { "value": "website", "label": "Trang web" },
-                                                        { "value": "panel", "label": "Bảng quản trị" },
+                                                        { "value": "panel", "label": "Trang quản trị" },
                                                         { "value": "import", "label": "Nhập từ tệp" }
                                                     ],
                                                     "$etc": true
@@ -177,55 +213,91 @@
                 "props": {
                     "resource": {
                         "form": {
-                            "components": {
-                                "$contains": [
-                                    {
-                                        "name": "kind",
-                                        "component": "ToggleButtons",
-                                        "options": [
-                                            { "value": "talk", "label": "Talk" },
-                                            { "value": "workshop", "label": "Workshop" },
-                                            { "value": "social", "label": "Social" }
-                                        ],
-                                        "$etc": true
-                                    },
-                                    {
-                                        "name": "level",
-                                        "component": "Select",
-                                        "options": [{ "value": "open", "label": "Open to all" }],
-                                        "optionGroups": [
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": [
                                             {
-                                                "label": "Hands-on",
-                                                "options": [
-                                                    { "value": "beginner", "label": "Beginner" },
-                                                    { "value": "intermediate", "label": "Intermediate" }
-                                                ]
+                                                "component": "Group",
+                                                "children": {
+                                                  "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "name": "kind",
+                                                                    "component": "ToggleButtons",
+                                                                    "options": [
+                                                                        { "value": "talk", "label": "Talk" },
+                                                                        { "value": "workshop", "label": "Workshop" },
+                                                                        { "value": "social", "label": "Social" }
+                                                                    ],
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                  ]
+                                                },
+                                                "$etc": true
                                             },
                                             {
-                                                "label": "Deep dives",
-                                                "options": [
-                                                    { "value": "advanced", "label": "Advanced" },
-                                                    { "value": "masterclass", "label": "Masterclass" }
-                                                ]
+                                                "component": "Group",
+                                                "children": {
+                                                  "$contains": [
+                                                    {
+                                                        "component": "Section",
+                                                        "children": {
+                                                            "$contains": [
+                                                                {
+                                                                    "name": "level",
+                                                                    "component": "Select",
+                                                                    "options": [{ "value": "open", "label": "Open to all" }],
+                                                                    "optionGroups": [
+                                                                        {
+                                                                            "label": "Hands-on",
+                                                                            "options": [
+                                                                                { "value": "beginner", "label": "Beginner" },
+                                                                                { "value": "intermediate", "label": "Intermediate" }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "label": "Deep dives",
+                                                                            "options": [
+                                                                                { "value": "advanced", "label": "Advanced" },
+                                                                                { "value": "masterclass", "label": "Masterclass" }
+                                                                            ]
+                                                                        }
+                                                                    ],
+                                                                    "$etc": true
+                                                                },
+                                                                {
+                                                                    "name": "languages",
+                                                                    "component": "Select",
+                                                                    "options": [
+                                                                        { "value": "vi", "label": "Vietnamese" },
+                                                                        { "value": "en", "label": "English" },
+                                                                        { "value": "zh", "label": "Chinese" },
+                                                                        { "value": "ja", "label": "Japanese" },
+                                                                        { "value": "ko", "label": "Korean" },
+                                                                        { "value": "fr", "label": "French" }
+                                                                    ],
+                                                                    "$etc": true
+                                                                }
+                                                            ]
+                                                        },
+                                                        "$etc": true
+                                                    }
+                                                  ]
+                                                },
+                                                "$etc": true
                                             }
-                                        ],
-                                        "$etc": true
-                                    },
-                                    {
-                                        "name": "languages",
-                                        "component": "Select",
-                                        "options": [
-                                            { "value": "vi", "label": "Vietnamese" },
-                                            { "value": "en", "label": "English" },
-                                            { "value": "zh", "label": "Chinese" },
-                                            { "value": "ja", "label": "Japanese" },
-                                            { "value": "ko", "label": "Korean" },
-                                            { "value": "fr", "label": "French" }
-                                        ],
-                                        "$etc": true
-                                    }
-                                ]
-                            },
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
                             "$etc": true
                         },
                         "infolist": {

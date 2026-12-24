@@ -1,9 +1,20 @@
 import { ChevronDownIcon } from 'lucide-react';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { disclosureToggle } from '@/components/fields/control-state';
+import { createContext, use, useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
+
+// Whether a card around the sections, as a form's own, already draws their surface.
+export const InCard = createContext(false);
 
 // A card, a card with tighter padding, or the content alone under its title.
 export type SectionVariant = 'card' | 'compact' | 'flat';
@@ -31,7 +42,8 @@ export type SectionProps = Omit<
     variant?: SectionVariant;
     // On the inset surface, as a secondary card's.
     secondary?: boolean;
-    // Sets the title beside the content once the section is wide enough for both.
+    // Sets the title on the page, beside the card once the section is wide enough for both and over it before. In a card,
+    // or `flat`, the title sits beside the content.
     aside?: boolean;
     open?: boolean;
     defaultOpen?: boolean;
@@ -57,56 +69,63 @@ export function Section({
     ...props
 }: SectionProps) {
     const headingId = useId();
+    const inCard = use(InCard);
+    const onPage = aside && !inCard && variant !== 'flat';
     const [opened, setOpened] = useState(defaultOpen);
     const expanded = !collapsible || (open ?? opened);
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
     const header = (title || description || actions || collapsible) && (
-        <div
-            data-slot="section-header"
-            className="flex min-w-0 items-start gap-2 px-(--section-inset) pt-(--section-inset)"
-        >
-            <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div className="min-w-0">
+        <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4')}>
+            <div
+                className={cn(
+                    'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
+                    description ? 'items-start' : 'items-center',
+                )}
+            >
+                <div className="flex min-w-0 flex-col gap-1">
                     {title && (
-                        <Heading id={headingId} className="flex items-center gap-2 text-section-title">
-                            {icon}
-                            {title}
-                        </Heading>
+                        <CardTitle
+                            className={cn('font-semibold', variant !== 'flat' && 'group-data-[size=sm]/card:text-base')}
+                        >
+                            <Heading id={headingId} className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
+                                {icon}
+                                {title}
+                            </Heading>
+                        </CardTitle>
                     )}
-                    {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+                    {description && <CardDescription>{description}</CardDescription>}
                 </div>
                 {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
             {collapsible && (
-                <CollapsibleTrigger
-                    render={
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            iconOnly
-                            size="sm"
-                            className={cn('relative hit-area', disclosureToggle)}
-                            aria-labelledby={headingId}
+                <CardAction className={cn('row-span-1', !description && 'self-center')}>
+                    <CollapsibleTrigger
+                        render={<Button type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId} />}
+                    >
+                        <ChevronDownIcon
+                            aria-hidden="true"
+                            className={cn('transition-transform', expanded && 'rotate-180')}
                         />
-                    }
-                >
-                    <ChevronDownIcon
-                        aria-hidden="true"
-                        className={cn('transition-transform', expanded && 'rotate-180')}
-                    />
-                </CollapsibleTrigger>
+                    </CollapsibleTrigger>
+                </CardAction>
             )}
-        </div>
+        </CardHeader>
     );
-    const content = (
+    const card = (content: ReactNode) => (
+        <SectionCard variant={variant} className={cn(secondary && 'bg-muted')} footer={expanded ? footer : undefined}>
+            {content}
+        </SectionCard>
+    );
+    const body = (
         <CollapsibleContent keepMounted className="min-w-0">
-            <SectionBody>{children}</SectionBody>
-            {footer && (
-                <div className="flex flex-wrap items-center gap-2 px-(--section-inset) pb-(--section-inset)">
-                    {footer}
-                </div>
-            )}
+            {onPage ? card(<SectionBody>{children}</SectionBody>) : <SectionBody>{children}</SectionBody>}
         </CollapsibleContent>
+    );
+    const parts = (
+        <>
+            {header}
+            {body}
+        </>
     );
     return (
         <Collapsible
@@ -120,29 +139,68 @@ export function Section({
             }}
             data-halogen-section=""
             data-halogen-state={expanded ? 'expanded' : 'collapsed'}
-            data-variant={variant === 'card' ? undefined : variant}
-            className={cn('section-card', secondary && variant !== 'flat' && 'bg-inset!', className)}
+            className={cn('@container min-w-0', className)}
         >
-            {aside ? (
-                <div className="section-aside">
-                    {header}
-                    {content}
-                </div>
+            {onPage ? (
+                <div className="grid gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)]">{parts}</div>
             ) : (
-                <>
-                    {header}
-                    {content}
-                </>
+                card(
+                    aside ? (
+                        <div className="grid gap-4 @3xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">{parts}</div>
+                    ) : (
+                        parts
+                    ),
+                )
             )}
         </Collapsible>
     );
 }
 
-// A card's body, which lays out what it holds by the card's own width.
+// The column of an aside section's card, for what follows one in a form's field group, such as its actions. A bar that
+// sticks needs the tall form as its parent, so it takes the column's width and place rather than a grid's.
+export const ASIDE_COLUMN = '@3xl/field-group:ms-auto @3xl/field-group:w-[min(48rem,calc(100%-13.5rem))]';
+
+// The registry's card, or the content alone in a `flat` section and inside a card, whose surface and inset it keeps. Its
+// overflow shows, since a rich editor's toolbar inside it sticks to the window. A footer in a card inside this one
+// would take this one's bottom inset, so it keeps its own.
+export function SectionCard({
+    variant = 'card',
+    footer,
+    className,
+    children,
+}: {
+    variant?: SectionVariant;
+    footer?: ReactNode;
+    className?: string;
+    children: ReactNode;
+}) {
+    if (use(InCard) || variant === 'flat') {
+        return (
+            <div className="flex min-w-0 flex-col gap-4 text-sm [--card-spacing:0px]">
+                {children}
+                {footer && <div className="flex flex-wrap items-center gap-2">{footer}</div>}
+            </div>
+        );
+    }
+    return (
+        <Card
+            data-halogen-card=""
+            size={variant === 'compact' ? 'sm' : 'default'}
+            className={cn('overflow-visible', !footer && 'has-data-[slot=card-footer]:pb-(--card-spacing)', className)}
+        >
+            {children}
+            {footer && <CardFooter className="flex-wrap gap-2">{footer}</CardFooter>}
+        </Card>
+    );
+}
+
+// A card's body, which lays out what it holds by the card's own width. The cards inside it draw themselves.
 export function SectionBody({ children }: { children: ReactNode }) {
     return (
-        <div data-slot="section-body" className="@container min-w-0 p-(--section-inset)">
-            {children}
-        </div>
+        <CardContent className="min-w-0">
+            <InCard value={false}>
+                <div className="@container min-w-0">{children}</div>
+            </InCard>
+        </CardContent>
     );
 }

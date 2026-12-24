@@ -569,6 +569,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/12":                                   orderInfolist(textentry.GreenPinInfolist),
 	"infolists/text-entry/13":                                   orderInfolist(textentry.PinAfterInfolist),
 	"infolists/text-entry/14":                                   orderInfolist(textentry.StatusInfolist),
+	"infolists/text-entry/badge-icon":                           orderInfolist(textentry.StatusIconInfolist),
 	"infolists/text-entry/15":                                   productInfolist(textentry.GreenNameInfolist),
 	"infolists/text-entry/16":                                   orderInfolist(textentry.PlacedDayInfolist),
 	"infolists/text-entry/17":                                   orderInfolist(textentry.ShippedInfolist),
@@ -580,6 +581,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/25":                                   orderInfolist(textentry.TotalInfolist),
 	"infolists/text-entry/phone":                                customerInfolist(textentry.PhoneInfolist),
 	"infolists/text-entry/country-name":                         customerInfolist(textentry.CountryNameInfolist),
+	"infolists/text-entry/avatar":                               customerInfolist(textentry.PersonInfolist),
 	"infolists/text-entry/27":                                   customerInfolist(textentry.TagLinesInfolist),
 	"infolists/text-entry/28":                                   customerInfolist(textentry.TagBulletsInfolist),
 	"infolists/text-entry/29":                                   customerInfolist(textentry.OrderNumbersInfolist),
@@ -630,6 +632,7 @@ var scenes = map[string]func() resource{
 	"tables/calendar/1":                                         func() resource { return products().Form(calendar.ProductForm).Table(calendar.ProductsTable) },
 	"tables/calendar/end":                                       func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesTable) },
 	"tables/calendar/title":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesBySKUTable) },
+	"tables/calendar/color":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.GreenSalesTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
@@ -710,6 +713,7 @@ var scenes = map[string]func() resource{
 	"tables/relationship-columns/6":                             customerTable(relationshipcolumns.AverageOrderTable),
 	"tables/text-column/1":                                      orderTable(textcolumn.OrdersTable),
 	"tables/text-column/5":                                      customerTable(textcolumn.FindNames),
+	"tables/text-column/avatar":                                 customerTable(textcolumn.People),
 	"tables/text-column/7":                                      customerTable(textcolumn.FindEmails),
 	"tables/text-column/8":                                      customerTable(textcolumn.FindPhones),
 	"tables/text-column/9":                                      orderTable(textcolumn.Destination),
@@ -843,6 +847,9 @@ var scenes = map[string]func() resource{
 	},
 	"tables/editable-cells/select-column-1": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)
+	},
+	"tables/editable-cells/select-column-swatch": func() resource {
+		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ColoredStatus(o)) })
 	},
 	"tables/editable-cells/select-column-4": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ShippingStages(o)) })

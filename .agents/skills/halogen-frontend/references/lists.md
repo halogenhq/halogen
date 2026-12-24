@@ -19,7 +19,7 @@ In `packages/react/src/components/table/`:
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `data-table-board.tsx`, `data-table-calendar.tsx` | The same records in a board's columns and on a calendar's days, each in a chunk of its own |
 | `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar, the Display panel, what stands around the list |
-| `saved-views-menu.tsx` | The view that the list is in, at the start of the tabs or the toolbar, and under Display on a phone |
+| `saved-views-menu.tsx` | The view that the list is in, at the end of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
 | `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
 
@@ -30,7 +30,7 @@ Beside them:
 | `hooks/use-list-session.ts` | The list's `createListSession` |
 | `hooks/use-record-write.ts` | A drop's write through the column updates' route, with the record's version |
 | `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
-| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the rows' actions that fold |
+| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view, the shadows over the scrolled edges and the fit of a table too wide for its box |
 | `components/patterns/tip.tsx` | `NameTip`, the name and shortcut of an icon alone, `Tip`, and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
@@ -76,8 +76,8 @@ A read of the layout after a write makes the browser style and lay out the page 
 
 - **The table's elements are refs** that the grid's effects read as it mounts. An element in state would render the list again.
 - **A pinned column** sticks at TanStack's offset (`getStart`, `getAfter`) from its first paint. `usePinnedOffsets` reads every width before it writes, and writes an offset only for a column that isn't at it, since every cell inherits the property.
-- **A table that would scroll** first narrows the gaps between its columns, by its `data-tight`, then folds its rows' actions: `useTableFit` decides before the paint and keeps the width that it needed with their words, and `foldedSlots` gives the icon or the menu in their place. After the paint only a box of another width changes either, so a cell that grows late never takes a word from under the pointer.
-- **A placeholder in a cell** has the width of what replaces it (`PendingControl` of `columns/column-cell.tsx`), since the fold is decided by it.
+- **A table that would scroll** first narrows the gaps between its columns, by its `data-tight`, then takes room from the record's title, down to 17 rem, by the box's `--title-measure`: `useTableFit` decides before the paint. A table still too wide scrolls under its rows' actions, which stay whole. After the paint only a box of another width changes either, so a cell that grows late never moves a word from under the pointer.
+- **A placeholder in a cell** has the width of what replaces it (`PendingControl` of `columns/column-cell.tsx`), since the fit is decided by it.
 - **The rows' lines** are the cells' borders in a table of separate borders. A pinned cell covers a collapsed one.
 - **A `Toolbar`** measures its row when the keys of its controls change. Its `ResizeObserver` sees a control or a row that changes its width.
 
@@ -117,9 +117,9 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
-- **A pinned cell** is opaque and takes the whole row's state. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
-- **A height** is at least the density's `h-row`.
-- **A gap** of 24 px parts two columns, and of 16 px in a table that would scroll. Each cell of the grid takes half of it at either side, as `--cell-padding`.
+- **A pinned cell** is opaque, and draws the row's fill over its own surface as a gradient, since the registry's hover is translucent. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
+- **A height** is at least 40 px, or 48 px in a comfortable table.
+- **A gap** of 24 px parts two columns, and of 16 px in a table that would scroll. Each cell of the grid takes half of it at either side, as `--cell-padding`. In a table that would scroll, a column of icons or numbers takes 9 px in all.
 - **An unsorted column's icon** shows on hover and focus. `aria-sort` says that the column sorts, on a touch screen too.
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
@@ -145,6 +145,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 `./filters` places them, and applies and describes them. `besideFrom` gives the container size from which a layout stands beside the records. Below it they open from their button, as a sheet on a phone.
 
 - A deferred filter waits for Apply.
+- The chips stand on the toolbar's own line where they fit, and under it otherwise (`useInlineChips`).
 - A chip opens its own filter (`filters/quick-filter.tsx`), which applies at once whatever the table defers. A short list opens by itself, and any other control in a popover. The chip stays while its filter is open.
 - A promoted filter (`filters/promoted-filters.tsx`) is the same `QuickFilter` behind a button beside the search. Where the toolbar shows it, its chip is hidden.
 - A select filter shows a search field past `SEARCH_THRESHOLD` options, and only the options in view past `VIRTUALIZE_THRESHOLD`.
@@ -164,7 +165,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
 - A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
-- **A widget stands in a `WidgetFrame`**, the page's `section-card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` high, or `compact` above a list, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statColumns` of core's `./grid`.
+- **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statColumns` of core's `./grid`.
 - The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).

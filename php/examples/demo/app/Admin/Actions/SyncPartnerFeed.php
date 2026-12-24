@@ -34,7 +34,7 @@ final class SyncPartnerFeed extends ResourceAction
             ->label(__('Sync partner feed'))
             ->pastLabel(__('Synced the partner feed'))
             ->requiresConfirmation()
-            ->modalDescription(__("New articles become drafts, and those already filed take the feed's title and teaser."));
+            ->modalDescription(__('New articles become drafts. Existing titles and excerpts are overwritten.'));
     }
 
     public function handle(Input $input): ActionResult
@@ -49,7 +49,7 @@ final class SyncPartnerFeed extends ResourceAction
         }
         [$filed, $updated] = DB::transaction(fn (): array => $this->file($articles), attempts: 3);
 
-        return ActionResult::success(__('Synced the partner feed: :filed new, :updated updated.', ['filed' => $filed, 'updated' => $updated]));
+        return ActionResult::success(__('Synced the partner feed: :filed new, :updated updated', ['filed' => $filed, 'updated' => $updated]));
     }
 
     /**

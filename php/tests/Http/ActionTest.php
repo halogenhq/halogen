@@ -181,7 +181,7 @@ it('refuses a record that changed since, and limits the runs', function () {
     run($post, 'retitle', query: "?version={$version}")->assertRedirect('/desk/stories?search=rust');
     expect(toasted())->toBe(['status' => 'warning', 'title' => 'Done in part', 'body' => 'Done: Title. Not done: Feed (it is down).']);
     run($post, 'retitle', query: "?version={$version}")->assertStatus(302);
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'The post changed since you opened it.'])->and($post->refresh()->title)->toBe('Rust in production!');
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'The post has changed. Reload and try again.'])->and($post->refresh()->title)->toBe('Rust in production!');
 
     run($post, 'retitle')->assertStatus(302);
     toasted();
@@ -227,7 +227,7 @@ it('goes to the pages of the built-in actions, and deletes through its own', fun
     run($post, 'edit')->assertRedirect("/desk/stories/{$post->id}/edit");
     run($post, 'view')->assertRedirect("/desk/stories/{$post->id}");
     run($used, 'delete')->assertStatus(302);
-    expect(toasted()['title'])->toBe("Still in use by other records, so it can't be deleted.");
+    expect(toasted()['title'])->toBe('Other records use it. Change those first.');
     run($post, 'delete')->assertRedirect('/desk/stories?search=rust');
     expect(toasted())->toBe(['status' => 'success', 'title' => 'Post deleted', 'body' => 'Rust in production'])->and(Post::query()->pluck('id')->all())->toBe([$used->id]);
     Event::assertDispatchedTimes(RecordDeleted::class, 1);

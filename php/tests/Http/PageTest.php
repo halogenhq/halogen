@@ -90,7 +90,7 @@ it('saves what the user changed of a page, and keeps the rest', function () {
     Event::fake([PageSaved::class]);
     actingAs(user('admin'));
     from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9, 'version' => app(SettingsPage::class)->version()])
-        ->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Saved.');
+        ->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Saved');
 
     /** @var SettingsData $saved */
     $saved = Cache::get('settings');

@@ -13,7 +13,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/patterns/button';
+import { Button, buttonVariants } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
@@ -24,10 +24,8 @@ import { useTenantMenu, useTenants } from '@/hooks/use-tenant-menu';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { fieldSurface } from '@/components/fields/control-state';
 
-const ENTRY =
-    'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0';
+const ENTRY = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'w-full justify-start gap-2 font-normal');
 
 // A search field can't sit in a menu, whose items take the focus from it, so this is a popover.
 export function TenantMenu({ placement }: { placement: 'sidebar' | 'topbar' }) {
@@ -116,7 +114,7 @@ function TenantPopover({
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
                                 <RailInitials name={tenant.name} />
-                                <TenantTrigger tenant={tenant} muted="text-sidebar-muted" />
+                                <TenantTrigger tenant={tenant} muted="text-sidebar-foreground/70" />
                             </PopoverTrigger>
                         </SidebarMenuItem>
                     </SidebarMenu>
@@ -165,11 +163,10 @@ function TenantTrigger({ tenant, muted }: { tenant: PanelTenant; muted: string }
     );
 }
 
-// Drawn on the rail alone, so the trigger's text is the tenant's name wherever the name shows. On the card, with the
-// avatar's hairline, since the sidebar's accent marks the current item.
+// Drawn on the rail alone, so the trigger's text is the tenant's name wherever the name shows.
 function RailInitials({ name }: { name: string }) {
     const { collapsed } = useShellSidebar();
-    return collapsed && <TenantAvatar name={name} className="size-8" fallbackClassName="bg-card" />;
+    return collapsed && <TenantAvatar name={name} className="size-8" />;
 }
 
 // The current tenant leads, checked, and the others follow under "Switch to".
@@ -204,7 +201,6 @@ function TenantSwitcher({ current, open, onVisit }: { current: PanelTenant; open
                     onChange={(event) => setSearch(event.target.value)}
                     aria-label={t('tenancy.menu.search.label')}
                     placeholder={t('tenancy.menu.search.placeholder')}
-                    className={fieldSurface}
                 />
             )}
             <p className="px-1.5 py-1 text-xs text-muted-foreground" id={heading}>
@@ -256,22 +252,12 @@ function TenantLink({
     );
 }
 
-function TenantAvatar({
-    name,
-    avatarUrl,
-    className,
-    fallbackClassName,
-}: {
-    name: string;
-    avatarUrl?: string;
-    className: string;
-    fallbackClassName?: string;
-}) {
+function TenantAvatar({ name, avatarUrl, className }: { name: string; avatarUrl?: string; className: string }) {
     return (
         <Avatar aria-hidden="true" className={cn('rounded-lg after:rounded-lg', className)}>
             {avatarUrl && <AvatarImage src={avatarUrl} alt="" className="rounded-lg" />}
             {/* Decorative, as the image is: the tenant's name follows it. */}
-            <AvatarFallback aria-hidden="true" className={cn('rounded-lg text-foreground', fallbackClassName)}>
+            <AvatarFallback aria-hidden="true" className="rounded-lg">
                 {initials(name)}
             </AvatarFallback>
         </Avatar>

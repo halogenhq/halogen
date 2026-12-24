@@ -13,7 +13,7 @@ export function SelectFilter(props: FilterProps<FilterOf<'SelectFilter'>>) {
     const options = selectOptions(props.filter, t);
     if (!searchesOptions(props.filter, options)) return <FilterSelect {...props} options={options} />;
     return (
-        <Suspense fallback={props.popup?.trigger ?? <Skeleton aria-hidden="true" className="h-control w-full" />}>
+        <Suspense fallback={props.popup?.trigger ?? <Skeleton aria-hidden="true" className="h-8 w-full" />}>
             <FilterCombobox {...props} options={options} />
         </Suspense>
     );

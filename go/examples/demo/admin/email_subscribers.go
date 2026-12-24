@@ -43,5 +43,5 @@ func (EmailSelectedSubscribers) Handle(ctx context.Context, records []*models.Su
 	if err := mail.To(u).BCC(readers...).Queue(ctx, mail.Message{Subject: input.Subject, Text: input.Message}); err != nil {
 		return nil, err
 	}
-	return action.Success(lang.Choice(ctx, len(records), "Emailed 1 reader.", "Emailed :count readers.")), nil
+	return action.Success(lang.Choice(ctx, len(records), "Emailed 1 reader", "Emailed :count readers")), nil
 }

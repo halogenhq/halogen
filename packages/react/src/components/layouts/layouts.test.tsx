@@ -119,7 +119,7 @@ describe('TabsLayout', () => {
         const recovery = await screen.findByRole('tab', { name: 'Recovery, 2 errors' });
         expect(recovery.getAttribute('aria-selected')).toBe('false');
         expect(recovery.textContent).toBe('Recovery2');
-        expect(within(recovery).getByText('2').dataset.halogenColor).toBe('danger');
+        expect(within(recovery).getByText('2').parentElement!.dataset.halogenColor).toBe('danger');
         expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
     });
 
@@ -187,7 +187,6 @@ describe('TabsLayout', () => {
         render(<Form schema={[{ ...tabs[0], vertical: true } as Component]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
         // A row's first label starts at the card's padding, where the fields under it do.
-        expect(screen.getByRole('tablist').className.split(' ')).toContain('tab-row');
         const profile = screen.getByRole('tab', { name: 'Profile' });
         act(() => profile.focus());
         fireEvent.keyDown(profile, { key: 'ArrowRight' });
@@ -210,12 +209,8 @@ describe('TabsLayout', () => {
         render(<Form schema={schema} overrides={{}} />);
         expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
         expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
-        expect(screen.getByText('New').dataset.halogenColor).toBe('success');
-        expect(screen.getByText('3').dataset.halogenColor).toBeUndefined();
-        for (const badge of [screen.getByText('New'), screen.getByText('3')]) {
-            expect(badge.className.split(' ')).toContain('status-badge');
-            expect(badge.hasAttribute('data-slot')).toBe(false);
-        }
+        expect(screen.getByText('New').parentElement!.dataset.halogenColor).toBe('success');
+        expect(screen.getByText('3').parentElement!.dataset.halogenColor).toBe('gray');
     });
 
     it('leaves out a tab whose every field its conditions hide', async () => {
@@ -256,6 +251,20 @@ describe('WizardLayout', () => {
         const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
         fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
         expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+
+    it('gives the focus to the step that opens once the button that opened it leaves', async () => {
+        const validate = vi.fn<FormStore['validate']>();
+        render(<Form schema={wizard} overrides={{ validate }} />);
+        const next = await screen.findByRole('button', { name: 'Next' });
+        next.focus();
+        fireEvent.click(next);
+        act(() => validate.mock.calls[0][1]());
+        expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Comment' }));
+        const back = screen.getByRole('button', { name: 'Back' });
+        back.focus();
+        fireEvent.click(back);
+        expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Post' }));
     });
 
     it("shows the server's refusal of a step's validation, such as a locked record's 409, and stays (B2)", async () => {
@@ -386,7 +395,6 @@ describe('WizardLayout', () => {
         expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
         expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
         // Each step heads its part as a section does, so the page keeps one heading scale.
-        expect(screen.getByRole('heading', { name: 'Post', level: 2 }).classList).toContain('text-section-title');
         expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });

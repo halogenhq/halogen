@@ -4,16 +4,16 @@ import { errorDescription, errorsUnder, keepPageOnRefusal, refusedWriteToasts } 
 
 describe('refusedWriteToasts', () => {
     const t = wordsOf({
-        'errors.forbidden': 'Forbidden',
+        'errors.forbidden': 'No access',
         'errors.descriptions.not_found': 'It is gone.',
-        'errors.server_error': 'Server error',
+        'errors.server_error': 'Something went wrong',
         'errors.descriptions.server_error': 'Please try again.',
     });
 
     it("words a 403 with the error page's title and the policy's message", () => {
         const data = { props: { error: { status: 403, message: 'Only moderators approve comments.' } } };
         expect(refusedWriteToasts({ status: 403, data }, t)).toEqual([
-            { status: 'danger', title: 'Forbidden', body: 'Only moderators approve comments.' },
+            { status: 'danger', title: 'No access', body: 'Only moderators approve comments.' },
         ]);
     });
 
@@ -23,13 +23,13 @@ describe('refusedWriteToasts', () => {
     });
 
     it("keeps the toasts that the response sent, such as the rate limit's", () => {
-        const toasts = [{ status: 'danger' as const, title: 'Try again in 10 seconds.' }];
+        const toasts = [{ status: 'danger' as const, title: 'Try again in 10 seconds' }];
         expect(refusedWriteToasts({ status: 429, data: { flash: { toasts } } }, t)).toEqual(toasts);
     });
 
     it('words a response that is no page at all by its status', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
-            { status: 'danger', title: 'Server error', body: 'Please try again.' },
+            { status: 'danger', title: 'Something went wrong', body: 'Please try again.' },
         ]);
     });
 });
@@ -59,16 +59,19 @@ describe('errorDescription', () => {
         'errors.descriptions.not_found': 'It is gone.',
     });
 
-    it("says a 403's and a 410's own message, and any other status's description", () => {
+    it("says a 402's, a 403's and a 410's own message, and any other status's description", () => {
         expect(errorDescription(t, { status: 403, message: 'Only editors publish.' })).toBe('Only editors publish.');
         expect(errorDescription(t, { status: 410, message: 'The link expired.' })).toBe('The link expired.');
         expect(errorDescription(t, { status: 403, message: '' })).toBe('You may not open this page.');
+        expect(errorDescription(t, { status: 402, message: 'The Forge has no subscription.' })).toBe(
+            'The Forge has no subscription.',
+        );
         expect(errorDescription(t, { status: 404, message: 'Not Found' })).toBe('It is gone.');
     });
 });
 
 describe('keepPageOnRefusal', () => {
-    const t = wordsOf({ 'errors.forbidden': 'Forbidden' });
+    const t = wordsOf({ 'errors.forbidden': 'No access' });
 
     it('hands each toast of a refusal to `notify` alone, and lets an ended session through', () => {
         const notify = vi.fn();

@@ -17,7 +17,7 @@
                 "headers": { "precognition": "true", "precognition-validate-only": "email" },
                 "json": { "email": "editor@example.com" }
             },
-            "response": { "status": 422, "json": { "errors": { "email": ["Một đồng nghiệp đã dùng địa chỉ này."] }, "$etc": true } }
+            "response": { "status": 422, "json": { "errors": { "email": ["Email này đã được dùng"] }, "$etc": true } }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },

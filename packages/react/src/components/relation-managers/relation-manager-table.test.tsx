@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const create = { type: 'action', name: 'create', label: 'New tag', isBuiltin: true, color: null } as unknown as Action;
-const attach = { type: 'action', name: 'attach', label: 'Attach', isBuiltin: true } as unknown as Action;
+const attach = { type: 'action', name: 'attach', label: 'Add existing', isBuiltin: true } as unknown as Action;
 
 const query: TableQuery = {
     search: null,
@@ -80,7 +80,6 @@ function renderManager(heading?: string) {
 describe('RelationManagerTable', () => {
     it("fills the create as the page's primary action, as the list's New is", () => {
         const button = within(renderManager()[0]).getByRole('button', { name: 'New tag' });
-        expect(button.className.split(' ')).toEqual(expect.arrayContaining(['bg-(--tone)', 'color-primary']));
         expect(button.className.split(' ')).not.toContain('bg-card');
     });
 
@@ -99,7 +98,7 @@ describe('RelationManagerTable', () => {
         expect(above.parentElement!.nextElementSibling!.contains(search), 'above the search field’s row').toBe(true);
         for (const actions of [above, beside]) {
             expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'justify-end']));
-            expect(within(actions).getByRole('button', { name: 'Attach' })).toBeTruthy();
+            expect(within(actions).getByRole('button', { name: 'Add existing' })).toBeTruthy();
         }
     });
 

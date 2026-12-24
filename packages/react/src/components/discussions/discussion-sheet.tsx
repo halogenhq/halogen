@@ -10,7 +10,6 @@ import {
     threads,
     writeLastSeen,
 } from '@halogenhq/core/discussions';
-import { useRemember } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { MessageCircleIcon } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -19,6 +18,7 @@ import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { Button } from '@/components/patterns/button';
 import { usePolling } from '@/hooks/use-polling';
+import { useRememberedDraft } from '@/hooks/use-remembered-draft';
 import { useTranslator } from '@/lib/i18n';
 
 // In the side panel, beside the page, so that the user keeps editing while it is open.
@@ -29,7 +29,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     const [before, setBefore] = useState<string | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [status, setStatus] = useState('');
-    const [draft, setDraft] = useRemember('', discussionDraftKey(url));
+    const [draft, setDraft] = useRememberedDraft(discussionDraftKey(url));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [reply, setReply] = useState('');
     const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
@@ -185,7 +185,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                                 {item(message, Boolean(message.parentId))}
                                 {(replies.length > 0 || replyTo === message.id) && (
                                     <ol
-                                        className="mt-3 ms-11 flex flex-col gap-3 border-s ps-3"
+                                        className="mt-5 ms-11 flex flex-col gap-5"
                                         aria-label={t('discussions.replies', { count: replies.length })}
                                     >
                                         {replies.map((each) => (

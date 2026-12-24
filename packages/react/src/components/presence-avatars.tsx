@@ -1,4 +1,4 @@
-import { type PresenceMember, initials } from '@halogenhq/core';
+import { avatarClass, type PresenceMember, initials } from '@halogenhq/core';
 import { createContext, useContext } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from '@/components/ui/avatar';
@@ -30,7 +30,9 @@ export function PresenceAvatars({
                     {/* An image, which the tooltip may name: a plain element may not take a name. */}
                     <TooltipTrigger render={<Avatar size={size} role="img" />}>
                         {member.avatarUrl && <AvatarImage src={member.avatarUrl} alt="" />}
-                        <AvatarFallback aria-hidden="true">{initials(member.name)}</AvatarFallback>
+                        <AvatarFallback aria-hidden="true" className={avatarClass(member.name)}>
+                            {initials(member.name)}
+                        </AvatarFallback>
                     </TooltipTrigger>
                     <TooltipContent>{member.name}</TooltipContent>
                 </Tooltip>

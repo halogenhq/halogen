@@ -9,12 +9,11 @@ import {
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { CopyIcon, KeyRoundIcon } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { grantText, scopeText, VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { fieldSurface } from '@/components/fields/control-state';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -24,7 +23,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     Field,
-    FieldContent,
     FieldDescription,
     FieldError,
     FieldGroup,
@@ -36,7 +34,7 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -73,8 +71,8 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
 
     return (
         // A field set grows to its longest word, or to a name on one line, unless it is told not to.
-        <FieldSet className="min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <FieldSet className="min-w-0 gap-0 divide-y">
+            <div className="flex flex-wrap items-start justify-between gap-3 px-(--card-spacing) py-4">
                 <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
                     <FieldLegend variant="label" className="mb-0">
                         {t('ai.tokens.title')}
@@ -88,13 +86,13 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
                 )}
             </div>
             {state.tokens.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('ai.tokens.empty')}</p>
+                <EmptyState size="compact" title={t('ai.tokens.empty')} titleAs="p" />
             ) : (
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col divide-y">
                     {state.tokens.map((token) => (
                         <CredentialRow
                             key={token.id}
-                            icon={<KeyRoundIcon className="size-4" />}
+                            className="px-(--card-spacing) py-4"
                             title={token.name}
                             badge={token.isExpired ? t('ai.tokens.expired') : undefined}
                             lines={[
@@ -118,9 +116,7 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
             {state.newToken && (
                 <ResponsiveDialog open={creating} onOpenChange={setCreating} container={body}>
                     <ResponsiveDialogContent>
-                        {creating && (
-                            <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
-                        )}
+                        <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>
             )}
@@ -201,7 +197,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
         <>
             <DialogHeader>
                 <DialogTitle>{t('ai.tokens.new')}</DialogTitle>
-                <DialogDescription>{t('ai.tokens.new_description')}</DialogDescription>
             </DialogHeader>
             <form
                 noValidate
@@ -224,10 +219,8 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                             onChange={(event) => setName(event.target.value)}
                             maxLength={255}
                             required
-                            autoFocus
                             aria-invalid={!!errors.name}
                             aria-describedby={`${id}-name-hint`}
-                            className={fieldSurface}
                         />
                         <FieldDescription id={`${id}-name-hint`}>{t('ai.tokens.name_hint')}</FieldDescription>
                         <FieldError>{errors.name}</FieldError>
@@ -240,16 +233,10 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                                     id={`${id}-scope-${scope}`}
                                     checked={scopes.includes(scope)}
                                     onCheckedChange={(on) => setScopes(toggled(scopes, scope, on === true))}
-                                    aria-describedby={`${id}-scope-${scope}-description`}
                                 />
-                                <FieldContent>
-                                    <FieldLabel htmlFor={`${id}-scope-${scope}`} className="font-normal">
-                                        {scopeText(t, scope)}
-                                    </FieldLabel>
-                                    <FieldDescription id={`${id}-scope-${scope}-description`}>
-                                        {scopeText(t, scope, 1)}
-                                    </FieldDescription>
-                                </FieldContent>
+                                <FieldLabel htmlFor={`${id}-scope-${scope}`} className="font-normal">
+                                    {scopeText(t, scope)}
+                                </FieldLabel>
                             </Field>
                         ))}
                         <FieldError>{errors.scopes}</FieldError>
@@ -317,10 +304,10 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
         <Field>
             <FieldLabel htmlFor={`${id}-${field}`}>{label}</FieldLabel>
             <div className="flex gap-2">
-                <Input id={`${id}-${field}`} value={value} readOnly className={cn('font-mono', fieldSurface)} />
+                <Input id={`${id}-${field}`} value={value} readOnly className="font-mono" />
                 <Button
                     variant="outline"
-                    iconOnly
+                    size="icon"
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >

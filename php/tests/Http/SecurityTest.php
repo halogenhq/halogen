@@ -211,7 +211,7 @@ describe('the uploads that wait', function () {
         actingAs(user('editor'));
         upload(sent(png()), panel: 'vault')->assertOk();
         upload(sent(png()), panel: 'vault')->assertOk();
-        upload(sent(png()), panel: 'vault')->assertUnprocessable()->assertJsonValidationErrors(['file' => 'take']);
+        upload(sent(png()), panel: 'vault')->assertUnprocessable()->assertJsonValidationErrors(['file' => 'unsaved uploads']);
 
         switchTo(user('editor', 'grace@example.com'));
         upload(sent(png()), panel: 'vault')->assertOk();
@@ -228,7 +228,7 @@ describe('the uploads that wait', function () {
         $other = Cache::lock($turn, 60);
         expect($other->get())->toBeTrue();
 
-        upload(sent(png()), panel: 'vault')->assertStatus(423)->assertHeader('Retry-After', '1')->assertJson(['message' => 'Another of your requests is still running, so this one waited too long. Try again in a moment.']);
+        upload(sent(png()), panel: 'vault')->assertStatus(423)->assertHeader('Retry-After', '1')->assertJson(['message' => 'Your last request is still running. Try again in a moment.']);
         expect(Storage::disk('local')->allFiles('halogen-tmp'))->toBe([]);
 
         $other->release();

@@ -65,6 +65,7 @@ func TestEachSetterWritesItsMemberOfTheFormat(t *testing.T) {
 		"Prefix":                {func(f *Formatter[*cell]) { f.Prefix("#") }, text, `{"prefix":"#"}`},
 		"Suffix":                {func(f *Formatter[*cell]) { f.Suffix(" min") }, text, `{"suffix":" min"}`},
 		"List":                  {func(f *Formatter[*cell]) { f.List() }, list, `{"list":true}`},
+		"Avatar":                {func(f *Formatter[*cell]) { f.Avatar() }, text, `{"avatar":true}`},
 		"Bulleted":              {func(f *Formatter[*cell]) { f.Bulleted() }, list, `{"bulleted":true}`},
 		"LimitList":             {func(f *Formatter[*cell]) { f.LimitList(3) }, list, `{"limitList":3}`},
 		"ExpandableLimitedList": {func(f *Formatter[*cell]) { f.ExpandableLimitedList() }, list, `{"expandableLimitedList":true}`},

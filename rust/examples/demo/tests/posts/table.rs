@@ -1196,6 +1196,6 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
         .deferred("default", &["tabCounts"])
         .load_deferred_props()
         .await
-        .equals("tabCounts", json!({ "needs_review": 1, "scheduled": 1 }));
+        .equals("tabCounts", json!({ "all": 4, "needs_review": 1, "scheduled": 1 }));
     Ok(())
 }

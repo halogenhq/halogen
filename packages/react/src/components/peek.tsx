@@ -58,9 +58,7 @@ export function Peek({ url, label, beside, className, children }: Props) {
                     {children}
                     <PopoverTrigger
                         aria-label={name}
-                        render={
-                            <Button variant="ghost" iconOnly size="xs" className="shrink-0 text-muted-foreground" />
-                        }
+                        render={<Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" />}
                         {...trigger}
                     >
                         <PanelRightOpenIcon aria-hidden className="rtl:-scale-x-100" />

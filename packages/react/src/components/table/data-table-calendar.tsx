@@ -4,6 +4,7 @@ import {
     recordTitle,
     type Calendar,
     type CalendarView,
+    type Color,
     type RecordAbilities,
     type Records,
     type RecordUrls,
@@ -49,10 +50,12 @@ import {
     useState,
     type FocusEvent,
     type KeyboardEvent,
+    type ReactNode,
     type RefObject,
 } from 'react';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
+import { ListCardContext } from '@/components/table/list-frame';
 import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useKept } from '@/hooks/use-kept';
@@ -103,10 +106,13 @@ const line = 'border border-border';
 // The grid's look, on the panel's tokens over the calendar's structural stylesheet.
 const appearance: CalendarOptions = {
     className: 'text-sm',
-    tableHeaderClass: 'bg-card',
+    tableHeaderClass: 'bg-card-muted',
     dayHeaderClass: 'border border-transparent',
-    dayHeaderAlign: 'center',
-    dayHeaderInnerClass: 'px-1 py-2 text-xs text-muted-foreground tabular-nums',
+    dayHeaderInnerClass: ({ isNarrow }) =>
+        cn(
+            'flex items-center font-medium text-muted-foreground tabular-nums',
+            isNarrow ? 'flex-col px-0.5 py-1.5' : 'gap-1.5 px-3 py-2',
+        ),
     dayHeaderDividerClass: 'border-b border-border',
     dayRowClass: line,
     dayCellClass: ({ isOther }) => cn(line, isOther && 'bg-muted/50'),
@@ -124,13 +130,12 @@ const appearance: CalendarOptions = {
             isInteractive && 'cursor-pointer',
             isDragging && 'shadow-lg',
         ),
-    blockEventClass: cn('border hover:brightness-97 dark:hover:brightness-110', colorClass('primary', 'surface')),
-    eventInnerClass: 'text-xs',
-    rowEventClass: 'mx-0.5 mb-0.5',
-    rowEventInnerClass: 'flex flex-row items-center gap-1 px-1.5 py-0.5 max-sm:px-0.5',
-    rowEventTimeClass: 'shrink-0 tabular-nums opacity-80 max-sm:hidden',
-    rowEventTitleClass: 'min-w-0 truncate font-medium',
-    columnEventClass: 'ring ring-card',
+    blockEventInnerClass: 'text-xs',
+    rowEventClass: 'mx-0.5 mb-1 border-s-3 @5xl/calendar:mx-1',
+    rowEventInnerClass: 'flex min-w-0 flex-col py-1 ps-1 @5xl/calendar:px-2',
+    rowEventTimeClass: 'tabular-nums',
+    rowEventTitleClass: 'min-w-0 font-medium wrap-break-word whitespace-normal',
+    columnEventClass: 'border-s-3 ring ring-card',
     columnEventInnerClass: ({ isShort }) =>
         cn('flex px-1.5 py-0.5', isShort ? 'flex-row items-center gap-1' : 'flex-col'),
     columnEventTimeClass: 'overflow-hidden whitespace-nowrap tabular-nums opacity-80',
@@ -138,23 +143,27 @@ const appearance: CalendarOptions = {
     columnEventAfterClass: ({ isEndResizable }) =>
         isEndResizable ? 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize' : undefined,
     rowEventAfterClass: ({ isEndResizable }) => (isEndResizable ? 'inset-y-0 end-0 w-1.5 cursor-ew-resize' : undefined),
-    listItemEventClass: 'flex items-center gap-3 px-3 py-2 hover:bg-accent',
-    listItemEventInnerClass: 'flex min-w-0 flex-row-reverse items-baseline justify-end gap-3 text-sm',
-    listItemEventTimeClass: 'order-2 w-32 shrink-0 text-muted-foreground tabular-nums max-sm:w-24',
+    listDayClass: 'flex border-b border-border last:border-b-0',
+    listDayHeaderClass:
+        'grid w-28 shrink-0 content-center px-4 py-3 text-xs text-muted-foreground @2xl/calendar:w-52 @2xl/calendar:grid-cols-[auto_1fr] @2xl/calendar:gap-x-3',
+    listDayHeaderInnerClass: 'contents',
+    listDayBodyClass: 'flex min-w-0 flex-1 flex-col justify-center py-1',
+    listItemEventClass: 'px-4 py-2 hover:bg-accent',
+    listItemEventInnerClass:
+        'flex min-w-0 flex-col gap-x-6 gap-y-0.5 text-sm @2xl/calendar:flex-row @2xl/calendar:items-baseline',
+    listItemEventTimeClass: 'order-first w-40 shrink-0 text-muted-foreground tabular-nums',
     listItemEventTitleClass: 'min-w-0 font-medium',
-    listDayHeaderClass: 'flex justify-between border-b border-border bg-muted px-3 py-1.5',
-    listDayHeaderInnerClass: 'text-xs font-medium text-muted-foreground',
-    listDayBodyClass: 'border-b border-border',
     noEventsClass: 'flex min-h-48 items-center justify-center text-muted-foreground',
     rowMoreLinkClass: 'mx-0.5 rounded-md focus-visible:outline-2 focus-visible:outline-ring',
     rowMoreLinkInnerClass: 'px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground max-sm:px-0.5',
     highlightClass: 'bg-primary/10',
-    nowIndicatorLineClass: 'border-t border-danger',
-    dayCellTopInnerClass: ({ isToday, isOther }) =>
+    nowIndicatorLineClass: 'border-t border-destructive',
+    dayCellTopInnerClass: ({ hasNavLink, isOther }) =>
         cn(
-            'm-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums',
+            hasNavLink
+                ? 'flex h-16 cursor-pointer flex-col items-center gap-1 pt-1 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring'
+                : 'm-1 inline-flex',
             isOther && 'text-muted-foreground',
-            isToday && 'bg-primary font-medium text-primary-foreground',
         ),
 };
 
@@ -182,8 +191,11 @@ export function DataTableCalendar({
     const write = useRecordWrite(resource);
     const instructions = useId();
     const frame = useRef<HTMLDivElement>(null);
-    const isNarrow = useOpensNarrow(frame);
-    const view = query.calendar ?? calendar.defaultView ?? (isNarrow ? 'agenda' : 'month');
+    const isOnCard = use(ListCardContext);
+    const { opensNarrow, isNarrow } = useMonthRoom(frame);
+    const view = query.calendar ?? calendar.defaultView ?? (opensNarrow ? 'agenda' : 'month');
+    const color = calendar.color ?? 'primary';
+    const marksDays = view === 'month' && isNarrow;
     const date = query.date!;
     const timed = !calendar.withoutTime && (view === 'week' || view === 'day');
     // A date and a wall time read the same in every zone.
@@ -235,13 +247,23 @@ export function DataTableCalendar({
         }),
     });
 
+    const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+    const dayIn = (value: string) =>
+        calendar.withoutTime ? value.slice(0, 10) : nativeText(at(value).toISOString(), {}, zone, 19).slice(0, 10);
+    // The calendar hands a day over as its midnight in the zone.
+    const dayText = (day: Date) => nativeText(day.toISOString(), {}, zone, 19).slice(0, 10);
+    const rowsOn = (day: string) =>
+        rows.filter((row) => {
+            const span = spanOf(calendar, row.record);
+            return !!span && dayIn(span.start) <= day && day <= dayIn(span.end ?? span.start);
+        });
+
     const spanWords = ({ start, end }: CalendarSpan) => {
         const format = new Intl.DateTimeFormat(locale, {
             dateStyle: 'full',
             ...(!calendar.withoutTime && { timeStyle: 'short' }),
             timeZone: zone,
         });
-        const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
         return end ? format.formatRange(at(start), at(end)) : format.format(at(start));
     };
 
@@ -348,7 +370,7 @@ export function DataTableCalendar({
         };
         frame = requestAnimationFrame(() => refocus(10));
         return () => cancelAnimationFrame(frame);
-    }, [shown]);
+    }, [shown, view]);
     const onFocus = ({ target }: FocusEvent) => {
         focused.current = events.current.get(target) ?? null;
     };
@@ -359,12 +381,22 @@ export function DataTableCalendar({
     const total = 'total' in records ? records.total : records.data.length;
     const title = periodTitle(view, date, weekStart, locale);
     return (
-        <div ref={frame} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div
+            ref={frame}
+            className={cn(
+                '@container/calendar flex flex-col',
+                // The list's band of a phone's selection stands right above.
+                isOnCard ? '[:not(.hidden)+&]:pt-3' : 'gap-3',
+            )}
+        >
+            <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', isOnCard && 'px-4 pb-3')}>
+                <p aria-live="polite" className="me-auto text-base font-medium first-letter:uppercase">
+                    {title}
+                </p>
                 <ButtonGroup>
                     <Button
                         variant="outline"
-                        iconOnly
+                        size="icon"
                         aria-label={t('table.calendar.previous')}
                         onClick={() => onVisit({ date: steppedDate(view, date, -1) })}
                     >
@@ -375,24 +407,21 @@ export function DataTableCalendar({
                     </Button>
                     <Button
                         variant="outline"
-                        iconOnly
+                        size="icon"
                         aria-label={t('table.calendar.next')}
                         onClick={() => onVisit({ date: steppedDate(view, date, 1) })}
                     >
                         <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" />
                     </Button>
                 </ButtonGroup>
-                <p aria-live="polite" className="text-section-title first-letter:uppercase">
-                    {title}
-                </p>
                 <Segmented
                     aria-label={t('table.calendar.view')}
-                    className="ms-auto max-sm:w-full"
+                    className="@max-xl/calendar:w-full"
                     value={view}
                     onValueChange={(next) => onVisit({ calendar: next })}
                 >
                     {CALENDAR_VIEWS.map((name) => (
-                        <Segment key={name} value={name} className="max-sm:flex-1">
+                        <Segment key={name} value={name} className="@max-xl/calendar:flex-1">
                             {t(`table.calendar.${name}`)}
                         </Segment>
                     ))}
@@ -407,9 +436,9 @@ export function DataTableCalendar({
                 aria-label={title}
                 aria-busy={loading}
                 className={cn(
-                    'overflow-clip rounded-xl border bg-card',
+                    isOnCard ? 'border-t' : 'overflow-clip rounded-xl border bg-card',
                     held && 'cursor-grabbing',
-                    loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
+                    loading && 'opacity-60 transition-opacity duration-100',
                 )}
                 onKeyDownCapture={onGrab}
                 onFocusCapture={onFocus}
@@ -418,6 +447,10 @@ export function DataTableCalendar({
                 <FullCalendar
                     key={`${view} ${date}`}
                     {...appearance}
+                    blockEventClass={cn(
+                        'border text-foreground hover:brightness-97 dark:hover:brightness-110',
+                        colorClass(color, 'event'),
+                    )}
                     plugins={plugins}
                     headerToolbar={false}
                     initialView={!timed && view !== 'agenda' ? DAY_GRIDS[view] : FC_VIEWS[view]}
@@ -431,7 +464,7 @@ export function DataTableCalendar({
                     fixedWeekCount={false}
                     dayMaxEvents={view === 'month' ? 3 : false}
                     moreLinkClick={({ date }) => {
-                        onVisit({ calendar: 'day', date: nativeText(date.toISOString(), {}, zone, 19).slice(0, 10) });
+                        onVisit({ calendar: 'day', date: dayText(date) });
                         return 'none';
                     }}
                     moreLinkText={(count) => t('table.calendar.more', { count })}
@@ -445,7 +478,61 @@ export function DataTableCalendar({
                     eventDisplay="block"
                     noEventsText={t('table.calendar.empty')}
                     allDayText={t('table.calendar.all_day')}
-                    events={shown}
+                    events={marksDays ? NO_EVENTS : shown}
+                    dayHeaderFormat={{ weekday: 'short', ...(view !== 'month' && { day: 'numeric' }) }}
+                    eventTimeFormat={{ hour: 'numeric', minute: '2-digit', meridiem: 'short' }}
+                    dayHeaderAlign={view === 'month' && !isNarrow ? 'start' : 'center'}
+                    dayHeaderContent={(day) =>
+                        view === 'month' ? (
+                            day.weekdayText
+                        ) : (
+                            <>
+                                {day.weekdayText}
+                                <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
+                            </>
+                        )
+                    }
+                    dayCellTopContent={(day) =>
+                        marksDays ? (
+                            <MarkedDay
+                                number={day.dayNumberText}
+                                isToday={day.isToday}
+                                count={rowsOn(dayText(day.date)).length}
+                                color={color}
+                            />
+                        ) : (
+                            <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
+                        )
+                    }
+                    navLinks={marksDays}
+                    navLinkHint={(text, day) => {
+                        const titles = rowsOn(dayText(day)).map(titleOf);
+                        return titles.length > 0
+                            ? t('table.calendar.show_day', { date: text, titles: titles.join(', ') })
+                            : text;
+                    }}
+                    navLinkDayClick={(day) => {
+                        const on = dayText(day);
+                        // The day's first record takes the focus, and the scroll, in the agenda.
+                        focused.current = rowsOn(on)[0]?.key ?? null;
+                        onVisit({ calendar: 'agenda', date: on });
+                    }}
+                    listDayFormat={{ weekday: 'long', day: 'numeric' }}
+                    listDayAltFormat={{ month: 'short', year: 'numeric' }}
+                    listDayHeaderContent={(day) =>
+                        day.level === 0 ? (
+                            <>
+                                <span className="row-span-2 self-center text-2xl font-semibold text-foreground tabular-nums @max-2xl/calendar:row-span-1">
+                                    {day.dayNumberText}
+                                </span>
+                                <span className="order-last inline-block first-letter:uppercase">
+                                    {day.weekdayText}
+                                </span>
+                            </>
+                        ) : (
+                            <span>{day.text}</span>
+                        )
+                    }
                     datesSet={({ start, end }) => {
                         days.current = { start, end };
                     }}
@@ -501,15 +588,70 @@ export function DataTableCalendar({
 // In root ems: seven days share it, and a day of less than 5 has no room for a time and a title.
 const MONTH_WIDTH = 40;
 
-// Whether the calendar opened with no room for a month. It keeps its view as its room changes under the user.
-function useOpensNarrow(frame: RefObject<HTMLElement | null>) {
-    const [isNarrow, setIsNarrow] = useState(false);
+// Whether the calendar has no room for a month's events, and whether it opened so: it keeps its view as its room changes
+// under the user.
+function useMonthRoom(frame: RefObject<HTMLElement | null>) {
+    const [room, setRoom] = useState({ opensNarrow: false, isNarrow: false });
     useLayoutEffect(() => {
+        const element = frame.current;
+        if (!element) return;
         const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const width = frame.current?.clientWidth ?? 0;
-        if (width > 0 && width < MONTH_WIDTH * rem) setIsNarrow(true);
+        const measure = () => element.clientWidth > 0 && element.clientWidth < MONTH_WIDTH * rem;
+        const opensNarrow = measure();
+        const update = () => {
+            const isNarrow = measure();
+            setRoom((room) =>
+                room.isNarrow === isNarrow && room.opensNarrow === opensNarrow ? room : { opensNarrow, isNarrow },
+            );
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
     }, [frame]);
-    return isNarrow;
+    return room;
+}
+
+const NO_EVENTS: EventInput[] = [];
+
+// The most dots that a day of a narrow month has the room for.
+const DOTS = 3;
+
+function DayNumber({ isToday, children }: { isToday: boolean; children: ReactNode }) {
+    return (
+        <span
+            className={cn(
+                'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm tabular-nums',
+                isToday && 'bg-primary font-medium text-primary-foreground',
+            )}
+        >
+            {children}
+        </span>
+    );
+}
+
+// A day of a month that has no room for its records' titles, with a dot for each.
+function MarkedDay({
+    number,
+    isToday,
+    count,
+    color,
+}: {
+    number: string;
+    isToday: boolean;
+    count: number;
+    color: Color;
+}) {
+    return (
+        <>
+            <DayNumber isToday={isToday}>{number}</DayNumber>
+            <span className="flex h-2 items-center gap-1">
+                {Array.from({ length: Math.min(count, DOTS) }, (_, index) => (
+                    <span key={index} data-dot="" className={cn('size-2 rounded-full', colorClass(color, 'mark'))} />
+                ))}
+            </span>
+        </>
+    );
 }
 
 const DAY_GRIDS = { month: 'dayGridMonth', week: 'dayGridWeek', day: 'dayGridDay' };

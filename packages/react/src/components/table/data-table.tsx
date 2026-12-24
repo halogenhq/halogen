@@ -33,7 +33,7 @@ import {
 } from '@/components/table/data-table-props';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
-import { ListFrame } from '@/components/table/list-frame';
+import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
 import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
@@ -131,7 +131,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
-    const narrow = useIsBelow('sm');
+    const phone = useIsBelow('sm');
+    const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
     const calendar = query.layout === 'calendar' ? resource.table.calendar : undefined;
     const cards = !!board || showsCards(resource, narrow);
@@ -276,6 +277,7 @@ export function ListTable({
         return row && rowsContext.menuItems(stateOf(row), group, trigger);
     };
 
+    const isCard = !embedded || !!embedded.isCard || !!embedded.isOnCard;
     // A table without its toolbar keeps the query that it came with, so its empty state offers no Reset.
     const toolbar = !embedded?.withoutToolbar;
     const slot = useSlot();
@@ -337,7 +339,7 @@ export function ListTable({
     if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
     const hasTabs = !!tabs?.length;
     const viewsMenu = views && (
-        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-28" />}>
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
             <SavedViewsMenu
                 views={views}
                 shown={shownSaved}
@@ -346,7 +348,9 @@ export function ListTable({
                 layout={layout}
                 onApply={session.open}
                 onLayout={setLayout}
-                className={cn(narrow && 'w-full justify-start')}
+                variant={narrow ? 'outline' : 'ghost'}
+                // Its label ends at the edge of the tabs' row, which nothing follows it in.
+                className={cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5')}
             />
         </Suspense>
     );
@@ -364,6 +368,8 @@ export function ListTable({
             columns={shownColumns}
             linkColumn={linkColumns[0]}
             loading={loading}
+            isBrief={embedded?.isNarrow}
+            groupLevel={embedded || resource.table.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : 'h2'}
             tableRef={elements.tableElement}
             bar={bar}
             stateOf={stateOf}
@@ -386,6 +392,7 @@ export function ListTable({
     const boardBody = board && boardColumns && rows.length > 0 && (
         <Suspense fallback={<CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />}>
             <DataTableBoard
+                isOnCard={isCard}
                 resource={resource}
                 base={base}
                 board={board}
@@ -451,68 +458,75 @@ export function ListTable({
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
+    const chips = toolbar && filtered && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
+            <FilterIndicators
+                filters={resource.table.filters}
+                values={filters}
+                labels={labels}
+                forms={filterForms ?? undefined}
+                indicators={filterIndicators ?? undefined}
+                promoted={promotedFilters(resource.table)}
+                optionsUrl={listBase}
+                onChange={session.changeFilter}
+                onReset={session.reset}
+            />
+        </Suspense>
+    );
+    // Filters laid out above the list stand between its toolbar and their chips.
+    const chipsInToolbar = beside !== '3xl';
     const listBody = (
         <>
-            {locales && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
-                    <ContentLocaleSwitcher
-                        locales={locales.available}
-                        value={query.locale ?? locales.active}
-                        onChange={session.showLocale}
+            <ListCardBand>
+                {embedded?.header}
+                {locales && (
+                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
+                        <ContentLocaleSwitcher
+                            locales={locales.available}
+                            value={query.locale ?? locales.active}
+                            onChange={session.showLocale}
+                        />
+                    </Suspense>
+                )}
+                {toolbar && (
+                    <ListToolbar
+                        resource={resource}
+                        base={listBase}
+                        embedded={embedded}
+                        infinite={infinite}
+                        scrolledOn={infinite && records.data.length > records.per_page}
+                        narrow={narrow}
+                        selection={selection}
+                        records={records}
+                        query={query}
+                        runner={listRunner}
+                        toolbarStates={toolbarStates}
+                        bulkActions={bulkActions}
+                        bar={bar}
+                        onClear={() => clearSelection(true)}
+                        onDeselected={() => focusList()}
+                        reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
+                        filters={listed.props}
+                        beside={beside}
+                        shownColumns={shownColumns}
+                        layout={layout}
+                        onLayout={setLayout}
+                        measure={elements.widthOf}
+                        title={title}
+                        onSort={session.sort}
+                        onGroup={session.group}
+                        onListLayout={session.showLayout}
+                        viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
+                        chips={chipsInToolbar && chips}
+                        searched={searched}
+                        onSearch={session.search}
                     />
-                </Suspense>
-            )}
-            {toolbar && (
-                <ListToolbar
-                    resource={resource}
-                    base={listBase}
-                    embedded={embedded}
-                    infinite={infinite}
-                    scrolledOn={infinite && records.data.length > records.per_page}
-                    narrow={narrow}
-                    selection={selection}
-                    records={records}
-                    query={query}
-                    runner={listRunner}
-                    toolbarStates={toolbarStates}
-                    bulkActions={bulkActions}
-                    bar={bar}
-                    onClear={() => clearSelection(true)}
-                    onDeselected={() => focusList()}
-                    reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
-                    filters={listed.props}
-                    beside={beside}
-                    shownColumns={shownColumns}
-                    layout={layout}
-                    onLayout={setLayout}
-                    measure={elements.widthOf}
-                    title={title}
-                    onSort={session.sort}
-                    onGroup={session.group}
-                    onListLayout={session.showLayout}
-                    viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
-                    searched={searched}
-                    onSearch={session.search}
-                />
-            )}
+                )}
 
-            {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
+                {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
-            {toolbar && filtered && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
-                    <FilterIndicators
-                        filters={resource.table.filters}
-                        values={filters}
-                        labels={labels}
-                        forms={filterForms ?? undefined}
-                        indicators={filterIndicators ?? undefined}
-                        promoted={promotedFilters(resource.table)}
-                        optionsUrl={listBase}
-                        onChange={session.changeFilter}
-                        onReset={session.reset}
-                    />
-                </Suspense>
-            )}
+                {!chipsInToolbar && chips}
+            </ListCardBand>
 
             <FileProps value={fileProps}>
                 <RecordsContext value={records}>
@@ -531,9 +545,11 @@ export function ListTable({
             </FileProps>
 
             {searchCapped && (
-                <p role="status" className="text-sm text-muted-foreground">
-                    {t('table.search_capped')}
-                </p>
+                <ListCardBand>
+                    <p role="status" className="text-sm text-muted-foreground">
+                        {t('table.search_capped')}
+                    </p>
+                </ListCardBand>
             )}
 
             {!embedded?.withoutPagination && !infinite && !board && !calendar && (
@@ -552,7 +568,7 @@ export function ListTable({
                 />
             )}
 
-            {beside && filtersLayout === 'belowContent' && listed.inline}
+            {beside && filtersLayout === 'belowContent' && <ListCardBand>{listed.inline}</ListCardBand>}
         </>
     );
     return (
@@ -560,6 +576,9 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
+            isCard={isCard}
+            isFlush={embedded?.isOnCard}
+            narrow={narrow}
             headingLevel={embedded?.headingLevel}
             savedViews={views}
             url={url}

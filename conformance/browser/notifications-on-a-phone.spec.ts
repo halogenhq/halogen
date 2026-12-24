@@ -31,7 +31,7 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
         .getByRole('dialog', { name: 'Publish' })
         .getByRole('button', { name: 'Publish', exact: true })
         .click();
-    await toast(editing, 'Published.').waitFor();
+    await toast(editing, 'Published').waitFor();
     await editor.close();
 
     // The contributor opens the drawer on a phone.

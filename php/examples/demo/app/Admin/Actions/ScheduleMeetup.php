@@ -69,6 +69,6 @@ final class ScheduleMeetup extends Action
         ]);
         $meetup->save();
 
-        return ActionResult::success(__('Meetup scheduled.'))->redirect(MeetupResource::editUrl($meetup));
+        return ActionResult::success(__('Meetup scheduled'))->redirect(MeetupResource::editUrl($meetup));
     }
 }

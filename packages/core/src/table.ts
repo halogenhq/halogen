@@ -26,6 +26,7 @@ export {
     typedPage,
     shownRecords,
 } from './table-pagination';
+export { countsBandChart } from './counts-band';
 export { RECORD_PROPS } from './record-props';
 export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } from './table-query';
 export { searchPlaceholder, searchDebounce } from './table-search';

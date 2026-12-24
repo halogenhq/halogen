@@ -721,7 +721,7 @@ mod tests {
             unsettled(&form, json!({ "title": "a" })),
             [(
                 "title".to_owned(),
-                vec!["The title field's expressions never settle.".to_owned()]
+                vec!["The title field can't be worked out. Tell an admin.".to_owned()]
             )]
         );
         assert!(

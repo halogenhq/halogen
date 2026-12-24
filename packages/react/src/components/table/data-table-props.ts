@@ -27,6 +27,12 @@ import type { HeadingLevel } from '@/components/table/list-frame';
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
+    // On a card of its own, as a list, rather than on the embedding page's surface.
+    isCard?: boolean;
+    // On the card of the answer that holds it, whose lines its rows are.
+    isOnCard?: boolean;
+    // Its place is narrow whatever the window, so a record is a line of its title and its badge.
+    isNarrow?: boolean;
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;
@@ -39,6 +45,8 @@ export type EmbeddedTable = {
     actions?: ReactNode;
     source?: TableSource;
     choosing?: ChoosingTable;
+    // The first line of its card, such as a relation manager's heading with its actions.
+    header?: ReactNode;
     // Its heading's level under the embedding page's own headings.
     headingLevel?: HeadingLevel;
 };

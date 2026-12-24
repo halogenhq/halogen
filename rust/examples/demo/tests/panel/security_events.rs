@@ -166,15 +166,15 @@ async fn staff_hear_once_of_a_password_guessed_at_either_login(app: Application)
             .with_ip([203, 0, 113, ip])
     };
 
-    for (path, email, ip) in [
-        ("/login", author.email.as_str(), 7),
-        ("/admin/login", moderator.email.as_str(), 8),
-        ("/login", "nobody@example.com", 9),
+    for (path, email, ip, refusal) in [
+        ("/login", author.email.as_str(), 7, "credentials"),
+        ("/admin/login", moderator.email.as_str(), 8, "login details"),
+        ("/login", "nobody@example.com", 9, "credentials"),
     ] {
         for _ in 0..5 {
             guess(path, email, "guess", ip)
                 .await
-                .assert_invalid_messages(&[("email", "credentials")]);
+                .assert_invalid_messages(&[("email", refusal)]);
         }
         // The right password waits too, and a second attempt sends no second warning.
         for _ in 0..2 {

@@ -333,7 +333,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
         .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
-        .assert_json_path("errors.columns.0", "The export has no column secret.");
+        .assert_json_path("errors.columns.0", "The export has no column secret");
     let none = ExportChoice::new().columns([]);
     app.halogen()
         .tenant(&forge)
@@ -341,7 +341,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
         .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
-        .assert_json_path("errors.columns.0", "Choose at least one column to export.");
+        .assert_json_path("errors.columns.0", "Choose at least one column");
     Ok(())
 }
 
@@ -412,7 +412,7 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
     let link = std::sync::Mutex::new(String::new());
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
-        notification.body.as_deref() == Some("50001 rows exported.")
+        notification.body.as_deref() == Some("50001 rows exported")
     });
     let link = link.into_inner().unwrap();
     let file = app.get(link.as_str()).acting_as_past_challenge(&editor).await;
@@ -464,7 +464,7 @@ async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: App
     let link = std::sync::Mutex::new(String::new());
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
         *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
-        notification.body.as_deref() == Some("50001 rows exported.")
+        notification.body.as_deref() == Some("50001 rows exported")
     });
     let link = link.into_inner().unwrap();
     let file = app.get(link.as_str()).acting_as_past_challenge(&editor).await;
@@ -498,7 +498,7 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
         .flash("toasts.0.title", "Too many rows to export")
         .flash(
             "toasts.0.body",
-            "The list has 50001 rows, and an export holds at most 50000. Narrow it with the search or the filters.",
+            "50001 rows is over the limit of 50000. Search or filter for fewer.",
         )
         .flash("toasts.0.status", "danger");
     queue.assert_nothing_batched();

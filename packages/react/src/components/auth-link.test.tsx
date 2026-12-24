@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AuthMultiFactorChallengeProps } from '@halogenhq/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import MultiFactorChallenge from '@/pages/Auth/MultiFactorChallenge';
 
@@ -17,18 +17,23 @@ const challenge = {
 } as AuthMultiFactorChallengeProps;
 
 describe('auth pages', () => {
-    it("put the challenge's way back right after its form, with nothing between to take the column's gaps", () => {
+    it("put the challenge's way back right after its form, with nothing between to take the card's gaps", () => {
         const { container } = render(<MultiFactorChallenge {...challenge} />);
-        const column = container.firstElementChild!;
-        expect([...column.children].map((child) => child.tagName)).toEqual(['FORM', 'A']);
+        expect([...container.children].map((child) => child.tagName)).toEqual(['FORM', 'A']);
     });
 
-    it('draw a secondary way on as quiet text, underlined only under the pointer', () => {
-        render(<MultiFactorChallenge {...challenge} />);
-        const back = screen.getByRole('link', { name: 'Back to login' });
-        expect(back.classList).toContain('text-muted-foreground');
-        expect(back.classList).toContain('hover:underline');
-        expect(back.classList).not.toContain('underline');
+    it('offer the other ways to confirm as links, each to its own provider', () => {
+        const providers = [
+            ...challenge.providers,
+            { id: 'email', label: 'Email code', input: { type: 'code', length: 6 } },
+            { id: 'pigeon', label: 'Pigeon', input: { type: 'code', length: 4 } },
+        ] as AuthMultiFactorChallengeProps['providers'];
+        render(<MultiFactorChallenge {...challenge} providers={providers} />);
+        const others = within(screen.getByRole('navigation', { name: 'Other ways to confirm' }));
+        expect(others.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+            `${challenge.url}?provider=email`,
+            `${challenge.url}?provider=pigeon`,
+        ]);
     });
 
     it('draw a secondary action that posts as their secondary links', () => {

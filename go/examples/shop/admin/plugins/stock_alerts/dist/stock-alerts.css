@@ -35,7 +35,7 @@
 }
 
 .stock-alerts-reorder-point[aria-invalid] {
-    border-color: var(--danger);
+    border-color: var(--destructive);
 }
 
 .stock-alerts-reorder-point:disabled {

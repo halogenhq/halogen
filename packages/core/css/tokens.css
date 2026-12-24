@@ -1,145 +1,54 @@
 /*
- * Halogen's design tokens (D45), which every renderer's stylesheet imports after the preset (`preset.css`). shadcn's
- * token names come first, so that the registry's primitives draw in Halogen's colours unedited, and Halogen adds its
- * own for what the registry has no name for: the semantic colours and surfaces, type roles, spacing and layout,
- * layers, density and motion. Every value is a CSS variable here, under `:root` for light and `.dark` for dark, which
- * the preset maps to utilities, so that a host's theme (`Panel::theme`) and the panel's colours and fonts
- * (`Panel::colors`, `Panel::font`) override it. `src/tokens.test.ts` checks the colours' contrast by the rules of
- * `contrast.json`: 4.5:1 for every text pair and 3:1 for every boundary, focus ring and chart mark, in both themes and
- * both densities.
+ * The panel's theme: Halogen's palette in the variables that shadcn's components read, light under `:root` and dark
+ * under `.dark`, which a host's theme (`Panel::theme`) and the panel's colours (`Panel::colors`) override.
  *
- * Density is one set of overrides under `[data-halogen-density='compact']`, which the shell sets on its root from
- * `Panel::density`; comfortable is the default, and `[data-halogen-density='comfortable']` restates it, so that a region
- * can return to it inside a compact panel. A coarse pointer grows every control and hit area to 44 px whatever the
- * density.
+ * - `--success`, `--warning`, `--info` and `--gray` are the schema's colours that the registry has no name for: each is
+ *   a fill, with its `-foreground` on it and its `-text` on a surface. `--primary-text` is the primary as text, and
+ *   `--destructive` is text and fill at once, as the registry draws it.
+ * - `--muted` is lighter than the card in dark mode, since the registry draws a hover with it.
+ * - `--card-muted` is a quiet, opaque surface on a card, such as a table's header, and `--card-raised` a card on that
+ *   surface. Both follow a theme's own tokens, so the theme contract leaves them out.
+ *
+ * `src/tokens.test.ts` checks the contrast by the rules of `contrast.json`.
  */
 
 :root {
-    /* Shape: shadcn's `--radius`, from which the preset derives the scale of `rounded-sm` to `rounded-4xl`. */
-    --radius: 0.5rem;
+    --radius: 0.625rem;
 
-    /* Motion: hover and colour changes. An overlay keeps the registry's own timing. */
-    --duration-fast: 100ms;
-    /* What a control's hover, focus and invalid states change, which `transition-(--control-transition)` follows. */
-    --control-transition: color, border-color, box-shadow;
-
-    /* Layout. The page's padding grows with the window (below), the rest is fixed. */
-    --page-padding: 1rem;
-    --region-gap: 1.5rem;
-    --section-gap: 1.5rem;
-    --section-padding: 1.5rem;
-    --field-gap-y: 1.5rem;
-    --field-gap-x: 1rem;
-    --topbar-height: 3.5rem;
-    /* A form's section links, which stick under the top bar. */
-    --section-links-height: 2.5rem;
-    --sidebar-width-open: 16rem;
-    --sidebar-width-rail: 3rem;
-    --content-width: 80rem;
-    --aside-width: 20rem;
-    /* A form's cards, as wide as a form's main column beside an aside. */
-    --form-width: 48rem;
-    /* A column of a form or a grid keeps at least this width (T64.3's rule for a bare `columns(n)`). */
-    --column-min: 14rem;
-    /* The schema supplies the separate date input's width, including room for its optional icon. */
-    --field-width-number: 8rem;
-    --field-width-money: 13rem;
-    --field-width-code: 8rem;
-    --field-width-time: 7rem;
-    --field-width-date-time: 20rem;
-    --field-width-select: 20rem;
-
-    /* Layers, for what doesn't open in the browser's top layer: popovers, menus and dialogs do, and need none. */
-    --layer-raised: 1;
-    --layer-sticky: 10;
-    --layer-shell: 20;
-    --layer-overlay: 40;
-    --layer-toast: 50;
-
-    /* Density, comfortable by default; the control heights are the registry's `h-8`, `h-7` and `h-9`. */
-    --control-h: 2rem;
-    --control-h-sm: 1.75rem;
-    --control-h-lg: 2.25rem;
-    --hit: 1.5rem;
-    --row-h: 3rem;
-    --nav-item-h: 2rem;
-
-    /* Tokens of shadcn's components, which name the same surfaces and colours. */
-    --card-foreground: var(--foreground);
-    --popover-foreground: var(--foreground);
-    --muted: var(--inset);
-    --secondary: var(--gray-subtle);
-    --secondary-foreground: var(--foreground);
-    --accent: var(--gray-subtle);
-    --accent-foreground: var(--foreground);
-    --destructive: var(--danger-text);
-
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-ring: var(--ring);
-
-    /*
-     * Surfaces: chrome, inset, card and popover, and a table row under the pointer, a step past the inset that a
-     * striped table's rows take.
-     */
     --background: #fafaf9;
-    --inset: #f5f5f3;
-    --card: #ffffff;
-    --popover: #ffffff;
-    --row-hover: #eeeeea;
-
-    /*
-     * Lines and focus: `--border` is a decorative hairline; `--input` is a control's boundary, as shadcn names it, and
-     * the only one a control has, so it holds 3:1 on every surface.
-     */
-    --border: #e5e5e2;
-    --border-strong: #85877f;
-    --input: #8a8c84;
-    --ring: #151713;
-    /* The page behind a dialog or a sheet, in both themes. */
-    --overlay: rgb(0 0 0 / 0.1);
-
     --foreground: #151713;
-    --muted-foreground: #62655d;
-    /* The chrome that the page's sheet lies on, a step darker than the page in both themes. */
-    --sidebar: #f0f0ed;
-    --sidebar-foreground: #363932;
-    --sidebar-muted: #61645c;
-    --sidebar-accent: #e0e0db;
-    --sidebar-accent-foreground: #151713;
-    --sidebar-border: #dcdcd6;
-
-    /* Each colour's solid, the text on it, its hover, its subtle background and its text on a surface or the subtle. */
+    --card: #ffffff;
+    --card-foreground: var(--foreground);
+    --popover: #ffffff;
+    --popover-foreground: var(--foreground);
     --primary: #181a15;
     --primary-foreground: #ffffff;
-    --primary-hover: #34372f;
-    --primary-subtle: #f0f9cb;
     --primary-text: #23261e;
+    --secondary: #f0f0ec;
+    --secondary-foreground: var(--foreground);
+    --muted: #f5f5f3;
+    --muted-foreground: #62655d;
+    --accent: #f0f0ec;
+    --accent-foreground: var(--foreground);
+    --destructive: #b71824;
     --success: #1e8347;
     --success-foreground: #ffffff;
-    --success-hover: #126635;
-    --success-subtle: #def9e4;
     --success-text: #126635;
     --warning: #efa30f;
     --warning-foreground: #331b06;
-    --warning-hover: #f6b53e;
-    --warning-subtle: #fff3d6;
     --warning-text: #8d4f0c;
     --info: #127d9d;
     --info-foreground: #ffffff;
-    --info-hover: #0c6383;
-    --info-subtle: #e1f6ff;
     --info-text: #0c6383;
-    --danger: #c9222b;
-    --danger-foreground: #ffffff;
-    --danger-hover: #b71824;
-    --danger-subtle: #feeeee;
-    --danger-text: #b71824;
     --gray: #656970;
     --gray-foreground: #ffffff;
-    --gray-hover: #4f5359;
-    --gray-subtle: #f0f0ec;
     --gray-text: #4f5359;
+    --card-muted: var(--muted);
+    --card-raised: var(--card);
+    --border: #e5e5e2;
+    --input: #bfc0ba;
+    --control: #83857d;
+    --ring: #151713;
 
     --chart-1: #23261e;
     --chart-2: #1d9999;
@@ -147,69 +56,52 @@
     --chart-4: #c34189;
     --chart-5: #85877f;
 
-    /* Light surfaces rise by shadow. */
-    --elevation-xs: 0 1px 1px rgb(19 21 18 / 0.04);
-    --elevation-sm: 0 1px 2px rgb(19 21 18 / 0.06), 0 1px 3px rgb(19 21 18 / 0.04);
-    --elevation-md: 0 1px 2px rgb(19 21 18 / 0.06), 0 6px 16px -4px rgb(19 21 18 / 0.12);
-    --elevation-lg: 0 2px 4px rgb(19 21 18 / 0.06), 0 16px 40px -8px rgb(19 21 18 / 0.22);
+    --sidebar: #f0f0ed;
+    --sidebar-foreground: #32352e;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #151713;
+    --sidebar-border: #dcdcd6;
+    --sidebar-ring: var(--ring);
+
+    --header-height: 3.5rem;
 }
 
 .dark {
     /* Native controls and scrollbars, in a rule rather than the `style` attribute, which a strict CSP blocks. */
     color-scheme: dark;
 
-    /* Each surface up is lighter: a card 1.1:1 off the page; a hairline 1.28:1 off a card, near light mode's. */
     --background: #10110f;
-    --inset: #141512;
+    --foreground: #f1f2ec;
     --card: #1b1c19;
     --popover: #212220;
-    --row-hover: #292a25;
-
-    --border: #2e302b;
-    --border-strong: #676a61;
-    --input: #7c7f76;
-    --ring: #c9f31d;
-
-    --foreground: #f1f2ec;
-    --muted-foreground: #a1a49a;
-    --sidebar: #080907;
-    --sidebar-foreground: #c3c5bc;
-    --sidebar-muted: #91948a;
-    --sidebar-accent: #1b1c19;
-    --sidebar-accent-foreground: #f5f6f0;
-    --sidebar-border: #20211d;
-
-    /* The brand's chlorine: too light to fill a control on a light surface, where the solid is ink. */
     --primary: #c9f31d;
     --primary-foreground: #151902;
-    --primary-hover: #d8fa55;
-    --primary-subtle: #242b0f;
     --primary-text: #c9f31d;
+    --secondary: #2b2c27;
+    --muted: #292a25;
+    --muted-foreground: #a1a49a;
+    --accent: #2b2c27;
+    --destructive: #f89996;
     --success: #329d5a;
     --success-foreground: #051309;
-    --success-hover: #44b06b;
-    --success-subtle: #112d1a;
     --success-text: #71d790;
     --warning: #f2ab35;
     --warning-foreground: #2b1401;
-    --warning-hover: #fac463;
-    --warning-subtle: #3b260c;
     --warning-text: #fac463;
     --info: #1aa1c9;
     --info-foreground: #011219;
-    --info-hover: #3fb6dc;
-    --info-subtle: #012b39;
     --info-text: #70ccee;
-    --danger: #d53136;
-    --danger-foreground: #ffffff;
-    --danger-hover: #c9222b;
-    --danger-subtle: #451819;
-    --danger-text: #f89996;
     --gray: #7d8088;
     --gray-foreground: #0c0d0f;
-    --gray-hover: #8f929a;
-    --gray-subtle: #2b2c27;
     --gray-text: #c1c4c9;
+    --card-muted: color-mix(in srgb, var(--muted) 50%, var(--card));
+    --card-raised: var(--accent);
+    --border: #2e302b;
+    --input: #54574f;
+    --control: #8a8d84;
+    --ring: #c9f31d;
 
     --chart-1: #d6d8cf;
     --chart-2: #36baba;
@@ -217,175 +109,165 @@
     --chart-4: #e670ac;
     --chart-5: #85887e;
 
-    /*
-     * Dark surfaces rise by lightness: a shadow is only an outline and a deep drop. The smallest is a transparent
-     * shadow rather than `none`, which would void the focus rings that a utility lists beside it.
-     */
-    --elevation-xs: 0 0 #0000;
-    --elevation-sm: 0 0 0 1px rgb(0 0 0 / 0.3);
-    --elevation-md: 0 0 0 1px rgb(0 0 0 / 0.3), 0 8px 20px -4px rgb(0 0 0 / 0.5);
-    --elevation-lg: 0 0 0 1px rgb(0 0 0 / 0.3), 0 20px 48px -8px rgb(0 0 0 / 0.65);
+    --sidebar: #080907;
+    --sidebar-foreground: #c3c5bc;
+    --sidebar-accent: #1b1c19;
+    --sidebar-accent-foreground: #f5f6f0;
+    --sidebar-border: #20211d;
 }
 
 /*
- * Each colour's tone: the variables that the colour map's roles read (`src/color-map.ts`), bound to the colour's tokens
- * on the element that takes its class, so they follow the light and dark values above and `Panel::colors`. The panel's
- * nonced style binds a registered colour's the same way, under `.custom-color-{name}`.
+ * A field's boundary is soft, as its label and its text show where it is. An unchecked checkbox, radio or switch has no
+ * other cue, so its boundary holds 3:1 (WCAG 1.4.11). For a user who asks for more contrast, every boundary does.
+ */
+[data-slot='checkbox'],
+[data-slot='radio'],
+[data-slot='switch'] {
+    --input: var(--control);
+}
+
+@media (prefers-contrast: more) {
+    :root,
+    .dark {
+        --border: var(--control);
+        --input: var(--control);
+        --sidebar-border: var(--control);
+    }
+}
+
+/*
+ * Density (`Panel::density`) is Tailwind's own spacing unit, from which every height, gap and padding derives. A region
+ * can return to the comfortable one inside a compact panel, and a coarse pointer keeps it, for its targets.
+ */
+[data-halogen-density='comfortable'] {
+    --spacing: 0.25rem;
+}
+
+[data-halogen-density='compact'] {
+    --spacing: 0.21875rem;
+}
+
+@media (pointer: coarse) {
+    [data-halogen-density='compact'] {
+        --spacing: 0.25rem;
+    }
+}
+
+/*
+ * Each schema colour's tone, which the colour map's roles read (`src/color-map.ts`) on the element that takes its class.
+ * The panel's nonced style binds a registered colour's the same way, under `.custom-color-{name}`.
  */
 .color-primary {
     --tone: var(--primary);
     --tone-foreground: var(--primary-foreground);
-    --tone-hover: var(--primary-hover);
-    --tone-subtle: var(--primary-subtle);
     --tone-text: var(--primary-text);
 }
 
 .color-success {
     --tone: var(--success);
     --tone-foreground: var(--success-foreground);
-    --tone-hover: var(--success-hover);
-    --tone-subtle: var(--success-subtle);
     --tone-text: var(--success-text);
 }
 
 .color-warning {
     --tone: var(--warning);
     --tone-foreground: var(--warning-foreground);
-    --tone-hover: var(--warning-hover);
-    --tone-subtle: var(--warning-subtle);
     --tone-text: var(--warning-text);
 }
 
 .color-info {
     --tone: var(--info);
     --tone-foreground: var(--info-foreground);
-    --tone-hover: var(--info-hover);
-    --tone-subtle: var(--info-subtle);
     --tone-text: var(--info-text);
 }
 
 .color-danger {
-    --tone: var(--danger);
-    --tone-foreground: var(--danger-foreground);
-    --tone-hover: var(--danger-hover);
-    --tone-subtle: var(--danger-subtle);
-    --tone-text: var(--danger-text);
+    --tone: var(--destructive);
+    --tone-foreground: var(--background);
+    --tone-text: var(--destructive);
 }
 
 .color-gray {
     --tone: var(--gray);
     --tone-foreground: var(--gray-foreground);
-    --tone-hover: var(--gray-hover);
-    --tone-subtle: var(--gray-subtle);
     --tone-text: var(--gray-text);
 }
 
-/* The page's padding is the shell's, so it follows the window: 16 px on a phone, 24 px from `sm`, 32 px from `xl`. */
-@media (width >= --theme(--breakpoint-sm)) {
-    :root {
-        --page-padding: 1.5rem;
-    }
-}
-
-@media (width >= --theme(--breakpoint-xl)) {
-    :root {
-        --page-padding: 2rem;
-    }
-}
-
-/*
- * What sticks under the top bar reads its height (`top-topbar`, or `--topbar-height` in a script), which is nothing in a
- * panel without one: the shell marks its root then.
- */
+/* The panel's header takes no room in a panel without one: the shell marks its root then. */
 :root:has([data-halogen-layout][data-without-topbar]) {
-    --topbar-height: 0px;
+    --header-height: 0px;
 }
 
 /*
- * The sticky layers over the page's content: `--sticky-offset` is the height of those at its top, the top bar and a
- * form's section links while the page has them, under which the next sticky layer, such as an editor's toolbar, sticks
- * (`top-(--sticky-offset)`); `--sticky-offset-bottom` is the height of the action bar at its bottom, while the page has
- * one (`sticky-action-bar.css`). The document scrolls a control it focuses, or a section a link leads to, clear of them
- * by these paddings, so that no sticky layer hides the focus (WCAG 2.4.11).
+ * The heights of what sticks over the page: `--sticky-offset` at its top, the header with a form's section links while
+ * the page has them, and `--sticky-offset-bottom` at its bottom, the action bar's. The document scrolls what takes the
+ * focus, or what a link leads to, clear of them, so that no bar hides the focus (WCAG 2.4.11).
  */
 :root {
-    --sticky-offset: var(--topbar-height);
+    --sticky-offset: var(--header-height);
     --sticky-offset-bottom: 0px;
     scroll-padding-block: calc(var(--sticky-offset) + 0.5rem) calc(var(--sticky-offset-bottom) + 0.5rem);
 }
 
 :root:has([data-list-selection]) {
-    scroll-padding-top: calc(var(--sticky-offset) + var(--control-h) + 1.5rem);
+    scroll-padding-top: calc(var(--sticky-offset) + 3.5rem);
 }
 
 :root:has([data-section-links]) {
-    --sticky-offset: calc(var(--topbar-height) + var(--section-links-height));
-}
-
-[data-halogen-density='comfortable'] {
-    --section-padding: 1.5rem;
-    --field-gap-y: 1.5rem;
-    --control-h: 2rem;
-    --control-h-sm: 1.75rem;
-    --control-h-lg: 2.25rem;
-    --row-h: 3rem;
-    --nav-item-h: 2rem;
-}
-
-[data-halogen-density='compact'] {
-    --section-padding: 1rem;
-    --field-gap-y: 1rem;
-    --control-h: 1.75rem;
-    --control-h-sm: 1.5rem;
-    --control-h-lg: 2rem;
-    --row-h: 2.5rem;
-    --nav-item-h: 1.75rem;
-}
-
-/* A coarse pointer grows every control and hit area to 44 px in either density, with the same layout. */
-@media (pointer: coarse) {
-    :root,
-    [data-halogen-density] {
-        --control-h: 2.75rem;
-        --control-h-sm: 2.75rem;
-        --control-h-lg: 2.75rem;
-        --hit: 2.75rem;
-        --row-h: 3.25rem;
-        --nav-item-h: 2.75rem;
-        --section-links-height: 2.75rem;
-    }
+    --sticky-offset: calc(var(--header-height) + 2.75rem);
 }
 
 /*
- * The invisible hit area of a small control, such as a row's menu button, a checkbox or a switch, which the patterns
- * apply: an `::after` box at least `--hit` square around the control's middle, so that it reaches 24 px with a mouse
- * and 44 px on a coarse pointer without changing the layout. The control must be positioned.
+ * A small control's target, such as a row's menu button: an `::after` box around its middle, 24 px square for a mouse and
+ * 44 px on a coarse pointer (WCAG 2.5.8 and 2.5.5), which moves nothing. The control must be positioned.
  */
 @utility hit-area {
     &::after {
         content: '';
         position: absolute;
-        inset: min(0px, calc((100% - var(--hit)) / 2));
+        inset: min(0px, calc((100% - 1.5rem) / 2));
+
+        @media (pointer: coarse) {
+            inset: min(0px, calc((100% - 2.75rem) / 2));
+        }
+    }
+}
+
+/*
+ * A checkbox or a radio with nothing but its label, whose whole row takes a thumb. The margin gives back a part of the
+ * gap between the rows, as the row brings its own.
+ */
+@utility choice-row {
+    @media (pointer: coarse) {
+        position: relative;
+        min-height: 2.75rem;
+        margin-block: calc(var(--spacing) * -1);
+        padding-block: 0.75rem;
+
+        & :is([data-slot='field-label'], [data-slot='label'])::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+        }
+        & [data-slot='field-content'] :is(a, button) {
+            position: relative;
+            z-index: 1;
+        }
     }
 }
 
 @layer base {
-    /* Focus shows as a ring outside the control, at 3:1 or more on every surface. */
     * {
         @apply border-border outline-ring/50;
     }
     body {
         @apply bg-background text-foreground;
+        /* Clear of a landscape notch, since the root view asks for `viewport-fit=cover`. */
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
     }
-    button:not(:disabled),
-    [role='button']:not(:disabled) {
-        cursor: pointer;
-    }
     html {
         @apply font-sans;
-        font-optical-sizing: auto;
     }
 
     /*
@@ -404,19 +286,16 @@
     }
 }
 
-/*
- * Reduced motion keeps the fades, at most 100 ms long, and drops every slide, zoom and spin of tw-animate-css's enter and
- * exit animations. A skeleton and a spinner stand still. A component's own transitions take `motion-reduce:` variants.
- */
+/* Reduced motion keeps the fades, at most 100 ms long, and drops every slide, zoom, spin and pulse. */
 @media (prefers-reduced-motion: reduce) {
     :root {
-        --skeleton-pulse: none;
+        --animate-pulse: none;
         --animate-spin: none;
     }
     *,
     ::before,
     ::after {
-        --tw-animation-duration: var(--duration-fast) !important;
+        --tw-animation-duration: 100ms !important;
         --tw-enter-translate-x: 0 !important;
         --tw-enter-translate-y: 0 !important;
         --tw-enter-scale: 1 !important;

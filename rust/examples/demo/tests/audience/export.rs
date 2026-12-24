@@ -44,7 +44,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
             let action = &notification.actions[0];
             *link.lock().unwrap() = action.url.clone().unwrap_or_default();
             notification.title == "Export ready"
-                && notification.body.as_deref() == Some("1 row exported.")
+                && notification.body.as_deref() == Some("1 row exported")
                 && action.label == "Download"
                 && action.open_url_in_new_tab
         })
@@ -205,8 +205,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
 
     // Past its retention, the link says that the workbook expired, before the prune deletes it and after.
     app.travel(3.days());
-    let expired =
-        "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.";
+    let expired = "Files are kept for 2 days. Run it again for a new one.";
     for _ in 0..2 {
         app.get(link.as_str())
             .acting_as_past_challenge(&moderator)
@@ -423,7 +422,7 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
     assert!(plan.dispatch_sync().await.is_err());
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Export failed"
-            && notification.body.as_deref() == Some("Something went wrong, so the file wasn't written. Try again.")
+            && notification.body.as_deref() == Some("Something went wrong. Try again.")
     });
     let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
     assert!(files.is_empty(), "the plan's ranges are deleted: {files:?}");

@@ -51,9 +51,9 @@ export type ImageFormat = Pick<
     | 'wrap'
 >;
 
-// An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's.
-export const NARROW_VALUES =
-    '@container w-full min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
+// An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's. The entry is the
+// container: one here would have no width beside a button, where the value's own width counts.
+export const NARROW_VALUES = 'min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
 
 export function ImageValue({
     format,
@@ -159,7 +159,7 @@ export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
 }
 
 export const OPENS_IMAGE =
-    'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-3 focus-visible:ring-ring/50';
+    'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-2 focus-visible:ring-ring';
 
 export function openLabel(t: Translator, label: string, index: number, total: number) {
     return total > 1 ? t('files.open_image', { label, current: index + 1, total }) : t('files.open', { name: label });

@@ -153,6 +153,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 			entries.NewTextEntry(&s.Status).
 				Badge().
 				Colors(table.ValueColor("draft", schema.ColorGray), table.ValueColor("published", schema.ColorSuccess)).
+				Icons(table.ValueIcon("published", "check")).
 				Labels(table.ValueLabel("published", "Live")),
 			entries.NewTextEntry(&s.Excerpt).
 				Limit(80).
@@ -186,7 +187,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 		}))},
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
-				entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author"),
+				entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author").Avatar(),
 				entries.NewComputedTextEntry("words", func(_ context.Context, s *article) any { return 1200 }).Numeric(0),
 			)
 		}))},

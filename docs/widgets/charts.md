@@ -334,7 +334,7 @@ The :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method adds a butt
 
 ### Changing the empty message
 
-A chart without values says "No data to show." You may say more using the :rust[`empty_state`]:go[`EmptyState`]:php[`emptyState`] method:
+A chart without values says "No data to show". You may say more using the :rust[`empty_state`]:go[`EmptyState`]:php[`emptyState`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/11]{meta='preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."'}
 

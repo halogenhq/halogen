@@ -61,7 +61,7 @@ export function slug(text: string): string {
     return slug;
 }
 
-// The first letters of a name's first two words, which an avatar without a picture shows.
+// The first letters of a name's first two words, which an avatar without a picture shows. `avatarClass` colors it.
 export function initials(name: string): string {
     return name
         .split(/\p{White_Space}+/u)

@@ -651,9 +651,9 @@ fn a_toast_is_asserted_by_its_status_and_title_among_the_others_or_its_absence()
     let body = |flash: Value| json!({ "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1", "flash": flash });
     let page =
         |flash| AssertableHalogenPage::unchecked(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK);
-    page(json!({ "toasts": [{ "title": "Sent.", "status": "info" }, { "title": "Saved.", "status": "success" }] }))
+    page(json!({ "toasts": [{ "title": "Sent.", "status": "info" }, { "title": "Saved", "status": "success" }] }))
         .assert_notified(Status::Info, "Sent.")
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Saved");
     page(json!({ "toasts": [{ "title": "Gone.", "status": "danger" }] })).assert_action_halted();
     page(json!({})).assert_not_notified();
 }
@@ -663,7 +663,7 @@ fn a_toast_is_asserted_by_its_status_and_title_among_the_others_or_its_absence()
 fn a_success_is_not_a_halt() {
     let body = json!({
         "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1",
-        "flash": { "toasts": [{ "title": "Saved.", "status": "success" }] },
+        "flash": { "toasts": [{ "title": "Saved", "status": "success" }] },
     });
     AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
         .assert_action_halted();

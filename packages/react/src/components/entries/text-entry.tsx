@@ -2,6 +2,7 @@ import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { CopyIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { forValue } from '@/components/columns/color';
 import { isBlank } from '@/components/columns/placeholder';
 import {
     FONT_FAMILIES,
@@ -15,6 +16,7 @@ import {
 } from '@/components/columns/text-column';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
+import { SharedTips } from '@/components/patterns/tip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
@@ -48,9 +50,11 @@ export function TextEntryContent({
     if (!items.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
     const limited = component.limitList && !expanded ? items.slice(0, component.limitList) : items;
     const hidden = component.limitList ? items.length - component.limitList : 0;
+    const iconOf = (item: unknown) => forValue(component.icons, item)?.icon;
     const format = (item: unknown): TextFormat => ({
         ...component,
         linked,
+        badgeIcon: iconOf(item),
         format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : undefined),
     });
     const type = cn(
@@ -110,6 +114,8 @@ export function TextEntryContent({
             </p>
         );
     }
+    // The tooltip of a text that the entry cuts stands outside the paragraph, which can't hold it.
+    if (component.words || component.limit) values = <SharedTips>{values}</SharedTips>;
     const moment = component.dateTooltip && typeof items[0] === 'string' ? items[0] : undefined;
     const dateTooltip = moment
         ? formatDate(moment, {
@@ -123,14 +129,18 @@ export function TextEntryContent({
     if (dateTooltip && !component.tooltip) {
         values = (
             <Tooltip>
-                <TooltipTrigger className="min-w-0 cursor-default text-start">{values}</TooltipTrigger>
+                <TooltipTrigger className="relative min-w-0 hit-area cursor-default text-start">
+                    {values}
+                </TooltipTrigger>
                 <TooltipContent>{dateTooltip}</TooltipContent>
             </Tooltip>
         );
     }
-    const icon = component.icon && (
+    const ownIcon = items.length === 1 ? iconOf(items[0]) : undefined;
+    const shownIcon = ownIcon ? !component.badge && ownIcon : component.icon;
+    const icon = shownIcon && (
         <Icon
-            name={component.icon}
+            name={shownIcon}
             className={cn(
                 'mt-0.5 size-4 shrink-0',
                 component.iconColor ? colorClass(component.iconColor, 'text') : 'text-muted-foreground',
@@ -167,8 +177,7 @@ export function CopyButton({ label, value }: { label: string; value: unknown }) 
     return (
         <Button
             variant="ghost"
-            iconOnly
-            size="xs"
+            size="icon-xs"
             aria-label={t('table.copy', { label })}
             onClick={() => copyText(text, t)}
         >

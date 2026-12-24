@@ -58,8 +58,6 @@ type Props = {
     renderSuffixAction?: RenderSuffixAction;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
-    // Whether the entry sits among the fields of a form that isn't a View page, whose labels its own matches.
-    inForm?: boolean;
     // The locale that a translatable entry's value came from, where the page's content locale has none.
     fallback?: string;
 };
@@ -74,7 +72,6 @@ export function EntryView({
     renderSchema,
     renderSuffixAction,
     nested,
-    inForm,
     fallback,
 }: Props) {
     const panel = usePanel();
@@ -101,7 +98,7 @@ export function EntryView({
                 <TooltipTrigger
                     // A button can't hold the files' own.
                     render={href ? link(href, newTab, panel.path) : opensFiles ? <div /> : undefined}
-                    className={href ? undefined : 'block min-w-0 cursor-default text-start'}
+                    className={href ? undefined : 'relative block min-w-0 hit-area cursor-default text-start'}
                 >
                     {shown}
                 </TooltipTrigger>
@@ -140,19 +137,21 @@ export function EntryView({
             role="group"
             aria-labelledby={labelId}
             orientation={inlineLabel ? 'horizontal' : 'vertical'}
-            className={cn(inlineLabel && 'items-start')}
+            className={inlineLabel ? 'items-start' : 'gap-1'}
         >
             <FieldTitle
                 id={labelId}
-                className={cn(
-                    inForm ? 'min-h-5 leading-snug' : ENTRY_LABEL,
-                    hiddenLabel && 'sr-only',
-                    inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
-                )}
+                className={cn(ENTRY_LABEL, hiddenLabel && 'sr-only', inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40')}
             >
                 {label}
             </FieldTitle>
-            <div className={cn('flex min-w-0 flex-1 flex-col gap-1', alignment && alignments[alignment])}>
+            <div
+                className={cn(
+                    'flex min-w-0 flex-1 flex-col gap-1',
+                    (component.component === 'ImageEntry' || component.component === 'ColorEntry') && '@container',
+                    alignment && alignments[alignment],
+                )}
+            >
                 {content}
                 {helperText && <FieldDescription>{helperText}</FieldDescription>}
             </div>
@@ -212,7 +211,7 @@ function EntryContent({
 
 // A page of the panel opens with an Inertia visit.
 function link(url: string, newTab: boolean, panelPath: string, content?: ReactNode) {
-    const className = 'block min-w-0 link-underline [&_p]:text-primary-text';
+    const className = 'block min-w-0 underline underline-offset-4 [&_p]:text-primary-text';
     if (newTab) {
         return (
             <a href={url} target="_blank" rel="noopener noreferrer" className={className}>

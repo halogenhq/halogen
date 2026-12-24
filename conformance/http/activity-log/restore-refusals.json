@@ -50,10 +50,10 @@
                 "status": 422,
                 "json": {
                     "errors": {
-                        "password": ["Password is secret, so the log kept no value of it."],
-                        "avatar": ["Avatar holds files, which a restore doesn't put back."],
-                        "categories": ["Beats links other records, which a restore doesn't put back."],
-                        "bio": ["This entry kept no earlier value of Bio."]
+                        "password": ["Password is secret, so the log kept no value of it"],
+                        "avatar": ["Avatar holds files, which a restore doesn't put back"],
+                        "categories": ["Beats links other records, which a restore doesn't put back"],
+                        "bio": ["This entry kept no earlier value of Bio"]
                     },
                     "$etc": true
                 }
@@ -63,7 +63,7 @@
             "request": { "method": "GET", "path": "{restore}", "query": { "field": "password" }, "headers": { "accept": "application/json" } },
             "response": {
                 "status": 422,
-                "json": { "errors": { "password": ["Password is secret, so the log kept no value of it."] }, "$etc": true }
+                "json": { "errors": { "password": ["Password is secret, so the log kept no value of it"] }, "$etc": true }
             }
         },
         {
@@ -104,7 +104,7 @@
             "request": { "method": "POST", "path": "{own}", "persona": "author", "json": { "fields": ["reviewer_id"], "version": 1 } },
             "response": {
                 "status": 422,
-                "json": { "errors": { "reviewer_id": ["You may not change Reviewer."] }, "$etc": true }
+                "json": { "errors": { "reviewer_id": ["You can't change Reviewer"] }, "$etc": true }
             }
         },
         {

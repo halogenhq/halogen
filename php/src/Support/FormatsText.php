@@ -73,6 +73,8 @@ trait FormatsText
 
     private bool $isCopyable = false;
 
+    private bool $hasAvatar = false;
+
     private ?int $limit = null;
 
     private ?int $lineClamp = null;
@@ -285,6 +287,14 @@ trait FormatsText
         return $this;
     }
 
+    /** Shows the initials of the person that the value names before it, in a tone that the name picks. */
+    public function avatar(): static
+    {
+        $this->hasAvatar = true;
+
+        return $this;
+    }
+
     public function copyable(): static
     {
         $this->isCopyable = true;
@@ -438,6 +448,7 @@ trait FormatsText
     private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $of, bool|Absent $wrap, bool $isHtml = false): TextFormat
     {
         return new TextFormat(
+            avatar: $this->hasAvatar ?: Absent::Property,
             badge: $this->isBadge ?: Absent::Property,
             bulleted: $this->isBulleted ?: Absent::Property,
             color: $this->color ?? Absent::Property,

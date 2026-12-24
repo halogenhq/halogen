@@ -57,8 +57,8 @@ final class RegisterPublication extends FormPage
                 ->alphaDash()
                 ->maxLength(255)
                 ->uniqueIn((new Columns(Publication::class))->slug)
-                ->rule(new ReservedSlug(__('The panel uses this address for a page of its own.'))),
-            TextInput::make($publication->tagline)->maxLength(255)->helperText(__("The line under the title on the website's masthead.")),
+                ->rule(new ReservedSlug(__('This address is taken. Choose another.'))),
+            TextInput::make($publication->tagline)->maxLength(255)->helperText(__('Shown under the name on the website')),
         ]);
     }
 

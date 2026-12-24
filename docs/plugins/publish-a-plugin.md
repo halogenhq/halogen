@@ -106,8 +106,8 @@ The plugin lists a stylesheet, so create it too. :rust[The application doesn't s
 
 ```css {title="ui/src/maintenance-banner.css"}
 .maintenance-banner-notice {
-    padding: var(--section-padding);
-    background-color: var(--inset);
+    padding: calc(var(--spacing) * 4);
+    background-color: var(--muted);
 }
 ```
 

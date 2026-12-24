@@ -195,6 +195,14 @@ Connect the help text and the error to their control. Pass `id`, `ariaDescribedB
 
 Never use color alone to say something. Put a text beside it.
 
+### Boundaries
+
+Draw the edge of an unchecked checkbox, radio or switch in `--control`, which has a contrast of 3:1 or more with the surface around it. Nothing else shows where such a control is.
+
+A field may have a softer edge, because its label and its text show where it is. The panel draws it in `--input`.
+
+If the user asks their system for more contrast, every edge must reach 3:1. The tokens do this for you.
+
 ### Focus
 
 - Offer **Skip to content** as the first link of the page.

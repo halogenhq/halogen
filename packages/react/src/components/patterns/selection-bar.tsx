@@ -22,17 +22,12 @@ export function SelectionBar({
 }) {
     const t = useTranslator();
     return (
-        <div role="region" aria-label={label} className={cn('selection-bar', className)}>
-            <span data-selection-count="" role="status">
+        <div role="region" aria-label={label} className={cn('flex min-w-0 items-center gap-2 text-sm', className)}>
+            <span role="status" className="min-w-0 truncate font-medium tabular-nums">
                 {count}
             </span>
             {selectAll && (
-                <Button
-                    variant="link"
-                    size="sm"
-                    className="relative h-control-sm flex-none px-1 hit-area"
-                    onClick={selectAll.onSelect}
-                >
+                <Button variant="link" size="sm" className="flex-none px-1" onClick={selectAll.onSelect}>
                     {selectAll.label}
                 </Button>
             )}
@@ -40,13 +35,12 @@ export function SelectionBar({
                 items={actions}
                 label={t('table.actions.open_bulk')}
                 size="sm"
-                className="min-w-control-sm flex-1 justify-end gap-1"
+                className="min-w-7 flex-1 justify-end gap-1"
             />
             <Button
                 variant="ghost"
-                iconOnly
-                size="sm"
-                className="relative size-control-sm flex-none hit-area"
+                size="icon-sm"
+                className="flex-none"
                 aria-label={t('table.selection.clear')}
                 onClick={onClear}
             >

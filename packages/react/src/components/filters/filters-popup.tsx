@@ -1,9 +1,10 @@
 import type { FilterValue, Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
+import { XIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
 import { Button } from '@/components/patterns/button';
-import { DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogTitle } from '@/components/ui/dialog';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -47,7 +48,7 @@ function FiltersDropdown(props: FiltersProps) {
             >
                 <FiltersHeading
                     title={
-                        <h2 id={heading} className="font-medium">
+                        <h2 id={heading} className="text-base font-medium">
                             {t('table.filters.label')}
                         </h2>
                     }
@@ -75,12 +76,19 @@ function FiltersDialog(props: FiltersProps) {
                 aria-haspopup="dialog"
                 onClick={() => setOpen(true)}
             />
-            <ResponsiveDialogContent className={modalWidth(props.table.filtersFormWidth, 'lg')}>
+            <ResponsiveDialogContent showCloseButton={false} className={modalWidth(props.table.filtersFormWidth, 'lg')}>
                 <FiltersHeading
-                    title={<DialogTitle className="font-medium">{t('table.filters.label')}</DialogTitle>}
+                    title={<DialogTitle>{t('table.filters.label')}</DialogTitle>}
                     values={props.values}
                     onReset={props.onReset}
-                    className="pe-8"
+                    close={
+                        <DialogClose
+                            render={<Button variant="ghost" size="icon-sm" className="-me-1" />}
+                            aria-label={t('layout.close')}
+                        >
+                            <XIcon aria-hidden="true" />
+                        </DialogClose>
+                    }
                 />
                 <FiltersForm
                     {...props}
@@ -97,22 +105,24 @@ function FiltersHeading({
     title,
     values,
     onReset,
-    className,
+    close,
 }: {
     title: ReactNode;
     values: Record<string, FilterValue>;
     onReset: () => void;
-    className?: string;
+    // On the heading's row, at its end.
+    close?: ReactNode;
 }) {
     const t = useTranslator();
     return (
-        <div className={cn('flex min-h-8 items-center justify-between gap-2', className)}>
-            {title}
+        <div className="flex min-h-8 items-center gap-2">
+            <div className="me-auto">{title}</div>
             {Object.keys(values).length > 0 && (
-                <Button variant="link" size="sm" className="text-danger-text" onClick={onReset}>
+                <Button variant="link" size="sm" className="text-destructive" onClick={onReset}>
                     {t('table.filters.reset')}
                 </Button>
             )}
+            {close}
         </div>
     );
 }

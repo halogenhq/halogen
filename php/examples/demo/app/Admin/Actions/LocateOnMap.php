@@ -39,7 +39,7 @@ final class LocateOnMap extends FormAction
     {
         $street = trim((string) $state->get($columns->address));
         $city = trim((string) $state->get($columns->city));
-        abort_if($street === '' || $city === '', 422, __('Enter the address and the city first.'));
+        abort_if($street === '' || $city === '', 422, __('Enter the address and the city first'));
         try {
             $place = Http::withUserAgent(config()->string('app.name').' ('.config()->string('app.url').')')
                 ->acceptJson()

@@ -33,10 +33,10 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     // The open modal drops the query that reopened it, so a reload leaves it closed.
     await expect(page).toHaveURL((url) => url.pathname === PROFILE && !url.searchParams.has('new_token'));
 
-    await expect(modal.getByRole('checkbox', { name: 'Đọc' })).toBeChecked();
-    await expect(modal.getByRole('checkbox', { name: 'Ghi' })).not.toBeChecked();
+    await expect(modal.getByRole('checkbox', { name: 'Xem bản ghi' })).toBeChecked();
+    await expect(modal.getByRole('checkbox', { name: 'Tạo và sửa bản ghi' })).not.toBeChecked();
     await modal.getByLabel('Tên').fill(name);
-    await modal.getByRole('radio', { name: 'Tài nguyên được chọn' }).check();
+    await modal.getByRole('radio', { name: 'Chỉ những mục này' }).check();
     await modal.getByRole('checkbox', { name: 'Bài viết', exact: true }).check();
     await modal.getByRole('checkbox', { name: 'Bình luận', exact: true }).check();
     await modal.getByRole('radio', { name: '30 ngày' }).check();
@@ -44,13 +44,13 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     const created = page.getByRole('dialog', { name: 'Đã tạo mã' });
     await expect(created.getByLabel('Mã', { exact: true })).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
-    await expect(created.getByLabel('URL máy chủ MCP', { exact: true })).toHaveValue(/\/admin\/forge\/mcp$/);
+    await expect(created.getByLabel('Địa chỉ cho ứng dụng AI', { exact: true })).toHaveValue(/\/admin\/forge\/mcp$/);
     await audit(page, 'the created token dialog');
     await created.getByRole('button', { name: 'Xong' }).click();
 
     // The list shows it without its plain text, which no later visit shows again.
     const item = section.getByRole('listitem').filter({ hasText: name });
-    await expect(item).toContainText('Đọc · Bài viết, Bình luận');
+    await expect(item).toContainText('Xem bản ghi · Bài viết, Bình luận');
     await expect(item).toContainText('Chưa từng dùng');
     await page.reload();
     await expect(page.getByText(/halogen_[0-9A-Za-z]{74}/)).toHaveCount(0);
@@ -68,8 +68,8 @@ test('a viewer is offered read tokens alone', async ({ page }) => {
     await page.goto(PROFILE);
     await page.getByRole('region', { name: 'AI access' }).getByRole('button', { name: 'New token' }).click();
     const modal = page.getByRole('dialog', { name: 'New token' });
-    await expect(modal.getByRole('checkbox', { name: 'Read' })).toBeChecked();
-    for (const scope of ['Write', 'Delete', 'Actions']) {
+    await expect(modal.getByRole('checkbox', { name: 'View records' })).toBeChecked();
+    for (const scope of ['Create and edit records', 'Delete records', 'Run actions']) {
         await expect(modal.getByRole('checkbox', { name: scope })).toHaveCount(0);
     }
 });

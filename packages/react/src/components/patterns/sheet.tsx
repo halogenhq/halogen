@@ -16,7 +16,7 @@ export function SheetContent({
             {children}
             {showCloseButton && (
                 <SheetClose
-                    render={<Button variant="ghost" iconOnly size="sm" className="absolute end-3 top-3" />}
+                    render={<Button variant="ghost" size="icon-sm" className="absolute end-3 top-3" />}
                     aria-label={t('layout.close')}
                 >
                     <XIcon aria-hidden="true" />

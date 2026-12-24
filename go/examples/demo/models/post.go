@@ -48,6 +48,8 @@ func (s Stage) Label() string {
 // Color returns the color of the stage's button on the form.
 func (s Stage) Color() schema.Color {
 	switch s {
+	case StageDraft:
+		return schema.ColorInfo
 	case StageInReview:
 		return schema.ColorWarning
 	case StageReady:
@@ -127,12 +129,10 @@ func (v Visibility) Icon() schema.Icon {
 // Description returns who reads a post of the visibility, under its label.
 func (v Visibility) Description() string {
 	switch v {
-	case VisibilityPublic:
-		return "Anyone on the website."
 	case VisibilityMembers:
-		return "Readers who are signed in."
+		return "Logged-in readers"
 	case VisibilityPrivate:
-		return "Only the staff."
+		return "Only the staff"
 	}
 
 	return ""
@@ -252,7 +252,7 @@ func assignsReviewer(ctx context.Context) error {
 		return nil
 	}
 	if !auth.User[User](ctx).Role.CanEdit() {
-		return auth.Deny(lang.Get(ctx, "An editor chooses the reviewer."))
+		return auth.Deny(lang.Get(ctx, "An editor chooses the reviewer"))
 	}
 
 	return nil

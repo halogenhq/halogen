@@ -37,7 +37,7 @@ export const sidePanelHandle = definePrimitive({
     },
     controlled: ['width'],
     state: (options: SidePanelHandleOptions): State => ({
-        width: options.width ?? options.defaultWidth ?? 448,
+        width: options.width ?? options.defaultWidth ?? 384,
         min: options.min ?? 320,
         max: options.max ?? 768,
     }),

@@ -43,7 +43,7 @@ describe('KeyValueField', () => {
         expect(floor.value).toBe('2');
         await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 1')));
         const { title, button } = vi.mocked(toast).mock.lastCall![0];
-        expect(title).toBe('Deleted venue.');
+        expect(title).toBe('Deleted venue');
         act(() => button!.onClick());
         expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall A', floor: '2' });
         await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key 1')));
@@ -77,7 +77,7 @@ describe('KeyValueField', () => {
             ['door', '2468#'],
             ['wifi', 'forge-guest'],
         ]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped call at position 1 of 3.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped call at position 1 of 3'));
         expect(screen.getByLabelText('Key 1')).toHaveProperty('value', 'call');
         fireEvent.change(screen.getByLabelText('Value 3'), { target: { value: 'forge-staff' } });
         expect(onChange).toHaveBeenLastCalledWith([
@@ -130,8 +130,8 @@ describe('KeyValueField', () => {
 describe("a field's control takes the density's height", () => {
     it("as a key and a value, with the row's delete button as square", () => {
         field({ venue: 'Hall A' }, (props) => <KeyValueField component={base} {...props} />);
-        expect(classes(screen.getByLabelText('Key 1'))).toContain('h-control');
-        expect(classes(screen.getByLabelText('Value 1'))).toContain('h-control');
-        expect(classes(screen.getByRole('button', { name: 'Delete row 1' }))).toContain('size-control');
+        expect(classes(screen.getByLabelText('Key 1'))).toContain('h-8');
+        expect(classes(screen.getByLabelText('Value 1'))).toContain('h-8');
+        expect(classes(screen.getByRole('button', { name: 'Delete row 1' }))).toContain('size-8');
     });
 });

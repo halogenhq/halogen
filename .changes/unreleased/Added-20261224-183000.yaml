@@ -1,0 +1,3 @@
+kind: Added
+body: '`Calendar::color`, in Go `Color` and in PHP `color`, draws a calendar''s records in another color than the primary.'
+time: 2026-12-24T18:30:00.000000+07:00

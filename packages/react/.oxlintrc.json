@@ -18,20 +18,15 @@
                 "paths": [
                     {
                         "name": "@/components/ui/button",
-                        "message": "Take `@/components/patterns/button`, which holds the panel's looks and sizes."
+                        "message": "Take `@/components/patterns/button`, which has the pending state and sizes a coarse pointer reads."
                     },
                     {
                         "name": "@/components/ui/alert-dialog",
                         "importNames": ["AlertDialogAction", "AlertDialogCancel"],
                         "message": "Take `@/components/patterns/alert-dialog`."
-                    },
-                    {
-                        "name": "@/components/ui/select",
-                        "importNames": ["SelectTrigger", "SelectContent"],
-                        "message": "Take `@/components/patterns/select`."
                     }
                 ],
-                "patterns": [{ "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }]
+                "patterns": [{ "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which merges the tones." }]
             }
         ],
         // UI SDK's parts take their roles from its behaviors, and a `render` prop's anchor or button takes its content
@@ -72,7 +67,7 @@
                     "error",
                     {
                         "patterns": [
-                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }
+                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which merges the tones." }
                         ]
                     }
                 ]
@@ -98,17 +93,12 @@
                         "paths": [
                             {
                                 "name": "@/components/ui/button",
-                                "message": "Take `@/components/patterns/button`, which holds the panel's looks and sizes."
+                                "message": "Take `@/components/patterns/button`, which has the pending state and sizes a coarse pointer reads."
                             },
                             {
                                 "name": "@/components/ui/alert-dialog",
                                 "importNames": ["AlertDialogAction", "AlertDialogCancel"],
                                 "message": "Take `@/components/patterns/alert-dialog`."
-                            },
-                            {
-                                "name": "@/components/ui/select",
-                                "importNames": ["SelectTrigger", "SelectContent"],
-                                "message": "Take `@/components/patterns/select`."
                             },
                             {
                                 "name": "@inertiajs/react",
@@ -117,7 +107,7 @@
                             }
                         ],
                         "patterns": [
-                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }
+                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which merges the tones." }
                         ]
                     }
                 ]

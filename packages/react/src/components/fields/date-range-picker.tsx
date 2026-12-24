@@ -1,5 +1,5 @@
 import { errorId, type DateRangePicker, type DateTimePicker, type FieldProps } from '@halogenhq/core';
-import { zoneNote, type Parts } from '@halogenhq/core/date-time';
+import type { Parts } from '@halogenhq/core/date-time';
 import {
     createDatePickerController,
     DatePicker,
@@ -11,17 +11,18 @@ import { useMemo, useRef, useState } from 'react';
 import {
     calendarProps,
     DateInput,
+    INPUT_WIDTH,
     inputWidth,
     POPUP,
     TimeControl,
     usePickerParts,
     usePickerZone,
+    useZoneNote,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { controlState } from '@/components/fields/control-state';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -47,8 +48,7 @@ export function DateRangePickerField({
     const [startParts, changeStart] = usePickerParts(start.component, start.value, start.onChange, zone);
     const [endParts, changeEnd] = usePickerParts(end.component, end.value, end.onChange, zone);
     const locale = useFormattingLocale();
-    const offset = zoneNote(start.component, startParts, zone, locale);
-    const zoneId = offset ? `${start.id}-time-zone` : undefined;
+    const { offset, zoneId } = useZoneNote(start.component, startParts, zone, start.id);
     const helperId = component.helperText ? `${start.id}-range-description` : undefined;
     const legendId = `${start.id}-range`;
     const range = startParts.date !== null && endParts.date !== null ? [startParts.date, endParts.date] : null;
@@ -60,10 +60,12 @@ export function DateRangePickerField({
     const lone = typed.shown === shown && range === null && typed.start !== typed.end;
     const note = () => setTyped({ shown, start: !!inputs.current.start?.value, end: !!inputs.current.end?.value });
     const disabled = start.disabled && end.disabled;
+    const startInside = useLabelInside(start.component);
+    const endInside = useLabelInside(end.component);
     const readOnly = start.component.readOnly ?? undefined;
     const ends = [
-        { field: start, parts: startParts, change: changeStart, isEnd: false },
-        { field: end, parts: endParts, change: changeEnd, isEnd: true },
+        { field: start, parts: startParts, change: changeStart, isEnd: false, labelInside: startInside },
+        { field: end, parts: endParts, change: changeEnd, isEnd: true, labelInside: endInside },
     ];
 
     return (
@@ -74,7 +76,7 @@ export function DateRangePickerField({
             data-invalid={!!(start.error || end.error)}
             className="gap-2"
         >
-            <FieldLegend id={legendId} variant="label">
+            <FieldLegend id={legendId} variant="label" className={cn(component.hiddenLabel && 'sr-only')}>
                 {component.label}
             </FieldLegend>
             <DatePicker
@@ -92,8 +94,8 @@ export function DateRangePickerField({
                 readOnly={readOnly}
                 controller={controller}
             >
-                <div ref={setRow} className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                    {ends.map(({ field, parts, change, isEnd }) => {
+                <div ref={setRow} data-slot="date-range" className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    {ends.map(({ field, parts, change, isEnd, labelInside }) => {
                         // Each end's button is named by its own field, as its input is: the range's label heads both.
                         const chooseLabel = t('forms.fields.date.choose', { label: field.component.label });
                         const empty = lone && (isEnd ? typed.start : typed.end);
@@ -105,21 +107,17 @@ export function DateRangePickerField({
                                 .filter(Boolean)
                                 .join(' ') || undefined;
                         return (
-                            <div
+                            <Field
                                 key={field.id}
                                 data-halogen-field="DateTimePicker"
                                 data-halogen-state={error ? 'invalid' : 'valid'}
-                                className="flex min-w-0 flex-col gap-2"
+                                data-invalid={!!error}
+                                className="w-auto min-w-0"
                             >
-                                <FieldHeading component={field.component} id={field.id} />
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <InputGroup
-                                        className={cn(
-                                            'h-control max-w-(--input-width)',
-                                            controlState({ readOnly, disabled }),
-                                        )}
-                                        style={inputWidth(field.component)}
-                                    >
+                                {!labelInside && <FieldHeading component={field.component} id={field.id} />}
+                                <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
+                                    <InputGroup className={INPUT_WIDTH} style={inputWidth(field.component)}>
+                                        {labelInside && <InsideLabel label={field.component.label} id={field.id} />}
                                         <DateInput
                                             end={isEnd}
                                             ref={(input) => {
@@ -134,7 +132,6 @@ export function DateRangePickerField({
                                             onKeyDown={(event) => event.key === 'Enter' && note()}
                                             aria-invalid={!!error}
                                             aria-describedby={describedBy}
-                                            disabled={disabled}
                                         />
                                         <InputGroupAddon align="inline-end">
                                             {isEnd ? (
@@ -173,7 +170,7 @@ export function DateRangePickerField({
                                     {isEnd && offset && <ZoneNote id={zoneId!} offset={offset} />}
                                 </div>
                                 <FieldError id={errorId(field.id)}>{error}</FieldError>
-                            </div>
+                            </Field>
                         );
                     })}
                 </div>

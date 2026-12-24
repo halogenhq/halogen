@@ -923,7 +923,7 @@ final class Table
         return $this;
     }
 
-    /** Leaves "Create & create another" out of the create page. */
+    /** Leaves "Create and add another" out of the create page. */
     public function withoutCreateAnother(): self
     {
         $this->offersCreateAnother = false;

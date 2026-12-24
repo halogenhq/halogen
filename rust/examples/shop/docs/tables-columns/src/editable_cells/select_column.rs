@@ -49,6 +49,21 @@ pub mod options_1 {
     }
 }
 
+pub mod swatch {
+    use crate::models::Order;
+    use halogen::HasColor;
+    use halogen::table::{SelectColumn, Table};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/editable-cells/select-column-swatch
+            SelectColumn::new(Order::status)
+                .enum_options()
+                .color_with(|order: &Order| Some(order.status.color())),
+            //#endregion tables/editable-cells/select-column-swatch
+        ))
+    }
+}
+
 pub mod disabled_options {
     use crate::models::Order;
     use halogen::table::{SelectColumn, Table};

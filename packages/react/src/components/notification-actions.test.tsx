@@ -31,7 +31,6 @@ describe('NotificationActions', () => {
             />,
         );
         const view = screen.getByRole('link', { name: 'View' });
-        expect(view.classList).toContain('hit-area');
         expect(view.classList).not.toContain('h-auto');
         expect(view.classList).toContain('text-primary-text');
         const spam = screen.getByRole('link', { name: 'Spam' });

@@ -66,12 +66,12 @@ function ErrorContent({ error, description, loadFailed }: Props) {
     return (
         <main
             data-halogen-density={props.panel?.density}
-            className="flex min-h-svh flex-col items-center justify-center gap-region bg-background p-page text-center"
+            className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-4 md:p-6 text-center"
         >
             <Head title={title} />
             <div className="flex max-w-md flex-col items-center gap-1">
-                {!loadFailed && <p className="text-label text-muted-foreground">{error.status}</p>}
-                <h1 className="page-title">{title}</h1>
+                {!loadFailed && <p className="text-sm font-medium text-muted-foreground">{error.status}</p>}
+                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
                 <p className="mt-1 text-sm text-pretty text-muted-foreground">
                     {description ?? errorDescription(t, error)}
                 </p>

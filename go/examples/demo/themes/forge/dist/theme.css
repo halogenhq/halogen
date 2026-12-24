@@ -1,12 +1,7 @@
 /*
- * The Forge's house style, which both of the magazine's panels layer over their renderer's stylesheet. It sets the
- * theme contract's tokens and selects its hooks alone, so it draws the same on every renderer.
+ * The Forge's house style, which both of the magazine's panels layer over their renderer's stylesheet. It selects the
+ * theme contract's hooks alone, so it draws the same on every renderer.
  */
-
-/* The anvil of the mark has straight edges, so the corners stay close to them. */
-:root {
-    --radius: 0.375rem;
-}
 
 /* Figures of one width, which line up down a desk's table and from one stat to the next. */
 [data-halogen-table-cell],

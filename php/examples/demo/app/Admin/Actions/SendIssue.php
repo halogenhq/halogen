@@ -38,7 +38,7 @@ final class SendIssue extends Action
             ->label(__('Send'))
             ->pastLabel(__('Sent the issue'))
             ->requiresConfirmation()
-            ->modalDescriptionUsing(fn (Issue $issue): string => __('Every subscribed reader receives #:number now.', ['number' => $issue->number]))
+            ->modalDescriptionUsing(fn (Issue $issue): string => __('Every subscribed reader receives #:number now', ['number' => $issue->number]))
             ->visibleUsing(fn (Issue $issue): bool => $issue->status !== IssueStatus::Sent)
             // An issue without a section has nothing to read yet.
             ->disabledUsing(fn (Issue $issue): bool => $issue->sections === [])
@@ -54,6 +54,6 @@ final class SendIssue extends Action
         $record->forceFill(['status' => IssueStatus::Sent, 'sent_at' => now(), 'readers' => $readers->count(), 'reached' => 0])->save();
         $readers->each(fn (Subscriber $reader) => SendIssueEmail::dispatch($record->id, $reader->id)->afterCommit());
 
-        return ActionResult::success(Plural::of($readers->count(), 'Sent to 1 reader.', 'Sent to :count readers.'));
+        return ActionResult::success(Plural::of($readers->count(), 'Sent to 1 reader', 'Sent to :count readers'));
     }
 }

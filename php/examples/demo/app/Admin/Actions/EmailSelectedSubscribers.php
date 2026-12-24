@@ -52,6 +52,6 @@ final class EmailSelectedSubscribers extends BulkCollectionAction
         assert($editor instanceof User);
         Mail::to($editor)->bcc($records->pluck('email')->all())->queue((new MessageToReaders($input->subject, $input->message))->afterCommit());
 
-        return ActionResult::success(Plural::of($records->count(), 'Emailed 1 reader.', 'Emailed :count readers.'));
+        return ActionResult::success(Plural::of($records->count(), 'Emailed 1 reader', 'Emailed :count readers'));
     }
 }

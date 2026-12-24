@@ -31,10 +31,10 @@ import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
+import { InputGroup } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -213,6 +213,8 @@ function EditorField({
             editorProps: {
                 attributes: {
                     id,
+                    // The group draws the focus and the invalid ring of the control in this slot.
+                    'data-slot': 'input-group-control',
                     role: 'textbox',
                     'aria-multiline': 'true',
                     'aria-label': label,
@@ -220,9 +222,7 @@ function EditorField({
                     ...(disabled ? { 'aria-disabled': 'true' } : readOnly ? { 'aria-readonly': 'true' } : {}),
                     ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
                     class: cn(
-                        'rich-content px-3 py-2 outline-none max-md:text-base/relaxed',
-                        'editor-content',
-                        'editor-placeholder',
+                        'rich-content editor-content editor-placeholder px-2.5 py-2 outline-none max-md:text-base/relaxed',
                     ),
                     style: size,
                 },
@@ -319,16 +319,12 @@ function EditorField({
     const tools = [...new Set([...toolsOf(toolbarButtons), ...Object.values(floating).flat()])];
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <div ref={box} className="relative">
-                <div
-                    className={cn(
-                        'rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip',
-                        error &&
-                            'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
-                        controlState({ readOnly, disabled }),
-                    )}
+                <InputGroup
+                    aria-disabled={disabled || undefined}
+                    className={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}
                 >
                     {editor && !locked && !waiting ? (
                         <ToolsProvider
@@ -351,7 +347,7 @@ function EditorField({
                     ) : (
                         <EditorContent editor={editor} />
                     )}
-                </div>
+                </InputGroup>
                 {adapter && !locked && (
                     <TriggerMenu
                         editor={adapter}

@@ -6,7 +6,6 @@ import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Icon } from '@/components/icon';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
-import { fieldSurface } from '@/components/fields/control-state';
 
 function textOf(value: unknown) {
     return value === null || value === undefined ? '' : String(value);
@@ -37,7 +36,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
 
     return (
         <CellControl error={error} fills>
-            <InputGroup aria-disabled={disabled || undefined} className={cn('h-control-sm min-w-32', fieldSurface)}>
+            <InputGroup aria-disabled={disabled || undefined} className="h-7 min-w-32">
                 <InputGroupInput
                     type={column.type ?? 'text'}
                     inputMode={column.inputMode ?? undefined}

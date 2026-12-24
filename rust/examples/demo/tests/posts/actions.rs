@@ -53,7 +53,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .flash("toasts.0.title", "Published.")
+        .flash("toasts.0.title", "Published")
         .flash("toasts.0.body", "Draft")
         .flash("toasts.0.status", "success")
         .flash("toasts.0.duration", "persistent")
@@ -128,7 +128,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .assert_action_halted()
-        .assert_notified(Status::Danger, "The post changed since you opened it.");
+        .assert_notified(Status::Danger, "The post has changed. Reload and try again.");
     assert!(
         !Post::find_or_fail(post.id).await?.published,
         "the stale publish writes nothing"
@@ -139,7 +139,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
     publish(json!(1))
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Published.");
+        .assert_notified(Status::Success, "Published");
     assert!(Post::find_or_fail(post.id).await?.published);
     Ok(())
 }
@@ -296,8 +296,8 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
         .assert_record_action_hidden::<Feature>(draft.id);
 
     for (post, featured, toast) in [
-        (&post, true, "Featured on the home page."),
-        (&pinned, false, "Taken off the home page."),
+        (&post, true, "Featured on the home page"),
+        (&pinned, false, "Taken off the home page"),
     ] {
         app.halogen()
             .tenant(&forge)
@@ -330,7 +330,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
         .assert_halogen()
         .equals(
             &format!("recordActions.{}.feature.authorizationNotification", post.id),
-            "An editor features posts on the home page.",
+            "An editor features posts on the home page",
         );
     app.halogen()
         .tenant(&forge)
@@ -359,7 +359,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .assert_notified(Status::Success, "Author changed.");
+        .assert_notified(Status::Success, "Author changed");
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
     assert_write_event::<ActionRan>(&events, |event| {
         event.action == "change-author"
@@ -391,7 +391,7 @@ async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> lara
         .await
         .assert_halogen()
         .assert_action_halted()
-        .assert_notified(Status::Danger, "An Pham already writes this post.");
+        .assert_notified(Status::Danger, "An Pham already writes this post");
     events.assert_not_dispatched::<ActionRan>();
     Ok(())
 }
@@ -591,7 +591,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Scheduled.");
+        .assert_notified(Status::Success, "Scheduled");
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!(post.stage, Stage::Ready);
     assert!(!post.published, "a scheduled post waits in the calendar");
@@ -660,7 +660,7 @@ fn assert_throttled(response: &TestResponse) {
     assert!(
         toast["body"]
             .as_str()
-            .is_some_and(|body| body.starts_with("Please try again in ")),
+            .is_some_and(|body| body.starts_with("Try again in ")),
         "{toast}"
     );
 }
@@ -950,7 +950,7 @@ async fn a_save_without_a_version_is_authorized_again_once_it_holds_the_post(app
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "You can only edit your own posts.");
+        .assert_notified(Status::Danger, "You can only edit your own posts");
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!(post.user_id, editor.id);
     assert_ne!(post.title, "Changed");
@@ -1067,7 +1067,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Copied the category to 1 posts.");
+        .assert_notified(Status::Success, "Copied the category to 1 posts");
     assert_eq!(Post::find_or_fail(mine.id).await?.category_id, Some(rust.id));
     assert_eq!(Post::find_or_fail(unselected.id).await?.category_id, None);
     assert_eq!(Post::find_or_fail(theirs.id).await?.category_id, None);
@@ -1238,7 +1238,7 @@ async fn a_queued_atomic_run_past_its_timeout_publishes_nothing(app: Application
         );
     }
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "Publish: done for 0, skipped 2."
+        notification.title == "Publish: done for 0, skipped 2"
             && notification.body.as_deref() == Some("2 failed: out of time.")
             && notification.status == Status::Danger
     });
@@ -1288,7 +1288,7 @@ async fn a_queued_run_past_its_timeout_reports_the_records_that_it_wrote(app: Ap
 
     assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "Publish each: done for 1, skipped 2."
+        notification.title == "Publish each: done for 1, skipped 2"
             && notification
                 .body
                 .as_deref()
@@ -1319,7 +1319,7 @@ async fn a_queued_run_whose_worker_died_reports_the_records_that_it_wrote(app: A
 
     assert_eq!(published(&posts).await?, 1);
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "Publish each: done for 1, skipped 2."
+        notification.title == "Publish each: done for 1, skipped 2"
             && notification
                 .body
                 .as_deref()
@@ -1342,7 +1342,7 @@ async fn a_bulk_run_keeps_what_it_wrote_when_a_later_records_policy_fails(app: A
         .follow_redirects()
         .await;
     ran.assert_halogen()
-        .flash("toasts.0.title", "Publish checked: done for 2, skipped 1.");
+        .flash("toasts.0.title", "Publish checked: done for 2, skipped 1");
     for (post, is_published) in posts.iter().zip([true, false, true]) {
         assert_eq!(
             Post::find_or_fail(post.id).await?.published,

@@ -34,15 +34,17 @@ import {
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
-import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
+import { pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
-import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
+import { LabelsInside } from '@/components/fields/field-label';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
+import { ZoneContext } from '@/components/fields/zone-context';
 import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
@@ -52,6 +54,7 @@ import {
     ListField,
     onPage,
     RangeField,
+    ZoneItem,
     type FormContext,
     type FormFiles,
     type ListComponent,
@@ -64,7 +67,8 @@ import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
-import { SectionBody } from '@/components/patterns/section';
+import { InCard, SectionBody, SectionCard } from '@/components/patterns/section';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
@@ -98,6 +102,8 @@ type Props = {
     fillsPage?: boolean;
     // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
     autofocus?: string;
+    // A link at the end of a field's label line, by the field's name. It follows the field in the tab order.
+    labelLinks?: Record<string, ReactNode>;
     // One row that wraps instead of the form's grid, each field as wide as its control, as a page header's filters.
     row?: boolean;
 };
@@ -129,6 +135,7 @@ export function FormRenderer({
     tableOfContents,
     fillsPage,
     autofocus,
+    labelLinks,
     row = false,
 }: Props) {
     const components = useFormSelector(store, (form) => form.components);
@@ -148,15 +155,15 @@ export function FormRenderer({
         files,
     });
     const context = useMemo<FormContext>(
-        () => ({ ...given, store, operation, renderItems }),
-        [given, store, operation],
+        () => ({ ...given, store, operation, labelLinks, renderItems }),
+        [given, store, operation, labelLinks],
     );
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
-    useEffect(() => preload(components, operation), [components, operation]);
+    useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -170,8 +177,8 @@ export function FormRenderer({
     );
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
-        <div className="flex flex-col gap-field">
-            <Suspense fallback={<Skeleton className="h-control w-48" />}>
+        <div className="flex flex-col gap-3 sm:gap-5">
+            <Suspense fallback={<Skeleton className="h-8 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
@@ -181,16 +188,18 @@ export function FormRenderer({
     );
     return (
         <FormActionsProvider value={store}>
-            {tableOfContents ? (
-                <div className="@container/form">
-                    <div className="flex flex-col gap-sections">
-                        <Contents store={store} />
-                        {form}
+            <LabelsInside value={row}>
+                {tableOfContents ? (
+                    <div className="@container/form">
+                        <div className="flex flex-col gap-3 sm:gap-5">
+                            <Contents store={store} />
+                            {form}
+                        </div>
                     </div>
-                </div>
-            ) : (
-                form
-            )}
+                ) : (
+                    form
+                )}
+            </LabelsInside>
         </FormActionsProvider>
     );
 }
@@ -229,6 +238,7 @@ const Items = memo(function Items({
     flex: row,
     wraps = false,
     className: held,
+    toggleRows = false,
 }: {
     components: Component[];
     columns: PerSize<number>;
@@ -237,18 +247,32 @@ const Items = memo(function Items({
     flex?: Flex;
     wraps?: boolean;
     className?: string;
+    // Draws a toggle that spans the grid as a row of the card, its control at the end.
+    toggleRows?: boolean;
 }) {
     const placeOf = (component: Component): Place => {
-        if (wraps) return { className: 'min-w-column max-w-full' };
+        if (wraps) return { className: 'max-w-full' };
         if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
         const { className, style } = gridItem(
             columns,
             isBuiltin(component) ? placement(component) : component,
             fallback,
         );
-        return { className: cn(className, held), style: style as CSSProperties };
+        return {
+            className: cn(className, held, toggleRows && isToggleRow(component, fallback) && 'toggle-row'),
+            style: style as CSSProperties,
+        };
     };
-    return shownComponents(components, context.operation).map((component, index) => {
+    const zone = useMemo(
+        () => (row || wraps || context.operation === 'view' ? undefined : sharedZone(components, context.operation)),
+        [row, wraps, components, context.operation],
+    );
+    const zoneId = zone && `${context.idPrefix ?? ''}${zone.inputs[0].name}-time-zone`;
+    const shared = useMemo(
+        () => (zone ? { id: zoneId!, timezone: zone.inputs[0].timezone ?? null } : null),
+        [zone, zoneId],
+    );
+    const item = (component: Component, index: number) => {
         const place = placeOf(component);
         if (isCustomField(component)) {
             return <FieldItem key={component.name} component={component} place={place} context={context} />;
@@ -285,8 +309,31 @@ const Items = memo(function Items({
             default:
                 return <FieldItem key={component.name} component={component} place={place} context={context} />;
         }
+    };
+    const items = shownComponents(components, context.operation).flatMap((component, index) => {
+        const shown = item(component, index);
+        if (component !== zone?.after) return [shown];
+        const { className, style } = gridItem(columns, {}, fallback);
+        return [
+            shown,
+            <ZoneItem
+                key="time-zone"
+                id={zoneId!}
+                inputs={zone.inputs}
+                context={context}
+                className={cn('min-w-0', className)}
+                style={style as CSSProperties}
+            />,
+        ];
     });
+    return <ZoneContext value={shared}>{items}</ZoneContext>;
 });
+
+function isToggleRow(component: Component, fallback: ColumnSpan) {
+    if (!isBuiltin(component) || component.component !== 'Toggle' || component.inline === false) return false;
+    const spans = Object.values(component.columnSpan ?? {});
+    return spans.length > 0 ? spans.every((span) => span === 'full') : fallback === 'full';
+}
 
 type ItemProps<C> = { component: C; place: Place; context: FormContext };
 
@@ -341,15 +388,17 @@ function FieldBox({
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
     const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
+    const link = context.labelLinks?.[component.name];
     return (
         <div
             hidden={state.hidden}
             data-halogen-field={component.component}
             data-halogen-state={error ? 'invalid' : 'valid'}
-            className={cn('min-w-0', inlineLabel(component, context), place.className)}
+            className={cn('min-w-0', link != null && 'relative', inlineLabel(component, context), place.className)}
             style={place.style}
         >
             {children}
+            {link != null && <span className="absolute end-0 top-0 flex h-5 items-center">{link}</span>}
             {suggested && (
                 <Suspense fallback={null}>
                     <FieldSuggestion
@@ -367,13 +416,12 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
     const record = useFormSelector(context.store, (form) => form.record);
     return (
         <div className={cn('min-w-0', place.className)} style={place.style}>
-            <Suspense fallback={<Skeleton className="h-control" />}>
+            <Suspense fallback={<Skeleton className="h-8" />}>
                 <EntryView
                     component={component}
                     value={record?.[component.name]}
                     values={record}
                     url={context.entryUrls[component.name]}
-                    inForm={context.operation !== 'view'}
                 />
             </Suspense>
         </div>
@@ -440,41 +488,62 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
     );
 }
 
+// A form's own `maxWidth` lifts it (`formWidth`).
+const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
+
+// What stands under the cards ends where the widest does.
+export function cardsWidth(components: Component[], operation: Operation) {
+    return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
+}
+
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
-// its own, where a section is drawn flat.
+// its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
-    const { operation, columns } = context;
+    const { store, operation, columns } = context;
     const cards = useMemo(() => pageCards(components, operation), [components, operation]);
     const nested = useNested(context);
-    return cards.map((card, index) =>
-        card.framed ? (
-            <Items
-                key={index}
-                components={card.components}
-                columns={columns}
-                fallback="full"
-                context={context}
-                className={card.fills ? undefined : 'max-w-form'}
-            />
-        ) : (
-            <Card key={index} card={card} context={nested} />
-        ),
-    );
+    const inCard = use(InCard);
+    const first = useFormSelector(store, () => cards.findIndex((card) => !isEmpty(card, context)));
+    return cards.map((card, index) => (
+        <Fragment key={index}>
+            {inCard && index > first && <CardSeparator card={card} context={context} />}
+            {card.framed ? (
+                <Items
+                    components={card.components}
+                    columns={columns}
+                    fallback="full"
+                    context={context}
+                    className={card.fills ? undefined : CARD_WIDTH}
+                />
+            ) : (
+                <Card card={card} context={nested} />
+            )}
+        </Fragment>
+    ));
+}
+
+function isEmpty({ components }: PageCard, { store, operation }: FormContext) {
+    return components.every((component) => isHidden(component, store, operation));
+}
+
+function CardSeparator({ card, context }: { card: PageCard; context: FormContext }) {
+    const empty = useFormSelector(context.store, () => isEmpty(card, context));
+    return empty ? null : <Separator className="col-span-full" />;
 }
 
 function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { components, fills } = card;
-    const { store, operation, columns } = context;
-    const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
+    const { store, columns } = context;
+    const hidden = useFormSelector(store, () => isEmpty(card, context));
     return (
-        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-form')}>
-            <div data-halogen-card="" className="section-card">
+        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && CARD_WIDTH)}>
+            <SectionCard>
                 <SectionBody>
                     <GridLayout columns={columns}>
                         <Items components={components} columns={columns} fallback="full" context={context} />
                     </GridLayout>
                 </SectionBody>
-            </div>
+            </SectionCard>
         </div>
     );
 }
@@ -494,7 +563,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             return <OwnColumns components={component.children} columns={component.columns} context={context} />;
         case 'Flex':
             return (
-                <flex.FlexLayout component={component}>
+                <flex.FlexLayout component={component} className="controls-fill">
                     <Items
                         components={component.children}
                         columns={context.columns}
@@ -531,10 +600,12 @@ function LaidOut({
     components,
     columns: own,
     context,
+    toggleRows,
 }: {
     components: Component[];
     columns?: ResponsiveCount;
     context: FormContext;
+    toggleRows?: boolean;
 }) {
     const columns = useMemo(
         () => (own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns),
@@ -547,6 +618,7 @@ function LaidOut({
                 columns={columns}
                 fallback={columns === context.columns ? 'full' : 1}
                 context={context}
+                toggleRows={toggleRows}
             />
         </GridLayout>
     );
@@ -580,7 +652,12 @@ function FormSection({ component, context }: { component: SectionComponent; cont
             saving={saving}
             nested={context.nested}
         >
-            <LaidOut components={component.children} columns={component.columns} context={nested} />
+            <LaidOut
+                components={component.children}
+                columns={component.columns}
+                context={nested}
+                toggleRows={!!component.aside && operation !== 'view'}
+            />
         </section.SectionLayout>
     );
 }
@@ -761,7 +838,7 @@ function useAutofocus(name: string | undefined) {
 function LayoutPlaceholder() {
     return (
         <div aria-hidden="true" className="flex flex-col gap-4">
-            <Skeleton className="h-8 pointer-coarse:h-(--control-h)" />
+            <Skeleton className="h-8 pointer-coarse:h-11" />
             <Skeleton className="min-h-40" />
         </div>
     );

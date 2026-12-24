@@ -10,8 +10,8 @@ it('derives the shades of a color for light and dark mode', function (string $co
 
     expect(array_values($palette->light ?? []))->toBe($light)->and(array_values($palette->dark ?? []))->toBe($dark);
 })->with([
-    ['#3654d5', ['#3654d5', '#ffffff', '#2a44c4', '#ecf2ff', '#3552d3', '#141a94', '#3e5ed8'], ['#4c6cd9', '#ffffff', '#3f5dc8', '#1c253f', '#99b5ff', '#9bb6ff', '#668af9']],
-    ['#1447e6', ['#1447e6', '#ffffff', '#0834d4', '#ebf2ff', '#2655d3', '#032096', '#3261d8'], ['#3164e7', '#ffffff', '#2353d6', '#1a263f', '#94b6ff', '#96b8ff', '#5d8cf9']],
+    ['#3654d5', ['#3654d5', '#ffffff', '#304ccc', '#4364df', '#3e5ed8'], ['#4c6cd9', '#ffffff', '#b2c8ff', '#7798fb', '#668af9']],
+    ['#1447e6', ['#1447e6', '#ffffff', '#214fcc', '#3767de', '#3261d8'], ['#3164e7', '#ffffff', '#aac6ff', '#6f9bfb', '#5d8cf9']],
 ]);
 
 it('reads a color in each way that CSS writes one', function (string $color) {
@@ -29,9 +29,9 @@ it('keeps the text of any color readable', function (string $color) {
 
         return [(int) $red, (int) $green, (int) $blue];
     };
-    foreach ([$palette->light ?? [], $palette->dark ?? []] as $shades) {
+    foreach ([[$palette->light ?? [], [0xFA, 0xFA, 0xF9], 0.1], [$palette->dark ?? [], [0x10, 0x11, 0x0F], 0.2]] as [$shades, $background, $tint]) {
         expect(Palette::contrast($rgb($shades['foreground']), $rgb($shades['solid'])))->toBeGreaterThanOrEqual(4.5)
-            ->and(Palette::contrast($rgb($shades['foreground']), $rgb($shades['hover'])))->toBeGreaterThanOrEqual(4.5)
-            ->and(Palette::contrast($rgb($shades['text']), $rgb($shades['subtle'])))->toBeGreaterThanOrEqual(4.5);
+            ->and(Palette::contrast($rgb($shades['text']), Palette::over($rgb($shades['text']), $background, $tint)))->toBeGreaterThanOrEqual(4.5)
+            ->and(Palette::contrast($rgb($shades['text']), Palette::over($rgb($shades['solid']), $background, $tint)))->toBeGreaterThanOrEqual(4.5);
     }
 })->with(['black', 'white', 'gold', 'lime', 'navy', 'gray', 'hotpink', 'oklch(0.7 0.4 150)']);

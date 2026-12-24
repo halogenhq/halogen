@@ -167,6 +167,24 @@ pub mod badge {
     }
 }
 
+pub mod badge_icon {
+    use crate::models::*;
+    use halogen::entries::*;
+    use halogen::{HasColor, HasIcon, HasOptions};
+
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            //#region infolists/text-entry/badge-icon
+            TextEntry::new(Order::status)
+                .badge()
+                .labels(OrderStatus::options())
+                .colors(OrderStatus::colors())
+                .icons(OrderStatus::icons()),
+            //#endregion infolists/text-entry/badge-icon
+        ))
+    }
+}
+
 pub mod color {
     use crate::models::*;
     use halogen::Color;
@@ -409,6 +427,16 @@ pub mod list {
         infolist.components((TextEntry::new(Customer::tags).list(),))
     }
     //#endregion infolists/text-entry/27
+}
+
+pub mod avatar {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/avatar
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((TextEntry::new(Customer::name).avatar(),))
+    }
+    //#endregion infolists/text-entry/avatar
 }
 
 pub mod bulleted {

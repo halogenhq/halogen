@@ -10,7 +10,6 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ItemButton } from '@/components/fields/item-button';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
@@ -85,7 +84,6 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     placeholder={keyPlaceholder ?? undefined}
                     disabled={disabled}
                     readOnly={keyLocked || undefined}
-                    className={cn('h-control', controlState({ readOnly: keyLocked, disabled }))}
                     onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${keyLabel} ${index + 1}`}
@@ -97,10 +95,6 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     placeholder={valuePlaceholder ?? undefined}
                     disabled={disabled}
                     readOnly={!!readOnly || !!withoutEditingValues || undefined}
-                    className={cn(
-                        'h-control',
-                        controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }),
-                    )}
                     onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${valueLabel} ${index + 1}`}
@@ -134,8 +128,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     {!locked && !withoutDeleting && (
                         <ItemButton
                             label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
-                            size="md"
-                            className="size-control"
+                            size="icon"
                             onClick={() => remove(index)}
                         >
                             <Trash2Icon aria-hidden="true" />
@@ -165,8 +158,8 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     );
     const grid = cn(
         'grid gap-2',
-        sortable ? 'grid-cols-key-value-sortable' : 'grid-cols-key-value',
-        buttons && '@max-md:grid-cols-key-value-stacked',
+        sortable ? 'grid-cols-[auto_1fr_1fr_auto]' : 'grid-cols-[1fr_1fr_auto]',
+        buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
     );
     const ids = rows.map((row) => String(row.id));
     let table: ReactNode = null;

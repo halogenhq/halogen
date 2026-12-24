@@ -2,7 +2,6 @@
 import type { DiscussionMessage as Message } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
@@ -23,7 +22,6 @@ vi.mock('@inertiajs/react', async (original) => ({
         url: '/admin/posts/1',
         props: { panel: { locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: { id: 1 } } },
     }),
-    useRemember: (initial: unknown) => useState(initial),
     usePoll: () => ({ start: vi.fn(), stop: vi.fn() }),
 }));
 
@@ -53,9 +51,8 @@ function message(props: Partial<Message> = {}): Message {
     };
 }
 
-// P72 audits 3 and 7: the header's Discussion button is a header control's height, and its count a status badge.
 describe('DiscussionButton', () => {
-    it("takes the header's control height and counts the unread messages in a status badge", async () => {
+    it('counts the unread messages after its label', async () => {
         requests.fetchThread.mockResolvedValue({ unread: 3 });
         render(
             <DiscussionButton
@@ -63,13 +60,8 @@ describe('DiscussionButton', () => {
             />,
         );
         const button = await screen.findByRole('button', { name: 'Discussion, 3 unread messages' });
-        expect(button.className.split(' ')).toEqual(
-            expect.arrayContaining(['h-control', 'max-sm:min-w-control', 'bg-card', 'dark:bg-transparent']),
-        );
         const count = button.lastElementChild!;
         expect(count.textContent).toBe('3');
-        expect(count.className.split(' ')).toContain('status-badge');
-        expect(count.hasAttribute('data-slot')).toBe(false);
     });
 });
 
@@ -98,7 +90,7 @@ describe('DiscussionMessage', () => {
 
     it("keeps a deleted message's place without its text", () => {
         render(<DiscussionMessage message={message({ deleted: true, bodyHtml: '' })} />);
-        expect(screen.getByText('This message was deleted.')).toBeTruthy();
+        expect(screen.getByText('This message was deleted')).toBeTruthy();
     });
 });
 
@@ -143,7 +135,7 @@ describe('DiscussionSheet', () => {
         expect(await screen.findByText('Ship it')).toBeTruthy();
         expect(document.activeElement).toBe(composer);
         expect((composer as HTMLTextAreaElement).value).toBe('');
-        expect(screen.getByText("9 wasn't notified, because they can't see this.").getAttribute('role')).toBe('status');
+        expect(screen.getByText("9 wasn't notified, because they can't see this").getAttribute('role')).toBe('status');
     });
 
     it("reads out the others' new messages as the discussion reloads", async () => {

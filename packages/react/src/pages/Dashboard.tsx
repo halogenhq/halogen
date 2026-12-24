@@ -11,6 +11,7 @@ import {
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { PanelLink } from '@/components/panel-link';
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { DashboardFiltersLoading, DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
@@ -26,7 +27,7 @@ const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 const DashboardFilters = lazyExport(chunks.dashboardFilters, 'DashboardFilters');
 const DashboardFilterTrigger = lazyExport(chunks.dashboardFilters, 'DashboardFilterTrigger');
 
-// The panel's home page without a dashboard shows a card for each page of its navigation instead.
+// The panel's home page without a dashboard shows an item for each page of its navigation instead.
 export default function Dashboard({ dashboard, filterErrors, subNavigation }: Props) {
     useRememberedFilters(dashboard, filterErrors);
     if (!dashboard) return <NavigationCards />;
@@ -72,15 +73,20 @@ function filtersQuery(search: string) {
 function NavigationCards() {
     const { panel } = usePage().props;
     return (
-        <div className="tile-grid">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
             {(panel.navigation ?? [])
                 .flatMap((group) => group.items)
                 .map((item) => (
-                    <PanelLink key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>
-                        <div data-variant="compact" className="section-card transition-colors hover:bg-accent">
-                            <span className="p-(--section-inset) text-section-title">{item.label}</span>
-                        </div>
-                    </PanelLink>
+                    <Item
+                        key={item.url}
+                        variant="outline"
+                        data-halogen-card=""
+                        render={<PanelLink href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)} />}
+                    >
+                        <ItemContent>
+                            <ItemTitle>{item.label}</ItemTitle>
+                        </ItemContent>
+                    </Item>
                 ))}
         </div>
     );

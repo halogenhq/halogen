@@ -107,9 +107,6 @@ describe('the tenant menu', () => {
         expect(avatar.querySelector('img')).toBeNull();
         expect(avatar.textContent).toBe('TF');
         const initials = avatar.querySelector<HTMLElement>('[data-slot="avatar-fallback"]')!;
-        expect(initials.className, "on the card, since the sidebar's accent marks the current item").toContain(
-            'bg-card',
-        );
         expect(initials.className).not.toContain('bg-sidebar-accent');
         unmount();
 
@@ -183,7 +180,7 @@ describe('the tenant menu', () => {
         });
         expect(within(within(menu).getByRole('list', { name: 'Switch to' })).getAllByRole('link')).toHaveLength(1);
         fireEvent.change(within(menu).getByRole('searchbox'), { target: { value: 'nothing' } });
-        expect(within(menu).getByRole('status').textContent).toBe('No tenant matches.');
+        expect(within(menu).getByRole('status').textContent).toBe('No tenant matches');
     });
 
     it('keeps its items but lists no tenants without the switcher, and never asks for them', async () => {

@@ -15,7 +15,7 @@ final class TagPolicy
     {
         return $user->role !== Role::Contributor
             ? Response::allow()
-            : Response::deny(__('An editor tags your posts.'));
+            : Response::deny(__('An editor tags your posts'));
     }
 
     public function create(User $user): Response
@@ -37,6 +37,6 @@ final class TagPolicy
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__('The editors curate the tags.'));
+            : Response::deny(__('The editors curate the tags'));
     }
 }

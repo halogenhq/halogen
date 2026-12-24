@@ -1,38 +1,71 @@
 import type { ReactNode } from 'react';
 import { SectionBody } from '@/components/patterns/section';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 
-// The card that a widget shares with a page's sections, at the inset of a small card. A chart's controls take the
-// header's end, on the title's own line, so that the charts of a row start level.
+// A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
 export function WidgetFrame({
     heading,
     headingAs: Heading = 'h2',
     description,
-    actions,
+    tools,
     children,
 }: {
     heading?: string | null;
     headingAs?: 'h2' | 'h5';
     description?: string | null;
-    actions?: ReactNode;
+    // On a chart's title's line, which is one step smaller, as the chart's card is a part of a row.
+    tools?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <div data-halogen-card="" data-variant="compact" className="section-card h-full">
-            {(heading || actions) && (
-                <div
-                    data-slot="section-header"
-                    className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-(--section-inset) pt-(--section-inset)"
-                >
-                    {heading && (
-                        <div className="min-w-0">
-                            <Heading className="text-section-title">{heading}</Heading>
-                            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-                        </div>
-                    )}
-                    {actions}
+        <Card data-halogen-card="" className={cn('h-full', tools && '@container gap-3 py-3')}>
+            {tools ? (
+                <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1 px-(--card-spacing)">
+                    {heading && <Heading className="min-w-0 truncate text-sm font-medium">{heading}</Heading>}
+                    {tools}
+                    {description && <p className="basis-full text-sm text-muted-foreground">{description}</p>}
                 </div>
+            ) : (
+                heading && (
+                    <CardHeader>
+                        {heading && (
+                            <CardTitle>
+                                <Heading>{heading}</Heading>
+                            </CardTitle>
+                        )}
+                        {description && <CardDescription>{description}</CardDescription>}
+                    </CardHeader>
+                )
             )}
             <SectionBody>{children}</SectionBody>
-        </div>
+        </Card>
+    );
+}
+
+// The card of an overview's figures, which fill it to its edges under its heading.
+export function StatsCard({
+    heading,
+    headingAs: Heading = 'h2',
+    description,
+    children,
+}: {
+    heading?: string | null;
+    headingAs?: 'h2' | 'h5';
+    description?: string | null;
+    children: ReactNode;
+}) {
+    return (
+        <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
+            {heading && (
+                <CardHeader className="py-2.5">
+                    <CardTitle>
+                        <Heading>{heading}</Heading>
+                    </CardTitle>
+                    {description && <CardDescription>{description}</CardDescription>}
+                </CardHeader>
+            )}
+            {children}
+        </Card>
     );
 }

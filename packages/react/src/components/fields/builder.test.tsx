@@ -122,14 +122,14 @@ describe('BuilderField', () => {
         fireEvent.keyDown(handle, { key: 'ArrowUp' });
         fireEvent.keyDown(handle, { key: ' ' });
         expect(store.current.values.content).toEqual([gap, intro]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Spacer 2 at position 1 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Spacer 2 at position 1 of 2'));
     });
 
     it('moves, clones and deletes blocks with its buttons, up to its max items', async () => {
         const store = await renderForm({ content: [intro, gap] }, {}, { ...builder, reorderableWithButtons: true });
         fireEvent.click(screen.getByRole('button', { name: 'Move Spacer 2 up' }));
         expect(store.current.values.content).toEqual([gap, intro]);
-        fireEvent.click(screen.getByRole('button', { name: 'Clone Heading 2' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Duplicate Heading 2' }));
         expect(store.current.values.content).toEqual([gap, intro, intro]);
         expect(screen.queryByRole('button', { name: 'Add to Content' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Delete Spacer 1' }));

@@ -5,6 +5,6 @@
         "many": ":count строк.",
         "other": ":count строки"
     },
-    "Created.": "Создано.",
+    "Created": "Создано.",
     ":label deleted": "Удалено: :label"
 }

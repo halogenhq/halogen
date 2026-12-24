@@ -22,7 +22,6 @@ import {
     recordActionRun,
     RowActions,
     RowMenuItems,
-    foldedSlots,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -152,16 +151,14 @@ export function useRowsContext({
     // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
-    const folded = useMemo(() => foldedSlots(slots), [slots]);
     const menus = useMemo(() => {
-        const items = [slots.primary, slots.menu, folded.menu].filter((item) => item !== undefined);
+        const items = [slots.primary, slots.menu].filter((item) => item !== undefined);
         return [...new Set(items.flatMap(menusOf))];
-    }, [slots, folded]);
+    }, [slots]);
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
     const hasMenu = fills(slots.menu);
-    const hasFoldedMenu = fills(folded.menu);
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
     const tableProp = embedded?.prop;
     const withoutLinks = !!embedded?.choosing;
@@ -238,19 +235,19 @@ export function useRowsContext({
             },
             expandToggle,
             actions: (row, place) => {
-                const isFolded = place === 'folded';
                 const actions = withSelected((selected) => (
                     <RowActions
                         {...runOf(row, selected)}
                         view="link"
-                        slots={isFolded ? folded : slots}
-                        reserved={{ primary: hasPrimary, menu: isFolded ? hasFoldedMenu : hasMenu }}
+                        slots={slots}
+                        reserved={{ primary: hasPrimary, menu: hasMenu }}
                         inline={place === 'inline'}
+                        only={place === 'primary' || place === 'menu' ? place : undefined}
                     />
                 ));
-                if (!hasRowHooks) return actions;
+                if (!hasRowHooks || place === 'primary') return actions;
                 return (
-                    <div className="flex items-center justify-end gap-3">
+                    <div className="flex items-center justify-end gap-2">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         {actions}
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
@@ -259,7 +256,7 @@ export function useRowsContext({
             },
             hooks: (row) =>
                 hasRowHooks && (
-                    <div className="flex items-center justify-end gap-3">
+                    <div className="flex items-center justify-end gap-2">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
                     </div>
@@ -270,10 +267,12 @@ export function useRowsContext({
                 withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),
             expands,
             expansion: expansionOf,
-            tint: (record, index) => {
+            tint: (record, index, surface = 'row') => {
                 const color = recordColor(record);
-                if (color) return colorClass(color, 'tint');
-                return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
+                const isPinned = surface === 'pinned';
+                if (color) return colorClass(color, isPinned ? 'tintOver' : 'tint');
+                if (!resource.table.striped || index % 2 === 0) return undefined;
+                return isPinned ? 'bg-linear-to-r from-muted to-muted' : 'bg-muted';
             },
             click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);
@@ -302,11 +301,9 @@ export function useRowsContext({
         expansionOf,
         toggleExpanded,
         slots,
-        folded,
         menus,
         hasPrimary,
         hasMenu,
-        hasFoldedMenu,
         hasRowHooks,
     ]);
     return { rows, stateOf };

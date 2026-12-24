@@ -2,7 +2,7 @@
 //! that it shows and reads dates in.
 //!
 //! Every text that Halogen shows, on the server or in the renderer, is a message in a catalog: a
-//! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created."`. A
+//! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created"`. A
 //! message names its values as `:name`, and one that depends on a count has a form for each of the
 //! locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks
 //! with `Intl.PluralRules` and the server with the same rules, and which falls back to its `other`
@@ -692,10 +692,10 @@ pub(crate) mod tests {
     #[test]
     fn looks_messages_up_in_the_locale_then_in_english() {
         let translator = Translator::default();
-        assert_eq!(translator.message("vi", "resources.created"), "Đã tạo.");
-        assert_eq!(translator.message("vi", "resources.saved"), "Đã lưu.");
-        assert_eq!(translator.message("es", "resources.saved"), "Saved.");
-        assert_eq!(translator.message("en", "resources.created"), "Created.");
+        assert_eq!(translator.message("vi", "resources.created"), "Đã tạo");
+        assert_eq!(translator.message("vi", "resources.saved"), "Đã lưu");
+        assert_eq!(translator.message("es", "resources.saved"), "Saved");
+        assert_eq!(translator.message("en", "resources.created"), "Created");
         assert_eq!(translator.message("vi", "no.such.key"), "no.such.key");
     }
 
@@ -706,7 +706,7 @@ pub(crate) mod tests {
         translator.declare("ru");
         assert!(translator.locale_problems("ru").is_empty());
         assert_eq!(translator.message("ru", "resources.created"), "Создано.");
-        assert_eq!(translator.message("ru", "resources.saved"), "Saved.");
+        assert_eq!(translator.message("ru", "resources.saved"), "Saved");
         let key = "imports.completed.body";
         assert_eq!(
             [1, 3, 5].map(|count| translator.plural_message("ru", key, count)),
@@ -714,7 +714,7 @@ pub(crate) mod tests {
         );
         let catalog = messages(&translator, "ru");
         assert_eq!(catalog["resources.created"], "Создано.");
-        assert_eq!(catalog["resources.saved"], "Saved.");
+        assert_eq!(catalog["resources.saved"], "Saved");
         assert_eq!(
             ["one", "few", "many", "other"]
                 .map(|category| catalog.get(&format!("{key}.{category}")).map(String::as_str)),
@@ -757,7 +757,7 @@ pub(crate) mod tests {
         translator.add("en", r#"{ "resources.saved": "Kept." }"#).unwrap();
         assert_eq!(translator.message("en", "resources.saved"), "Kept.");
         assert_eq!(messages(&translator, "es")["resources.saved"], "Kept.");
-        assert_eq!(messages(&translator, "vi")["resources.saved"], "Đã lưu.");
+        assert_eq!(messages(&translator, "vi")["resources.saved"], "Đã lưu");
         let after = hashes(&translator);
         assert!(
             before[0] != after[0] && before[1] != after[1],
@@ -774,13 +774,13 @@ pub(crate) mod tests {
             modules: BTreeMap::new(),
             offered: Vec::new(),
         };
-        translator.add("vi", r#"{ "resources.created": "Đã tạo." }"#).unwrap();
+        translator.add("vi", r#"{ "resources.created": "Đã tạo" }"#).unwrap();
         let module = translator.module("vi").unwrap();
         assert_eq!(
             std::str::from_utf8(&module.plain).unwrap(),
-            "export default {\"resources.created\":\"Đã tạo.\"};\n"
+            "export default {\"resources.created\":\"Đã tạo\"};\n"
         );
-        assert_eq!(module.hash, "964546de96076533");
+        assert_eq!(module.hash, "0eac3fb997105b2d");
     }
 
     #[test]
@@ -838,7 +838,7 @@ pub(crate) mod tests {
         assert_eq!(translator.message("vi", "resources.created"), "Đã thêm.");
         let catalog = messages(&translator, "vi");
         assert_eq!(catalog["resources.created"], "Đã thêm.");
-        assert_eq!(catalog["resources.saved"], "Đã lưu.");
+        assert_eq!(catalog["resources.saved"], "Đã lưu");
         assert_eq!(catalog["layout.direction"], "ltr");
         assert_eq!(catalog.len(), messages(&translator, "en").len());
         assert!(translator.module("fr").is_none());
@@ -847,7 +847,7 @@ pub(crate) mod tests {
     #[test]
     fn rejects_a_misspelt_key() {
         assert_eq!(
-            Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo." }"#),
+            Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo" }"#),
             Err("the `vi` translations name messages that Halogen doesn't have: `resources.creatd`".to_owned())
         );
     }
@@ -884,7 +884,7 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(
             translator.plural_message("es", "exports.completed.body", 1),
-            ":count row exported."
+            ":count row exported"
         );
         let key = "imports.completed.body";
         assert_eq!(translator.plural_message(FALLBACK, key, 1), ":count row imported.");
@@ -897,7 +897,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             translator.plural_message("vi", "exports.completed.body", 1),
-            "Đã xuất :count dòng."
+            "Đã xuất :count dòng"
         );
     }
 

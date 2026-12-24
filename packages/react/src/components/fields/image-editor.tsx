@@ -57,7 +57,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
 
     return (
         <Dialog open onOpenChange={(open) => !open && onDone(null)}>
-            <DialogContent className="responsive-dialog modal sm:max-w-2xl">
+            <DialogContent className="responsive-dialog sm:max-w-2xl">
                 <DialogHeader className="pe-8">
                     <DialogTitle>{t('forms.fields.file_upload.editor.title', { label: file.name })}</DialogTitle>
                     <DialogDescription>
@@ -76,7 +76,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
                         onValueChange={(next) => setRatio(ratios.find((candidate) => key(candidate) === next))}
                     >
                         {ratios.map((candidate) => (
-                            <Segment key={key(candidate)} value={key(candidate)} className="h-control-sm">
+                            <Segment key={key(candidate)} value={key(candidate)} className="h-7">
                                 {key(candidate)}
                             </Segment>
                         ))}
@@ -100,14 +100,14 @@ export function ImageEditor({ file, component, onDone }: Props) {
                             <>
                                 <ImageCropperViewport
                                     className={cn(
-                                        'mx-auto max-h-cropper w-full touch-none overflow-hidden rounded-md bg-muted',
+                                        'mx-auto max-h-[55dvh] w-full touch-none overflow-hidden rounded-md bg-muted',
                                         frame ? 'aspect-square max-w-sm' : 'aspect-(--image-cropper-aspect-ratio)',
                                     )}
                                 >
                                     <ImageCropperImage alt="" className="select-none" />
                                     <ImageCropperSelection
                                         aria-label={t('forms.fields.file_upload.editor.selection')}
-                                        className="shadow-scrim outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
+                                        className="shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
                                     />
                                     {!frame &&
                                         HANDLES.map(([position, label]) => (

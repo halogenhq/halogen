@@ -1,23 +1,23 @@
 import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type SharedProps } from '@halogenhq/core';
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
-import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
-import { AuthLink, AuthLinkButton } from '@/components/auth-link';
+import { OtherMethods } from '@/components/multi-factor/other-methods';
+import { AUTH_LINKS, AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/patterns/button';
-import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
 
 type Props = AuthMultiFactorChallengeProps;
 
-// Of each built-in provider. A host's provider gets the general wording.
-const DESCRIPTIONS: Record<string, MessageKey> = {
+// Of each built-in provider. A passkey needs none, and a host's provider gets the general wording.
+const DESCRIPTIONS: Record<string, MessageKey | undefined> = {
     app: 'auth.multi_factor.challenge.app',
     email: 'auth.multi_factor.challenge.email',
-    passkey: 'auth.multi_factor.challenge.passkey',
+    passkey: undefined,
 };
 
 // The second step of a login, or of a session that logged in elsewhere. The way out leads back to the login, or logs
@@ -31,9 +31,9 @@ export default function MultiFactorChallenge(props: Props) {
     const others = providers.filter((candidate) => candidate.id !== provider?.id);
 
     return (
-        <div className="flex flex-col gap-6">
+        <>
             {recovery || provider?.input.type !== 'passkey' ? (
-                <Form action={url} method="post" resetOnError onSuccess={() => router.flushAll()}>
+                <Form action={url} method="post" noValidate resetOnError onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
                         <FieldGroup>
                             <input type="hidden" name="provider" value={provider?.id ?? ''} />
@@ -52,7 +52,7 @@ export default function MultiFactorChallenge(props: Props) {
                 <PasskeyChallenge url={url} provider={provider.id} options={passkeyOptions} />
             )}
             {((!recovery && resendUrl) || hasRecovery) && (
-                <div className="flex flex-col items-center gap-2">
+                <div className={AUTH_LINKS}>
                     {!recovery && resendUrl && (
                         <AuthLinkButton
                             onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
@@ -71,23 +71,7 @@ export default function MultiFactorChallenge(props: Props) {
                     )}
                 </div>
             )}
-            {others.length > 0 && (
-                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-6">
-                    <FieldSeparator className="my-0">{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
-                    <div className="flex flex-col gap-2">
-                        {others.map((other) => (
-                            <Button
-                                key={other.id}
-                                variant="outline"
-                                render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
-                                onClick={() => setRecovery(false)}
-                            >
-                                {other.label}
-                            </Button>
-                        ))}
-                    </div>
-                </nav>
-            )}
+            <OtherMethods url={url} providers={others} onChoose={() => setRecovery(false)} />
             {isLoggedIn ? (
                 <AuthLinkButton
                     onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}
@@ -97,7 +81,7 @@ export default function MultiFactorChallenge(props: Props) {
             ) : (
                 <AuthLink href={loginUrl}>{t('auth.multi_factor.challenge.back')}</AuthLink>
             )}
-        </div>
+        </>
     );
 }
 
@@ -136,9 +120,9 @@ function PasskeyChallenge({ url, provider, options }: { url: string; provider: s
                     {t('auth.multi_factor.challenge.use_passkey')}
                 </SubmitButton>
             ) : (
-                <p className="text-center text-sm text-muted-foreground">
+                <FieldDescription className="text-center">
                     {t('auth.multi_factor.passkey.unsupported')}
-                </p>
+                </FieldDescription>
             )}
             <FieldError>{error}</FieldError>
         </FieldGroup>
@@ -150,5 +134,5 @@ MultiFactorChallenge.layout = (props: Props & SharedProps): PageLayout => {
     const description = Object.hasOwn(DESCRIPTIONS, props.provider)
         ? DESCRIPTIONS[props.provider]
         : 'auth.multi_factor.challenge.code';
-    return [AuthLayout, { title: t('auth.multi_factor.challenge.title'), description: t(description) }];
+    return [AuthLayout, { title: t('auth.multi_factor.challenge.title'), description: description && t(description) }];
 };

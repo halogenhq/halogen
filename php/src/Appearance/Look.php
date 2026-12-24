@@ -120,7 +120,7 @@ final class Look
     {
         [$light, $dark] = $this->colors()->declarations();
         $root = [...array_map(fn (string $kind, Font $font): string => "--font-{$kind}:\"{$font->family}\", ".self::FALLBACKS[$kind], array_keys($this->fonts), $this->fonts), ...$light];
-        $tones = array_map(fn (string $name): string => ".custom-color-{$name}{".implode(';', array_map(fn (string $shade): string => "--tone{$shade}:var(--custom-{$name}{$shade})", ['', '-foreground', '-hover', '-subtle', '-text'])).'}', $this->colors()->registered());
+        $tones = array_map(fn (string $name): string => ".custom-color-{$name}{".implode(';', array_map(fn (string $shade): string => "--tone{$shade}:var(--custom-{$name}{$shade})", ['', '-foreground', '-text'])).'}', $this->colors()->registered());
 
         return ($root === [] ? '' : ':root{'.implode(';', $root).'}').($dark === [] ? '' : '.dark{'.implode(';', $dark).'}').implode($tones);
     }

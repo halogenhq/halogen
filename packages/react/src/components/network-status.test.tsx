@@ -73,7 +73,7 @@ describe('NetworkStatus', () => {
         expect(failedVisit({ method: 'post' })).toBe(true);
         expect(vi.mocked(toast).mock.calls[0][0]).toEqual({
             status: 'danger',
-            title: "The server couldn't be reached, so nothing was saved.",
+            title: "The server couldn't be reached, so nothing was saved",
         });
     });
 

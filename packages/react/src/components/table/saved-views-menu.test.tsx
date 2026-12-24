@@ -47,6 +47,12 @@ async function open(props: Partial<Parameters<typeof SavedViewsMenu>[0]> = {}) {
 }
 
 describe('SavedViewsMenu', () => {
+    it('says that there is none in an empty state', async () => {
+        await open({ views: { views: [], canShare: true } });
+        const empty = screen.getByText('No saved views yet');
+        expect(empty.closest('[data-halogen-empty-state]')).not.toBeNull();
+    });
+
     it("applies a view's query and layout", async () => {
         const onApply = vi.fn();
         const onLayout = vi.fn();
@@ -62,7 +68,7 @@ describe('SavedViewsMenu', () => {
         await open({ shown: { view: views.views[0], isEdited: false } });
         expect(screen.getByRole('button', { name: 'Views: Drafts' })).toBeTruthy();
         expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeTruthy();
-        expect(screen.getByRole('menuitem', { name: 'Stop opening the list with this view' })).toBeTruthy();
+        expect(screen.getByRole('menuitem', { name: 'Remove default' })).toBeTruthy();
         expect(screen.getByRole('menuitem', { name: 'Share with the team' })).toBeTruthy();
         expect(screen.queryByRole('menuitem', { name: 'Save a copy…' })).toBeNull();
     });
@@ -88,7 +94,7 @@ describe('SavedViewsMenu', () => {
     it("saves the list's query, without its page, and layout as a view that reloads the views alone", async () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         await open({ url: '/admin/posts?search=rust&page=3' });
-        await act(async () => fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as a view…' })));
+        await act(async () => fireEvent.click(await screen.findByRole('menuitem', { name: 'Save view…' })));
         fireEvent.input(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'Rust' } });
         fireEvent.click(screen.getByRole('checkbox', { name: 'Share with the team' }));
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));

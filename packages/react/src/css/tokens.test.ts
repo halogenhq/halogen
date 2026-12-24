@@ -8,8 +8,8 @@ import { expect, it } from 'vitest';
 const src = fileURLToPath(new URL('..', import.meta.url));
 const core = fileURLToPath(new URL('../../../core/src/', import.meta.url));
 
-// A host's own part takes these through their utilities.
-const READ_ELSEWHERE = ['--layer-overlay', '--sidebar-primary-foreground'];
+// The registry's pair for a host's own part of the sidebar.
+const READ_ELSEWHERE = ['--sidebar-primary', '--sidebar-primary-foreground'];
 
 it('reads every token of the theme contract, so that a theme sets none in vain', async () => {
     const { output } = (await build({

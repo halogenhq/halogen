@@ -52,7 +52,7 @@ describe('MultiFactorAuthentication', () => {
                 })}
             />,
         );
-        expect(screen.getByText('This panel requires at least one of these.', { exact: false })).toBeTruthy();
+        expect(screen.getByText('Turn on at least one', { exact: false })).toBeTruthy();
         const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
         expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
@@ -71,23 +71,27 @@ describe('MultiFactorAuthentication', () => {
         for (const button of screen.getAllByRole('button')) expect(button.className).not.toContain('color-primary');
     });
 
-    it("is a section card as wide as the profile's others, named for the factors it groups", () => {
+    it('is a section named for the factors it groups', () => {
         render(<MultiFactorAuthentication state={state()} />);
-        const section = screen.getByRole('group', { name: 'Multi-factor authentication' });
+        const section = screen.getByRole('group', { name: 'Two-factor authentication' });
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
-        expect(section.className.split(' ')).toContain('section-card');
         expect(section.className).not.toContain('max-w-');
-        expect(section.querySelector('h2')!.classList).toContain('text-section-title');
     });
 
-    it("keeps a factor's icon beside its name on a phone, with its buttons under the text", () => {
+    it("keeps a factor's icon beside its name in a narrow card, with its buttons under the text", () => {
         render(<MultiFactorAuthentication state={state()} />);
         const row = screen.getByText('Authenticator app').closest('[data-halogen-section] .divide-y > *')!;
         expect(row.className.split(' ')).not.toContain('flex-col');
         const [mark, body] = [...row.children];
         expect(mark.getAttribute('aria-hidden')).toBe('true');
-        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']));
+        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', '@lg:flex-row']));
         expect(body.contains(screen.getByRole('button', { name: 'Set up' }))).toBe(true);
+    });
+
+    it('leaves its heading to the set-up page, which has the same one', () => {
+        render(<MultiFactorAuthentication state={state({ isRequired: true })} variant="flat" />);
+        expect(screen.queryByRole('heading')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Set up' })).toBeTruthy();
     });
 
     it('leaves out recovery codes that the panel keeps users from replacing', () => {

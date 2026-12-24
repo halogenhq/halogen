@@ -6,9 +6,8 @@ pub(super) type Rgb = Srgb<u8>;
 
 const WHITE: Rgb = Rgb::new(255, 255, 255);
 
-// The ring alone shows the focus of a control without a border, such as a toggle, so it holds its contrast at that
-// opacity.
-const RING_OPACITY: f64 = 0.5;
+// The near-black text that a light solid takes instead of white.
+const DARK_TEXT: Rgb = Rgb::new(0x15, 0x17, 0x13);
 
 pub(super) fn parse(color: &str) -> Option<Oklch<f64>> {
     let color = csscolorparser::parse(color).ok().filter(|color| color.a >= 1.0)?;
@@ -40,25 +39,30 @@ fn contrast(a: Rgb, b: Rgb) -> f64 {
 }
 
 struct Theme {
+    // The background, muted, card and sidebar surfaces of core's `css/tokens.css`.
     surfaces: [Rgb; 4],
-    dark_text: Rgb,
     is_dark: bool,
     solid: fn(f64) -> f64,
     // Dark surfaces soften it, so that a large fill doesn't glare.
     solid_chroma: f64,
-    subtle: (f64, f64, f64),
+    // The opacity of the tint that the color draws under its own text.
+    tint: f64,
     text: (f64, f64),
     ring: (f64, f64),
     chart: (f64, f64),
 }
 
 const LIGHT: Theme = Theme {
-    surfaces: [Rgb::new(0xfa, 0xfa, 0xf9), Rgb::new(0xf5, 0xf5, 0xf3), WHITE, WHITE],
-    dark_text: Rgb::new(0x15, 0x17, 0x13),
+    surfaces: [
+        Rgb::new(0xfa, 0xfa, 0xf9),
+        Rgb::new(0xf5, 0xf5, 0xf3),
+        WHITE,
+        Rgb::new(0xf0, 0xf0, 0xed),
+    ],
     is_dark: false,
     solid: |l| l.clamp(0.45, 0.8),
     solid_chroma: 1.0,
-    subtle: (0.96, 0.2, 0.04),
+    tint: 0.1,
     text: (0.5, 0.2),
     ring: (0.55, 0.19),
     chart: (0.53, 0.19),
@@ -67,15 +71,14 @@ const LIGHT: Theme = Theme {
 const DARK: Theme = Theme {
     surfaces: [
         Rgb::new(0x10, 0x11, 0x0f),
-        Rgb::new(0x14, 0x15, 0x12),
+        Rgb::new(0x29, 0x2a, 0x25),
         Rgb::new(0x1b, 0x1c, 0x19),
-        Rgb::new(0x21, 0x22, 0x20),
+        Rgb::new(0x08, 0x09, 0x07),
     ],
-    dark_text: Rgb::new(0x10, 0x11, 0x0f),
     is_dark: true,
     solid: |l| (l + 0.06).clamp(0.5, 0.85),
     solid_chroma: 0.85,
-    subtle: (0.27, 0.25, 0.05),
+    tint: 0.2,
     text: (0.78, 0.14),
     ring: (0.7, 0.15),
     chart: (0.66, 0.17),
@@ -85,8 +88,6 @@ const DARK: Theme = Theme {
 pub(super) struct Shades {
     pub(super) solid: Rgb,
     pub(super) foreground: Rgb,
-    pub(super) hover: Rgb,
-    pub(super) subtle: Rgb,
     pub(super) text: Rgb,
     pub(super) ring: Rgb,
     pub(super) chart: Rgb,
@@ -111,33 +112,27 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     let at = |l, chroma| Oklch { l, chroma, ..brand };
     let solid_chroma = brand.chroma * theme.solid_chroma;
     let start = at((theme.solid)(brand.l), solid_chroma);
-    let first = to_rgb(start);
-    let foreground = if contrast(WHITE, first) >= contrast(theme.dark_text, first) {
-        WHITE
-    } else {
-        theme.dark_text
-    };
+    let foreground = text_on(to_rgb(start));
     // A solid under white text darkens until the text reads, and one under dark text lightens.
-    let away = foreground != WHITE;
-    let (solid_l, solid) = fit(start, away, &[foreground], 4.5, 1.0);
-    let hover_l = if away { solid_l + 0.05 } else { solid_l - 0.05 };
-    let (_, hover) = fit(at(hover_l, solid_chroma), away, &[foreground], 4.5, 1.0);
-    let (subtle_l, scale, most) = theme.subtle;
-    let subtle = to_rgb(at(subtle_l, (brand.chroma * scale).min(most)));
+    let solid = fit(start, foreground != WHITE, &[foreground], 4.5, 0.0);
     let mut behind_text = theme.surfaces.to_vec();
-    behind_text.push(subtle);
+    behind_text.extend(theme.surfaces.map(|surface| over(solid, surface, theme.tint)));
     let shade = |(l, most): (f64, f64)| at(l, brand.chroma.min(most));
-    let (_, text) = fit(shade(theme.text), theme.is_dark, &behind_text, 4.5, 1.0);
-    let (_, ring) = fit(shade(theme.ring), theme.is_dark, &behind_text, 3.0, RING_OPACITY);
-    let (_, chart) = fit(shade(theme.chart), theme.is_dark, &theme.surfaces, 3.0, 1.0);
+    let text = fit(shade(theme.text), theme.is_dark, &behind_text, 4.5, theme.tint);
     Shades {
         solid,
         foreground,
-        hover,
-        subtle,
         text,
-        ring,
-        chart,
+        ring: fit(shade(theme.ring), theme.is_dark, &theme.surfaces, 3.0, 0.0),
+        chart: fit(shade(theme.chart), theme.is_dark, &theme.surfaces, 3.0, 0.0),
+    }
+}
+
+fn text_on(solid: Rgb) -> Rgb {
+    if contrast(WHITE, solid) >= contrast(DARK_TEXT, solid) {
+        WHITE
+    } else {
+        DARK_TEXT
     }
 }
 
@@ -150,17 +145,18 @@ fn over(color: Rgb, background: Rgb, opacity: f64) -> Rgb {
     )
 }
 
-fn fit(mut color: Oklch<f64>, lighter: bool, backgrounds: &[Rgb], ratio: f64, opacity: f64) -> (f64, Rgb) {
+// Moves the color until it holds the ratio on each background, and on its own tint over them.
+fn fit(mut color: Oklch<f64>, lighter: bool, backgrounds: &[Rgb], ratio: f64, tint: f64) -> Rgb {
     color.l = color.l.clamp(0.0, 1.0);
     loop {
         let rgb = to_rgb(color);
         let at_end = if lighter { color.l >= 1.0 } else { color.l <= 0.0 };
         if at_end
-            || backgrounds
-                .iter()
-                .all(|background| contrast(over(rgb, *background, opacity), *background) >= ratio)
+            || backgrounds.iter().all(|background| {
+                contrast(rgb, *background) >= ratio && contrast(rgb, over(rgb, *background, tint)) >= ratio
+            })
         {
-            return (color.l, rgb);
+            return rgb;
         }
         color.l = (color.l + if lighter { 0.005 } else { -0.005 }).clamp(0.0, 1.0);
     }
@@ -231,26 +227,18 @@ mod tests {
         }
     }
 
-    // The default cobalt and The Forge's blue, as `go/branding_palette_test.go` derives them: solid, foreground, hover,
-    // subtle, text, ring and chart, in light and dark mode.
-    const SHADES: [(&str, [&str; 7], [&str; 7]); 2] = [
+    // The default cobalt and The Forge's blue, as `go/branding_palette_test.go` derives them: solid, foreground,
+    // text, ring and chart, in light and dark mode.
+    const SHADES: [(&str, [&str; 5], [&str; 5]); 2] = [
         (
             "#3654d5",
-            [
-                "#3654d5", "#ffffff", "#2a44c4", "#ecf2ff", "#3552d3", "#141a94", "#3e5ed8",
-            ],
-            [
-                "#4c6cd9", "#ffffff", "#3f5dc8", "#1c253f", "#99b5ff", "#9bb6ff", "#668af9",
-            ],
+            ["#3654d5", "#ffffff", "#304ccc", "#4364df", "#3e5ed8"],
+            ["#4c6cd9", "#ffffff", "#b2c8ff", "#7798fb", "#668af9"],
         ),
         (
             "#1447e6",
-            [
-                "#1447e6", "#ffffff", "#0834d4", "#ebf2ff", "#2655d3", "#032096", "#3261d8",
-            ],
-            [
-                "#3164e7", "#ffffff", "#2353d6", "#1a263f", "#94b6ff", "#96b8ff", "#5d8cf9",
-            ],
+            ["#1447e6", "#ffffff", "#214fcc", "#3767de", "#3261d8"],
+            ["#3164e7", "#ffffff", "#aac6ff", "#6f9bfb", "#5d8cf9"],
         ),
     ];
 
@@ -259,15 +247,7 @@ mod tests {
         for (brand, light, dark) in SHADES {
             let palette = Palette::derive(parse(brand).unwrap());
             for (mode, shades, expected) in [("light", palette.light, light), ("dark", palette.dark, dark)] {
-                let derived = [
-                    shades.solid,
-                    shades.foreground,
-                    shades.hover,
-                    shades.subtle,
-                    shades.text,
-                    shades.ring,
-                    shades.chart,
-                ];
+                let derived = [shades.solid, shades.foreground, shades.text, shades.ring, shades.chart];
                 for (shade, expected) in derived.into_iter().zip(expected) {
                     assert_eq!(shade, rgb(expected), "{brand} in {mode} mode");
                 }
@@ -280,7 +260,6 @@ mod tests {
         for brand in ["#3654d5", "#1447e6", "#16a34a", "#dc2626", "#9333ea"] {
             let Palette { light, dark } = Palette::derive(parse(brand).unwrap());
             assert!(oklch(dark.solid).chroma < oklch(light.solid).chroma, "{brand}");
-            assert!(oklch(dark.hover).chroma < oklch(light.hover).chroma, "{brand}");
         }
     }
 
@@ -311,12 +290,11 @@ mod tests {
                     );
                 };
                 pass(shades.foreground, shades.solid, 4.5);
-                pass(shades.foreground, shades.hover, 4.5);
-                pass(shades.text, shades.subtle, 4.5);
-                pass(over(shades.ring, shades.subtle, RING_OPACITY), shades.subtle, 3.0);
                 for surface in theme.surfaces {
                     pass(shades.text, surface, 4.5);
-                    pass(over(shades.ring, surface, RING_OPACITY), surface, 3.0);
+                    pass(shades.text, over(shades.text, surface, theme.tint), 4.5);
+                    pass(shades.text, over(shades.solid, surface, theme.tint), 4.5);
+                    pass(shades.ring, surface, 3.0);
                     pass(shades.chart, surface, 3.0);
                 }
             }

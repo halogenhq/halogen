@@ -34,6 +34,15 @@ func CountryNameInfolist(c *models.Customer) *entries.Infolist {
 
 //#endregion infolists/text-entry/country-name
 
+//#region infolists/text-entry/avatar
+
+// PersonInfolist shows the customer's initials before the name.
+func PersonInfolist(c *models.Customer) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&c.Name).Avatar())
+}
+
+//#endregion infolists/text-entry/avatar
+
 //#region infolists/text-entry/27
 
 // TagLinesInfolist puts each of the customer's tags on a line.

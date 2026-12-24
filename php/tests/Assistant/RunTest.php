@@ -152,7 +152,7 @@ it('asks the policy again once the user approved, and lets a proposal lapse', fu
     $desk->ada->update(['role' => 'editor']);
     $asked = $chat->send('Again');
     travel(61)->minutes();
-    $chat->approve($asked)->assertToolError('update-record', 'proposal lapsed');
+    $chat->approve($asked)->assertToolError('update-record', 'request expired');
     expect($desk->article->refresh()->title)->toBe('Borrowing');
 });
 
@@ -226,7 +226,7 @@ it('tells the user nothing of a provider that failed but that it did', function 
     expect(array_column($answer->chunks, 'type'))->toBe(['start', 'message-metadata', 'error', 'finish']);
 })->with([
     [500, 'The assistant isn\'t available right now. Try again in a moment.'],
-    [413, 'The request is too large for the model. Start a new conversation, or ask about fewer records.'],
+    [413, 'Too much for one request. Ask about fewer records, or start a new conversation.'],
 ]);
 
 it('answers a call that no tool takes, and one past the most of a step', function () {
@@ -237,8 +237,8 @@ it('answers a call that no tool takes, and one past the most of a step', functio
     foreach (range(1, 8) as $_) {
         $many = $many->andCall('list-records', ['resource' => 'issues']);
     }
-    $fake = $this->fakeAssistant($many, Reply::text('Done.'));
-    $answer = $this->panel('aide', $desk->forge)->assistant()->send('Go')->assertToolError('drop-tables', 'No tool')->assertText('Done.');
+    $fake = $this->fakeAssistant($many, Reply::text('Done'));
+    $answer = $this->panel('aide', $desk->forge)->assistant()->send('Go')->assertToolError('drop-tables', 'No tool')->assertText('Done');
 
     expect($answer->called('tool-output-available', 'list-records'))->toHaveCount(7);
     $fake->assertPrompted('A step makes 8 calls at most');
@@ -350,7 +350,7 @@ it('ends an answer that streams for more than five minutes', function (string $d
     });
     Http::fake(fn () => Create::promiseFor(new HttpResponse(200, ['Content-Type' => 'text/event-stream'], $body)));
 
-    $this->panel('aide', $desk->forge)->assistant()->send('Go')->assertFailed('The answer stopped after 5 minutes. Ask again to go on.');
+    $this->panel('aide', $desk->forge)->assistant()->send('Go')->assertFailed('The answer stopped after 5 minutes. Ask again to continue.');
     expect($minutes)->toBeLessThan(8);
 })->with([
     'words' => '{"content":"And on. "}',

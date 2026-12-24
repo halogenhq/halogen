@@ -31,7 +31,7 @@ impl halogen::Page for RegisterStorePage {
     async fn submit(user: &User, data: NewStore) -> laravel::Result<ActionResult> {
         if halogen::tenancy::is_reserved_slug(&data.slug) {
             return Err(InvalidInput::new()
-                .with("slug", "The panel uses this address for a page of its own.")
+                .with("slug", "This address is taken. Choose another.")
                 .into());
         }
         let store = create!(Store {

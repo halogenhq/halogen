@@ -165,6 +165,8 @@ test.describe('on a phone', () => {
 
     test('the sub-navigation and the badges', async ({ page }) => {
         await signIn(page, 'admin');
+        // Narrower than the post's pages, which fit a wider phone.
+        await page.setViewportSize({ width: 320, height: 844 });
         await page.goto('/admin/forge/posts/58');
         const pages = page.getByRole('navigation', { name: 'Pages' });
         // Once the fade's transition ends.

@@ -1,34 +1,11 @@
 /*
- * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
- * remove button, after the handle and before the move buttons of pairs that reorder, which go under them where the field is
- * narrow; a colour picker's swatch without a
- * colour, struck through, and its transparency slider's gradient over a checkerboard, which shows what the colour lets
- * through; the rich editor's placeholder in its empty first paragraph, as Tiptap's placeholder extension marks it, the
- * marker of a collapsible section's toggle, and what the editor draws beyond its content; a field's label beside its
- * control; a segmented time input inside an input group; and the controls of a table repeater's cells, which fill the
- * cell that their column sizes, whatever width their kind takes elsewhere (`max-w-field-*`).
+ * Parts of the fields that the registry doesn't draw: a colour picker's transparency slider over a checkerboard, which
+ * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as
+ * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
+ * its content; a field's label beside its control; the controls that fill their column, whatever width their kind takes
+ * elsewhere, as those of cards beside each other and of a table repeater's cells do; and a toggle that is a row of its
+ * card.
  */
-
-@utility grid-cols-key-value {
-    grid-template-columns: 1fr 1fr var(--control-h);
-}
-
-@utility grid-cols-key-value-sortable {
-    grid-template-columns: auto 1fr 1fr auto;
-}
-
-@utility grid-cols-key-value-stacked {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
-}
-
-@utility swatch-none {
-    background-image: linear-gradient(
-        to top right,
-        transparent calc(50% - 1px),
-        var(--danger) 50%,
-        transparent calc(50% + 1px)
-    );
-}
 
 @utility alpha-track {
     background-image:
@@ -54,28 +31,40 @@
     }
 }
 
-/*
- * The pressed fill marks the selected segment. Forced colours drop the fill and every shadow, so there an outline
- * inside the border marks it, apart from the focus ring outside.
- */
-@utility selected-segment {
-    @media (forced-colors: active) {
-        outline: 2px solid;
-        outline-offset: -4px;
+@utility controls-fill {
+    & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
+        @apply max-w-none;
+    }
+    /* A date takes the room that its time leaves, and a range's ends a column each. */
+    & [data-slot='date-time'] > :is([data-slot='input-group'], [data-slot='date-picker']) {
+        @apply flex-[1_1_8rem];
+    }
+    & [data-slot='date-range'] {
+        @apply grid grid-cols-1 gap-x-4 gap-y-5;
+
+        @container (width >= 28rem) {
+            @apply grid-cols-2;
+        }
+    }
+}
+
+/* Empty lists in a row, each one line of its label and its Add button, part by a rule. */
+@utility empty-lists-parted {
+    & > [data-halogen-field='Repeater']:has(> [data-empty]) + [data-halogen-field='Repeater']:has(> [data-empty]) {
+        @apply -mt-1 border-t pt-4;
     }
 }
 
 @utility fields-fill {
-    & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
-        @apply max-w-none;
-    }
+    @apply controls-fill;
+
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
     & [data-slot='select-trigger'] {
         @apply min-w-full;
     }
     /* A toggle or a checkbox sits on the middle of the inputs beside it. */
     & [data-slot='field'][data-orientation='horizontal'] {
-        @apply min-h-control items-center;
+        @apply min-h-8 items-center;
     }
 }
 
@@ -129,6 +118,25 @@
 }
 
 /*
+ * A toggle of a settings card: its label first and the switch at the row's end, parted from what shows over it by a
+ * rule from one side of the card to the other. The grid's gap gives the room over the rule, which two such rows take
+ * back a part of, as they have no helper text between them.
+ */
+@utility toggle-row {
+    & > [data-slot='field'][data-orientation='horizontal'] {
+        @apply flex-row-reverse;
+    }
+
+    :where(:not([hidden])) ~ & {
+        @apply -mx-(--card-spacing) border-t px-(--card-spacing) pt-4;
+    }
+
+    .toggle-row:where(:not([hidden])) + & {
+        @apply -mt-2;
+    }
+}
+
+/*
  * What the rich editor draws beyond its content: a collapsible section's toggle beside its summary and content, its
  * content hidden while it is closed, the dashed bounds of a grid's columns, and the others' carets with their names.
  * Its blocks keep clear of a sticky toolbar, whose height the toolbar gives, as the browser moves the caret by itself.
@@ -143,10 +151,7 @@
     }
 
     & [data-type='details'] > button {
-        width: var(--hit);
-        height: var(--hit);
-        color: var(--muted-foreground);
-        @apply shrink-0 rounded disclosure-marker;
+        @apply size-6 shrink-0 rounded text-muted-foreground pointer-coarse:size-11 disclosure-marker;
     }
 
     & [data-type='details'].is-open > button {
@@ -154,11 +159,11 @@
     }
 
     & [data-type='details'] > div {
-        @apply min-w-0 flex-1;
+        @apply min-w-0 flex-1 pointer-coarse:py-2;
     }
 
     & [data-type='details'] summary {
-        @apply font-medium;
+        @apply list-none font-medium;
     }
 
     & [data-type='detailsContent'][hidden] {
@@ -175,47 +180,5 @@
 
     & .collaboration-caret-label {
         @apply absolute -top-5 -start-px rounded-sm rounded-es-none px-1 text-xs font-medium whitespace-nowrap text-white;
-    }
-}
-
-/*
- * A segmented time input drawn as an input group. Its segments take the focus in turn, and the group's own rings look
- * for an input group's control, so the group draws the focus ring while a segment has it, and the invalid ring from its
- * own `aria-invalid`, as the registry's input draws them. A segment is as wide as its `size` unless it sizes to its
- * text: from a 24 px target that holds two tabular digits, the day period, such as PM or CH, takes what it needs.
- */
-@utility time-segments {
-    @apply px-2.5 text-sm tabular-nums pointer-coarse:text-base;
-
-    &:focus-within {
-        border-color: var(--ring);
-        box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
-    }
-
-    &[aria-invalid='true'] {
-        border-color: var(--destructive);
-        box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
-
-        @variant dark {
-            border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
-            box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
-        }
-    }
-
-    & [data-slot='time-input-segment'] {
-        @apply min-h-6 rounded-sm px-0.5 text-center outline-none;
-    }
-
-    & [data-slot='time-input-segment']:not([data-type='literal']) {
-        @apply min-w-6 field-sizing-content;
-    }
-
-    & [data-slot='time-input-segment']:focus {
-        background-color: var(--accent);
-        color: var(--accent-foreground);
-    }
-
-    & [data-slot='time-input-segment'][data-empty] {
-        color: var(--muted-foreground);
     }
 }

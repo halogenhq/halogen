@@ -1522,7 +1522,7 @@ export interface Flash {
      */
     recoveryCodes?: string[];
     /**
-     * The toasts to show, in the order the request sent them, such as a save's "Created." and the
+     * The toasts to show, in the order the request sent them, such as a save's "Created" and the
      * toast of the resource's `after_create` hook beside it.
      */
     toasts?: Notification[];
@@ -5954,7 +5954,7 @@ export interface DiscussionThread {
  */
 export interface PageError {
     /**
-     * The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+     * The error's message, which a `402`, a `403` and a `410` show, since the policy or the panel writes it for
      * the user.
      */
     message: string;
@@ -8495,6 +8495,10 @@ export type TextEntry = EntryBase &
          * Where the icon sits: before the value by default, or after it.
          */
         iconPosition?: IconPosition;
+        /**
+         * The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.
+         */
+        icons?: ValueIcon[];
     };
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -9831,6 +9835,10 @@ export type DateRangePicker = Visibility & {
      * Text shown under the inputs.
      */
     helperText?: string;
+    /**
+     * Whether the label is only read out to screen readers.
+     */
+    hiddenLabel?: boolean;
     /**
      * The label of the range, which names its group of inputs.
      */
@@ -12285,6 +12293,10 @@ export interface RecordActionState {
  */
 export interface TextFormat {
     /**
+     * Whether the initials of the person that the value names show before it, in a tone that the name picks.
+     */
+    avatar?: boolean;
+    /**
      * Whether the value shows as a badge.
      */
     badge?: boolean;
@@ -12463,6 +12475,22 @@ export interface NumberFormat {
     locale?: string;
 }
 /**
+ * The icon of the cells whose value is `value`, the column's value as the record carries it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueIcon".
+ */
+export interface ValueIcon {
+    /**
+     * The icon shown for the value.
+     */
+    icon: Icon;
+    /**
+     * The value, as the record carries it.
+     */
+    value: unknown;
+}
+/**
  * Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
  * it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
  * that a field it hides submits nothing. A layout whose every component hides hides too.
@@ -12547,22 +12575,6 @@ export interface ImageDimensions {
      * How wide the image is at least.
      */
     minWidth?: number;
-}
-/**
- * The icon of the cells whose value is `value`, the column's value as the record carries it.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ValueIcon".
- */
-export interface ValueIcon {
-    /**
-     * The icon shown for the value.
-     */
-    icon: Icon;
-    /**
-     * The value, as the record carries it.
-     */
-    value: unknown;
 }
 /**
  * A column of a `RepeatableEntry`'s table, which heads the cells of one of its children.
@@ -13302,6 +13314,10 @@ export interface QueryConstraint {
  * via the `definition` "Calendar".
  */
 export interface Calendar {
+    /**
+     * The color of the records on the days, `primary` unless set.
+     */
+    color?: Color;
     /**
      * The view that opens when the query names none, the month unless set.
      */
@@ -14079,7 +14095,7 @@ export interface FormStatePatch {
     };
 }
 /**
- * A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
+ * A message shown to the user as a toast, such as "Saved", or kept in their notifications.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Notification".
@@ -14551,7 +14567,7 @@ export interface Table {
      */
     countLimit?: number;
     /**
-     * Whether the create page offers "Create & create another".
+     * Whether the create page offers "Create and add another".
      */
     createAnother?: boolean;
     /**
@@ -15917,7 +15933,7 @@ export interface Auth {
  */
 export interface Impersonation {
     /**
-     * Where "Stop impersonating" sends its `DELETE`.
+     * Where "Return to your account" sends its `DELETE`.
      */
     stopUrl: string;
 }

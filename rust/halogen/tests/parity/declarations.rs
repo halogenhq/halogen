@@ -1088,15 +1088,26 @@ fn time_picker_steps() -> Vec<Built> {
 }
 
 fn date_range_picker() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Meetup>::new()
-            .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
-                .label("When")
-                .helper_text("Venues book their rooms by the quarter hour.")
-                .timezone("Asia/Ho_Chi_Minh")
-                .minutes_step(15),))
-            .to_schema(),
-    )]
+    vec![
+        Built::form(
+            Form::<Meetup>::new()
+                .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                    .label("When")
+                    .helper_text("Venues book their rooms by the quarter hour.")
+                    .timezone("Asia/Ho_Chi_Minh")
+                    .minutes_step(15),))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Meetup>::new()
+                .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                    .label("When")
+                    .hidden_label()
+                    .timezone("Asia/Ho_Chi_Minh")
+                    .minutes_step(15),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn slider() -> Vec<Built> {
@@ -1835,6 +1846,7 @@ fn text_entry() -> Vec<Built> {
                             ("draft".to_owned(), Color::Gray),
                             ("published".to_owned(), Color::Success),
                         ])
+                        .icons([("published".to_owned(), Icon::Check)])
                         .labels([("published".to_owned(), "Live")]),
                     TextEntry::new(Post::excerpt)
                         .line_clamp(2)
@@ -1877,7 +1889,7 @@ fn text_entry() -> Vec<Built> {
         Built::infolist(
             Infolist::with_relations([EntryRelation::column(author, Staff::name, "author__name", no_author)])
                 .components((
-                    TextEntry::relationship(author, Staff::name).label("Author"),
+                    TextEntry::relationship(author, Staff::name).label("Author").avatar(),
                     TextEntry::computed("words", |_: &Post| 1200).label("Words").numeric(0),
                 ))
                 .to_schema(),
@@ -2222,6 +2234,7 @@ fn text_column() -> Vec<Built> {
             .columns((
                 TextColumn::relationship(author, Staff::name)
                     .label("Author")
+                    .avatar()
                     .sortable()
                     .searchable(),
                 TextColumn::count(author).label("Authors"),
@@ -2801,6 +2814,15 @@ fn calendar() -> Vec<Built> {
                 )
                 .to_schema(),
         ),
+        Built::table(
+            table()
+                .calendar(
+                    Calendar::new(Post::published_at)
+                        .title(Post::title)
+                        .color(Color::Success),
+                )
+                .to_schema(),
+        ),
     ]
 }
 
@@ -2868,7 +2890,9 @@ fn select_column_relationship() -> Vec<Built> {
             TextColumn::new(Post::title),
             SelectColumn::relationship(Post::author_id, Staff::name)
                 .label("Author")
-                .searchable_options(),
+                .searchable_options()
+                // The list runs the closure on the server; the first row below carries its color.
+                .color_with(|_: &Post| None),
         ))
         .to_schema();
     vec![Built::table(table)]

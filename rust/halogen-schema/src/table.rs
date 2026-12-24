@@ -35,7 +35,7 @@ pub struct Table {
     /// alike, in turn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub default_sort_then: Vec<DefaultSort>,
-    /// Whether the create page offers "Create & create another".
+    /// Whether the create page offers "Create and add another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
     /// Whether the table can be searched: it has a column to search in. Otherwise the page shows no
@@ -404,6 +404,8 @@ pub struct Calendar {
     pub end: Option<String>,
     /// The model's column that names a record, in place of the resource's record title.
     pub title: Option<String>,
+    /// The color of the records on the days, `primary` unless set.
+    pub color: Option<Color>,
     /// The view that opens when the query names none, the month unless set.
     pub default_view: Option<crate::props::CalendarView>,
     /// Whether the records keep their place.

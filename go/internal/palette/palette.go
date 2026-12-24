@@ -1,11 +1,11 @@
 // Package palette derives the shades of a color that a panel's tokens need
 // from one brand color (DS-02): each slot keeps the brand's hue and its
-// chroma up to the slot's limit, softer for the dark theme's solid and
-// hover, starts at the lightness of the default theme's own slot and moves
-// away from what it sits on until it reaches WCAG 2.x contrast against the
-// theme's surfaces. csscolorparser reads the brand color and converts it to
-// and from Oklch; this package holds only Halogen's policy, as the Rust
-// implementation's palette does.
+// chroma up to the slot's limit, softer for the dark theme's solid, starts at
+// the lightness of the default theme's own slot and moves away from what it
+// sits on until it reaches WCAG 2.x contrast against the theme's surfaces.
+// csscolorparser reads the brand color and converts it to and from Oklch; this
+// package holds only Halogen's policy, as the Rust implementation's palette
+// does.
 package palette
 
 import (
@@ -22,10 +22,11 @@ func (c rgb) String() string {
 	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
 }
 
-var white = rgb{255, 255, 255}
-
-// The opacity that the renderer's controls draw their focus ring at, where it holds its contrast.
-const ringOpacity = 0.5
+// The two texts on a solid: white, and the near-black of the default theme.
+var (
+	white    = rgb{255, 255, 255}
+	darkText = rgb{0x15, 0x17, 0x13}
+)
 
 // The hue is in radians.
 type oklch struct {
@@ -89,46 +90,43 @@ func contrast(a, b rgb) float64 {
 
 // As @halogenhq/core's css/tokens.css has them.
 type paletteTheme struct {
-	// The background, inset, card and popover surfaces.
+	// The background, muted, card and sidebar surfaces.
 	surfaces [4]rgb
-	// The near-black text that a light solid takes instead of white.
-	darkText rgb
 	// Text, rings and chart marks get lighter to stand out on dark surfaces.
 	isDark bool
 	solid  func(l float64) float64
 	// Dark surfaces soften the brand's chroma, so that a large fill doesn't glare.
 	solidChroma float64
-	subtle      [3]float64
-	text        [2]float64
-	ring        [2]float64
-	chart       [2]float64
+	// The opacity of the tint that the color draws under its own text.
+	tint  float64
+	text  [2]float64
+	ring  [2]float64
+	chart [2]float64
 }
 
 var lightTheme = paletteTheme{
-	surfaces:    [4]rgb{{0xfa, 0xfa, 0xf9}, {0xf5, 0xf5, 0xf3}, white, white},
-	darkText:    rgb{0x15, 0x17, 0x13},
+	surfaces:    [4]rgb{{0xfa, 0xfa, 0xf9}, {0xf5, 0xf5, 0xf3}, white, {0xf0, 0xf0, 0xed}},
 	solid:       func(l float64) float64 { return min(max(l, 0.45), 0.8) },
 	solidChroma: 1,
-	subtle:      [3]float64{0.96, 0.2, 0.04},
+	tint:        0.1,
 	text:        [2]float64{0.5, 0.2},
 	ring:        [2]float64{0.55, 0.19},
 	chart:       [2]float64{0.53, 0.19},
 }
 
 var darkTheme = paletteTheme{
-	surfaces:    [4]rgb{{0x10, 0x11, 0x0f}, {0x14, 0x15, 0x12}, {0x1b, 0x1c, 0x19}, {0x21, 0x22, 0x20}},
-	darkText:    rgb{0x10, 0x11, 0x0f},
+	surfaces:    [4]rgb{{0x10, 0x11, 0x0f}, {0x29, 0x2a, 0x25}, {0x1b, 0x1c, 0x19}, {0x08, 0x09, 0x07}},
 	isDark:      true,
 	solid:       func(l float64) float64 { return min(max(l+0.06, 0.5), 0.85) },
 	solidChroma: 0.85,
-	subtle:      [3]float64{0.27, 0.25, 0.05},
+	tint:        0.2,
 	text:        [2]float64{0.78, 0.14},
 	ring:        [2]float64{0.7, 0.15},
 	chart:       [2]float64{0.66, 0.17},
 }
 
 type shades struct {
-	solid, foreground, hover, subtle, text, ring, chart rgb
+	solid, foreground, text, ring, chart rgb
 }
 
 // Palette is a color's shades in the light and the dark theme.
@@ -144,28 +142,28 @@ func deriveShades(brand oklch, theme paletteTheme) shades {
 	at := func(l, chroma float64) oklch { return oklch{l, chroma, brand.hue} }
 	solidChroma := brand.chroma * theme.solidChroma
 	start := at(theme.solid(brand.l), solidChroma)
-	first := toRGB(start)
-	foreground := theme.darkText
-	if contrast(white, first) >= contrast(theme.darkText, first) {
-		foreground = white
-	}
+	foreground := textOn(toRGB(start))
 	// A solid under white text darkens until the text reads, and one under
 	// dark text lightens.
-	away := foreground != white
-	solidL, solid := fit(start, away, []rgb{foreground}, 4.5, 1)
-	hoverL := solidL - 0.05
-	if away {
-		hoverL = solidL + 0.05
+	_, solid := fit(start, foreground != white, []rgb{foreground}, 4.5, 0)
+	behindText := theme.surfaces[:]
+	for _, surface := range theme.surfaces {
+		behindText = append(behindText, over(solid, surface, theme.tint))
 	}
-	_, hover := fit(at(hoverL, solidChroma), away, []rgb{foreground}, 4.5, 1)
-	subtle := toRGB(at(theme.subtle[0], min(brand.chroma*theme.subtle[1], theme.subtle[2])))
-	behindText := append(theme.surfaces[:], subtle)
 	shade := func(slot [2]float64) oklch { return at(slot[0], min(brand.chroma, slot[1])) }
-	_, text := fit(shade(theme.text), theme.isDark, behindText, 4.5, 1)
-	_, ring := fit(shade(theme.ring), theme.isDark, behindText, 3, ringOpacity)
-	_, chart := fit(shade(theme.chart), theme.isDark, theme.surfaces[:], 3, 1)
+	_, text := fit(shade(theme.text), theme.isDark, behindText, 4.5, theme.tint)
+	_, ring := fit(shade(theme.ring), theme.isDark, theme.surfaces[:], 3, 0)
+	_, chart := fit(shade(theme.chart), theme.isDark, theme.surfaces[:], 3, 0)
 
-	return shades{solid: solid, foreground: foreground, hover: hover, subtle: subtle, text: text, ring: ring, chart: chart}
+	return shades{solid: solid, foreground: foreground, text: text, ring: ring, chart: chart}
+}
+
+func textOn(solid rgb) rgb {
+	if contrast(white, solid) >= contrast(darkText, solid) {
+		return white
+	}
+
+	return darkText
 }
 
 // Blended in sRGB, as the browser composites it.
@@ -178,7 +176,9 @@ func over(color, background rgb, opacity float64) rgb {
 	return mixed
 }
 
-func fit(color oklch, lighter bool, backgrounds []rgb, ratio, opacity float64) (float64, rgb) {
+// fit moves color until it holds ratio on each of backgrounds, and on its own
+// tint over them.
+func fit(color oklch, lighter bool, backgrounds []rgb, ratio, tint float64) (float64, rgb) {
 	color.l = min(max(color.l, 0), 1)
 	for {
 		shown := toRGB(color)
@@ -188,7 +188,7 @@ func fit(color oklch, lighter bool, backgrounds []rgb, ratio, opacity float64) (
 		}
 		passes := true
 		for _, background := range backgrounds {
-			if contrast(over(shown, background, opacity), background) < ratio {
+			if contrast(shown, background) < ratio || contrast(shown, over(shown, background, tint)) < ratio {
 				passes = false
 				break
 			}
@@ -217,18 +217,21 @@ func Of(color string) (Palette, bool) {
 }
 
 // Declarations returns the tokens of the color named name in light or dark
-// mode, as CSS declarations, with the focus ring and the chart mark for the
-// primary color.
+// mode, as CSS declarations: its fill, the text on it and its text on a
+// surface, with the primary color's focus ring and chart mark. The danger
+// color has one token, which the components draw text in, so it takes the
+// shade that reads.
 func (p Palette) Declarations(name string, dark bool) []string {
 	shades := p.light
 	if dark {
 		shades = p.dark
 	}
+	if name == "danger" {
+		return []string{"--destructive:" + shades.text.String()}
+	}
 	tokens := []string{
 		"--" + name + ":" + shades.solid.String(),
 		"--" + name + "-foreground:" + shades.foreground.String(),
-		"--" + name + "-hover:" + shades.hover.String(),
-		"--" + name + "-subtle:" + shades.subtle.String(),
 		"--" + name + "-text:" + shades.text.String(),
 	}
 	if name == "primary" {

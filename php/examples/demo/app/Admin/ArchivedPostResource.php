@@ -49,7 +49,7 @@ final class ArchivedPostResource extends PostResource
 
     public function pageHeading(Page $page): ?PageHeading
     {
-        return $page === Page::Index ? new PageHeading(subheading: __('Posts published more than 90 days ago, for corrections and search updates.')) : null;
+        return $page === Page::Index ? new PageHeading(subheading: __('Published more than 90 days ago')) : null;
     }
 
     public function query(Builder $query): Builder

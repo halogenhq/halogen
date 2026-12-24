@@ -26,11 +26,8 @@ import { flushSync } from 'react-dom';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
-import { cn } from '@/lib/cn';
 
 // Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none".
 const OPERATORS: Record<string, MessageKey> = {
@@ -254,8 +251,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                         <Button
                             type="button"
                             variant="ghost"
-                            iconOnly
-                            size="sm"
+                            size="icon-sm"
                             aria-label={t('table.filters.query_builder.remove_group')}
                             onClick={() => remove(index)}
                         >
@@ -307,11 +303,13 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    {constraintItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {constraintItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
             <Select
@@ -328,11 +326,13 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    {operatorItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {operatorItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
             {kind === 'options' ? (
@@ -348,7 +348,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                         inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
                         aria-label={t('table.filters.query_builder.value')}
                         placeholder={t('table.filters.query_builder.value')}
-                        className={cn('h-control w-auto min-w-32 flex-1', fieldSurface)}
+                        className="h-8 w-auto min-w-32 flex-1"
                         value={typeof rule.value === 'string' ? rule.value : ''}
                         onValueChange={(value) => onChange({ ...rule, value })}
                     />
@@ -357,8 +357,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             <Button
                 type="button"
                 variant="ghost"
-                iconOnly
-                size="sm"
+                size="icon-sm"
                 className="ms-auto"
                 aria-label={t('table.filters.query_builder.remove_rule')}
                 onClick={() => onChange(null)}
@@ -394,12 +393,14 @@ function OptionsValue({
                 </SelectValue>
             </SelectTrigger>
             <SelectContent>
-                {options.map((option) => (
-                    <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
-                        <CheckboxMark />
-                        {option.label}
-                    </SelectItem>
-                ))}
+                <SelectGroup>
+                    {options.map((option) => (
+                        <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
+                            <CheckboxMark />
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectGroup>
             </SelectContent>
         </Select>
     );

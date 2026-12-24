@@ -18,7 +18,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
-        expect(input.classList).toContain('max-w-field-date-time');
+        expect(input.classList).toContain('max-w-80');
         fireEvent.change(input, { target: { value: local } });
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);
@@ -26,15 +26,13 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('draws a disabled date and time as a disabled text input, inside the quiet edge on the surface under them', () => {
+    it('disables the date, each part of the time and the field around them', () => {
         controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
-        const date = screen.getByLabelText('Title').closest('[data-slot="input-group"]')!;
-        for (const control of [date, screen.getByRole('group', { name: 'Time of Title' })]) {
-            expect(control.className.split(' ')).toEqual(
-                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
-            );
-            expect(control.className.split(' ')).not.toContain('bg-card');
-        }
+        const date = screen.getByLabelText('Title');
+        expect(date).toHaveProperty('disabled', true);
+        expect(date.closest('[data-slot="field"]')?.hasAttribute('data-disabled')).toBe(true);
+        const time = within(screen.getByRole('group', { name: 'Time of Title' })).getAllByRole('spinbutton');
+        expect(time.map((segment) => (segment as HTMLInputElement).disabled)).toEqual(time.map(() => true));
     });
 
     it('shows the format of a date, and goes to a birthday by its month and year', async () => {
@@ -71,6 +69,8 @@ describe('DateTimePickerField', () => {
         expect(input.getAttribute('type')).toBe('date');
         // As wide as a typed date, the schema's `inputWidth`, rather than its column.
         expect(input.className).toContain('max-w-(--input-width)');
+        // Its text is 16 px there, and 14 elsewhere.
+        expect(input.className).toContain('pointer-coarse:max-w-[calc(var(--input-width)*16/14)]');
         expect(input.parentElement!.style.getPropertyValue('--input-width')).toBe('10rem');
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
         expect(input).toHaveProperty('value', '2026-12-02');
@@ -88,7 +88,8 @@ describe('DateTimePickerField', () => {
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '2026-12-02T10:30');
         expect(input.getAttribute('step')).toBe('60');
-        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByText('GMT+7')).toBeTruthy();
+        expect(screen.getByText('Asia/Ho_Chi_Minh').getAttribute('role')).toBe('tooltip');
         fireEvent.change(input, { target: { value: '2026-12-02T11:00' } });
         expect(onChange).toHaveBeenLastCalledWith('2026-12-02T04:00:00.000Z');
     });
@@ -144,7 +145,8 @@ describe('DateTimePickerField, designed', () => {
         typeDate('2026-12-02');
         expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
         expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
-        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByText('GMT+7')).toBeTruthy();
+        expect(screen.getByText('Asia/Ho_Chi_Minh').getAttribute('role')).toBe('tooltip');
         expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toContain('title-time-zone');
     });
 
@@ -155,6 +157,9 @@ describe('DateTimePickerField, designed', () => {
         ));
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
         const grid = await screen.findByRole('grid', { name: 'December 2026' });
+        // The month's name and choices sit outside the grid, whose children are rows alone.
+        expect(grid.querySelector('select, [role="heading"], h2, caption')).toBeNull();
+        expect(screen.getByRole('combobox', { name: 'Month' })).toBeTruthy();
         expect(grid.querySelector('[role="columnheader"]')?.getAttribute('aria-label') ?? grid.textContent).toMatch(
             /^Mo/,
         );
@@ -216,16 +221,6 @@ function DatePicker({ component, error }: { component: typeof startPicker; error
     );
 }
 
-describe("the calendar's month (UX-002)", () => {
-    it("sizes its cells by the density's small control height", async () => {
-        render(<DatePicker component={{ ...startPicker, withoutTime: true } as typeof startPicker} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
-        const grid = await screen.findByRole('grid');
-        const calendar = grid.closest<HTMLElement>('[data-slot="calendar"]')!;
-        expect(calendar.style.getPropertyValue('--cell-size')).toBe('var(--control-h-sm)');
-    });
-});
-
 describe("the date and time inputs' rings (UX-029)", () => {
     it("draw the registry's focus halo and an invalid ring around the date and the time", () => {
         render(<DatePicker component={startPicker} error="Pick a start." />);
@@ -235,8 +230,11 @@ describe("the date and time inputs' rings (UX-029)", () => {
         expect(date.getAttribute('data-slot')).toBe('input-group-control');
         expect(group.className).toMatch(/has-\[\[data-slot=input-group-control\]:focus-visible\]:\S*:ring-3/);
         expect(group.className).toMatch(/has-\[\[data-slot\]\[aria-invalid=true\]\]:\S*:ring-3/);
-        // A time's segments take the focus in turn, so core's `time-segments` draws both rings on their group.
-        expect(time.className.split(' ')).toContain('time-segments');
+        // A time's segments take the focus in turn, so each is the control whose rings the group draws.
+        for (const segment of within(time).getAllByRole('spinbutton')) {
+            expect(segment.dataset.slot).toBe('input-group-control');
+            expect(segment.getAttribute('aria-invalid')).toBe('true');
+        }
         for (const control of [date, time]) expect(control.getAttribute('aria-invalid')).toBe('true');
     });
 });
@@ -274,9 +272,9 @@ describe("a stepped time's clock (UX-017)", () => {
 describe("a field's control takes the density's height", () => {
     it("as a date's input and a time's segments, whose day period grows to its text", () => {
         field(null, (props) => <DateTimePickerField component={{ ...base, inputWidth: '10rem' }} {...props} />);
-        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-8');
         const time = screen.getByRole('group', { name: 'Time of Title' });
-        expect(classes(time)).toContain('h-control');
+        expect(classes(time)).toContain('h-8');
         expect(time.className).not.toMatch(/(^|\s)\S*:w-\S+/);
     });
 });

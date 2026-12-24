@@ -35,7 +35,7 @@ it('works in a relation manager as its tab does, under a tenant', function () {
     $manager->viewTable()->assertHeaderActionHidden(AssociateAction::class)->assertRecordActionHidden(EditAction::class, $alpha);
     $manager->linkable(AssociateAction::class, 'free')->assertOk()->assertJsonPath('0.label', 'Free');
 
-    $manager->associate([$free])->assertSaved()->assertNotified(Status::Success, 'Associated.');
+    $manager->associate([$free])->assertSaved()->assertNotified(Status::Success, 'Added');
     $manager->search('free')->table()->assertCanSeeTableRecords($free)->assertCanNotSeeTableRecords($alpha);
     $manager->callAction(DissociateAction::class, $free)->assertSaved();
     $manager->store(['title' => ''])->assertInvalid('title');

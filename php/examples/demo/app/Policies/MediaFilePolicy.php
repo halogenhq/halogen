@@ -19,7 +19,7 @@ final class MediaFilePolicy
 
     public function create(User $user): Response
     {
-        return Response::deny(__('Attach an image to an article from its editor.'));
+        return Response::deny(__('Attach an image to an article from its editor'));
     }
 
     public function update(User $user, MediaFile $image): Response
@@ -32,7 +32,7 @@ final class MediaFilePolicy
         $keeps = $this->keeps($user);
 
         return $keeps->allowed() && $image->isShown()
-            ? Response::deny(__('An article shows this image: take it out of the article first.'))
+            ? Response::deny(__('An article shows this image: take it out of the article first'))
             : $keeps;
     }
 
@@ -40,6 +40,6 @@ final class MediaFilePolicy
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__("The editors keep the articles' images."));
+            : Response::deny(__("The editors keep the articles' images"));
     }
 }

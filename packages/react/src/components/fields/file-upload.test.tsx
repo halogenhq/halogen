@@ -98,10 +98,10 @@ describe('FileUploadField', () => {
         expect(document.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/a.png');
         set(null);
         choose(new File(['x'.repeat(4096)], 'large.png', { type: 'image/png' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 2 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is over 2 kB. Choose a smaller one.');
         fireEvent.click(screen.getByRole('button', { name: 'Remove large.png' }));
         choose(new File(['x'], 'small.png', { type: 'image/png' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is smaller than 1 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is smaller than 1 kB');
         expect(request).not.toHaveBeenCalled();
     });
 
@@ -219,9 +219,6 @@ describe('FileUploadField', () => {
         expect(replace.id).toBe('title');
         // P72: a control at the coarse pointer's height on the card, its label in the foreground over the zone's muted
         // hint, where it read as disabled.
-        expect([...replace.classList]).toEqual(
-            expect.arrayContaining(['h-control-sm', 'bg-card', 'text-foreground', 'dark:bg-transparent']),
-        );
         // The label names the button, so a press on it opens the picker.
         expect(screen.getByRole('button', { name: 'Cover' })).toBe(replace);
         choose(new File(['png'], 'new.png', { type: 'image/png' }));
@@ -239,7 +236,7 @@ describe('FileUploadField', () => {
             <FileUploadField component={cover} target={posts} {...props} />
         ));
         choose(new File(['x'.repeat(4096)], 'large.png', { type: 'image/png' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is over 1 kB. Choose a smaller one.');
         choose(new File(['png'], 'new.png', { type: 'image/png' }));
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
         expect(screen.queryByText('large.png')).toBeNull();
@@ -259,7 +256,9 @@ describe('FileUploadField', () => {
             />
         ));
         choose(new File(['txt'], 'notes.txt', { type: 'text/plain' }), pdf('deck.pdf'));
-        expect((await screen.findByRole('alert')).textContent).toBe("notes.txt isn't a type that this field takes.");
+        expect((await screen.findByRole('alert')).textContent).toBe(
+            "Can't use notes.txt. Choose another type of file.",
+        );
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
         expect((request.mock.calls[0][0] as { data: FormData }).data.get('file')).toMatchObject({ name: 'deck.pdf' });
     });
@@ -355,7 +354,7 @@ describe('FileUploadField', () => {
         expect(screen.getByText('Cropping me.png').getAttribute('role')).toBe('status');
         const dialog = await screen.findByRole('dialog', { name: 'Crop me.png' });
         expect(dialog.querySelector('img')?.getAttribute('src')).toBe('blob:photo');
-        fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+        fireEvent.click(screen.getByRole('button', { name: "Don't upload" }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(screen.queryByText('Cropping me.png')).toBeNull();
         expect(screen.getByText('browse')).toBeTruthy();

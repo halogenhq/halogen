@@ -56,6 +56,21 @@ function issues(locked: boolean) {
 }
 
 describe('ResourceForm', () => {
+    it.each([
+        ['a form of fields, whose card its bar ends with', [text('title', 'Title')], true],
+        [
+            'a form that takes the page, as its bar does',
+            [{ component: 'RichEditor', name: 'body', label: 'Body' }],
+            false,
+        ],
+    ])('draws %s', (_, components, narrow) => {
+        const resource = { ...issues(false), formActionsAreSticky: true } as Resource;
+        resource.form = { ...resource.form, components: components as Component[] };
+        const { container } = render(<ResourceForm resource={resource} />);
+        const bar = container.querySelector('[data-sticky-action-bar] > *')!;
+        expect(bar.className.includes('--form-width')).toBe(narrow);
+    });
+
     it("moves a locked record's wizard between steps without asking the server to validate (B2)", async () => {
         const fetch = vi.spyOn(globalThis, 'fetch');
         render(<ResourceForm resource={issues(true)} record={{ id: 1, title: 'Spring' }} />);
@@ -96,7 +111,7 @@ describe('ResourceForm', () => {
         render(<ResourceForm resource={issues(false)} record={{ id: 1, title: 'Spring' }} />);
         const control = (name: string) => screen.getByRole(name === 'Cancel' ? 'link' : 'button', { name });
         await next();
-        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-control');
+        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-8');
     });
 
     it('draws its form again for the letter that leaves it unsaved, and for none after it', () => {
@@ -132,7 +147,7 @@ describe('ResourceForm', () => {
         const title = () => screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
         expect(title().value).toBe('Spring, rewritten');
 
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard' })));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard changes' })));
         expect(title().value).toBe('Spring');
         expect(remembered.get(key)).toBeNull();
 

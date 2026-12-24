@@ -1,9 +1,7 @@
-import { LoaderCircleIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { cn } from '@/lib/cn';
+import { Spinner as RegistrySpinner } from '@/components/ui/spinner';
 
-// What waits says so in its own words, so the drawing is silent. It stands still under reduced motion, as every
-// `animate-spin` does by the tokens.
-export function Spinner({ className, ...props }: ComponentProps<typeof LoaderCircleIcon>) {
-    return <LoaderCircleIcon aria-hidden="true" className={cn('animate-spin', className)} {...props} />;
+// What waits says so in its own words, in the panel's language, so the registry's status and its English name go.
+export function Spinner(props: ComponentProps<typeof RegistrySpinner>) {
+    return <RegistrySpinner role={undefined} aria-label={undefined} aria-hidden="true" {...props} />;
 }

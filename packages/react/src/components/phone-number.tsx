@@ -10,7 +10,7 @@ export function PhoneNumber({ value, format, linked }: { value: string; format: 
     return (
         <a
             href={phoneUri(value)}
-            className="relative hit-area rounded-sm link-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="relative hit-area rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
             <bdi dir="ltr">{number}</bdi>
         </a>

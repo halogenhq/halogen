@@ -37,7 +37,7 @@ final class SeoPreviewPage extends RecordPage
     public function form(Columns $listing): Form
     {
         return Form::make([
-            Text::make(__('Engines cut a title after about 60 characters and a description after about 160.')),
+            Text::make(__('Engines cut a title after about 60 characters and a description after about 160')),
             TextInput::make($listing->title)->maxLength(60),
             TextInput::make($listing->slug)->prefix('/'),
             Textarea::make($listing->description)->nullable()->maxLength(160)->autosize(),

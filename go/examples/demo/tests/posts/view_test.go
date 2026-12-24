@@ -88,7 +88,6 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 
 	view := editor.Get("/admin/forge/posts/5").
 		AssertInertia("Halogen/Resources/View").
-		AssertProp("resource.infolist.components.0.name", "title").
 		AssertProp("record.id", 5).
 		// The record holds the infolist's entries alone: no form field,
 		// version or option label.
@@ -96,22 +95,23 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 		AssertPropMissing("record.version").
 		AssertPropMissing("optionLabels").
 		// A lazy section's entries wait until it shows.
-		AssertPropMissing("lazyEntries.dates-words-and-comments").
-		AssertPropMissing("record.word_count")
+		AssertPropMissing("lazyEntries.comments").
+		AssertPropMissing("record.comments")
 	if title := view.Prop[string]("record.title"); title == "" {
 		t.Error("the record shows no title")
+	}
+	if words := view.Prop[float64]("record.word_count"); words == 0 {
+		t.Error("the record counts no words")
 	}
 	if author := view.Prop[string]("record.user__name"); author == "" {
 		t.Error("the record names no author")
 	}
-	var lazy map[string]any
-	for _, component := range entries(t, view) {
-		if component["heading"] == "Ngày, số chữ và bình luận" {
-			lazy = component
-		}
+	if lazy := section(t, view, "Bình luận"); lazy == nil || lazy["lazy"] != "comments" {
+		t.Fatalf("the comments are %v", lazy)
 	}
-	if lazy == nil || lazy["lazy"] != "dates-words-and-comments" || lazy["collapsible"] != true {
-		t.Fatalf("the dates, words and comments are %v", lazy)
+	// Where the post stands comes first on a phone.
+	if publishing := section(t, view, "Xuất bản"); publishing == nil || !is(t, publishing["columnOrder"], `{"default": -1}`) {
+		t.Fatalf("the Publishing section is %v", publishing)
 	}
 	// The visibility's icon shows beside its name.
 	visibility := entry(t, view, "visibility")
@@ -119,13 +119,11 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 
-	activity := view.ReloadOnly("lazyEntries.dates-words-and-comments").
-		AssertProp("lazyEntries.dates-words-and-comments.urls", map[string]any{})
-	values := activity.Prop[map[string]any]("lazyEntries.dates-words-and-comments.values")
-	for _, name := range []string{"created_at", "updated_at", "word_count", "comments"} {
-		if _, ok := values[name]; !ok {
-			t.Errorf("the lazy section's entries leave out %s: %v", name, values)
-		}
+	activity := view.ReloadOnly("lazyEntries.comments").
+		AssertProp("lazyEntries.comments.urls", map[string]any{})
+	values := activity.Prop[map[string]any]("lazyEntries.comments.values")
+	if _, ok := values["comments"]; !ok || len(values) != 1 {
+		t.Errorf("the lazy section's entries are %v", values)
 	}
 
 	// The edit page still shows the form, with its version, and the form's
@@ -147,16 +145,10 @@ func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
 	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND", "locale": "vi-VN"}`) {
 		t.Errorf("the admin's fee is %v", fee)
 	}
-	if paid := section(t, page, "Fee"); paid == nil || !slices.Equal(names(paid), []any{"fee"}) {
-		t.Errorf("the admin's fee section is %v", paid)
-	}
 
-	// Neither the section, its entry nor the value reaches an editor.
+	// Neither the entry nor the value reaches an editor.
 	page = tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/2").AssertOK().AssertPropMissing("record.fee")
 	halogentest.ReadInfolist(t, page).AssertInfolistEntryHidden("fee")
-	if paid := section(t, page, "Fee"); paid != nil {
-		t.Errorf("an editor receives the fee section %v", paid)
-	}
 }
 
 func TestAnArticleShowsItsPrivateImagesBySignedURLsButNeverRunsAScript(t *testing.T) {
@@ -200,20 +192,14 @@ func TestACoverShowsByASignedURLUnlessItsFileIsGone(t *testing.T) {
 	editor.Get(cover).AssertOK()
 }
 
-func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T) {
+func TestTheAuthorAndTheOriginalOfferTheirActionsAsThePostDoes(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 
-	// The editor publishes a draft from the heading of when it runs, and
-	// its date offers nothing of its own.
 	draft := editor.Get("/admin/forge/posts/5").AssertOK()
-	publishing := section(t, draft, "Xuất bản")
-	if actions, _ := publishing["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["action"].(map[string]any)["name"] != "publish" || actions[0].(map[string]any)["state"] == nil {
-		t.Errorf("the draft's Publishing heading offers %v", publishing["headerActions"])
-	}
-	if published := entry(t, draft, "published_at"); published["suffixAction"] != nil {
-		t.Errorf("the draft's publishing date offers %v", published["suffixAction"])
+	if handover, _ := entry(t, draft, "user__name")["suffixAction"].(map[string]any); handover == nil || handover["state"] == nil {
+		t.Errorf("the draft's author offers %v", handover)
 	}
 	if original := entry(t, draft, "canonical_url"); original["suffixAction"] != nil {
 		t.Errorf("a post that ran nowhere else offers its original %v", original["suffixAction"])
@@ -226,10 +212,6 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 	original := entry(t, page, "canonical_url")["suffixAction"].(map[string]any)
 	if state := original["state"].(map[string]any); state["url"] != *syndicated.CanonicalURL {
 		t.Errorf("the original leads to %v", state["url"])
-	}
-	// A published post's Publish shows nowhere: its action has no state.
-	if actions, _ := section(t, page, "Xuất bản")["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["state"] != nil {
-		t.Errorf("a published post offers Publish in its Publishing heading: %v", actions)
 	}
 }
 
@@ -263,8 +245,8 @@ func TestAModeratorSeesAPostsTagsAndCommentsButNotItsAuthor(t *testing.T) {
 	if tags := view.Prop[[]string]("record.tags__handle"); len(tags) == 0 {
 		t.Error("the post shows no tags")
 	}
-	comments := view.ReloadOnly("lazyEntries.dates-words-and-comments").
-		Prop[[]map[string]any]("lazyEntries.dates-words-and-comments.values.comments")
+	comments := view.ReloadOnly("lazyEntries.comments").
+		Prop[[]map[string]any]("lazyEntries.comments.values.comments")
 	if len(comments) == 0 {
 		t.Error("the post shows no comments")
 	}

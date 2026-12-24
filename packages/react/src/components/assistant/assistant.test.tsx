@@ -11,6 +11,7 @@ import { AssistantButton, AssistantOwner, reachAssistant } from '@/components/as
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
+import { StateLine } from '@/components/assistant/state-line';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 function composer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
-    const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+    const handlers = { onSend: vi.fn(), onStop: vi.fn() };
     render(<Composer status={undefined} reading={false} {...handlers} {...props} />);
     return { ...handlers, box: screen.getByRole('textbox', { name: 'Message' }) };
 }
@@ -127,15 +128,14 @@ describe('the composer', () => {
     });
 
     it('keeps its state line in the accessibility tree while it is empty, so that a state that comes is read', () => {
-        composer();
+        render(<StateLine status={undefined} working={false} onRetry={() => {}} />);
         const line = screen.getByRole('status');
         expect(line.textContent).toBe('');
-        expect(line.classList).toContain('empty:sr-only');
         expect(line.classList).not.toContain('empty:hidden');
     });
 
     it('keeps the focus on its button as Stop turns into Send at the end of the answer', () => {
-        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        const handlers = { onSend: vi.fn(), onStop: vi.fn() };
         const { rerender } = render(<Composer status="running" reading {...handlers} />);
         const stop = screen.getByRole('button', { name: 'Stop' });
         stop.focus();
@@ -143,8 +143,6 @@ describe('the composer', () => {
         const send = screen.getByRole('button', { name: 'Send' });
         expect(document.activeElement).toBe(send);
         expect(send.getAttribute('aria-disabled')).toBe('true');
-        // Its native attribute stays off, so its look follows UI SDK's state.
-        expect(send.hasAttribute('data-disabled') && send.classList.contains('data-disabled:opacity-50')).toBe(true);
         fireEvent.click(send);
         expect(handlers.onSend).not.toHaveBeenCalled();
     });
@@ -153,13 +151,20 @@ describe('the composer', () => {
         const working = composer({ reading: true, status: 'running' });
         fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
         expect(working.onStop).toHaveBeenCalledOnce();
-        expect(screen.getByRole('status').textContent).toBe('');
         cleanup();
 
-        composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
+        const line = { working: false, onRetry: vi.fn() };
+        const { rerender } = render(<StateLine {...line} status="running" working />);
+        expect(screen.getByRole('status').textContent).toBe('');
+        const failure = { message: 'You have sent 10 messages in a minute.', retryAfter: 42 };
+        rerender(<StateLine {...line} status={undefined} failure={failure} />);
         expect(screen.getByRole('status').textContent).toBe(
-            'You have sent 10 messages in a minute. Try again in 42 seconds.',
+            'You have sent 10 messages in a minute. Try again in 42 seconds',
         );
+        expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+        rerender(<StateLine {...line} status="failed" />);
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(line.onRetry).toHaveBeenCalledOnce();
     });
 
     it('sends nothing past the length that the server takes, and says by how much', () => {
@@ -169,12 +174,6 @@ describe('the composer', () => {
         expect(screen.getByRole('textbox', { name: 'Message', description: '2 characters too many' })).toBe(box);
         fireEvent.keyDown(box, { key: 'Enter' });
         expect(onSend).not.toHaveBeenCalled();
-    });
-
-    it("sits on the panel's surface in dark mode, as the panel's fields do", () => {
-        const { box } = composer();
-        expect(box.className).toContain('dark:bg-transparent');
-        expect(box.className).not.toContain('dark:bg-input/30');
     });
 
     it('gives the focus back to the page with Escape', () => {
@@ -190,7 +189,7 @@ describe('the composer', () => {
     });
 
     it('leaves Escape to the dialog that it lies in over the page, which closes', () => {
-        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        const handlers = { onSend: vi.fn(), onStop: vi.fn() };
         render(
             <div role="dialog" aria-label="Assistant">
                 <Composer status={undefined} reading={false} {...handlers} />
@@ -231,7 +230,7 @@ describe('a proposal', () => {
             />,
         );
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
-        expect(screen.getByText('Publish “Rust in production”').tagName).toBe('P');
+        expect(screen.getByText('Publish “Rust in production”')).toBeTruthy();
         // Each proposal's buttons share their names, so its line describes them.
         expect(screen.getByRole('button', { name: 'Approve', description: 'Publish “Go 1.27”' })).toBeTruthy();
         expect(
@@ -274,7 +273,7 @@ describe('a proposal', () => {
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
         expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
-        expect(card.textContent).toContain('tok_51, over a value that stays hidden');
+        expect(card.textContent).toContain('tok_51, replaces a hidden value');
     });
 
     it('counts the records that its approval writes beyond those it names', () => {
@@ -284,8 +283,8 @@ describe('a proposal', () => {
         const items = screen.getAllByRole('listitem').map((item) => item.textContent);
         expect(items).toEqual(['First pending comment', 'and 39 more records']);
         // A save says nothing of an undo, which another save gives.
-        expect(screen.queryByText('You can undo this.')).toBeNull();
-        expect(screen.queryByText("This can't be undone.")).toBeNull();
+        expect(screen.queryByText('You can undo this')).toBeNull();
+        expect(screen.queryByText("This can't be undone")).toBeNull();
     });
 
     it('names its one record in its summary alone, under which it keeps the line that tells it apart', () => {
@@ -336,12 +335,12 @@ describe('a proposal', () => {
         expect(items).toHaveLength(6);
         expect(items[0]).toBe('Comment by Thu Ha Nguyen 1Line 1 of the comment');
         expect(items[5]).toBe('and 7 more records');
-        expect(screen.getByText('You can undo this.')).toBeTruthy();
+        expect(screen.getByText('You can undo this')).toBeTruthy();
         cleanup();
 
         call.approval!.descriptor = { ...call.approval!.descriptor, undoable: false };
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
-        expect(screen.getByText("This can't be undone.")).toBeTruthy();
+        expect(screen.getByText("This can't be undone")).toBeTruthy();
     });
 });
 
@@ -437,19 +436,42 @@ describe('a message', () => {
                 onAnswer={() => {}}
             />,
         );
-        expect(screen.getByText('The model returned no answer.')).toBeTruthy();
+        expect(screen.getByText('No answer came back. Try again.')).toBeTruthy();
     });
 
-    it('sets the text after the steps apart from their lines, though it opens with a heading', () => {
-        const step = answer('completed').parts[0];
-        const text = { type: 'text' as const, text: '## What waits\n\nTwo posts.', state: 'done' as const };
-        const message = (parts: ConversationMessage['parts']) => ({ ...answer('completed'), parts });
-        const { rerender } = render(
-            <Message message={message([step, text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />,
+    it('keeps the steps that follow each other in one run, which a text ends', () => {
+        const [step, text] = answer('completed').parts;
+        const again = { ...(step as ToolMessagePart), toolCallId: 't2' };
+        const later = { ...(step as ToolMessagePart), toolCallId: 't3' };
+        const { container } = render(
+            <Message
+                message={{ ...answer('completed'), parts: [step, { type: 'step-start' }, again, text, later] }}
+                conversation="c1"
+                conversationsUrl="/c"
+                onAnswer={() => {}}
+            />,
         );
-        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).toContain('mt-2');
-        rerender(<Message message={message([text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
-        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).not.toContain('mt-2');
+        const runs = [...container.querySelectorAll('[data-slot="trace"]')];
+        expect(runs.map((run) => run.querySelectorAll('button').length)).toEqual([2, 1]);
+    });
+
+    it('shows a call at work while its run goes on, and no longer once the run stopped', () => {
+        const call = { ...(answer('completed').parts[0] as ToolMessagePart), output: undefined, title: 'List posts' };
+        const message = (status: 'running' | 'interrupted'): ConversationMessage => ({
+            ...answer('completed'),
+            metadata: { ...answer('completed').metadata, status },
+            parts: [{ ...call, state: 'input-available' }],
+        });
+        const drawn = (shown: ConversationMessage) => (
+            <Message message={shown} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />
+        );
+        const { rerender, container } = render(drawn(message('running')));
+        expect(screen.getByText('List posts')).toBeTruthy();
+        expect(container.querySelector('[data-status="running"]')).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
+        rerender(drawn(message('interrupted')));
+        expect(container.querySelector('[data-status="running"]')).toBeNull();
+        expect(screen.getByRole('button', { name: 'List posts' })).toBeTruthy();
     });
 
     it('opens a step to its arguments as rows, and to their JSON after them', async () => {
@@ -485,10 +507,9 @@ describe('a message', () => {
             ['columns', 'title, stage'],
             ['search', 'Empty'],
         ]);
-        const json = screen.getByText('The arguments as JSON');
+        const json = screen.getByLabelText('Details');
         expect(terms[0].compareDocumentPosition(json) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(json.nextElementSibling?.tagName).toBe('PRE');
-        expect(JSON.parse(json.nextElementSibling!.textContent!)).toEqual(input);
+        expect(JSON.parse(json.textContent!)).toEqual(input);
     });
 
     it("says that a call showed a screen, whose own title heads the screen's card", () => {
@@ -589,8 +610,6 @@ describe('a message', () => {
         );
         fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
         expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
-        // The links stack, so each takes a whole line of a target's height.
-        expect(screen.getByRole('link', { name: 'Great read' }).classList).toContain('min-h-(--hit)');
         expect(screen.getByText('Thanks').tagName).toBe('LI');
         const undo = screen.getByRole('button', { name: 'Undo' });
         undo.focus();
@@ -697,13 +716,12 @@ describe('the assistant', () => {
         expect(icon?.classList.contains('lucide-message-square-text')).toBe(true);
     });
 
-    it('offers its suggestions as rows, each led by an arrow, that ask their question', () => {
+    it('offers its suggestions, which ask their question', () => {
         withAssistant(['What waits for a review?', 'Publish the ready ones']);
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
         render(<Assistant tools={() => null} />);
         const rows = within(screen.getByRole('list', { name: 'Questions to start with' })).getAllByRole('button');
         expect(rows.map((row) => row.textContent)).toEqual(['What waits for a review?', 'Publish the ready ones']);
-        expect(rows[0].firstElementChild?.getAttribute('aria-hidden')).toBe('true');
         rows[1].focus();
         fireEvent.click(rows[1]);
         expect(document.activeElement, 'the composer takes the focus from the question that left').toBe(
@@ -733,9 +751,11 @@ describe('the assistant', () => {
         const box = screen.getByRole('textbox', { name: 'Message' });
         fireEvent.change(box, { target: { value: 'Which posts wait?' } });
         fireEvent.keyDown(box, { key: 'Enter' });
-        const [mine, pending] = within(screen.getByRole('list')).getAllByRole('listitem');
-        expect(mine.textContent).toContain('Which posts wait?');
-        expect(pending.textContent).toBe('Working…');
+        const thread = screen.getByRole('log');
+        expect(within(thread).getByRole('article').textContent).toContain('Which posts wait?');
+        expect(within(thread).getByText('Working…')).toBeTruthy();
+        // The answer is announced as a whole, so the log itself stays quiet.
+        expect(thread.getAttribute('aria-live')).toBe('off');
         expect(document.querySelector('[data-halogen-assistant] [role="status"]')?.textContent).toBe('');
 
         const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' };
@@ -811,67 +831,17 @@ describe('the assistant', () => {
         localStorage.clear();
     });
 
-    it('follows its end as a part grows, stops when the user scrolls up, and brings what the user sends into view', async () => {
+    it('holds the thread in a named region that the keyboard scrolls', async () => {
         withAssistant();
-        localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
-        const resized: (() => void)[] = [];
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                constructor(callback: () => void) {
-                    resized.push(callback);
-                }
-                observe() {}
-                disconnect() {}
-            },
-        );
-        let respond: (data: object) => void = () => {};
-        const request = vi.fn(
-            () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
-        );
-        const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
         render(<Assistant tools={() => null} />);
-        const created = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z' };
-        await act(async () =>
-            respond({
-                conversation: { id: 'c1', title: 'How did publishing go?', lastMessageAt: created.createdAt },
-                messages: [
-                    { id: 'm1', role: 'user', metadata: created, parts: [{ type: 'text', text: 'How did it go?' }] },
-                    {
-                        id: 'm2',
-                        role: 'assistant',
-                        metadata: { ...created, status: 'completed' },
-                        parts: [{ type: 'text', text: 'Twelve posts went out.', state: 'done' }],
-                    },
-                ],
-            }),
-        );
-        const scroller = screen.getByText('Twelve posts went out.').closest<HTMLElement>('.overflow-y-auto')!;
-        let height = 1000;
-        Object.defineProperty(scroller, 'scrollHeight', { get: () => height });
-        Object.defineProperty(scroller, 'clientHeight', { get: () => 400 });
-        const grow = (to: number) => {
-            height = to;
-            act(() => resized.forEach((callback) => callback()));
-        };
-
-        grow(1600);
-        expect(scroller.scrollTop).toBe(1600);
-        scroller.scrollTop = 300;
-        fireEvent.scroll(scroller);
-        grow(2000);
-        expect(scroller.scrollTop).toBe(300);
-
         const box = screen.getByRole('textbox', { name: 'Message' });
         fireEvent.change(box, { target: { value: 'And last quarter?' } });
         fireEvent.keyDown(box, { key: 'Enter' });
-        expect(screen.getByText('And last quarter?')).toBeTruthy();
-        expect(scroller.scrollTop).toBe(2000);
-        client.mockRestore();
+        const region = screen.getByRole('region', { name: 'Conversation' });
+        expect(region.tabIndex).toBe(0);
+        expect(within(region).getByText('And last quarter?')).toBeTruthy();
         fetch.mockRestore();
-        vi.unstubAllGlobals();
-        localStorage.clear();
     });
 });
 
@@ -965,17 +935,6 @@ describe('an answered proposal', () => {
         render(<Message message={answered(false)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
         expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
     });
-
-    it('leads with an icon, as the steps do, and turns its chevron down while it is open', () => {
-        render(<Message message={answered(true)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
-        const line = screen.getByRole('button', { name: 'You approved: Approve 10 comments' });
-        expect(line.firstElementChild?.classList.contains('lucide-user-round-check')).toBe(true);
-        const chevron = line.querySelector('.lucide-chevron-right')!;
-        expect(chevron.classList).toContain('group-data-open/step:rotate-90');
-        expect(line.classList).toContain('group/step');
-        fireEvent.click(line);
-        expect(line.hasAttribute('data-open')).toBe(true);
-    });
 });
 
 describe('a failed step', () => {
@@ -1010,8 +969,8 @@ const noop = () => {};
 
 describe('each state of the assistant', () => {
     it.each<[string, () => ReactNode]>([
-        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
-        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
+        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} />],
+        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} />],
         [
             'waiting for an answer',
             () => (
@@ -1020,7 +979,8 @@ describe('each state of the assistant', () => {
                         calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
                         onAnswer={noop}
                     />
-                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                    <StateLine status="awaitingApproval" working={false} onRetry={noop} />
+                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} />
                 </>
             ),
         ],
@@ -1033,19 +993,18 @@ describe('each state of the assistant', () => {
             () => (
                 <>
                     <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
-                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                    <StateLine status="failed" working={false} onRetry={noop} />
+                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} />
                 </>
             ),
         ],
         [
             'over the limit',
             () => (
-                <Composer
+                <StateLine
                     status={undefined}
-                    reading={false}
+                    working={false}
                     failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
-                    onSend={noop}
-                    onStop={noop}
                     onRetry={noop}
                 />
             ),

@@ -1,7 +1,7 @@
-import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import { recordUrl, type Records, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DataTable } from '@/components/table/data-table';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
 import { Button } from '@/components/patterns/button';
@@ -33,12 +33,15 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         }),
         [data.resource, heading],
     );
+    const { ref, isNarrow } = useNarrow();
     const base = `${panel.path}/${resource.slug}`;
     const embedded: EmbeddedTable = {
         namespace,
         prop: '',
-        withoutPagination: !data.paginated,
+        withoutPagination: !data.paginated || hasOnePage(data.records),
         withoutToolbar: inAnswer,
+        isOnCard: inAnswer,
+        isNarrow: inAnswer && isNarrow,
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => NO_RUNNER,
         url: base,
@@ -53,15 +56,36 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         ),
     };
     return (
-        <DataTable
-            resource={resource}
-            records={data.records}
-            can={data.can}
-            query={data.query}
-            summaries={data.summaries}
-            embedded={embedded}
-        />
+        <div ref={ref}>
+            <DataTable
+                resource={resource}
+                records={data.records}
+                can={data.can}
+                query={data.query}
+                summaries={data.summaries}
+                embedded={embedded}
+            />
+        </div>
     );
 }
+
+// In an answer narrower than this, whose panel the user sizes, a record is a line rather than a table's row.
+const TABLE_FROM = 480;
+
+function useNarrow() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [isNarrow, setNarrow] = useState(true);
+    useLayoutEffect(() => {
+        const element = ref.current!;
+        const measure = () => setNarrow(element.clientWidth < TABLE_FROM);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    return { ref, isNarrow };
+}
+
+const hasOnePage = (records: Records) => 'last_page' in records && records.last_page <= 1;
 
 const NO_RUNNER = { run: () => {}, running: null, modal: null };

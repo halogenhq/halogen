@@ -8,6 +8,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'rea
 import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { ToolButton, toolClassName } from '@/components/fields/editor-toolbar';
 import { Icon } from '@/components/icon';
+import { InputGroupAddon } from '@/components/ui/input-group';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -54,72 +55,73 @@ export function RichEditorToolbar({
 
     return (
         <SharedTips>
-            <Toolbar
-                ref={toolbar}
+            <InputGroupAddon
+                align="block-start"
                 data-editor-toolbar=""
-                aria-label={label}
                 className={cn(
+                    'border-b',
                     // Opaque, since it sticks over the text it scrolls past, on the surface the field shows.
-                    'flex min-w-0 flex-nowrap items-center border-b border-border bg-card p-1',
-                    'in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover',
-                    sticky && 'sticky top-(--sticky-offset) z-sticky',
+                    sticky &&
+                        'sticky top-(--sticky-offset) z-10 rounded-t-[inherit] bg-card in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover',
                 )}
             >
-                {groups.map((group, index) => (
-                    <div
-                        key={groupKey(group)}
-                        data-group={index}
-                        hidden={index >= visible}
-                        className="flex shrink-0 items-center gap-0.5 pe-0.5"
-                    >
-                        {index > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
-                        {group.map((item) =>
-                            isGroup(item) ? (
-                                <ToolbarDropdown key={itemKey(item)} group={item} />
-                            ) : (
-                                <ToolbarTool key={item} tool={item} />
-                            ),
-                        )}
-                    </div>
-                ))}
-                {hidden.length > 0 && (
-                    <div className="flex shrink-0 items-center gap-0.5">
-                        <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />
-                        <DropdownMenu>
-                            <NameTip
-                                name={t('forms.fields.editor.more')}
-                                render={
-                                    <ToolbarButton
-                                        ref={more}
-                                        render={<DropdownMenuTrigger />}
-                                        className={toolClassName}
-                                        onMouseDown={keepSelection}
-                                    />
-                                }
-                            >
-                                <EllipsisIcon aria-hidden="true" />
-                            </NameTip>
-                            <DropdownMenuContent className="w-auto min-w-48">
-                                {hidden.map((group, index) => (
-                                    <Fragment key={groupKey(group)}>
-                                        {index > 0 && <DropdownMenuSeparator />}
-                                        {group.map((item) =>
-                                            isGroup(item) ? (
-                                                <DropdownMenuGroup key={itemKey(item)}>
-                                                    <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
-                                                    <MenuTools tools={item.tools} textual opener={more} />
-                                                </DropdownMenuGroup>
-                                            ) : (
-                                                <MenuTools key={item} tools={[item]} textual opener={more} />
-                                            ),
-                                        )}
-                                    </Fragment>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                )}
-            </Toolbar>
+                <Toolbar ref={toolbar} aria-label={label} className="flex min-w-0 flex-1 flex-nowrap items-center">
+                    {groups.map((group, index) => (
+                        <div
+                            key={groupKey(group)}
+                            data-group={index}
+                            hidden={index >= visible}
+                            className="flex shrink-0 items-center gap-0.5 pe-0.5"
+                        >
+                            {index > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
+                            {group.map((item) =>
+                                isGroup(item) ? (
+                                    <ToolbarDropdown key={itemKey(item)} group={item} />
+                                ) : (
+                                    <ToolbarTool key={item} tool={item} />
+                                ),
+                            )}
+                        </div>
+                    ))}
+                    {hidden.length > 0 && (
+                        <div className="flex shrink-0 items-center gap-0.5">
+                            {visible > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
+                            <DropdownMenu>
+                                <NameTip
+                                    name={t('forms.fields.editor.more')}
+                                    render={
+                                        <ToolbarButton
+                                            ref={more}
+                                            render={<DropdownMenuTrigger />}
+                                            className={toolClassName}
+                                            onMouseDown={keepSelection}
+                                        />
+                                    }
+                                >
+                                    <EllipsisIcon aria-hidden="true" />
+                                </NameTip>
+                                <DropdownMenuContent className="w-auto min-w-48">
+                                    {hidden.map((group, index) => (
+                                        <Fragment key={groupKey(group)}>
+                                            {index > 0 && <DropdownMenuSeparator />}
+                                            {group.map((item) =>
+                                                isGroup(item) ? (
+                                                    <DropdownMenuGroup key={itemKey(item)}>
+                                                        <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
+                                                        <MenuTools tools={item.tools} textual opener={more} />
+                                                    </DropdownMenuGroup>
+                                                ) : (
+                                                    <MenuTools key={item} tools={[item]} textual opener={more} />
+                                                ),
+                                            )}
+                                        </Fragment>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    )}
+                </Toolbar>
+            </InputGroupAddon>
         </SharedTips>
     );
 }
@@ -129,6 +131,7 @@ export function RichEditorToolbar({
 function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: number): number {
     const [visible, setVisible] = useState(count);
     const widths = useRef<number[]>([]);
+    const menu = useRef(0);
 
     useLayoutEffect(() => {
         const element = toolbar.current;
@@ -147,8 +150,10 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
                 setVisible(count);
                 return;
             }
-            const tool = element.querySelector('button')?.getBoundingClientRect().width ?? 0;
-            let used = tool + 4;
+            // A group that is hidden has no button to go by, so the last width that was seen stands.
+            const more = element.querySelector(':scope > :not([data-group]) button') ?? element.querySelector('button');
+            menu.current = more?.getBoundingClientRect().width || menu.current;
+            let used = menu.current + 6;
             let fits = 0;
             while (fits < count && used + sizes[fits] <= room) used += sizes[fits++];
             setVisible(fits);
@@ -235,21 +240,35 @@ function ToolbarDropdown({ group }: { group: ToolbarButtonGroup }) {
 }
 
 // That the selection is in, or that it selects, such as an image.
-function floatingNode(editor: Editor, nodes: string[]): string | undefined {
+function floatingNode(editor: Editor, nodes: string[]): { name: string; at: number } | undefined {
     const { selection } = editor.state;
-    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name)) return selection.node.type.name;
+    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name))
+        return { name: selection.node.type.name, at: selection.from };
     const { $from } = selection;
     for (let depth = $from.depth; depth > 0; depth--) {
-        const name = $from.node(depth).type.name;
-        if (nodes.includes(name)) return name;
+        const { name } = $from.node(depth).type;
+        if (nodes.includes(name)) return { name, at: $from.before(depth) };
     }
     return undefined;
 }
 
+// A table's toolbar sits over the whole table, whose rows it would cover beside the cell that holds the cursor.
+function floatingAnchor(editor: Editor, nodes: string[]) {
+    const node = floatingNode(editor, nodes);
+    const element = node?.name === 'table' ? editor.view.nodeDOM(node.at) : null;
+    // The table's box is as wide as the editor, and its rows as their cells.
+    return element instanceof Element ? (element.querySelector('tbody') ?? element) : null;
+}
+
 // A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
-function belowToolbar(box: HTMLElement | null) {
+function belowToolbar(box: HTMLElement | null, node: string) {
     const toolbar = box?.querySelector('[data-editor-toolbar]');
-    return { boundary: [], padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) } };
+    return {
+        boundary: [],
+        // Beside a narrow table, a toolbar covers no text.
+        fallbackPlacements: node === 'table' ? ['right-start' as const, 'bottom-start' as const] : undefined,
+        padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) },
+    };
 }
 
 // The innermost one shows where two nodes nest, such as a paragraph in a table. They render into `container`, outside
@@ -272,8 +291,9 @@ export function FloatingToolbars({
             editor={editor}
             pluginKey={`halogenFloatingToolbar-${node}`}
             appendTo={() => container.current ?? document.body}
-            shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes) === node}
-            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current) }}
+            shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node}
+            getReferencedVirtualElement={() => floatingAnchor(editor, nodes)}
+            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current, node) }}
             className="z-20"
         >
             <SharedTips>
@@ -296,7 +316,7 @@ export function FloatingToolbars({
 // by itself, as an arrow key does (`editor-content`).
 function useStickyHeight(toolbar: RefObject<HTMLDivElement | null>, sticky: boolean) {
     useLayoutEffect(() => {
-        const element = toolbar.current;
+        const element = toolbar.current?.parentElement;
         const box = element?.parentElement;
         if (!sticky || !element || !box) return;
         const observer = new ResizeObserver(() =>

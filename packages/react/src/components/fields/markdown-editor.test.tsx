@@ -33,7 +33,7 @@ it("types in the registry's Textarea and runs a tool's shortcut on the platform'
         />,
     );
     const textarea = screen.getByLabelText<HTMLTextAreaElement>('Notes');
-    expect(textarea.dataset.slot).toBe('textarea');
+    expect(textarea.dataset.slot).toBe('input-group-control');
     textarea.setSelectionRange(6, 11);
     fireEvent.keyDown(textarea, { key: 'b', ctrlKey: true });
     expect(onChange).not.toHaveBeenCalled();

@@ -65,7 +65,7 @@ export default function Edit({
     return (
         <SubNavigation items={subNavigation}>
             {/* One column, the form's and its managers', whose edges they share. */}
-            <div className={cn('flex flex-col gap-region', formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-3 sm:gap-5', formWidth(resource.form))}>
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -104,6 +104,8 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
         withHeading(
             {
                 title: t('resources.pages.edit.title', { title: name }),
+                // The breadcrumb and the tab say that it is the edit page.
+                heading: name,
                 maxContentWidth: resource.maxContentWidth,
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),

@@ -84,7 +84,7 @@ function NeighbourLink({
             render={
                 <Button
                     variant="outline"
-                    iconOnly
+                    size="icon"
                     disabled={url === null}
                     focusableWhenDisabled
                     render={

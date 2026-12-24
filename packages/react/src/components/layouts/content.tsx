@@ -9,6 +9,7 @@ import {
 } from '@halogenhq/core';
 import { Icon } from '@/components/icon';
 import { EmptyState as EmptyStatePattern } from '@/components/patterns/empty-state';
+import { NameTip } from '@/components/patterns/tip';
 import { cn } from '@/lib/cn';
 
 // The muted text's unless the prime sets one.
@@ -40,9 +41,9 @@ export function IconView({ component }: { component: IconPrime }) {
     const icon = <Icon name={component.icon} aria-hidden="true" className={cn('size-5', color)} />;
     if (!component.label) return icon;
     return (
-        <span role="img" aria-label={component.label} title={component.label} className="inline-flex">
+        <NameTip name={component.label} render={<span role="img" className="inline-flex" />}>
             {icon}
-        </span>
+        </NameTip>
     );
 }
 

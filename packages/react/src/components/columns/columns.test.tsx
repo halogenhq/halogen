@@ -47,6 +47,13 @@ describe('TextColumnCell', () => {
         expect(text({ labels: [{ value: 'review', label: 'In review' }] }, 'draft')).toBe('draft');
     });
 
+    it('shows the initials of a person before the name, out of its accessible text', () => {
+        render(<TextColumnCell column={{ ...base, avatar: true }} value="Bao Le" record={{}} />);
+        const avatar = screen.getByText('BL').closest('[data-slot="avatar"]')!;
+        expect(avatar.getAttribute('aria-hidden')).toBe('true');
+        expect(screen.getByText('Bao Le')).toBeTruthy();
+    });
+
     it('shows a boolean as yes or no, unless a label names it', () => {
         expect(text({}, true)).toBe('Yes');
         cleanup();
@@ -106,7 +113,12 @@ describe('TextColumnCell', () => {
         cleanup();
         expect(text({ limitList: 2, wrap: true }, ['rust', 'react', 'laravel'])).toBe('rust, react and 1 more');
         cleanup();
-        expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rustand 2 more');
+        expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rust and 2 more');
+    });
+
+    it("starts an expandable list's button where the list starts", () => {
+        text({ list: true, limitList: 1, expandableLimitedList: true }, ['rust', 'react']);
+        expect(screen.getByRole('button', { name: 'Show 1 more' }).classList).toContain('px-0');
     });
 
     it('clamps wrapped text and rich text to their lines, and a line that does not wrap to none', () => {
@@ -131,7 +143,9 @@ describe('TextColumnCell', () => {
     });
 
     it('shows the record’s description below the value', () => {
-        expect(text({ description: 'slug' }, 'Hello', { slug: 'hello' })).toBe('Hellohello');
+        const column = { ...base, component: 'TextColumn', description: 'slug' } as Column;
+        const { container } = render(<ColumnCell column={column} value="Hello" record={{ slug: 'hello' }} />);
+        expect(container.textContent).toBe('Hellohello');
     });
 
     it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
@@ -141,7 +155,11 @@ describe('TextColumnCell', () => {
             },
         };
         const { container } = render(
-            <TextColumnCell column={{ ...base, color: 'gray' }} value="Ada" record={record} />,
+            <ColumnCell
+                column={{ ...base, component: 'TextColumn', color: 'gray' } as Column}
+                value="Ada"
+                record={record}
+            />,
         );
         const button = screen.getByRole('button', { name: 'Ada' });
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('ada@example.com');
@@ -164,9 +182,10 @@ describe('TextColumnCell', () => {
         expect(copy.parentElement!.className.split(' ')).toContain('items-center');
     });
 
-    it('cuts the text after its words, with the whole text on hover', () => {
+    it('cuts the text after its words, with the whole text in a tooltip', () => {
         render(<TextColumnCell column={{ ...base, words: 3 }} value="What a year of Rust" record={{}} />);
-        expect(screen.getByTitle('What a year of Rust').textContent).toBe('What a year…');
+        expect(screen.getByText('What a year…')).toBeTruthy();
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('What a year of Rust');
     });
 
     it('splits text at its separator, and lists items as bullet points', () => {
@@ -183,7 +202,6 @@ describe('TextColumnCell', () => {
         expect(screen.getByRole('button', { name: 'Show 2 more' }).getAttribute('aria-expanded')).toBe('false');
     });
 
-    // P72 audit 7: a badge is core's status badge, a small rounded rectangle, in its value's color or else gray.
     it('shows each item of a badge column as a status badge', () => {
         render(
             <TextColumnCell
@@ -193,9 +211,7 @@ describe('TextColumnCell', () => {
             />,
         );
         const review = screen.getByText('review').closest('[data-halogen-badge]');
-        expect(review?.className.split(' ')).toContain('status-badge');
         expect(review?.getAttribute('data-halogen-color')).toBe('warning');
-        expect(review?.hasAttribute('data-slot')).toBe(false);
         expect(screen.getByText('draft').closest('[data-halogen-badge]')?.getAttribute('data-halogen-color')).toBe(
             'gray',
         );
@@ -420,14 +436,14 @@ describe('ProgressColumnCell', () => {
         const thresholds = [{ from: 100, color: 'danger' as const }];
         const color = (value: number, column?: Partial<ProgressColumn>) => {
             cell(value, {}, { maxValue: 80, ...column });
-            const fill = screen.getByRole('progressbar').querySelector<HTMLElement>('[style*="width"]');
+            const bar = screen.getByRole('progressbar').querySelector<HTMLElement>('[data-slot="progress-track"]')!;
             cleanup();
-            return fill?.style.backgroundColor;
+            return bar.style.getPropertyValue('--primary');
         };
         expect([color(6), color(80), color(80, { thresholds })]).toEqual([
             'var(--chart-1)',
             'var(--success)',
-            'var(--danger)',
+            'var(--destructive)',
         ]);
     });
 
@@ -596,6 +612,25 @@ describe('SelectColumnCell', () => {
         }
     });
 
+    it('shows the swatch that the server gave its value, and none for a value chosen since', () => {
+        const options = [
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+        ];
+        const served = { value: { color: 'info' as const } };
+        const cell = (value: string, $cells: ResourceRecord['$cells']) => (
+            <SelectColumnCell column={{ ...base, options }} value={value} record={{ $cells }} write={vi.fn()} />
+        );
+        const { container, rerender } = render(cell('pending', served));
+        const swatch = () => container.querySelector<HTMLElement>('[style*="background"]');
+        expect(swatch()!.style.background).toBe('var(--info)');
+        expect([...swatch()!.parentElement!.classList]).toEqual(expect.arrayContaining(['items-center', 'gap-1.5']));
+        rerender(cell('approved', served));
+        expect(swatch()).toBeNull();
+        rerender(cell('approved', { value: { color: 'success' } }));
+        expect(swatch()!.style.background).toBe('var(--success)');
+    });
+
     it("says how many options a searchable cell's search finds in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
@@ -633,7 +668,7 @@ describe('SelectColumnCell', () => {
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 
-    it("opens its options as wide as they need, with an empty search in a field's look", async () => {
+    it('opens its options as wide as they need, with an empty search', async () => {
         const options = [
             { value: 'uncategorized', label: 'Uncategorized' },
             { value: 'news', label: 'News' },
@@ -654,7 +689,6 @@ describe('SelectColumnCell', () => {
         expect([...popup.classList]).toEqual(
             expect.arrayContaining(['w-max', 'min-w-(--anchor-width)', 'max-w-(--available-width)']),
         );
-        expect(search.closest('[data-slot="input-group"]')?.parentElement, 'kept off the popup slab').not.toBe(popup);
         fireEvent.input(search, { target: { value: 'unc' } });
         fireEvent.keyDown(search, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Search Value' })).toBeNull());

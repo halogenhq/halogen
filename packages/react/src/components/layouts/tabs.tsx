@@ -1,12 +1,13 @@
-import { colorClass, type Tab, type Tabs as TabsComponent } from '@halogenhq/core';
+import { type Tab, type Tabs as TabsComponent } from '@halogenhq/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
+import { SectionBody, SectionCard } from '@/components/patterns/section';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -51,14 +52,14 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
         return () => element.removeEventListener('invalid', reveal, true);
     }, [setOpen]);
 
-    return (
+    const content = (
         <Tabs
             ref={root}
             value={open}
             onValueChange={(value) => value !== null && setOpen(value)}
             orientation={vertical ? 'vertical' : 'horizontal'}
             data-contained={contained || undefined}
-            className={cn(contained && 'section-card gap-4 p-4 data-vertical:flex-row @[30rem]:p-section')}
+            className={contained ? 'gap-4 data-vertical:flex-row' : undefined}
         >
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. The selected
                 tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
@@ -69,7 +70,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                 className={
                     vertical
                         ? 'shrink-0'
-                        : 'tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
+                        : 'max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
                 }
             >
                 {tabs.map(({ tab, errors, count }) => {
@@ -90,24 +91,13 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                             {badge !== undefined && errors === 0 && (
                                 <>
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
-                                    <span
-                                        data-halogen-badge=""
-                                        data-halogen-color={tab.badgeColor ?? undefined}
-                                        className={cn('status-badge', colorClass(tab.badgeColor ?? 'gray', 'subtle'))}
-                                    >
-                                        {badge}
-                                    </span>
+                                    <StatusBadge color={tab.badgeColor ?? undefined}>{badge}</StatusBadge>
                                 </>
                             )}
                             {errors > 0 && (
-                                <span
-                                    aria-hidden
-                                    data-halogen-badge=""
-                                    data-halogen-color="danger"
-                                    className={cn('status-badge', colorClass('danger', 'subtle'))}
-                                >
+                                <StatusBadge aria-hidden color="danger">
                                     {errors}
-                                </span>
+                                </StatusBadge>
                             )}
                         </TabsTrigger>
                     );
@@ -129,5 +119,12 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                 </TabsContent>
             ))}
         </Tabs>
+    );
+    return contained ? (
+        <SectionCard>
+            <SectionBody>{content}</SectionBody>
+        </SectionCard>
+    ) : (
+        content
     );
 }

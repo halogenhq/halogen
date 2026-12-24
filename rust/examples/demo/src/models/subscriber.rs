@@ -111,7 +111,7 @@ impl SubscriberPolicy {
     pub fn export(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Moderator => Access::allow(),
-            _ => Access::deny(lang::get!("Only admins and moderators export the mailing list.")),
+            _ => Access::deny(lang::get!("Only admins and moderators export the mailing list")),
         }
     }
 }
@@ -120,7 +120,7 @@ fn manages(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("Readers' addresses are private."))
+        Access::deny(lang::get!("Readers' addresses are private"))
     }
 }
 

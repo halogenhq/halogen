@@ -15,6 +15,9 @@ pub struct TextColumn {
     pub column: ColumnBase,
     /// How many characters show before the text is cut, with the whole text on hover.
     pub limit: Option<u32>,
+    /// Whether the initials of the person that the value names show before it, in a tone that the name picks.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub avatar: bool,
     /// Whether a button copies the value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub copyable: bool,

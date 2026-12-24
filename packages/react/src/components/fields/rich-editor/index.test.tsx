@@ -29,7 +29,7 @@ describe('RichEditorField', () => {
         expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
         const bold = screen.getByRole('button', { name: 'Bold' });
         expect(bold.getAttribute('aria-pressed')).toBe('false');
-        expect(bold.classList, "a coarse pointer's target high").toContain('pointer-coarse:h-control');
+        expect(bold.classList, "a coarse pointer's target high").toContain('pointer-coarse:h-11');
         fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
         set('<p>Reset</p>');
@@ -38,12 +38,19 @@ describe('RichEditorField', () => {
         await waitFor(() => expect(editor.textContent).toBe(''));
     });
 
-    it('looks and reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
+    it('names the popover of its link', async () => {
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={body} {...props} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Link' }));
+        const popover = await screen.findByRole('dialog', { name: 'Link' });
+        expect(popover.getAttribute('aria-labelledby')).toBeNull();
+    });
+
+    it('reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
         const look = async (component: RichEditor, disabled = false) => {
             controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });
             const editor = await screen.findByRole('textbox', { name: 'Body' });
             const state = {
-                frame: editor.closest('.rounded-lg')!.className,
+                framed: editor.closest('[data-slot="input-group"]') !== null,
                 disabled: editor.getAttribute('aria-disabled'),
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
@@ -55,13 +62,9 @@ describe('RichEditorField', () => {
         };
         const readOnly = await look({ ...body, readOnly: true });
         expect(readOnly).toMatchObject({ disabled: null, readOnly: 'true', editable: 'false', toolbar: false });
-        expect(readOnly.frame).toContain('border-border');
         const disabled = await look(body, true);
         expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
-        // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.
-        expect(disabled.frame).toContain('bg-transparent!');
-        expect(disabled.frame).not.toContain('bg-inset');
-        expect(disabled.frame).not.toContain('opacity-50');
+        expect([readOnly.framed, disabled.framed]).toEqual([true, true]);
         // A locked editor is as tall as its text, with no room kept for writing.
         expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
         expect((await look(body)).minHeight).toBe('10rem');
@@ -80,7 +83,7 @@ describe('RichEditorField', () => {
         expect(input.accept).toBe('image/png');
         const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
         fireEvent.change(input, { target: { files: [large] } });
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is over 1 kB. Choose a smaller one.');
         expect(request).not.toHaveBeenCalled();
         fireEvent.change(input, { target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] } });
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('data-id="tok"')));
@@ -176,6 +179,36 @@ describe('RichEditorField', () => {
         expect(undo.getAttribute('aria-disabled')).toBe('true');
         width.mockRestore();
         room.mockRestore();
+    });
+
+    it('keeps every group in the menu of a toolbar too narrow for one, however often it is measured', async () => {
+        const measures: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(measure: () => void) {
+                    measures.push(measure);
+                }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            if (this.closest('[hidden]')) return { width: 0 } as DOMRect;
+            return { width: this.dataset.group ? 100 : 32 } as DOMRect;
+        });
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120);
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull());
+        act(() => measures.forEach((measure) => measure()));
+        expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull();
+        width.mockRestore();
+        room.mockRestore();
+        vi.unstubAllGlobals();
     });
 
     const letter = {

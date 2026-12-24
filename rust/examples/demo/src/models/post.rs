@@ -34,7 +34,7 @@ pub enum Stage {
     #[icon(Lightbulb)]
     Pitch,
     #[label("Draft")]
-    #[color(Gray)]
+    #[color(Info)]
     #[icon(PencilLine)]
     Draft,
     #[label("In review")]
@@ -70,17 +70,16 @@ pub enum Visibility {
     #[label("Public")]
     #[color(Success)]
     #[icon(Globe)]
-    #[description("Anyone on the website.")]
     Public,
     #[label("Members")]
     #[color(Info)]
     #[icon(Users)]
-    #[description("Readers who are signed in.")]
+    #[description("Logged-in readers")]
     Members,
     #[label("Private")]
     #[color(Gray)]
     #[icon(Lock)]
-    #[description("Only the staff.")]
+    #[description("Only the staff")]
     Private,
 }
 
@@ -263,7 +262,7 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(lang::get!("The post's writer and the editors discuss it."))
+            Access::deny(lang::get!("The post's writer and the editors discuss it"))
         }
     }
 
@@ -271,7 +270,7 @@ impl PostPolicy {
         if user.role.can_edit() || user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("You don't write posts."))
+            Access::deny(lang::get!("You don't write posts"))
         }
     }
 
@@ -279,17 +278,17 @@ impl PostPolicy {
         if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(lang::get!("You can only edit your own posts."))
+            Access::deny(lang::get!("You can only edit your own posts"))
         }
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {
         if post.published {
-            Access::deny(lang::get!("Unpublish the post before deleting it."))
+            Access::deny(lang::get!("Unpublish the post before deleting it"))
         } else if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
             Access::allow()
         } else {
-            Access::deny(lang::get!("You can only delete your own posts."))
+            Access::deny(lang::get!("You can only delete your own posts"))
         }
     }
 
@@ -304,8 +303,8 @@ impl PostPolicy {
     pub fn publish_posts(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Editor | Role::Author => Access::allow(),
-            Role::Contributor => Access::deny(lang::get!("An editor publishes your posts.")),
-            Role::Moderator | Role::Viewer => Access::deny(lang::get!("You can only publish your own posts.")),
+            Role::Contributor => Access::deny(lang::get!("An editor publishes your posts")),
+            Role::Moderator | Role::Viewer => Access::deny(lang::get!("You can only publish your own posts")),
         }
     }
 
@@ -314,7 +313,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("An editor hands posts over."))
+            Access::deny(lang::get!("An editor hands posts over"))
         }
     }
 
@@ -323,7 +322,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("An editor syncs the partner feed."))
+            Access::deny(lang::get!("An editor syncs the partner feed"))
         }
     }
 
@@ -338,7 +337,7 @@ impl PostPolicy {
         if user.role.can_edit() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("An editor chooses the reviewer."))
+            Access::deny(lang::get!("An editor chooses the reviewer"))
         }
     }
 
@@ -358,7 +357,7 @@ impl PostPolicy {
 fn publishing(user: &User, author: i64) -> Access {
     let access = PostPolicy::publish_posts(user);
     if access.allowed() && !user.role.can_edit() && author != user.id {
-        return Access::deny(lang::get!("You can only publish your own posts."));
+        return Access::deny(lang::get!("You can only publish your own posts"));
     }
     access
 }

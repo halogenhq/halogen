@@ -183,7 +183,7 @@ describe('a select that chooses from a table', () => {
     it('says that the table failed to load', async () => {
         request.mockRejectedValueOnce(new Error('offline'));
         open(null);
-        expect((await screen.findByRole('alert')).textContent).toBe("The table couldn't be loaded.");
+        expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load the table. Try again.");
     });
 
     it('has no button where the select is locked or opens no table', () => {

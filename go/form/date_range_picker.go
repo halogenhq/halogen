@@ -22,9 +22,10 @@ import (
 // and times, from its start to its end: a control over two pickers, each of
 // which writes its own column.
 type DateRangePicker struct {
-	start, end *DateTimePicker
-	label      string
-	labelKey   *i18n.Label
+	start, end  *DateTimePicker
+	label       string
+	labelKey    *i18n.Label
+	hiddenLabel bool
 	// The first column, whose name labels a range that sets no label, as the
 	// range binds it.
 	attribute     string
@@ -54,6 +55,14 @@ func (d *DateRangePicker) pickers() []*DateTimePicker {
 // the start's.
 func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
 	d.label, d.labelKey = messages.WordsOf(label)
+
+	return d
+}
+
+// HiddenLabel reads the range's label out to screen readers alone, where its
+// ends say enough.
+func (d *DateRangePicker) HiddenLabel() *DateRangePicker {
+	d.hiddenLabel = true
 
 	return d
 }
@@ -304,6 +313,9 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		HiddenWhen:  first.Conditions.HiddenWhen,
 		Label:       label,
 		VisibleWhen: first.Conditions.VisibleWhen,
+	}
+	if d.hiddenLabel {
+		rangePicker.HiddenLabel = new(true)
 	}
 	if d.helperText != "" {
 		rangePicker.HelperText = new(d.helperText)

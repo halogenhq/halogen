@@ -150,19 +150,6 @@ describe('SubNavigation', () => {
         expect(visit).toHaveBeenCalledWith('http://localhost/admin/posts/4/comments', expect.anything());
     });
 
-    it("starts a row's first label at the page's edge, and a column's where its column does", () => {
-        layout.position = 'top';
-        const { unmount } = renderTags();
-        const row = screen.getByRole('navigation', { name: 'Pages' }).querySelector('.relative')!;
-        expect(row.className.split(' ')).toContain('tab-row');
-        unmount();
-        layout.position = 'start';
-        windowWidth(1440);
-        renderTags();
-        const column = screen.getByRole('navigation', { name: 'Pages' }).querySelector('.relative')!;
-        expect(column.className.split(' ')).not.toContain('tab-row');
-    });
-
     it('fades the edge of its row where tabs scroll out of view (UX-053)', () => {
         layout.position = 'top';
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(504);
@@ -178,7 +165,7 @@ describe('SubNavigation', () => {
         windowWidth(1440);
         renderTags();
         for (const tab of screen.getAllByRole('tab')) {
-            expect(tab.className).toContain('group-data-vertical/tabs:min-h-nav-item');
+            expect(tab.className).toContain('group-data-vertical/tabs:min-h-8');
         }
     });
 

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The modal of a record action reads what it shows of its record as JSON, under the run's authorization: an editor opens Publish on a writer's draft and gets its description and the footer action it offers, a contributor is refused with the policy's status and message, \"Schedule instead\" refuses its parent's invalid input with the fields' errors, and an action that the posts don't have is missing. No cache keeps the answer.",
+    "description": "The modal of a record action reads what it shows of its record as JSON, under the run's authorization: an editor opens Publish on a writer's draft and gets the footer action it offers, a contributor is refused with the policy's status and message, \"Schedule instead\" refuses its parent's invalid input with the fields' errors, and an action that the posts don't have is missing. No cache keeps the answer.",
     "persona": "editor",
     "steps": [
         {
@@ -14,7 +14,7 @@
                 "status": 200,
                 "headers": { "Cache-Control": "no-store" },
                 "json": {
-                    "description": "Độc giả sẽ thấy “TypeScript 6 in practice” trên trang web.",
+                    "description": "$absent",
                     "footerActions": { "schedule-post": {} },
                     "$etc": true
                 }
@@ -28,7 +28,7 @@
                 "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "Biên tập viên xuất bản bài của bạn." } }
+            "response": { "status": 403, "json": { "message": "Biên tập viên xuất bản bài của bạn" } }
         },
         {
             "request": {

@@ -43,7 +43,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
 					UniqueIn(func(t *models.Publication) *string { return &t.Slug }),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText("Shown under the name on the website"),
 			)
 		}).
 		SubmitFunc(func(ctx context.Context, user *models.User, data NewPublication) (*halogen.Notification, error) {
@@ -51,7 +51,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 			// logout, would be shadowed by its route.
 			if tenancy.IsReservedSlug(data.Slug) {
 				var invalid validation.Errors
-				invalid.Add("slug", lang.Get(ctx, "The panel uses this address for a page of its own."))
+				invalid.Add("slug", lang.Get(ctx, "This address is taken. Choose another."))
 				return nil, &web.InputError{Fields: invalid}
 			}
 			publication := models.Publication{Name: data.Name, Slug: data.Slug, Tagline: data.Tagline}
@@ -86,11 +86,10 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
-					HelperText("The line under the title on the website's masthead."),
+					HelperText("Shown under the name on the website"),
 				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
 					Visibility(schema.FileVisibilityPublic).MaxSize(512),
-				form.NewColorPicker(&p.Color).Label("Accent").
-					HelperText("The title's accent on the website."),
+				form.NewColorPicker(&p.Color).Label("Accent"),
 			)
 		}).
 		MountFunc(func(ctx context.Context, _ *models.User) (*PublicationProfile, error) {
@@ -109,7 +108,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			if err := model.Update(ctx, &publication, values); err != nil {
 				return nil, err
 			}
-			return halogen.NewNotification("Publication saved.").Status(schema.StatusSuccess), nil
+			return halogen.NewNotification("Publication saved").Status(schema.StatusSuccess), nil
 		})
 }
 

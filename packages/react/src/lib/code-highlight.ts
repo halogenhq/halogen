@@ -5,11 +5,11 @@ import { tags } from '@lezer/highlight';
 // CodeMirror's default style is drawn for a light page.
 export const codeHighlighting = syntaxHighlighting(
     HighlightStyle.define([
-        { tag: [tags.keyword, tags.bool, tags.null, tags.atom], color: 'var(--color-primary-text)' },
-        { tag: [tags.string, tags.inserted], color: 'var(--color-success-text)' },
-        { tag: [tags.number, tags.literal], color: 'var(--color-info-text)' },
-        { tag: [tags.propertyName, tags.definition(tags.variableName)], color: 'var(--color-warning-text)' },
+        { tag: [tags.keyword, tags.bool, tags.null, tags.atom], color: 'var(--primary-text)' },
+        { tag: [tags.string, tags.inserted], color: 'var(--success-text)' },
+        { tag: [tags.number, tags.literal], color: 'var(--info-text)' },
+        { tag: [tags.propertyName, tags.definition(tags.variableName)], color: 'var(--warning-text)' },
         { tag: [tags.comment, tags.meta], color: 'var(--color-muted-foreground)', fontStyle: 'italic' },
-        { tag: [tags.invalid, tags.deleted], color: 'var(--color-danger-text)' },
+        { tag: [tags.invalid, tags.deleted], color: 'var(--destructive)' },
     ]),
 );

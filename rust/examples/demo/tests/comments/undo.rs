@@ -26,7 +26,7 @@ async fn approve_selected(app: &Application, moderator: &User, comments: &[i64])
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, &format!("Approve: done for {}.", comments.len()))
+        .assert_notified(Status::Success, &format!("Approve: done for {}", comments.len()))
         .undo_url()
 }
 
@@ -60,7 +60,7 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .assert_notification(
-            Notification::new("Undone.")
+            Notification::new("Undone")
                 .status(Status::Warning)
                 .body("1 comment changed since and was kept."),
         );
@@ -97,7 +97,7 @@ async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Ap
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Comment approved.")
+        .assert_notified(Status::Success, "Comment approved")
         .undo_url();
     // The undo is the comments' own, as the queue's is.
     assert!(undo.contains("/comments/undo/"), "{undo}");

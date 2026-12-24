@@ -1,16 +1,23 @@
-import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core';
+import {
+    cellState,
+    chartColor,
+    type Color,
+    type ResourceRecord,
+    type SelectColumn,
+    type SelectOption,
+} from '@halogenhq/core';
+import { SelectTrigger } from '@ui-sdk/react/select';
+import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState, type Ref } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { quietSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
-import { SelectButton, SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Button, type ButtonProps } from '@/components/patterns/button';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // What a cleared choice reads as, unless the column has a placeholder of its own.
@@ -32,7 +39,7 @@ export function SelectColumnCell({
     return <OptionsCell column={column} value={value} record={record} write={write} />;
 }
 
-function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
+function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectColumn>) {
     const t = useTranslator();
     const announcement = useListAnnouncement();
     const { error, save, disabled } = useCellWrite(write);
@@ -43,6 +50,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     const options = column.options ?? [];
     const items = [...(clearable ? [{ value: '', label: placeholder }] : []), ...options];
     const chosen = value === null || value === undefined ? '' : String(value);
+    const swatch = useSwatch(record, column.name, chosen);
     const labels = Object.fromEntries(items.map((item) => [item.value, item.label]));
     const isDisabled = (option: string) => column.disabledOptions?.includes(option) ?? false;
     const choose = (next: string | null) => {
@@ -50,7 +58,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
         if (key !== chosen) save(key === '' ? null : key);
     };
 
-    if (disabled) return <ReadOnlyChoice label={labels[chosen] ?? placeholder} />;
+    if (disabled) return <ReadOnlyChoice label={labels[chosen] ?? placeholder} swatch={swatch} />;
     if (column.searchableOptions === true)
         return (
             <CellControl error={error} fills>
@@ -75,6 +83,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                         ref={setButton}
                         label={column.label}
                         value={labels[chosen] ?? placeholder}
+                        swatch={swatch}
                         invalid={!!error}
                     />
                     <ComboboxContent anchor={button} className={POPUP}>
@@ -98,23 +107,25 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     return (
         <CellControl error={error} fills>
             <Select items={items} value={chosen} onValueChange={choose} disabled={disabled}>
-                <SelectTrigger
-                    size="sm"
-                    aria-label={column.label}
-                    aria-invalid={!!error}
-                    className={cn(
-                        'w-full group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
-                        quietSurface,
-                    )}
-                >
-                    <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
+                <SelectTrigger aria-label={column.label} aria-invalid={!!error} render={<CellButton />}>
+                    <SelectValue className="items-center gap-1.5">
+                        {() => (
+                            <>
+                                <Swatch color={swatch} />
+                                <span className="truncate">{labels[chosen] ?? placeholder}</span>
+                            </>
+                        )}
+                    </SelectValue>
+                    <ChevronDownIcon aria-hidden="true" />
                 </SelectTrigger>
                 <SelectContent className={POPUP}>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {items.map((item) => (
+                            <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         </CellControl>
@@ -122,8 +133,13 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
 }
 
 // A cell that the user can't change reads as its choice, not as a select that does nothing.
-function ReadOnlyChoice({ label }: { label: string }) {
-    return <span className="block truncate">{label}</span>;
+function ReadOnlyChoice({ label, swatch }: { label: string; swatch: Color | undefined }) {
+    return (
+        <span className="flex min-w-0 items-center gap-1.5">
+            <Swatch color={swatch} />
+            <span className="truncate">{label}</span>
+        </span>
+    );
 }
 
 // Loads the options as it opens, and searches them on the server. The chosen record shows by the label that its row
@@ -142,6 +158,7 @@ function RelationshipCell({
     const placeholder = column.placeholder ?? DASH;
     const clearable = column.nullable === true && column.withoutSelectablePlaceholder !== true;
     const chosen = value === null || value === undefined ? '' : String(value);
+    const swatch = useSwatch(record, column.name, chosen);
     const label = cellState(record, column.name)?.label;
     // Every record the cell has shown keeps its label, so a failed write's rollback, which restores the key alone, and
     // a search whose results leave the chosen record out still name it. A reload's label is the server's for the key
@@ -180,7 +197,7 @@ function RelationshipCell({
           ? t('forms.fields.select.failed')
           : t('forms.fields.select.empty');
 
-    if (disabled) return <ReadOnlyChoice label={labelFor(chosen)} />;
+    if (disabled) return <ReadOnlyChoice label={labelFor(chosen)} swatch={swatch} />;
 
     return (
         <CellControl error={error} fills>
@@ -208,7 +225,13 @@ function RelationshipCell({
                 }}
                 disabled={disabled || optionsUrl === undefined}
             >
-                <CellTrigger ref={setButton} label={column.label} value={labelFor(chosen)} invalid={!!error} />
+                <CellTrigger
+                    ref={setButton}
+                    label={column.label}
+                    value={labelFor(chosen)}
+                    swatch={swatch}
+                    invalid={!!error}
+                />
                 <ComboboxContent anchor={button} className={POPUP}>
                     {column.searchableOptions === true && (
                         <PopupSearch
@@ -233,37 +256,60 @@ function RelationshipCell({
     );
 }
 
+// A choice that the user makes shows before the server colors it, so a swatch leaves with the value that it came with.
+function useSwatch(record: ResourceRecord, name: string, chosen: string) {
+    const state = cellState(record, name);
+    const [served, setServed] = useState({ state, chosen });
+    if (state !== served.state) setServed({ state, chosen });
+    return chosen === served.chosen ? state?.color : undefined;
+}
+
+function Swatch({ color }: { color: Color | undefined }) {
+    if (!color) return null;
+    return (
+        <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-[2px]"
+            style={{ background: chartColor(color, 0) }}
+        />
+    );
+}
+
+// A column of selects would be a column of boxes, so a cell's trigger is a ghost button that starts its text where the
+// cells of the other columns do.
+function CellButton(props: ButtonProps) {
+    return (
+        <Button
+            {...props}
+            variant="ghost"
+            className="-ms-2.75 h-7 w-[calc(100%+--spacing(2.75))] justify-between font-normal"
+        />
+    );
+}
+
 // The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
 function CellTrigger({
     ref,
     label,
     value,
+    swatch,
     invalid,
 }: {
     ref: Ref<HTMLButtonElement>;
     label: string;
     value: string;
+    swatch: Color | undefined;
     invalid: boolean;
 }) {
     const valueId = useId();
     return (
-        <ComboboxTrigger
-            ref={ref}
-            aria-describedby={valueId}
-            aria-invalid={invalid}
-            render={
-                <SelectButton
-                    size="sm"
-                    className={cn(
-                        'group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
-                        quietSurface,
-                    )}
-                />
-            }
-        >
+        <ComboboxTrigger ref={ref} aria-describedby={valueId} aria-invalid={invalid} render={<CellButton />}>
             <span className="sr-only">{label}</span>
-            <span id={valueId} aria-hidden="true" className="truncate">
-                {value}
+            <span className="flex min-w-0 items-center gap-1.5">
+                <Swatch color={swatch} />
+                <span id={valueId} aria-hidden="true" className="truncate">
+                    {value}
+                </span>
             </span>
         </ComboboxTrigger>
     );

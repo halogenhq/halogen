@@ -36,7 +36,7 @@ export function DataTablePolling({ interval, only, reset, toggle, storageKey, he
     const label = t(paused ? 'table.polling.resume' : 'table.polling.pause');
     return (
         <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" iconOnly aria-label={label} onClick={flip} />}>
+            <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={label} onClick={flip} />}>
                 {paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
             </TooltipTrigger>
             <TooltipContent>{label}</TooltipContent>

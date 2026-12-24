@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     CodeKind, DateFormat, DateStyle, EntryBase, FontFamily, FontWeight, NumberFormat, PhoneFormat, TextSize,
-    ValueColor, ValueLabel, is_false,
+    ValueColor, ValueIcon, ValueLabel, is_false,
 };
 use crate::{Color, Icon, IconPosition};
 
@@ -22,6 +22,9 @@ pub struct TextEntry {
     pub limit: Option<u32>,
     /// How many lines the text shows before it is cut.
     pub line_clamp: Option<u8>,
+    /// Whether the initials of the person that the value names show before it, in a tone that the name picks.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub avatar: bool,
     /// Whether a button copies the value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub copyable: bool,
@@ -87,6 +90,9 @@ pub struct TextEntry {
     pub icon_color: Option<Color>,
     /// Where the icon sits: before the value by default, or after it.
     pub icon_position: Option<IconPosition>,
+    /// The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub icons: Vec<ValueIcon>,
     /// `false` when the text stays on one line, cut at the entry's edge, rather than wrapping onto
     /// more.
     pub wrap: Option<bool>,
@@ -145,6 +151,10 @@ mod tests {
                 value: json!("rust"),
                 color: Color::Warning,
             }],
+            icons: vec![ValueIcon {
+                value: json!("rust"),
+                icon: Icon::Code,
+            }],
             labels: vec![ValueLabel {
                 value: json!("rust"),
                 label: "Rust".into(),
@@ -157,6 +167,7 @@ mod tests {
         }));
         assert_eq!((&tags["badge"], &tags["color"]), (&json!(true), &json!("info")));
         assert_eq!(tags["colors"], json!([{ "value": "rust", "color": "warning" }]));
+        assert_eq!(tags["icons"], json!([{ "value": "rust", "icon": "code" }]));
         assert_eq!(tags["labels"], json!([{ "value": "rust", "label": "Rust" }]));
         assert_eq!(
             (&tags["list"], &tags["bulleted"], &tags["limitList"]),

@@ -1,12 +1,16 @@
 import {
+    avatarClass,
+    initials,
     trimEnd,
     cellState,
     colorClass,
+    type Column,
     type FontFamily,
     type FontWeight,
     formatNumber,
     limitWords,
     type Records,
+    type ResourceRecord,
     splitList,
     type TextColumn,
     type TextSize,
@@ -26,6 +30,7 @@ import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Suspense } from '@/components/suspense';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/patterns/button';
 import { copyText } from '@/lib/clipboard';
@@ -73,6 +78,13 @@ export const CELL_DESCRIPTION =
 // A table narrows a text that wraps to its longest word before it scrolls, so the text keeps a readable measure.
 const WRAPPED = 'whitespace-normal group-data-fluid/cell:min-w-64';
 
+// The muted line under a cell's value: the server's own for the record, or another of its fields.
+export function cellDescription(column: Column, record: ResourceRecord) {
+    const field = 'description' in column && typeof column.description === 'string' ? column.description : undefined;
+    const description = cellState(record, column.name)?.description ?? (field && record[field]);
+    return isBlank(description) ? undefined : valueText(description);
+}
+
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
     column,
@@ -80,7 +92,8 @@ export function TextColumnCell({
     record,
     link,
     truncate = false,
-}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper; truncate?: boolean }) {
+    description,
+}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper; truncate?: boolean; description?: string }) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
@@ -99,8 +112,9 @@ export function TextColumnCell({
               : [state];
     const limited = column.limitList && !expanded ? items.slice(0, column.limitList) : items;
     const hidden = column.limitList ? items.length - column.limitList : 0;
-    const descriptionValue = own?.description ?? (column.description ? record[column.description] : undefined);
     const icon = own?.icon ?? column.icon;
+    // A badge holds the icon of its one value.
+    const badgeIcon = column.badge && items.length === 1 ? icon : undefined;
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
             ? formatDate(state, {
@@ -116,6 +130,7 @@ export function TextColumnCell({
         ...column,
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
+        badgeIcon,
     };
     const clamp = column.lineClamp ? lines(column.lineClamp) : undefined;
     const type = cn(
@@ -168,8 +183,8 @@ export function TextColumnCell({
                         last={column.list || index === limited.length - 1}
                     />
                 ))}
-                {/* A row of boxes has its own gap. */}
-                {more && layout.startsWith('block') ? <> {more}</> : more}
+                {/* The space stands where the boxes flow as text, as in a card's title. */}
+                {more && <> {more}</>}
             </>
         );
         content =
@@ -177,6 +192,7 @@ export function TextColumnCell({
                 <CutText className={type}>{shown}</CutText>
             ) : (
                 <span
+                    data-cell-list={column.list ? '' : undefined}
                     className={cn(layout, type, column.wrap && clamp && LINE_CLAMP)}
                     style={column.wrap ? clamp : undefined}
                 >
@@ -217,16 +233,26 @@ export function TextColumnCell({
             >
                 {wrap(content)}
             </Peek>
-            {!isBlank(descriptionValue) && (
+            {description && (
                 <span
                     data-cell-description=""
-                    className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : CELL_DESCRIPTION)}
+                    className={cn(
+                        'text-[0.8125rem]/4.5 font-normal text-muted-foreground',
+                        truncate ? 'truncate' : CELL_DESCRIPTION,
+                    )}
                 >
-                    {valueText(descriptionValue)}
+                    {description}
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
-                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <Button
+                    variant="link"
+                    size="xs"
+                    // Without the button's own padding and border, its words start where the list's do.
+                    className="-mx-px px-0"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                >
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
@@ -235,7 +261,7 @@ export function TextColumnCell({
 
     return (
         <span className={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
-            {icon ? (
+            {icon && !badgeIcon ? (
                 // The text sets the value's baseline, which the icon before it would set at its bottom edge.
                 <span className={cn('inline-flex items-baseline gap-1.5', truncate && 'min-w-0')}>
                     <Icon name={icon} className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
@@ -247,8 +273,7 @@ export function TextColumnCell({
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="xs"
+                    size="icon-xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(items.map(valueText).join(', '), t)}
                 >
@@ -289,6 +314,7 @@ function CutText({ className, children }: { className?: string; children: ReactN
 // How a text column or a text entry shows each of its values.
 export type TextFormat = Pick<
     TextColumn,
+    | 'avatar'
     | 'badge'
     | 'color'
     | 'colors'
@@ -309,11 +335,34 @@ export type TextFormat = Pick<
     codes?: string[];
     // Whether a link or a button holds the value, where a phone number can't be a link of its own.
     linked?: boolean;
+    // The icon of the badge's value, which the badge holds.
+    badgeIcon?: TextColumn['icon'];
 };
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
-export function TextItem({ format, item, last }: ItemProps) {
+export function TextItem(props: ItemProps) {
+    const { format, item } = props;
+    if (!format.avatar) return <TextValue {...props} />;
+    const name = forValue(format.labels, item)?.label ?? valueText(item);
+    return (
+        <span className="inline-flex max-w-full items-center gap-2 align-middle">
+            {/* Decorative: the name follows it. */}
+            <Avatar size="sm" aria-hidden="true">
+                <AvatarFallback
+                    className={cn('font-semibold group-data-[size=sm]/avatar:text-[0.625rem]', avatarClass(name))}
+                >
+                    {initials(name)}
+                </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 truncate">
+                <TextValue {...props} />
+            </span>
+        </span>
+    );
+}
+
+function TextValue({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
@@ -327,9 +376,18 @@ export function TextItem({ format, item, last }: ItemProps) {
             {format.suffix}
         </>
     );
-    if (format.badge) return <StatusBadge color={tone ?? 'gray'}>{content}</StatusBadge>;
+    if (format.badge)
+        return (
+            <StatusBadge
+                color={tone ?? 'gray'}
+                icon={format.badgeIcon && <Icon name={format.badgeIcon} aria-hidden data-icon="inline-start" />}
+            >
+                {content}
+            </StatusBadge>
+        );
+    const isZero = !!format.numeric && Number(item) === 0;
     return (
-        <span className={tone && colorClass(tone, 'text')}>
+        <span className={tone ? colorClass(tone, 'text') : isZero ? 'text-muted-foreground' : undefined}>
             {content}
             {!last && ', '}
         </span>
@@ -397,5 +455,9 @@ function Cut({ text, options: { words, limit } }: { text: string; options: TextF
     const characters = Array.from(kept);
     const cut = limit && characters.length > limit ? `${trimEnd(characters.slice(0, limit).join(''))}…` : kept;
     if (cut === text) return text;
-    return <span title={text}>{cut}</span>;
+    return (
+        <Tip type="label" text={text} render={<span />}>
+            {cut}
+        </Tip>
+    );
 }

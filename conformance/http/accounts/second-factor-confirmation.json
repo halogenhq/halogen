@@ -79,7 +79,7 @@
             "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "code": ["This code is invalid or has expired."] } }
+                "json": { "message": "$any", "errors": { "code": ["Wrong or expired code. Try again."] } }
             }
         },
         {
@@ -88,7 +88,7 @@
                 "status": 422,
                 "json": {
                     "message": "$any",
-                    "errors": { "recovery_code": ["This recovery code is invalid or has been used."] }
+                    "errors": { "recovery_code": ["Wrong or used code. Try another one."] }
                 }
             }
         },

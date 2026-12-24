@@ -19,8 +19,7 @@ import {
 } from '@/components/ui/field';
 import { FileDropZone } from '@/components/fields/file-drop-zone';
 import { DescriptionList } from '@/components/patterns/description-list';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -114,12 +113,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
             <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
                     <DialogTitle>{recordHeading(action, t) ?? t('imports.dialog.heading', { label })}</DialogTitle>
-                    <DialogDescription>
-                        {action.modalDescription ??
-                            t('imports.dialog.description', {
-                                max: new Intl.NumberFormat(locale).format(importer.maxRows),
-                            })}
-                    </DialogDescription>
+                    {action.modalDescription && <DialogDescription>{action.modalDescription}</DialogDescription>}
                 </DialogHeader>
                 <FieldGroup className={DIALOG_BODY}>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
@@ -137,7 +131,11 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                             {file && <span className="min-w-0 truncate font-medium text-foreground">{file.name}</span>}
                         </FileDropZone>
                         <FieldDescription id={`${id}-file-hint`}>
-                            {workbook ? t('imports.dialog.workbook') : t('imports.dropzone.hint')}
+                            {workbook
+                                ? t('imports.dialog.workbook')
+                                : t('imports.dropzone.hint', {
+                                      max: new Intl.NumberFormat(locale).format(importer.maxRows),
+                                  })}
                         </FieldDescription>
                         <FieldError errors={fileErrors.map((message) => ({ message }))} />
                     </Field>
@@ -209,11 +207,13 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {items.map((item) => (
-                                                        <SelectItem key={item.value} value={item.value}>
-                                                            {item.label}
-                                                        </SelectItem>
-                                                    ))}
+                                                    <SelectGroup>
+                                                        {items.map((item) => (
+                                                            <SelectItem key={item.value} value={item.value}>
+                                                                {item.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectGroup>
                                                 </SelectContent>
                                             </Select>
                                             <FieldError>{error}</FieldError>

@@ -617,7 +617,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Runs the action only on the record as the user saw it: a run carries the record's version as
     /// the page or the row showed it (D24), and the panel refuses a run on a record that changed
     /// since, before `handle`, so that nothing runs. A record action's run then shows "The post
-    /// changed since you opened it." as a danger toast, worded with the resource's model label. A
+    /// has changed. Reload and try again." as a danger toast, worded with the resource's model label. A
     /// bulk action takes each selected row's version from the list and rejects a record that changed
     /// since, as "changed since you selected it", while the others run; it runs on the rows the user
     /// chose, never on every matching record, which carries no versions. A run that sends no version,
@@ -908,7 +908,15 @@ pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Ac
     schema
 }
 
-fn default_label(name: &str) -> String {
+// A built-in's is the panel's own English, which its name isn't always.
+pub(super) fn default_label(name: &str) -> String {
+    match name {
+        "attach" | "associate" => return "Add existing".to_owned(),
+        "detach" | "dissociate" => return "Remove".to_owned(),
+        "force-delete" => return "Delete permanently".to_owned(),
+        "replicate" => return "Duplicate".to_owned(),
+        _ => {}
+    }
     let words = name.replace('-', " ");
     let mut chars = words.chars();
     match chars.next() {

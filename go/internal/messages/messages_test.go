@@ -34,10 +34,10 @@ func translator(t *testing.T) *messages.Translator {
 func TestAMessageIsTheLocalesThenEnglishs(t *testing.T) {
 	translator := translator(t)
 	for _, c := range []struct{ locale, key, want string }{
-		{"vi", "resources.created", "Đã tạo."},
-		{"vi", "resources.saved", "Đã lưu."},
-		{"es", "resources.saved", "Saved."},
-		{"en", "resources.created", "Created."},
+		{"vi", "resources.created", "Đã tạo"},
+		{"vi", "resources.saved", "Đã lưu"},
+		{"es", "resources.saved", "Saved"},
+		{"en", "resources.created", "Created"},
 		{"vi", "no.such.key", "no.such.key"},
 	} {
 		if got := translator.Message(langtest.Words{}.In(t, c.locale), c.key); got != c.want {
@@ -85,7 +85,7 @@ func TestALanguageHasTheMessagesOfItsTranslationsOrOfTheLangFiles(t *testing.T) 
 		t.Error("a language without messages has some")
 	}
 	french := lang.WithLocale(laraveltest.New(t, laravel.Options{Translations: fstest.MapFS{
-		"fr.json": {Data: []byte(`{"Saved.": "Enregistré.", ":count rows imported.": {"one": ":count ligne importée.", "other": ":count lignes importées."}}`)},
+		"fr.json": {Data: []byte(`{"Saved": "Enregistré.", ":count rows imported.": {"one": ":count ligne importée.", "other": ":count lignes importées."}}`)},
 	}}).Context(), "fr")
 	if !translator.HasMessages(french, "fr") {
 		t.Error("a language of the lang files has no messages")
@@ -98,7 +98,7 @@ func TestALanguageHasTheMessagesOfItsTranslationsOrOfTheLangFiles(t *testing.T) 
 		t.Errorf("the counted message reads %q", got)
 	}
 	catalog := translator.Catalog(french)
-	if catalog["resources.saved"] != "Enregistré." || catalog["imports.completed.body.one"] != ":count ligne importée." || catalog["imports.completed.body.other"] != ":count lignes importées." || catalog["resources.created"] != "Created." {
+	if catalog["resources.saved"] != "Enregistré." || catalog["imports.completed.body.one"] != ":count ligne importée." || catalog["imports.completed.body.other"] != ":count lignes importées." || catalog["resources.created"] != "Created" {
 		t.Errorf("the renderer's messages are %q, %q, %q and %q", catalog["resources.saved"], catalog["imports.completed.body.one"], catalog["imports.completed.body.other"], catalog["resources.created"])
 	}
 }
@@ -111,15 +111,15 @@ func TestAHostRewordsOneVietnameseMessageAndKeepsTheRest(t *testing.T) {
 	if err := tr.Add("vi", []byte(`{"resources.created": "Đã thêm."}`)); err != nil {
 		t.Fatal(err)
 	}
-	ctx := langtest.Words{"Created.": "Đã tạo mới."}.In(t, "vi")
+	ctx := langtest.Words{"Created": "Đã tạo mới."}.In(t, "vi")
 	if got := tr.Message(ctx, "resources.created"); got != "Đã thêm." {
 		t.Errorf("the server reads %q", got)
 	}
-	if got := tr.Label("resources.saved").Message(ctx); got != "Đã lưu." {
+	if got := tr.Label("resources.saved").Message(ctx); got != "Đã lưu" {
 		t.Errorf("the label reads %q", got)
 	}
 	catalog := tr.Catalog(ctx)
-	if catalog["resources.created"] != "Đã thêm." || catalog["resources.saved"] != "Đã lưu." || catalog["layout.direction"] != "ltr" {
+	if catalog["resources.created"] != "Đã thêm." || catalog["resources.saved"] != "Đã lưu" || catalog["layout.direction"] != "ltr" {
 		t.Errorf("the catalog holds %q, %q and %q", catalog["resources.created"], catalog["resources.saved"], catalog["layout.direction"])
 	}
 	if len(catalog) != len(tr.Catalog(langtest.Words{}.In(t, "en"))) {
@@ -128,7 +128,7 @@ func TestAHostRewordsOneVietnameseMessageAndKeepsTheRest(t *testing.T) {
 }
 
 func TestTranslationsRefuseAMisspeltKey(t *testing.T) {
-	err := translator(t).Add("vi", []byte(`{"resources.creatd": "Đã tạo.", "actions.delet": "Xoá"}`))
+	err := translator(t).Add("vi", []byte(`{"resources.creatd": "Đã tạo", "actions.delet": "Xoá"}`))
 	if err == nil || err.Error() != `the vi translations name messages that Halogen doesn't have: "actions.delet", "resources.creatd"` {
 		t.Errorf("the error is %v", err)
 	}
@@ -174,10 +174,10 @@ func TestAPluralMessagesFormFollowsItsCount(t *testing.T) {
 			t.Errorf("%s's %d is %q, not %q", c.locale, c.count, got, c.want)
 		}
 	}
-	if got := translator.Choice(langtest.Words{}.In(t, "vi"), "exports.completed.body", 1); got != "Đã xuất :count dòng." {
+	if got := translator.Choice(langtest.Words{}.In(t, "vi"), "exports.completed.body", 1); got != "Đã xuất :count dòng" {
 		t.Errorf("the Vietnamese form is %q", got)
 	}
-	if got := translator.Choice(langtest.Words{}.In(t, "es"), "exports.completed.body", 1); got != ":count row exported." {
+	if got := translator.Choice(langtest.Words{}.In(t, "es"), "exports.completed.body", 1); got != ":count row exported" {
 		t.Errorf("a form that es lacks is %q", got)
 	}
 }

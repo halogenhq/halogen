@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A component in a render hook keeps a space from what stands beside it, in every place.'
+time: 2026-12-24T19:10:00.000000+07:00

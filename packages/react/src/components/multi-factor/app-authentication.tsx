@@ -4,7 +4,6 @@ import { Form, router } from '@inertiajs/react';
 import { CopyIcon, SmartphoneIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { fieldSurface } from '@/components/fields/control-state';
 import { CodeField } from '@/components/multi-factor/code-fields';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -15,7 +14,6 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The count from which the user is told to make new ones.
@@ -38,7 +36,6 @@ export function AppAuthentication({
         <Factor
             icon={<SmartphoneIcon className="size-4" />}
             title={t('auth.multi_factor.app.label')}
-            description={t('auth.multi_factor.app.description')}
             isEnabled={app.isEnabled}
             details={
                 app.isEnabled &&
@@ -143,15 +140,10 @@ function AppSetUp({
                     <Field>
                         <FieldLabel htmlFor="mfa-app-secret">{t('auth.multi_factor.app.secret')}</FieldLabel>
                         <div className="flex gap-2">
-                            <Input
-                                id="mfa-app-secret"
-                                value={secret.secret}
-                                readOnly
-                                className={cn('font-mono', fieldSurface)}
-                            />
+                            <Input id="mfa-app-secret" value={secret.secret} readOnly className="font-mono" />
                             <Button
                                 variant="outline"
-                                iconOnly
+                                size="icon"
                                 aria-label={t('auth.multi_factor.recovery_codes.copy')}
                                 onClick={() => void copyText(secret.secret, t)}
                             >

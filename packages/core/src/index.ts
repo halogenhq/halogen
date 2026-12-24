@@ -80,10 +80,19 @@ export {
 } from './components';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
+export { avatarClass } from './avatar-tone';
 export { initials, slug } from './derive';
 export { describeError, errorDescription, errorsUnder, keepPageOnRefusal, refusalToast } from './errors';
 export { type FieldState, fieldState } from './expr';
-export { showsRequiredMark, characterCount, hasError, descriptionId, hintId, errorId } from './field-text';
+export {
+    showsRequiredMark,
+    withoutRequiredMarks,
+    characterCount,
+    hasError,
+    descriptionId,
+    hintId,
+    errorId,
+} from './field-text';
 export { type FieldConflict } from './form-merge';
 export { localeMarks } from './form-locales';
 export {

@@ -38,13 +38,14 @@ impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             // Each section beside its heading, as the panel's own on this page.
-            Section::new("Account").aside().schema((
+            Section::new("Account").aside().columns(2).schema((
                 TextInput::new(Profile::name).required().max_length(255),
                 TextInput::new(Profile::email).email().required().max_length(255),
                 TextInput::new(Profile::current_password)
                     .password()
                     .current_password()
-                    .hint("Needed to change your email address."),
+                    .revealable()
+                    .helper_text("Required to change your email"),
             )),
             Section::new("About you").aside().schema((
                 // The staff form's portrait: a square that the editor crops round.
@@ -59,7 +60,7 @@ impl halogen::Page for ProfilePage {
                 Textarea::new(Profile::bio)
                     .rows(3)
                     .max_length(500)
-                    .helper_text("Printed under your articles."),
+                    .helper_text("Shown under your articles"),
                 Radio::new(Profile::locale)
                     .label("Language")
                     .options([("en", "English"), ("vi", "Tiếng Việt")].map(|(code, name)| (code, own_name(&name))))
@@ -108,7 +109,7 @@ impl halogen::Page for ProfilePage {
             .bio(profile.bio)
             .locale(profile.locale)
             .await?;
-        Ok(ActionResult::success(lang::get!("Profile saved.")))
+        Ok(ActionResult::success(lang::get!("Profile saved")))
     }
 }
 
