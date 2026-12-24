@@ -90,24 +90,12 @@ With a Groq key, the Worker sets `AI_PROVIDER=ollama` and forwards requests to G
 
 ## Building the theme
 
-Run `npm run build` in this directory to produce the files the panels load from `public/build`. The Go Forge links to the same output.
+Run `npm run build` in this directory to produce the files the panels load from `public/build`. The Go and PHP Forges link to the same output.
 
 - `resources/css/halogen/theme.css` imports the renderer stylesheet and compiles the application's utilities into `halogen/theme.css`.
 - `resources/js/halogen-extensions.ts` builds the module in `halogen-extensions/`. It registers the map picker, location column and entry and the next meetup.
 
-CI maintains these copies in the repository.
-
-| Source | Rust copy | Go copy |
-|---|---|---|
-| `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
-| `packages/react/dist/ssr` | `rust/halogen-react/ssr` | `go/react/ssr/dist` |
-| `packages/react/stubs` | `rust/halogen-react/stubs` | `go/react/stubs` |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/internal/lang/en.json` |
-| `packages/core/lang/vi.json` | `rust/halogen/resources/lang/vi.json` | `go/internal/lang/vi.json` |
-| `lucide-static`'s `icon-nodes.json` | `rust/halogen/resources/icon-nodes.json` | `go/internal/icons/icon-nodes.json` |
-| `docs`, as Markdown | `rust/halogen/resources/dev-mcp/docs.json` | `go/internal/devmcp/resources/docs.json` |
-| `rust/examples/demo/lang/vi.json`, the magazine's Vietnamese | None | `go/examples/demo/lang/vi.json` |
-| `rust/examples/demo/resources/lang`, its wording of Halogen's messages | None | `go/examples/demo/resources/lang` |
+CI commits `public/build` with the repository's other copies, which [`scripts/copies.json`](../../../scripts/copies.json) lists.
 
 To try changes to the components, core or the renderer, use Node 26 or later at the repository root. Run `npm ci` and `npm run copies`. Rebuild the application to try the result. Restore the committed copies with `npm run copies:restore` before committing source changes.
 
