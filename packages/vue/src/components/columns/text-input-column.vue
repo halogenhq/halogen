@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
+import { readNumber } from '@halogenhq/core/number-input';
+import { ref, watch } from 'vue';
+import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+import Icon from '@/components/icon.vue';
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+
+const { column, value, write } = defineProps<{
+    column: TextInputColumn;
+    value: unknown;
+    record: ResourceRecord;
+    write?: CellWrite | null;
+}>();
+
+const { error, save, disabled } = useCellWrite(() => write);
+
+const shown = () => (value === null || value === undefined ? '' : String(value));
+const draft = ref(shown());
+// A save that lands, or a rollback, restarts the draft.
+watch(shown, (text) => (draft.value = text));
+
+const isNumber = () => column.type === 'number';
+
+function commit() {
+    if (draft.value === shown()) return;
+    const blank = isBlankText(draft.value);
+    if (blank && column.nullable === true) return save(null);
+    save(isNumber() && !blank ? readNumber(draft.value) : draft.value);
+}
+
+const iconClass = (color: Color | null | undefined) => color && colorClass(color, 'solidText');
+</script>
+
+<template>
+    <CellControl :error="error" fills>
+        <InputGroup :aria-disabled="disabled || undefined" class="h-7 min-w-32">
+            <InputGroupInput
+                v-model="draft"
+                :type="column.type ?? 'text'"
+                :inputmode="column.inputMode ?? undefined"
+                :step="isNumber() ? (column.step ?? 'any') : undefined"
+                :placeholder="column.placeholder ?? undefined"
+                :disabled="disabled"
+                :aria-label="column.label"
+                :aria-invalid="!!error"
+                @blur="commit"
+                @keydown.enter="commit"
+                @keydown.escape="draft = shown()"
+            />
+            <InputGroupAddon v-if="column.prefix || column.prefixIcon" align="inline-start">
+                <InputGroupText v-if="column.prefix">{{ column.prefix }}</InputGroupText>
+                <Icon
+                    v-if="column.prefixIcon"
+                    :name="column.prefixIcon"
+                    aria-hidden="true"
+                    :class="iconClass(column.prefixIconColor)"
+                />
+            </InputGroupAddon>
+            <InputGroupAddon v-if="column.suffix || column.suffixIcon" align="inline-end">
+                <Icon
+                    v-if="column.suffixIcon"
+                    :name="column.suffixIcon"
+                    aria-hidden="true"
+                    :class="iconClass(column.suffixIconColor)"
+                />
+                <InputGroupText v-if="column.suffix">{{ column.suffix }}</InputGroupText>
+            </InputGroupAddon>
+        </InputGroup>
+    </CellControl>
+</template>
