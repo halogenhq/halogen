@@ -7,7 +7,6 @@ import pkg from '../package.json' with { type: 'json' };
 import { scenePage } from '../preview/scene-page';
 import SceneView from '../preview/scene-view.vue';
 import { cleanup, render, showPage } from '@/test/draw';
-import { page } from '@/test/page';
 
 // Mounts each scene of `@halogenhq/conformance` with the components that the panel's pages draw it with, on a page of
 // the panel without a server.
