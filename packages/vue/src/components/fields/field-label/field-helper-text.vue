@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { descriptionId, type FieldBase } from '@halogenhq/core';
-import type { FormDataConvertible } from '@inertiajs/core';
 import { computed } from 'vue';
 import { FieldDescription } from '@/components/ui/field';
 import CharacterCount from './character-count.vue';
@@ -12,7 +11,7 @@ import NoteHtml from './note-html.vue';
 const { component } = defineProps<{
     component: FieldBase & { maxLength?: number | null };
     id: string;
-    value?: FormDataConvertible;
+    value?: unknown;
 }>();
 const hasHelper = computed(() => hasHelperText(component));
 const counts = computed(() => hasHelper.value && component.belowContent?.some(({ type }) => type === 'characterCount'));

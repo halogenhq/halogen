@@ -46,7 +46,7 @@ const t = useTranslator();
         <Icon v-if="component.icon" :name="component.icon" aria-hidden="true" />
         <component :is="statusIcons[component.status]" v-else-if="component.status" aria-hidden="true" />
         <AlertTitle role="heading" :aria-level="3">
-            <span v-if="component.status" class="sr-only">{{ t(statusLabels[component.status]) }}{{ ' ' }}</span>
+            <span v-if="component.status" class="sr-only">{{ t(statusLabels[component.status]) }}</span>
             {{ component.heading }}
         </AlertTitle>
         <!-- The muted gray loses 4.5:1 against a tinted background. -->
