@@ -37,7 +37,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
         defaults: { only: [prop, 'navigationBadges'] },
     });
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 md:gap-5">
             <RenderHook hook="tableWidgetStart" />
             <DataTable
                 resource={resource}
