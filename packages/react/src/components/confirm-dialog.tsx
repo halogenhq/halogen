@@ -1,13 +1,12 @@
 import { afterVisits } from '@halogenhq/core';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import { useTranslator } from '@/lib/i18n';
 import { body } from '@/lib/body';
 
@@ -24,7 +23,7 @@ export function ConfirmDialog(props: {
     const t = useTranslator();
     return (
         <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={body}>
-            <AlertDialogContent data-halogen-modal="" className="modal">
+            <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.title}</AlertDialogTitle>
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>

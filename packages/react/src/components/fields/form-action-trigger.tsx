@@ -2,10 +2,9 @@ import { colorClass, type FormAction, type FormStore, type RecordActionState } f
 import { useId, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -128,27 +127,24 @@ function ConfirmationDialog({
     onConfirm: () => void;
 }) {
     const t = useTranslator();
-    const heading = useRef<HTMLHeadingElement>(null);
+    const cancel = useRef<HTMLButtonElement>(null);
     const headingId = useId();
     const submit = useRef<HTMLButtonElement>(null);
     const danger = action.color === 'danger';
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent
-                className="modal"
-                initialFocus={() => (danger ? heading.current : submit.current)}
+                initialFocus={() => (danger ? cancel.current : submit.current)}
                 {...(!action.modalDescription && { 'aria-describedby': headingId })}
             >
                 <AlertDialogHeader>
-                    <AlertDialogTitle ref={heading} id={headingId} tabIndex={-1} className="outline-none">
-                        {action.modalHeading ?? actionLabel(action, t)}
-                    </AlertDialogTitle>
+                    <AlertDialogTitle id={headingId}>{action.modalHeading ?? actionLabel(action, t)}</AlertDialogTitle>
                     {action.modalDescription && (
                         <AlertDialogDescription>{action.modalDescription}</AlertDialogDescription>
                     )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel ref={cancel}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
                         className={action.color ? colorClass(action.color, 'solid') : undefined}

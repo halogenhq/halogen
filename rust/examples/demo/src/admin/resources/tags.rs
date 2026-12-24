@@ -1,4 +1,4 @@
-use halogen::Icon;
+use halogen::{Icon, Width};
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
@@ -31,6 +31,7 @@ impl halogen::ResourceHooks for TagResource {
                 .alpha_num()
                 .unique(),
         ))
+        .max_width(Width::Large)
     }
 
     /// Editors copy a handle to paste the hashtag into a social post.
