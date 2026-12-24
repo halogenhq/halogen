@@ -1,0 +1,38 @@
+import type { Translator } from '@halogenhq/core';
+import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
+import { shortcuts } from '@ui-sdk/svelte/shortcuts';
+import { availableKeys, type KeyBinding } from '@/lib/use-key-bindings.svelte';
+
+export type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
+
+export function rowKeys(t: Translator): Listed[] {
+    return [
+        { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
+        { id: 'next', label: t('shortcuts.row.next'), keys: ROW_KEYS.next },
+        { id: 'open', label: t('shortcuts.row.open'), keys: ROW_KEYS.open },
+        { id: 'select', label: t('shortcuts.row.select'), keys: ROW_KEYS.select },
+    ];
+}
+
+export function cardKeys(t: Translator): Listed[] {
+    return [
+        { id: 'previous', label: t('shortcuts.card.previous'), keys: CARD_KEYS.previous },
+        { id: 'next', label: t('shortcuts.card.next'), keys: CARD_KEYS.next },
+        { id: 'left', label: t('shortcuts.card.left'), keys: CARD_KEYS.left },
+        { id: 'right', label: t('shortcuts.card.right'), keys: CARD_KEYS.right },
+        { id: 'open', label: t('shortcuts.card.open'), keys: CARD_KEYS.open },
+        { id: 'select', label: t('shortcuts.card.select'), keys: CARD_KEYS.select },
+    ];
+}
+
+// The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
+export function runnable(bindings: KeyBinding[]): KeyBinding[] {
+    const running = shortcuts.list();
+    return bindings.flatMap((binding) => {
+        const keys = availableKeys(binding.keys);
+        const runs =
+            binding.isEnabled?.() !== false &&
+            running.some((shortcut) => shortcut.description === binding.label && shortcut.keys === keys);
+        return runs ? [{ ...binding, keys }] : [];
+    });
+}

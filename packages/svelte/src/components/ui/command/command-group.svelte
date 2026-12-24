@@ -3,7 +3,7 @@
         CommandGroup as CommandGroupPrimitive,
         CommandGroupLabel as CommandGroupLabelPrimitive,
     } from '@ui-sdk/svelte/command';
-    import type { ComponentProps, Snippet } from 'svelte';
+    import type { ComponentProps } from 'svelte';
     import { cn } from '@/lib/cn';
 
     let {
@@ -12,7 +12,7 @@
         children: content,
         ...props
     }: ComponentProps<typeof CommandGroupPrimitive> & {
-        heading?: Snippet;
+        heading?: string;
     } = $props();
 </script>
 
@@ -25,7 +25,7 @@
 >
     {#snippet children(state)}
         {#if heading}<CommandGroupLabelPrimitive cmdk-group-heading="">
-                {@render heading()}
+                {heading}
             </CommandGroupLabelPrimitive>{/if}
         {@render content?.(state)}
     {/snippet}

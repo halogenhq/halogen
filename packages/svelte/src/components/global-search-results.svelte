@@ -20,8 +20,7 @@
 </script>
 
 {#each groups as group (sourceOf(group))}
-    <CommandGroup>
-        {#snippet heading()}{group.label}{/snippet}
+    <CommandGroup heading={group.label}>
         {#each group.results as result (result.url)}
             {@const value = `${RECORD_VALUE}${sourceOf(group)}:${result.url}`}
             {@const details = (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ')}
