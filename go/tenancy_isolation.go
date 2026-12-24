@@ -37,6 +37,15 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 				targets.Options = append(targets.Options, "/"+list.listPath()+"/filters/"+filter+"/options")
 			}
 		}
+		for _, list := range other.everyList() {
+			for _, filter := range list.resolved.list.Filters {
+				for path, input := range optionFields(filter.Inputs) {
+					if input.Related == model {
+						targets.Options = append(targets.Options, "/"+list.listPath()+"/filters/"+filter.Name+"/fields/"+path+"/options")
+					}
+				}
+			}
+		}
 	}
 	for _, list := range resource.resolved.lensLists {
 		targets.Lenses = append(targets.Lenses, list.lens.name)

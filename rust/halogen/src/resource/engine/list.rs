@@ -41,7 +41,7 @@ pub fn index<'a>(
     Box::pin(async move {
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
-        let query = validate_filters(engine.table(), query).await?;
+        let query = validate_filters(engine.table(), query, engine.viewer()).await?;
         trace.query(paginate(&*engine, query, &narrowing)).await
     })
 }
@@ -91,6 +91,7 @@ async fn paginate(
         lazy_states: (narrowing.lazy_states() == LazyStates::Loaded && table.has_lazy_columns())
             .then_some(rows.lazy_states),
         filter_indicators: table.filter_indicators(&query.filters),
+        filter_forms: table.filled_filter_forms(&query.filters, viewer).await?,
         scroll,
         search_capped: listed.search_capped,
         options: listed.options,
@@ -650,7 +651,7 @@ pub fn summaries<'a>(
         if !table.has_summaries() {
             return Ok(None);
         }
-        let query = client_query(&table, validate_filters(engine.table(), query).await?);
+        let query = client_query(&table, validate_filters(engine.table(), query, engine.viewer()).await?);
         trace.query(engine.source().summaries(&*engine, &table, &query)).await
     })
 }
@@ -667,7 +668,7 @@ pub fn matching_keys<'a>(
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
-        let names = table.unread(&query).await?;
+        let names = table.unread(&query, engine.viewer()).await?;
         if !names.is_empty() {
             return Err(laravel::Error::new(
                 StatusCode::UNPROCESSABLE_ENTITY,

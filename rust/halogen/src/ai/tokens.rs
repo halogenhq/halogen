@@ -396,6 +396,31 @@ impl<U: Authenticatable> AccessTokens<U> {
         .await;
         Ok(())
     }
+
+    // Those of `panel` that still work, and whether the user had any.
+    pub(crate) async fn revoke_all(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+        let place = panel.channel_path();
+        let key = serde_json::to_value(user.auth_id())?;
+        let now = laravel::now().timestamp();
+        let mut had = false;
+        for token in self.store.tokens(user, &place).await? {
+            if !token.is_active(now) {
+                continue;
+            }
+            self.store.revoke(user, &place, &token.id).await?;
+            events::dispatch_security(AccessTokenRevoked {
+                panel: panel.path.to_string(),
+                actor: key.clone(),
+                user: key.clone(),
+                token: token.id,
+                name: token.name,
+                ip: events::current_ip(),
+            })
+            .await;
+            had = true;
+        }
+        Ok(had)
+    }
 }
 
 impl<U> AccessTokens<U> {

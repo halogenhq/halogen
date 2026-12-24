@@ -62,6 +62,16 @@ pub struct ReadingTime {
     pub max: Option<i32>,
 }
 
+/// The "Waiting for review" filter's form: whose review the posts wait for and for how long, by which the
+/// desk finds what to remind a reviewer of or to hand to another.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct ReviewWait {
+    /// The reviewer: any, unless set.
+    pub reviewer_id: Option<i64>,
+    /// The fewest days since the post was submitted: any, unless set.
+    pub days: Option<i32>,
+}
+
 /// The shelves that the staff panel lists posts on: every post, and the archive, the posts published
 /// more than 90 days ago, which editors go back to for corrections and search updates. A post starts
 /// on the whole shelf, so the archive creates none.
@@ -766,6 +776,35 @@ impl halogen::ResourceHooks for PostResource {
                         }
                         chips
                     }),
+                QueryFilter::new("review")
+                    .label("Waiting for review")
+                    // Only verified staff review, found by name or email, as the post's form offers them.
+                    .schema(|form: Form<ReviewWait>| {
+                        form.columns(Responsive::new(2)).components((
+                            Select::relationship(ReviewWait::reviewer_id, User::name)
+                                .label("Reviewer")
+                                .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                                .searchable_columns([User::name, User::email])
+                                .column_span(1),
+                            TextInput::new(ReviewWait::days)
+                                .label("For at least")
+                                .integer()
+                                .min_value(1)
+                                .max_value(365)
+                                .suffix("days")
+                                .column_span(1),
+                        ))
+                    })
+                    .query_with(|query: Builder<Post>, _user: &User, input: &ReviewWait| {
+                        query
+                            .filter(Post::stage.eq(Stage::InReview))
+                            .when_some(input.reviewer_id, |query, reviewer| {
+                                query.filter(Post::reviewer_id.eq(reviewer))
+                            })
+                            .when_some(input.days, |query, days| {
+                                query.filter(Post::submitted_at.le(Timestamp::now().minus(days.days())))
+                            })
+                    }),
             ))
             // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
             // section's, when the desk plans the website's front pages: it opens the ones it works on.
@@ -787,9 +826,9 @@ impl halogen::ResourceHooks for PostResource {
             )
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
-            // Editors combine several of the nine filters at once, in a modal wide enough for them that
+            // Editors combine several of the ten filters at once, in a modal wide enough for them that
             // keeps the weekly chart and the list above the fold: the six choices three to a row, and the
-            // review's date, "Has comments" and the reading time's two fields on a row below. A phone
+            // others two to a row below, where the two forms have the room for their fields. A phone
             // stacks them.
             .filters_layout(FiltersLayout::Modal)
             .filters_form_width(Width::FourExtraLarge)
@@ -801,10 +840,11 @@ impl halogen::ResourceHooks for PostResource {
                         .from(ContainerSize::Xl6, 6),
                 )
                 .filters(["published", "cover", "stage", "user", "category", "mine"]),
-                FiltersGrid::new(Responsive::new(1).from(ContainerSize::Xl3, 3)).filters([
+                FiltersGrid::new(Responsive::new(1).from(ContainerSize::Xl3, 2)).filters([
                     "submitted_at",
                     "has_comments",
                     "reading_time",
+                    "review",
                 ]),
             ))
             // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most

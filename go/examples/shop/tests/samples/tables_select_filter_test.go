@@ -17,6 +17,7 @@ import (
 	"shop/bootstrap"
 	"shop/database/factories"
 	price "shop/docs/tables/filters/query-filter/price"
+	related "shop/docs/tables/filters/query-filter/related"
 	selectfilter "shop/docs/tables/filters/select-filter/admin"
 	ternaryfilter "shop/docs/tables/filters/ternary-filter/admin"
 	reordering "shop/docs/tables/reordering/admin"
@@ -45,6 +46,7 @@ func TestTheFiltersBoot(t *testing.T) {
 		"home page":    products(func(p *models.Product) []table.Filter { return []table.Filter{ternaryfilter.OpenOnFeatured(p)} }),
 		"price":        products(func(*models.Product) []table.Filter { return []table.Filter{price.PriceFilter()} }),
 		"price's chip": products(func(*models.Product) []table.Filter { return []table.Filter{price.PriceChip()} }),
+		"customer's":   orders(func(*models.Order) []table.Filter { return []table.Filter{related.CustomerOrdersFilter()} }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, r)

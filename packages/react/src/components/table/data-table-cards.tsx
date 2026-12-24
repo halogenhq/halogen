@@ -103,17 +103,18 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
 // A record's box, which takes the clicks of the card and renders alone as the selection changes.
 export function CardBox({
     state,
-    as: Box = 'li',
+    isCell = false,
     className,
     children,
 }: {
     state: RowState;
-    // `li` by default, as an item of the cards' list.
-    as?: 'li' | 'div';
+    // The one cell of a board's row, which carries the record's key, rather than an item of the cards' list.
+    isCell?: boolean;
     className?: string;
     children: ReactNode;
 }) {
     const rows = use(RowsContext)!;
+    const Box = isCell ? 'div' : 'li';
     const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
     return (
         <RowContext value={state}>
@@ -122,7 +123,8 @@ export function CardBox({
                     // The click only widens the target of the card's own link and checkbox, which take the keys.
                     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                     <Box
-                        data-record-row={state.key}
+                        role={isCell ? 'gridcell' : undefined}
+                        data-record-row={isCell ? undefined : state.key}
                         data-state={selected ? 'selected' : undefined}
                         onMouseDown={click}
                         onMouseUp={click}

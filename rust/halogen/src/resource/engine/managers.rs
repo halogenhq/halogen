@@ -63,6 +63,12 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The forms of the filters of the manager's table, by filter name, whose relationship selects need
+    /// their models' resources as the modals' do. None by default.
+    fn filter_forms(&self) -> Vec<(&str, &FormSpec)> {
+        Vec::new()
+    }
+
     /// The actions that link records to the owner or unlink them, among `attach`, `associate`,
     /// `detach` and `dissociate`, that the manager's header, rows and toolbar offer. None by default.
     fn link_actions(&self) -> Vec<&'static str> {

@@ -113,6 +113,9 @@
                             { "label": "Đọc trong 18 phút trở xuống", "removable": true, "field": "max" }
                         ]
                     },
+                    "filterForms": {
+                        "reading_time": { "values": { "min": 17, "max": 18 }, "optionLabels": {} }
+                    },
                     "$etc": true
                 }
             }
@@ -122,7 +125,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "total": 60, "$etc": true }, "filterIndicators": {}, "$etc": true }
+                "props": { "records": { "total": 60, "$etc": true }, "filterIndicators": {}, "filterForms": {}, "$etc": true }
             }
         }
     ]

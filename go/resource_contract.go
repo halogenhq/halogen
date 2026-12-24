@@ -83,6 +83,7 @@ type recordList struct {
 	scroll           pagination.ScrollMetadata
 	Records          schema.Records
 	Rows             []any
+	FilterForms      map[string]schema.FilterForm
 	FilterIndicators map[string][]schema.FilterIndicator
 	SearchCapped     bool
 	BoardColumns     []schema.BoardColumnRecords

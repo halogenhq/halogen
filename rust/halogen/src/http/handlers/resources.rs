@@ -153,6 +153,7 @@ pub(super) async fn list<U: PanelUser>(
     // The browser sums up a client-side table's records, which it searches.
     let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
+    let filter_forms = filter_forms_prop(page).map(after_page);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
@@ -222,6 +223,7 @@ pub(super) async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
+    props.extend(filter_forms.map(|forms| ("filterForms", forms)));
     props.extend(action_badges.map(|(name, badges)| (name, live(badges, &listeners))));
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
@@ -294,7 +296,8 @@ async fn guest_list<U: PanelUser>(
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
     let summarized = summarizes(&table) && !table.client_side;
     let after_page = loaded_after_page(table.lazy_loaded);
-    let props = props! {
+    let filter_forms = filter_forms_prop(page).map(after_page);
+    let mut props = props! {
         resource => schema_prop,
         filters => inertia::null(),
         records => after_page(if table.infinite_scroll {
@@ -336,6 +339,7 @@ async fn guest_list<U: PanelUser>(
         footerWidgets => Vec::<schema::Widget>::new(),
         simple => resource.identity().is_simple(),
     };
+    props.extend(filter_forms.map(|forms| ("filterForms", forms)));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
@@ -437,6 +441,13 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
 ) -> Prop {
     let page = records(resource, user, query, row);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+fn filter_forms_prop<U: PanelUser>(
+    page: (&Arc<dyn Resource<U>>, Option<&U>, &TableQuery, Option<&str>),
+) -> Option<Prop> {
+    let has_forms = !page.0.schema().filter_forms().is_empty();
+    has_forms.then(|| records_prop(page, |page| page.filter_forms.clone()))
 }
 
 // A request of its own, so that neither the rows nor the tabs' counts wait for an aggregate of every matching record.

@@ -57,6 +57,9 @@ type Filter struct {
 	// panel's pages to send them.
 	Input  reflect.Type
 	Inputs []Input
+	// FormValues, when set, returns what the fields of a query filter's form hold for value, as JSON by
+	// column, or nil for a value that the form's rules refuse.
+	FormValues func(ctx context.Context, value schema.FilterValue) (map[string]jsontext.Value, error)
 	// Related is the model whose records a relationship's filter chooses, or
 	// nil.
 	Related reflect.Type

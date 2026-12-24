@@ -82,7 +82,7 @@ If they choose **Allow**, the app gets access. The panel first asks them to [con
 
 If the app asks for more later, the page asks again. If the answer leaves out a tenant that the app had, the app loses it. If it leaves out a scope, the app keeps that scope, unless the answer also adds a tenant. When the app loses a tenant or a scope, the tokens it had before stop working. To take away a scope, choose **Revoke** and connect the app again.
 
-Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens), with its address. An app that registered itself may have several, and the list shows them all. **Revoke** disconnects it from the panel's MCP server and HTTP API at once. If several panels share the tables, each one lists and disconnects its own.
+Each app appears under **Connected clients** on the user's [profile page](access-tokens.md#let-users-create-tokens), with its address. An app that registered itself may have several, and the list shows them all. **Revoke** disconnects it from the panel's MCP server and HTTP API at once. If several panels share the tables, each one lists and disconnects its own. A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) disconnects every app in all of them.
 
 The MCP server and the HTTP API are allowed separately. If a user connects an app to the first, it can't use the second until they allow that too.
 

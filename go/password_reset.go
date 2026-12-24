@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -39,7 +40,8 @@ type PasswordResetRequested struct {
 }
 
 // PasswordReset is a user who set a new password through a reset link,
-// which logged them out of their other sessions.
+// which logged them out of their other sessions and ended their access tokens
+// and connected clients.
 type PasswordReset struct {
 	Panel string
 	Actor string
@@ -65,9 +67,11 @@ type PasswordChanged struct {
 //
 // The email is Laravel Go's auth.ResetPasswordEmail, which the queue
 // sends, so a worker must run, and the user type must be a
-// mail.Recipient. A link works once, for 60 minutes, and a reset logs the
-// user out of their other sessions. Laravel Go's passwords link the
-// route named password.reset, so one panel of an application resets
+// mail.Recipient. A link works once, for 60 minutes. A reset logs the user
+// out of their other sessions, and ends their access tokens and connected
+// clients in every panel of their user type, each with its own event. A
+// change of the password on the profile keeps both. Laravel Go's passwords
+// link the route named password.reset, so one panel of an application resets
 // passwords.
 func (p *Panel[U]) PasswordReset() *Panel[U] {
 	p.engine.checks.sets("PasswordReset")
@@ -220,7 +224,7 @@ type newPassword struct {
 	Password string `json:"password"`
 }
 
-// The reset logs the user out of their other sessions.
+// Whoever took over the account may have made a token or connected a client, which outlive its sessions.
 func (p *panel) resetPassword(r *web.Request) *web.Response {
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
@@ -268,7 +272,20 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	dispatch(r, PasswordReset{Panel: p.path, Actor: user.AuthIdentifier(), IP: r.IP()})
-	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(schema.StatusSuccess).send(r)
+	// In no transaction, since a token issued before its commit would still find the client's consent.
+	ended := false
+	for _, keeper := range p.accessKeepers(registry.From(r)) {
+		had, err := keeper.endAccessOf(r, user.AuthIdentifier())
+		if err != nil {
+			return web.Fail(err)
+		}
+		ended = ended || had
+	}
+	done := NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(schema.StatusSuccess)
+	if ended {
+		done.Body(p.trans(r, "auth.password_reset.reset.access_ended", nil))
+	}
+	done.send(r)
 
 	return web.Redirect(p.loginURL(r))
 }

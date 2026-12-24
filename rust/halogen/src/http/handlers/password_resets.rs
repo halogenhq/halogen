@@ -17,10 +17,12 @@ use crate::form::Wording;
 use crate::http::handlers::auth::throttled;
 use crate::http::precognition::Precognition;
 use crate::icon_nodes;
+use crate::macro_support::boxed;
 use crate::mail::Reader;
-use crate::panel::AnyPanel;
+use crate::panel::{AnyPanel, Panels};
 use crate::resource::{Write, WriteKind};
 use crate::schema::PageComponent;
+use crate::workplace::Workplace;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
@@ -221,11 +223,37 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
         ip: request.ip().to_string(),
     })
     .await;
+    let had_access = boxed(|| end_access(&user)).await?;
 
-    Notification::new(panel.trans("auth.password_reset.reset.done", &[]))
-        .status(Status::Success)
-        .send()?;
+    let mut done = Notification::new(panel.trans("auth.password_reset.reset.done", &[])).status(Status::Success);
+    if had_access {
+        done = done.body(panel.trans("auth.password_reset.reset.access_ended", &[]));
+    }
+    done.send()?;
     Ok(Redirect::to(panel.login_url()))
+}
+
+// Whoever took over the account may have made a token or connected a client, which outlive its sessions. In no
+// transaction, since a token issued before its commit would still find the client's consent.
+async fn end_access<U: PanelUser>(user: &U) -> laravel::Result<bool> {
+    let mut had = false;
+    for panel in laravel::resolve::<Panels>().await?.all::<U>() {
+        // Each panel's activity log records what the panel itself does.
+        had |= Workplace::of(&panel, None)
+            .scope(async {
+                let tokens = match &panel.ai.access_tokens {
+                    Some(tokens) => tokens.revoke_all(&panel, user).await?,
+                    None => false,
+                };
+                let clients = match &panel.ai.oauth {
+                    Some(oauth) => oauth.revoke_clients(&panel, user).await?,
+                    None => false,
+                };
+                Ok::<_, laravel::Error>(tokens || clients)
+            })
+            .await?;
+    }
+    Ok(had)
 }
 
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {

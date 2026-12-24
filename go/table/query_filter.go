@@ -3,6 +3,7 @@ package table
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -244,12 +245,17 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryFilter: &shown})
 	problems = append(problems, err)
 	input := func(ctx context.Context, value schema.FilterValue) (*I, bool, error) {
-		return decodeInput[I](ctx, bound.Inputs, value)
+		read, values, err := decodeInput[I](ctx, bound.Inputs, value)
+		return read, values != nil, err
 	}
 	scope, indicators := f.scope, f.indicators
 	result := bind.Filter{
-		Name:         f.name,
-		Inputs:       bound.Inputs,
+		Name:   f.name,
+		Inputs: bound.Inputs,
+		FormValues: func(ctx context.Context, value schema.FilterValue) (map[string]jsontext.Value, error) {
+			_, values, err := decodeInput[I](ctx, bound.Inputs, value)
+			return values, err
+		},
 		Query:        f.query,
 		WithoutQuery: scope == nil,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
@@ -276,57 +282,71 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	return filter, result, errors.Join(problems...)
 }
 
-func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.FilterValue) (*I, bool, error) {
+// decodeInput returns the input that value gives the fields of inputs, with each field's value as JSON, by column, or
+// no values for one that the form's rules refuse.
+func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.FilterValue) (*I, map[string]jsontext.Value, error) {
 	if value.Fields == nil {
-		return nil, false, nil
+		return nil, nil, nil
 	}
-	values := map[string]any{}
+	sent := map[string]any{}
 	for _, input := range inputs {
-		sent, ok := value.Fields[input.Field.Column]
+		text, ok := value.Fields[input.Field.Column]
 		if !ok {
 			continue
 		}
-		decoded, ok := filterJSON(sent, input.WireType())
+		decoded, ok := filterJSON(text, input.WireType())
 		if !ok {
-			return nil, false, nil
+			return nil, nil, nil
 		}
 		if decoded != nil {
-			values[input.Field.Column] = decoded
+			sent[input.Field.Column] = decoded
 		}
 	}
-	encoded, err := json.Marshal(values)
+	encoded, err := json.Marshal(sent)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
 	wire := validate.Wire(inputs, schema.OperationCreate)
 	if json.Unmarshal(encoded, wire.Interface(), json.RejectUnknownMembers(false)) != nil {
-		return nil, false, nil
+		return nil, nil, nil
 	}
 	rules := make([]validation.FieldRules, 0, len(inputs))
 	for i, field := range inputs {
-		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: field.RulesOn(schema.OperationCreate, false), Label: field.Attribute})
+		own := field.RulesOn(schema.OperationCreate, false)
+		chosen, err := validate.ChosenRule(ctx, field)
+		if err != nil {
+			return nil, nil, err
+		}
+		if chosen != nil {
+			own = append(own[:len(own):len(own)], chosen)
+		}
+		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: own, Label: field.Attribute})
 	}
-	failures, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: values, Fields: rules})
+	failures, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: sent, Fields: rules})
 	if err != nil || len(failures) > 0 {
-		return nil, false, err
+		return nil, nil, err
 	}
-	input := new(I)
+	input, values := new(I), map[string]jsontext.Value{}
 	target := reflect.ValueOf(input).Elem()
 	for i, field := range inputs {
-		if _, ok := values[field.Field.Column]; !ok {
+		if _, ok := sent[field.Field.Column]; !ok {
 			continue
+		}
+		member := wire.Elem().Field(i)
+		if values[field.Field.Column], err = json.Marshal(member.Interface()); err != nil {
+			return nil, nil, err
 		}
 		column := target.FieldByIndex(field.Field.Index)
 		if field.Dehydrate == nil {
-			column.Set(wire.Elem().Field(i))
+			column.Set(member)
 			continue
 		}
-		if err := field.Dehydrate(wire.Elem().Field(i), column); err != nil {
-			return nil, false, err
+		if err := field.Dehydrate(member, column); err != nil {
+			return nil, nil, err
 		}
 	}
 
-	return input, true, nil
+	return input, values, nil
 }
 
 func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {

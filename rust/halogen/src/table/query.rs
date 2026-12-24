@@ -16,11 +16,11 @@ use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSp
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
 use crate::entries::PeekSpec;
-use crate::form::{OPTIONS_LIMIT, json_schema};
+use crate::form::{FormSpec, OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
 use crate::panel::AbilityList;
 use crate::resource::engine::query::ModelQuery;
-use crate::resource::engine::viewer::ErasedUser;
+use crate::resource::engine::viewer::{ErasedUser, Viewer};
 use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::{ListLayout, SortLevel};
@@ -740,6 +740,7 @@ impl TableSpec {
     pub(crate) async fn validate_filters(
         &self,
         mut filters: std::collections::BTreeMap<String, FilterValue>,
+        viewer: &dyn Viewer,
     ) -> laravel::Result<std::collections::BTreeMap<String, FilterValue>> {
         for filter in &self.filters {
             let name = filter.filter().name();
@@ -747,7 +748,7 @@ impl TableSpec {
                 continue;
             };
             if let Some(input) = filter.input() {
-                if !input.is_valid(value).await? {
+                if !input.is_valid(value, viewer).await? {
                     filters.remove(name);
                 }
                 continue;
@@ -784,7 +785,7 @@ impl TableSpec {
 
     /// What `query` narrows the list by that the table doesn't read, which a page ignores: a filter as
     /// `filters.status`, a column's search as `search_columns.email`, and `search`, `tab` and `layout`.
-    pub(crate) async fn unread(&self, query: &TableQuery) -> laravel::Result<Vec<String>> {
+    pub(crate) async fn unread(&self, query: &TableQuery, viewer: &dyn Viewer) -> laravel::Result<Vec<String>> {
         let mut unread: Vec<String> = Vec::new();
         let has_layout = match query.layout {
             Some(ListLayout::Board) => self.shown_board().is_some(),
@@ -809,7 +810,7 @@ impl TableSpec {
         let mut filters = self.unread_filters(query);
         if filters.is_empty() {
             // What a filter finds out as it runs, such as whether its form's rules accept the value.
-            let read = self.validate_filters(query.filters.clone()).await?;
+            let read = self.validate_filters(query.filters.clone(), viewer).await?;
             let changed = query
                 .filters
                 .iter()
@@ -856,6 +857,37 @@ impl TableSpec {
                 (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
             })
             .collect()
+    }
+
+    /// The forms of the table's filters that collect their value with one, by filter name.
+    pub fn filter_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.filters
+            .iter()
+            .filter_map(|filter| Some((filter.filter().name(), filter.input()?.form()?)))
+            .collect()
+    }
+
+    /// What the filters' forms hold for `filters`, a query's validated filters' values, by filter name, as `viewer`
+    /// sees them.
+    pub(crate) async fn filled_filter_forms(
+        &self,
+        filters: &BTreeMap<String, FilterValue>,
+        viewer: &dyn Viewer,
+    ) -> laravel::Result<BTreeMap<String, schema::FilterForm>> {
+        let mut forms = BTreeMap::new();
+        for filter in self.shown_filters() {
+            let name = filter.filter().name();
+            let (Some(input), Some(value)) = (filter.input(), filters.get(name)) else {
+                continue;
+            };
+            if let Some(form) = input.form() {
+                forms.insert(
+                    name.to_owned(),
+                    viewer.filter_form(form, input.form_values(value)).await?,
+                );
+            }
+        }
+        Ok(forms)
     }
 
     /// Whether a filter of the table reads its options as each visit of the list asks, with

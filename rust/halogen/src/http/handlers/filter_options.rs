@@ -6,11 +6,14 @@ use serde_json::Value;
 
 use crate::PanelId;
 use crate::form::OPTIONS_LIMIT;
+use crate::form::options::{FieldOptions, OptionsQuery, form_options};
+use crate::panel::AnyPanel;
+use crate::relation_manager::bind_on;
 use crate::resource::RecordOptions;
 use crate::resource::pages::table_schema;
-use crate::schema::SelectOption;
-use crate::tenancy::Segments;
-use crate::{Panel, PanelUser};
+use crate::schema::{Operation, SelectOption};
+use crate::tenancy::{FiveSegments, Segments};
+use crate::{Panel, PanelUser, Resource};
 
 // Only for a user who may `view_any` the resource's records, and for a relationship's filter the related model's, whose
 // query scope the options keep to.
@@ -61,6 +64,61 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
     let labels = related.reads().record_options_for(Some(&user), &options, &keys).await?;
     Ok(Json(labels.into_iter().flatten().collect()))
+}
+
+pub(crate) mod fields {
+    use super::*;
+
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, filter, field))): Params<Segments<(String, String, String)>>,
+        request: Request,
+    ) -> laravel::Result<Json<FieldOptions>> {
+        let resource = &panel.list_at(&user, &slug).await?;
+        field_options(&panel, &user, &**resource, (&filter, &field), &request).await
+    }
+}
+
+pub(crate) mod relation_managers {
+    use super::*;
+
+    // The View page's table filters too, whether or not the user may edit the owner.
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, filter, field))): Params<Segments<FiveSegments>>,
+        request: Request,
+    ) -> laravel::Result<Json<FieldOptions>> {
+        let manager = match bind_on(&panel, &user, &slug, &key, &relation, Operation::View).await {
+            Ok(manager) => manager,
+            Err(_) => bind_on(&panel, &user, &slug, &key, &relation, Operation::Edit).await?,
+        };
+        field_options(&panel, &user, &*manager, (&filter, &field), &request).await
+    }
+}
+
+// The options of a field of a filter's form, by the rules of the form of a page.
+async fn field_options<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    (filter, field): (&str, &str),
+    request: &Request,
+) -> laravel::Result<Json<FieldOptions>> {
+    if !resource.authorization().can_view_any(Some(user)).await? {
+        return Err(laravel::abort(403));
+    }
+    let table = table_schema(resource, Some(user)).await?;
+    let is_shown = table.filters.iter().any(|candidate| candidate.name == filter);
+    let forms = resource.schema().filter_forms();
+    let Some((_, form)) = forms.into_iter().find(|(name, _)| is_shown && *name == filter) else {
+        return Err(laravel::abort(404));
+    };
+    let access = form.access(user).await?;
+    form_options(panel, user, form, &access, field, OptionsQuery::of(request))
+        .await
+        .map(Json)
 }
 
 // What the user typed, or the chosen values whose labels the list wants.

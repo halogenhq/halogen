@@ -607,6 +607,24 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
+// filterFieldOptions answers for a select of a filter's form as a dashboard's filters do.
+func (pg *resourcePages) filterFieldOptions(r *web.Request) *web.Response {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
+		return web.Fail(err)
+	}
+	seen, err := pg.resource.tableFor(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for _, filter := range seen.list.Filters {
+		if filter.Name == r.PathValue("filter") && filter.FormValues != nil {
+			return pg.panel.formOptions(r, filter.Inputs)
+		}
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
 // related is the resource of model, whose records a select or a filter offers. The user may list them, and the tenant
 // has the subscription that they need, whatever the resource that offers them needs.
 func (pg *resourcePages) related(r *web.Request, model reflect.Type) (*resource, error) {

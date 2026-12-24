@@ -1,14 +1,14 @@
 import { rows, type RowsOptions } from '@halogenhq/core/rows';
 import { createParts, type PartProps } from '@ui-sdk/react/primitive';
 import { TableBody, TableRow } from '@/components/ui/table';
-import { useRowNavigation } from '@/hooks/use-row-navigation';
+import { useNavigation } from '@/hooks/use-row-navigation';
 import { cn } from '@/lib/cn';
 
 const parts = createParts(rows, { root: 'tbody', row: 'tr' });
 
 // Core's `rows` moves the keyboard along the rows. The shortcut sheet lists its keys while the table shows.
 export function RecordRows(props: RowsOptions & PartProps<'tbody'>) {
-    useRowNavigation();
+    useNavigation('rows');
     return <parts.Root render={<TableBody />} {...props} />;
 }
 
