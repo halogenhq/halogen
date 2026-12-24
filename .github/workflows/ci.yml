@@ -169,18 +169,22 @@ jobs:
           cd "$RUNNER_TEMP/plugin"
           npm install "$RUNNER_TEMP"/halogenhq-*.tgz
           npm test
-      # tsc and vue-tsc read the packages' declarations whole, so that one that names a missing file fails.
+      # tsc and vue-tsc read the packages' declarations whole, so that one that names a missing file fails. svelte-check
+      # skips them, since Inertia's for Svelte have an error of their own.
       - if: ${{ !cancelled() }}
         name: Build a host's extensions on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what a host resolves
-          npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue
+          npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte
           mkdir "$RUNNER_TEMP/host"
           cp -R rust/examples/demo/{package.json,vite.halogen.config.ts,resources} "$RUNNER_TEMP/host"
-          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --pack-destination "$RUNNER_TEMP/host"
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte --pack-destination "$RUNNER_TEMP/host"
           cd "$RUNNER_TEMP/host"
-          npm install ./halogenhq-*.tgz typescript@6 vue-tsc @types/react @types/react-dom
+          npm install ./halogenhq-*.tgz typescript@6 vue-tsc svelte-check @types/react @types/react-dom
           npx tsc --noEmit --jsx react-jsx resources/js/halogen-extensions.ts
           npx vue-tsc --noEmit resources/vue/halogen-extensions.ts
+          npx tsc --noEmit node_modules/@halogenhq/svelte/dist/index.d.ts
+          echo '{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "skipLibCheck": true }, "files": ["resources/svelte/halogen-extensions.ts"] }' > tsconfig.svelte.json
+          npx svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings
           node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
           imports() {
@@ -193,7 +197,8 @@ jobs:
           }
           imports public/build/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
           imports public/build/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
-          if grep -rlF -e react.transitional.element -e __v_skip -e '"@ui-sdk/' public/build/{,vue/}halogen-extensions; then
+          imports public/build/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte svelte/internal/client
+          if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' public/build/{,vue/,svelte/}halogen-extensions; then
             echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
           fi

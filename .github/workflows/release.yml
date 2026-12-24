@@ -112,7 +112,7 @@ jobs:
       - run: npm ci
       # A renderer's package ships its library build, and the backends its `build`, the panel's bundle.
       - run: npm run build --workspace @halogenhq/core
-      - run: npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue
+      - run: npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte
       - run: npm run build --workspace @halogenhq/conformance
       - run: npm pack --workspace packages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
