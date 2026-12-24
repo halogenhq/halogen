@@ -6,7 +6,7 @@ Every renderer uses the CSS in `packages/core/css/` (D45). Document token change
 |---|---|
 | `tokens.css` | Every value, as a variable: light under `:root`, dark under `.dark`, the densities, the coarse pointer |
 | `preset.css` | Tailwind's theme over the tokens, the breakpoints, the utilities and the patterns' imports |
-| `patterns/*.css` | One file per shared composition, as `section.css`, `toolbar.css` or `record-row.css` |
+| `patterns/*.css` | One file per composition that no component of the registry has, as `sticky-action-bar.css` or `record-row.css` |
 | `contrast.json` | The pairs that must hold a contrast |
 | `theme-contract.json` | The tokens and the hooks that each version of the theme contract freezes |
 | `fonts.css` | The faces, served from the bundle |
@@ -14,9 +14,9 @@ Every renderer uses the CSS in `packages/core/css/` (D45). Document token change
 
 ## Tokens
 
-A size, a duration, a layer or a colour that a component needs is a token or a utility of the preset. shadcn's names keep their meaning, so that the registry's primitives draw in Halogen's colours unedited.
+The tokens are shadcn's, with their meaning, so that the registry's components draw in Halogen's colours unedited. Halogen adds the few that those lack, such as `--control`, the edge of an unchecked box, and `--header-height`. A size, a gap, a layer and a duration are Tailwind's own classes.
 
-`tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, the targets and the page's padding. When it fails, change the token.
+`tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, and the targets. When it fails, change the token.
 
 A panel's own colours take the same roles. `rust/halogen/src/panel/branding/palette.rs` and `go/internal/palette/palette.go` derive them, with the same rules and the same tests, so change the two with `tokens.css`.
 
@@ -26,24 +26,24 @@ A panel's own colours take the same roles. `rust/halogen/src/panel/branding/pale
 
 ### Density and pointers
 
-`data-halogen-density` sets one group of tokens: the controls' three heights, the row's and the navigation item's. A nested region can restate `comfortable`.
+`data-halogen-density` sets `--spacing`, which every size and gap of Tailwind's multiplies. A nested region can restate `comfortable`.
 
-- Use `h-control`, `h-control-sm`, `h-row`, `h-nav-item` and their `min-h-` and `size-` forms. Choose the registry's own size variant first.
-- A coarse pointer grows them to 44 pixels in either density.
+- Choose the registry's own size variant, then a class such as `h-8`.
+- On a coarse pointer `app.css` grows the controls to 44 pixels in either density.
 - `hit-area` grows a small control's target without moving anything: 24 pixels for a mouse, 44 for a finger.
 - What must hold a control leaves it room at every height.
 
 ### Layers and motion
 
-The layers are raised, sticky, shell, overlay and toast. What opens in the browser's top layer needs none. `--sticky-offset` and `--sticky-offset-bottom` are the heights that sticky bars cover, and the scroll padding follows them. Motion uses `--duration-fast` and the easing tokens, and an overlay keeps the registry's timing. Under reduced motion a popup only fades, and a spinner and a skeleton stand still.
+A pinned part takes `z-10`, a bar over it `z-20`, and the page's own layers more. What opens in the browser's top layer needs none. `--sticky-offset` and `--sticky-offset-bottom` are the heights that sticky bars cover, and the scroll padding follows them. Motion keeps the registry's timing, or takes `duration-100`. Under reduced motion a popup only fades, and a spinner and a skeleton stand still.
 
 ### Controls and states
 
 - **A button** is `components/patterns/button.tsx`, which owns its height, fill, text size and pending state. `ActionButton` draws an action with it, and `SubmitButton` a form's. A host gets the registry's own `Button`, in shadcn's variants.
-- **A select's trigger** and its popup are `components/patterns/select.tsx`, as is `SelectButton`, for a button that opens a tree or a grid and shows the value.
+- **A select** is the registry's. `SelectButton` of `components/patterns/select.tsx` is a button that opens a tree or a grid and shows the value.
 - **A choice of one view** is `Segmented` with its `Segment`s, of `components/patterns/segmented.tsx`.
 - **An icon alone** has a `NameTip` of `components/patterns/tip.tsx`, with its name and its shortcut, and no native `title`. `Tip` is for a text that adds to a name.
-- **An edge** says what a control does. `--input` is for one that holds a value, and `--border` for one that acts and for a field that the user can't change (`fields/control-state.ts`). A dashed edge is a drop target.
+- **An edge** says what a control does. `--input` is for one that holds a value, `--control` for a box or a switch that is off, and `--border` for one that acts. A dashed edge is a drop target.
 - **The focus** has two signs: the registry's ring on a control, and an outline of 2 px on a link in the text, from `app.css`.
 - **A skeleton** holds its room, shows after 200 ms and has no minimum time. `--skeleton-delay` is for one that has waited already.
 - **An empty place** is `EmptyState`, with `size="compact"` in a side panel or a widget.

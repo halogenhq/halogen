@@ -77,8 +77,8 @@ async fn the_page_layers_the_theme_between_the_renderers_stylesheet_and_the_pane
     let position = |needle: &str| html.find(needle).unwrap_or_else(|| panic!("no `{needle}`: {html}"));
     let renderer = position(r#"href="http://localhost/vendor/halogen-fixture/app.css?id="#);
     let theme = position(r#"href="http://localhost/vendor/soft-theme/theme.css?id="#);
-    let theme_colors = position(":root{--success:#");
-    let panel_colors = position(":root{--primary:#");
+    let theme_colors = position(":root{--success-");
+    let panel_colors = position(":root{--primary-");
     assert!(
         renderer < theme && theme < theme_colors && theme_colors < panel_colors,
         "{html}"
