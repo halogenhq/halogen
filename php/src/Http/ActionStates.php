@@ -104,12 +104,13 @@ final readonly class ActionStates
             return $this->styled($action, $record, ['disabled' => true]);
         }
         $patch = $action->own()?->optimisticOf;
+        $version = $record !== null && $action->isVersioned() ? RecordVersion::of($resource, $record) : null;
 
         return $this->styled($action, $record, [
             ...($record !== null && ! $resource instanceof ManagedResource && ($action->isBuiltin('edit') || $action->isBuiltin('view'))
                 ? ['url' => $this->resources->url($resource, $action->name === 'edit' ? 'edit' : 'show', $record)]
                 : []),
-            ...($record !== null && $action->isVersioned() ? ['version' => RecordVersion::of($resource, $record)] : []),
+            ...($version !== null ? ['version' => $version] : []),
             ...($record !== null && $patch !== null ? ['optimistic' => new Map($patch($record, new Columns($resource->model()))->values)] : []),
         ]);
     }

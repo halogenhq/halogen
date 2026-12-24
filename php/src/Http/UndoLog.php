@@ -35,7 +35,8 @@ final class UndoLog
         $written = $previous === [] ? null : $resource->reachedQuery()->whereKey($record->getKey())->first();
         // One that a cache can't hold, such as a binary column, has no undo.
         if ($written !== null && json_encode($previous) !== false) {
-            $this->undos[] = new Undo(RecordKey::of($written->getKey()), $previous, (string) RecordVersion::of($resource, $written));
+            $version = RecordVersion::of($resource, $written);
+            $this->undos[] = new Undo(RecordKey::of($written->getKey()), $previous, $version === null ? null : (string) $version);
         }
     }
 

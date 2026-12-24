@@ -78,6 +78,9 @@ final readonly class ResourceAccess
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
         $resource = $resource instanceof SourceResource ? $resource->page : $resource;
+        if ($this->isGuest() && ! $this->admitsGuest($resource, $ability)) {
+            return Response::deny();
+        }
         if ($resource instanceof PageResource) {
             $asked = $resource->abilityFor($ability);
             $record = $resource->parentRecord();
@@ -99,6 +102,23 @@ final readonly class ResourceAccess
         }
 
         return $this->answers->inspect($ability, $record ?? $resource->model());
+    }
+
+    /** Whether nobody has logged in. */
+    public function isGuest(): bool
+    {
+        return ! $this->isOpen && Auth::user() === null;
+    }
+
+    /**
+     * Whether the policy answers a guest, who lists and views records alone. A store reads its records for a user.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function admitsGuest(Resource $resource, string $ability): bool
+    {
+        return in_array($ability, ['viewAny', 'view'], true) && ! $resource instanceof PageResource && $resource->recordStore() === null
+            && (new AbilityNames($this->gate))->takesGuest($ability, $resource->model());
     }
 
     /**
@@ -182,6 +202,10 @@ final readonly class ResourceAccess
     public function table(Resource $resource): Table
     {
         $table = $resource->resolveTable();
+        // A boot and a job have no user either, and place the actions.
+        if (request()->attributes->getBoolean(GuestAccess::class)) {
+            return $table->forGuests();
+        }
 
         return ! $this->isOpen && $table->readOnlyAbility !== null && $this->answers->restricts($table->readOnlyAbility, self::subject($resource, null)) ? $table->readOnly() : $table;
     }
@@ -251,7 +275,7 @@ final readonly class ResourceAccess
      */
     public function mayLetEdit(Resource $resource, Field $field): bool
     {
-        return array_all(
+        return ! $this->isGuest() && array_all(
             array_filter([...$field->abilitiesToSee(), $field->editableAbility]),
             fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
         );
@@ -338,7 +362,7 @@ final readonly class ResourceAccess
      */
     public function readsActivity(Resource $resource, Model $record): bool
     {
-        return $this->allows($resource, 'view', $record) && (! $this->hasMethod($resource->model(), 'viewActivity') || $this->allows($resource, 'viewActivity', $record));
+        return ! $this->isGuest() && $this->allows($resource, 'view', $record) && (! $this->hasMethod($resource->model(), 'viewActivity') || $this->allows($resource, 'viewActivity', $record));
     }
 
     /**
@@ -407,6 +431,9 @@ final readonly class ResourceAccess
      */
     public function answers(Resource $resource, BoundAction $action, ?Model $record): Response
     {
+        if ($this->isGuest()) {
+            return Response::deny();
+        }
         $shown = $action->definition;
         if ($resource instanceof ManagedResource) {
             $refusal = $this->refuses($resource, $action, $record);

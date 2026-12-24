@@ -9,13 +9,6 @@
     { "language": "php", "page": "production/performance", "section": "server-rendering", "task": "T78.42" },
     { "language": "php", "page": "prologue/support-policy", "task": "T78.54" },
     { "language": "php", "page": "reference/configuration", "section": "logging-in-with-another-service", "task": "T78.40" },
-    { "language": "php", "page": "resources/activity-log", "section": "record-an-actions-own-changes", "task": "T78.45" },
-    { "language": "php", "page": "resources/editing-records", "section": "allowing-one-save-to-overwrite-another", "task": "T78.42" },
-    { "language": "php", "page": "resources/labels-and-urls", "section": "changing-page-headings", "task": "T78.42" },
-    { "language": "php", "page": "tables/calendar", "section": "putting-a-calendar-on-a-dashboard", "task": "T78.42" },
-    { "language": "php", "page": "tables/calendar", "section": "calendar-widget", "task": "T78.42" },
-    { "language": "php", "page": "tables/tabs-and-saved-views", "section": "testing-a-view", "task": "T78.42" },
-    { "language": "php", "page": "users/authorization", "section": "guest-access", "task": "T78.42" },
-    { "language": "php", "page": "users/policies", "section": "letting-guests-read", "task": "T78.42" }
+    { "language": "php", "page": "resources/activity-log", "section": "record-an-actions-own-changes", "task": "T78.45" }
   ]
 }

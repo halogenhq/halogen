@@ -371,9 +371,13 @@ final class RecordList
      */
     public function versions(): ?Map
     {
+        if (! $this->resource->hasVersionCheck()) {
+            return null;
+        }
+
         return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
             || ! $this->table->declared->isReadOnly && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
-            ? $this->each(fn (Model $record): int|string => RecordVersion::of($this->resource, $record))
+            ? $this->each(fn (Model $record): int|string => RecordVersion::current($this->resource, $record))
             : null;
     }
 

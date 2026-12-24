@@ -10,6 +10,7 @@ use Halogen\Action\InputClass;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Http\Answers;
+use Halogen\Http\ListTables;
 use Halogen\Http\ResourceAccess;
 use Halogen\I18n\Timezone;
 use Halogen\Page as FormPage;
@@ -46,6 +47,7 @@ final readonly class WidgetProps
         private PanelResources $resources,
         private CurrentTenant $tenant,
         private LivePages $live,
+        private ListTables $tables,
     ) {}
 
     /**
@@ -159,13 +161,13 @@ final readonly class WidgetProps
             return false;
         }
 
-        if (! $widget instanceof TableWidget) {
+        if (! $widget instanceof ResourceWidget) {
             return true;
         }
 
         $resource = $this->resources->all()[$widget->resource()] ?? null;
 
-        return $resource !== null && $this->access->shares($resource);
+        return $resource !== null && $this->access->shares($resource) && (! $widget instanceof CalendarWidget || $this->tables->of($resource)->calendar !== null);
     }
 
     /**

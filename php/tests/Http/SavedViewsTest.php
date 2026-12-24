@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\SavedViews\SavedView;
+use Halogen\Schema\Map;
+use Halogen\Schema\Status;
+use Halogen\Schema\TableDensity;
+use Halogen\Schema\TableLayout;
 use Halogen\Table\Board;
 use Halogen\Table\Group;
 use Halogen\Table\SelectFilter;
@@ -11,7 +15,10 @@ use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\WorkshopTestCase;
+use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\deleteJson;
@@ -134,4 +141,32 @@ it('keeps none for a table without them', function () {
 
     postJson('/workshop/repairs/saved-views', ['name' => 'A'])->assertNotFound();
     expect(bench())->toMatchArray(['savedViews' => null])->and(data_get(bench(), 'resource.table.withoutSavedViews'))->toBeTrue();
+});
+
+it('is saved, read, changed and deleted with the test kit', function () {
+    /** @var WorkshopTestCase $this */
+    $repairs = $this->panel('workshop')->resource(RepairResource::class);
+    $list = $repairs->query('page', 1);
+    $layout = new TableLayout(['minutes', 'title'], new Map, new Map(['title' => false]), TableDensity::Compact, []);
+
+    $repairs->tab('paid')->sort('title')->saveView('Paid', $layout, isDefault: true)->assertRedirect('/workshop/repairs')->assertSessionHasNoErrors();
+    $view = $list->index()->savedView('Paid');
+    expect($view)->toMatchArray(['isDefault' => true, 'shared' => false])
+        ->and(data_get($view, 'state.query'))->toBe('sort=title&tab=paid')
+        ->and(data_get($view, 'state.layout.columnVisibility'))->toBe(['title' => false]);
+
+    /** @var string $id */
+    $id = $view['id'];
+    $repairs->updateView($id, ['name' => 'Settled', 'query' => 'tab=paid', 'layout' => $layout, 'isDefault' => false])->assertRedirect('/workshop/repairs')->assertSessionHasNoErrors();
+    expect($list->index()->assertSavedViewMissing('Paid')->savedViews())->toHaveCount(1)
+        ->and(fn () => $list->index()->savedView('Paid'))->toThrow(AssertionFailedError::class, 'has no saved view [Paid]. It has Settled.');
+
+    switchTo(user('writer', 'writer@example.com'));
+    $list->index()->assertSavedViewMissing('Settled');
+    // Another user's isn't found, which the page says in a toast.
+    $repairs->deleteView($id)->assertNotified(Status::Danger);
+    expect(SavedView::query()->sole()->name)->toBe('Settled');
+    switchTo(User::query()->where('role', 'editor')->sole());
+    $repairs->deleteView($id)->assertRedirect('/workshop/repairs');
+    $list->index()->assertSavedViewMissing('Settled');
 });

@@ -89,6 +89,7 @@ $classes = [
     Hooks\ProductResource::class,
     Lenses\ProductResource::class,
     Trash\ProductResource::class,
+    Labels\Heading\OrderResource::class,
     Labels\UserResource::class,
     Pages\Cancel\OrderResource::class,
     Pages\Catalog\ProductResource::class,

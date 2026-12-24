@@ -30,6 +30,7 @@ use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Schema\PageHeading;
 use Halogen\Schema\Width;
 use Halogen\Stores\DeletesRecords;
 use Halogen\Stores\RecordStore;
@@ -233,6 +234,31 @@ abstract class Resource
 
     /** Whether a page of the panel changes a record. Without it, a row of the list opens the View page, and an editable column still saves. */
     public function hasEditPage(): bool
+    {
+        return true;
+    }
+
+    /**
+     * What the list, or the create page, shows above its content in place of its defaults: each part that you set. A lens
+     * keeps a heading of its own.
+     */
+    public function pageHeading(Page $page): ?PageHeading
+    {
+        return null;
+    }
+
+    /**
+     * The same of a record's View or edit page.
+     *
+     * @param  TModel  $record
+     */
+    public function recordHeading(Page $page, Model $record): ?PageHeading
+    {
+        return null;
+    }
+
+    /** Whether a save from an older version of the record is refused. Without it, the last save wins. */
+    public function hasVersionCheck(): bool
     {
         return true;
     }

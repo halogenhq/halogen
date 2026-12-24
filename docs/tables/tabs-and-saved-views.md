@@ -205,7 +205,9 @@ You may save a view from a test. This one makes a view the default and checks th
 
 ::include[../../go/examples/shop/docs/tables/saved-views/tests/orders_test.go#tables/saved-views/views-test]{meta='title="tests/orders_test.go"'}
 
-To change or delete a view, use :rust[`update_view` and `delete_view`]:go[`UpdateView` and `DeleteView`].
+::include[../../php/examples/shop/tests/Samples/DefaultViewTest.php#tables/saved-views/views-test]{meta='title="tests/Feature/DefaultViewTest.php"'}
+
+To change or delete a view, use :rust[`update_view` and `delete_view`]:go[`UpdateView` and `DeleteView`]:php[`updateView` and `deleteView`].
 
 ### Sharing views with the team
 

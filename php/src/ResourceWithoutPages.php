@@ -57,6 +57,12 @@ abstract class ResourceWithoutPages extends Resource
         return [];
     }
 
+    /** Only a column that counts the saves is a version here, since no form says what one would cover. */
+    public function hasVersionCheck(): bool
+    {
+        return $this->resolveVersion() !== null;
+    }
+
     /**
      * @internal
      *

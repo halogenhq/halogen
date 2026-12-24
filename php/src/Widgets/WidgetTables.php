@@ -17,6 +17,7 @@ use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SourceResource;
 use Halogen\Resource;
+use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,7 @@ use Illuminate\Http\Request;
 use LogicException;
 
 /**
- * The records of a table widget.
+ * The records of a table widget or of a calendar widget.
  *
  * @internal
  */
@@ -56,7 +57,7 @@ final readonly class WidgetTables
         }
 
         $table = $shown->columns === null ? $table : $table->only($shown->columns);
-        $asked = ListQuery::read($request, $table, $namespace, $shown->opens);
+        $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();
         $list = new RecordList(
             $resource,
@@ -72,7 +73,7 @@ final readonly class WidgetTables
             $shown->isPaginated ? null : $shown->limit,
         );
 
-        return $this->shown($resource, $table, $list, $rows, $shown->isPaginated);
+        return $this->shown($resource, $shown->isCalendar ? $table->asCalendar() : $table->asRows(), $list, $rows, $shown->isPaginated);
     }
 
     /**

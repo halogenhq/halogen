@@ -48,10 +48,9 @@ final readonly class Exposed
         return $this->program?->grant->needed($operation->scope(), $this->resource->slug()) ?? $operation->scope()->value;
     }
 
-    /** Whether a version guards its records. Those of a resource without pages count none unless it names a column. */
     public function isVersioned(): bool
     {
-        return $this->resource->hasPages() || $this->resource->resolveVersion() !== null;
+        return $this->resource->hasVersionCheck();
     }
 
     /**
