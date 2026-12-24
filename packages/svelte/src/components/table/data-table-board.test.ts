@@ -169,6 +169,18 @@ describe('DataTableBoard', () => {
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('row', { name: 'First' })));
     });
 
+    it('keeps the focus on a card that the server puts in another place', async () => {
+        const [first, second] = ['First', 'Second'].map((title, at) => ({ ...records[0], id: at + 1, title }));
+        const show = await renderBoard([], { can: { '1': ['view'], '2': ['view'] } });
+        for (const title of ['First', 'Second']) {
+            await show([first, second]);
+            const link = await screen.findByRole('link', { name: title });
+            link.focus();
+            await show([second, first]);
+            await waitFor(() => expect(document.activeElement).toBe(link));
+        }
+    });
+
     it('names a card by its record, describes it by its facts, and counts the cards of its column', async () => {
         await renderBoard([text('author', 'Author', { card: 'meta' })]);
         const card = await screen.findByRole('row', { name: 'Rust in production', description: 'Author Ada Obi' });

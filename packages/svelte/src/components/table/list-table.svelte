@@ -84,6 +84,7 @@
     import { useFilterLabels } from '@/lib/use-filter-labels.svelte';
     import { useKept } from '@/lib/use-kept.svelte';
     import { useListSession } from '@/lib/use-list-session.svelte';
+    import { useMovedFocus } from '@/lib/use-moved-focus.svelte';
     import { useClearOnEscape, useSelection } from '@/lib/use-selection.svelte';
     import { useSnapshot } from '@/lib/use-snapshot.svelte';
 
@@ -313,6 +314,10 @@
         held: embedded?.choosing?.held,
     }));
     let list = $state.raw<HTMLElement | null>(null);
+    useMovedFocus(
+        () => list,
+        () => records,
+    );
     const { rows: shared, stateOf } = useRowsContext(
         {
             get records() {
