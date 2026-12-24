@@ -38,6 +38,13 @@ describe('RichEditorField', () => {
         await waitFor(() => expect(editor.textContent).toBe(''));
     });
 
+    it('names the popover of its link', async () => {
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={body} {...props} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Link' }));
+        const popover = await screen.findByRole('dialog', { name: 'Link' });
+        expect(popover.getAttribute('aria-labelledby')).toBeNull();
+    });
+
     it('reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
         const look = async (component: RichEditor, disabled = false) => {
             controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });

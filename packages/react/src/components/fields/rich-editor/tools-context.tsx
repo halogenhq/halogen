@@ -111,6 +111,7 @@ function LinkPopover({
     return (
         <Popover controller={controller}>
             <PopoverContent
+                aria-label={t('forms.fields.editor.link')}
                 initialFocus={() => address.current}
                 finalFocus={link?.anchor}
                 align="start"
