@@ -50,13 +50,14 @@ final class ProfilePage extends FormPage
     public function form(Columns $profile): Form
     {
         return Form::make([
-            Section::make(__('Account'))->aside()->schema([
+            Section::make(__('Account'))->aside()->columns(2)->schema([
                 TextInput::make($profile->name)->required()->maxLength(255),
                 TextInput::make($profile->email)->email()->required()->maxLength(255),
                 TextInput::make($profile->input('current_password'))
                     ->password()
                     ->currentPassword()
-                    ->hint(__('Needed to change your email address.'))
+                    ->revealable()
+                    ->helperText(__('Needed to change your email address.'))
                     ->requiredWhen(field($profile->email)->eq($this->user->email ?? '')->not()),
             ]),
             Section::make(__('About you'))->aside()->schema([
