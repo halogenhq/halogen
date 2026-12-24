@@ -15,12 +15,22 @@
         "paths": {
             "@/*": ["./src/*"]
         },
-        "types": ["vite/client"]
+        "types": ["vite/client", "node"]
     },
     "vueCompilerOptions": {
         "strictTemplates": true,
         "fallthroughAttributes": true,
         "dataAttributes": ["data-*"]
     },
-    "include": ["src", "preview", "lucide.config.ts", "vite.preview.config.ts", "vitest.config.ts", "vitest.setup.ts"]
+    "include": [
+        "src",
+        "preview",
+        "lucide.config.ts",
+        "vite.config.ts",
+        "vite.lib.config.ts",
+        "vite.preview.config.ts",
+        "vite.ssr.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+    ]
 }
