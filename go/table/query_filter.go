@@ -129,6 +129,7 @@ type FormQueryFilter[I any] struct {
 	build func(i *I) *form.Form
 	// What the form's components change for each request, once the filter is bound.
 	formAdjustments []bind.Adjustment
+	fields          []bind.Input
 	query           *bind.Callback
 	scope           func(ctx context.Context, query rows.Rows, input *I) rows.Rows
 	indicators      func(ctx context.Context, input *I) []*Indicator
@@ -206,7 +207,7 @@ func (f *FormQueryFilter[I]) IndicatorsFunc(indicators func(ctx context.Context,
 
 func (f *FormQueryFilter[I]) adjustment() bind.TableAdjustment {
 	adjustment := f.filter.adjustment()
-	adjustment.Form = f.formAdjustments
+	adjustment.Form, adjustment.Fields = f.formAdjustments, f.fields
 
 	return adjustment
 }
@@ -221,7 +222,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	if err != nil {
 		problems = append(problems, fmt.Errorf("the %s filter's form: %w", f.name, err))
 	}
-	f.formAdjustments = bound.Adjustments
+	f.formAdjustments, f.fields = bound.Adjustments, bound.Inputs
 	shown := schema.QueryFilter{
 		FilterBase: f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label())),
 		Form:       &bound.Schema,
@@ -265,10 +266,14 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 	if value.Fields == nil {
 		return nil, false, nil
 	}
+	access, err := bind.ResolveAccess(ctx, inputs)
+	if err != nil {
+		return nil, false, err
+	}
 	values := map[string]any{}
 	for _, input := range inputs {
 		sent, ok := value.Fields[input.Field.Column]
-		if !ok {
+		if !ok || access.IsLocked(input.Field.Column) {
 			continue
 		}
 		decoded, ok := filterJSON(sent, input.WireType())

@@ -1,10 +1,12 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use schemars::Schema;
 
 use super::custom::{FilterInput, Indicator, input};
 use crate::action::Input;
-use crate::form::{Form, json_schema};
+use crate::form::{FieldAccess, Form, json_schema};
 use crate::model_column::HasQuery;
 use crate::schema;
 use crate::table::callback::{Argument, QueryClosure};
@@ -45,6 +47,7 @@ pub struct QueryFilter<M, I = bool> {
     model: PhantomData<fn() -> (M, I)>,
 }
 
+#[derive(Clone)]
 struct QueryFilterSpec {
     filter: Filter,
     toggle: bool,
@@ -185,12 +188,12 @@ impl FilterSpec for QueryFilterSpec {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let applies = match &self.input {
-            Some(input) => value.fields().is_some() && input.decodes(value),
-            None => value.is_on(),
+        let (applies, value) = match &self.input {
+            Some(input) => (value.fields().is_some() && input.decodes(value), input.read(value)),
+            None => (value.is_on(), Cow::Borrowed(value)),
         };
         if applies {
-            self.filter.queried(Argument::Value(value.clone()))
+            self.filter.queried(Argument::Value(value.into_owned()))
         } else {
             None
         }
@@ -198,6 +201,11 @@ impl FilterSpec for QueryFilterSpec {
 
     fn input(&self) -> Option<&FilterInput> {
         self.input.as_ref()
+    }
+
+    fn for_fields(&self, access: &FieldAccess) -> Option<Arc<dyn FilterSpec>> {
+        let input = Some(self.input.as_ref()?.with_access(access));
+        Some(Arc::new(Self { input, ..self.clone() }))
     }
 
     fn json_schema(&self) -> Schema {

@@ -210,6 +210,8 @@ Then, :rust[build the form with the `schema` method and use its values in your q
 
 The form checks its values like any other [form](../forms/validation.md). If one of them isn't valid, the filter does nothing.
 
+A field with :rust[`visible_for`]:go[`VisibleFor`] only appears to the users that its ability allows. For everyone else, the filter ignores its value, even in a link. See [who may see a field](../forms/fields.md#deciding-who-may-see-or-change-a-field).
+
 ### Describing the active filter
 
 By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:
