@@ -6,7 +6,7 @@ use app::admin::actions::ChangeAuthor;
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role};
 use halogen::action::ActionName;
-use halogen::testing::EntryName;
+use halogen::testing::{AssertableHalogenPage, EntryName};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::storage;

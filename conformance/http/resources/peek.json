@@ -60,6 +60,7 @@
                             { "component": "TextEntry", "name": "user__name", "suffixAction": "$absent", "$etc": true }
                         ]
                     },
+                    "iconNodes": { "circle-check": "$any", "lightbulb": "$any", "pencil-line": "$any", "scan-eye": "$any" },
                     "states": {
                         "values": { "excerpt": "The differences that matter in Laravel for Rust, and the ones you can skip.", "stage": "ready", "user__name": null },
                         "urls": {}
