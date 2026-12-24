@@ -334,7 +334,7 @@
             ]
         },
         {
-            "name": "a related record's attribute, a count and a sum",
+            "name": "a related person's name with an avatar, a count and a sum",
             "resource": {
                 "v": 1,
                 "slug": "posts",
@@ -352,6 +352,7 @@
                         {
                             "component": "TextColumn",
                             "name": "author__name",
+                            "avatar": true,
                             "label": "Author",
                             "sortable": true,
                             "searchable": true,

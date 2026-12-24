@@ -11,6 +11,7 @@ final readonly class TextFormat extends WireObject
      * @param  list<ValueLabel>|Absent  $labels
      */
     public function __construct(
+        public bool|Absent $avatar = Absent::Property,
         public bool|Absent $badge = Absent::Property,
         public bool|Absent $bulleted = Absent::Property,
         public Color|CustomColor|Absent $color = Absent::Property,

@@ -184,6 +184,15 @@ func FixedWidth(p *models.Product) *table.Table {
 
 //#endregion tables/text-column/20
 
+//#region tables/text-column/avatar
+
+// People shows each customer's initials before the name.
+func People(c *models.Customer) *table.Table {
+	return table.New(table.NewTextColumn(&c.Name).Avatar())
+}
+
+//#endregion tables/text-column/avatar
+
 //#region tables/text-column/21
 
 // Country marks the destination with a pin.

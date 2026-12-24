@@ -411,6 +411,16 @@ pub mod list {
     //#endregion infolists/text-entry/27
 }
 
+pub mod avatar {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/avatar
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((TextEntry::new(Customer::name).avatar(),))
+    }
+    //#endregion infolists/text-entry/avatar
+}
+
 pub mod bulleted {
     use crate::models::*;
     use halogen::entries::*;

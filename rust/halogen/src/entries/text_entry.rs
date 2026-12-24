@@ -325,6 +325,13 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Shows the initials of the person that the value names before it, in a tone that the name
+    /// picks, as in `TextEntry::relationship(Post::user, User::name).avatar()`.
+    pub fn avatar(mut self) -> Self {
+        self.spec.builtin.avatar = true;
+        self
+    }
+
     /// Adds a button that copies the value to the clipboard.
     pub fn copyable(mut self) -> Self {
         self.spec.builtin.copyable = true;

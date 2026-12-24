@@ -200,6 +200,11 @@ return [
         TextEntry::make($customer->tags)->list(),
         // #endregion infolists/text-entry/27
     ]),
+    'infolists/text-entry/avatar' => Infolist::make([
+        // #region infolists/text-entry/avatar
+        TextEntry::make($customer->name)->avatar(),
+        // #endregion infolists/text-entry/avatar
+    ]),
     'infolists/text-entry/28' => Infolist::make([
         // #region infolists/text-entry/28
         TextEntry::make($customer->tags)->bulleted(),

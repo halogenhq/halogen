@@ -6,6 +6,7 @@ import {
     type ContainerSize,
     type ResourceRecord,
     type ResponsiveCount,
+    type TextColumn,
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { awaitsLazyState, isEditableColumn } from '@halogenhq/core/table';
@@ -334,7 +335,10 @@ function Placed({
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >
-                                <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
+                                {/* An avatar says that the value is a person, as the label would. */}
+                                <dt className={cn('shrink-0 text-muted-foreground', showsAvatar(column) && 'sr-only')}>
+                                    {column.label}
+                                </dt>
                                 {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                                 <dd data-column={column.name} className="flex min-w-0">
                                     {cardCell(column, record, true)}
@@ -349,6 +353,10 @@ function Placed({
             </div>
         </>
     );
+}
+
+function showsAvatar(column: Column) {
+    return column.component === 'TextColumn' && !!(column as TextColumn).avatar;
 }
 
 // A card names what its record holds, so a blank value stays off it unless its column stands something in for the blank.

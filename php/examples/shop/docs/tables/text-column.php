@@ -77,6 +77,11 @@ return [
             ->colors(OrderStatus::colors()),
         // #endregion tables/text-column/26
     ]),
+    'tables/text-column/avatar' => Table::make([
+        // #region tables/text-column/avatar
+        TextColumn::make($customer->name)->avatar(),
+        // #endregion tables/text-column/avatar
+    ]),
     'tables/text-column/21' => Table::make([
         // #region tables/text-column/21
         TextColumn::make($order->shipping_country)->icon(Icon::MapPin),

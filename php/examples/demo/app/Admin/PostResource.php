@@ -368,7 +368,7 @@ class PostResource extends Resource
             TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
             // The post's short facts read across the page.
             Grid::make()->columns(3)->columnSpanFull()->schema([
-                TextEntry::relationship($post->user->name)->label(__('Author'))->suffixAction(ChangeAuthor::class),
+                TextEntry::relationship($post->user->name)->label(__('Author'))->avatar()->suffixAction(ChangeAuthor::class),
                 TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
                 TextEntry::relationship($post->tags->handle)
                     ->label(__('Tags'))
@@ -431,7 +431,7 @@ class PostResource extends Resource
             TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->iconUsing(fn (Post $post): Icon => $post->stage->icon())->toggleable()->cardBadge(),
-            TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable()->cardMeta(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->avatar()->urlToRelated()->sortable()->searchable()->cardMeta(),
             SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()->visibleFor('filePosts'),
             ColumnGroup::make(__('Publishing'), [
                 IconColumn::boolean($post->published)->alignment(Alignment::Center),

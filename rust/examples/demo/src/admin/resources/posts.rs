@@ -498,6 +498,7 @@ impl halogen::ResourceHooks for PostResource {
             Grid::new().columns(3).column_span_full().schema((
                 TextEntry::relationship(Post::user, User::name)
                     .label("Author")
+                    .avatar()
                     .suffix_action::<ChangeAuthor>(),
                 TextEntry::new(Post::stage)
                     .badge()
@@ -622,6 +623,7 @@ impl halogen::ResourceHooks for PostResource {
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
+                    .avatar()
                     .url_to_related()
                     .sortable()
                     .searchable()

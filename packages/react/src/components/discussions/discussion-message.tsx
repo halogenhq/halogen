@@ -1,10 +1,11 @@
-import { type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
+import { avatarClass, type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // A message of a discussion: its author, when it was posted and whether it was edited, and its Markdown as the server
@@ -106,7 +107,7 @@ function AuthorAvatar({ author }: { author?: DiscussionUser | null }) {
     return (
         <Avatar className="size-8 shrink-0 rounded-lg">
             {author?.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" className="rounded-lg" />}
-            <AvatarFallback className="rounded-lg text-foreground">
+            <AvatarFallback className={cn('rounded-lg', author && avatarClass(author.name))}>
                 {author ? initials(author.name) : ''}
             </AvatarFallback>
         </Avatar>

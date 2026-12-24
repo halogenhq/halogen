@@ -667,7 +667,7 @@ final class Declarations
                     TextColumn::computed('words', fn (Post $post): int => str_word_count($post->title))->numeric(0),
                 ]),
                 self::columns(fn (Columns $post): array => [
-                    TextColumn::relationship($post->author->name)->sortable()->searchable(),
+                    TextColumn::relationship($post->author->name)->avatar()->sortable()->searchable(),
                     TextColumn::count($post->author)->label('Authors'),
                     TextColumn::sum($post->author->id)->label('Author ids'),
                 ]),

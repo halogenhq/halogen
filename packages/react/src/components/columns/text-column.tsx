@@ -1,4 +1,6 @@
 import {
+    avatarClass,
+    initials,
     trimEnd,
     cellState,
     colorClass,
@@ -26,6 +28,7 @@ import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Suspense } from '@/components/suspense';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/patterns/button';
 import { copyText } from '@/lib/clipboard';
@@ -294,6 +297,7 @@ function CutText({ className, children }: { className?: string; children: ReactN
 // How a text column or a text entry shows each of its values.
 export type TextFormat = Pick<
     TextColumn,
+    | 'avatar'
     | 'badge'
     | 'color'
     | 'colors'
@@ -320,7 +324,26 @@ export type TextFormat = Pick<
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
-export function TextItem({ format, item, last }: ItemProps) {
+export function TextItem(props: ItemProps) {
+    const { format, item } = props;
+    if (!format.avatar) return <TextValue {...props} />;
+    const name = forValue(format.labels, item)?.label ?? valueText(item);
+    return (
+        <span className="inline-flex max-w-full items-center gap-2 align-middle">
+            {/* Decorative: the name follows it. */}
+            <Avatar size="sm" aria-hidden="true">
+                <AvatarFallback className={cn('text-[0.625rem] font-semibold', avatarClass(name))}>
+                    {initials(name)}
+                </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 truncate">
+                <TextValue {...props} />
+            </span>
+        </span>
+    );
+}
+
+function TextValue({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();

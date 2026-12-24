@@ -12269,6 +12269,10 @@ export interface RecordActionState {
  */
 export interface TextFormat {
     /**
+     * Whether the initials of the person that the value names show before it, in a tone that the name picks.
+     */
+    avatar?: boolean;
+    /**
      * Whether the value shows as a badge.
      */
     badge?: boolean;

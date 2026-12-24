@@ -132,6 +132,18 @@ A value without a color uses the column's color. To choose a color from the whol
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/30]{meta='title="app/Admin/ProductResource.php"'}
 
+## Showing a person's avatar
+
+If a column names a person, you may show their initials before the name using :rust[`avatar`]:go[`Avatar`]:php[`avatar`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/avatar]{meta='preview="A Name column with the initials EC before Ethan Carter and PT before Poppy Turner."'}
+
+::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/avatar]{meta='title="admin/columns.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/avatar]{meta='title="app/Admin/CustomerResource.php"'}
+
+The name decides the avatar's color, so a person has the same color everywhere in the panel. On a card, the avatar takes the place of the column's label.
+
 ## Adding an icon
 
 You may put an icon before each value using :rust[`icon`]:go[`Icon`]:php[`icon`]:
@@ -623,6 +635,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Badge | `badge` | `Badge` | `badge` | Put a badge around the value. |
 | Labels | `labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
 | Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
+| Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon`, `iconUsing` | Show an icon before the text. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |

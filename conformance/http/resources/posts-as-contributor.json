@@ -206,6 +206,7 @@
                                 {
                                     "name": "user__name",
                                     "component": "TextColumn",
+                                    "avatar": true,
                                     "$etc": true
                                 },
                                 {
@@ -421,6 +422,7 @@
                                         {
                                             "name": "user__name",
                                             "component": "TextEntry",
+                                            "avatar": true,
                                             "$etc": true
                                         },
                                         {

@@ -130,6 +130,16 @@ func Bind[S any](f *Formatter[S], shown reflect.Type, exempt bool, what string) 
 	return format, render, errors.Join(problems...)
 }
 
+// Avatar shows the initials of the person that the value names before it,
+// in a tone that the name picks:
+//
+//	table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar()
+func (f *Formatter[S]) Avatar() S {
+	f.format.Avatar = new(true)
+
+	return f.self
+}
+
 // Badge shows the value as a badge, in the color that Colors or Color
 // gives it.
 func (f *Formatter[S]) Badge() S {

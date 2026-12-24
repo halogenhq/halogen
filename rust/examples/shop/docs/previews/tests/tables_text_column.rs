@@ -102,6 +102,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             preview!(table: Product, ProductPolicy, tables_columns::text_column::font_family::table),
         ),
         (
+            "tables/text-column/avatar",
+            preview!(table: Customer, CustomerPolicy, tables_columns::text_column::avatar::table),
+        ),
+        (
             "tables/text-column/21",
             preview!(table: Order, OrderPolicy, tables_columns::text_column::icon::table),
         ),

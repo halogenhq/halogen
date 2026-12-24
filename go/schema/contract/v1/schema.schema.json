@@ -10563,6 +10563,10 @@
             "description": "How a text column or entry formats its value.",
             "type": "object",
             "properties": {
+                "avatar": {
+                    "description": "Whether the initials of the person that the value names show before it, in a tone that the name picks.",
+                    "type": "boolean"
+                },
                 "badge": {
                     "description": "Whether the value shows as a badge.",
                     "type": "boolean"

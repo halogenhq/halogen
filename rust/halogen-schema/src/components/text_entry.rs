@@ -22,6 +22,9 @@ pub struct TextEntry {
     pub limit: Option<u32>,
     /// How many lines the text shows before it is cut.
     pub line_clamp: Option<u8>,
+    /// Whether the initials of the person that the value names show before it, in a tone that the name picks.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub avatar: bool,
     /// Whether a button copies the value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub copyable: bool,

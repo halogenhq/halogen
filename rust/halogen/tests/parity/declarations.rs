@@ -1877,7 +1877,7 @@ fn text_entry() -> Vec<Built> {
         Built::infolist(
             Infolist::with_relations([EntryRelation::column(author, Staff::name, "author__name", no_author)])
                 .components((
-                    TextEntry::relationship(author, Staff::name).label("Author"),
+                    TextEntry::relationship(author, Staff::name).label("Author").avatar(),
                     TextEntry::computed("words", |_: &Post| 1200).label("Words").numeric(0),
                 ))
                 .to_schema(),
@@ -2222,6 +2222,7 @@ fn text_column() -> Vec<Built> {
             .columns((
                 TextColumn::relationship(author, Staff::name)
                     .label("Author")
+                    .avatar()
                     .sortable()
                     .searchable(),
                 TextColumn::count(author).label("Authors"),

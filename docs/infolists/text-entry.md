@@ -80,6 +80,18 @@ The :rust[`color`]:go[`Color`]:php[`color`] method sets one color for every valu
 
 A color from :rust[`colors`]:go[`Colors`]:php[`colors`] takes precedence over this one.
 
+## Showing a person's avatar
+
+If an entry names a person, you may show their initials before the name using :rust[`avatar`]:go[`Avatar`]:php[`avatar`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/avatar]{meta='title="src/admin/resources/customers.rs" preview="The initials EC before Ethan Carter."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/avatar]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/avatar]{meta='title="app/Admin/CustomerResource.php"'}
+
+The name decides the avatar's color, so a person has the same color everywhere in the panel.
+
 ## Adding an icon
 
 You may show an icon before the value using :rust[`icon`]:go[`Icon`]:php[`icon`]:
@@ -596,6 +608,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
+| Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |

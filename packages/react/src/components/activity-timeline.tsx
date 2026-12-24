@@ -7,6 +7,7 @@ import {
     type FieldComponent,
     isPresented,
     type PanelUser,
+    avatarClass,
     initials,
     previewRestore,
     restorableFields,
@@ -181,7 +182,9 @@ function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
     return (
         <Avatar>
             {actor?.avatarUrl && <AvatarImage src={actor.avatarUrl} alt="" />}
-            <AvatarFallback>{actor ? initials(actor.name) : ''}</AvatarFallback>
+            <AvatarFallback className={actor ? avatarClass(actor.name) : undefined}>
+                {actor ? initials(actor.name) : ''}
+            </AvatarFallback>
         </Avatar>
     );
 }

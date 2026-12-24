@@ -1,4 +1,12 @@
-import { colorClass, localeName, type MenuItem, type PanelUser, isPanelUrl, initials } from '@halogenhq/core';
+import {
+    avatarClass,
+    colorClass,
+    localeName,
+    type MenuItem,
+    type PanelUser,
+    isPanelUrl,
+    initials,
+} from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Fragment, memo, useRef } from 'react';
@@ -223,7 +231,9 @@ function UserAvatar({ user }: { user: PanelUser }) {
         <Avatar aria-hidden="true">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             {/* Decorative, as the image is: the user's name follows it. */}
-            <AvatarFallback aria-hidden="true">{initials(user.name)}</AvatarFallback>
+            <AvatarFallback aria-hidden="true" className={avatarClass(user.name)}>
+                {initials(user.name)}
+            </AvatarFallback>
         </Avatar>
     );
 }

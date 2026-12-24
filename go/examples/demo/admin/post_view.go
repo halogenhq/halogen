@@ -22,7 +22,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// The post's short facts read across the page, as a property list,
 		// rather than down it.
 		form.NewGrid().Columns(3).ColumnSpanFull().Schema(
-			entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").SuffixAction[ChangeAuthor](),
+			entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").Avatar().SuffixAction[ChangeAuthor](),
 			entries.NewTextEntry(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...),
 			entries.NewRelationshipTextEntry(&p.Tags, "handle").
 				Label("Tags").

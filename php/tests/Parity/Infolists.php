@@ -98,7 +98,7 @@ final class Infolists
                     TextEntry::make($post->gallery)->list()->limitList(1),
                 ]),
                 Infolist::make([
-                    TextEntry::relationship($post->author->name),
+                    TextEntry::relationship($post->author->name)->avatar(),
                     TextEntry::computed('words', fn (Post $post): int => str_word_count((string) $post->content))->numeric(0),
                 ]),
             ],
