@@ -191,7 +191,7 @@ By default, there is a gap between the buttons. You may join them into one contr
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-10]{meta='title="app/Admin/ProductResource.php"'}
 
-If the form is too narrow for all of them in one row, the buttons separate and continue on the next row. Buttons in [columns](#showing-the-buttons-in-columns) are never joined.
+On a phone, the joined buttons fill the width of the field. If the form is too narrow for all of them in one row, the buttons separate and continue on the next row. Buttons in [columns](#showing-the-buttons-in-columns) are never joined.
 
 ### Filling the width of the form
 

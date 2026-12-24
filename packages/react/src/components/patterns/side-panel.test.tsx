@@ -16,7 +16,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 // An owner with its own state, which the panel keeps as it draws the owner's content.
 function Owner({ id, title }: { id: string; title: string }) {
-    const side = useSidePanel(id, { title });
+    const side = useSidePanel(id, { title, isSheet: title === 'Notes' });
     const { hold, release } = useHeldSidePanel();
     const [count, setCount] = useState(0);
     return (
@@ -239,6 +239,12 @@ describe('the side panel', () => {
         expect(sheet.dataset.side).toBe('bottom');
         expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
         expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
+    });
+
+    it('fills a phone for an owner that asks for no sheet', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Assistant' }));
+        expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
     });
 
     it('closes with the page whose owner leaves', async () => {

@@ -67,6 +67,8 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     !joined && 'flex-wrap',
                     balanced && 'grid',
                     (fullWidth || layout) && 'w-full',
+                    // A phone's row fills its field, for the thumb.
+                    joined && 'max-sm:w-full',
                     layout?.className,
                     layout && 'gap-2',
                 )}
@@ -95,6 +97,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                                 // Animating padding and shared borders would measure a partially joined row.
                                 grouped && 'transition-colors',
                                 (fullWidth || layout) && 'flex-1',
+                                joined && 'max-sm:flex-1',
                                 // Columns filled top to bottom flow blocks, which an inline button isn't.
                                 layout && gridDirection === 'column' && 'flex w-full',
                             )}

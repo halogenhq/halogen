@@ -184,7 +184,7 @@ export function FieldHelperText({
     return (
         <>
             {helper && counts ? (
-                <div className="flex items-baseline gap-3 text-xs text-muted-foreground">
+                <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
                     {helper}
                     <CharacterCount value={value} max={component.maxLength} />
                 </div>
@@ -192,7 +192,7 @@ export function FieldHelperText({
                 helper
             )}
             {!!below?.length && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {below.map((slot, index) =>
                         slot.type === 'characterCount' ? (
                             <CharacterCount key={index} value={value} max={component.maxLength} />

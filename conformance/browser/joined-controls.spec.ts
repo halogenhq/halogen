@@ -111,7 +111,8 @@ test("a meetup's kind buttons join in one row while it fits, and part and wrap w
             await page.setViewportSize({ width, height: 900 });
             const { joined, past, rowWidth, fieldWidth } = await kind(page, label);
             if (width === 1440) expect(joined, `the kind is one joined row ${at}`).toBe(true);
-            if (joined) joinedWidth = rowWidth;
+            if (joined) joinedWidth = Math.min(joinedWidth, rowWidth);
+            if (joined && width < 640) expect(rowWidth, `the kind fills its field ${at}`).toBe(fieldWidth);
             if (fieldWidth >= joinedWidth) expect(joined, `the kind joins when it fits ${at}`).toBe(true);
             expect(past, `the kind stays inside its field ${at}`).toBeLessThanOrEqual(1);
         }
