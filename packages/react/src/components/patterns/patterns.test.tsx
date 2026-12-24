@@ -552,8 +552,7 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        const bar = screen.getByRole('button', { name: 'Save' }).parentElement!;
+        const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
         expect(bar.className.split(' ')).toContain('sticky-action-bar');
-        expect(bar.hasAttribute('data-sticky-action-bar')).toBe(true);
     });
 });
