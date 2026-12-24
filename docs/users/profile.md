@@ -69,6 +69,8 @@ If your users connect scripts or AI clients, you may also add `form.NewAIAccess`
 
 The "Update password" section asks for the current password once and for the new one twice. It has its own button, which sends a `PUT` request to `/admin/password`, so it doesn't save the rest of the profile. Saving it logs the user out of their other devices.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.]
 
+Their access tokens and connected apps keep working. Only a [password reset](password-reset.md#access-tokens-and-connected-apps) ends those.
+
 A user may try five times a minute. This stops someone at an unlocked computer from guessing the password.
 
 ## Asking for the current password
