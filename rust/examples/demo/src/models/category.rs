@@ -1,3 +1,4 @@
+use halogen::Color;
 use laravel::auth::{Access, policy};
 use laravel::lang;
 use laravel::model::{BelongsTo, Faker, HasMany, HasManyThrough, IntoCreate, create, factory, model};
@@ -35,6 +36,19 @@ pub struct Category {
     /// The readers' comments on the section's posts, which its editors moderate.
     #[has_many_through(Category::posts, Post::comments)]
     pub comments: HasManyThrough<Comment>,
+}
+
+impl Category {
+    /// The section's color in the panel: that of its series in the chart of each week's posts, which
+    /// takes the theme's chart colors by name.
+    pub fn swatch(&self) -> Option<Color> {
+        match self.slug.as_str() {
+            "news" => Some(Color::Primary),
+            "opinion" => Some(Color::custom("teal")),
+            "tutorials" => Some(Color::custom("orange")),
+            _ => None,
+        }
+    }
 }
 
 /// The taxonomy is the editors'. Contributors list no categories; everyone else reads them.

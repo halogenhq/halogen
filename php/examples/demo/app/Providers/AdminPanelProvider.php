@@ -47,6 +47,7 @@ use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
+use Halogen\Colors;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -85,6 +86,8 @@ final class AdminPanelProvider extends PanelProvider
             // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
             ->touchIcon('/apple-touch-icon.png')
             ->manifest()
+            // The sections' swatches, as the theme's chart colors draw their series.
+            ->colors(Colors::make()->register('teal', '#1d9999')->register('orange', '#d27908'))
             ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'))
             // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
             // reads that it's the demo.

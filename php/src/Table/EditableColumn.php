@@ -67,7 +67,9 @@ abstract class EditableColumn extends Column
 
     public function cell(Model $record): ?CellState
     {
-        return $this->isDisabled($record) ? new CellState(disabled: true) : null;
+        $cell = parent::cell($record);
+
+        return $this->isDisabled($record) ? (new CellState(disabled: true))->over($cell) : $cell;
     }
 
     public function problems(): array

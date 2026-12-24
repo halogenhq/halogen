@@ -5,6 +5,7 @@ package admin
 //#region tables/editable-cells/select-column-1
 import (
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -40,6 +41,16 @@ func ShippingStages(o *models.Order) *table.SelectColumn {
 }
 
 //#endregion tables/editable-cells/select-column-4
+
+//#region tables/editable-cells/select-column-swatch
+
+// ColoredStatus shows each status beside its color.
+func ColoredStatus(o *models.Order) *table.SelectColumn {
+	return table.NewSelectColumn(&o.Status).EnumOptions(models.OrderStatuses...).
+		ColorFunc(func(o *models.Order) schema.Color { return o.Status.Color() })
+}
+
+//#endregion tables/editable-cells/select-column-swatch
 
 //#region tables/editable-cells/select-column-5
 

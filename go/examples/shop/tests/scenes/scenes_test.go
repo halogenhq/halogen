@@ -845,6 +845,9 @@ var scenes = map[string]func() resource{
 	"tables/editable-cells/select-column-1": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)
 	},
+	"tables/editable-cells/select-column-swatch": func() resource {
+		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ColoredStatus(o)) })
+	},
 	"tables/editable-cells/select-column-4": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(func(o *models.Order) *table.Table { return table.New(selectcolumn.ShippingStages(o)) })
 	},

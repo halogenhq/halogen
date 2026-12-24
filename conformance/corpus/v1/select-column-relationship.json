@@ -84,6 +84,7 @@
                     "author_id": 3,
                     "$cells": {
                         "author_id": {
+                            "color": "info",
                             "label": "Ada Lovelace"
                         }
                     }

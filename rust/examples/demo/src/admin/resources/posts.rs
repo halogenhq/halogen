@@ -137,7 +137,10 @@ impl halogen::ResourceHooks for PostResource {
         let Some(user) = user else {
             return halogen::reaches_nothing(query);
         };
-        let query = query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)));
+        // The list colors each post's section.
+        let query = query
+            .with(Post::category)
+            .when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)));
         match shelf {
             Shelf::All => query,
             Shelf::Archived => query
@@ -634,7 +637,9 @@ impl halogen::ResourceHooks for PostResource {
                     .label("Category")
                     .placeholder("Uncategorized")
                     .searchable_options()
-                    .visible_for(ability!(CategoryPolicy::view_any)),
+                    .color_with(|post: &Post| post.category.as_ref().and_then(Category::swatch))
+                    .visible_for(ability!(CategoryPolicy::view_any))
+                    .card_meta(),
             ))
             .column_group(ColumnGroup::new(
                 "Publishing",

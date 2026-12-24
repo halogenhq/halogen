@@ -2869,7 +2869,9 @@ fn select_column_relationship() -> Vec<Built> {
             TextColumn::new(Post::title),
             SelectColumn::relationship(Post::author_id, Staff::name)
                 .label("Author")
-                .searchable_options(),
+                .searchable_options()
+                // The list runs the closure on the server; the first row below carries its color.
+                .color_with(|_: &Post| None),
         ))
         .to_schema();
     vec![Built::table(table)]

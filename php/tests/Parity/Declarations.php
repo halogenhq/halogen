@@ -767,7 +767,7 @@ final class Declarations
             ])->recordActions([])->toolbarActions([]))],
             'select-column-relationship' => [self::list(fn (Columns $post): Table => Table::make([
                 TextColumn::make($post->title),
-                SelectColumn::relationship($post->author->name)->label('Author'),
+                SelectColumn::relationship($post->author->name)->label('Author')->colorUsing(fn (): ?Color => null),
             ])->recordActions([])->toolbarActions([]))],
             'board' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::make($post->stage)->columns(['draft' => 'Draft', 'ready' => 'Ready'])

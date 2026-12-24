@@ -11,7 +11,7 @@ use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::{ErasedRecord, RecordFn, RecordOptions};
-use crate::schema::{self, CELL_STATES, Relationship, SelectOption};
+use crate::schema::{self, CELL_STATES, Color, Relationship, SelectOption};
 use crate::table::option_text;
 use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column};
 
@@ -38,6 +38,7 @@ pub(crate) struct SelectColumnSpec {
     relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
     disabled: Option<RecordFn<bool>>,
+    color: Option<RecordFn<Option<Color>>>,
 }
 
 impl<M, V> std::fmt::Debug for SelectColumn<M, V> {
@@ -66,6 +67,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                 relationship: None,
                 disabled_options: None,
                 disabled: None,
+                color: None,
             },
             model: PhantomData,
         }
@@ -194,6 +196,17 @@ impl<M, V> SelectColumn<M, V> {
         self
     }
 
+    /// Shows a swatch of the color that `color` gives each record before its choice, as in
+    /// `color_with(|post: &Post| post.category.as_ref().and_then(Category::swatch))`. The list runs it
+    /// on the server, for each row, so the closure reads only what the resource's query loads.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.color = Some(RecordFn::new(color));
+        self
+    }
+
     /// Keeps the user from going back to no choice once one is made, even on a nullable column.
     pub fn without_selectable_placeholder(mut self) -> Self {
         self.spec.builtin.without_selectable_placeholder = true;
@@ -247,7 +260,15 @@ impl ColumnSpec for SelectColumnSpec {
     }
 
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
-        editable_cell_state(self.disabled.as_ref(), record)
+        let color = self.color.as_ref().and_then(|color| color.call(record));
+        let state = editable_cell_state(self.disabled.as_ref(), record);
+        if color.is_none() {
+            return state;
+        }
+        Some(schema::CellState {
+            color,
+            ..state.unwrap_or_default()
+        })
     }
 
     fn relationship(&self) -> Option<&RecordOptions> {
@@ -365,6 +386,27 @@ mod tests {
         assert_eq!(stage["disabledOptions"], json!(["published"]));
         assert_eq!(stage["searchableOptions"], json!(true));
         assert!(stage.get("nullable").is_none());
+    }
+
+    #[test]
+    fn a_choice_takes_a_swatch_beside_its_disabled_state() {
+        let state = |column: SelectColumn<Post, Status>| {
+            serde_json::to_value(column.spec.cell_state(&ErasedRecord::new(&Post, &Value::Null))).unwrap()
+        };
+        let column = || SelectColumn::new(Stage).enum_options();
+        assert_eq!(
+            state(column().color_with(|_: &Post| Some(Color::Info))),
+            json!({ "color": "info" })
+        );
+        assert_eq!(
+            state(
+                column()
+                    .color_with(|_: &Post| Some(Color::Info))
+                    .disabled_with(|_: &Post| true)
+            ),
+            json!({ "color": "info", "disabled": true })
+        );
+        assert_eq!(state(column().color_with(|_: &Post| None)), Value::Null);
     }
 
     #[test]

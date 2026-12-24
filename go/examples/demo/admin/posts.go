@@ -76,6 +76,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+			// The list colors each post's section.
+			query = query.With("category")
 			if user.Role.IsWriter() {
 				return query.Where("user_id", "=", user.ID)
 			}
@@ -371,7 +373,8 @@ func postsTable(p *models.Post) *table.Table {
 			IconFunc(func(post *models.Post) schema.Icon { return post.Stage.Icon() }).
 			Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
-		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
+		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().
+			ColorFunc(func(post *models.Post) schema.Color { return post.Category.Swatch() }).VisibleFor(policies.ViewAnyCategories).CardMeta(),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
 		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 		table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),

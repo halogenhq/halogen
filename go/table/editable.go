@@ -185,6 +185,7 @@ type SelectColumn struct {
 	searchableOptions            bool
 	placeholder                  string
 	withoutSelectablePlaceholder bool
+	swatch                       cells
 }
 
 // NewSelectColumn returns a select that writes field's column, text or a
@@ -234,6 +235,19 @@ func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
 	var key *i18n.Label
 	c.placeholder, key = messages.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
+
+	return c
+}
+
+// ColorFunc shows a swatch of the color that color returns for each record
+// before its choice, and none where it returns "". The list calls it on
+// the server for each row, so it reads only what the resource's Query loads:
+//
+//	table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").
+//		ColorFunc(func(p *models.Post) schema.Color { return p.Category.Swatch() })
+func (c *SelectColumn) ColorFunc[M any](color func(record *M) schema.Color) *SelectColumn {
+	c.swatch.over(reflect.TypeFor[M](), "ColorFunc")
+	c.swatch.color = func(record any) schema.Color { return color(record.(*M)) }
 
 	return c
 }
@@ -291,6 +305,9 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	writable := slices.DeleteFunc(values, func(value string) bool { return slices.Contains(selectColumn.DisabledOptions, value) })
 	editable, cell, optimistic, err := c.bindEditable(probe, name, bind.Editable{Options: writable, Clears: clears, Choice: true})
 	problems = append(problems, err)
+	swatch, err := c.swatch.state(probe, name)
+	problems = append(problems, err)
+	cell = withSwatch(cell, swatch)
 	selectColumn.WithoutOptimistic = optimistic
 	if c.relationship != nil {
 		if len(c.choices) > 0 || c.disabledOptions != nil {
@@ -304,6 +321,29 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 
 	return bound{base: &selectColumn.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}, options: c.choiceKeys}, errors.Join(problems...)
+}
+
+type cellState = func(ctx context.Context, record any) *schema.CellState
+
+func withSwatch(cell, swatch cellState) cellState {
+	if swatch == nil {
+		return cell
+	}
+	if cell == nil {
+		return swatch
+	}
+
+	return func(ctx context.Context, record any) *schema.CellState {
+		state, color := cell(ctx, record), swatch(ctx, record)
+		if state != nil && color != nil {
+			state.Color = color.Color
+		}
+		if state == nil {
+			return color
+		}
+
+		return state
+	}
 }
 
 // TextInputColumn is a single-line input in each row that writes the

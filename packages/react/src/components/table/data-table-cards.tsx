@@ -1,4 +1,5 @@
 import {
+    cellState,
     isBuiltinColumn,
     type Alignment,
     type Column,
@@ -335,8 +336,13 @@ function Placed({
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >
-                                {/* An avatar says that the value is a person, as the label would. */}
-                                <dt className={cn('shrink-0 text-muted-foreground', showsAvatar(column) && 'sr-only')}>
+                                {/* An avatar or a swatch marks what the value is, as the label would. */}
+                                <dt
+                                    className={cn(
+                                        'shrink-0 text-muted-foreground',
+                                        showsMark(column, record) && 'sr-only',
+                                    )}
+                                >
                                     {column.label}
                                 </dt>
                                 {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
@@ -355,7 +361,8 @@ function Placed({
     );
 }
 
-function showsAvatar(column: Column) {
+function showsMark(column: Column, record: ResourceRecord) {
+    if (column.component === 'SelectColumn') return !!cellState(record, column.name)?.color;
     return column.component === 'TextColumn' && !!(column as TextColumn).avatar;
 }
 

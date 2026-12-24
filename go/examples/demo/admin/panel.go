@@ -86,6 +86,8 @@ func Panel() *halogen.Panel[models.User] {
 
 	panel := halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(renderer).
+		// The sections' swatches, as the theme's chart colors draw their series.
+		Colors(halogen.NewColors().Register("teal", "#1d9999").Register("orange", "#d27908")).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
 		BrandLogoHeight("2rem").

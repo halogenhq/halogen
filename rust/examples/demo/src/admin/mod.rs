@@ -28,7 +28,7 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    AssetModule, DiscussionReason, EnvironmentIndicator, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
+    AssetModule, Colors, DiscussionReason, EnvironmentIndicator, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
     NavigationItem, Panel, ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
@@ -59,6 +59,8 @@ pub fn panel() -> Panel<User> {
     // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
     let panel = Panel::new(ability!(AdminPolicy::view_panel))
         .renderer::<React>()
+        // The sections' swatches, as the theme's chart colors draw their series.
+        .colors(Colors::new().register("teal", "#1d9999").register("orange", "#d27908"))
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")

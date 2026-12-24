@@ -47,6 +47,13 @@ describe('TextColumnCell', () => {
         expect(text({ labels: [{ value: 'review', label: 'In review' }] }, 'draft')).toBe('draft');
     });
 
+    it('shows the initials of a person before the name, out of its accessible text', () => {
+        render(<TextColumnCell column={{ ...base, avatar: true }} value="Bao Le" record={{}} />);
+        const avatar = screen.getByText('BL').closest('[data-slot="avatar"]')!;
+        expect(avatar.getAttribute('aria-hidden')).toBe('true');
+        expect(screen.getByText('Bao Le')).toBeTruthy();
+    });
+
     it('shows a boolean as yes or no, unless a label names it', () => {
         expect(text({}, true)).toBe('Yes');
         cleanup();
@@ -591,6 +598,24 @@ describe('SelectColumnCell', () => {
             expect(screen.getByText('Approved')).toBeTruthy();
             cleanup();
         }
+    });
+
+    it('shows the swatch that the server gave its value, and none for a value chosen since', () => {
+        const options = [
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+        ];
+        const served = { value: { color: 'info' as const } };
+        const cell = (value: string, $cells: ResourceRecord['$cells']) => (
+            <SelectColumnCell column={{ ...base, options }} value={value} record={{ $cells }} write={vi.fn()} />
+        );
+        const { container, rerender } = render(cell('pending', served));
+        const swatch = () => container.querySelector<HTMLElement>('[style*="background"]');
+        expect(swatch()!.style.background).toBe('var(--info)');
+        rerender(cell('approved', served));
+        expect(swatch()).toBeNull();
+        rerender(cell('approved', { value: { color: 'success' } }));
+        expect(swatch()!.style.background).toBe('var(--success)');
     });
 
     it("says how many options a searchable cell's search finds in the panel's language", async () => {

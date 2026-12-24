@@ -11,6 +11,8 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\Relationship;
 use Halogen\Schema\SelectColumn as Schema;
 use Halogen\Schema\SelectOption;
@@ -107,6 +109,20 @@ final class SelectColumn extends EditableColumn
     public function nullable(): self
     {
         $this->isNullable = true;
+
+        return $this;
+    }
+
+    /**
+     * The color of a swatch before each choice, or null for none.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (Color|CustomColor|null)  $color
+     */
+    public function colorUsing(Closure $color): self
+    {
+        $this->cellColor = $color;
 
         return $this;
     }

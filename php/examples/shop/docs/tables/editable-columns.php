@@ -69,6 +69,12 @@ return [
         ]),
         // #endregion tables/editable-cells/select-column-4
     ]),
+    'tables/editable-cells/select-column-swatch' => Table::make([
+        // #region tables/editable-cells/select-column-swatch
+        SelectColumn::enum($order->status)
+            ->colorUsing(fn (Order $order): Color => OrderStatus::colors()[$order->status->value]),
+        // #endregion tables/editable-cells/select-column-swatch
+    ]),
     'tables/editable-cells/select-column-5' => Table::make([
         // #region tables/editable-cells/select-column-5
         // An order ships through Mark as shipped, which also records when it left.

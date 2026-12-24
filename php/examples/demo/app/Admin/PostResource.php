@@ -77,6 +77,7 @@ use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\DateFormat;
 use Halogen\Schema\Derive;
 use Halogen\Schema\FiltersLayout;
@@ -136,6 +137,8 @@ class PostResource extends Resource
     public function query(Builder $query): Builder
     {
         $user = Auth::user();
+        // The list colors each post's section.
+        $query->with('category');
 
         return match (true) {
             ! $user instanceof User => $query->whereRaw('1 = 0'),
@@ -432,7 +435,8 @@ class PostResource extends Resource
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->iconUsing(fn (Post $post): Icon => $post->stage->icon())->toggleable()->cardBadge(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->avatar()->urlToRelated()->sortable()->searchable()->cardMeta(),
-            SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()->visibleFor('filePosts'),
+            SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()
+                ->colorUsing(fn (Post $post): Color|CustomColor|null => $post->category?->swatch())->visibleFor('filePosts')->cardMeta(),
             ColumnGroup::make(__('Publishing'), [
                 IconColumn::boolean($post->published)->alignment(Alignment::Center),
                 TextColumn::make($post->published_at)->dateTime()->dateTooltip(DateFormat::Since)->sortable()->cardMeta(),

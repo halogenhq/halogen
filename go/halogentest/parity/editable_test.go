@@ -46,7 +46,8 @@ func editableColumns(t testing.TB) []conformance.Parts {
 func relatedSelectColumn(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
-			return table.New(table.NewTextColumn(&p.Title), table.NewSelectColumn(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").SearchableOptions())
+			return table.New(table.NewTextColumn(&p.Title), table.NewSelectColumn(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").SearchableOptions().
+				ColorFunc(func(*post) schema.Color { return "" }))
 		}))},
 	}
 }
