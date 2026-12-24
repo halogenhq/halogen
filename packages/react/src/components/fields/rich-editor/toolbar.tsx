@@ -85,7 +85,7 @@ export function RichEditorToolbar({
                     ))}
                     {hidden.length > 0 && (
                         <div className="flex shrink-0 items-center gap-0.5">
-                            <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />
+                            {visible > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
                             <DropdownMenu>
                                 <NameTip
                                     name={t('forms.fields.editor.more')}
@@ -256,13 +256,19 @@ function floatingNode(editor: Editor, nodes: string[]): { name: string; at: numb
 function floatingAnchor(editor: Editor, nodes: string[]) {
     const node = floatingNode(editor, nodes);
     const element = node?.name === 'table' ? editor.view.nodeDOM(node.at) : null;
-    return element instanceof Element ? element : null;
+    // Its wrapper is as wide as the editor.
+    return element instanceof Element ? (element.querySelector('table') ?? element) : null;
 }
 
 // A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
-function belowToolbar(box: HTMLElement | null) {
+function belowToolbar(box: HTMLElement | null, node: string) {
     const toolbar = box?.querySelector('[data-editor-toolbar]');
-    return { boundary: [], padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) } };
+    return {
+        boundary: [],
+        // Beside a narrow table, a toolbar covers no text.
+        fallbackPlacements: node === 'table' ? ['right-start' as const, 'bottom-start' as const] : undefined,
+        padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) },
+    };
 }
 
 // The innermost one shows where two nodes nest, such as a paragraph in a table. They render into `container`, outside
@@ -287,7 +293,7 @@ export function FloatingToolbars({
             appendTo={() => container.current ?? document.body}
             shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node}
             getReferencedVirtualElement={() => floatingAnchor(editor, nodes)}
-            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current) }}
+            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current, node) }}
             className="z-20"
         >
             <SharedTips>
