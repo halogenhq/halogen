@@ -16,10 +16,10 @@ const ownTools = useTemplateRef('ownTools');
 const content = useTemplateRef('content');
 let owned: (HTMLElement | null)[] = [];
 watchPostEffect(() => {
-    panel.value = header.value?.closest<HTMLElement>('section, [data-halogen-sheet]') ?? null;
-    tools.value = ownTools.value;
-    target.value = content.value;
-    owned = [panel.value, tools.value, target.value];
+    const around = header.value?.closest<HTMLElement>('section, [data-halogen-sheet]') ?? null;
+    // Read from its own elements alone: an effect that reads the place would take it back from the next panel.
+    owned = [around, ownTools.value, content.value];
+    [panel.value, tools.value, target.value] = [around, ownTools.value, content.value];
 });
 // The panel that takes this one's place, as it docks, may have mounted first.
 onUnmounted(() => {

@@ -2,7 +2,7 @@ import {
     computed,
     inject,
     provide,
-    ref,
+    shallowReactive,
     shallowRef,
     toValue,
     watchPostEffect,
@@ -28,14 +28,16 @@ export const PAGE_DOCK: InjectionKey<Dock> = Symbol('halogen-page-dock');
 
 // Around the header and the page, which share a phone's bar.
 export function providePageDock(): Dock {
-    const holds = ref(0);
+    // Each holder adds itself in an effect, which would follow a count that it raises.
+    const holds = shallowReactive(new Set<symbol>());
     const dock: Dock = {
         slot: shallowRef(null),
         region: shallowRef(null),
-        isDocked: computed(() => holds.value > 0),
+        isDocked: computed(() => holds.size > 0),
         hold: () => {
-            holds.value++;
-            return () => holds.value--;
+            const holder = Symbol();
+            holds.add(holder);
+            return () => void holds.delete(holder);
         },
     };
     provide(PAGE_DOCK, dock);
