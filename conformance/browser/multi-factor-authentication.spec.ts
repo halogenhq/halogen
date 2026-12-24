@@ -88,7 +88,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.waitForURL('/admin/verify-email');
     await page.getByRole('button', { name: 'Send again' }).click();
     await toast(page, "New link sent").waitFor();
-    await page.goto(await lastLink(/https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'<\\]+/g));
+    await page.goto(await lastLink(/https?:\/\/[^\s"'\\]+\/verify-email\/verify\?[^\s"'<\\]+/g));
     await page.waitForURL(SET_UP);
     await page.goto('/admin/forge/posts');
     await page.waitForURL(SET_UP);
