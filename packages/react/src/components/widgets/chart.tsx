@@ -82,7 +82,7 @@ export function ChartTools({
     return (
         <>
             {draws && (
-                <div className="order-last basis-full empty:hidden @lg:order-none @lg:basis-auto">
+                <div className="order-last basis-full empty:hidden @lg:order-none @lg:min-w-48 @lg:flex-1">
                     <ChartKey data={data} heading={heading} colorsGroups={colorsGroups} />
                 </div>
             )}
