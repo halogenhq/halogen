@@ -33,6 +33,12 @@ it('keeps an object that reads the same, and the values that stay in one that ch
     expect(after.navigation).toBe(before.navigation);
 });
 
+it('takes a list as a value of a record alone', () => {
+    // @ts-expect-error A list would come back as an object.
+    keepSame([1], [2]);
+    expect(keepSame({ items: [1] }, { items: [2] })).toEqual({ items: [2] });
+});
+
 it('tells a value that came or went from one that stayed', () => {
     const before: Record<string, unknown> = { path: '/admin', tenant: { name: 'The Forge' } };
     expect(keepSame(before, { path: '/admin' })).toEqual({ path: '/admin' });
