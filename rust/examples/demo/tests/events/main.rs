@@ -27,6 +27,7 @@ mod replicate;
 mod selects;
 mod slides;
 mod speakers;
+mod stack;
 mod topics;
 mod undo;
 mod unviewed_files;

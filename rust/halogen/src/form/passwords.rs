@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::Field;
+use super::{Field, FormSpec};
 use crate::events::{FieldChange, MASKED};
 
 /// The fields of a form whose recorded changes hold a password.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Passwords(BTreeMap<&'static str, Held>);
+pub struct Passwords(BTreeMap<&'static str, Held>);
 
 #[derive(Debug, Clone)]
 enum Held {
@@ -18,6 +18,11 @@ enum Held {
 }
 
 impl Passwords {
+    /// Those of `form`.
+    pub fn of_form(form: &FormSpec) -> Self {
+        Self::of(form.fields())
+    }
+
     pub(crate) fn of<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Self {
         let mut passwords = Self::default();
         for field in fields {
@@ -158,7 +163,7 @@ mod tests {
 
     use super::*;
     use crate::action::{Input, InputField};
-    use crate::form::{Form, FormSpec, FormValue, Repeater, TextInput};
+    use crate::form::{Form, FormValue, Group, Operation, Repeater, TextInput};
 
     #[derive(Serialize, Deserialize)]
     struct Gateway {
@@ -259,6 +264,19 @@ mod tests {
             ]
         );
         assert_eq!(passwords().mask(once.clone()), once);
+    }
+
+    // The panel reads a form's passwords once, at boot, before any page or user hides a field.
+    #[test]
+    fn a_password_counts_where_a_page_or_a_layout_hides_it() {
+        let form = Form::<Settings>::new().components((
+            TextInput::new(KEY).password().hidden_on(Operation::Edit),
+            Group::new()
+                .schema((Repeater::new(GATEWAYS).schema(gateway),))
+                .hidden_on(Operation::Create),
+        ));
+        let passwords = Passwords::of_form(&form.into());
+        assert_eq!(passwords.0.keys().copied().collect::<Vec<_>>(), ["gateways", "key"]);
     }
 
     #[test]
