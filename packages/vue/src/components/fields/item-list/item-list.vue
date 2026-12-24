@@ -33,7 +33,7 @@ const FixedItems: FunctionalComponent = () =>
         <template v-if="$slots.render" #render="scope"><slot name="render" v-bind="scope" /></template>
         <template #default="{ order }">
             <template v-for="itemKey in order" :key="itemKey">
-                <slot v-if="keys.includes(itemKey)" :index="keys.indexOf(itemKey)" :item-key="itemKey" sortable />
+                <slot v-if="keys.includes(itemKey)" :index="keys.indexOf(itemKey)" :item-key="itemKey" :sortable="true" />
             </template>
         </template>
     </SortableList>

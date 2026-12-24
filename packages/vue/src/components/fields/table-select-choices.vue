@@ -10,7 +10,7 @@ import { recordKey, type SelectOption, type SelectTable } from '@halogenhq/core'
 import type { ListParams } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
-import DataTable from '@/components/table/data-table.vue';
+import { DataTable } from '@/components/table/data-table';
 
 const { table, loading, choices, multiple, disabledOptions } = defineProps<{
     table: SelectTable;
