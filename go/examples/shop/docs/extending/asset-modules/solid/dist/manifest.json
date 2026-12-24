@@ -1,0 +1,30 @@
+{
+  "src/app.ts": {
+    "file": "app.js",
+    "isEntry": true
+  },
+  "src/runtime/halogen-core.ts": {
+    "file": "runtime/halogen-core.js",
+    "isEntry": true
+  },
+  "src/runtime/halogen-core-registry.ts": {
+    "file": "runtime/halogen-core-registry.js",
+    "isEntry": true
+  },
+  "src/runtime/inertia-core.ts": {
+    "file": "runtime/inertia-core.js",
+    "isEntry": true
+  },
+  "src/runtime/tiptap-core.ts": {
+    "file": "runtime/tiptap-core.js",
+    "isEntry": true
+  },
+  "src/runtime/solid.ts": {
+    "file": "runtime/solid.js",
+    "isEntry": true
+  },
+  "src/runtime/inertia-solid.ts": {
+    "file": "runtime/inertia-solid.js",
+    "isEntry": true
+  }
+}

@@ -43,7 +43,7 @@ You may change what the command writes:
 
 | Option | Does |
 |---|---|
-| `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel. |
+| `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel alone. |
 | `--vendor acme` | Put your name in front of the package's name. |
 | `--migration` | Add a migration, for a plugin with a table. |
 
@@ -289,7 +289,7 @@ You may develop against a version of Halogen that isn't released yet, using :rus
 
 ### Checking new releases of Halogen
 
-The `compatibility` workflow tests your plugin every week with each release of Halogen that it supports. If your component is written for one renderer, name it in the `renderers` input. A custom element doesn't need it.
+The `compatibility` workflow tests your plugin every week with each release of Halogen that it supports. If your component is written for one renderer, the `renderers` input names it: `react` or `vue`. The command fills it in for you. A custom element doesn't need it.
 
 :::rust
 The workflow installs Halogen from crates.io. It skips your crate while `rust/Cargo.toml` has a `[patch.crates-io]` section, so a green result says nothing then.

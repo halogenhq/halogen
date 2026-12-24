@@ -237,7 +237,7 @@ Each is a Cargo feature of the `halogen` crate:
 
 To leave out one that is on, set `default-features = false` and list the others. Put `contract-checks` and `testing` under your dev-dependencies, since only tests need them.
 
-The `halogen-react` crate has one feature, `ssr`, which is off. It adds the script for [drawing pages on the server](../production/performance.md#server-rendering).
+The crates of the renderers, `halogen-react` and `halogen-vue`, have one feature, `ssr`, which is off. It adds the script for [drawing pages on the server](../production/performance.md#server-rendering).
 :::
 
 :::go
@@ -248,7 +248,7 @@ You turn most of them on by importing a package:
 | Commands | List `console.New[models.User]()` in `Packages`, in your `laravel.Options`. |
 | Excel exports | Pass `xlsx.Workbook{}` from `export/xlsx` to [`Formats`](../resources/exporting.md#choosing-the-format). An export writes CSV by default, and `Formats` replaces that. To offer both, write `Formats(export.CSV{}, xlsx.Workbook{})`. |
 | Excel imports | Pass `xlsx.Reader{}` from `imports/xlsx` to the panel's [`WorkbookImports`](../resources/importing.md#reading-excel-workbooks). An import reads the first sheet. |
-| Server rendering | Pass `ssr.Module()` from `react/ssr` to the panel's [`SSR`](../production/performance.md#server-rendering). |
+| Server rendering | Pass `ssr.Module()` from the `ssr` package of your renderer, such as `react/ssr`, to the panel's [`SSR`](../production/performance.md#server-rendering). |
 | A search engine | List your model in `Searchable`, in your `laravel.Options`. See [using a search engine](../tables/searching.md#engine). |
 | Coding agents | Build with the `halogen_dev_mcp` tag. See [AI coding agents](../getting-started/ai-coding-agents.md). |
 

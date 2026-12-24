@@ -19,9 +19,23 @@ The controls come from the npm package of your panel's renderer. In this example
 
 The names on this page are the exports of that package. Leave the package out of your build, as the file that the commands write for Vite does. The panel gives your component its own copy.
 
+## Using them in your framework [#frameworks]
+
+The packages for React and Vue export the same names, and the props have the same names too. A hook is a function that gives your component what the panel knows, which Vue calls a composable. How you pass content or read a value depends on the framework:
+
+| To | React | Vue |
+|---|---|---|
+| Fill in content, such as `actions` | A prop: `actions={…}` | A slot: `<template #actions>` |
+| Follow a change, such as `onOpenChange` | A prop: `onOpenChange={…}` | An event: `@update:open="…"` |
+| Control a value, such as `open` | `open` with `onOpenChange` | `v-model:open` |
+| Give a hook a value that changes | The value itself | A function that returns it |
+| Read what a hook returns | The value itself | A ref, so write `isPhone.value` in the script and `isPhone` in the template |
+
+If a hook returns a function, such as `useTranslator`, you call it directly in both. The tables on this page use the names of the props in React.
+
 ## Basic controls [#controls]
 
-You may use controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of [shadcn/ui](https://ui.shadcn.com/docs/components), so its examples also show how to put them together.
+You may use controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of shadcn/ui, so the examples for [React](https://ui.shadcn.com/docs/components) and [Vue](https://www.shadcn-vue.com/docs/components) also show how to put them together.
 
 ## Pieces of a page
 
@@ -85,13 +99,13 @@ You may show one of the panel's forms in a page of your own. `useFormStore` keep
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/order-form.{ext}]{meta='title="resources/js/halogen/components/order-form.{ext}"'}
 
-`components` are the fields from the server. `resourceUrl` is where the selects of the form find their options.
+`components` are the fields from the server, and `operation` is `create`, `edit` or `view`. `resourceUrl` is where the selects of the form find their options.
 
 The store doesn't draw your component again when a value changes. Read what you need using `useFormSelector`, as the button does with `processing`. You may read `values`, `submitted`, `errors`, `isDirty`, `processing`, `uploading` and `validating`. `submitted` holds only the values that would be sent. It leaves out disabled fields, and hidden ones unless they have `dehydratedWhenHidden`.
 
 ### Options of a form
 
-`operation` is `create`, `edit` or `view`. These are the other options of `useFormStore`:
+`useFormStore` also takes these options:
 
 | Option | Does |
 |---|---|
@@ -148,7 +162,7 @@ The [assistant](../ai-and-api/assistant.md) may suggest values. `suggest(suggest
 
 ## Hooks
 
-Hooks give your component what the panel knows, such as the user's language. This one shows a number of results in words, or as a short number on a phone:
+This component uses four hooks to show a number of results in words, or as a short number on a phone:
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/result-count.{ext}]{meta='title="resources/js/halogen/components/result-count.{ext}"'}
 

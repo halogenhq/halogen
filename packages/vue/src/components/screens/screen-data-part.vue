@@ -1,0 +1,96 @@
+<script lang="ts">
+import { lazyPart } from '@/lib/lazy';
+
+const ChartTools = lazyPart(() => import('@/components/widgets/chart/chart-tools.vue'));
+</script>
+
+<script setup lang="ts">
+import { trim, type ScreenPartView } from '@halogenhq/core';
+import type { ListParams } from '@halogenhq/core/table';
+import { computed, h, ref, shallowRef, type FunctionalComponent } from 'vue';
+import { Button } from '@/components/patterns/button';
+import PartSuspense from '@/components/suspense.vue';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
+import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
+import ScreenData from './screen-data.vue';
+import { usePartData } from './use-part-data';
+
+const { part, index, place } = defineProps<{ part: ScreenPartView; index: number; place: 'page' | 'answer' }>();
+
+const t = useTranslator();
+const heading = computed(() => (place === 'page' ? 'h2' : 'h5'));
+const params = shallowRef<ListParams>();
+const withData = ref(false);
+const { state, retry } = usePartData(
+    () => part,
+    () => params.value,
+);
+const chart = computed(() => (state.value.data?.type === 'chart' ? state.value.data.chart : undefined));
+
+const Placeholder: FunctionalComponent = () =>
+    h(
+        'div',
+        {
+            role: 'status',
+            'aria-label': trim(t('widgets.loading', { heading: part.heading ?? '' })),
+            class: 'flex flex-col gap-2',
+        },
+        [h(Skeleton, { class: 'h-6 w-1/3' }), h(Skeleton, { class: part.type === 'stats' ? 'h-20' : 'h-48' })],
+    );
+// The part's data, or what stands in its place while it loads and once it failed.
+const Body: FunctionalComponent = () => {
+    const { data, loading, failed } = state.value;
+    if (data) {
+        return h(
+            ScreenData,
+            {
+                part,
+                data,
+                index,
+                loading,
+                place,
+                withData: withData.value,
+                onVisit: (next: ListParams) => (params.value = next),
+            },
+            { fallback: () => h(Placeholder) },
+        );
+    }
+    if (!failed) return h(Placeholder);
+    return h(Alert, null, () => [
+        h(AlertDescription, null, () => t('widgets.failed')),
+        h(AlertAction, null, () =>
+            h(Button, { variant: 'outline', size: 'xs', onClick: retry }, () => t('widgets.retry')),
+        ),
+    ]);
+};
+</script>
+
+<template>
+    <!-- A table is framed as a table, under its own heading, and figures share a card, whose header has theirs. -->
+    <section
+        v-if="part.type === 'table'"
+        :aria-label="part.heading"
+        :class="cn(place === 'answer' && !state.data && 'px-4 py-3')"
+    >
+        <Body />
+    </section>
+    <section v-else-if="part.type === 'stats'" :aria-label="part.heading">
+        <Body v-if="state.data?.type === 'stats'" />
+        <StatsCard v-else :heading="part.heading" :heading-as="heading">
+            <div class="p-4"><Body /></div>
+        </StatsCard>
+    </section>
+    <section v-else :aria-label="part.heading" class="h-full">
+        <WidgetFrame :heading="part.heading" :heading-as="heading">
+            <template v-if="chart" #tools>
+                <PartSuspense>
+                    <ChartTools v-model:with-data="withData" :data="chart" :heading="part.heading" colors-groups />
+                </PartSuspense>
+            </template>
+            <Body />
+        </WidgetFrame>
+    </section>
+</template>

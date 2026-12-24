@@ -9,6 +9,7 @@ Build the copies when the frontend changed, build the Forge, or install its pack
 | Variable | What it sets |
 |---|---|
 | `HALOGEN_LANGUAGE` | `rust`, the default, `go` or `php`. `forge.ts` gives each its directory, its console, how it's served, its catalogs and the scenarios that it doesn't serve |
+| `FORGE_RENDERER` | `react`, the default, or `vue`: what draws the run's Forge, which every Forge reads too. A run has one renderer |
 | `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
 | `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are. It leaves out the Forge of the next section |
 | `E2E_TAG` | A tag on every test of the run, such as CI's `@rust`, `@go` or `@php`, which a pattern of `forge.ts` can read |
@@ -25,7 +26,7 @@ The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_
 
 ## Projects
 
-Each renderer has its own, named after its ID:
+Named after the ID of the run's renderer:
 
 | Project | What it runs |
 |---|---|

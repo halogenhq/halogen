@@ -35,7 +35,7 @@ If your renderer also [draws on the server](#render-on-the-server), build that s
 
 ### Page files
 
-Keep the source of each page in one folder, under the name of its component. If the folder is `src/pages` and your files end in `tsx`, the page `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. You tell the server the folder and the ending. It then finds the page in the manifest and lets the browser load it early.
+Keep the source of each page in one folder, under the name of its component. If the folder is `src/pages`, the page `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx` in React and `Index.vue` in Vue. You tell the server the folder and the ending. It then finds the page in the manifest and lets the browser load it early.
 
 ### Compressed files
 
@@ -83,7 +83,14 @@ Applications and plugins may add their own JavaScript to the panel. If it brough
 | `@inertiajs/core` | `runtime/inertia-core.js` |
 | `@tiptap/core` | `runtime/tiptap-core.js` |
 
-Add the packages of your framework to the list. The React renderer adds `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react`. Nothing else is shared, so a component imports the panel's controls from the renderer's package and not from the library behind them.
+Add the packages of your framework to the list, with the ones that its compiler imports. These are the packages that Halogen's own renderers add:
+
+| Renderer | Imports |
+|---|---|
+| React | `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` |
+| Vue | `vue`, `@inertiajs/vue3`, `@halogenhq/vue` |
+
+Nothing else is shared, so a component imports the panel's controls from the renderer's package and not from the library behind them.
 
 The map is only on a page when the panel has modules. It must come before every script.
 

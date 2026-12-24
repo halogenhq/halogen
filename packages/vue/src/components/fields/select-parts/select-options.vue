@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
+import type { Choice } from './choice';
+import OptionContent from './option-content.vue';
+
+const { choice } = defineProps<{ choice: Choice; isDisabled: (key: string) => boolean }>();
+const groups = computed(() => choice.groups ?? [{ label: '', items: choice.options }]);
+</script>
+
+<template>
+    <SelectItem v-if="choice.options.length === 0" value="" disabled>{{ choice.messages.empty }}</SelectItem>
+    <template v-for="(group, index) in groups" v-else :key="group.label || index">
+        <template v-if="group.label === ''">
+            <SelectSeparator v-if="index > 0" />
+            <SelectItem
+                v-for="option in group.items"
+                :key="option.value"
+                :value="option.value"
+                :disabled="isDisabled(option.value)"
+            >
+                <OptionContent :option="option" />
+            </SelectItem>
+        </template>
+        <SelectGroup v-else class="p-0 not-first:mt-1.5">
+            <SelectLabel>{{ group.label }}</SelectLabel>
+            <SelectItem
+                v-for="option in group.items"
+                :key="option.value"
+                :value="option.value"
+                :disabled="isDisabled(option.value)"
+            >
+                <OptionContent :option="option" />
+            </SelectItem>
+        </SelectGroup>
+    </template>
+</template>

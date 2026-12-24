@@ -67,7 +67,7 @@ Each page of these docs explains what a method does. For its exact arguments, op
 | [halogen](https://docs.rs/halogen/latest/halogen/) | Panels, resources, forms, tables and the test helpers |
 | [halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) | The attributes, such as `#[halogen::resource]` |
 | [halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) | The types that a renderer receives |
-| [halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) | The renderer |
+| [halogen-react](https://docs.rs/halogen-react/latest/halogen_react/), [halogen-vue](https://docs.rs/halogen-vue/latest/halogen_vue/) | The renderers |
 
 You may also open it on your computer, for the version you use. Name the [optional features](configuration.md#optional-features) whose methods you want to see:
 
@@ -79,7 +79,7 @@ cargo doc --open -p halogen --features search,testing
 :::go
 | Area | Packages |
 |---|---|
-| Panels and pages | [halogen](https://pkg.go.dev/halogenhq.dev/halogen), [navigation](https://pkg.go.dev/halogenhq.dev/halogen/navigation), [react](https://pkg.go.dev/halogenhq.dev/halogen/react), [views](https://pkg.go.dev/halogenhq.dev/halogen/views) |
+| Panels and pages | [halogen](https://pkg.go.dev/halogenhq.dev/halogen), [navigation](https://pkg.go.dev/halogenhq.dev/halogen/navigation), [react](https://pkg.go.dev/halogenhq.dev/halogen/react), [vue](https://pkg.go.dev/halogenhq.dev/halogen/vue), [views](https://pkg.go.dev/halogenhq.dev/halogen/views) |
 | Constants and types | [schema](https://pkg.go.dev/halogenhq.dev/halogen/schema) |
 | Forms, tables and actions | [form](https://pkg.go.dev/halogenhq.dev/halogen/form), [table](https://pkg.go.dev/halogenhq.dev/halogen/table), [entries](https://pkg.go.dev/halogenhq.dev/halogen/entries), [action](https://pkg.go.dev/halogenhq.dev/halogen/action), [widgets](https://pkg.go.dev/halogenhq.dev/halogen/widgets), [richcontent](https://pkg.go.dev/halogenhq.dev/halogen/richcontent) |
 | Users and languages | [ability](https://pkg.go.dev/halogenhq.dev/halogen/ability), [accounts](https://pkg.go.dev/halogenhq.dev/halogen/accounts), [tenancy](https://pkg.go.dev/halogenhq.dev/halogen/tenancy), [i18n](https://pkg.go.dev/halogenhq.dev/halogen/i18n) |

@@ -45,7 +45,7 @@
             "Acme\\Announcements\\Tests\\": "docs/announcements/tests/",
             "Acme\\MaintenanceBanner\\": "docs/maintenance-banner/src/",
             "Acme\\SoftTheme\\": "docs/themes/soft/src/",
-            "Acme\\Svelte\\": "docs/svelte/src/",
+            "Acme\\Solid\\": "docs/solid/src/",
             "Acme\\TagManager\\": "docs/tag-manager/src/",
             "App\\Events\\": "docs/events/",
             "App\\Listeners\\": "docs/listeners/",

@@ -2313,6 +2313,7 @@ dependencies = [
  "halogen-settings",
  "halogen-tags",
  "halogen-translatable",
+ "halogen-vue",
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",
@@ -2737,6 +2738,14 @@ dependencies = [
  "laravel-rust",
  "serde_json",
  "spatie-laravel-translatable",
+]
+
+[[package]]
+name = "halogen-vue"
+version = "0.6.0"
+dependencies = [
+ "halogen",
+ "laravel-rust",
 ]
 
 [[package]]

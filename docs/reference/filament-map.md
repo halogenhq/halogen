@@ -397,7 +397,7 @@ Halogen also has features that you may not expect. Each of these has a page or a
 | Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[Your editor and PHPStan], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
 | Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.rust.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
-| Choose what draws the panel | :rust[`renderer::<React>()`]:go[`Renderer(react.New())`]:php[`renderer(React::class)`] |
+| Choose what draws the panel | :rust[`renderer::<React>()`, `renderer::<Vue>()`]:go[`Renderer(react.New())`, `Renderer(vue.New())`]:php[`renderer(React::class)`, `renderer(Vue::class)`] |
 | Share a component without a framework | [Custom elements](../customization/custom-elements.md) |
 | Keep a value away from some users | [Field authorization](../users/authorization.md#field-authorization) |
 | Show a change before the server answers | :rust[`optimistic` or `optimistic_with`]:go[`Optimistic` or `OptimisticFunc`]:php[`optimistic` or `optimisticUsing`] on [an action](../actions/results-and-undo.md#optimistic) |

@@ -85,7 +85,7 @@ customElements.define('app-login-help', LoginHelp);
 `LoginHelp` is the name that the JavaScript is registered with. The props may be any type that encodes to JSON.
 :::
 
-If you would rather write a component for the panel's renderer, [register it](custom-components.md#registering-the-component) under the same name. It receives your data as `props.props`, which the `RenderHookProps` type of `@halogenhq/core` describes.
+If you would rather write a component for the panel's renderer, [register it](custom-components.md#registering-the-component) under the same name. It receives your data in a prop called `props`, which the `RenderHookProps` type of `@halogenhq/core` describes.
 
 ## Adding the component to the panel
 

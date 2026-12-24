@@ -28,11 +28,10 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    AssetModule, Colors, DiscussionReason, EnvironmentIndicator, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
+    Colors, DiscussionReason, EnvironmentIndicator, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
     NavigationItem, Panel, ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
-use halogen_react::React;
 use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
 use laravel::config::app::Environment;
@@ -52,13 +51,15 @@ use crate::models::{
     OauthClient, PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
+use crate::renderer::ForgeRenderer;
 use crate::write;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
+    let renderer = ForgeRenderer::chosen();
     // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
-    let panel = Panel::new(ability!(AdminPolicy::view_panel))
-        .renderer::<React>()
+    let panel = renderer
+        .draw(Panel::new(ability!(AdminPolicy::view_panel)))
         // The sections' swatches, as the theme's chart colors draw their series, and the logo's color, which draws the
         // meetups on their calendar.
         .colors(
@@ -290,15 +291,13 @@ pub fn panel() -> Panel<User> {
         // directory of its own with its manifest, and the theme that Tailwind compiles from its components' utilities;
         // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
         // boot fails on a component that it leaves out.
-        .asset_module(
-            AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([
-                MapPicker::COMPONENT,
-                LocationColumn::COMPONENT,
-                LocationEntry::COMPONENT,
-                NextMeetupData::COMPONENT,
-            ]),
-        )
-        .theme("/build/halogen/theme.css")
+        .asset_module(renderer.asset_module().components([
+            MapPicker::COMPONENT,
+            LocationColumn::COMPONENT,
+            LocationEntry::COMPONENT,
+            NextMeetupData::COMPONENT,
+        ]))
+        .theme(renderer.theme())
         .theme_preset::<Forge>()
         // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
         // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.

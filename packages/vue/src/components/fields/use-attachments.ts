@@ -1,0 +1,50 @@
+import { formatKilobytes, type UploadTarget } from '@halogenhq/core';
+import { uploadError, uploadFile } from '@halogenhq/core/upload';
+import { ref } from 'vue';
+import { useFormattingLocale } from '@/lib/format';
+import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
+
+export type Attachments = {
+    // An attachment's token binds to it. Without it, the editor attaches no file.
+    target?: UploadTarget;
+    field: string;
+    maxSize?: number | null;
+    // The form doesn't save until the returned function ends the upload.
+    trackUpload?: () => () => void;
+};
+
+// The files that an editor attaches: each uploads in turn to `{panel}/uploads`, then `insert` puts its token in the
+// text.
+export function useAttachments(options: () => Attachments, insert: (token: string, file: File) => void) {
+    const panel = usePanel();
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const uploading = ref(0);
+    const failure = ref<string>();
+
+    async function attach(files: File[]) {
+        const { target, field, maxSize, trackUpload } = options();
+        if (!target) return;
+        failure.value = undefined;
+        for (const file of files) {
+            if (maxSize != null && file.size > maxSize * 1024) {
+                const size = formatKilobytes(maxSize, locale.value);
+                failure.value = t('forms.fields.file_upload.too_large', { size });
+                continue;
+            }
+            const end = trackUpload?.();
+            uploading.value += 1;
+            try {
+                insert(await uploadFile({ panelPath: panel.value.path, target, field, file }), file);
+            } catch (error) {
+                failure.value = uploadError(error) ?? t('forms.fields.file_upload.failed');
+            } finally {
+                uploading.value -= 1;
+                end?.();
+            }
+        }
+    }
+
+    return { attach, uploading, failure };
+}

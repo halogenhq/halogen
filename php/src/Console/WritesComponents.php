@@ -78,10 +78,10 @@ trait WritesComponents
             default => 'registerHalogenComponent',
         };
         $import = './'.Str::after($component, dirname($module).'/');
-        // Vite finds the file without its extension, as the renderer's own imports leave it out.
+        // Vite finds the extension of a script alone, and TypeScript refuses a script's in an import.
         $call = $this->renderer === null
             ? "{$function}('{$name}', '{$tag}', () => import('{$import}'));"
-            : "{$function}('{$name}', () => import('".Str::beforeLast($import, '.')."'));";
+            : "{$function}('{$name}', () => import('".preg_replace('/\.[jt]sx?$/D', '', $import)."'));";
         $path = $this->laravel->basePath($module);
         $isNew = ! $this->files->exists($path);
         $source = $this->files->get($isNew ? $this->stubPath($this->renderer === null ? 'elements.js' : 'extensions.ts') : $path);

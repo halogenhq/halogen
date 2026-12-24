@@ -7,6 +7,7 @@
     // conformance suites' case types and The Forge's props types are generated whole from their schemas.
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
+        "packages/vue/src/components/ui/**": ["exports", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
@@ -37,9 +38,22 @@
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
+        // As React's.
+        "packages/vue": {
+            "entry": [
+                "vite.config.ts",
+                "cn.config.mjs",
+                "src/app.ts",
+                "src/lib/browser-only.ts",
+                "samples/**/*.{ts,vue}"
+            ],
+            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
+        },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
-            "project": ["resources/js/**/*.{ts,tsx}"],
+            "project": ["resources/js/**/*.{ts,tsx}", "resources/vue/**/*.{ts,vue}"],
+            "vite": { "config": ["vite.halogen.config.ts", "resources/vue/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
         // The plugin's crate embeds its module and its stylesheet from `dist`.

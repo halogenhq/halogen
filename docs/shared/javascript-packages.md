@@ -16,7 +16,7 @@ You need Halogen's npm packages when you write a component, a page, a plugin or 
 | Package | Holds |
 |---|---|
 | `@halogenhq/core` | Types and logic that work with any framework. This page describes it. |
-| The package of a renderer | The [controls and hooks](../customization/panel-controls.md) that the panel itself uses. |
+| `@halogenhq/react`, `@halogenhq/vue` | The [controls and hooks](../customization/panel-controls.md) that the panel itself uses. Install the one of your panel's renderer. |
 | `@halogenhq/conformance` | [Tests](index.md#frontend-conformance) for a renderer or for the elements of a plugin. |
 
 Use the same release as your Halogen server. If you build an [asset module](element-contract.md#asset-module-contract), leave the imports of the [import map](renderer-contract.md#the-import-map) out of the build. The panel gives your module its own copy of them. Build everything else into your module. For example, `@halogenhq/core` is in the map, but `@halogenhq/core/formatted-date` isn't.
@@ -224,7 +224,7 @@ registerHalogenEditorExtensions('callout', () => import('./callout'))
 
 The first argument is always the name on the server. The rest depends on what you register:
 
-- **A component or a page.** A function that loads the module. Its default export is a component of the renderer's framework.
+- **A component or a page.** A function that loads the module. Its default export is a component of the renderer's framework. For a `.vue` file, write the ending in the import, as in `import('./map-picker.vue')`.
 - **An element.** The tag of the [custom element](element-contract.md#registering-an-element), and a function that loads the module that defines it.
 - **An icon.** The drawing itself, as a list of SVG elements in a box of 24 by 24. The server names this one as `custom:parcel`.
 - **Extensions of the [rich editor](../forms/rich-editor.md).** A function that loads the module. Its default export is a list of TipTap extensions.

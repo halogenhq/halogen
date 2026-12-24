@@ -21,7 +21,7 @@ Halogen has a field for most kinds of data. Sometimes your data needs a control 
 A custom component has two halves:
 
 - On the server, you give the component a name and say what data it receives.
-- In the browser, you write the component that draws it.
+- In the browser, you write the component that draws it, in React or Vue. This is the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer).
 
 Halogen does the rest. It shows the label, the help text and the errors, checks the value, and saves it with the form.
 
@@ -55,11 +55,13 @@ php artisan make:halogen-component StockStepper
 The command prints the `assetModules` line for your panel. [Add it yourself](#registering-the-component).
 :::
 
+Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a :rust[filter or a layout]:go[filter or a layout]:php[layout] by hand.
+
 Then install the packages that build the component and its types:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/install.{ext}]
 
-Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a :rust[filter or a layout]:go[filter or a layout]:php[layout] by hand.
+In Vue, the build reads the types of your props with TypeScript 5 or 6, so the command installs version 6 beside the others.
 
 ### Describing the field on the server
 
@@ -158,7 +160,7 @@ The component reads the value from `field.value` and sends every change with `fi
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-stepper.{ext}]{meta='title="resources/js/halogen/components/stock-stepper.{ext}"'}
 
-A field receives these props:
+A field receives these props, under the same names in every framework:
 
 | Prop | Use |
 |---|---|
@@ -171,6 +173,8 @@ A field receives these props:
 | `disabled` | Don't let the user change the value while it is true. |
 | `options` | :rust[[Search for options](#searching-for-options).]:go[[Search for options](#searching-for-options).]:php[Not sent in PHP.] |
 | `upload` | :rust[[Upload a file](#uploading-files).]:go[[Upload a file](#uploading-files).]:php[Not sent in PHP.] |
+
+In Vue too, you call `onChange` and `onBlur` as functions, and don't emit an event.
 
 ### Translating the text [#give-the-component-words]
 
@@ -323,7 +327,7 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
 
-The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them:
+The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them. In React, each item is an element that you put in your markup. In Vue, each one is a component that you draw:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 

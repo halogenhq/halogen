@@ -84,7 +84,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await drawCharts(page);
     await expect(page.getByRole('status', { name: /^Loading / }), 'no widget still shows its skeleton').toHaveCount(0);
     await subscribers.getByRole('application').focus();
-    const tooltip = subscribers.locator('.recharts-tooltip-wrapper');
+    const tooltip = subscribers.locator('.recharts-tooltip-wrapper, [data-slot=chart-tooltip]');
     const first = await tooltip.textContent();
     expect(first, 'the chart shows its first day as it takes the focus').toMatch(/Subscribers/);
     await page.keyboard.press('ArrowRight');

@@ -437,9 +437,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(edit, 'the main action stays beside the menu').toBeInViewport({ ratio: 1 });
 });
 
-test("the meetups' calendar holds a phone's width with its month and its views", { tag: '@react' }, async ({
-    browser,
-}) => {
+test("the meetups' calendar holds a phone's width with its month and its views", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
@@ -737,7 +735,11 @@ test.describe("the panel's details hold", () => {
                     .first()
                     .evaluate((link) => {
                         const range = document.createRange();
-                        range.selectNodeContents(document.createTreeWalker(link, NodeFilter.SHOW_TEXT).nextNode()!);
+                        // A renderer may mark its places with empty texts.
+                        const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, (node) =>
+                            node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+                        );
+                        range.selectNodeContents(texts.nextNode()!);
                         const first = range.getClientRects()[0];
                         return first.top + first.height / 2;
                     });

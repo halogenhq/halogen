@@ -1,0 +1,5 @@
+kind: Feature
+body: 'Vue draws the panel: the crate `halogen-vue`, the Go package `halogenhq.dev/halogen/vue`, `Halogen\Vue\Vue` in PHP and the npm package `@halogenhq/vue`. The generators write its components, and pages render on the server.'
+time: 2026-12-24T22:30:00.000000+07:00
+custom:
+  Title: 'Vue'

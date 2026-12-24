@@ -24,6 +24,12 @@ export function steppedDate(view: CalendarView, date: string, by: 1 | -1): strin
     return plainDate(`${date.slice(0, 8)}01`, { months: by });
 }
 
+// Node's ICU puts thin spaces around a range's dash where Chrome's puts plain ones, and the browser hydrates what the
+// server wrote.
+function rangeText(format: Intl.DateTimeFormat, start: Date, end: Date): string {
+    return format.formatRange(start, end).replaceAll('\u2009', ' ');
+}
+
 export function periodTitle(view: CalendarView, date: string, weekStart: number, locale: string): string {
     const at = (day: string) => new Date(`${day}T00:00:00Z`);
     const format = (options: Intl.DateTimeFormatOptions) =>
@@ -31,10 +37,8 @@ export function periodTitle(view: CalendarView, date: string, weekStart: number,
     if (view === 'day') return format({ dateStyle: 'full' }).format(at(date));
     if (view === 'week') {
         const first = plainDate(date, { days: -((at(date).getUTCDay() - weekStart + 7) % 7) });
-        return format({ day: 'numeric', month: 'short', year: 'numeric' }).formatRange(
-            at(first),
-            at(plainDate(first, { days: 6 })),
-        );
+        const day = format({ day: 'numeric', month: 'short', year: 'numeric' });
+        return rangeText(day, at(first), at(plainDate(first, { days: 6 })));
     }
     return format({ month: 'long', year: 'numeric' }).format(at(date));
 }
@@ -156,7 +160,7 @@ export function spanWords(calendar: Calendar, { start, end }: CalendarSpan, zone
         ...(!calendar.withoutTime && { timeStyle: 'short' }),
         timeZone: zone,
     });
-    return end ? format.formatRange(at(start), at(end)) : format.format(at(start));
+    return end ? rangeText(format, at(start), at(end)) : format.format(at(start));
 }
 
 // A moment that the calendar's grid hands over, with its text in the calendar's zone, as the wire holds it.

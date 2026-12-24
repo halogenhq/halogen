@@ -7,21 +7,24 @@ import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 import { forge } from './forge';
 import type { RendererOptions } from './support';
 
-// Each renderer has its server and its projects, named after its ID. A scenario about one renderer's internals carries
-// the renderer's tag, such as `@react`, and runs only in that renderer's projects.
-export const renderers = ['react'];
+// The renderer that draws the run's Forge, which names the run's projects. A scenario about one renderer's internals
+// carries the renderer's tag, such as `@react`, and runs only on that one.
+const renderers = ['react', 'vue'];
+export const renderer = process.env.FORGE_RENDERER || 'react';
+if (!renderers.includes(renderer)) {
+    throw new Error(`FORGE_RENDERER is ${renderer}, which draws no Forge: use one of ${renderers.join(', ')}.`);
+}
 
-// The Forge serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
-// after. BASE_URL points the scenarios at a server already running instead, which must hold a fresh
-// `migrate:fresh --seed` and write its stderr to SERVER_LOG.
+// The Forge serves on a free port from 8001 up, never on 8000. BASE_URL points the scenarios at a server already running
+// instead, on the same renderer, which must hold a fresh `migrate:fresh --seed` and write its stderr to SERVER_LOG.
 const port = Number(process.env.E2E_PORT ?? 8001);
 const server = process.env.BASE_URL;
 // On `localhost` rather than an IP address, which WebAuthn refuses as a passkey's relying party: the panel's relying
 // party is the host the browser is on.
-export const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
-// The Forge again, on the port after the renderers', with the run's own Node process to render its panel's pages
+export const baseURL = server ?? `http://localhost:${port}`;
+// The Forge again, on the port after, with the run's own Node process to render its panel's pages
 // (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace. It serves the same seed, so the saved sessions hold.
-export const ssrURL = server ? '' : `http://localhost:${port + renderers.length}`;
+export const ssrURL = server ? '' : `http://localhost:${port + 1}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
 
@@ -67,7 +70,7 @@ function database() {
     return forge.database(url);
 }
 
-// The Reverb server, a Forge for each renderer on a fresh seed, and the one whose pages its server renders, unless
+// The Reverb server, the Forge on a fresh seed, and the one whose pages its server renders, unless
 // BASE_URL names one that already runs. Playwright starts them in this order, each once the one before answers.
 export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = server
     ? []
@@ -86,17 +89,18 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
               },
               timeout: 60_000,
           },
-          ...renderers.map((_, index) => ({
-              command: `${forge.console} migrate:fresh --seed --force && ${forge.serve(port + index)} 2> "${process.env.SERVER_LOG}"`,
+          {
+              command: `${forge.console} migrate:fresh --seed --force && ${forge.serve(port)} 2> "${process.env.SERVER_LOG}"`,
               cwd: forge.app,
-              url: `${baseURL(index)}/admin/login`,
+              url: `${baseURL}/admin/login`,
               // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
               // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
               // than most of a second in a debug build: the login throttle's scenario makes its attempts within
               // the minute that the limit counts.
               env: {
                   ...reverb,
-                  APP_URL: baseURL(index),
+                  APP_URL: baseURL,
+                  FORGE_RENDERER: renderer,
                   BCRYPT_ROUNDS: '4',
                   ...database(),
                   [forge.ssr]: 'false',
@@ -104,36 +108,33 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
                   PATH: '/usr/bin:/bin',
               },
               timeout: 180_000,
-          })),
-          ...(ssrURL
-              ? [
-                  {
-                      command: `${forge.console} halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
-                      cwd: forge.app,
-                      url: 'http://127.0.0.1:13714/health',
-                      env: { ...database(), PATH: '/usr/bin:/bin' },
-                      timeout: 60_000,
-                  },
-                  {
-                      command: forge.serve(port + renderers.length),
-                      cwd: forge.app,
-                      url: `${ssrURL}/admin/login`,
-                      env: {
-                          ...reverb,
-                          APP_URL: ssrURL,
-                          ...database(),
-                          [forge.ssr]: 'true',
-                          QUEUE_CONNECTION: 'sync',
-                          PATH: '/usr/bin:/bin',
-                      },
-                      timeout: 60_000,
-                  },
-                ]
-              : []),
+          },
+          {
+              command: `${forge.console} halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
+              cwd: forge.app,
+              url: 'http://127.0.0.1:13714/health',
+              env: { FORGE_RENDERER: renderer, ...database(), PATH: '/usr/bin:/bin' },
+              timeout: 60_000,
+          },
+          {
+              command: forge.serve(port + 1),
+              cwd: forge.app,
+              url: `${ssrURL}/admin/login`,
+              env: {
+                  ...reverb,
+                  APP_URL: ssrURL,
+                  FORGE_RENDERER: renderer,
+                  ...database(),
+                  [forge.ssr]: 'true',
+                  QUEUE_CONNECTION: 'sync',
+                  PATH: '/usr/bin:/bin',
+              },
+              timeout: 60_000,
+          },
       ];
 
-// A renderer's projects leave out the other renderers' tags and the scenarios that the Forge doesn't serve yet.
-const excluded = (renderer: string) => [
+// The projects leave out the other renderers' tags and the scenarios that the Forge doesn't serve yet.
+const excluded = [
     ...renderers.filter((other) => other !== renderer).map((other) => new RegExp(`@${other}\\b`)),
     ...forge.missing,
 ];
@@ -146,52 +147,41 @@ export default defineConfig<RendererOptions>({
     // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its language.
     reporter: process.env.CI ? [['blob'], ['github'], ['list']] : 'list',
     tag: process.env.E2E_TAG,
-    use: { browserName: 'chromium', trace: 'retain-on-failure' },
-    // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then every
+    use: { browserName: 'chromium', trace: 'retain-on-failure', renderer, baseURL },
+    // The setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then every
     // scenario in Chromium, apart from the trace, which `trace.config.ts` runs on a seed of its own; then the scenarios
     // of the pages that the server renders, on their own Forge; then the layout scenarios in the image's WebKit; and
     // last the setup's teardown, the scenarios that change the seed for good: the login throttle's, which leaves the
     // address over its limit, and the assistant's publish, which publishes the seed's ready posts. A selected project,
     // as a shard's, runs the setup and its teardown with it.
     projects: [
-        ...renderers.flatMap((renderer, index) => [
-            {
-                name: `${renderer}-setup`,
-                testMatch: 'staff.setup.ts',
-                teardown: `${renderer}-teardown`,
-                use: { renderer, baseURL: baseURL(index) },
-            },
-            {
-                name: `${renderer}-teardown`,
-                testMatch: LAST,
-                grepInvert: excluded(renderer),
-                use: { renderer, baseURL: baseURL(index) },
-            },
-        ]),
-        ...renderers.map((renderer, index) => ({
+        { name: `${renderer}-setup`, testMatch: 'staff.setup.ts', teardown: `${renderer}-teardown` },
+        { name: `${renderer}-teardown`, testMatch: LAST, grepInvert: excluded },
+        {
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
             testIgnore: [...LAST, 'server-rendering.spec.ts', 'trace.spec.ts'],
             dependencies: [`${renderer}-setup`],
-            grepInvert: excluded(renderer),
-            use: { renderer, baseURL: baseURL(index) },
-        })),
+            grepInvert: excluded,
+        },
         ...(ssrURL
-            ? renderers.map((renderer, index) => ({
-                  name: `${renderer}-ssr-chromium`,
-                  testMatch: 'server-rendering.spec.ts',
-                  dependencies: [`${renderer}-setup`],
-                  grepInvert: excluded(renderer),
-                  use: { renderer, ssrURL, baseURL: baseURL(index) },
-              }))
+            ? [
+                  {
+                      name: `${renderer}-ssr-chromium`,
+                      testMatch: 'server-rendering.spec.ts',
+                      dependencies: [`${renderer}-setup`],
+                      grepInvert: excluded,
+                      use: { ssrURL },
+                  },
+              ]
             : []),
-        ...renderers.map((renderer, index) => ({
+        {
             name: `${renderer}-webkit`,
             testMatch: webkitLayout,
             dependencies: [`${renderer}-setup`],
-            grepInvert: excluded(renderer),
-            use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
-        })),
+            grepInvert: excluded,
+            use: { browserName: 'webkit', ...image },
+        },
     ],
     webServer: [
         ...servers,

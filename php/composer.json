@@ -64,7 +64,8 @@
     "autoload": {
         "psr-4": {
             "Halogen\\": "src/",
-            "Halogen\\React\\": "react/src/"
+            "Halogen\\React\\": "react/src/",
+            "Halogen\\Vue\\": "vue/src/"
         },
         "files": [
             "src/Form/functions.php"
@@ -73,7 +74,8 @@
     "autoload-dev": {
         "psr-4": {
             "Halogen\\React\\Tests\\": "react/tests/",
-            "Halogen\\Tests\\": "tests/"
+            "Halogen\\Tests\\": "tests/",
+            "Halogen\\Vue\\Tests\\": "vue/tests/"
         }
     },
     "scripts": {

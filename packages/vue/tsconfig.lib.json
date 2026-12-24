@@ -1,0 +1,7 @@
+{
+    "extends": "./tsconfig.json",
+    // A component's declarations name its own props. The attributes that fall through to its element would list every one
+    // that HTML has, a hundred times over.
+    "vueCompilerOptions": { "strictTemplates": true, "fallthroughAttributes": false },
+    "include": ["src"]
+}

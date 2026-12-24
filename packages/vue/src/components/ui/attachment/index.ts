@@ -1,0 +1,9 @@
+export { default as Attachment } from './attachment.vue';
+export { default as AttachmentMedia } from './attachment-media.vue';
+export { default as AttachmentContent } from './attachment-content.vue';
+export { default as AttachmentActions } from './attachment-actions.vue';
+export { default as AttachmentGroup } from './attachment-group.vue';
+export { default as AttachmentTitle } from './attachment-title.vue';
+export { default as AttachmentDescription } from './attachment-description.vue';
+export { default as AttachmentAction } from './attachment-action.vue';
+export { default as AttachmentTrigger } from './attachment-trigger.vue';

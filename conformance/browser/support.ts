@@ -88,6 +88,11 @@ const blankTiles = (context: BrowserContext) =>
 // `ssrURL` is the Forge whose pages its server renders, empty when BASE_URL names the run's only one.
 export type RendererOptions = { renderer: string; ssrURL: string };
 
+// What the demo builds for each renderer, such as its theme: React's at the root of its build, another's in a directory
+// of its own.
+export const builtURL = (renderer: string, file: string) =>
+    renderer === 'react' ? `/build/${file}` : `/build/${renderer}/${file}`;
+
 export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string } & RendererOptions>({
     tiles: [
         async ({ browser, context }, use) => {

@@ -21,9 +21,11 @@ preReleaseCommand: >-
   bash -c 'set -eu
   && npm version "$CRAFT_NEW_VERSION" --no-git-tag-version --no-workspaces-update --workspace packages
   && npm pkg set "dependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
-  --workspace @halogenhq/react --workspace @halogenhq/conformance
-  && npm pkg set "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace @halogenhq/react
-  && npm pkg set "devDependencies.@halogenhq/react=$CRAFT_NEW_VERSION" --workspace halogen-demo
+  --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/conformance
+  && npm pkg set "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION"
+  --workspace @halogenhq/react --workspace @halogenhq/vue
+  && npm pkg set "devDependencies.@halogenhq/react=$CRAFT_NEW_VERSION"
+  "devDependencies.@halogenhq/vue=$CRAFT_NEW_VERSION" --workspace halogen-demo
   && npm pkg set "devDependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
   "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-redirects
   && npm install --package-lock-only --ignore-scripts

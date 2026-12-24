@@ -9,6 +9,8 @@ node_modules/
 /packages/conformance/dist/
 /packages/react/dist/
 /packages/react/preview/dist/
+/packages/vue/dist/
+/packages/vue/preview/dist/
 
 # skills:start
 /.agents/skills/table-state
