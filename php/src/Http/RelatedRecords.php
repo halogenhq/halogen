@@ -21,6 +21,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use SortDirection;
 
@@ -121,7 +122,7 @@ final readonly class RelatedRecords
     }
 
     /**
-     * The filters with the related records that load with the list, or none where the user lists none of them.
+     * The filters with the options and the related records that load with the list, or none where the user lists none of them.
      *
      * @param  list<Filter>  $filters
      * @return list<Filter>
@@ -131,7 +132,7 @@ final readonly class RelatedRecords
         return array_map(function (Filter $filter): Filter {
             $offered = $filter instanceof SelectFilter && $filter->loadsOptions() ? $filter->offeredRecords() : null;
             if (! $filter instanceof SelectFilter || $offered === null) {
-                return $filter;
+                return $filter instanceof SelectFilter ? $filter->withOptionsOf(Auth::user()) : $filter;
             }
             $options = $this->resourceOf($offered) === null ? [] : $this->read($offered, $this->sorted($offered, $this->matching($offered, null, null))->limit(self::LIMIT + 1));
 

@@ -139,6 +139,7 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
             'env' => Str::upper($table),
             'table' => $table,
             'bundle' => $isElement ? 'src' : 'dist',
+            'renderers' => $isElement ? '' : "\n      renderers: {$panel->renderer->id}",
             'extra' => "\n".<<<JSON
                     "extra": {
                         "laravel": {

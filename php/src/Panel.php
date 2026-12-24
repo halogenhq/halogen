@@ -20,6 +20,7 @@ use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Authorization\PolicyAbility;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -137,6 +138,8 @@ final class Panel
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
     private array $widgets = [];
+
+    private bool $needsHome = false;
 
     private readonly NotificationSettings $notifications;
 
@@ -443,6 +446,22 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Runs before each check of a policy or of the gate, for a user logged in: true allows, false refuses, and null leaves it to
+     * the policy. The first that answers wins, and none receives the record.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser, PolicyAbility): ?bool  $authorize
+     */
+    public function authorizeUsing(Closure $authorize): self
+    {
+        /** @var Closure(Authenticatable, PolicyAbility): ?bool $authorize */
+        $this->extensions->authorizers[] = $authorize;
+
+        return $this;
+    }
+
     /** @param class-string<Login> $page Takes the place of the panel's login page. */
     public function login(string $page): self
     {
@@ -701,13 +720,14 @@ final class Panel
     }
 
     /**
-     * Widgets that the home dashboard shows after its own, such as a plugin's.
+     * Widgets that the home dashboard shows after its own, such as a plugin's. A panel without a home shows none of a plugin's.
      *
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      */
     public function widgets(array $widgets): self
     {
         $this->widgets = [...$this->widgets, ...$widgets];
+        $this->needsHome = $this->needsHome || ($widgets !== [] && $this->plugins->current === null);
 
         return $this;
     }
@@ -908,6 +928,19 @@ final class Panel
     public function authenticatedRoutes(Closure $routes): self
     {
         $this->extensions->authenticatedRoutes[] = $routes;
+
+        return $this;
+    }
+
+    /**
+     * Adds the same actions, columns or filters to several resources. The closure runs for each resource of the panel,
+     * whenever its list or a page of its records needs them, and tells them apart by class, by `model()` or by `slug()`.
+     *
+     * @param  Closure(\Halogen\Resource<*>, ResourceAdditions): mixed  $add
+     */
+    public function resourcesUsing(Closure $add): self
+    {
+        $this->extensions->additions[] = $add;
 
         return $this;
     }
@@ -1479,6 +1512,7 @@ final class Panel
             globalSearch: $this->globalSearch,
             activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
+            needsHome: $this->needsHome,
             savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,

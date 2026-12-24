@@ -61,6 +61,7 @@ type panel struct {
 	id             string
 	path           string
 	sharesPath     bool
+	siblings       *registry.Panels
 	brandName      string
 	loginField     string
 	userName       func(ctx context.Context, user auth.Authenticatable) string
@@ -332,7 +333,8 @@ func (p *panel) register(app *laravel.Registrar) error {
 		return err
 	}
 	p.claimPasskeyEndpoints(app)
-	p.tellsApart(registry.For(app).All())
+	p.siblings = registry.For(app)
+	p.tellsApart(p.siblings.All())
 	if err := p.registerIconSets(); err != nil {
 		return err
 	}

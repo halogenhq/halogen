@@ -50,13 +50,20 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Redirects\Redirect;
+use Halogen\Redirects\RedirectResource;
 use Halogen\Redirects\Redirects;
+use Halogen\Resource;
+use Halogen\ResourceAdditions;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Security\Directive;
+use Halogen\Table\TextColumn;
 use Halogen\ThemeColor;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
@@ -182,6 +189,10 @@ final class AdminPanelProvider extends PanelProvider
             ])
             // The plugin keeps the old links of the posts. Its pages join the website's settings.
             ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
+            // Only the magazine reads its posts, so it gives the plugin's list their column.
+            ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => $resource instanceof RedirectResource ? $additions->addColumns([
+                TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
+            ]) : null)
             ->userMenuItems([MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)]])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
@@ -191,5 +202,16 @@ final class AdminPanelProvider extends PanelProvider
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);
+    }
+
+    /**
+     * @param  Collection<int, Redirect>  $redirects
+     * @return array<int, mixed>
+     */
+    private static function titlesOfLinks(Collection $redirects): array
+    {
+        $titles = DB::table('posts')->whereIn('id', $redirects->pluck('post_id')->filter())->pluck('title', 'id');
+
+        return $redirects->mapWithKeys(fn (Redirect $redirect): array => [$redirect->id => $titles[$redirect->post_id] ?? null])->all();
     }
 }

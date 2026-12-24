@@ -30,6 +30,8 @@ use Halogen\Panels;
 use Halogen\Renderer;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
+use Halogen\Schema\GlobalSearchResult;
+use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Schema\IconAlias;
 use Halogen\Stores\RecordStore;
 use Halogen\Tenancy\Tenant;
@@ -98,6 +100,19 @@ trait InteractsWithPanels
     public static function appAuthenticationCode(Authenticatable $user, string $panel = 'admin'): string
     {
         return app(AppFactor::class, ['panel' => app(Panels::class)->get($panel)])->current($user);
+    }
+
+    /**
+     * Asserts that the provider has a group of these results, in their order.
+     *
+     * @param  list<GlobalSearchResultGroup>  $groups  What `panel()->globalSearch()` found.
+     * @param  string  $provider  Its ID.
+     */
+    public static function assertGlobalSearchProviderResults(array $groups, string $provider, string ...$titles): void
+    {
+        $found = array_find($groups, fn (GlobalSearchResultGroup $group): bool => $group->provider === $provider);
+        Assert::assertNotNull($found, "The global search provider [{$provider}] found nothing.");
+        Assert::assertSame(array_values($titles), array_map(fn (GlobalSearchResult $result): string => $result->title, $found->results), "The global search provider [{$provider}] found other results.");
     }
 
     /** Asserts that `Notification::fake()` kept a message of the title for the user's bell. */

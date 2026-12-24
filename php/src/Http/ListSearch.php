@@ -15,6 +15,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Keeps the records that a list's search finds.
@@ -78,7 +79,7 @@ final readonly class ListSearch
      */
     public static function indexed(array $searched): array
     {
-        $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ! str_contains($column->name(), '->') && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
+        $texts = array_filter($searched, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof ModelColumn && ! $column->isExact && ! str_contains($column->name(), '->') && in_array(ValueKind::ofCast((string) $column->cast()), [null, ValueKind::Text], true));
 
         return array_values(array_unique(array_map(fn (ModelColumn|RelatedColumn $column): string => $column->name(), $texts)));
     }
@@ -101,8 +102,10 @@ final readonly class ListSearch
         $declared = $this->table->declared;
         $using = $this->table->isSearchedUsing ? $declared->searchedUsing : null;
         if ($using !== null) {
-            $this->query->where(function (Builder $query) use ($using, $search): void {
-                $using($query, $search);
+            $user = Auth::user();
+            // A guest finds nothing through a closure that takes the user.
+            $user === null ? $this->query->whereRaw('1 = 0') : $this->query->where(function (Builder $query) use ($using, $search, $user): void {
+                $using($query, $search, $user);
             });
 
             return;
@@ -159,14 +162,14 @@ final readonly class ListSearch
     private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $word, bool $byTrigrams = false): void
     {
         if (! $column instanceof RelatedColumn) {
-            Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: $byTrigrams && self::indexed([$column]) !== []);
+            $column->isExact ? Dialect::whereContainsExactly($query, $column->name(), $word, 'or') : Dialect::whereContains($query, $column->name(), $word, 'or', byTrigrams: $byTrigrams && self::indexed([$column]) !== []);
 
             return;
         }
         $query->orWhereHas(Trash::relation($query, $column->relation()), function (Builder $related) use ($resource, $column, $word): void {
             /** @var Builder<Model> $related */
             app(TenantOwnership::class)->scopeRelated($resource, $related);
-            Dialect::whereContains($related, $column->name(), $word);
+            $column->isExact ? Dialect::whereContainsExactly($related, $column->name(), $word) : Dialect::whereContains($related, $column->name(), $word);
         });
     }
 }

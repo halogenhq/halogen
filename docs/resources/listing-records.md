@@ -153,51 +153,69 @@ Use `WithoutCreateAnother` on the table to hide **Create & create another**:
 
 ## Extending several resources [#extend-several-lists]
 
-If your team needs the same action or column on several lists, use :rust[`resources_with`]:go[`ResourcesFunc`] on the panel. Halogen calls your function for each registration. You may choose which resources to change by their slug.
+If your team needs the same action or column on several lists, use :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`] on the panel. Halogen calls your function for each registration. You may choose which resources to change by their slug:php[, class or model].
 
 ### Adding a column and a row action
 
-For example, your team may want to flag any record for an admin and check how often a customer changed. Use :rust[`add_column`]:go[`AddColumn`] with :rust[`PanelColumn::new`]:go[`NewPanelColumn`] to load the counts for a page at a time. Your function receives the route keys of the listed records and returns a value for each.
+For example, your team may want to flag any record for an admin and check how often a customer changed. Use :rust[`add_column`]:go[`AddColumn`]:php[`addColumns`] with :rust[`PanelColumn::new`]:go[`NewPanelColumn`]:php[`TextColumn::loaded`] to load the counts for a page at a time. Your function receives the :rust[route keys of the listed records and returns a value for each]:go[route keys of the listed records and returns a value for each]:php[listed records and returns the value of each by its key].
 
-The :rust[`label`]:go[`Label`] method sets the column heading and :rust[`placeholder`]:go[`Placeholder`] shows zero when the log has no entry. Use :rust[`toggleable`]:go[`Toggleable`] to let the user hide the column and :rust[`toggled_hidden_by_default`]:go[`ToggleableHiddenByDefault`] to start with it hidden.
+The :rust[`label`]:go[`Label`]:php[`label`] method sets the column heading and :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`] shows zero when the log has no entry. Use :rust[`toggleable`]:go[`Toggleable`]:php[`toggleable`] to let the user hide the column and :rust[`toggled_hidden_by_default`]:go[`ToggleableHiddenByDefault`]:php[`toggleableHiddenByDefault`] to start with it hidden.
 
-Add :rust[`PanelRecordAction`]:go[`NewPanelRecordAction`] to each row using :rust[`add_record_action`]:go[`AddRecordAction`]. By default, the user needs permission to update the record. Here :rust[`ABILITY`]:go[`Ability`] lets anyone who can view it flag it:
+:::php
+You may add any column and filter that you'd put in a `table` method.
+:::
+
+Add :rust[`PanelRecordAction`]:go[`NewPanelRecordAction`]:php[an action] to each row using :rust[`add_record_action`]:go[`AddRecordAction`]:php[`addRecordActions`]. :rust[By default, the user needs permission to update the record.]:go[By default, the user needs permission to update the record.]:php[Set its `$model` to `Model::class` to let it run on the records of any resource.] Here :rust[`ABILITY`]:go[`Ability`]:php[`ability`] lets anyone who can view it flag it:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/6]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/panel/panel.go#resources/pages/6]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/SeveralLists/AdminPanelProvider.php#resources/pages/6]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+::include[../../php/examples/shop/docs/app/SeveralLists/FlagForAdmin.php#resources/pages/6]{meta='title="app/Admin/Actions/FlagForAdmin.php"'}
+
 Keep action, column and filter names unique within each resource and its lenses.
 
 ### Offering actions in other places
 
-Use :rust[`add_header_action`]:go[`AddHeaderAction`] with :rust[`PanelResourceAction`]:go[`NewPanelResourceAction`] to request a review of the whole list. By default, the user needs access to the list. You may ask for another ability with :rust[`ABILITY`]:go[`Ability`]. Use :rust[`add_record_header_action`]:go[`AddRecordHeaderAction`] to offer a record action above an individual record.
+Use :rust[`add_header_action`]:go[`AddHeaderAction`]:php[`addHeaderActions`] with :rust[`PanelResourceAction`]:go[`NewPanelResourceAction`]:php[a `ResourceAction`] to request a review of the whole list. :rust[By default, the user needs access to the list. You may ask for another ability with `ABILITY`.]:go[By default, the user needs access to the list. You may ask for another ability with `Ability`.]:php[Its `model` method returns the model of the list that it runs on.] Use :rust[`add_record_header_action`]:go[`AddRecordHeaderAction`]:php[`addRecordHeaderActions`] to offer a record action above an individual record.
 
-For a selection, pass :rust[`PanelBulkAction`]:go[`NewPanelBulkAction`] to :rust[`add_bulk_action`]:go[`AddBulkAction`]. Halogen checks each record separately and reports the ones it refused. On a model resource, you may use :rust[`atomic`]:go[`Atomic`] so that an error on one record undoes the changes to the others.
+For a selection, pass :rust[`PanelBulkAction`]:go[`NewPanelBulkAction`]:php[a `BulkAction`] to :rust[`add_bulk_action`]:go[`AddBulkAction`]:php[`addBulkActions`]. Halogen checks each record separately and reports the ones it refused. On a model resource, you may use :rust[`atomic`]:go[`Atomic`]:php[`atomic`] so that an error on one record undoes the changes to the others.
 
-You may change the messages your team sees using :rust[`success_notification_title`]:go[`SuccessNotificationTitle`] and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`]:
+You may change the messages your team sees using :rust[`success_notification_title`]:go[`SuccessNotificationTitle`]:php[`successNotificationTitle`] and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`]:php[`failureNotificationTitle`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/listing-records/placements]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/panel/panel.go#resources/listing-records/placements]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/SeveralLists/Placed/AdminPanelProvider.php#resources/listing-records/placements]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+::include[../../php/examples/shop/docs/app/SeveralLists/Placed/RequestReview.php#resources/listing-records/placements]{meta='title="app/Admin/Actions/RequestReview.php"'}
+
+::include[../../php/examples/shop/docs/app/SeveralLists/Placed/FlagSelection.php#resources/listing-records/placements]{meta='title="app/Admin/Actions/FlagSelection.php"'}
+
 ### Filtering by related records
 
-Use :rust[`add_filter`]:go[`AddFilter`] with :rust[`PanelFilter::new`]:go[`NewPanelFilter`] to add a filter to the model resources you choose. Its query must select a single column containing the matching primary keys. Here the join table supplies the product IDs for the chosen tags.
+Use :rust[`add_filter`]:go[`AddFilter`]:php[`addFilters`] with :rust[`PanelFilter::new`]:go[`NewPanelFilter`]:php[`SelectFilter::query`] to add a filter to the model resources you choose. :rust[Its query must select a single column containing the matching primary keys. Here the join table supplies the product IDs for the chosen tags.]:go[Its query must select a single column containing the matching primary keys. Here the join table supplies the product IDs for the chosen tags.]:php[Your `queryUsing` function narrows the list's query. Here it keeps the products that have one of the chosen tags.]
 
-Use :rust[`label`]:go[`Label`] and :rust[`placeholder`]:go[`Placeholder`] for the heading and prompt. The :rust[`multiple`]:go[`Multiple`] method lets the user choose several tags. Use :rust[`always_visible`]:go[`AlwaysVisible`] to show it without having to choose it from **Add filter**.
+Use :rust[`label`]:go[`Label`]:php[`label`] and :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`] for the heading and prompt. The :rust[`multiple`]:go[`Multiple`]:php[`multiple`] method lets the user choose several tags. Use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it without having to choose it from **Add filter**.
 
-The :rust[`search_results_with`]:go[`SearchResultsFunc`] method finds tags as the user types. Supply :rust[`option_labels_with`]:go[`OptionLabelsFunc`] too, so the filter can show the selected names when someone follows a link:
+The :rust[`search_results_with`]:go[`SearchResultsFunc`]:php[`searchResultsUsing`] method finds tags as the user types. Supply :rust[`option_labels_with`]:go[`OptionLabelsFunc`]:php[`optionLabelsUsing`] too, so the filter can show the selected names when someone follows a link:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/tagged-filter]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/filter/panel.go#resources/pages/tagged-filter]{meta='title="admin/panel.go"'}
 
-For a short list, you may give :rust[`options`]:go[`Options`] the values and labels directly. Use the tag IDs from your store:
+::include[../../php/examples/shop/docs/app/SeveralLists/Tagged/AdminPanelProvider.php#resources/pages/tagged-filter]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+For a short list, you may give :rust[`options`]:go[`Options`]:php[`options`] the values and labels directly. Use the tag IDs from your store:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/listing-records/fixed-tags]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/filter/panel.go#resources/listing-records/fixed-tags]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/SeveralLists/Fixed/AdminPanelProvider.php#resources/listing-records/fixed-tags]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ## Available methods
 
@@ -215,15 +233,15 @@ These methods arrange the list and extend the resources on a panel.
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Override the panel's width. |
 | Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | `isSimple`, `slideOver`, `modalWidth` | Create and edit over the list. |
 | Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Hide **Create & create another**. |
-| Registrations | `resources_with` | `ResourcesFunc` | | Extend each resource on the panel. |
-| Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | | Load values by route key. |
-| Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | | Let users choose when the column appears. |
-| List action | `add_header_action`, `PanelResourceAction` | `AddHeaderAction`, `NewPanelResourceAction` | | Act on a list. |
-| Record action | `add_record_action`, `add_record_header_action`, `PanelRecordAction` | `AddRecordAction`, `AddRecordHeaderAction`, `NewPanelRecordAction` | | Act on a row or record page. |
-| Selection | `add_bulk_action`, `PanelBulkAction`, `atomic` | `AddBulkAction`, `NewPanelBulkAction`, `Atomic` | | Check each record and optionally share a transaction. |
-| Permission | `ABILITY` | `Ability` | | Choose the policy check. |
-| Feedback | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | | Set the result messages. |
-| Filter | `add_filter`, `PanelFilter::new` | `AddFilter`, `NewPanelFilter` | | Select matching primary keys. |
-| Text | `label`, `placeholder` | `Label`, `Placeholder` | | Set column or filter text. |
-| Choices | `multiple`, `always_visible`, `promoted`, `options` | `Multiple`, `AlwaysVisible`, `Promoted`, `Options` | | Allow several values, keep the control visible, put it beside the search or supply choices. |
-| Search | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | | Search and resolve selected values. |
+| Registrations | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Extend each resource on the panel. |
+| Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | `addColumns`, `TextColumn::loaded` | Load values by route key. |
+| Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | `toggleable`, `toggleableHiddenByDefault` | Let users choose when the column appears. |
+| List action | `add_header_action`, `PanelResourceAction` | `AddHeaderAction`, `NewPanelResourceAction` | `addHeaderActions`, `ResourceAction` | Act on a list. |
+| Record action | `add_record_action`, `add_record_header_action`, `PanelRecordAction` | `AddRecordAction`, `AddRecordHeaderAction`, `NewPanelRecordAction` | `addRecordActions`, `addRecordHeaderActions`, `Action` | Act on a row or record page. |
+| Selection | `add_bulk_action`, `PanelBulkAction`, `atomic` | `AddBulkAction`, `NewPanelBulkAction`, `Atomic` | `addBulkActions`, `BulkAction`, `atomic` | Check each record and optionally share a transaction. |
+| Permission | `ABILITY` | `Ability` | `ability` | Choose the policy check. |
+| Feedback | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | `successNotificationTitle`, `failureNotificationTitle` | Set the result messages. |
+| Filter | `add_filter`, `PanelFilter::new` | `AddFilter`, `NewPanelFilter` | `addFilters`, `SelectFilter::query` | Select matching primary keys. |
+| Text | `label`, `placeholder` | `Label`, `Placeholder` | `label`, `placeholder` | Set column or filter text. |
+| Choices | `multiple`, `always_visible`, `promoted`, `options` | `Multiple`, `AlwaysVisible`, `Promoted`, `Options` | `multiple`, `alwaysVisible`, `promoted`, `options` | Allow several values, keep the control visible, put it beside the search or supply choices. |
+| Search | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | `searchResultsUsing`, `optionLabelsUsing` | Search and resolve selected values. |

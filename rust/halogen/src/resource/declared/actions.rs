@@ -282,7 +282,12 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         input: Option<Map<String, Value>>,
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
-            let (actions, record) = self.actions_on(user, key, action).await?;
+            let (actions, mut record) = self.actions_on(user, key, action).await?;
+            if actions.find(action)?.shows_private_files()
+                && !self.allows(Some(user), &record, RecordAbility::View).await?.allowed()
+            {
+                record = record.without_private_files();
+            }
             let attributes = self.parts.record.json(&record)?;
             actions.modal(user, &record, &attributes, action, input).await
         })

@@ -20,6 +20,7 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Support\EnumLabels;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
@@ -141,12 +142,13 @@ final class Board
 
     /**
      * Refuses a move that the closure returns false for, or a denied response with the reason. It takes the record as it is
-     * stored, and the value that the card moves to.
+     * stored, the value that the card moves to, and the user.
      *
      * @template TModel of Model
      * @template TValue
+     * @template TUser of Authenticatable
      *
-     * @param  Closure(TModel, TValue): (bool|Response)  $canMove
+     * @param  Closure(TModel, TValue, TUser): (bool|Response)  $canMove
      */
     public function canMoveUsing(Closure $canMove): self
     {
@@ -156,9 +158,9 @@ final class Board
     }
 
     /** @internal */
-    public function answer(Model $record, mixed $to): Response
+    public function answer(Model $record, mixed $to, ?Authenticatable $user): Response
     {
-        $answer = $this->canMove === null ? true : ($this->canMove)($record, $to);
+        $answer = $this->canMove === null ? true : ($user === null ? false : ($this->canMove)($record, $to, $user));
 
         return $answer instanceof Response ? $answer : ($answer === true ? Response::allow() : Response::deny());
     }

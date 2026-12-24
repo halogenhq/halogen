@@ -265,6 +265,18 @@ impl<U: PanelUser> Policy<U> {
         }
     }
 
+    /// Whether `user` reads the entries of `record` on the Activity page, for which `view` and a declared
+    /// `view_activity` both allow it.
+    pub(super) async fn reads_activity(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        if !self.allows(Some(user), record, RecordAbility::View).await?.allowed() {
+            return Ok(false);
+        }
+        match self.declared_of(RecordMethod::ViewActivity, user, record)? {
+            Some(check) => Ok(check.await?.allowed()),
+            None => Ok(true),
+        }
+    }
+
     /// What the policy's `discuss` says of `record` for `user`, who `reads` it, after the panel's hooks.
     pub(super) async fn discuss(&self, user: &U, record: &ErasedRecord<'_>, reads: Access) -> laravel::Result<Access> {
         match self.declared_of(RecordMethod::Discuss, user, record)? {

@@ -19,7 +19,7 @@ final readonly class PanelAccess
 
     public function inspect(Authenticatable $user): Response
     {
-        return $this->answers->inspect($this->panel->access, user: $user);
+        return $this->answers->inspect($this->panel->access, user: $user, panel: $this->panel);
     }
 
     public function admits(?Authenticatable $user): bool

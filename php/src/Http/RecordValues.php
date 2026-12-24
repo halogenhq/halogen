@@ -16,6 +16,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\I18n\Translations;
+use Halogen\RelatedValues\HeldValue;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -33,6 +34,7 @@ use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -43,7 +45,7 @@ use Illuminate\Support\Facades\Date;
  */
 final readonly class RecordValues
 {
-    public function __construct(private RecordFiles $files, private RelatedItems $items) {}
+    public function __construct(private RecordFiles $files, private RelatedItems $items, private RelatedFields $related) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -262,10 +264,22 @@ final readonly class RecordValues
 
         return [
             ...array_combine($translated, array_map(fn (string $name): array => Translations::current()->all($record, $name), $translated)),
-            ...$this->attributes($record, array_values(array_diff($names, array_keys($links), array_keys($lists)))),
+            ...$this->attributes($record, array_values(array_diff($names, array_keys($links), array_keys($lists), array_keys(RelatedFields::of($fields))))),
+            ...$this->related($record, $fields),
             ...array_map(fn (Link $link): array => Links::keys($record, $link), $links),
             ...array_map(fn (Repeater|RelatedRecord $list): mixed => $list->withItems($this->items($record, $list)), $lists),
         ];
+    }
+
+    /**
+     * The values that no column of the record holds, as JSON writes them.
+     *
+     * @param  array<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public function related(Model $record, array $fields): array
+    {
+        return Arr::map($this->related->held($record, $fields), fn (HeldValue $held, string $name): mixed => $this->attributes($held, [$name])[$name] ?? null);
     }
 
     /**
@@ -341,7 +355,7 @@ final readonly class RecordValues
     public function of(Model $record, RelatedColumn|Aggregate|Computed|RelatedTrend $source): mixed
     {
         return match (true) {
-            $source instanceof RelatedColumn => $this->related($record, $source),
+            $source instanceof RelatedColumn => $this->ofRelated($record, $source),
             $source instanceof Aggregate => $source->read($record),
             // What `RelatedTrends` loaded.
             $source instanceof RelatedTrend => $record->getAttribute($source->name()),
@@ -350,7 +364,7 @@ final readonly class RecordValues
     }
 
     /** @param RelatedColumn<*, mixed> $column */
-    private function related(Model $record, RelatedColumn $column): mixed
+    private function ofRelated(Model $record, RelatedColumn $column): mixed
     {
         $related = $record->getAttribute($column->relation());
         $value = fn (Model $one): mixed => $this->attributes($one, [$column->name()])[$column->name()] ?? null;

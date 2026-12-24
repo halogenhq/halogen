@@ -4,6 +4,8 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,11 +18,15 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 
+	"demo/admin"
 	"demo/bootstrap"
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -34,6 +40,11 @@ const (
 	idpKeys   = "https://forge.okta.example/oauth2/v1/keys"
 	claudeURL = "https://claude.ai/oauth/mcp-oauth-client-metadata"
 	jwtBearer = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+
+	claudeCallback = "https://claude.ai/api/mcp/auth_callback"
+	// RFC 7636's example verifier, and its S256 challenge (appendix B).
+	codeVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	codeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 )
 
 // enterprise is the panel whose newsroom trusts an identity provider.
@@ -52,7 +63,15 @@ func managed(t testing.TB) *enterprise {
 
 func managedOf(t testing.TB, options laravel.Options) *enterprise {
 	t.Helper()
+
+	// The host of the tests' requests, since an assertion is for the panel at APP_URL.
+	return managedAt(t, options, "http://example.com")
+}
+
+func managedAt(t testing.TB, options laravel.Options, appURL string) *enterprise {
+	t.Helper()
 	app := tests.NewOf(t, options, laraveltest.Env(map[string]string{
+		"APP_URL":                    appURL,
 		"HALOGEN_MCP_IDP_ISSUER":     idpIssuer,
 		"HALOGEN_MCP_IDP_JWKS_URI":   idpKeys,
 		"HALOGEN_MCP_IDP_ALGORITHMS": "ES256",
@@ -94,6 +113,16 @@ func (e *enterprise) presentTo(panel, jti, sub, email, scope string, changes ...
 	return e.app.NewBrowser().WithIP("10.0.4.1").Post("/"+panel+"/oauth/token", url.Values{
 		"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {e.idp.IDJAG(e.t, claims)},
 	})
+}
+
+// token sends Claude's request to the admin panel's token endpoint, for its MCP server.
+func (e *enterprise) token(parameters ...string) *webtest.Response {
+	form := url.Values{"client_id": {claudeURL}, "resource": {"http://example.com/admin/mcp"}}
+	for pair := range slices.Chunk(parameters, 2) {
+		form.Set(pair[0], pair[1])
+	}
+
+	return e.app.NewBrowser().Post("/admin/oauth/token", form)
 }
 
 func (e *enterprise) users() int {
@@ -179,6 +208,89 @@ func TestAnAssertionForAnotherPanelOrPresentedTwiceIsRefused(t *testing.T) {
 	newsroom.app.AssertDatabaseCount("halogen_oauth_tokens", 1)
 }
 
+// The application also answers on the subdomains of APP_URL's host, where another server may be a client of the same
+// identity provider.
+func TestAnAssertionIsForThePanelAtTheApplicationsURLWhateverTheRequestsHost(t *testing.T) {
+	newsroom := managed(t)
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	const other = "http://staging.example.com"
+	at := func(jti string, changes map[string]any) *webtest.Response {
+		now := date.Now(newsroom.app.Context())
+		claims := map[string]any{
+			"jti": jti, "sub": "00u-minh", "email": minh.Email, "email_verified": true, "aud": "http://example.com/admin",
+			"client_id": claudeURL, "exp": now.Add(5 * time.Minute).Unix(), "iat": now.Unix(), "scope": "read write",
+		}
+		maps.Copy(claims, changes)
+
+		return newsroom.app.NewBrowser().Post(other+"/admin/oauth/token", url.Values{
+			"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {newsroom.idp.IDJAG(t, claims)},
+		})
+	}
+
+	at("1", map[string]any{"aud": other + "/admin", "resource": other + "/admin/mcp"}).
+		AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+	at("2", map[string]any{"resource": other + "/admin/mcp"}).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+	newsroom.app.AssertDatabaseEmpty("halogen_oauth_tokens")
+
+	// The panel's own assertion works there, for the panel's own server.
+	issued := at("3", nil).AssertOK().JSON[map[string]any]()
+	callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", issued["access_token"].(string)).AssertOK()
+
+	// Its metadata offers the grant only where an assertion for that very server works.
+	const metadata, grants = "/.well-known/oauth-authorization-server/admin", "grant_types_supported"
+	newsroom.app.NewBrowser().Get("http://example.com"+metadata).AssertJSONPath("issuer", "http://example.com/admin").
+		AssertJSONPath(grants, []any{"authorization_code", "refresh_token", jwtBearer})
+	newsroom.app.NewBrowser().Get(other+metadata).AssertJSONPath("issuer", other+"/admin").
+		AssertJSONPath(grants, []any{"authorization_code", "refresh_token"})
+}
+
+func TestAnAssertionIsForTheOriginOfTheApplicationsURLHoweverItIsWritten(t *testing.T) {
+	for _, appURL := range []string{"HTTP://Example.com", "http://example.com:80/", "http://example.com/shop"} {
+		t.Run(appURL, func(t *testing.T) {
+			newsroom := managedAt(t, bootstrap.Options(), appURL)
+			minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+
+			newsroom.app.NewBrowser().Get("http://example.com/.well-known/oauth-authorization-server/admin").
+				AssertJSONPath("grant_types_supported", []any{"authorization_code", "refresh_token", jwtBearer})
+			issued := newsroom.present("1", "00u-minh", minh.Email, "read").AssertOK().JSON[map[string]any]()
+			callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", issued["access_token"].(string)).AssertOK()
+		})
+	}
+}
+
+func TestAnAssertionForAPanelOnItsDomainTakesItsSchemeAndPortFromTheApplicationsURL(t *testing.T) {
+	const host = "press.example.test"
+	options := bootstrap.Options()
+	options.Packages = append(options.Packages, halogen.NewPanel("press", policies.ViewPanel).
+		Renderer(halogentest.NewFixtureRenderer()).Path("/desk").Domain(host).OAuth(admin.OAuth).MCP(mcp.New()))
+	newsroom := managedAt(t, options, "https://Example.com:8443/shop")
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	for i, test := range []struct {
+		origin string
+		status int
+	}{
+		{"http://" + host, http.StatusBadRequest},
+		{"https://" + host, http.StatusBadRequest},
+		{"https://" + host + ":8443", http.StatusOK},
+	} {
+		now := date.Now(newsroom.app.Context())
+		assertion := newsroom.idp.IDJAG(t, map[string]any{
+			"jti": strconv.Itoa(i), "sub": "00u-minh", "email": minh.Email, "email_verified": true, "aud": test.origin + "/desk",
+			"client_id": claudeURL, "exp": now.Add(5 * time.Minute).Unix(), "iat": now.Unix(), "scope": "read",
+		})
+		newsroom.app.NewBrowser().Post("http://"+host+"/desk/oauth/token", url.Values{
+			"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {assertion},
+		}).AssertStatus(test.status)
+
+		grants := []any{"authorization_code", "refresh_token"}
+		if test.status == http.StatusOK {
+			grants = append(grants, jwtBearer)
+		}
+		newsroom.app.NewBrowser().Get(test.origin+"/.well-known/oauth-authorization-server/desk").
+			AssertJSONPath("issuer", test.origin+"/desk").AssertJSONPath("grant_types_supported", grants)
+	}
+}
+
 func TestAPanelGivesAnAssertionOfSomeoneWhomItDeniesNoToken(t *testing.T) {
 	newsroom := managedOf(t, withDesk())
 	events := eventtest.New(newsroom.app)
@@ -221,6 +333,63 @@ func TestClaudesFirstIDJAGConnectsItUntilMinhRevokesIt(t *testing.T) {
 	}
 	browser.From("/admin/forge/profile").Delete(*access.ClientsURL + "/" + access.Clients[0].ID).AssertRedirectBack()
 	list().AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
+}
+
+// The provider's grants differ by session, so one that asks for less ends no other.
+func TestATokenOfTheProvidersHoldsWhatItWasIssuedForUntilItsHourEnds(t *testing.T) {
+	newsroom := managed(t)
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	bearer := func(jti, scope string) string {
+		tokens := newsroom.present(jti, "00u-minh", minh.Email, scope).AssertOK().
+			AssertJSONPath("scope", scope).AssertJSONPath("expires_in", 3600).JSON[map[string]any]()
+		if _, has := tokens["refresh_token"]; has {
+			t.Errorf("the grant of %q comes with a refresh token", scope)
+		}
+
+		return tokens["access_token"].(string)
+	}
+	tools := func(bearer string) *halogentest.MCPTools {
+		return halogentest.NewMCP(t, newsroom.app, "admin", "/admin/forge/mcp", nil).Token(bearer).Tools()
+	}
+	wide, narrow := bearer("1", "read write:posts"), bearer("2", "read")
+	tools(wide).AssertListed("get-record", "update-record")
+	tools(narrow).AssertListed("get-record").AssertNotListed("update-record")
+	newsroom.token("grant_type", "refresh_token", "refresh_token", wide).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+
+	newsroom.app.Travel(time.Hour + time.Second)
+	for _, ended := range []string{wide, narrow} {
+		callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", ended).AssertUnauthorized()
+	}
+}
+
+func TestTheProvidersGrantNeverWidensWhatTheUsersOwnTokensRefreshTo(t *testing.T) {
+	newsroom := managed(t)
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	newsroom.present("1", "00u-minh", minh.Email, "read write:posts").AssertOK()
+
+	// Minh allows Claude to read, on the consent page, which the provider's grant doesn't answer for them.
+	browser := tests.AsUser(halogentest.WithPasswordConfirmed(newsroom.app.NewBrowser().ActingAs(minh), minh), minh).WithoutRedirects()
+	page := browser.Get("/admin/oauth/authorize?" + url.Values{
+		"response_type": {"code"}, "client_id": {claudeURL}, "redirect_uri": {claudeCallback}, "state": {"xyz"}, "scope": {"read write:posts"},
+		"code_challenge": {codeChallenge}, "code_challenge_method": {"S256"}, "resource": {"http://example.com/admin/mcp"},
+	}.Encode()).AssertOK()
+	back, err := url.Parse(browser.PostJSON("/admin/oauth/authorize", map[string]any{
+		"request": page.Prop[string]("request"), "allow": true, "scopes": []string{"read"}, "resources": []string{}, "tenants": []string{},
+	}).AssertStatus(http.StatusSeeOther).Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := newsroom.token("grant_type", "authorization_code", "code", back.Query().Get("code"), "redirect_uri", claudeCallback, "code_verifier", codeVerifier).
+		AssertOK().AssertJSONPath("scope", "read").JSON[map[string]any]()["refresh_token"].(string)
+
+	provided := newsroom.present("2", "00u-minh", minh.Email, "read write:posts").AssertOK().AssertJSONPath("scope", "read write:posts").JSON[map[string]any]()
+	if _, has := provided["refresh_token"]; has {
+		t.Error("the grant comes with a refresh token")
+	}
+	newsroom.token("grant_type", "refresh_token", "refresh_token", own, "scope", "read write:posts").AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_scope")
+	newsroom.app.Travel(time.Hour + time.Second)
+	callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", provided["access_token"].(string)).AssertUnauthorized()
+	newsroom.token("grant_type", "refresh_token", "refresh_token", own).AssertOK().AssertJSONPath("scope", "read")
 }
 
 func TestATokenEndpointWithoutAnIdentityProviderTakesNoAssertion(t *testing.T) {
