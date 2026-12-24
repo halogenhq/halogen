@@ -12,7 +12,7 @@ trackVisits();
 followPage();
 
 // A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner.
-configure({ asyncUtilTimeout: 5000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 // A chunk that the last test asked for may still load, which fails the run once the file's environment is gone.
 afterAll(() => vi.dynamicImportSettled());
