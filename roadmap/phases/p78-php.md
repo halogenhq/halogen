@@ -1,12 +1,12 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** PH0 started: T78.2 to T78.4 are done, T78.1 in part. The rest is next, once 0.6.0 is out (D91). No Halogen release for Rust or Go waits for it.
+- **Status:** in progress. PHP is written on `main` and has no release: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' PHP halves (T78.45), the release (T78.53, T78.54), Vue and Svelte (T78.55), and what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
-- **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. PH0 follows P79's T79.3, T79.5, T79.7, T79.8 and T79.9, so that PHP is one entry in each list of languages and one folder beside the shared examples rather than a third branch (D86). It waits for neither P21 nor 1.0. PH14 waits for P71, on hold by the maintainer.
+- **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. P79's T79.3, T79.5, T79.7 and T79.8 (done) make PHP one entry in each list of languages (D86). It waits for neither P21 nor 1.0. PH14 lands with P71.
 - **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
-- **Priority:** first after 0.6.0 (D91).
+- **Priority:** the roadmap's first step.
 - **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogen/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. The docs render every page in PHP that isn't another language's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
 
 **Binding rules.**
@@ -241,7 +241,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | PH11 | The official plugins and the development server: P66, P57 | G11 | T78.45–T78.47 | 12 |
 | PH12 | AI access, the MCP server, the HTTP API and the assistant: P54, P55, P59, P56 | G12 and P56 | T78.48–T78.52 | 18 |
 | PH13 | The release: the split's tag, Packagist and the texts | T70.44 | T78.53–T78.54 | 4 |
-| PH14 | The Vue and Svelte renderers in PHP, `Halogen\Vue` and `Halogen\Svelte`, after P71 | G13 | T78.55 | 3 |
+| PH14 | The Vue and Svelte renderers in PHP, `Halogen\Vue` and `Halogen\Svelte`, with P71 | G13 | T78.55 | 3 |
 
 ## Tasks
 
@@ -286,7 +286,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.37 | **Accounts (P51),** with Socialite. See the notes below. | `php/src/Accounts/**` | done |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** See the notes below. | `php/src/{Stores,Tenancy,I18n}/**` | done |
-| T78.40 | **PH9's pages.** A panel's own domain waits in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
+| T78.40 | **PH9's pages.** | `docs/**`'s PHP text | done but for a panel's own domain, in `docs/known-missing.json` |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done but for server rendering |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/e2e.yml` | done but for what the notes leave to other tasks |
@@ -301,7 +301,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
-| T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
+| T78.55 | **The Vue and Svelte renderers in PHP,** with P71 T71.8 and T71.10, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
 
 **T78.1 notes**
 - **The package:** `halogen/halogen` requires PHP `^8.4`, `laravel/framework` at the floor minor of the day and `inertiajs/inertia-laravel` `^3.8`. Development requires Orchestra Testbench 11, Pest 5, PHPStan 2 with Larastan 3 and Pint. Every version is the newest that D76 allows when the task starts.
@@ -310,7 +310,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
 
 - **Done:** the package, its tools, `php.yml` with its callers, `php/AGENTS.md` and the vocabulary. A pull request tests the versions of `composer.lock` on PHP 8.4. The full round tests the oldest versions on 8.4 and the latest on 8.6.
-- **Left:** `writing-halogen-php-packages`, which waits for the fields and the generators (T78.6); PHP's other entries in `scripts/copies.json`, each with the first task that ships its copy; and PHP in `laravel.yml` and `bench.yml`, which need an application.
+- **Left:** the skill `writing-halogen-php-packages`, and PHP in `laravel.yml`.
 - **Boost's skills** are templates for an application, chosen by its packages, and the skeleton ships none. `php/` carries none.
 
 **T78.2 notes**
@@ -1047,7 +1047,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | The closure suffix | `Using` |
 | A plugin's PHP package | A root `composer.json` into `php/`, with no split |
 | SQL Server | Out, as D41 |
-| The Vue and Svelte renderers | PH14, after P71 |
+| The Vue and Svelte renderers | PH14, with P71 |
 | The assistant in PHP | Stable from its first release, on `laravel/ai` |
 
 **Acceptance**
@@ -1066,7 +1066,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - The release check passes on a release branch, and the maintainer's steps are done.
 
 **Order.**
-- The waves run in sequence, PH0 to PH13, each on the last one merged. PH14 waits for P71.
+- The waves run in sequence, PH0 to PH13, each on the last one merged. PH14 lands with P71's waves for each renderer.
 - Inside a wave, the feature tasks run as lanes side by side, and the pages' task follows them.
 - In PH0, T78.1 lands first. T78.2, T78.3 and T78.4 follow side by side. T78.3's record decides what T78.5 builds for the analysis check.
 - The roadmap's workflow runs a wave as `{ "phase": "P78", "tasks": [...] }` and lands it as a few pull requests of related changes.
