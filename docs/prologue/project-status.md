@@ -37,7 +37,7 @@ A release has to pass more: every supported database, the browser suite, and a f
 
 The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
 
-There are twelve [published advisories](https://github.com/halogenhq/halogen/security/advisories), nine rated moderate and three low. They concern the released packages of Rust and Go, and those fixed before 0.6.0 concern Rust alone:
+There are eighteen [published advisories](https://github.com/halogenhq/halogen/security/advisories), twelve rated moderate and six low. They concern the released packages of Rust and Go, and those fixed before 0.6.0 concern Rust alone:
 
 | What went wrong | Advisories | Fixed in |
 |---|---|---|
@@ -50,6 +50,11 @@ There are twelve [published advisories](https://github.com/halogenhq/halogen/sec
 | Users could attach or detach a record whose form was locked | [GHSA-5xp5-6wqp-qhj9](https://github.com/halogenhq/halogen/security/advisories/GHSA-5xp5-6wqp-qhj9) | 0.6.0 |
 | A table cell in Rust linked to any URL that its record held | [GHSA-f5h6-3fr8-g8p8](https://github.com/halogenhq/halogen/security/advisories/GHSA-f5h6-3fr8-g8p8) | 0.6.0 |
 | An editor could stop the Go process with a very deep shared draft | [GHSA-9cxj-77jf-fw9v](https://github.com/halogenhq/halogen/security/advisories/GHSA-9cxj-77jf-fw9v) | 0.6.0 |
+| The activity log and a write's events told passwords in a repeater's items | [GHSA-838m-9qhx-33vh](https://github.com/halogenhq/halogen/security/advisories/GHSA-838m-9qhx-33vh) | 0.6.1 |
+| The Activity page showed entries of records and users that the reader may not see | [GHSA-884p-8f4x-922m](https://github.com/halogenhq/halogen/security/advisories/GHSA-884p-8f4x-922m) | 0.6.1 |
+| A panel accepted an identity provider's grant for another host of the application | [GHSA-9p5c-wc5j-w8mm](https://github.com/halogenhq/halogen/security/advisories/GHSA-9p5c-wc5j-w8mm) | 0.6.1 |
+| Connected apps kept scopes, or were shared between panels, against what the user allowed | [GHSA-h4g7-4p2h-j3j5](https://github.com/halogenhq/halogen/security/advisories/GHSA-h4g7-4p2h-j3j5) | 0.6.1 |
+| Private images and the outcome of a bulk action reached users who may list a record but not view it | [GHSA-m8ph-7qf4-84qh](https://github.com/halogenhq/halogen/security/advisories/GHSA-m8ph-7qf4-84qh), [GHSA-c457-h3cw-pmm5](https://github.com/halogenhq/halogen/security/advisories/GHSA-c457-h3cw-pmm5) | 0.6.1 |
 
 Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
 
