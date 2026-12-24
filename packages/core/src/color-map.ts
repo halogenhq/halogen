@@ -13,6 +13,8 @@ const ROLES = {
     subtle: 'bg-(--tone)/10 text-(--tone-text) dark:bg-(--tone)/20',
     // The tint alone, behind content that keeps its own colours, such as a table's row.
     tint: 'bg-(--tone)/10',
+    // The tint as an image, over an opaque surface of the element's own.
+    tintOver: 'bg-linear-to-r from-(--tone)/10 to-(--tone)/10',
     // A tinted surface with its boundary and text: a banner, a callout or a toast.
     surface: 'border-(--tone)/30 bg-(--tone)/10 text-(--tone-text)',
     // A record on a calendar, under text in the page's colour, as the tint is a strong one.
@@ -43,6 +45,7 @@ const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
     gray: {
         subtle: 'bg-secondary text-secondary-foreground',
         tint: 'bg-muted',
+        tintOver: 'bg-linear-to-r from-muted to-muted',
         surface: 'border-border bg-muted text-foreground',
         pressed: 'data-pressed:bg-muted data-pressed:text-foreground dark:data-pressed:bg-muted',
         unchecked: 'data-unchecked:bg-input',

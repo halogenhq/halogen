@@ -31,12 +31,12 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
                         data-list-selection={selecting && sticky && !below ? '' : undefined}
                         className={cn(
                             'flex h-9 min-w-0 items-center gap-2',
-                            isBand && 'h-11 border-t bg-muted px-4 dark:bg-muted/50',
+                            isBand && 'h-11 border-t bg-card-muted px-4',
                             !selectPage && !selecting && 'hidden',
                             selecting &&
                                 sticky &&
                                 !below &&
-                                cn('sticky top-(--sticky-offset) z-10', isBand ? 'dark:bg-muted' : 'bg-background'),
+                                cn('sticky top-(--sticky-offset) z-10', !isBand && 'bg-background'),
                             selecting &&
                                 below &&
                                 'sticky bottom-(--toast-offset-bottom) z-10 mx-4 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',

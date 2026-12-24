@@ -6,6 +6,8 @@
  *   a fill, with its `-foreground` on it and its `-text` on a surface. `--primary-text` is the primary as text, and
  *   `--destructive` is text and fill at once, as the registry draws it.
  * - `--muted` is lighter than the card in dark mode, since the registry draws a hover with it.
+ * - `--card-muted` is a quiet, opaque surface on a card, such as a table's header, and `--card-raised` a card on that
+ *   surface. Both follow a theme's own tokens, so the theme contract leaves them out.
  *
  * `src/tokens.test.ts` checks the contrast by the rules of `contrast.json`.
  */
@@ -41,6 +43,8 @@
     --gray: #656970;
     --gray-foreground: #ffffff;
     --gray-text: #4f5359;
+    --card-muted: var(--muted);
+    --card-raised: var(--card);
     --border: #e5e5e2;
     --input: #bfc0ba;
     --control: #83857d;
@@ -92,6 +96,8 @@
     --gray: #7d8088;
     --gray-foreground: #0c0d0f;
     --gray-text: #c1c4c9;
+    --card-muted: color-mix(in srgb, var(--muted) 50%, var(--card));
+    --card-raised: var(--accent);
     --border: #2e302b;
     --input: #54574f;
     --control: #8a8d84;
