@@ -17,12 +17,15 @@
         return last?.childElementCount ? last : undefined;
     }
 
+    // Its parts' texts run together or stand apart, as their markup has it.
+    const withoutSpaces = (text: string) => text.replace(/\s+/g, '');
+
     function enabledButton(name: string) {
         return [...document.querySelectorAll<HTMLElement>(BUTTON)].find(
             (button) =>
                 button.checkVisibility() &&
                 !button.matches(':disabled, [aria-disabled="true"]') &&
-                (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name,
+                withoutSpaces(button.getAttribute('aria-label') ?? button.textContent ?? '') === withoutSpaces(name),
         );
     }
 

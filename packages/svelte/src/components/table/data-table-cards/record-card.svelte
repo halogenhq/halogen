@@ -64,16 +64,14 @@
     <!-- Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
              actions too. A finger's targets reach past the buttons, so there the second line stays beside them. -->
     <ItemContent class="block min-w-0">
+        <!-- A space inside would keep `empty:` from matching. -->
         <div
             class={cn(
                 'float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
                 startsWithControl && 'mt-0 pointer-coarse:mt-2',
             )}
         >
-            {#if rows.expands}
-                <ExpandCell inline />
-            {/if}
-            <ActionsCell place={laidOut ? 'inline' : 'menu'} />
+            {#if rows.expands}<ExpandCell inline />{/if}<ActionsCell place={laidOut ? 'inline' : 'menu'} />
         </div>
         {#if laidOut}
             {#each laidOut as part, index (index)}

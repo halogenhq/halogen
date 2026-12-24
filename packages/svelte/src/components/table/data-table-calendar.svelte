@@ -143,8 +143,8 @@
             : rowTarget({ resource: page, record: row.record, base, panelPath, recordUrls, can, list });
 
     // The calendar draws every event anew for another array.
-    const shown = useKept(() =>
-        rows.flatMap((row): EventInput[] => {
+    const kept = useKept(() => ({
+        events: rows.flatMap((row): EventInput[] => {
             const span = held?.key === row.key ? held.to : spanOf(calendar, row.record);
             if (!span) return [];
             const url = targetOf(row)?.url;
@@ -162,7 +162,8 @@
                 },
             ];
         }),
-    );
+    }));
+    const shown = $derived(kept.current.events);
 
     const rowsOn = (day: Date) =>
         rows.filter((row) => {
@@ -255,7 +256,7 @@
         };
     });
     $effect(() => {
-        void shown.current;
+        void shown;
         void view;
         const key = focused;
         if (key === null) return;
@@ -313,7 +314,7 @@
         eventDisplay: 'block',
         noEventsText: t('table.calendar.empty'),
         allDayText: t('table.calendar.all_day'),
-        events: marksDays ? NO_EVENTS : shown.current,
+        events: marksDays ? NO_EVENTS : shown,
         dayHeaderFormat: { weekday: 'short', ...(view !== 'month' && { day: 'numeric' }) },
         eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
         dayHeaderAlign: view === 'month' && !isNarrow ? 'start' : 'center',
@@ -423,37 +424,40 @@
         onfocuscapture={onFocus}
         onblurcapture={onBlur}
     >
-        <FullCalendar {options}>
-            {#snippet dayHeaderContent(day: DayHeaderInfo)}
-                {day.weekdayText}{#if view !== 'month'}
-                    <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
-                {/if}
-            {/snippet}
-            {#snippet dayCellTopContent(day: DayCellInfo)}
-                {#if marksDays}
-                    <MarkedDay
-                        number={day.dayNumberText}
-                        isToday={day.isToday}
-                        count={rowsOn(day.date).length}
-                        {color}
-                    />
-                {:else}
-                    <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
-                {/if}
-            {/snippet}
-            {#snippet listDayHeaderContent(day: ListDayHeaderInnerInfo)}
-                {#if day.level === 0}
-                    <span
-                        class="row-span-2 self-center text-2xl font-semibold text-foreground tabular-nums @max-2xl/calendar:row-span-1"
-                    >
-                        {day.dayNumberText}
-                    </span>
-                    <span class="order-last inline-block first-letter:uppercase">{day.weekdayText}</span>
-                {:else}
-                    <span>{day.text}</span>
-                {/if}
-            {/snippet}
-        </FullCalendar>
+        <!-- The calendar takes its view and its first day once. -->
+        {#key `${view} ${date}`}
+            <FullCalendar {options}>
+                {#snippet dayHeaderContent(day: DayHeaderInfo)}
+                    {day.weekdayText}{#if view !== 'month'}
+                        <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
+                    {/if}
+                {/snippet}
+                {#snippet dayCellTopContent(day: DayCellInfo)}
+                    {#if marksDays}
+                        <MarkedDay
+                            number={day.dayNumberText}
+                            isToday={day.isToday}
+                            count={rowsOn(day.date).length}
+                            {color}
+                        />
+                    {:else}
+                        <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
+                    {/if}
+                {/snippet}
+                {#snippet listDayHeaderContent(day: ListDayHeaderInnerInfo)}
+                    {#if day.level === 0}
+                        <span
+                            class="row-span-2 self-center text-2xl font-semibold text-foreground tabular-nums @max-2xl/calendar:row-span-1"
+                        >
+                            {day.dayNumberText}
+                        </span>
+                        <span class="order-last inline-block first-letter:uppercase">{day.weekdayText}</span>
+                    {:else}
+                        <span>{day.text}</span>
+                    {/if}
+                {/snippet}
+            </FullCalendar>
+        {/key}
     </div>
     {#if total > records.data.length}
         <p class="text-sm text-muted-foreground" role="status">

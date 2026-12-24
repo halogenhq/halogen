@@ -71,13 +71,10 @@
         <TableBody {...props}>{@render children?.(state)}</TableBody>
     {/snippet}
     {#snippet children(order)}
-        {#each order as key (key)}
-            {@const row = byKey.get(key)}
-            {#if row}
-                <ReorderRow state={stateOf(row)} {instructions} tint={tint(row)}>
-                    {@render cells(row)}
-                </ReorderRow>
-            {/if}
+        {#each order.flatMap((key) => byKey.get(key) ?? []) as row (row.id)}
+            <ReorderRow state={stateOf(row)} {instructions} tint={tint(row)}>
+                {@render cells(row)}
+            </ReorderRow>
         {/each}
     {/snippet}
 </SortableList>

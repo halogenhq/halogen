@@ -383,6 +383,14 @@ describe('cards', () => {
         ).not.toBeNull();
     });
 
+    it('leaves nothing under a card that has its title alone', async () => {
+        onPhone();
+        await renderTable(undefined, { columns: [{ ...column('title', 'Title'), card: 'title' }] });
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const under = card.querySelector('[data-column="title"]')!.nextElementSibling!;
+        expect(under.matches(':empty')).toBe(true);
+    });
+
     it("opens a card's record from its blank space, and leaves its controls alone", async () => {
         onPhone();
         await renderTable();

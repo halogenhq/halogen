@@ -121,8 +121,9 @@
                 </Suspense>
             {/if}
             {#if !isCollapsed(run.group)}
-                {#each run.rows as row (row.id)}
-                    <RecordTableRow drawn={drawn.get(row.id)!} {layout} />
+                <!-- By the row drawn, which a row that leaves keeps until it is gone. -->
+                {#each run.rows.map((row) => drawn.get(row.id)!) as item (item.row.id)}
+                    <RecordTableRow drawn={item} {layout} />
                 {/each}
             {/if}
             {#if run.group && summaryPlace(run.group) === 'row'}

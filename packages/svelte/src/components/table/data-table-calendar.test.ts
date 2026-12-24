@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import type { Resource } from '@halogenhq/core';
+import type { RecordAbility, Resource } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
-import { fireEvent, screen } from '@testing-library/svelte';
-import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { act, box, cleanup, render, showPage } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
 import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataTable from '@/components/table/data-table.svelte';
@@ -21,7 +22,12 @@ beforeEach(() => {
     showPage('/admin/posts', { panel: { path: '/admin' } });
 });
 
-async function renderCalendar(view: string, width: number, color?: string) {
+async function renderCalendar(
+    view: string | undefined,
+    width: number,
+    color?: string,
+    can: RecordAbility[] = ['view'],
+) {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     const resource = {
         version: 1,
@@ -43,12 +49,13 @@ async function renderCalendar(view: string, width: number, color?: string) {
             defaultPaginationPageOption: 10,
         },
     } as unknown as Resource;
+    const shown = box(view);
     await render(() =>
         part(DataTable, {
             resource,
             url: `/admin/meetups?calendar=${view}`,
             records: { data: meetups, per_page: 10, total: 2 } as never,
-            can: { '1': ['view'], '2': ['view'] },
+            can: { '1': can, '2': can },
             query: {
                 search: null,
                 searchColumns: {},
@@ -57,11 +64,12 @@ async function renderCalendar(view: string, width: number, color?: string) {
                 perPage: 10,
                 filters: {},
                 layout: 'calendar',
-                calendar: view,
-                date: '2026-12-01',
+                calendar: shown.current,
+                date: shown.current === 'week' ? '2026-12-30' : '2026-12-01',
             } as never,
         }),
     );
+    return shown;
 }
 
 describe('DataTableCalendar', () => {
@@ -104,5 +112,29 @@ describe('DataTableCalendar', () => {
         expect((await screen.findAllByText('Wednesday')).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Dec 2026').length).toBeGreaterThan(0);
         expect(screen.getByText('30')).toBeTruthy();
+    });
+
+    // The view is known once the frame has its width, after the calendar's first drawing.
+    it('opens on the agenda where a month has no room for its events', async () => {
+        await renderCalendar(undefined, 366);
+        expect((await screen.findAllByText('Wednesday')).length).toBeGreaterThan(0);
+        expect(await screen.findByText('Async Rust in anger')).toBeTruthy();
+    });
+
+    it('keeps the text of an event that the keyboard moves, through a cancel and another view', async () => {
+        const shown = await renderCalendar('week', 1100, undefined, ['view', 'update']);
+        const event = async () =>
+            (await screen.findByText('Async Rust in anger')).closest<HTMLElement>('[data-event]')!;
+        const press = async (key: string) => fireEvent.keyDown(await event(), { key });
+        const hour = async () => textOf(await event());
+        const at = await hour();
+        expect(at).toBe('6:00 – 9:00pmAsync Rust in anger');
+        await press(' ');
+        await press('ArrowDown');
+        await waitFor(async () => expect(await hour()).toBe('6:15 – 9:15pmAsync Rust in anger'));
+        await press('Escape');
+        await waitFor(async () => expect(await hour()).toBe(at));
+        await act(() => (shown.current = 'agenda'));
+        expect(await hour()).toContain('Async Rust in anger');
     });
 });
