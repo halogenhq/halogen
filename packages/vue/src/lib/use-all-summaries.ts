@@ -1,7 +1,8 @@
 import type { ColumnSummaries, TableQuery } from '@halogenhq/core';
 import { createAllSummaries } from '@halogenhq/core/table';
-import { computed, watchEffect, watchPostEffect, type ComputedRef } from 'vue';
+import { computed, watchEffect, type ComputedRef } from 'vue';
 import { useSnapshot } from '@/lib/use-snapshot';
+import { useWhileMounted } from '@/lib/use-while-mounted';
 
 type Options = { values: ColumnSummaries | null | undefined; query: TableQuery };
 
@@ -10,7 +11,7 @@ type Options = { values: ColumnSummaries | null | undefined; query: TableQuery }
 export function useAllSummaries(options: () => Options): ComputedRef<ColumnSummaries | null | undefined> {
     const session = createAllSummaries(options());
     watchEffect(() => session.setOptions(options()));
-    watchPostEffect((onCleanup) => onCleanup(session.start()));
+    useWhileMounted(session.start);
     const snapshot = useSnapshot(session, (state) => state);
     return computed(() => {
         void snapshot.value;
