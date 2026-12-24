@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-// The tables on the page whose rows the keyboard moves along, which the shortcut sheet lists the keys of.
-let mounted = 0;
+type Kind = 'rows' | 'cards';
+
+// The tables and the boards on the page that the keyboard moves along, which the shortcut sheet lists the keys of.
+const mounted: Record<Kind, number> = { rows: 0, cards: 0 };
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -9,22 +11,22 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-function publish(change: number) {
-    mounted += change;
+function publish(kind: Kind, change: number) {
+    mounted[kind] += change;
     for (const listener of listeners) listener();
 }
 
-export function useHasRowNavigation() {
+export function useHasNavigation(kind: Kind) {
     return useSyncExternalStore(
         subscribe,
-        () => mounted > 0,
+        () => mounted[kind] > 0,
         () => false,
     );
 }
 
-export function useRowNavigation() {
+export function useNavigation(kind: Kind) {
     useEffect(() => {
-        publish(1);
-        return () => publish(-1);
-    }, []);
+        publish(kind, 1);
+        return () => publish(kind, -1);
+    }, [kind]);
 }

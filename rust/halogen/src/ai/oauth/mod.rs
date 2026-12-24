@@ -61,6 +61,7 @@ use self::store::{EnterpriseIdentityStore, OauthStore, Store, UserOauthStore};
 use super::Grant;
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 use crate::hash::sha256_hex;
+use crate::panel::AnyPanel;
 
 /// How long an access token works: an hour, after which the client refreshes it.
 pub const ACCESS_TOKEN_LIFETIME: SignedDuration = SignedDuration::from_hours(1);
@@ -273,6 +274,35 @@ impl<U: Authenticatable> Oauth<U> {
         })
         .await;
         Ok(())
+    }
+
+    // Those that `user` let in at `panel`, whose server this is, and whether there were any.
+    pub(crate) async fn revoke_clients(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+        let key = serde_json::to_value(user.auth_id())?;
+        let mut revoked = Vec::new();
+        for connected in self.connected_clients(user).await? {
+            let OauthClient {
+                id, client_id, name, ..
+            } = connected.client;
+            // A client connected to both servers has a consent at each, which one revocation ends.
+            if revoked.contains(&id) {
+                continue;
+            }
+            self.store
+                .revoke_consent(user, &id, &|resource| !self.is_elsewhere(resource))
+                .await?;
+            events::dispatch_security(AiClientRevoked {
+                panel: panel.path.to_string(),
+                actor: key.clone(),
+                user: key.clone(),
+                client: client_id,
+                name,
+                ip: events::current_ip(),
+            })
+            .await;
+            revoked.push(id);
+        }
+        Ok(!revoked.is_empty())
     }
 
     /// The user and the token that `bearer`, an OAuth access token, authenticates: an active token,

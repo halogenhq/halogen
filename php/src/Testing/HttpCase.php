@@ -6,16 +6,19 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Accounts\ResetPasswordLink;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
@@ -50,6 +53,8 @@ final class HttpCase
 
     private readonly CaseMatcher $matcher;
 
+    private ?string $resetLink = null;
+
     /**
      * @param  Closure(string): Authenticatable  $persona
      * @param  (Closure(Request, (Closure(): void)|null): Response)|null  $serve
@@ -74,6 +79,12 @@ final class HttpCase
         $handler = new ArraySessionHandler(120);
         $sessions->extend('halogen-case', fn () => $handler);
         config(['session.driver' => 'halogen-case']);
+
+        Event::listen(NotificationSending::class, function (NotificationSending $sending): void {
+            if ($sending->notification instanceof ResetPasswordLink) {
+                $this->resetLink = $sending->notification->url;
+            }
+        });
 
         /** @var list<stdClass> $steps */
         $steps = $this->case->steps;
@@ -300,6 +311,11 @@ final class HttpCase
             $problems = [...$problems, ...(json_last_error() === JSON_ERROR_NONE
                 ? $this->matcher->problems($expected->json, $json, 'json')
                 : ["the body isn't JSON: {$body}"])];
+        }
+        if (isset($expected->resetLink)) {
+            $problems = [...$problems, ...($this->resetLink === null
+                ? ['no password reset email was queued']
+                : $this->matcher->problems($expected->resetLink, $this->resetLink, 'resetLink'))];
         }
         if (preg_match('#/vendor/halogen-([^/"]+)/app\.js#', $body, $found) === 1) {
             $this->renderer = $found[1];

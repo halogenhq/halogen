@@ -55,6 +55,19 @@ function expectListVisit(visit: Visit | undefined): asserts visit is Visit {
     expect(visit!.options.only, "the server answers the list's props alone").toContain('records');
 }
 
+const board: ListScene = {
+    resource: { ...searched, table: { ...searched.table, board: { column: 'status' } } },
+    records,
+    props: {
+        query: { layout: 'board' },
+        boardColumns: [
+            { value: 'draft', label: 'Draft', total: 2 },
+            { value: 'review', label: 'In review', total: 0 },
+            { value: 'published', label: 'Published', total: 1 },
+        ],
+    },
+};
+
 async function selectRow(title: string) {
     fireEvent.click(within(await row(title)).getByRole('checkbox'));
 }
@@ -178,6 +191,34 @@ export function runList({ mount }: ListOptions): void {
                 expectListVisit(visits[0]);
                 expect(visits[0].query.get('filter[mine]')).toBe('1');
                 expect(visits[0].query.has('page')).toBe(false);
+                await scene.audit();
+            });
+        });
+
+        describe('its board', () => {
+            it('is one tab stop, whose arrows move between the cards and past an empty column', async () => {
+                await scene.show(board);
+                const first = await row('Async traits');
+                const cards = [first, await row('Zero-cost futures'), await row('Rust in production')];
+                await waitFor(() => expect(cards.map(({ tabIndex }) => tabIndex)).toEqual([0, -1, -1]));
+                const controls = (card: HTMLElement) => within(card).getAllByRole('checkbox');
+                expect(controls(cards[0])[0].tabIndex, "Tab goes on to the card's own controls").toBe(0);
+                expect(controls(cards[1])[0].tabIndex, "but not to another card's").toBe(-1);
+
+                first.focus();
+                for (const [key, card] of [
+                    ['ArrowDown', cards[1]],
+                    ['ArrowRight', cards[2]],
+                    ['ArrowLeft', cards[0]],
+                    ['End', cards[1]],
+                ] as const) {
+                    fireEvent.keyDown(document.activeElement!, { key, code: key });
+                    expect(document.activeElement, `${key} moves the focus`).toBe(card);
+                }
+                expect(cards.map(({ tabIndex }) => tabIndex)).toEqual([-1, 0, -1]);
+
+                fireEvent.keyDown(cards[1], { key: ' ', code: 'Space' });
+                await waitFor(() => expect(isChecked(controls(cards[1])[0]), 'Space selects the card').toBe(true));
                 await scene.audit();
             });
         });

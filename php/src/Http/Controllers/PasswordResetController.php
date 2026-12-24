@@ -79,10 +79,15 @@ final readonly class PasswordResetController
             'password' => $checked['password'],
             'password_confirmation' => $checked['password'],
         ]));
-        if (! $this->resets->reset($checked['email'], $checked['token'], $checked['password'])) {
+        $ended = $this->resets->reset($checked['email'], $checked['token'], $checked['password']);
+        if ($ended === null) {
             throw ValidationException::withMessages(['email' => Catalog::current()->message('auth.password_reset.reset.invalid')]);
         }
-        Notification::make(Catalog::current()->message('auth.password_reset.reset.done'))->status(Status::Success)->send();
+        $done = Notification::make(Catalog::current()->message('auth.password_reset.reset.done'))->status(Status::Success);
+        if ($ended) {
+            $done->body(Catalog::current()->message('auth.password_reset.reset.access_ended'));
+        }
+        $done->send();
 
         return redirect($this->panel->loginUrl());
     }
