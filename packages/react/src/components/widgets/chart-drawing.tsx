@@ -87,6 +87,9 @@ const PICTURE = { ...LTR, accessibilityLayer: false, role: 'img' } as const;
 // Room for the half of the last label, and of the highest value's, past the drawing.
 const marginOf = (rtl: boolean) => ({ top: 12, [rtl ? 'left' : 'right']: 12 });
 
+// Room for a line of text around the slices, 20 px out, where Recharts writes their values.
+const SLICES_MARGIN = { top: 28, bottom: 28, left: 28, right: 28 };
+
 type Row = { row: number; fill?: string } & Record<string, number | string | undefined>;
 type Item = TooltipContentProps['payload'][number];
 
@@ -206,7 +209,7 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
             ) : horizontal ? (
                 <>
                     <XAxis {...values} reversed={rtl} />
-                    <YAxis {...category} orientation={side} width="auto" minTickGap={2} />
+                    <YAxis {...category} orientation={side} width="auto" minTickGap={0} />
                 </>
             ) : (
                 <>
@@ -405,7 +408,7 @@ function Sliced({ data, name, marks, format }: Props) {
     );
     return (
         <Container config={config}>
-            <PieChart {...PICTURE} aria-label={name}>
+            <PieChart {...PICTURE} aria-label={name} margin={SLICES_MARGIN}>
                 <ChartTooltip
                     isAnimationActive={false}
                     content={(props: TooltipContentProps) => (
@@ -420,7 +423,7 @@ function Sliced({ data, name, marks, format }: Props) {
                     innerRadius={data.type === 'doughnut' ? '60%' : 0}
                     startAngle={90}
                     endAngle={-270}
-                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 88}%` : '88%'}
+                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 100}%` : '100%'}
                     stroke="var(--card)"
                     strokeWidth={2}
                     labelLine={false}

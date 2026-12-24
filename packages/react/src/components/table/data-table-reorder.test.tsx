@@ -41,6 +41,7 @@ function renderRows() {
                     base="/admin/forge/categories"
                     rows={rows}
                     cells={(row) => <TableCell>{String(row.original.name)}</TableCell>}
+                    tint={(row) => (row.original.slug === 'news' ? 'from-muted to-muted' : undefined)}
                     instructions="reorder-keys"
                 />
             </Table>
@@ -50,6 +51,13 @@ function renderRows() {
 }
 
 describe('DataTableReorder', () => {
+    it("keeps a record's own colour, over the opaque row that moves", () => {
+        renderRows();
+        const [news, events] = screen.getAllByRole('row');
+        expect([...news.classList]).toEqual(expect.arrayContaining(['bg-card', 'from-muted']));
+        expect(events.classList).not.toContain('from-muted');
+    });
+
     it('leads each row with a handle named after its record, which the keys describe', () => {
         renderRows();
         const handle = screen.getByRole('button', { name: 'Reorder Events' });

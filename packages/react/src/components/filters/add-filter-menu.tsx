@@ -3,6 +3,7 @@ import { useRef, type ReactElement } from 'react';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -28,17 +29,19 @@ export function AddFilterMenu({ filters, onAdd, movesFocus, trigger }: Props) {
                 {t('table.filters.add')}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" finalFocus={() => (moves.current ? null : button.current)}>
-                {filters.map((filter) => (
-                    <DropdownMenuItem
-                        key={filter.name}
-                        onClick={() => {
-                            moves.current = movesFocus?.(filter) ?? false;
-                            onAdd(filter.name);
-                        }}
-                    >
-                        {filter.label}
-                    </DropdownMenuItem>
-                ))}
+                <DropdownMenuGroup>
+                    {filters.map((filter) => (
+                        <DropdownMenuItem
+                            key={filter.name}
+                            onClick={() => {
+                                moves.current = movesFocus?.(filter) ?? false;
+                                onAdd(filter.name);
+                            }}
+                        >
+                            {filter.label}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuGroup>
             </DropdownMenuContent>
         </DropdownMenu>
     );

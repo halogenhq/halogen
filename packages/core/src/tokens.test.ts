@@ -120,6 +120,14 @@ describe('tints', () => {
     });
 });
 
+describe("a card's own surfaces", () => {
+    it("follow the theme's card, muted and accent, so that a theme sets them with those", () => {
+        const surfaces = (theme: Map<string, string>) => [theme.get('--card-muted'), theme.get('--card-raised')];
+        expect(surfaces(light)).toEqual(['var(--muted)', 'var(--card)']);
+        expect(surfaces(dark)).toEqual(['color-mix(in srgb, var(--muted) 50%, var(--card))', 'var(--accent)']);
+    });
+});
+
 describe('charts', () => {
     it("draw their first series in the text's own tone, never the primary, which marks only what is current", () => {
         for (const theme of [light, dark]) {

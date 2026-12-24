@@ -113,7 +113,12 @@ describe('TextColumnCell', () => {
         cleanup();
         expect(text({ limitList: 2, wrap: true }, ['rust', 'react', 'laravel'])).toBe('rust, react and 1 more');
         cleanup();
-        expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rustand 2 more');
+        expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rust and 2 more');
+    });
+
+    it("starts an expandable list's button where the list starts", () => {
+        text({ list: true, limitList: 1, expandableLimitedList: true }, ['rust', 'react']);
+        expect(screen.getByRole('button', { name: 'Show 1 more' }).classList).toContain('px-0');
     });
 
     it('clamps wrapped text and rich text to their lines, and a line that does not wrap to none', () => {
@@ -618,6 +623,7 @@ describe('SelectColumnCell', () => {
         const { container, rerender } = render(cell('pending', served));
         const swatch = () => container.querySelector<HTMLElement>('[style*="background"]');
         expect(swatch()!.style.background).toBe('var(--info)');
+        expect([...swatch()!.parentElement!.classList]).toEqual(expect.arrayContaining(['items-center', 'gap-1.5']));
         rerender(cell('approved', served));
         expect(swatch()).toBeNull();
         rerender(cell('approved', { value: { color: 'success' } }));

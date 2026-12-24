@@ -98,6 +98,22 @@ describe('ChartDrawing', () => {
         expect(fills(draw({ ...sections, type: 'pie' }), '.recharts-pie-sector path')).toEqual(['red', 'green']);
     });
 
+    it('names every bar of a horizontal chart whose rows hold a line of text each', () => {
+        const names = Array.from({ length: 10 }, (_, index) => `Product ${index}`);
+        const rectOf = Element.prototype.getBoundingClientRect;
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            return this.id === 'recharts_measurement_span' ? new DOMRect(0, 0, 20, 20) : rectOf.call(this);
+        });
+        const chart = draw({
+            type: 'bar',
+            horizontal: true,
+            labels: names,
+            datasets: [{ label: 'Units', data: names.map((_, index) => index + 1) }],
+        });
+        expect(labels(chart).map(([text]) => text)).toEqual(names);
+        vi.restoreAllMocks();
+    });
+
     it('leaves a pie, whose values its table lists, out of the tab order', () => {
         const chart = draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
         expect(chart.querySelectorAll('[tabindex="0"]')).toHaveLength(0);
@@ -113,6 +129,20 @@ describe('ChartDrawing', () => {
             'text',
         );
         expect(values.map((value) => value.textContent)).toEqual(['60', '39']);
+    });
+
+    it('keeps the value of a slice at the top within the chart, a line of text from its edge', () => {
+        for (const type of ['pie', 'doughnut', 'polarArea'] as const) {
+            cleanup();
+            const chart = draw({
+                type,
+                labels: ['News', 'Tips', 'Guides'],
+                datasets: [{ label: 'Posts', data: [5, 90, 5] }],
+            });
+            for (const value of marks(chart, 'text')) {
+                expect(Number(value.getAttribute('y')), type).toBeGreaterThanOrEqual(8);
+            }
+        }
     });
 
     it('steps through its categories by the keyboard, with each value once in its format', () => {

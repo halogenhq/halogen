@@ -39,7 +39,7 @@ const CHECKBOX =
     'absolute end-2.5 bottom-3 flex transition-opacity duration-100 pointer-coarse:hidden pointer-coarse:group-data-selecting/board:flex pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-selecting/board:opacity-100';
 
 const HANDLE =
-    'absolute end-1.5 bottom-2 z-1 flex rounded-md bg-card dark:bg-accent pointer-coarse:group-data-selecting/board:hidden pointer-fine:not-focus-within:pointer-events-none pointer-fine:not-focus-within:opacity-0';
+    'absolute end-1.5 bottom-2 z-1 flex rounded-md bg-card-raised pointer-coarse:group-data-selecting/board:hidden pointer-fine:not-focus-within:pointer-events-none pointer-fine:not-focus-within:opacity-0';
 
 // A card as narrow as a board's column: its title with the menu at the end of the first line, then one line for each
 // of the description and the facts, 24 px apart.
@@ -67,7 +67,7 @@ export const BoardCard = memo(
             <CardBox
                 state={state}
                 isCell
-                className="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card shadow-xs contrast-more:border-border dark:bg-accent"
+                className="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border"
             >
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}

@@ -20,7 +20,12 @@ export function FileEntryContent({ component, value }: { component: FileEntry; v
     const files = (Array.isArray(value) ? value : []).filter(isFileDetails);
     const shown = files.filter(canShow);
     const { opener, viewer } = useFileViewer(shown);
-    if (!files.length) return <Placeholder text={component.placeholder} />;
+    if (!files.length)
+        return (
+            <span className="text-sm">
+                <Placeholder text={component.placeholder} />
+            </span>
+        );
     return (
         <>
             <ul className="flex w-full max-w-xl min-w-0 flex-col gap-2">

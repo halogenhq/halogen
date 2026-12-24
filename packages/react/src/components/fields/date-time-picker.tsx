@@ -147,7 +147,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
-            <InputGroup className="max-w-(--input-width)" style={inputWidth(component)}>
+            <InputGroup className={INPUT_WIDTH} style={inputWidth(component)}>
                 {labelInside && <InsideLabel label={label} id={id} />}
                 <DateInput
                     id={id}
@@ -215,7 +215,10 @@ export function calendarProps(component: DateTimePicker, zone: string) {
     };
 }
 
-// The date's input is as wide as its container lets it, up to the field's `inputWidth`.
+// The date's input is as wide as its container lets it, up to the field's `inputWidth`, which fits a date at 14 px. On a
+// coarse pointer the text is 16 px.
+export const INPUT_WIDTH = 'max-w-(--input-width) pointer-coarse:max-w-[calc(var(--input-width)*16/14)]';
+
 export function inputWidth(component: DateTimePicker) {
     return { '--input-width': component.inputWidth } as CSSProperties;
 }
@@ -399,7 +402,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    const box = withoutTime ? 'max-w-(--input-width)' : 'max-w-80';
+    const box = withoutTime ? INPUT_WIDTH : 'max-w-80';
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>

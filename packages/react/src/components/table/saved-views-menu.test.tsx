@@ -47,6 +47,12 @@ async function open(props: Partial<Parameters<typeof SavedViewsMenu>[0]> = {}) {
 }
 
 describe('SavedViewsMenu', () => {
+    it('says that there is none in an empty state', async () => {
+        await open({ views: { views: [], canShare: true } });
+        const empty = screen.getByText('No saved views yet');
+        expect(empty.closest('[data-halogen-empty-state]')).not.toBeNull();
+    });
+
     it("applies a view's query and layout", async () => {
         const onApply = vi.fn();
         const onLayout = vi.fn();

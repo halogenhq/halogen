@@ -197,7 +197,7 @@ export function FiltersForm({
                     className={cn(
                         'flex flex-wrap items-center gap-2',
                         // A sidebar scrolls on its own, with Apply always in reach.
-                        deferred && 'in-[aside]:sticky in-[aside]:bottom-0 in-[aside]:bg-background in-[aside]:py-2',
+                        deferred && 'in-[aside]:sticky in-[aside]:bottom-0 in-[aside]:bg-card in-[aside]:py-2',
                     )}
                 >
                     {addable.length > 0 && (

@@ -56,6 +56,8 @@ const PromotedFilters = lazyExport(() => import('@/components/filters/promoted-f
 // Only a list with a board or a calendar shows it.
 const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout-switch'), 'ListLayoutSwitch');
 
+const HIDDEN_FROM = { '3xl': '@3xl/list:hidden', '4xl': '@4xl/list:hidden' };
+
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
 
@@ -205,17 +207,19 @@ export function ListToolbar({
             : undefined;
     const promoted = promotedFilters(resource.table);
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
-    // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
-    const showsControls =
+    const hasControls =
         resource.table.searchable ||
-        !!embedded?.actions ||
         !!live ||
         (!!polling && !!resource.table.pollingToggle) ||
         !!reorder ||
-        !!filters ||
         !!display ||
         !!viewsMenu ||
-        !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
+        !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd') ||
+        // Behind their button at every width, or with a filter or a chip on the row.
+        (!!filters && (!beside || promoted.length > 0 || !!chips));
+    // Where the row has something to show: an embedded table's actions stand above a narrow one, and filters laid out
+    // beside the list leave their button on a narrow one alone.
+    const until = hasControls || embedded?.actions || !filters ? undefined : beside;
 
     const toolbar = useRef<HTMLDivElement>(null);
     const chipsPlace = useRef<HTMLDivElement>(null);
@@ -228,8 +232,11 @@ export function ListToolbar({
                 ref={toolbar}
                 className={cn(
                     'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
-                    !showsControls && 'hidden',
+                    // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
+                    !hasControls && !filters && (embedded?.actions ? 'hidden @xl/list:grid' : 'hidden'),
+                    until && HIDDEN_FROM[until],
                 )}
+                data-hidden-from={until ?? undefined}
             >
                 <div className="flex min-h-8 min-w-0 items-center gap-2">
                     <RenderHook hook="tableToolbarStart" />
@@ -249,13 +256,7 @@ export function ListToolbar({
                         </div>
                     )}
                     {filters && (
-                        <div
-                            className={cn(
-                                'flex flex-none',
-                                beside === '3xl' && '@3xl/list:hidden',
-                                beside === '4xl' && '@4xl/list:hidden',
-                            )}
-                        >
+                        <div className={cn('flex flex-none', beside && HIDDEN_FROM[beside])}>
                             <FiltersTrigger {...filters} sheet={narrow} />
                         </div>
                     )}
