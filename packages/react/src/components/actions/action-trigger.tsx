@@ -140,7 +140,6 @@ function CountBadge({ badge, inline, className }: { badge: NavigationBadge; inli
                 colorClass(badge.color ?? 'primary', 'subtle'),
                 className,
             )}
-            title={badge.tooltip ?? undefined}
         >
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}

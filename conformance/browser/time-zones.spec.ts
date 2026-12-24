@@ -49,7 +49,8 @@ test("the newsroom's times read in Hanoi from any browser, and a staff member's 
     await page.goto('/admin/forge/posts/create');
     await page.getByRole('checkbox', { name: 'Published', exact: true }).click();
     await page.getByLabel('Published at', { exact: true }).waitFor();
-    await expect(page.getByTitle('Asia/Ho_Chi_Minh'), "the post's picker reads Hanoi time").toHaveText('GMT+7');
+    await page.getByText('GMT+7', { exact: true }).hover();
+    await expect(page.getByRole('tooltip'), "the post's picker reads Hanoi time").toHaveText('Asia/Ho_Chi_Minh');
 
     const context = await browser.newContext({ timezoneId: 'America/New_York', locale: 'en-US' });
     const board = await context.newPage();

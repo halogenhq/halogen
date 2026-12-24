@@ -19,6 +19,7 @@ import {
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
+import { Tip } from '@/components/patterns/tip';
 import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { TimeBox } from '@/components/fields/time-box';
 import { Icon } from '@/components/icon';
@@ -310,9 +311,14 @@ export function TimeControl(props: TimeControlProps) {
 
 export function ZoneNote({ id, offset }: { id: string; offset: { name: string; offset: string } }) {
     return (
-        <span id={id} title={offset.name} className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
+        <Tip
+            type="label"
+            text={offset.name}
+            render={<span id={id} />}
+            className="shrink-0 text-sm whitespace-nowrap text-muted-foreground"
+        >
             {offset.offset}
-        </span>
+        </Tip>
     );
 }
 

@@ -2,6 +2,7 @@ import { type NavigationBadge, type RelationManagerTab, type Resource, type Reso
 import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { NameTip } from '@/components/patterns/tip';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { managerProp } from '@/components/relation-managers/manager-prop';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
@@ -172,10 +173,11 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 
 // Says what the badge counts for assistive technology.
 function TabBadge({ badge }: { badge: NavigationBadge }) {
+    const tone = badge.color ?? undefined;
+    if (!badge.tooltip) return <StatusBadge color={tone}>{badge.label}</StatusBadge>;
     return (
-        <StatusBadge color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
+        <NameTip name={`${badge.label} ${badge.tooltip}`} render={<StatusBadge color={tone} role="img" />}>
             {badge.label}
-            {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
-        </StatusBadge>
+        </NameTip>
     );
 }
