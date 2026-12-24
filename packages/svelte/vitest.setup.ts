@@ -1,7 +1,7 @@
 import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import { afterEach, inject, vi } from 'vitest';
+import { afterAll, afterEach, inject, vi } from 'vitest';
 
 declare global {
     var __UI_SDK_STRICT__: boolean | undefined;
@@ -21,6 +21,9 @@ configure({
         return result;
     },
 });
+
+// A chunk that the last test asked for may still load, which fails the run once the file's environment is gone.
+afterAll(() => vi.dynamicImportSettled());
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;

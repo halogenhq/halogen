@@ -1,6 +1,6 @@
 import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/vue';
-import { afterEach, inject, vi } from 'vitest';
+import { afterAll, afterEach, inject, vi } from 'vitest';
 
 declare global {
     var __UI_SDK_STRICT__: boolean | undefined;
@@ -12,6 +12,9 @@ followPage();
 
 // A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner.
 configure({ asyncUtilTimeout: 5000 });
+
+// A chunk that the last test asked for may still load, which fails the run once the file's environment is gone.
+afterAll(() => vi.dynamicImportSettled());
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;
