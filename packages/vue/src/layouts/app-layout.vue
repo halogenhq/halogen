@@ -218,7 +218,7 @@ const widths = computed(() => {
                             )
                         "
                         :aria-busy="slowVisit || undefined"
-                        :inert="!isHydrated"
+                        :inert="!isHydrated || undefined"
                     >
                         <PageSkeleton v-if="slowUrl !== undefined" :url="slowUrl" />
                         <div :hidden="slowVisit" class="contents">
