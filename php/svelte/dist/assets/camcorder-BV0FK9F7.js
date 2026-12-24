@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`camcorder`,size:24,node:[[`path`,{d:`M12 14.472V18a2 2 0 0 1-2 2H5.914a2 2 0 0 1-2-2v-3.606`}],[`path`,{d:`M12 16h8a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-6.341`}],[`circle`,{cx:`8`,cy:`10`,r:`2`}],[`circle`,{cx:`8`,cy:`10`,r:`6`}]]};e.node;export{e as __iconData};

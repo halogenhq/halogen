@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`rotate-cw-clock`,size:24,node:[[`path`,{d:`M12 7v5l4 2`}],[`path`,{d:`M16 8h5V3`}],[`path`,{d:`m21 8-2.3-2.3A9.7 9.7 0 0 0 12 3a9 9 0 1 0 9 9`}]]};e.node;export{e as __iconData};

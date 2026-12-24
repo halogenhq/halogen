@@ -1,0 +1,1 @@
+import{Ws as e}from"./app-hc_J5swV.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

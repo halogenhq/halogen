@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`user-exclamation-point`,size:24,node:[[`path`,{d:`M15 15H9a4 4 0 0 0-4 4v2`}],[`path`,{d:`M18.988 13v4`}],[`path`,{d:`M18.988 21h.01`}],[`circle`,{cx:`12`,cy:`7`,r:`4`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`inspection-panel`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`}],[`path`,{d:`M7 7h.01`}],[`path`,{d:`M17 7h.01`}],[`path`,{d:`M7 17h.01`}],[`path`,{d:`M17 17h.01`}]]};e.node;export{e as __iconData};

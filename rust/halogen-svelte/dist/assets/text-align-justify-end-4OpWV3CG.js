@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`text-align-justify-end`,size:24,node:[[`path`,{d:`M3 5h18`}],[`path`,{d:`M3 12h18`}],[`path`,{d:`M11 19h10`}]]};e.node;export{e as __iconData};

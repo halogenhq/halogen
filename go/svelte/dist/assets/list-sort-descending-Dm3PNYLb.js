@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`list-sort-descending`,size:24,node:[[`path`,{d:`M15 12H3`}],[`path`,{d:`M3 5h18`}],[`path`,{d:`M9 19H3`}]]};e.node;export{e as __iconData};

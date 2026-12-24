@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`cloud-lightning`,size:24,node:[[`path`,{d:`M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973`}],[`path`,{d:`m13 12-3 5h4l-3 5`}]]};e.node;export{e as __iconData};

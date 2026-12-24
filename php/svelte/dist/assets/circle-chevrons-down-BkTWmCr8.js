@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`circle-chevrons-down`,size:24,node:[[`path`,{d:`m9 14 3 3 3-3`}],[`path`,{d:`m9 8 3 3 3-3`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]]};e.node;export{e as __iconData};

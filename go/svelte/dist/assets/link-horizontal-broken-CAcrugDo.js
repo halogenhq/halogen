@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`link-horizontal-broken`,size:24,node:[[`path`,{d:`M15 7h2a5 5 0 0 1 0 10h-2m-6 0H7A5 5 0 0 1 7 7h2`}]],aliases:[`unlink-2`]};e.node;export{e as __iconData};

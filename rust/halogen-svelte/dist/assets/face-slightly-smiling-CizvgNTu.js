@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`face-slightly-smiling`,size:24,node:[[`path`,{d:`M15 10V9`}],[`path`,{d:`M16.472 15a6 6 0 0 1-8.943 0`}],[`path`,{d:`M9 10V9`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]],aliases:[`smile`]};e.node;export{e as __iconData};

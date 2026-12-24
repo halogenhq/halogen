@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`georgian-lari`,size:24,node:[[`path`,{d:`M10 10V3`}],[`path`,{d:`M14 10V3`}],[`path`,{d:`M19 13a7 7 0 1 0-7 7`}],[`path`,{d:`M5 20h14`}]]};e.node;export{e as __iconData};

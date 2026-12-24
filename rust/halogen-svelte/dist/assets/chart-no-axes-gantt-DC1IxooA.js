@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chart-no-axes-gantt`,size:24,node:[[`path`,{d:`M6 5h12`}],[`path`,{d:`M4 12h10`}],[`path`,{d:`M12 19h8`}]],aliases:[`gantt-chart`]};e.node;export{e as __iconData};

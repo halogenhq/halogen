@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`ice-skate`,size:24,node:[[`path`,{d:`M12 3 6.45 4.585A2 2 0 0 0 5 6.51V16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2 3 3 0 0 0-1.8-2.8L12 11l-3 1`}],[`path`,{d:`M12 2v9`}],[`path`,{d:`M12 7 9 8`}],[`path`,{d:`M16 18v4`}],[`path`,{d:`M3 22h14c2.1 0 3.9-1.1 5-2.7`}],[`path`,{d:`M8 18v4`}]]};e.node;export{e as __iconData};

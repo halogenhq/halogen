@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`grid-3x2`,size:24,node:[[`path`,{d:`M15 3v18`}],[`path`,{d:`M3 12h18`}],[`path`,{d:`M9 3v18`}],[`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`}]],aliases:[`grid-3-x-2`]};e.node;export{e as __iconData};

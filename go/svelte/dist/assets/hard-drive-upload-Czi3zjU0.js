@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`hard-drive-upload`,size:24,node:[[`path`,{d:`M10 18h.01`}],[`path`,{d:`M12 2v8`}],[`rect`,{x:`2`,y:`14`,width:`20`,height:`8`,rx:`2`}],[`path`,{d:`M6 18h.01`}],[`path`,{d:`m15 5-3-3-3 3`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`philippine-peso`,size:24,node:[[`path`,{d:`M4 12h16`}],[`path`,{d:`M4 8h16`}],[`path`,{d:`M6 20V5a1 1 0 0 1 1-1h5a6 6 0 0 1 0 12H6`}]]};e.node;export{e as __iconData};

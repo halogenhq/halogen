@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`rectangle-horizontal-play`,size:24,node:[[`path`,{d:`M15.033 11.44a.65.65 0 0 1 0 1.12l-4.065 2.352a.65.65 0 0 1-.968-.56V9.648a.65.65 0 0 1 .967-.56z`}],[`rect`,{x:`2`,y:`5`,width:`20`,height:`14`,rx:`2`}]],aliases:[`rectangle-landscape-play`]};e.node;export{e as __iconData};

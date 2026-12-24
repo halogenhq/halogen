@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`check-line`,size:24,node:[[`path`,{d:`M20 4 9 15`}],[`path`,{d:`M21 19H3`}],[`path`,{d:`m9 15-5-5`}]]};e.node;export{e as __iconData};

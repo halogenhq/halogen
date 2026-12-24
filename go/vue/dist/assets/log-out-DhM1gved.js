@@ -1,1 +1,0 @@
-import{Ws as e}from"./app-ZVLuS581.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

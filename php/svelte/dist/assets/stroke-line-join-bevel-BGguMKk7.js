@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`stroke-line-join-bevel`,size:24,node:[[`path`,{d:`M11 21v-2.002`}],[`path`,{d:`M3 3h8.002a2.4 2.4 0 0 1 1.704.706l7.588 7.588A2.4 2.4 0 0 1 21 12.998V21`}],[`path`,{d:`M5 13H3`}],[`path`,{d:`M9 13h1a1 1 0 0 1 1 1v1`}]]};e.node;export{e as __iconData};

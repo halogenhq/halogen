@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`undo-dot`,size:24,node:[[`path`,{d:`M21 17a9 9 0 0 0-15-6.7L3 13`}],[`path`,{d:`M3 7v6h6`}],[`circle`,{cx:`12`,cy:`17`,r:`1`}]]};e.node;export{e as __iconData};

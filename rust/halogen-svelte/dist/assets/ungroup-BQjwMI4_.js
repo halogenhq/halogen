@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`ungroup`,size:24,node:[[`rect`,{x:`11`,y:`14`,width:`10`,height:`7`,rx:`2`}],[`rect`,{x:`3`,y:`3`,width:`10`,height:`7`,rx:`2`}]]};e.node;export{e as __iconData};
