@@ -11,7 +11,7 @@ import {
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/vue-table';
-import { computed, type ComputedRef, type ShallowRef } from 'vue';
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import {
@@ -139,7 +139,10 @@ export function useRowsContext(
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
     // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = computed(() => props.records.data.some((record) => rules.value.rowTarget(record) !== null));
-    const slots = computed(() => rowSlots(rowItems.value, rowsOpenRecords.value));
+    const slotsNow = () => rowSlots(rowItems.value, rowsOpenRecords.value);
+    // The server evaluates a computed anew after each part that it waits for, and a shared menu is known by its group's
+    // identity, so the server's stay the first ones.
+    const slots = import.meta.env.SSR ? shallowRef(slotsNow()) : computed(slotsNow);
     const menus = computed(() => {
         const items = [slots.value.primary, slots.value.menu].filter((item) => item !== undefined);
         return [...new Set(items.flatMap(menusOf))];
