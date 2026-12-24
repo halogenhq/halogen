@@ -92,7 +92,7 @@ export function MultiFactorAuthentication({
     );
 }
 
-// The icon stays beside the name at every width, and the buttons go under the text on a phone.
+// The icon stays beside the name at every width, and the buttons go under the text in a narrow card.
 function Factor(props: {
     icon: ReactNode;
     title: string;
@@ -107,7 +107,7 @@ function Factor(props: {
             <span className="mt-0.5 text-muted-foreground" aria-hidden>
                 {props.icon}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-3 @lg:flex-row @lg:items-start">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{props.title}</span>

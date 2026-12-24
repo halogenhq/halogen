@@ -231,6 +231,13 @@ describe('EntryView', () => {
         ).toEqual(['KeyValue', 'door2468#', 'wififorge-guest']);
     });
 
+    it('measures colors by the entry, so the copy button stays beside them', () => {
+        const color = { component: 'ColorEntry', name: 'accent', label: 'Accent', copyable: true } as const;
+        render(<EntryView component={color} value="#2563eb" />);
+        const container = screen.getByText('#2563eb').closest('.\\@container');
+        expect(container?.contains(screen.getByRole('button'))).toBe(true);
+    });
+
     it('shows an image, described by its alt, or its placeholder', () => {
         const cover = { component: 'ImageEntry', name: 'cover', label: 'Cover', alt: 'The cover' } as const;
         render(<EntryView component={cover} value="https://example.com/cover.png" />);

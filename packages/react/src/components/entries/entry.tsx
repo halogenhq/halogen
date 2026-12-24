@@ -137,7 +137,13 @@ export function EntryView({
             >
                 {label}
             </FieldTitle>
-            <div className={cn('flex min-w-0 flex-1 flex-col gap-1', alignment && alignments[alignment])}>
+            <div
+                className={cn(
+                    'flex min-w-0 flex-1 flex-col gap-1',
+                    (component.component === 'ImageEntry' || component.component === 'ColorEntry') && '@container',
+                    alignment && alignments[alignment],
+                )}
+            >
                 {content}
                 {helperText && <FieldDescription>{helperText}</FieldDescription>}
             </div>

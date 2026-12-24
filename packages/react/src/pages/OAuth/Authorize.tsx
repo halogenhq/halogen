@@ -54,8 +54,8 @@ export default function Authorize(props: Props) {
                     <AvatarFallback>{client.name.slice(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-col">
-                    <span className="font-medium">{client.name}</span>
-                    <span className="truncate text-sm text-muted-foreground">{client.host}</span>
+                    <span className="font-medium wrap-anywhere">{client.name}</span>
+                    <span className="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
                 </div>
             </div>
             <p className="text-sm text-muted-foreground">{t('oauth.consent.host', { host: client.host })}</p>

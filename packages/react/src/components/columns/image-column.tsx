@@ -28,9 +28,9 @@ export type ImageFormat = Pick<
     | 'wrap'
 >;
 
-// An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's.
-export const NARROW_VALUES =
-    '@container w-full min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
+// An entry's images or colors stay on one line unless the entry wraps them, or its place is a phone's. The entry is the
+// container: one here would have no width beside a button, where the value's own width counts.
+export const NARROW_VALUES = 'min-w-0 @max-md:[&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full';
 
 export function ImageValue({
     format,

@@ -99,7 +99,7 @@ export function RepeatableEntryContent({
     const grid = Object.values(component.grid ?? {}).some((count) => count > 1);
     const apart = nested && contained && (grid ? 'entry-grid gap-3' : 'entry-rows gap-y-0');
     return (
-        <GridLayout columns={gridColumns(component.grid ?? {})} className={apart || 'gap-3'}>
+        <GridLayout columns={gridColumns(component.grid ?? {})} className={apart || (contained ? 'gap-3' : 'gap-8')}>
             {items.map((item, index) => (
                 <div key={index} className={cn('min-w-0', contained && !nested && 'rounded-lg border p-4')}>
                     {renderSchema(component.children, columns, item)}

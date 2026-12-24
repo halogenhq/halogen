@@ -127,7 +127,7 @@ export default function ConfirmPassword({
                         <Button
                             key={other.id}
                             variant="outline"
-                            className={cn('h-control', controlSurface)}
+                            className={cn('h-auto min-h-control py-1.5 whitespace-normal', controlSurface)}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
                             onClick={() => setRecovery(false)}
                         >

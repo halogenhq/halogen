@@ -106,7 +106,7 @@ export default function Login({
                         <Button
                             key={provider.name}
                             variant="outline"
-                            className={cn('h-control', controlSurface)}
+                            className={cn('h-auto min-h-control py-1.5 whitespace-normal', controlSurface)}
                             render={<a href={provider.url} />}
                         >
                             {provider.icon && <Icon name={provider.icon} />}
