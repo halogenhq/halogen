@@ -30,7 +30,8 @@
                                         "icon": "pin"
                                     },
                                     "category_id": {
-                                        "label": "News"
+                                        "label": "News",
+                                        "color": "primary"
                                     },
                                     "user__name": {
                                         "url": "http://localhost/admin/forge/staff/3"
@@ -75,7 +76,8 @@
                                         "icon": "pin"
                                     },
                                     "category_id": {
-                                        "label": "News"
+                                        "label": "News",
+                                        "color": "primary"
                                     },
                                     "user__name": {
                                         "url": "http://localhost/admin/forge/staff/3"

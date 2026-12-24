@@ -133,7 +133,8 @@ func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
 			readsOfSections++
 		}
 	}
-	if readsOfSections != 1 {
+	// Once for their names and once for their colors.
+	if readsOfSections != 2 {
 		t.Errorf("read sections %d times for one page", readsOfSections)
 	}
 	section, err := model.Query[models.Category]().WhereEq("name", "Databases").First(ctx)
