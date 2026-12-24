@@ -2,7 +2,7 @@
 // width. It has a run and a fresh seed of its own, since the scenarios write to theirs, and needs no Docker.
 import { defineConfig } from '@playwright/test';
 
-import { baseURL, renderers, servers, ssrURL } from './playwright.config';
+import { baseURL, renderer, servers, ssrURL } from './playwright.config';
 import type { RendererOptions } from './support';
 
 export default defineConfig<RendererOptions>({
@@ -11,19 +11,15 @@ export default defineConfig<RendererOptions>({
     timeout: 240_000,
     reporter: process.env.CI ? [['github'], ['list'], ['./trace-report.ts']] : [['list'], ['./trace-report.ts']],
     // Playwright's own trace records the page as it runs, which the milliseconds would include.
-    use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, trace: 'off' },
-    projects: renderers.flatMap((renderer, index) => [
-        {
-            name: `${renderer}-setup`,
-            testMatch: 'staff.setup.ts',
-            use: { renderer, baseURL: baseURL(index) },
-        },
+    use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, trace: 'off', renderer, baseURL },
+    projects: [
+        { name: `${renderer}-setup`, testMatch: 'staff.setup.ts' },
         {
             name: `${renderer}-trace`,
             testMatch: 'trace.spec.ts',
             dependencies: [`${renderer}-setup`],
-            use: { renderer, ssrURL, baseURL: baseURL(index) },
+            use: { ssrURL },
         },
-    ]),
+    ],
     webServer: servers,
 });

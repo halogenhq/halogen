@@ -1,13 +1,13 @@
 // What hosts and plugins add to the panel. On every renderer: the Redirects plugin's render hook puts its banner under
 // the heading of a post's edit page, a custom element of the plugin's own module, which passes axe; the dashboard's
 // navigation item shows the Forge's anvil, lucide's, that `Panel::icons` gives it; and the layout, navigation,
-// page header, table and form carry their `data-halogen-*` hooks. On React, the demo's asset module registers a field, a
-// column and an entry as React components, styled by utilities that only the demo's theme compiles: the venue form's map
-// picker draws its map, places the venue where it is clicked, gets its typed props, marks the coordinate that half a
-// point lacks and round-trips its value through a save, which the location column in the venue's card and the View
-// page's location entry then show; and the same picker in the form of the meetups' filter, which a venue's page fills
-// in. The first scenario creates a venue named for the run.
-import { audit, cards, expect, openDashboard, records, redirectsNotice, staff, test } from './support';
+// page header, table and form carry their `data-halogen-*` hooks. The demo's asset module registers a field, a
+// column and an entry, written for the renderer and styled by utilities that only the demo's theme compiles: the venue
+// form's map picker draws its map, places the venue where it is clicked, gets its typed props, marks the coordinate that
+// half a point lacks and round-trips its value through a save, which the location column in the venue's card and the
+// View page's location entry then show; and the same picker in the form of the meetups' filter, which a venue's page
+// fills in. The second scenario creates a venue named for the run.
+import { audit, builtURL, cards, expect, openDashboard, records, redirectsNotice, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -57,7 +57,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
     await expect(page.locator('[data-halogen-form]'), 'the form').toHaveCount(1);
 });
 
-test("the host's field, column, entry and theme", { tag: '@react' }, async ({ page, renderer, run }) => {
+test("the host's field, column, entry and theme", async ({ page, renderer, run }) => {
     const venue = `The Anvil Room ${run}`;
     await openDashboard(page);
 
@@ -73,7 +73,7 @@ test("the host's field, column, entry and theme", { tag: '@react' }, async ({ pa
         "Halogen's fonts, the theme in place of Halogen's stylesheet, the house style, then the plugin's",
     ).toEqual([
         `/vendor/halogen-${renderer}/fonts.css`,
-        '/build/halogen/theme.css',
+        builtURL(renderer, 'halogen/theme.css'),
         '/vendor/forge-theme/theme.css',
         '/vendor/redirects/redirects.css',
     ]);
@@ -88,7 +88,7 @@ test("the host's field, column, entry and theme", { tag: '@react' }, async ({ pa
             .filter((sheet) => sheet.href && has(sheet.cssRules))
             .map((sheet) => new URL(sheet.href!).pathname);
     });
-    expect(sheets, 'only the theme has the utility').toEqual(['/build/halogen/theme.css']);
+    expect(sheets, 'only the theme has the utility').toEqual([builtURL(renderer, 'halogen/theme.css')]);
 
     // The host field gets its props from the server, and its value round-trips through a save.
     await page.goto('/admin/forge/venues/create');
@@ -140,7 +140,7 @@ test("the host's field, column, entry and theme", { tag: '@react' }, async ({ pa
     ).toHaveAttribute('href', /#map=16\/21\.0285\/105\.85$/);
 });
 
-test("the host's field in a filter's form", { tag: '@react' }, async ({ page }) => {
+test("the host's field in a filter's form", async ({ page }) => {
     await page.goto('/admin/forge/venues/1');
     await page.getByRole('link', { name: 'Meetups nearby', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/meetups\?/);

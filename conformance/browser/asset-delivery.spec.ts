@@ -1,8 +1,8 @@
 // How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
 // arrive compressed and `immutable`, the locale's messages included, each the same file in every encoding. Then the
 // venue form, whose map picker the demo's asset module registers: the entry and each shared module load once, at their
-// content hashes, no chunk imports them, and the module's registry is the panel's own. On React, the module's imports
-// resolve to the panel's own React and Inertia router. It changes nothing on the server.
+// content hashes, no chunk imports them, and the module's registry is the panel's own, as are the framework and the
+// Inertia router that its imports resolve to. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
 
 import { expect, openDashboard, staff, test } from './support';
@@ -124,7 +124,35 @@ test("the host's asset module shares the panel's modules and registry", async ({
     );
 });
 
-test("the host's asset module shares the panel's React and router", { tag: '@react' }, async ({ page, renderer }) => {
+// What the import map gives a host's module of each renderer's framework: its entry in the bundle, and the adapter whose
+// router makes the panel's visits.
+const FRAMEWORKS: Record<string, { entry: string; adapter: string }> = {
+    react: { entry: 'react', adapter: '@inertiajs/react' },
+    vue: { entry: 'vue', adapter: '@inertiajs/vue3' },
+};
+
+test("the host's asset module shares the panel's framework and router", async ({ page, renderer }) => {
+    const { entry, adapter } = FRAMEWORKS[renderer];
+    const scripts = await venueScripts(page, renderer);
+    expect(
+        entries(scripts, renderer).map((url) => url.pathname),
+        "the module's imports load the import map's modules",
+    ).toContain(`/vendor/halogen-${renderer}/runtime/${entry}.js`);
+
+    await page.evaluate(async (specifier) => {
+        const { router } = await import(specifier);
+        window.e2eDocument = 'kept';
+        router.visit('/admin/forge/posts');
+    }, adapter);
+    await page.waitForURL('/admin/forge/posts');
+    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
+    expect(
+        await page.evaluate(() => window.e2eDocument),
+        "the host's router makes the panel's visit, with no document swap",
+    ).toBe('kept');
+});
+
+test("the host's React is the one that the panel renders with", { tag: '@react' }, async ({ page, renderer }) => {
     await page.addInitScript(() => {
         const renderers: { currentDispatcherRef: unknown }[] = [];
         Object.assign(window, {
@@ -140,20 +168,11 @@ test("the host's asset module shares the panel's React and router", { tag: '@rea
             },
         });
     });
-    const scripts = await venueScripts(page, renderer);
-    expect(
-        entries(scripts, renderer).map((url) => url.pathname),
-        "the module's imports load the import map's modules",
-    ).toContain(`/vendor/halogen-${renderer}/runtime/react.js`);
-
-    // `react` and `@inertiajs/react` resolve to the panel's own instances: the React that the panel's one React DOM
-    // renders with, and the router of its visits.
+    await venueScripts(page, renderer);
     const shared = await page.evaluate(async () => {
-        const specifiers = ['react', '@inertiajs/react'];
-        const [react, inertia] = await Promise.all(specifiers.map((specifier) => import(specifier)));
+        const specifier = 'react';
+        const react = await import(specifier);
         const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers ?? [];
-        window.e2eDocument = 'kept';
-        inertia.router.visit('/admin/forge/posts');
         return {
             renderers: renderers.length,
             react:
@@ -162,11 +181,5 @@ test("the host's asset module shares the panel's React and router", { tag: '@rea
         };
     });
     expect(shared.renderers, 'one React DOM renders the panel').toBe(1);
-    expect(shared.react, "the host's React is the one the panel renders with").toBe(true);
-    await page.waitForURL('/admin/forge/posts');
-    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
-    expect(
-        await page.evaluate(() => window.e2eDocument),
-        "the host's router makes the panel's visit, with no document swap",
-    ).toBe('kept');
+    expect(shared.react).toBe(true);
 });

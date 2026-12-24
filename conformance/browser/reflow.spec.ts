@@ -437,9 +437,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await expect(edit, 'the main action stays beside the menu').toBeInViewport({ ratio: 1 });
 });
 
-test("the meetups' calendar holds a phone's width with its month and its views", { tag: '@react' }, async ({
-    browser,
-}) => {
+test("the meetups' calendar holds a phone's width with its month and its views", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
