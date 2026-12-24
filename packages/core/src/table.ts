@@ -2,6 +2,30 @@ export { savedViewsUrl, viewUrl, viewQuery, activeView, shownView, viewGroups, o
 export { type ListSession, type ListSessionOptions, createListSession, shownTab, carriedList } from './list-session';
 export { type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
+export {
+    ACTIONS,
+    EXPAND,
+    SELECT,
+    SELECT_WIDTH,
+    ariaSort,
+    columnClass,
+    groupClass,
+    groupSpans,
+    tableColumns,
+    underGroupClass,
+    verticalClass,
+} from './table-cells';
+export {
+    type RowRules,
+    cellUrl,
+    isRowClick,
+    isWithoutClick,
+    leadsToRecord,
+    recordLinkColumn,
+    rowRules,
+    rowTint,
+    showsCards,
+} from './table-rows';
 export { type GroupedRows, groupRows, joinGroups, groupId, groupTitle } from './table-group';
 export {
     LAZY,
@@ -30,7 +54,7 @@ export { countsBandChart } from './counts-band';
 export { RECORD_PROPS } from './record-props';
 export { type ListParams, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } from './table-query';
 export { searchPlaceholder, searchDebounce } from './table-search';
-export { summarizers, summaryTexts, type SummaryText } from './table-summary';
+export { groupSummaryPlace, summarizers, summaryTexts, type SummaryText } from './table-summary';
 export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection, isInSelection } from './bulk-actions';
 export {
@@ -38,6 +62,7 @@ export {
     type Selection,
     type SelectionOptions,
     createSelection,
+    isSelecting,
     selectionCount,
     isOfferedOnPage,
     isTypedCount,

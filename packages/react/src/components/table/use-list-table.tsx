@@ -9,28 +9,28 @@ import {
     type TableQuery,
 } from '@halogenhq/core';
 import {
+    ACTIONS,
+    EXPAND,
     groupId,
     groupRows,
     groupTitle,
     joinGroups,
     MAX_SORT_LEVELS,
+    SELECT,
+    SELECT_WIDTH,
     shownRecords,
     sortParam,
+    type RowRules,
 } from '@halogenhq/core/table';
 import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import { useCallback, useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
-    ACTIONS,
     ActionsCell,
     DataCell,
-    EXPAND,
     ExpandCell,
-    SELECT,
-    SELECT_WIDTH,
     SelectPageCheckbox,
     SelectRowCheckbox,
 } from '@/components/table/data-table-cells';
-import type { RowRules } from '@/components/table/use-row-target';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';

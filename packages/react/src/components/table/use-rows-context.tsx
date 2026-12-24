@@ -1,6 +1,5 @@
 import {
     cellState,
-    colorClass,
     recordTitle,
     recordUrl,
     type ActionItem,
@@ -12,7 +11,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
-import { ROW_PROPS, type Selection } from '@halogenhq/core/table';
+import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { menusOf } from '@/components/actions/action-group-menu';
@@ -28,14 +27,11 @@ import {
 import { RenderHook } from '@/components/render-hook';
 import {
     forwardToRowLink,
-    isRowClick,
-    recordColor,
     WithSelected,
     type RowsContextValue,
     type RowState,
 } from '@/components/table/data-table-cells';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
-import type { RowRules } from '@/components/table/use-row-target';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
@@ -267,16 +263,11 @@ export function useRowsContext({
                 withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),
             expands,
             expansion: expansionOf,
-            tint: (record, index, surface = 'row') => {
-                const color = recordColor(record);
-                const isPinned = surface === 'pinned';
-                if (color) return colorClass(color, isPinned ? 'tintOver' : 'tint');
-                if (!resource.table.striped || index % 2 === 0) return undefined;
-                return isPinned ? 'bg-linear-to-r from-muted to-muted' : 'bg-muted';
-            },
+            tint: (record, index, surface) =>
+                rowTint(record, index, { striped: resource.table.striped === true, surface }),
             click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);
-                if (event.type !== 'click' || !isRowClick(event) || !row.clicks) return;
+                if (event.type !== 'click' || !isRowClick(event.currentTarget, event) || !row.clicks) return;
                 if (recordClick === 'select') selection.toggleRow(row.key);
                 else if (recordClick === 'expand') toggleExpanded(row.key);
                 else latest.current.onPreview(row.key);

@@ -3,9 +3,12 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    isSelecting,
     listsTableOrder,
     opensDefaultView,
     RECORD_PROPS,
+    rowRules,
+    showsCards,
     shownTab,
     shownView,
 } from '@halogenhq/core/table';
@@ -19,7 +22,7 @@ import { RecordsContext } from '@/components/columns/text-column';
 import { FileProps } from '@/components/files/file-refresh';
 import { SharedTips } from '@/components/patterns/tip';
 import { RowsContext, SelectPageCheckbox } from '@/components/table/data-table-cells';
-import { DataTableLoading, showsCards } from '@/components/table/data-table-loading';
+import { DataTableLoading } from '@/components/table/data-table-loading';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import {
     NO_ACTIONS,
@@ -38,10 +41,9 @@ import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
 import { ListToolbar } from '@/components/table/list-toolbar';
-import { isSelecting, SelectionStrip } from '@/components/table/selection-strip';
+import { SelectionStrip } from '@/components/table/selection-strip';
 import { useListTable } from '@/components/table/use-list-table';
 import { useRowExpansion } from '@/components/table/use-row-expansion';
-import { useRowTarget } from '@/components/table/use-row-target';
 import { useRowsContext } from '@/components/table/use-rows-context';
 import { useTableLayout } from '@/components/table/use-table-layout';
 import { useRenderHook } from '@/components/render-hook';
@@ -148,30 +150,50 @@ export function ListTable({
     const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
     const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
-    const rules = useRowTarget({
-        resource,
-        records,
-        can,
-        recordUrls,
-        recordActions,
-        list: carried,
-        bulkActions,
-        base,
-        panelPath: panel.path,
-        embedded: !!embedded,
-        editInModal,
-        expands,
-    });
+    const isEmbedded = !!embedded;
+    const rules = useMemo(
+        () =>
+            rowRules({
+                resource,
+                records,
+                can,
+                recordUrls,
+                recordActions,
+                list: carried,
+                bulkActions,
+                base,
+                panelPath: panel.path,
+                embedded: isEmbedded,
+                editInModal,
+                expands,
+            }),
+        [
+            resource,
+            records,
+            can,
+            recordUrls,
+            recordActions,
+            carried,
+            bulkActions,
+            base,
+            panel.path,
+            isEmbedded,
+            editInModal,
+            expands,
+        ],
+    );
     const { key, selectable } = rules;
     const {
         layout,
         setLayout,
         schemaColumns,
-        shownColumns,
-        linkColumns,
-        recordTitleColumn,
-        title,
-        columnPinning,
+        columns: {
+            shown: shownColumns,
+            links: linkColumns,
+            recordTitle: recordTitleColumn,
+            title,
+            pinning: columnPinning,
+        },
         ...elements
     } = useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page

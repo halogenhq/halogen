@@ -149,6 +149,10 @@ export function createSelection(initial: SelectionOptions): Selection {
 }
 
 // How many records an action on the selection runs on. `total` is how many the list matches, when its count tells.
+export function isSelecting({ keys, allMatching }: Pick<SelectionSnapshot, 'keys' | 'allMatching'>): boolean {
+    return allMatching || keys.size > 0;
+}
+
 export function selectionCount({ keys, allMatching, except }: SelectionSnapshot, total: number | null): number {
     return allMatching && total !== null ? Math.max(total - except.length, 0) : keys.size;
 }
