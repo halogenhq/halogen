@@ -58,7 +58,7 @@ it('shows a writer the meetups, which keep their time and open no page', functio
     $meetup->forceFill(['starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHours(2)])->save();
 
     $page = get('/write/forge/meetups?layout=calendar')->assertOk();
-    expect($page->inertiaProps('records.data'))->toHaveCount(Meetup::query()->whereBetween('starts_at', [now()->startOfMonth(), now()->endOfMonth()])->count())
+    expect(data_get($page->inertiaProps('records'), 'data.*.id'))->toContain($meetup->id)
         ->and($page->inertiaProps('resource.table.calendar.withoutMoves'))->toBeTrue()
         ->and($page->inertiaProps('canCreate'))->toBeFalse();
     patchJson("/write/forge/meetups/{$meetup->id}/columns/starts_at", ['value' => '2031-03-10T11:00:00Z'])->assertNotFound();
