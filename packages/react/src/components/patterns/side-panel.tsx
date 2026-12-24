@@ -20,7 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
@@ -30,7 +30,8 @@ import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
 // What the panel's header shows of its owner.
-type Heading = { title: string; description?: string };
+// On a phone, an `isSheet` owner rises from the bottom, with the page's bar above it, and any other fills the window.
+type Heading = { title: string; description?: string; isSheet?: boolean };
 
 type Opened = Heading & { id: string };
 
@@ -58,8 +59,8 @@ const WIDTH = 400;
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it lies over the page without a backdrop, and closes as the page behind it changes: a non-modal sheet at
-// the end edge, or on a phone the whole window, which is modal, since its page is hidden. It ends at the on-screen
+// breakpoint it lies over the page, and closes as the page behind it changes: a non-modal sheet at
+// the end edge, or on a phone a modal one from the bottom, under the top bar's edge. It ends at the on-screen
 // keyboard, which would otherwise cover what the panel holds at its foot. The panel lives in the persistent layout, so a
 // docked one stays open from page to page while its owner does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
@@ -183,19 +184,30 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
             </div>
             {overPage && isOpen && (
                 <Sheet open modal={phone} closeOnOutsidePress={false} onOpenChange={(next) => !next && close()}>
-                    {/*
-                      The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal
-                      sheet leaves usable, so the sheet's content is UI SDK's, without one.
-                    */}
-                    <DialogContent
-                        ref={setSheet}
-                        initialFocus="[data-side-panel-title]"
-                        data-halogen-sheet=""
-                        style={{ '--side-panel-width': `${width}px` } as CSSProperties}
-                        className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-card safe-area-pad text-sm text-card-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
-                    >
-                        {content(true)}
-                    </DialogContent>
+                    {phone && opened.isSheet ? (
+                        <SheetContent
+                            side="bottom"
+                            showCloseButton={false}
+                            ref={setSheet}
+                            initialFocus="[data-side-panel-title]"
+                            data-halogen-sheet=""
+                            className="top-12 gap-0 rounded-t-xl bg-card safe-area-pad pt-0 text-card-foreground data-[side=bottom]:bottom-(--keyboard-inset)"
+                        >
+                            {content(true)}
+                        </SheetContent>
+                    ) : (
+                        // The registry's SheetContent always draws a backdrop, which would cover the page that a
+                        // non-modal sheet leaves usable, so the sheet's content is UI SDK's, without one.
+                        <DialogContent
+                            ref={setSheet}
+                            initialFocus="[data-side-panel-title]"
+                            data-halogen-sheet=""
+                            style={{ '--side-panel-width': `${width}px` } as CSSProperties}
+                            className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-card safe-area-pad text-sm text-card-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
+                        >
+                            {content(true)}
+                        </DialogContent>
+                    )}
                 </Sheet>
             )}
         </>
@@ -239,17 +251,20 @@ const NO_PLACE: Place = {
 export function useSidePanel(id: string, heading: Heading) {
     const { opened, setOpened, target, tools } = use(SidePanelContext) ?? NO_PLACE;
     const isOpen = opened?.id === id;
-    const { title, description } = heading;
+    const { title, description, isSheet } = heading;
     // The header follows its owner, such as a conversation that a first message titles.
     const changed = opened?.id === id && (opened.title !== title || opened.description !== description);
     useEffect(() => {
-        if (changed) setOpened({ id, title, description });
-    }, [changed, id, title, description, setOpened]);
+        if (changed) setOpened({ id, title, description, isSheet });
+    }, [changed, id, title, description, isSheet, setOpened]);
     // A page that leaves takes its panel with it.
     useEffect(() => () => setOpened((current) => (current?.id === id ? null : current)), [id, setOpened]);
     return {
         isOpen,
-        open: useCallback(() => setOpened({ id, title, description }), [setOpened, id, title, description]),
+        open: useCallback(
+            () => setOpened({ id, title, description, isSheet }),
+            [setOpened, id, title, description, isSheet],
+        ),
         close: useCallback(() => setOpened(null), [setOpened]),
         // Whether the focus is in the open panel, its header included.
         hasFocus: useCallback(

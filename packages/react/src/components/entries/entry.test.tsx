@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Component, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,6 +151,25 @@ describe('EntryView', () => {
             timeZone: 'UTC',
         });
         expect(shown('2026-03-04', { ...entry, format: 'date' })).toBe(day);
+    });
+
+    it("shows a value's icon in its badge, or before its text in place of the entry's", async () => {
+        const icons = [{ value: 'review', icon: 'eye' as const }];
+        const view = (props: Partial<TextEntry>, value = 'review') => (
+            <EntryView
+                component={{ ...entry, component: 'TextEntry', icons, icon: 'circle', ...props }}
+                value={value}
+            />
+        );
+        const { container, rerender } = render(view({ badge: true }));
+        await waitFor(() => expect(container.querySelector('[data-halogen-badge] .lucide-eye')).not.toBeNull());
+        expect(container.querySelectorAll('svg')).toHaveLength(1);
+        rerender(view({}));
+        await waitFor(() =>
+            expect(container.querySelector('p')?.previousElementSibling?.matches('.lucide-eye')).toBe(true),
+        );
+        rerender(view({}, 'draft'));
+        await waitFor(() => expect(container.querySelector('.lucide-circle')).not.toBeNull());
     });
 
     it('shows a list as a line, one item per line, or bullet points, up to its limit', () => {

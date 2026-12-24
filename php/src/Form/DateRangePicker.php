@@ -22,6 +22,8 @@ final class DateRangePicker implements FormComponent
 
     private ?string $label = null;
 
+    private bool $hasHiddenLabel = false;
+
     private ?string $helperText = null;
 
     private function __construct(private readonly DateTimePicker $start, private readonly DateTimePicker $end) {}
@@ -41,6 +43,14 @@ final class DateRangePicker implements FormComponent
     public function label(string $label): self
     {
         $this->label = $label;
+
+        return $this;
+    }
+
+    /** Reads the range's label out to screen readers alone, where its ends say enough. */
+    public function hiddenLabel(): self
+    {
+        $this->hasHiddenLabel = true;
 
         return $this;
     }
@@ -218,6 +228,7 @@ final class DateRangePicker implements FormComponent
             columnSpan: $this->columnSpan,
             columnStart: $this->columnStart,
             helperText: $this->helperText ?? Absent::Property,
+            hiddenLabel: $this->hasHiddenLabel ?: Absent::Property,
         );
     }
 

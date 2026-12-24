@@ -63,6 +63,7 @@ describe('DiscussionComposer', () => {
         render(<Composer onSubmit={onSubmit} />);
         const box = screen.getByRole('textbox', { name: 'Message' });
         await user.click(box);
+        expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled')).toBe('true');
         await user.keyboard('Ask @mi');
         expect(await screen.findByRole('option', { name: 'Minh Nguyen' })).toBeTruthy();
         expect(screen.getByRole('option', { name: 'Mia Lund' })).toBeTruthy();

@@ -2,7 +2,7 @@
 import type { Component, Infolist, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { english } from '@/test/catalog';
@@ -15,6 +15,8 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 
 const entry = (name: string, label: string, extra = {}) => ({ component: 'TextEntry', name, label, ...extra });
+
+const section = (heading: string, ...children: object[]) => ({ component: 'Section', heading, children });
 
 const infolist: Infolist = {
     columns: { sm: 2 },
@@ -77,6 +79,89 @@ describe('InfolistRenderer', () => {
         );
         expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/words');
         expect(screen.queryByText('Loading Activity…')).toBeNull();
+    });
+
+    it('counts what a section lists beside its heading once the list has loaded', () => {
+        const comments = {
+            columns: {},
+            components: [
+                {
+                    component: 'Section',
+                    heading: 'Comments',
+                    lazy: 'comments',
+                    children: [
+                        {
+                            component: 'RepeatableEntry',
+                            name: 'comments',
+                            label: 'Comments',
+                            hiddenLabel: true,
+                            columns: {},
+                            children: [entry('body', 'Comment')],
+                        },
+                    ],
+                },
+            ] as Component[],
+        } as Infolist;
+        const item = (body: string) => ({ values: { body }, urls: {} });
+        const show = (lazyEntries?: object) => (
+            <InfolistRenderer
+                infolist={comments}
+                record={{}}
+                entryUrls={{}}
+                lazyEntries={lazyEntries as ComponentProps<typeof InfolistRenderer>['lazyEntries']}
+            />
+        );
+        const { rerender } = render(show());
+        expect(screen.getByRole('heading', { name: 'Comments' })).toBeTruthy();
+        rerender(show({ comments: { values: { comments: [item('One'), item('Two')] }, urls: {} } }));
+        expect(screen.getByRole('heading', { name: 'Comments 2' })).toBeTruthy();
+    });
+
+    it('puts what follows the infolist in its main column, beside the side column', () => {
+        const page = {
+            columns: {},
+            components: [
+                {
+                    component: 'Flex',
+                    from: 'lg',
+                    children: [
+                        { component: 'Group', children: [section('Article', entry('title', 'Title'))] },
+                        { component: 'Group', grow: false, children: [section('Publishing', entry('slug', 'Slug'))] },
+                    ],
+                },
+            ] as Component[],
+        } as Infolist;
+        render(
+            <InfolistRenderer
+                infolist={page}
+                record={{ title: 'Hello', slug: 'hello' }}
+                entryUrls={{}}
+                fillsPage
+                after={<p>Issues</p>}
+            />,
+        );
+        const order = [screen.getByText('Hello'), screen.getByText('Issues'), screen.getByText('hello')];
+        for (const [index, element] of order.slice(1).entries())
+            expect(order[index].compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('parts a formatted text without a label from the entries around it by a rule', () => {
+        const article = {
+            columns: {},
+            components: [
+                {
+                    component: 'Section',
+                    heading: 'Article',
+                    children: [entry('excerpt', 'Excerpt'), entry('body', 'Body', { html: true, hiddenLabel: true })],
+                },
+            ] as Component[],
+        } as Infolist;
+        render(
+            <InfolistRenderer infolist={article} record={{ excerpt: 'Short', body: '<p>Long</p>' }} entryUrls={{}} />,
+        );
+        const cell = (text: string) => screen.getByText(text).closest('[class*="min-w-0"][class*="col-"]')!;
+        expect(cell('Long').className).toContain('not-first:border-t');
+        expect(cell('Short').className).not.toContain('border-t');
     });
 
     it('shows a repeatable entry’s children for each of its records', () => {

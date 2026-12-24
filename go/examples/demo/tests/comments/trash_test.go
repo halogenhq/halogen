@@ -181,7 +181,7 @@ func TestThePostsThreadLeavesOutDeletedComments(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := admin.Get(fmt.Sprintf("/admin/forge/posts/%d", c.PostID)).AssertOK()
-	comments := view.ReloadOnly("lazyEntries.dates-words-and-comments").AssertOK().Prop[[]map[string]any]("lazyEntries.dates-words-and-comments.values.comments")
+	comments := view.ReloadOnly("lazyEntries.comments").AssertOK().Prop[[]map[string]any]("lazyEntries.comments.values.comments")
 	if len(comments) != want {
 		t.Errorf("the post shows %d comments, want %d", len(comments), want)
 	}

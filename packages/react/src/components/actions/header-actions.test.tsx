@@ -264,6 +264,37 @@ describe("A page header's actions (U8)", () => {
         ).toEqual(['Delete']);
     });
 
+    it('draws only the danger that an action declares, on the header and in its menus', async () => {
+        const revoke: Action = { name: 'revoke', label: 'Revoke', requiresConfirmation: false };
+        const pin: Action = { name: 'pin', label: 'Pin', color: 'info', requiresConfirmation: false };
+        const drop: Action = { name: 'drop', label: 'Drop', color: 'danger', requiresConfirmation: true };
+        render(
+            <PageHeader
+                title="Hello"
+                actions={
+                    <HeaderActions
+                        resource={resource}
+                        record={{ id: 1, title: 'Hello' }}
+                        actions={[revoke, archive, { group: [pin, drop] }]}
+                        states={{ revoke: { color: 'danger' }, archive: { color: 'warning' }, pin: {}, drop: {} }}
+                        choice="none"
+                    />
+                }
+            />,
+        );
+        const row = screen.getByRole('group', { name: 'Page actions' });
+        const shown = within(row).getByRole('button', { name: 'Revoke' });
+        expect(shown.dataset.halogenColor).toBe('danger');
+        expect(shown.dataset.halogenButton).toBe('solid');
+        expect(within(row).getByRole('button', { name: 'Archive' }).dataset.halogenColor).toBeUndefined();
+        fireEvent.click(within(row).getByRole('button', { name: 'More' }));
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getByRole('menuitem', { name: 'Drop' }).dataset.variant).toBe('destructive');
+        const item = within(menu).getByRole('menuitem', { name: 'Pin' });
+        expect(item.dataset.variant).toBe('default');
+        expect(item.className).not.toContain(colorClass('info', 'text'));
+    });
+
     describe('on a phone', () => {
         beforeEach(() => void vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390));
 

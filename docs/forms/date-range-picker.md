@@ -48,6 +48,8 @@ To rename the two inputs, use :rust[`start_label` and `end_label`]:go[`StartLabe
 
 ::include[../../php/examples/shop/docs/forms/date-range-picker.php#forms/date-time-picker/date-range-picker-end-labels]{meta='title="app/Admin/ProductResource.php"'}
 
+If the names of the inputs say enough, hide the range's own label using :rust[`hidden_label`]:go[`HiddenLabel`]:php[`hiddenLabel`]. Screen readers still read it.
+
 You may also explain the range below its inputs using :rust[`helper_text`]:go[`HelperText`]:php[`helperText`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/date_range_picker.rs#forms/date-time-picker/date-range-picker-4]{meta='title="src/admin/resources/products.rs" preview="A range named Sale with a sentence below it about the sale price."'}
@@ -190,6 +192,7 @@ The range only has the methods in this table.
 |---|---|---|---|---|
 | Range | `DateRangePicker::new` | `NewDateRangePicker` | `DateRangePicker::make` | Fill two columns from one calendar. |
 | Range label | `label` | `Label` | `label` | Name the whole range. |
+| Hidden label | `hidden_label` | `HiddenLabel` | `hiddenLabel` | Show the names of the inputs alone. |
 | End labels | `start_label`, `end_label` | `StartLabel`, `EndLabel` | `startLabel`, `endLabel` | Name each input. |
 | Help | `helper_text` | `HelperText` | `helperText` | Explain the range below its inputs. |
 | Required | `required` | `Required` | `required` | Ask for both ends. |

@@ -67,7 +67,10 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     !joined && 'flex-wrap',
                     balanced && 'grid',
                     (fullWidth || layout) && 'w-full',
+                    // A phone's row fills its field, for the thumb.
+                    joined && 'max-sm:w-full',
                     layout?.className,
+                    layout && 'gap-2',
                 )}
                 // The registry's group sets its gap through a style that one of its own replaces whole.
                 {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
@@ -88,12 +91,13 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             disabled={disabledOptions.includes(option.value) || undefined}
                             aria-invalid={!!error}
                             className={cn(
-                                colors[option.value] && colorClass(colors[option.value], 'pressed'),
+                                colorClass(colors[option.value] ?? 'primary', 'pressed'),
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
                                 'data-disabled:opacity-50',
                                 // Animating padding and shared borders would measure a partially joined row.
                                 grouped && 'transition-colors',
                                 (fullWidth || layout) && 'flex-1',
+                                joined && 'max-sm:flex-1',
                                 // Columns filled top to bottom flow blocks, which an inline button isn't.
                                 layout && gridDirection === 'column' && 'flex w-full',
                             )}

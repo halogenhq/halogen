@@ -22,7 +22,7 @@ use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::rich_content::{CustomBlock, replace_nodes};
 use crate::schema::{
     self, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, PhoneFormat, TextSize,
-    ValueColor, ValueLabel,
+    ValueColor, ValueIcon, ValueLabel,
 };
 use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
 
@@ -363,6 +363,23 @@ impl<M, V, S> TextEntry<M, V, S> {
             let value = self.spec.json(value.into_mapped());
             self.spec.builtin.colors.retain(|entry| entry.value != value);
             self.spec.builtin.colors.push(ValueColor { value, color });
+        }
+        self
+    }
+
+    /// Shows an icon with each value, as in `[("draft", Icon::Pencil)]`, or `Status::icons()` for a type that
+    /// implements [`HasIcon`](crate::HasIcon): in its [`badge`](Self::badge), or before a single value shown as
+    /// text. It wins over [`icon`](Self::icon), and a later icon for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
+        for (value, icon) in icons {
+            let value = self.spec.json(value.into_mapped());
+            self.spec.builtin.icons.retain(|entry| entry.value != value);
+            self.spec.builtin.icons.push(ValueIcon { value, icon });
         }
         self
     }
@@ -1078,6 +1095,7 @@ mod tests {
             .labels([("draft", "Draft"), ("published", "Published")])
             .colors([("published", Color::Success)])
             .colors([("published", Color::Info)])
+            .icons([("published", Icon::Eye), ("published", Icon::Check)])
             .copyable()
             .limit(40)
             .line_clamp(2)
@@ -1091,6 +1109,7 @@ mod tests {
             json!([{ "value": "draft", "label": "Draft" }, { "value": "published", "label": "Published" }])
         );
         assert_eq!(status["colors"], json!([{ "value": "published", "color": "info" }]));
+        assert_eq!(status["icons"], json!([{ "value": "published", "icon": "check" }]));
         assert_eq!(
             (&status["copyable"], &status["limit"], &status["lineClamp"]),
             (&json!(true), &json!(40), &json!(2))

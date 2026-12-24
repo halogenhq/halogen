@@ -55,7 +55,36 @@ export default function View({
     aiAccess,
 }: Props) {
     const t = useTranslator();
-    const view = (
+    const [code] = useState(() => preload((resource.infolist ?? resource.form).components, 'view'));
+    // The managers' tabs follow the record's own tab when the resource combines them.
+    const combined = relationManagersCombined === true && relationManagers.length > 0;
+    const managers = (content?: ReactNode) =>
+        relationManagers.length > 0 && (
+            <>
+                <RenderHook hook="relationManagerBefore" />
+                {/* Until the tabs' code arrives, a combined page shows its own tab alone, and another the first relation's
+                    table loading in its place. */}
+                <Suspense fallback={content ?? <TableSkeleton label={relationManagers[0].label} />}>
+                    <RelationManagers
+                        tabs={relationManagers}
+                        resource={resource}
+                        record={record}
+                        readOnly
+                        content={content ? { label: t('actions.view'), children: content } : undefined}
+                    />
+                </Suspense>
+                <RenderHook hook="relationManagerAfter" />
+            </>
+        );
+    const activity = (aiAccess || hasActivity) && (
+        <BrowserSuspense fallback={null}>
+            <After code={code}>
+                {aiAccess && <AiAccess state={aiAccess} />}
+                {hasActivity && <ActivitySection url={activityUrl} />}
+            </After>
+        </BrowserSuspense>
+    );
+    const view = (after?: ReactNode) => (
         <RecordView
             resource={resource}
             record={record}
@@ -65,43 +94,30 @@ export default function View({
             fileDetails={fileDetails}
             entryUrls={entryUrls}
             lazyEntries={lazyEntries ?? undefined}
+            after={after}
         />
     );
-    const [code] = useState(() => preload((resource.infolist ?? resource.form).components, 'view'));
-    // The managers' tabs follow the record's own tab when the resource combines them.
-    const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
         <SubNavigation items={subNavigation}>
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
-            <div className={cn('flex flex-col gap-6', !resource.infolist && formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-3 sm:gap-5', !resource.infolist && formWidth(resource.form))}>
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
-                {!combined && view}
-                {relationManagers.length > 0 && (
+                {combined ? (
                     <>
-                        <RenderHook hook="relationManagerBefore" />
-                        {/* Until the tabs' code arrives, a combined page shows its own tab alone, and another the first
-                            relation's table loading in its place. */}
-                        <Suspense fallback={combined ? view : <TableSkeleton label={relationManagers[0].label} />}>
-                            <RelationManagers
-                                tabs={relationManagers}
-                                resource={resource}
-                                record={record}
-                                readOnly
-                                content={combined ? { label: t('actions.view'), children: view } : undefined}
-                            />
-                        </Suspense>
-                        <RenderHook hook="relationManagerAfter" />
+                        {managers(view())}
+                        {activity}
                     </>
+                ) : (
+                    view(
+                        <>
+                            {managers()}
+                            {activity}
+                        </>,
+                    )
                 )}
-                <BrowserSuspense fallback={null}>
-                    <After code={code}>
-                        {aiAccess && <AiAccess state={aiAccess} />}
-                        {hasActivity && <ActivitySection url={activityUrl} />}
-                    </After>
-                </BrowserSuspense>
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
                 <RenderHook hook="pageFooterWidgetsAfter" />

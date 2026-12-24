@@ -82,6 +82,18 @@ export function headerSlots(
     return { primary, rest, folded, destructive };
 }
 
+type States = Record<string, RecordActionState>;
+
+// A page's header keeps only the danger that an action declares, or that its record gives it: any other colour there
+// would read as a state.
+function dangerOnly(item: ActionItem, states: States): ActionItem {
+    const declared = 'group' in item ? item.color : (states[item.name]?.color ?? item.color);
+    const color = declared === 'danger' ? declared : undefined;
+    return 'group' in item
+        ? { ...item, color, group: item.group.map((member) => dangerOnly(member, states)) }
+        : { ...item, color };
+}
+
 type BarProps = {
     items: ActionItem[];
     // The bar doesn't show an action without a state.
@@ -100,8 +112,8 @@ type BarProps = {
 };
 
 export function HeaderActionBar({
-    items,
-    states,
+    items: given,
+    states: givenStates,
     running,
     run,
     choice,
@@ -114,10 +126,17 @@ export function HeaderActionBar({
     const isFolded = useFoldsActions();
     const isPage = useIsPageHeader();
     const size = isPage ? 'lg' : 'md';
-    // A page's header has one filled action, in the panel's primary, and a colour there would read as a state.
-    const quiet: Partial<Action> = { outlined: true, ...(isPage && { color: undefined }) };
     const more = useRef<HTMLButtonElement>(null);
-    const slots = headerSlots(items, (action) => !!states[action.name], choice);
+    // A page's header has one filled action, in the panel's primary, and a colour there would read as a state. The
+    // declared colours pick the main action before the header leaves them out.
+    const slots = headerSlots(given, (action) => !!givenStates[action.name], choice);
+    const drawn = <T extends ActionItem>(item: T) => (isPage ? (dangerOnly(item, givenStates) as T) : item);
+    const states = isPage
+        ? Object.fromEntries(Object.entries(givenStates).map(([name, state]) => [name, { ...state, color: undefined }]))
+        : givenStates;
+    const primaryAction = slots.primary && drawn(slots.primary);
+    const folded = slots.folded.map(drawn);
+    const destructive = slots.destructive.map(drawn);
     const trigger = (action: Action, style: Partial<Action>) => (
         <ActionTrigger
             action={{ ...action, size: action.size ?? size, ...style }}
@@ -136,7 +155,7 @@ export function HeaderActionBar({
             onRun={() => run(action, more.current)}
         />
     );
-    const toolbar: ToolbarItem[] = slots.rest.map((item) =>
+    const toolbar: ToolbarItem[] = slots.rest.map(drawn).map((item) =>
         'group' in item
             ? {
                   key: groupKey(item),
@@ -160,13 +179,15 @@ export function HeaderActionBar({
                       </DropdownMenuGroup>
                   ),
               }
-            : { key: item.name, control: trigger(item, quiet), menuItem: menuItem(item) },
+            : {
+                  key: item.name,
+                  control: trigger(item, { outlined: !(isPage && item.color === 'danger') || item.outlined }),
+                  menuItem: menuItem(item),
+              },
     );
     const filled =
-        slots.primary &&
-        trigger(slots.primary, { color: isPage ? 'primary' : (slots.primary.color ?? 'primary'), outlined: false });
+        primaryAction && trigger(primaryAction, { color: primaryAction.color ?? 'primary', outlined: false });
     const end = primary ?? filled;
-    const { folded, destructive } = slots;
     if (toolbar.length === 0 && !end && !controls && folded.length === 0 && destructive.length === 0) return null;
     const menuEnd = (folded.length > 0 || destructive.length > 0) && (
         <>

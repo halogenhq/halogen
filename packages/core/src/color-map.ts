@@ -24,8 +24,9 @@ const ROLES = {
     // An outlined control, whose boundary and hover beat the registry's own dark ones.
     outline:
         'border-(--tone)/50 text-(--tone-text) hover:bg-(--tone)/10 hover:text-(--tone-text) dark:border-(--tone)/50 dark:hover:bg-(--tone)/20',
-    // A pressed toggle, whose tint is a badge's.
-    pressed: 'data-pressed:bg-(--tone)/10 data-pressed:text-(--tone-text) dark:data-pressed:bg-(--tone)/20',
+    // A pressed toggle, filled as a button in the colour is.
+    pressed:
+        'data-pressed:border-(--tone) data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground) hover:data-pressed:bg-(--tone)/80',
     // A switch's track while it is on, and while it is off.
     checked: 'data-checked:bg-(--tone)',
     // Dark too, where the registry gives an unchecked track a fill of its own.
@@ -44,7 +45,6 @@ const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
         subtle: 'bg-secondary text-secondary-foreground',
         tint: 'bg-muted',
         surface: 'border-border bg-muted text-foreground',
-        pressed: 'data-pressed:bg-muted data-pressed:text-foreground dark:data-pressed:bg-muted',
         unchecked: 'data-unchecked:bg-input',
     },
 };

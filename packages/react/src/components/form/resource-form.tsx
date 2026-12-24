@@ -274,7 +274,7 @@ function DraftedForm({
             }}
             className={formWidth(resource.form)}
         >
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3 sm:gap-5">
                 <RecordPresence presence={presence} />
                 <RecordChangedBanner
                     change={change}

@@ -11,7 +11,7 @@ export function StickyActionBar({ className, children }: { className?: string; c
             <Card
                 size="sm"
                 className={cn(
-                    'flex-row flex-wrap items-center gap-2 overflow-visible px-4 group-data-stuck/bar:shadow-lg max-sm:flex-row-reverse max-sm:rounded-none max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none! max-sm:ring-0 max-sm:*:data-[slot=button]:grow max-sm:*:data-[slot=button]:first:grow-999',
+                    'flex-row flex-wrap items-center gap-2 overflow-visible px-(--card-spacing) group-data-stuck/bar:shadow-lg max-sm:flex-row-reverse max-sm:rounded-none max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none! max-sm:ring-0 max-sm:*:data-[slot=button]:grow max-sm:*:data-[slot=button]:first:grow-999',
                     className,
                 )}
             >

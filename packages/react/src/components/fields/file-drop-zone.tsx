@@ -66,7 +66,7 @@ export function FileDropZone({
                     <Button
                         type="button"
                         variant="link"
-                        className="h-auto p-0 focus-visible:ring-2 aria-invalid:border-transparent aria-invalid:not-focus-visible:ring-0"
+                        className="h-auto p-0 underline focus-visible:ring-2 aria-invalid:border-transparent aria-invalid:not-focus-visible:ring-0"
                     />
                 )
             }

@@ -36,6 +36,12 @@
                                 "value": "published",
                                 "color": "success"
                             }
+                        ],
+                        "icons": [
+                            {
+                                "value": "published",
+                                "icon": "check"
+                            }
                         ]
                     },
                     {

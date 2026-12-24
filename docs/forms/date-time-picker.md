@@ -35,7 +35,7 @@ Bind the picker to a `time.Time` or `date.Date` field, or to a pointer to one.
 Your model must cast the column to `datetime` or `date`, or to the immutable form of one.
 :::
 
-The picker shows a moment in the user's time zone, with its offset beside the time. The form always submits it in UTC, so two people in different places save the same moment.
+The picker shows a moment in the user's time zone, with its offset beside the time. The form always submits it in UTC, so two people in different places save the same moment. When several inputs beside each other share a zone, the form shows it once, after the last of them.
 
 If the user chooses a date without a time, Halogen fills in midnight. If they clear the input, a nullable column saves `null`.
 

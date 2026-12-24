@@ -109,7 +109,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     </TabsContent>
                 )}
                 {tabs.map((tab) => (
-                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-6 pt-2">
+                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-3 pt-2 sm:gap-5">
                         {tab.managers?.length
                             ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
                             : manager(tab, false, opened && open === tab.name)}
@@ -137,18 +137,13 @@ type SectionProps = {
 function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
-        <h2 id={id} className="flex items-center gap-2 text-base font-medium">
+        <h2 id={id} className="flex min-w-0 items-center gap-2 text-base font-semibold">
             {tab.icon && <Icon name={tab.icon} className="size-4 text-muted-foreground" />}
             {tab.label}
             {badge && <TabBadge badge={badge} />}
         </h2>
     );
-    const loading = (
-        <div className="flex flex-col gap-3">
-            {title}
-            <TableSkeleton label={tab.label} />
-        </div>
-    );
+    const loading = <TableSkeleton label={tab.label} heading={title} />;
     const table = (
         <WhenShown prop={managerProp(tab.name)} eager={eager && !wait} wait={wait} fallback={loading}>
             <Suspense fallback={loading}>

@@ -248,7 +248,12 @@ export default function Show({
 // The links to the profile's sections, the form's and then the panel's own.
 function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
-    return <TableOfContents headings={[...headings, ...sections.filter((section): section is string => !!section)]} />;
+    return (
+        <TableOfContents
+            isLine
+            headings={[...headings, ...sections.filter((section): section is string => !!section)]}
+        />
+    );
 }
 
 Show.layout = (props: Props & SharedProps): PageLayout => [

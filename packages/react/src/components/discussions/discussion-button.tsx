@@ -19,7 +19,7 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
     const { props } = usePage();
     const seenKey = lastSeenKey(props, discussion.url);
-    const side = useSidePanel('discussion', { title: t('discussions.title') });
+    const side = useSidePanel('discussion', { title: t('discussions.title'), isSheet: true });
     const open = side.isOpen;
     const [unread, setUnread] = useState(0);
 

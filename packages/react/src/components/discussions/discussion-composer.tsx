@@ -7,10 +7,10 @@ import {
     type TextEditorAdapter,
     type TriggerDefinition,
 } from '@ui-sdk/react/trigger-menu';
+import { ArrowUpIcon } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
-import { Button } from '@/components/patterns/button';
-import { Textarea } from '@/components/ui/textarea';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group';
 import { useTranslator } from '@/lib/i18n';
 
 // `@` opens the menu of the users who may read the discussion, which the server searches, and Enter with Cmd or Ctrl
@@ -80,41 +80,52 @@ export function DiscussionComposer({
     }
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-2">
-            <TriggerMenu
-                editor={editor}
-                triggers={triggers}
-                onSelect={(value) => {
-                    const user = found.current.get(value);
-                    if (user) setPicked((users) => [...users, user]);
-                }}
-            >
-                <Textarea
-                    ref={(element) => {
-                        box.current = element;
-                        if (element && editor?.element !== element) setEditor(textFieldAdapter(element));
+        <form onSubmit={submit}>
+            <InputGroup>
+                <TriggerMenu
+                    editor={editor}
+                    triggers={triggers}
+                    onSelect={(value) => {
+                        const user = found.current.get(value);
+                        if (user) setPicked((users) => [...users, user]);
                     }}
-                    value={value}
-                    aria-label={label}
-                    placeholder={placeholder}
-                    autoFocus={autoFocus}
-                    rows={3}
-                    className="max-h-48 min-h-20 resize-none"
-                    onChange={(event) => onChange(event.target.value)}
-                    onKeyDown={keyDown}
-                />
-                <MentionList label={t('discussions.mentions.label')} empty={t('discussions.mentions.empty')} />
-            </TriggerMenu>
-            <div className="flex justify-end gap-2">
-                {onCancel && (
-                    <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-                        {t('discussions.composer.cancel')}
-                    </Button>
-                )}
-                <Button type="submit" size="sm" disabled={sending || isBlankText(value)}>
-                    {submitLabel}
-                </Button>
-            </div>
+                >
+                    <InputGroupTextarea
+                        ref={(element) => {
+                            box.current = element;
+                            if (element && editor?.element !== element) setEditor(textFieldAdapter(element));
+                        }}
+                        value={value}
+                        aria-label={label}
+                        placeholder={placeholder}
+                        autoFocus={autoFocus}
+                        rows={2}
+                        className="max-h-48 min-h-12"
+                        onChange={(event) => onChange(event.target.value)}
+                        onKeyDown={keyDown}
+                    />
+                    <MentionList label={t('discussions.mentions.label')} empty={t('discussions.mentions.empty')} />
+                </TriggerMenu>
+                <InputGroupAddon align="block-end" className="justify-end">
+                    {onCancel && (
+                        <InputGroupButton size="sm" onClick={onCancel}>
+                            {t('discussions.composer.cancel')}
+                        </InputGroupButton>
+                    )}
+                    <InputGroupButton
+                        type="submit"
+                        variant="default"
+                        size="icon-sm"
+                        // The registry fades the whole group around a button that is disabled by its native attribute.
+                        className="data-disabled:opacity-50"
+                        aria-label={submitLabel}
+                        disabled={sending || isBlankText(value)}
+                        focusableWhenDisabled
+                    >
+                        <ArrowUpIcon aria-hidden="true" />
+                    </InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
         </form>
     );
 }

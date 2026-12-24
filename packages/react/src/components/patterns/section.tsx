@@ -76,10 +76,17 @@ export function Section({
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
     const header = (title || description || actions || collapsible) && (
         <CardHeader className={cn('gap-y-0', onPage && 'px-0 @3xl:pt-4')}>
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div
+                className={cn(
+                    'flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-2',
+                    description ? 'items-start' : 'items-center',
+                )}
+            >
                 <div className="flex min-w-0 flex-col gap-1">
                     {title && (
-                        <CardTitle>
+                        <CardTitle
+                            className={cn('font-semibold', variant !== 'flat' && 'group-data-[size=sm]/card:text-base')}
+                        >
                             <Heading id={headingId} className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
                                 {icon}
                                 {title}
@@ -91,7 +98,7 @@ export function Section({
                 {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
             {collapsible && (
-                <CardAction className="row-span-1">
+                <CardAction className={cn('row-span-1', !description && 'self-center')}>
                     <CollapsibleTrigger
                         render={<Button type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId} />}
                     >

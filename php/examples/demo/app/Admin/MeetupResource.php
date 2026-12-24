@@ -38,14 +38,15 @@ use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
-use Halogen\Form\Fieldset;
 use Halogen\Form\FileUpload;
+use Halogen\Form\Flex;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
 use Halogen\Form\Hidden;
 use Halogen\Form\Repeater;
 use Halogen\Form\RichEditor;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\TableColumn;
 use Halogen\Form\TagsInput;
@@ -62,6 +63,7 @@ use Halogen\ResourceRelationManager;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\ContainerSize;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
@@ -152,135 +154,150 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function form(Columns $meetup): Form
     {
         return Form::make([
-            TextInput::make($meetup->title)->required()->maxLength(255)->columnSpanFull(),
-            ToggleButtons::enum($meetup->kind)->default(MeetupKind::Talk)->grouped()->columnSpan(1),
-            // Masterclasses are by invitation: the form shows the level and can't choose it.
-            Select::make($meetup->level)
-                ->options(self::levels(Level::Open))
-                ->optionGroups([
-                    __('Hands-on') => self::levels(Level::Beginner, Level::Intermediate),
-                    __('Deep dives') => self::levels(Level::Advanced, Level::Masterclass),
-                ])
-                ->disabledOptions(Level::Masterclass)
-                ->default(Level::Open)
-                ->columnSpan(1),
-            Group::make()->columns(2)->columnSpanFull()->schema([
-                // Venues book their rooms by the quarter hour, and the registration closes on one too.
-                DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
-                    ->label(__('When'))
-                    ->startLabel(__('Starts at'))
-                    ->endLabel(__('Ends at'))
-                    ->required()
-                    ->timezone(self::TIMEZONE)
-                    ->minutesStep(15)
-                    ->columnSpanFull(),
-                DateTimePicker::make($meetup->registration_closes_at)
-                    ->timezone(self::TIMEZONE)
-                    ->minutesStep(15)
-                    ->beforeOrEqual($meetup->starts_at)
-                    ->helperText(__('No later than the start')),
+            Flex::make()->from(ContainerSize::ThreeXl)->schema([
+                Group::make()->schema([
+                    Section::make(__('Details'))->schema([
+                        TextInput::make($meetup->title)->required()->maxLength(255)->autofocus(),
+                        ToggleButtons::enum($meetup->kind)->default(MeetupKind::Talk)->grouped(),
+                        // The website shows the blurb, so its images keep their public URLs, and it links the chapter's calendar feed.
+                        RichEditor::make($meetup->description)
+                            ->toolbarButtons([
+                                [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                                [RichEditorTool::BulletList],
+                                [RichEditorTool::AttachFiles],
+                            ])
+                            ->linkProtocols('webcal')
+                            ->fileAttachmentsDisk('public')
+                            ->fileAttachmentsDirectory('meetups'),
+                    ]),
+                    Section::make(__('When and where'))->columns(2)->schema([
+                        // Venues book their rooms by the quarter hour, and the registration closes on one too.
+                        DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
+                            ->label(__('When'))
+                            ->hiddenLabel()
+                            ->startLabel(__('Starts at'))
+                            ->endLabel(__('Ends at'))
+                            ->required()
+                            ->timezone(self::TIMEZONE)
+                            ->minutesStep(15)
+                            ->columnSpanFull(),
+                        DateTimePicker::make($meetup->registration_closes_at)
+                            ->timezone(self::TIMEZONE)
+                            ->minutesStep(15)
+                            ->beforeOrEqual($meetup->starts_at)
+                            ->helperText(__('No later than the start')),
+                        Toggle::make($meetup->online)->columnSpanFull(),
+                        Select::relationship($meetup->venue->name)
+                            ->label(__('Venue'))
+                            ->nullable()
+                            ->optionLabelUsing(fn (Venue $venue): string => "{$venue->name} ({$venue->city})")
+                            ->preload()
+                            ->hiddenWhen(field($meetup->online)->isTrue())
+                            ->prohibitedIf($meetup->online, true)
+                            // A meetup fills its venue's room, and the organiser can still lower the capacity.
+                            ->afterStateUpdated(function (FormState $state) use ($meetup): void {
+                                $venue = Venue::query()->find($state->get($meetup->venue_id));
+                                if ($venue !== null) {
+                                    $state->set($meetup->capacity, $venue->capacity);
+                                }
+                            })
+                            ->columnSpanFull(),
+                        Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
+                            Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream'))->status(Status::Info)->footerActions([TestStream::class]),
+                            TextInput::make($meetup->stream_url)
+                                ->label(__('Stream URL'))
+                                ->url()
+                                ->startsWith('https://')
+                                ->validationAttribute(__('stream address'))
+                                ->nullable()
+                                ->required(),
+                        ]),
+                        TextInput::make($meetup->stream_key)
+                            ->password()
+                            ->revealable()
+                            ->nullable()
+                            ->maxLength(255)
+                            ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
+                            ->columnSpanFull(),
+                    ]),
+                    Section::make(__('Programme'))->schema([
+                        $this->speakers($meetup),
+                        $this->agenda($meetup),
+                    ]),
+                    Section::make(__('Files'))->schema([
+                        // The event page offers each deck under the name its speaker gave it.
+                        FileUpload::make($meetup->slides)
+                            ->disk('public')
+                            ->directory('slides')
+                            ->acceptedFileTypes('application/pdf')
+                            ->maxSize(20_480)
+                            ->storeFileNamesIn($meetup->slide_names)
+                            ->downloadable()
+                            ->openable()
+                            ->columnSpanFull(),
+                        Hidden::make($meetup->slide_names),
+                    ]),
+                ]),
+                Group::make()->withoutGrow()->schema([
+                    Section::make(__('Seats and price'))->columns(['default' => 2])->schema([
+                        TextInput::make($meetup->capacity)->minValue(1)->placeholder(__('Unlimited'))->columnSpanFull(),
+                        TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled())->columnSpanFull(),
+                        // The organiser sees at once when the sponsors leave no seat for public registration.
+                        Callout::make(__('Sponsors hold every seat'))
+                            ->description(__('Public registration has no seats left until the capacity grows'))
+                            ->status(Status::Warning)
+                            ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
+                            ->columnSpanFull(),
+                        Select::boolean($meetup->paid)->label(__('Paid entry'))->default(false),
+                        TextInput::make($meetup->price)
+                            ->money('VND')
+                            ->minValue(10_000)
+                            ->multipleOf(1_000)
+                            ->requiredWhen(field($meetup->paid)->isTrue())
+                            ->disabledWhen(field($meetup->paid)->isTrue()->not())
+                            ->prohibitedUnless($meetup->paid, true),
+                    ]),
+                    Section::make(__('Audience'))->schema([
+                        // Masterclasses are by invitation: the form shows the level and can't choose it.
+                        Select::make($meetup->level)
+                            ->options(self::levels(Level::Open))
+                            ->optionGroups([
+                                __('Hands-on') => self::levels(Level::Beginner, Level::Intermediate),
+                                __('Deep dives') => self::levels(Level::Advanced, Level::Masterclass),
+                            ])
+                            ->disabledOptions(Level::Masterclass)
+                            ->default(Level::Open),
+                        // The first language is the one that the meetup is held in.
+                        Select::make($meetup->languages)
+                            ->options([
+                                'vi' => __('Vietnamese'),
+                                'en' => __('English'),
+                                'zh' => __('Chinese'),
+                                'ja' => __('Japanese'),
+                                'ko' => __('Korean'),
+                                'fr' => __('French'),
+                            ])
+                            ->multiple()
+                            ->searchable()
+                            ->minItems(1)
+                            ->maxItems(3)
+                            ->reorderable()
+                            ->default('vi'),
+                        CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->bulkToggleable(),
+                    ]),
+                    Section::make(__('Discovery'))->schema([
+                        TagsInput::make($meetup->hashtags)
+                            ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
+                            ->tagPrefix('#')
+                            ->splitKeys(SplitKey::Space, SplitKey::Comma)
+                            ->color(Color::Info)
+                            ->maxItems(6)
+                            ->tagRules('alpha_dash', 'max:30'),
+                        TagsInput::separated($meetup->keywords, ','),
+                    ]),
+                ]),
             ]),
-            Toggle::make($meetup->online),
-            Select::relationship($meetup->venue->name)
-                ->label(__('Venue'))
-                ->nullable()
-                ->optionLabelUsing(fn (Venue $venue): string => "{$venue->name} ({$venue->city})")
-                ->preload()
-                ->hiddenWhen(field($meetup->online)->isTrue())
-                ->prohibitedIf($meetup->online, true)
-                // A meetup fills its venue's room, and the organiser can still lower the capacity.
-                ->afterStateUpdated(function (FormState $state) use ($meetup): void {
-                    $venue = Venue::query()->find($state->get($meetup->venue_id));
-                    if ($venue !== null) {
-                        $state->set($meetup->capacity, $venue->capacity);
-                    }
-                }),
-            Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
-                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream'))->status(Status::Info)->footerActions([TestStream::class]),
-                TextInput::make($meetup->stream_url)
-                    ->label(__('Stream URL'))
-                    ->url()
-                    ->startsWith('https://')
-                    ->validationAttribute(__('stream address'))
-                    ->nullable()
-                    ->required(),
-            ]),
-            TextInput::make($meetup->stream_key)
-                ->password()
-                ->revealable()
-                ->nullable()
-                ->maxLength(255)
-                ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
-                ->columnSpanFull(),
-            TextInput::make($meetup->capacity)->minValue(1)->placeholder(__('Unlimited'))->columnSpan(1),
-            TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled())->columnSpan(1),
-            // The organiser sees at once when the sponsors leave no seat for public registration.
-            Callout::make(__('Sponsors hold every seat'))
-                ->description(__('Public registration has no seats left until the capacity grows'))
-                ->status(Status::Warning)
-                ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
-                ->columnSpanFull(),
-            Select::boolean($meetup->paid)->label(__('Paid entry'))->default(false)->columnStart(1)->columnSpan(1),
-            TextInput::make($meetup->price)
-                ->money('VND')
-                ->minValue(10_000)
-                ->multipleOf(1_000)
-                ->requiredWhen(field($meetup->paid)->isTrue())
-                ->disabledWhen(field($meetup->paid)->isTrue()->not())
-                ->prohibitedUnless($meetup->paid, true)
-                ->columnSpan(1),
-            Fieldset::make(__('Discovery'))->withoutBorder()->columnSpanFull()->schema([
-                TagsInput::make($meetup->hashtags)
-                    ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
-                    ->tagPrefix('#')
-                    ->splitKeys(SplitKey::Space, SplitKey::Comma)
-                    ->color(Color::Info)
-                    ->maxItems(6)
-                    ->tagRules('alpha_dash', 'max:30'),
-                TagsInput::separated($meetup->keywords, ','),
-            ]),
-            // The first language is the one that the meetup is held in.
-            Select::make($meetup->languages)
-                ->options([
-                    'vi' => __('Vietnamese'),
-                    'en' => __('English'),
-                    'zh' => __('Chinese'),
-                    'ja' => __('Japanese'),
-                    'ko' => __('Korean'),
-                    'fr' => __('French'),
-                ])
-                ->multiple()
-                ->searchable()
-                ->minItems(1)
-                ->maxItems(3)
-                ->reorderable()
-                ->default('vi'),
-            CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
-            // The website shows the blurb, so its images keep their public URLs, and it links the chapter's calendar feed.
-            RichEditor::make($meetup->description)
-                ->toolbarButtons([
-                    [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
-                    [RichEditorTool::BulletList],
-                    [RichEditorTool::AttachFiles],
-                ])
-                ->linkProtocols('webcal')
-                ->fileAttachmentsDisk('public')
-                ->fileAttachmentsDirectory('meetups')
-                ->columnSpanFull(),
-            // The event page offers each deck under the name its speaker gave it.
-            FileUpload::make($meetup->slides)
-                ->disk('public')
-                ->directory('slides')
-                ->acceptedFileTypes('application/pdf')
-                ->maxSize(20_480)
-                ->storeFileNamesIn($meetup->slide_names)
-                ->downloadable()
-                ->openable()
-                ->columnSpanFull(),
-            Hidden::make($meetup->slide_names),
-            $this->speakers($meetup),
-            $this->agenda($meetup),
-        ])->columns(2);
+        ])->tableOfContents();
     }
 
     public function infolist(Columns $meetup): Infolist

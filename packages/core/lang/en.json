@@ -686,6 +686,8 @@
     "forms.fields.date.month": "Month",
     "forms.fields.date.year": "Year",
     "forms.fields.date.time": "Time of :label",
+    "forms.fields.date.time_placeholder": "Time",
+    "forms.fields.date.time_zone": "Time zone",
     "forms.fields.date.range_incomplete": "Enter both dates: :label is empty",
     "forms.fields.slider.low": "Low end of :label",
     "forms.fields.slider.high": "High end of :label",

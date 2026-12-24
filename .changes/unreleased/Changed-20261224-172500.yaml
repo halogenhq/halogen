@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The buttons of a page''s header are neutral, whatever colour an action declares. Only `danger` keeps its colour.'
+time: 2026-12-24T17:25:00.000000+07:00

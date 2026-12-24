@@ -70,6 +70,14 @@ Here, the names and colors come from the `OrderStatus` enum. You may also pass a
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last one.
 
+To put an icon in the badge of each value, use :rust[`icons`]:go[`EnumIcons`, or `Icons` with pairs from `table.ValueIcon`]:php[`icons`]:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/badge-icon]{meta='title="src/admin/resources/orders.rs" preview="A Shipped badge with a truck before its name."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/badge-icon]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/badge-icon]{meta='title="app/Admin/OrderResource.php"'}
+
 The :rust[`color`]:go[`Color`]:php[`color`] method sets one color for every value. It also works on text without a badge:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones in green."'}
@@ -608,6 +616,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
+| Icon of each value | `icons` | `Icons`, `EnumIcons` | `icons` | Show an icon in each value's badge. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |

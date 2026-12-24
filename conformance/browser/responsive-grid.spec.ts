@@ -1,5 +1,5 @@
-// Layout by the room a region has, not the window's (P64): a form's `Grid::new()` lays its fields side by side once its
-// own box is 28 rem (448 px) wide, so the Post form's stage and tags share a row on a wide window and stack on a phone
+// Layout by the room a region has, not the window's (P64): a section's `columns(2)` lays its fields side by side once its
+// own box is 28 rem (448 px) wide, so the Post form's tags and category share a row on a wide window and stack on a phone
 // or beside a docked sidebar that leaves the form narrow; a meetup speaker's `columns(2)` puts name and topic side by
 // side on the meetup's page and one under the other in the Add speakers slide-over, which is 448 px wide, with no code
 // of its own; and the speakers' table on a phone keeps each word of a cell whole, scrolling sideways when it must. It
@@ -13,13 +13,12 @@ const TWO_COLUMNS = 448;
 
 /**
  * The boxes of the grid items in `root` that hold the fields labelled `labels`, and of the grid that holds the first.
- * A field of buttons, such as the stage's, is named by its fieldset's legend rather than a label.
  */
 function boxes(root: Locator, ...labels: string[]) {
     return root.evaluate((root, labels) => {
         const items = labels.map((text) => {
-            const label = [...root.querySelectorAll('label, legend')].find((label) => label.textContent === text);
-            let item = label;
+            const label = [...root.querySelectorAll('label')].find((label) => label.textContent === text);
+            let item: Element | undefined = label;
             while (item?.parentElement && getComputedStyle(item.parentElement).display !== 'grid') {
                 item = item.parentElement;
             }
@@ -64,7 +63,7 @@ test("the post form's grid follows its own width at every window width", async (
         await signIn(page, 'admin');
         await page.goto('/admin/forge/posts/create');
         await page.getByLabel('Title', { exact: true }).waitFor();
-        const { together, width: grid } = await sideBySide(form(page), 'Stage', 'Tags');
+        const { together, width: grid } = await sideBySide(form(page), 'Tags', 'Category');
         expect(together, `at ${width}px the grid is ${grid}px wide`).toBe(grid >= TWO_COLUMNS);
         if (width === 390) expect(together, 'a phone stacks them').toBe(false);
         if (width === 1920) expect(together, 'a wide window sets them side by side').toBe(true);

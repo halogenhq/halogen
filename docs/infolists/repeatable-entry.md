@@ -140,7 +140,7 @@ A repeatable entry also has the [methods that entries share](entries.md).
 | Stored items | `RepeatableEntry::new` | `NewRepeatableEntry` | `RepeatableEntry::make` | Read a list from one field. |
 | Related records | `RepeatableEntry::relationship` | `NewRelationshipRepeatableEntry` | `RepeatableEntry::relationship` | Read a relationship to many records. |
 | Contents | `schema` | `Schema` | `schema` | Set the entries that each item shows. |
-| Arrangement | `grid`, `columns` | `Grid`, `Columns` | `grid`, `columns` | Set the items in a row and the columns inside each. |
+| Arrangement | `grid`, `columns` | `Grid`, `Columns`, `ResponsiveColumns` | `grid`, `columns` | Set the items in a row and the columns inside each. |
 | Plain list | `without_container` | `WithoutContainer` | `withoutContainer` | Leave out the lines or cards between the items. |
 | Table | `table`, `TableColumn::new` | `Table`, `NewTableColumn` | `table`, `TableColumn::make` | Show the items as rows under headings. |
 | Heading | `hidden_header_label`, `wrap_header` | `HiddenHeaderLabel`, `WrapHeader` | `hiddenHeaderLabel`, `wrapHeader` | Hide a heading from view or let it wrap. |
