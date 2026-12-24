@@ -155,7 +155,7 @@ export function FormRenderer({
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
-    useEffect(() => preload(components, operation), [components, operation]);
+    useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
         <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-6">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />

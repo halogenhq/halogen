@@ -7,9 +7,10 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { use, useState, type ReactNode } from 'react';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
-import { Suspense } from '@/components/suspense';
-import { chunks } from '@/components/form/form-chunks';
+import { BrowserSuspense, Suspense } from '@/components/suspense';
+import { chunks, preload } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
@@ -66,6 +67,7 @@ export default function View({
             lazyEntries={lazyEntries ?? undefined}
         />
     );
+    const [code] = useState(() => preload((resource.infolist ?? resource.form).components, 'view'));
     // The managers' tabs follow the record's own tab when the resource combines them.
     const combined = relationManagersCombined === true && relationManagers.length > 0;
     return (
@@ -94,18 +96,24 @@ export default function View({
                         <RenderHook hook="relationManagerAfter" />
                     </>
                 )}
-                {aiAccess && (
-                    <Suspense fallback={null}>
-                        <AiAccess state={aiAccess} />
-                    </Suspense>
-                )}
-                {hasActivity && <ActivitySection url={activityUrl} />}
+                <BrowserSuspense fallback={null}>
+                    <After code={code}>
+                        {aiAccess && <AiAccess state={aiAccess} />}
+                        {hasActivity && <ActivitySection url={activityUrl} />}
+                    </After>
+                </BrowserSuspense>
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
                 <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );
+}
+
+// What follows the record waits for the code that draws it, which would push it down the page as it lands.
+function After({ code, children }: { code: Promise<unknown>; children: ReactNode }) {
+    use(code);
+    return children;
 }
 
 View.layout = (props: Props & SharedProps): PageLayout => {
