@@ -9,6 +9,8 @@ parameters:
         - react/tests
         - src
         - tests
+        - svelte/src
+        - svelte/tests
         - vue/src
         - vue/tests
     excludePaths:

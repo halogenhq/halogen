@@ -45,4 +45,5 @@ deny = [
     { crate = "rusqlite", reason = "the host picks the database driver" },
     { crate = "halogen-react", reason = "a renderer depends on halogen, never the reverse (D57)" },
     { crate = "halogen-vue", reason = "a renderer depends on halogen, never the reverse (D57)" },
+    { crate = "halogen-svelte", reason = "a renderer depends on halogen, never the reverse (D57)" },
 ]
