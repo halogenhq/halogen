@@ -27,10 +27,13 @@ test("a venue's amenities keep their gap, and its postal code and city share one
     // The group holds one row from 20 rem, which the venue's form gives it on most phones, and stacks on the narrowest.
     for (const width of [1440, 1280, 1024, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
-        const city = await box(page.getByRole('combobox', { name: 'City' }));
-        expect(Math.round(city.y), `the city sits beside the postal code at ${width}`).toBe(Math.round(postal.y));
-        expect(city.width, `the city keeps its two columns at ${width}`).toBeGreaterThan(postal.width);
+        // What stands above may still settle at the new width between the two reads.
+        await expect(async () => {
+            const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
+            const city = await box(page.getByRole('combobox', { name: 'City' }));
+            expect(Math.round(city.y), `the city sits beside the postal code at ${width}`).toBe(Math.round(postal.y));
+            expect(city.width, `the city keeps its two columns at ${width}`).toBeGreaterThan(postal.width);
+        }).toPass({ timeout: 5000 });
     }
     for (const width of [320]) {
         await page.setViewportSize({ width, height: 900 });

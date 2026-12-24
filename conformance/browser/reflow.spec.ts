@@ -735,7 +735,11 @@ test.describe("the panel's details hold", () => {
                     .first()
                     .evaluate((link) => {
                         const range = document.createRange();
-                        range.selectNodeContents(document.createTreeWalker(link, NodeFilter.SHOW_TEXT).nextNode()!);
+                        // A renderer may mark its places with empty texts.
+                        const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, (node) =>
+                            node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+                        );
+                        range.selectNodeContents(texts.nextNode()!);
                         const first = range.getClientRects()[0];
                         return first.top + first.height / 2;
                     });

@@ -28,7 +28,11 @@ test("a list's headers and rows", async ({ page }) => {
     );
     // Where the label's text starts, inside its sort button, and where the cells' text starts, inside their padding.
     const label = await sorted.getByRole('button').evaluate((button) => {
-        const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!;
+        // A renderer may mark its places with empty texts.
+        const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (node) =>
+            node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+        );
+        const text = texts.nextNode()!;
         const range = document.createRange();
         range.selectNodeContents(text);
         return range.getBoundingClientRect().x;
