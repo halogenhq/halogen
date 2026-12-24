@@ -355,12 +355,7 @@ async fn a_card_says_that_a_password_in_a_list_changes(app: Application) -> lara
             "update-record",
             json!({ "resource": "keyed-meetups", "key": meetup.id, "version": version, "values": values }),
         )]);
-        let asked = app
-            .halogen()
-            .tenant(&forge)
-            .assistant(&admin)
-            .send("Change it")
-            .await;
+        let asked = app.halogen().tenant(&forge).assistant(&admin).send("Change it").await;
         let proposal = asked.parts().iter().find_map(|part| match part {
             ConversationPart::Tool(tool) => tool.approval.as_ref()?.descriptor.clone(),
             _ => None,
