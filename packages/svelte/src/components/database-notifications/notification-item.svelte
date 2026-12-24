@@ -66,12 +66,12 @@
         <div class="flex items-baseline gap-3">
             <!-- A long word, such as a URL, breaks rather than widening the drawer, which fills a phone's screen. -->
             <p id={title} class={cn('min-w-0 flex-1 text-sm wrap-anywhere', readAt ? 'font-normal' : 'font-semibold')}>
-                {#if !readAt}<span class="sr-only">{t('notifications.unread_label')}</span>{/if}
-                {notification.title}
-                {#if !readAt}
-                    <span aria-hidden="true" class="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
-                    ></span>
-                {/if}
+                {#if !readAt}<span class="sr-only">
+                        {t('notifications.unread_label')}{' '}
+                    </span>{/if}{notification.title}{#if !readAt}<span
+                        aria-hidden="true"
+                        class="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
+                    ></span>{/if}
             </p>
             {#if date}
                 <Tip text={date.full}>

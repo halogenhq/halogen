@@ -43,13 +43,16 @@
     // finds.
     usePolling(
         untrack(() => settings.pollingInterval ?? 0),
-        () => ({
-            only: ['unreadDatabaseNotificationsCount'],
-            onSuccess: (page) => {
-                const after = page.props.unreadDatabaseNotificationsCount ?? 0;
-                if (after > count) announce(t('notifications.unread', { count: after }));
-            },
-        }),
+        () => {
+            const before = count;
+            return {
+                only: ['unreadDatabaseNotificationsCount'],
+                onSuccess: (page) => {
+                    const after = page.props.unreadDatabaseNotificationsCount ?? 0;
+                    if (after > before) announce(t('notifications.unread', { count: after }));
+                },
+            };
+        },
         () => !!settings.pollingInterval,
     );
 
