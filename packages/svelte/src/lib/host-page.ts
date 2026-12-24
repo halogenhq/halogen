@@ -54,7 +54,10 @@ export async function hostPage(name: string): Promise<PageModule> {
     return module;
 }
 
-const missingPage = (name: string, isBroken: boolean): PageModule => ({
-    default: bound(MissingPage, { name, isBroken }),
-    layout: (props: SharedProps): PageLayout => [AppLayout, layoutOfMissing(props, name, isBroken)],
-});
+async function missingPage(name: string, isBroken: boolean): Promise<PageModule> {
+    const page = await import('@/pages/Error.svelte');
+    return {
+        default: bound(MissingPage, { page, name, isBroken }),
+        layout: (props: SharedProps): PageLayout => [AppLayout, layoutOfMissing(page, props, name, isBroken)],
+    };
+}

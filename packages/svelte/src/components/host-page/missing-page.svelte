@@ -1,7 +1,10 @@
 <script module lang="ts">
     import { translator, type SharedProps } from '@halogenhq/core';
     import { describeMissing, hasFailedModule } from '@halogenhq/core/registry';
-    import ErrorPage, { layout } from '@/pages/Error.svelte';
+    import type ErrorPage from '@/pages/Error.svelte';
+    import type { layout } from '@/pages/Error.svelte';
+
+    type ErrorModule = { default: typeof ErrorPage; layout: typeof layout };
 
     function describe(props: SharedProps, name: string, isBroken: boolean) {
         const modules = props.panel.assetModules ?? [];
@@ -12,13 +15,14 @@
         };
     }
 
-    export const layoutOfMissing = (props: SharedProps, name: string, isBroken: boolean) =>
-        layout({ ...props, ...describe(props, name, isBroken) });
+    export const layoutOfMissing = (page: ErrorModule, props: SharedProps, name: string, isBroken: boolean) =>
+        page.layout({ ...props, ...describe(props, name, isBroken) });
 </script>
 
 <script lang="ts">
     // A page of the host's that no asset module registers, or whose code is broken.
-    let { name, isBroken, props }: { name: string; isBroken: boolean; props: SharedProps } = $props();
+    let { page, name, isBroken, props }: { page: ErrorModule; name: string; isBroken: boolean; props: SharedProps } =
+        $props();
 </script>
 
-<ErrorPage {...describe(props, name, isBroken)} />
+<page.default {...describe(props, name, isBroken)} />
