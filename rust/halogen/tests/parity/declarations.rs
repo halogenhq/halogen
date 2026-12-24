@@ -1088,15 +1088,26 @@ fn time_picker_steps() -> Vec<Built> {
 }
 
 fn date_range_picker() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Meetup>::new()
-            .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
-                .label("When")
-                .helper_text("Venues book their rooms by the quarter hour.")
-                .timezone("Asia/Ho_Chi_Minh")
-                .minutes_step(15),))
-            .to_schema(),
-    )]
+    vec![
+        Built::form(
+            Form::<Meetup>::new()
+                .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                    .label("When")
+                    .helper_text("Venues book their rooms by the quarter hour.")
+                    .timezone("Asia/Ho_Chi_Minh")
+                    .minutes_step(15),))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Meetup>::new()
+                .components((DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                    .label("When")
+                    .hidden_label()
+                    .timezone("Asia/Ho_Chi_Minh")
+                    .minutes_step(15),))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn slider() -> Vec<Built> {
@@ -1835,6 +1846,7 @@ fn text_entry() -> Vec<Built> {
                             ("draft".to_owned(), Color::Gray),
                             ("published".to_owned(), Color::Success),
                         ])
+                        .icons([("published".to_owned(), Icon::Check)])
                         .labels([("published".to_owned(), "Live")]),
                     TextEntry::new(Post::excerpt)
                         .line_clamp(2)

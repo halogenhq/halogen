@@ -149,6 +149,16 @@
     --tw-ring-color: var(--ring);
 }
 
+/* A field that the user reads but never writes lies on the muted surface. */
+[data-halogen-form]
+    :where(
+        [data-slot='input'][readonly],
+        [data-slot='input-group']:has(> [readonly]),
+        [data-slot='select-trigger'][aria-readonly='true']
+    ) {
+    background-color: var(--muted);
+}
+
 /* A disabled input group fades itself and, in the registry, its control once more, which leaves the value at a quarter. */
 [data-slot='input-group'] [data-slot='input-group-control']:disabled {
     opacity: 1;

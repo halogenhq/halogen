@@ -521,6 +521,9 @@ final class Declarations
                     DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->helperText('Venues book their rooms by the quarter hour.')
                         ->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
                 ]),
+                Form::make([
+                    DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->hiddenLabel()->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
+                ]),
             ],
         ];
     }

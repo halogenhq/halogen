@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { pageCards } from './page-cards';
+import { listCount, mainColumn, pageCards, sharedZone } from './page-cards';
 import type { Component, FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
@@ -68,5 +68,57 @@ describe('pageCards', () => {
         const loose = { component: 'Flex', children: [section('Content'), title] } as Component;
         const bare = { component: 'Tabs', contained: false, children: [] } as Component;
         expect(pageCards([loose, bare], 'edit')).toMatchObject([{ framed: false, components: [loose, bare] }]);
+    });
+});
+
+describe('mainColumn', () => {
+    const group = (props: object = {}) =>
+        ({ component: 'Group', children: [field('TextInput')], ...props }) as Component;
+    const flex = (...children: Component[]) => ({ component: 'Flex', children }) as Component;
+
+    it('is the growing column beside a side column, when the row is all that the page shows', () => {
+        const main = group();
+        const aside = group({ grow: false });
+        expect(mainColumn([flex(main, aside)], 'view')).toBe(main);
+        expect(mainColumn([flex(aside, main)], 'view')).toBe(main);
+        expect(mainColumn([flex(main, group())], 'view')).toBeUndefined();
+        expect(mainColumn([flex(main, aside), group()], 'view')).toBeUndefined();
+        expect(mainColumn([main], 'view')).toBeUndefined();
+    });
+});
+
+describe('listCount', () => {
+    const list = (props: object = {}) =>
+        ({ component: 'RepeatableEntry', name: 'comments', label: 'Comments', children: [], ...props }) as Component;
+
+    it('counts the only list of a section, unless it has a label of its own, is empty or hasn’t loaded', () => {
+        const bare = list({ hiddenLabel: true });
+        expect(listCount([bare], { comments: [{}, {}] })).toBe(2);
+        expect(listCount([bare], { comments: [] })).toBeUndefined();
+        expect(listCount([bare], {})).toBeUndefined();
+        expect(listCount([list()], { comments: [{}] })).toBeUndefined();
+        expect(listCount([bare, field('TextInput')], { comments: [{}] })).toBeUndefined();
+    });
+});
+
+describe('sharedZone', () => {
+    const picker = (name: string, props = {}) => field('DateTimePicker', { name, ...props });
+    const range = { component: 'DateRangePicker', label: 'When', children: [picker('starts_at'), picker('ends_at')] };
+    const names = (components: unknown[]) =>
+        sharedZone(components as Component[], 'edit')?.inputs.map((input) => input.name);
+
+    it('joins the inputs of several fields that pick in one zone, after the last of them', () => {
+        const closes = picker('closes_at');
+        expect(names([range, closes])).toEqual(['starts_at', 'ends_at', 'closes_at']);
+        expect(sharedZone([closes, field('TextInput'), range as Component], 'edit')?.after).toBe(range);
+    });
+
+    it('leaves a lone range, another zone and a date without one to themselves', () => {
+        expect(names([range])).toBeUndefined();
+        expect(names([picker('a'), picker('b', { timezone: 'UTC' })])).toBeUndefined();
+        expect(names([picker('a'), picker('b', { withoutTime: true }), picker('c', { withoutTimezone: true })])).toBe(
+            undefined,
+        );
+        expect(names([picker('a'), picker('b', { hiddenOn: ['edit'] })])).toBeUndefined();
     });
 });

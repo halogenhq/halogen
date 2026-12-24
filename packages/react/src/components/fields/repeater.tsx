@@ -14,7 +14,7 @@ import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, LEGEND_ROW, RequiredMark } from '@/components/fields/field-label';
 import {
     AddBetween,
     AddButton,
@@ -106,7 +106,11 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
     return (
         // A fieldset is at least as wide as its content, and an item's header doesn't wrap: on a phone the items would
         // widen the field past its column rather than cut their headings short.
-        <FieldSet data-invalid={!!error} className="min-w-0">
+        <FieldSet
+            data-invalid={!!error}
+            data-empty={count === 0 || undefined}
+            className={cn('min-w-0', count === 0 && EMPTY)}
+        >
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div
                 ref={root}
@@ -128,6 +132,9 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         </FieldSet>
     );
 }
+
+// An empty list is one line, its label and its Add button.
+const EMPTY = cn(LEGEND_ROW, 'justify-between [&>p]:basis-full [&>[role=alert]]:basis-full');
 
 type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
     index: number;

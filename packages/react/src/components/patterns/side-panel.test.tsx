@@ -16,7 +16,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 // An owner with its own state, which the panel keeps as it draws the owner's content.
 function Owner({ id, title }: { id: string; title: string }) {
-    const side = useSidePanel(id, { title });
+    const side = useSidePanel(id, { title, isSheet: title === 'Notes' });
     const { hold, release } = useHeldSidePanel();
     const [count, setCount] = useState(0);
     return (
@@ -225,10 +225,26 @@ describe('the side panel', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
         expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('400px');
-        expect(sheet.className).toContain('sm:w-(--side-panel-width)');
+        expect(sheet.className).toContain('w-(--side-panel-width)');
         // UI SDK's dialog measures what the keyboard covers, which would hide the composer at the sheet's foot.
         expect(sheet.className).toContain('bottom-(--keyboard-inset)');
         expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
+        expect(document.querySelector('[data-slot="dialog-backdrop"]')).toBeNull();
+    });
+
+    it('comes up from the bottom of a phone over a backdrop, down to the on-screen keyboard', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const sheet = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(sheet.dataset.side).toBe('bottom');
+        expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
+        expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
+    });
+
+    it('fills a phone for an owner that asks for no sheet', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Assistant' }));
+        expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
     });
 
     it('closes with the page whose owner leaves', async () => {

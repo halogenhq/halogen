@@ -20,15 +20,18 @@ const hidden: Record<ContainerSize | 'default', string> = {
     '7xl': '@7xl/form:hidden',
 };
 
+// A page of settings draws it as a `line`, as tabs are; a form's own can follow a record's tabs, so it is quieter.
 // 2.75rem high, which the page's sticky offset adds while the table of contents shows, so that the
 // next sticky layer sticks under it and the focus scrolls clear of it. It hides from `hiddenFrom`, where the form's
 // sections sit side by side, and then leaves the offset alone.
 export function TableOfContents({
     headings,
     hiddenFrom,
+    isLine = false,
 }: {
     headings: string[];
     hiddenFrom?: ContainerSize | 'default';
+    isLine?: boolean;
 }) {
     const t = useTranslator();
     const [current, follow] = useSectionInView(headings.map(sectionId));
@@ -45,7 +48,12 @@ export function TableOfContents({
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
-            <ul className="flex w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]">
+            <ul
+                className={cn(
+                    'flex',
+                    isLine ? 'w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]' : 'items-center gap-x-1',
+                )}
+            >
                 {headings.map((heading) => (
                     <li key={heading} className="flex shrink-0">
                         <a
@@ -53,8 +61,10 @@ export function TableOfContents({
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'inline-flex items-center border-y-2 border-transparent font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                                'aria-[current=location]:border-b-foreground aria-[current=location]:text-foreground',
+                                'inline-flex items-center font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=location]:text-foreground',
+                                isLine
+                                    ? 'border-y-2 border-transparent focus-visible:ring-inset aria-[current=location]:border-b-foreground'
+                                    : 'relative h-8 rounded-lg px-2.5 hit-area aria-[current=location]:bg-secondary',
                             )}
                         >
                             {heading}

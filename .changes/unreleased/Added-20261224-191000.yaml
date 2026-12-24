@@ -1,0 +1,3 @@
+kind: Added
+body: '`icons` on a text entry (`Icons` and `EnumIcons` in Go) puts an icon in the badge of each value, or before a single value shown as text. `hidden_label` (`HiddenLabel` in Go, `hiddenLabel` in PHP) on a date range picker hides the range''s own label.'
+time: 2026-12-24T19:10:00.000000+07:00

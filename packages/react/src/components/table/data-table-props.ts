@@ -45,6 +45,8 @@ export type EmbeddedTable = {
     actions?: ReactNode;
     source?: TableSource;
     choosing?: ChoosingTable;
+    // The first line of its card, such as a relation manager's heading with its actions.
+    header?: ReactNode;
     // Its heading's level under the embedding page's own headings.
     headingLevel?: HeadingLevel;
 };

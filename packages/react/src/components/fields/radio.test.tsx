@@ -32,7 +32,10 @@ describe('RadioField', () => {
         const published = screen.getByRole('radio', { name: 'Published' });
         const description = document.getElementById(published.getAttribute('aria-describedby') ?? '');
         expect(description?.textContent).toBe('Readers can see it.');
-        expect(screen.getByRole('radio', { name: 'Draft' }).getAttribute('aria-describedby')).toBeNull();
+        const draft = screen.getByRole('radio', { name: 'Draft' });
+        expect(draft.getAttribute('aria-describedby')).toBeNull();
+        const isRow = (radio: HTMLElement) => radio.closest('[data-slot="field"]')!.classList.contains('choice-row');
+        expect([isRow(published), isRow(draft)], 'a label alone takes the whole row').toEqual([false, true]);
     });
 
     it('lays its options out in its columns, down each one, and keeps a disabled option from being checked', () => {

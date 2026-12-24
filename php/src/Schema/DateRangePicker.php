@@ -24,5 +24,6 @@ final readonly class DateRangePicker extends WireObject implements BuiltinCompon
         public Map|Absent $columnSpan = Absent::Property,
         public Map|Absent $columnStart = Absent::Property,
         public string|Absent $helperText = Absent::Property,
+        public bool|Absent $hiddenLabel = Absent::Property,
     ) {}
 }

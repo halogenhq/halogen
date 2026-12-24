@@ -109,7 +109,7 @@ func Comments() *Resource[models.Comment] {
 				// beside it before a moderator approves it.
 				table.NewRelationshipTextColumn(&c.Post, "title").Label("Post").Limit(40).
 					PeekFunc(func(p *models.Post) *entries.Peek {
-						return entries.NewPeek(&p.Title, &p.Stage).Relationship(&p.User, "name")
+						return entries.NewPeek(&p.Excerpt, &p.Stage).Relationship(&p.User, "name")
 					}).CardMeta(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				// The groups name the day already, so a narrow list leaves the

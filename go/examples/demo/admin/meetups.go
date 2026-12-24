@@ -60,163 +60,175 @@ func Meetups() *Resource[models.Meetup] {
 		}).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(
-				form.NewTextInput(&m.Title).Required().MaxLength(255).ColumnSpanFull(),
-				form.NewToggleButtons(&m.Kind).
-					EnumOptions(models.MeetupKinds...).
-					EnumColors(models.MeetupKinds...).
-					EnumIcons(models.MeetupKinds...).
-					Default(models.MeetupKindTalk).
-					Grouped().
-					ColumnSpan(1),
-				// Masterclasses are by invitation: the form shows the level but
-				// can't choose it.
-				form.NewSelect(&m.Level).
-					EnumOptions(models.LevelOpen).
-					OptionGroups(
-						form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate),
-						form.NewOptionGroup("Deep dives").EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
-					).
-					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }).
-					Default(models.LevelOpen).
-					ColumnSpan(1),
-				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
-					// Venues book their rooms by the quarter hour, and the
-					// registration closes on one too.
-					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
-						Label("When").
-						StartLabel("Starts at").
-						EndLabel("Ends at").
-						Timezone(meetupZone).
-						MinutesStep(15).
-						ColumnSpanFull(),
-					form.NewDateTimePicker(&m.RegistrationClosesAt).
-						Timezone(meetupZone).
-						MinutesStep(15).
-						BeforeOrEqual(&m.StartsAt).
-						HelperText("No later than the start"),
+				form.NewFlex().From(schema.ContainerSize3XL).Schema(
+					form.NewGroup().Schema(
+						form.NewSection("Details").Schema(
+							form.NewTextInput(&m.Title).Required().MaxLength(255).Autofocus(),
+							form.NewToggleButtons(&m.Kind).
+								EnumOptions(models.MeetupKinds...).
+								EnumColors(models.MeetupKinds...).
+								EnumIcons(models.MeetupKinds...).
+								Default(models.MeetupKindTalk).
+								Grouped(),
+							// The website shows the blurb, so its images keep their public
+							// URLs, and it links the chapter's calendar feed for
+							// subscribers' calendar apps.
+							form.NewRichEditor(&m.Description).
+								ToolbarButtons(
+									[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
+									[]schema.RichEditorTool{schema.RichEditorToolBulletList},
+									[]schema.RichEditorTool{schema.RichEditorToolAttachFiles},
+								).
+								LinkProtocols("webcal").
+								FileAttachmentsDisk("public").
+								FileAttachmentsDirectory("meetups").
+								FileAttachmentsVisibility(schema.FileVisibilityPublic),
+						),
+						form.NewSection("When and where").Columns(2).Schema(
+							// Venues book their rooms by the quarter hour, and the
+							// registration closes on one too.
+							form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
+								Label("When").
+								HiddenLabel().
+								StartLabel("Starts at").
+								EndLabel("Ends at").
+								Timezone(meetupZone).
+								MinutesStep(15).
+								ColumnSpanFull(),
+							form.NewDateTimePicker(&m.RegistrationClosesAt).
+								Timezone(meetupZone).
+								MinutesStep(15).
+								BeforeOrEqual(&m.StartsAt).
+								HelperText("No later than the start"),
+							form.NewToggle(&m.Online).Default(false).ColumnSpanFull(),
+							form.NewSelect(&m.VenueID).
+								Relationship(&m.Venue, "name").
+								Label("Venue").
+								Preload().
+								OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
+								// A moderator books a new venue from the meetup with what
+								// the night needs, or fixes one's details.
+								CreateOptionFormWith(bookingForm).
+								EditOptionForm().
+								HiddenWhen(form.Field(&m.Online).IsTrue()).
+								ProhibitedIf(&m.Online, true).
+								// A meetup fills the room it is in, and the organiser
+								// can still lower the capacity for a smaller event.
+								AfterStateUpdated(fillCapacity(m)).
+								ColumnSpanFull(),
+							form.NewGroup().VisibleWhen(form.Field(&m.Online).IsTrue()).ColumnSpanFull().Schema(
+								// The organiser checks the stream answers before sharing
+								// its address.
+								form.NewCallout("Online meetups are recorded").
+									Description("Attendees agree to the recording when they join the stream").
+									Status(schema.StatusInfo).
+									FooterActions(action.NewFormAction(TestStream{})),
+								form.NewTextInput(&m.StreamURL).
+									Label("Stream URL").
+									URL().
+									StartsWith("https://").
+									ValidationAttribute("stream address").
+									Required(),
+							),
+							// The RTMP key is written, never sent back to the browser, and
+							// masked in write events.
+							form.NewTextInput(&m.StreamKey).
+								Password().
+								Revealable().
+								MaxLength(255).
+								VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
+								ColumnSpanFull(),
+						),
+						form.NewSection("Programme").Schema(
+							speakers(m),
+							agenda(m),
+						),
+						form.NewSection("Files").Columns(2).Schema(
+							// The event page offers each deck under the name its speaker
+							// gave it.
+							form.NewFileUpload(&m.Slides).
+								Disk("public").
+								Directory("slides").
+								AcceptedFileTypes("application/pdf").
+								MaxSize(20_480).
+								StoreFileNamesIn(&m.SlideNames).
+								Downloadable().
+								Openable(),
+							form.NewHidden(&m.SlideNames),
+							// The night's photos, which the event page shows after the
+							// meetup, in the organiser's order.
+							medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos"),
+						),
+					),
+					form.NewGroup().WithoutGrow().Schema(
+						form.NewSection("Seats and price").ResponsiveColumns(always(2)).Schema(
+							form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited").ColumnSpanFull(),
+							// Sponsors' seats come out of the room's capacity, which an
+							// unlimited meetup lacks.
+							form.NewTextInput(&m.ReservedSeats).
+								MinValue(0).
+								LTE(&m.Capacity).
+								VisibleWhen(form.Field(&m.Capacity).Filled()).
+								ColumnSpanFull(),
+							// The organiser sees at once when the sponsors' seats leave none
+							// for public registration.
+							form.NewCallout("Sponsors hold every seat").
+								Description("Public registration has no seats left until the capacity grows").
+								Status(schema.StatusWarning).
+								VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
+								ColumnSpanFull(),
+							form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false),
+							form.NewTextInput(&m.Price).
+								Money("VND").
+								MinValue(10_000).
+								MultipleOf(1_000).
+								RequiredWhen(form.Field(&m.Paid).IsTrue()).
+								DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
+								ProhibitedUnless(&m.Paid, true),
+						),
+						form.NewSection("Audience").Schema(
+							// Masterclasses are by invitation: the form shows the level but
+							// can't choose it.
+							form.NewSelect(&m.Level).
+								EnumOptions(models.LevelOpen).
+								OptionGroups(
+									form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate),
+									form.NewOptionGroup("Deep dives").EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
+								).
+								DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }).
+								Default(models.LevelOpen),
+							form.NewSelect(&m.Languages).
+								Options(meetupLanguages...).
+								Multiple().
+								Searchable().
+								MinItems(1).
+								MaxItems(3).
+								// The first language is the one the meetup is held in.
+								Reorderable().
+								Default([]string{"vi"}),
+							form.NewCheckboxList(&m.Audiences).
+								EnumOptions(models.Audiences...).
+								Descriptions(descriptionsOf(models.Audiences, models.Audience.Description)).
+								BulkToggleable(),
+						),
+						form.NewSection("Discovery").Schema(
+							// The editors' topics in the reader's language, which
+							// the list filters by.
+							topics().Input(&m.Topics).Label("Topics"),
+							// The announcements' hashtags: one word each, split as
+							// they're typed.
+							form.NewTagsInput(&m.Hashtags).
+								Suggestions("rust", "laravel", "react", "postgres", "ai").
+								TagPrefix("#").
+								SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
+								Color(schema.ColorInfo).
+								MaxItems(6).
+								TagRules(rule.AlphaDash, rule.Max(30)),
+							form.NewSeparatedTagsInput(&m.Keywords, ","),
+						),
+					),
 				),
-				form.NewToggle(&m.Online).Default(false),
-				form.NewSelect(&m.VenueID).
-					Relationship(&m.Venue, "name").
-					Label("Venue").
-					Preload().
-					OptionLabelFunc(func(_ context.Context, v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
-					// A moderator books a new venue from the meetup with what
-					// the night needs, or fixes one's details.
-					CreateOptionFormWith(bookingForm).
-					EditOptionForm().
-					HiddenWhen(form.Field(&m.Online).IsTrue()).
-					ProhibitedIf(&m.Online, true).
-					// A meetup fills the room it is in, and the organiser
-					// can still lower the capacity for a smaller event.
-					AfterStateUpdated(fillCapacity(m)),
-				form.NewGroup().VisibleWhen(form.Field(&m.Online).IsTrue()).ColumnSpanFull().Schema(
-					// The organiser checks the stream answers before sharing
-					// its address.
-					form.NewCallout("Online meetups are recorded").
-						Description("Attendees agree to the recording when they join the stream").
-						Status(schema.StatusInfo).
-						FooterActions(action.NewFormAction(TestStream{})),
-					form.NewTextInput(&m.StreamURL).
-						Label("Stream URL").
-						URL().
-						StartsWith("https://").
-						ValidationAttribute("stream address").
-						Required(),
-				),
-				// The RTMP key is written, never sent back to the browser, and
-				// masked in write events.
-				form.NewTextInput(&m.StreamKey).
-					Password().
-					Revealable().
-					MaxLength(255).
-					VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
-					ColumnSpanFull(),
-				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited").ColumnSpan(1),
-				// Sponsors' seats come out of the room's capacity, which an
-				// unlimited meetup lacks.
-				form.NewTextInput(&m.ReservedSeats).
-					MinValue(0).
-					LTE(&m.Capacity).
-					VisibleWhen(form.Field(&m.Capacity).Filled()).
-					ColumnSpan(1),
-				// The organiser sees at once when the sponsors' seats leave none
-				// for public registration.
-				form.NewCallout("Sponsors hold every seat").
-					Description("Public registration has no seats left until the capacity grows").
-					Status(schema.StatusWarning).
-					VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
-					ColumnSpanFull(),
-				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false).ColumnStart(schema.Responsive[int]{Default: new(1)}).ColumnSpan(1),
-				form.NewTextInput(&m.Price).
-					Money("VND").
-					MinValue(10_000).
-					MultipleOf(1_000).
-					RequiredWhen(form.Field(&m.Paid).IsTrue()).
-					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
-					ProhibitedUnless(&m.Paid, true).
-					ColumnSpan(1),
-				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
-					// The editors' topics in the reader's language, which
-					// the list filters by.
-					topics().Input(&m.Topics).Label("Topics"),
-					// The announcements' hashtags: one word each, split as
-					// they're typed.
-					form.NewTagsInput(&m.Hashtags).
-						Suggestions("rust", "laravel", "react", "postgres", "ai").
-						TagPrefix("#").
-						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
-						Color(schema.ColorInfo).
-						MaxItems(6).
-						TagRules(rule.AlphaDash, rule.Max(30)),
-					form.NewSeparatedTagsInput(&m.Keywords, ","),
-				),
-				form.NewSelect(&m.Languages).
-					Options(meetupLanguages...).
-					Multiple().
-					Searchable().
-					MinItems(1).
-					MaxItems(3).
-					// The first language is the one the meetup is held in.
-					Reorderable().
-					Default([]string{"vi"}),
-				form.NewCheckboxList(&m.Audiences).
-					EnumOptions(models.Audiences...).
-					Descriptions(descriptionsOf(models.Audiences, models.Audience.Description)).
-					Columns(2).
-					BulkToggleable(),
-				// The website shows the blurb, so its images keep their public
-				// URLs, and it links the chapter's calendar feed for
-				// subscribers' calendar apps.
-				form.NewRichEditor(&m.Description).
-					ToolbarButtons(
-						[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},
-						[]schema.RichEditorTool{schema.RichEditorToolBulletList},
-						[]schema.RichEditorTool{schema.RichEditorToolAttachFiles},
-					).
-					LinkProtocols("webcal").
-					FileAttachmentsDisk("public").
-					FileAttachmentsDirectory("meetups").
-					FileAttachmentsVisibility(schema.FileVisibilityPublic).
-					ColumnSpanFull(),
-				// The event page offers each deck under the name its speaker
-				// gave it.
-				form.NewFileUpload(&m.Slides).
-					Disk("public").
-					Directory("slides").
-					AcceptedFileTypes("application/pdf").
-					MaxSize(20_480).
-					StoreFileNamesIn(&m.SlideNames).
-					Downloadable().
-					Openable().
-					ColumnSpanFull(),
-				form.NewHidden(&m.SlideNames),
-				// The night's photos, which the event page shows after the
-				// meetup, in the organiser's order.
-				medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos").ColumnSpanFull(),
-				speakers(m),
-				agenda(m),
-			).Columns(2)
+			).TableOfContents()
 		}).
 		Infolist(meetupInfolist).
 		Table(meetupTable).
@@ -522,8 +534,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 		AddActionLabel("Add speaker").
 		MaxItems(8).
 		Cloneable().
-		Collapsible().
-		ColumnSpanFull()
+		Collapsible()
 }
 
 // The slots are records of their own, which the meetup's save writes in order. A slot is three short values, so the
@@ -548,8 +559,7 @@ func agenda(m *models.Meetup) *form.Repeater {
 		AddActionLabel("Add slot").
 		OrderColumn(func(a *models.AgendaItem) *int32 { return &a.Position }).
 		MaxItems(12).
-		Cloneable().
-		ColumnSpanFull()
+		Cloneable()
 }
 
 // byValue gives each of values what of says of it, keyed as a field's

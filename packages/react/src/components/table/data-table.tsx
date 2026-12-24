@@ -277,6 +277,7 @@ export function ListTable({
         return row && rowsContext.menuItems(stateOf(row), group, trigger);
     };
 
+    const isCard = !embedded || !!embedded.isCard || !!embedded.isOnCard;
     // A table without its toolbar keeps the query that it came with, so its empty state offers no Reset.
     const toolbar = !embedded?.withoutToolbar;
     const slot = useSlot();
@@ -391,7 +392,7 @@ export function ListTable({
     const boardBody = board && boardColumns && rows.length > 0 && (
         <Suspense fallback={<CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />}>
             <DataTableBoard
-                isOnCard={!embedded || !!embedded.isOnCard}
+                isOnCard={isCard}
                 resource={resource}
                 base={base}
                 board={board}
@@ -477,6 +478,7 @@ export function ListTable({
     const listBody = (
         <>
             <ListCardBand>
+                {embedded?.header}
                 {locales && (
                     <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
                         <ContentLocaleSwitcher
@@ -574,7 +576,7 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
-            isCard={!embedded || !!embedded.isCard || !!embedded.isOnCard}
+            isCard={isCard}
             isFlush={embedded?.isOnCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}

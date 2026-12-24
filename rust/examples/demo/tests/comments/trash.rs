@@ -405,12 +405,9 @@ async fn a_comment_in_the_trash_leaves_its_posts_count_and_view(app: Application
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.reload_only(&["lazyEntries.dates-words-and-comments"])
+    view.reload_only(&["lazyEntries.comments"])
         .await
-        .has_count("lazyEntries.dates-words-and-comments.values.comments", 1)
-        .equals(
-            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
-            json!(kept.body),
-        );
+        .has_count("lazyEntries.comments.values.comments", 1)
+        .equals("lazyEntries.comments.values.comments.0.values.body", json!(kept.body));
     Ok(())
 }

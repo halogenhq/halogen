@@ -62,7 +62,7 @@ export function SubNavigation({ items, children }: Props) {
                                 className={cn(
                                     column
                                         ? 'w-full'
-                                        : 'w-max min-w-full justify-start gap-6 p-0 shadow-[inset_0_-1px_var(--border)] group-data-horizontal/tabs:h-11',
+                                        : 'w-max min-w-full justify-start gap-6 p-0 shadow-[inset_0_-1px_var(--border)] group-data-horizontal/tabs:h-11 max-sm:gap-4',
                                 )}
                             >
                                 {items.map((item) => (
@@ -71,9 +71,21 @@ export function SubNavigation({ items, children }: Props) {
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
-                                        className="flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8"
+                                        className={cn(
+                                            'flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
+                                            // The labels keep the page's edge, and their targets meet between them.
+                                            !column &&
+                                                'before:absolute before:-inset-x-2 before:inset-y-0 sm:before:-inset-x-3',
+                                        )}
                                     >
-                                        {item.icon && <Icon name={item.icon} aria-hidden="true" />}
+                                        {/* A phone's row has room for the labels of a record's pages alone. */}
+                                        {item.icon && (
+                                            <Icon
+                                                name={item.icon}
+                                                aria-hidden="true"
+                                                className={item.label ? 'max-sm:hidden' : undefined}
+                                            />
+                                        )}
                                         {item.label}
                                         {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
                                     </TabsTrigger>

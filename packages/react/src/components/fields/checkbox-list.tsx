@@ -10,12 +10,13 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
@@ -61,6 +62,7 @@ export function CheckboxListField(props: Props) {
                 ? checked.filter((key) => !shown.has(key))
                 : [...checked, ...enabled.map((option) => option.value).filter((key) => !checked.includes(key))],
         );
+    const selectsAll = !!bulkToggleable && enabled.length > 0 && maxItems == null;
     const grid = (options: SelectOption[], gridProps: ComponentProps<'div'>) => (
         <ChoiceGrid
             columns={gridColumns(component.columns ?? {})}
@@ -76,7 +78,12 @@ export function CheckboxListField(props: Props) {
                 const description = descriptions[option.value] ?? option.description;
                 const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked);
                 return (
-                    <Field key={option.value} orientation="horizontal" data-disabled={unavailable || undefined}>
+                    <Field
+                        key={option.value}
+                        orientation="horizontal"
+                        className={cn(!description && 'choice-row')}
+                        data-disabled={unavailable || undefined}
+                    >
                         <Checkbox
                             id={optionId}
                             checked={isChecked}
@@ -101,8 +108,25 @@ export function CheckboxListField(props: Props) {
     );
 
     return (
-        <FieldSet data-invalid={!!error}>
+        <FieldSet
+            data-invalid={!!error}
+            className={cn(selectsAll && [LEGEND_ROW, 'justify-between [&>:not(legend,button)]:basis-full'])}
+        >
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
+            {selectsAll && (
+                <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="-my-1.5 px-0"
+                    disabled={disabled}
+                    onClick={checkAll}
+                >
+                    {allChecked
+                        ? t('forms.fields.checkbox_list.deselect_all')
+                        : t('forms.fields.checkbox_list.select_all')}
+                </Button>
+            )}
             {searchable && (
                 <Input
                     type="search"
@@ -113,20 +137,6 @@ export function CheckboxListField(props: Props) {
                     aria-controls={`${id}-options`}
                     disabled={disabled}
                 />
-            )}
-            {bulkToggleable && enabled.length > 0 && maxItems == null && (
-                <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="self-start"
-                    disabled={disabled}
-                    onClick={checkAll}
-                >
-                    {allChecked
-                        ? t('forms.fields.checkbox_list.deselect_all')
-                        : t('forms.fields.checkbox_list.select_all')}
-                </Button>
             )}
             <div
                 id={`${id}-options`}

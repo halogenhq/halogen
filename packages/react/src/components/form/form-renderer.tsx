@@ -34,7 +34,7 @@ import {
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
-import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
+import { pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
@@ -44,6 +44,7 @@ import { ActionsRow, FormActionsProvider } from '@/components/fields/form-action
 import { LabelsInside } from '@/components/fields/field-label';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
+import { ZoneContext } from '@/components/fields/zone-context';
 import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
@@ -53,6 +54,7 @@ import {
     ListField,
     onPage,
     RangeField,
+    ZoneItem,
     type FormContext,
     type FormFiles,
     type ListComponent,
@@ -175,7 +177,7 @@ export function FormRenderer({
     );
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3 sm:gap-5">
             <Suspense fallback={<Skeleton className="h-8 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
@@ -189,7 +191,7 @@ export function FormRenderer({
             <LabelsInside value={row}>
                 {tableOfContents ? (
                     <div className="@container/form">
-                        <div className="flex flex-col gap-6">
+                        <div className="flex flex-col gap-3 sm:gap-5">
                             <Contents store={store} />
                             {form}
                         </div>
@@ -261,7 +263,16 @@ const Items = memo(function Items({
             style: style as CSSProperties,
         };
     };
-    return shownComponents(components, context.operation).map((component, index) => {
+    const zone = useMemo(
+        () => (row || wraps || context.operation === 'view' ? undefined : sharedZone(components, context.operation)),
+        [row, wraps, components, context.operation],
+    );
+    const zoneId = zone && `${context.idPrefix ?? ''}${zone.inputs[0].name}-time-zone`;
+    const shared = useMemo(
+        () => (zone ? { id: zoneId!, timezone: zone.inputs[0].timezone ?? null } : null),
+        [zone, zoneId],
+    );
+    const item = (component: Component, index: number) => {
         const place = placeOf(component);
         if (isCustomField(component)) {
             return <FieldItem key={component.name} component={component} place={place} context={context} />;
@@ -298,7 +309,24 @@ const Items = memo(function Items({
             default:
                 return <FieldItem key={component.name} component={component} place={place} context={context} />;
         }
+    };
+    const items = shownComponents(components, context.operation).flatMap((component, index) => {
+        const shown = item(component, index);
+        if (component !== zone?.after) return [shown];
+        const { className, style } = gridItem(columns, {}, fallback);
+        return [
+            shown,
+            <ZoneItem
+                key="time-zone"
+                id={zoneId!}
+                inputs={zone.inputs}
+                context={context}
+                className={cn('min-w-0', className)}
+                style={style as CSSProperties}
+            />,
+        ];
     });
+    return <ZoneContext value={shared}>{items}</ZoneContext>;
 });
 
 function isToggleRow(component: Component, fallback: ColumnSpan) {
@@ -394,7 +422,6 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
                     value={record?.[component.name]}
                     values={record}
                     url={context.entryUrls[component.name]}
-                    inForm={context.operation !== 'view'}
                 />
             </Suspense>
         </div>
@@ -531,7 +558,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             return <OwnColumns components={component.children} columns={component.columns} context={context} />;
         case 'Flex':
             return (
-                <flex.FlexLayout component={component}>
+                <flex.FlexLayout component={component} className="controls-fill">
                     <Items
                         components={component.children}
                         columns={context.columns}

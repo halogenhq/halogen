@@ -12,7 +12,7 @@ export function QueryFilter({ filter, value, onChange }: FilterProps<FilterOf<'Q
     const on = value === '1' || value === 'true';
     const change = (checked: CheckedState) => onChange(checked === true ? '1' : undefined);
     return (
-        <div className="flex h-8 items-center gap-2">
+        <div className="choice-row flex h-8 items-center gap-2">
             {filter.toggle === true ? (
                 <Switch id={id} checked={on} onCheckedChange={change} />
             ) : (

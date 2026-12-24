@@ -8495,6 +8495,10 @@ export type TextEntry = EntryBase &
          * Where the icon sits: before the value by default, or after it.
          */
         iconPosition?: IconPosition;
+        /**
+         * The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.
+         */
+        icons?: ValueIcon[];
     };
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -9831,6 +9835,10 @@ export type DateRangePicker = Visibility & {
      * Text shown under the inputs.
      */
     helperText?: string;
+    /**
+     * Whether the label is only read out to screen readers.
+     */
+    hiddenLabel?: boolean;
     /**
      * The label of the range, which names its group of inputs.
      */
@@ -12467,6 +12475,22 @@ export interface NumberFormat {
     locale?: string;
 }
 /**
+ * The icon of the cells whose value is `value`, the column's value as the record carries it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueIcon".
+ */
+export interface ValueIcon {
+    /**
+     * The icon shown for the value.
+     */
+    icon: Icon;
+    /**
+     * The value, as the record carries it.
+     */
+    value: unknown;
+}
+/**
  * Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
  * it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
  * that a field it hides submits nothing. A layout whose every component hides hides too.
@@ -12551,22 +12575,6 @@ export interface ImageDimensions {
      * How wide the image is at least.
      */
     minWidth?: number;
-}
-/**
- * The icon of the cells whose value is `value`, the column's value as the record carries it.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ValueIcon".
- */
-export interface ValueIcon {
-    /**
-     * The icon shown for the value.
-     */
-    icon: Icon;
-    /**
-     * The value, as the record carries it.
-     */
-    value: unknown;
 }
 /**
  * A column of a `RepeatableEntry`'s table, which heads the cells of one of its children.

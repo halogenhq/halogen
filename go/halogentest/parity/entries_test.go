@@ -153,6 +153,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 			entries.NewTextEntry(&s.Status).
 				Badge().
 				Colors(table.ValueColor("draft", schema.ColorGray), table.ValueColor("published", schema.ColorSuccess)).
+				Icons(table.ValueIcon("published", "check")).
 				Labels(table.ValueLabel("published", "Live")),
 			entries.NewTextEntry(&s.Excerpt).
 				Limit(80).

@@ -162,7 +162,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             TextColumn::relationship($comment->post->title)
                 ->label(__('Post'))
                 ->limit(40)
-                ->peekUsing(Post::class, fn (Columns $post): array => [$post->title, $post->stage, $post->user->name])
+                ->peekUsing(Post::class, fn (Columns $post): array => [$post->excerpt, $post->stage, $post->user->name])
                 ->cardMeta(),
             SelectColumn::enum($comment->status)->width('8rem')->cardMeta(),
             // The groups name the day already, so a narrow list leaves the room to the comment.

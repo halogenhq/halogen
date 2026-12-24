@@ -5,7 +5,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // A message of a discussion: its author, when it was posted and whether it was edited, and its Markdown as the server
@@ -37,12 +36,17 @@ export function DiscussionMessage({
     const html = useMemo(() => DOMPurify.sanitize(message.bodyHtml), [message.bodyHtml]);
     const [confirming, setConfirming] = useState(false);
     const name = message.isOwn ? t('discussions.you') : (message.author?.name ?? t('discussions.former_user'));
+    // A panel may name its user with more in brackets, such as their role.
+    const [, person, note] = /^(.*?)(\s*\([^()]*\))?$/s.exec(name)!;
     return (
         <article className="flex gap-3" aria-label={name}>
             <AuthorAvatar author={message.author} />
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                    <span className="font-medium">{name}</span>
+                    <span>
+                        <span className="font-semibold">{person}</span>
+                        <span className="text-muted-foreground">{note}</span>
+                    </span>
                     {date && (
                         <time dateTime={date.machine} title={date.full} className="text-xs text-muted-foreground">
                             {date.text}
@@ -63,7 +67,7 @@ export function DiscussionMessage({
                         />
                     ))}
                 {!editor && !message.deleted && (onReply || onEdit || onDelete) && (
-                    <div className="mt-1 flex flex-wrap gap-1">
+                    <div className="-ms-2 mt-1 flex flex-wrap gap-1">
                         {confirming ? (
                             <>
                                 <span className="self-center text-xs text-muted-foreground">
@@ -105,9 +109,9 @@ export function DiscussionMessage({
 
 function AuthorAvatar({ author }: { author?: DiscussionUser | null }) {
     return (
-        <Avatar className="size-8 shrink-0 rounded-lg">
-            {author?.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" className="rounded-lg" />}
-            <AvatarFallback className={cn('rounded-lg', author && avatarClass(author.name))}>
+        <Avatar className="size-8 shrink-0">
+            {author?.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" />}
+            <AvatarFallback className={author ? avatarClass(author.name) : undefined}>
                 {author ? initials(author.name) : ''}
             </AvatarFallback>
         </Avatar>

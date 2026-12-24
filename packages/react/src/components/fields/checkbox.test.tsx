@@ -15,4 +15,13 @@ describe('CheckboxField', () => {
         expect(onChange).toHaveBeenLastCalledWith(false);
         expect(checkbox.getAttribute('aria-checked')).toBe('false');
     });
+
+    it('gives a label alone the whole row, and not one with a helper text', () => {
+        const row = () => screen.getByRole('checkbox').closest('[data-slot="field"]')!.classList.contains('choice-row');
+        controlled(true, (props) => <CheckboxField component={base} {...props} />);
+        expect(row()).toBe(true);
+        cleanup();
+        controlled(true, (props) => <CheckboxField component={{ ...base, helperText: 'On the site.' }} {...props} />);
+        expect(row()).toBe(false);
+    });
 });

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ColumnSpan, Responsive, Visibility};
+use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A range of dates, or of dates and times, that one calendar picks from its start to its end: one
@@ -13,6 +13,9 @@ use crate::Component;
 pub struct DateRangePicker {
     /// The label of the range, which names its group of inputs.
     pub label: String,
+    /// Whether the label is only read out to screen readers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden_label: bool,
     /// Text shown under the inputs.
     pub helper_text: Option<String>,
     /// How many of its parent's grid columns the range spans.
@@ -61,7 +64,14 @@ mod tests {
         assert_eq!(range["label"], json!("Schedule"));
         assert_eq!(range["children"][1]["name"], json!("ends_at"));
         assert_eq!(range["children"][0]["minutesStep"], json!(15));
-        for absent in ["helperText", "columnSpan", "columnStart", "hiddenOn", "visibleWhen"] {
+        for absent in [
+            "helperText",
+            "hiddenLabel",
+            "columnSpan",
+            "columnStart",
+            "hiddenOn",
+            "visibleWhen",
+        ] {
             assert!(range.get(absent).is_none(), "{absent}");
         }
     }

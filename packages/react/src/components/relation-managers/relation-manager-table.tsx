@@ -49,8 +49,8 @@ type Opened = {
 };
 
 // The table's state lives under the relation's name in the page's query string, and each write reloads the manager's
-// table alone. Without a heading to share their row, the header's actions sit in the table's toolbar beside its search,
-// or above it on a narrow list.
+// table alone. The heading and the header's actions open the table's card. Without a heading, the actions sit in its
+// toolbar beside the search, or above it on a narrow list.
 export function RelationManagerTable(props: Props) {
     const table = usePage().props[managerProp(props.name)] as Table | undefined;
     return table ? <ManagerTable {...props} table={table} /> : null;
@@ -135,7 +135,13 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
             primary={
                 create && (
                     <ActionTrigger
-                        action={{ ...create, size: create.size ?? 'md', color: create.color ?? 'primary' }}
+                        action={{
+                            ...create,
+                            size: create.size ?? 'md',
+                            // Under a record, the page's own action is the filled one.
+                            color: create.color ?? (heading ? undefined : 'primary'),
+                            outlined: create.outlined ?? !!heading,
+                        }}
                         state={{}}
                         view="button"
                         running={false}
@@ -145,18 +151,12 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 )
             }
             label={t('table.actions.label')}
-            className="flex-1 justify-end"
+            className={heading ? 'max-sm:basis-full sm:flex-1 sm:justify-end' : 'flex-1 justify-end'}
         />
     );
 
     return (
-        <div className="flex flex-col gap-3">
-            {heading && (
-                <div className="flex items-center gap-2">
-                    {heading}
-                    {actions}
-                </div>
-            )}
+        <>
             <DataTable
                 resource={resource}
                 records={table.records}
@@ -175,6 +175,13 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     runnerFor,
                     url,
                     runner,
+                    isCard: true,
+                    header: heading && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                            {heading}
+                            {actions}
+                        </div>
+                    ),
                     actions: heading ? undefined : actions || undefined,
                 }}
             />
@@ -199,6 +206,6 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     }}
                 />
             )}
-        </div>
+        </>
     );
 }

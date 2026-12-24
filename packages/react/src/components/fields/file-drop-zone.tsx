@@ -62,7 +62,7 @@ export function FileDropZone({
                 replacing ? (
                     <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" className="h-auto p-0" />
+                    <Button type="button" variant="link" className="h-auto p-0 underline" />
                 )
             }
         >

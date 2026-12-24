@@ -51,6 +51,15 @@ return [
             ->colors(OrderStatus::colors()),
         // #endregion infolists/text-entry/14
     ]),
+    'infolists/text-entry/badge-icon' => Infolist::make([
+        // #region infolists/text-entry/badge-icon
+        TextEntry::make($order->status)
+            ->badge()
+            ->labels(OrderStatus::labels())
+            ->colors(OrderStatus::colors())
+            ->icons(OrderStatus::icons()),
+        // #endregion infolists/text-entry/badge-icon
+    ]),
     'infolists/text-entry/15' => Infolist::make([
         // #region infolists/text-entry/15
         TextEntry::make($product->name)->color(Color::Success),

@@ -223,6 +223,8 @@ type DateRangePicker struct {
 	ColumnStart *Responsive[int] `json:"columnStart,omitzero"`
 	// HelperText is text shown under the inputs.
 	HelperText *string `json:"helperText,omitzero"`
+	// HiddenLabel is whether the label is only read out to screen readers.
+	HiddenLabel *bool `json:"hiddenLabel,omitzero"`
 	// HiddenOn is the pages that leave the range out.
 	HiddenOn []Operation `json:"hiddenOn,omitzero"`
 	// HiddenWhen hides the range while the condition holds.

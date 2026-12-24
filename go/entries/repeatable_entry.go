@@ -111,6 +111,14 @@ func (e *RepeatableEntry) Columns(columns int) *RepeatableEntry {
 	return e
 }
 
+// ResponsiveColumns lays each item's entries out in columns that follow the
+// item's size.
+func (e *RepeatableEntry) ResponsiveColumns(columns schema.Responsive[int]) *RepeatableEntry {
+	e.columns = grid.Counts(columns)
+
+	return e
+}
+
 // Grid lays the items out in columns, rather than stacking them.
 func (e *RepeatableEntry) Grid(columns int) *RepeatableEntry {
 	e.grid = new(grid.Columns(columns))

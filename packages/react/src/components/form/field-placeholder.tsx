@@ -20,7 +20,9 @@ export function RangeFieldPlaceholder({ component }: { component: DateRangePicke
     const labelsInside = use(LabelsInside);
     return (
         <FieldSet className="gap-2">
-            <FieldLegend variant="label">{component.label}</FieldLegend>
+            <FieldLegend variant="label" className={component.hiddenLabel ? 'sr-only' : undefined}>
+                {component.label}
+            </FieldLegend>
             <div aria-hidden="true" className="flex flex-wrap items-start gap-x-3 gap-y-2">
                 {component.children.map(
                     (child) =>

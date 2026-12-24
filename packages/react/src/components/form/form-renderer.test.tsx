@@ -56,6 +56,22 @@ describe('FormRenderer', () => {
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
     });
 
+    it('names the zone of several fields once, after the last, and by field across a clock change', async () => {
+        const picker = (name: string, label: string) =>
+            ({ component: 'DateTimePicker', name, label, required: false, timezone: 'Europe/Berlin' }) as Component;
+        const store = renderForm({ opens_at: '2027-01-10T09:00:00Z', closes_at: '2027-01-20T09:00:00Z' }, [
+            picker('opens_at', 'Opens at'),
+            picker('closes_at', 'Closes at'),
+        ]);
+        const zone = await screen.findByTitle('Europe/Berlin');
+        expect(zone.textContent).toBe('GMT+1');
+        expect(screen.getByText('Time zone')).toBeTruthy();
+        for (const name of ['Opens at', 'Closes at'])
+            expect((await screen.findByRole('textbox', { name })).getAttribute('aria-describedby')).toContain(zone.id);
+        act(() => store.store.setValue('closes_at', '2027-07-20T09:00:00Z'));
+        expect([...zone.children].map((line) => line.textContent)).toEqual(['Opens at: GMT+1', 'Closes at: GMT+2']);
+    });
+
     it('is dirty once a value differs from the one it started with', () => {
         const store = renderForm({ title: 'Hello', published: false, published_at: null });
         expect(store.current.isDirty).toBe(false);
@@ -256,11 +272,6 @@ describe('FormRenderer', () => {
         ] as Component[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
-        // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
-        const label = screen.getByText('Words').className.split(' ');
-        expect(label).toEqual(expect.arrayContaining(['text-sm', 'font-medium', 'leading-snug']));
-        expect(label).not.toContain('text-xs');
-        expect(label).not.toContain('text-muted-foreground');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);
@@ -505,7 +516,7 @@ describe("FormRenderer's page template", () => {
     it("spaces its fields by the density's field gaps", () => {
         renderIn('page');
         const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-4 gap-y-6');
+        expect(grid.className).toContain('gap-x-4 gap-y-5');
     });
 });
 

@@ -5,7 +5,7 @@ use halogen::action::{
 };
 use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
-use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
@@ -20,7 +20,7 @@ use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
     Alignment, Board, CheckboxColumn, ColumnGroup, ContainerSize, DateFilter, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
+    FontWeight, IconColumn, IconSize, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
     SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{ListUrl, WidgetPage, Widgets};
@@ -272,8 +272,9 @@ impl halogen::ResourceHooks for PostResource {
         })
     }
 
-    /// A long piece is written in a wide column, beside an aside that keeps when and where it runs
-    /// in view, and the form lists its sections first, so that the writer jumps to them.
+    /// A writer starts at the title and the article. What the desk files it under follows, and an aside
+    /// keeps its stage and when it runs in view. The form lists its sections, so that the writer jumps
+    /// to them on a phone.
     fn form(form: Form<Post>) -> Form<Post> {
         form.table_of_contents().components((
             // The policy sees a post as it was before the write, so it can't stop a writer from
@@ -283,26 +284,121 @@ impl halogen::ResourceHooks for PostResource {
             // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
             // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
             Flex::new().from(ContainerSize::Xl3).schema((
-                Section::new("Content").schema((
-                    Select::relationship(Post::user_id, User::name)
-                        .label("Author")
-                        .hidden_on(Operation::Create)
-                        .read_only(),
-                    TextInput::new(Post::title).required().max_length(255).autofocus(),
-                    Grid::new().schema((
-                        ToggleButtons::new(Post::stage)
-                            .options(Stage::options())
-                            .colors(Stage::colors())
-                            .icons(Stage::icons())
-                            .default(Stage::Draft)
-                            .grouped(),
+                Group::new().schema((
+                    Section::new("Content").schema((
+                        TextInput::new(Post::title).required().max_length(255).autofocus(),
+                        Textarea::new(Post::excerpt)
+                            .rows(3)
+                            .autosize()
+                            .max_length(500)
+                            .required_if(Post::stage, Stage::Ready)
+                            .helper_text("Required before the post is ready")
+                            .below_content(Slot::character_count())
+                            .column_span_full(),
+                        // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
+                        // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
+                        // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
+                        // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
+                        // the writer and the editor write the article together, each seeing the other's caret and the
+                        // images the other attaches, in a draft that reaches the post only when one of them saves. Once
+                        // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
+                        RichEditor::new(Post::content)
+                            .collaborative()
+                            .disabled_when(field(Post::stage).eq("ready"))
+                            .hint("Locked while the post is Ready")
+                            .toolbar_buttons::<ToolbarItem>(&[
+                                &[
+                                    RichEditorTool::Bold.into(),
+                                    RichEditorTool::Italic.into(),
+                                    RichEditorTool::Strike.into(),
+                                    RichEditorTool::Code.into(),
+                                    RichEditorTool::Highlight.into(),
+                                    RichEditorTool::Small.into(),
+                                    RichEditorTool::Link.into(),
+                                ],
+                                &[
+                                    ToolbarButtonGroup::new(
+                                        "Heading",
+                                        [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
+                                    )
+                                    .textual_buttons()
+                                    .into(),
+                                    RichEditorTool::Lead.into(),
+                                ],
+                                &[
+                                    RichEditorTool::Blockquote.into(),
+                                    RichEditorTool::CodeBlock.into(),
+                                    RichEditorTool::BulletList.into(),
+                                    RichEditorTool::OrderedList.into(),
+                                ],
+                                &[
+                                    RichEditorTool::Table.into(),
+                                    RichEditorTool::Grid.into(),
+                                    RichEditorTool::Details.into(),
+                                    RichEditorTool::AttachFiles.into(),
+                                    RichEditorTool::CustomBlocks.into(),
+                                ],
+                                &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+                            ])
+                            .floating_toolbars([
+                                (
+                                    RichEditorNode::Table,
+                                    &[
+                                        RichEditorTool::TableAddColumnAfter,
+                                        RichEditorTool::TableDeleteColumn,
+                                        RichEditorTool::TableAddRowAfter,
+                                        RichEditorTool::TableDeleteRow,
+                                        RichEditorTool::TableToggleHeaderRow,
+                                        RichEditorTool::TableDelete,
+                                    ][..],
+                                ),
+                                (
+                                    RichEditorNode::Grid,
+                                    &[
+                                        RichEditorTool::GridAddColumnAfter,
+                                        RichEditorTool::GridDeleteColumn,
+                                        RichEditorTool::GridDelete,
+                                    ][..],
+                                ),
+                            ])
+                            .custom_block::<MeetupCard>()
+                            .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+                            .min_height("20rem")
+                            .resizable_images()
+                            .file_attachments_disk("local")
+                            .file_attachments_directory("posts")
+                            .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                            .file_attachments_max_size(4_096)
+                            // The Media library keeps an article's images for another one.
+                            .without_deleting_files_with_record()
+                            .column_span_full(),
+                        // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
+                        // expire. The website's cover slot is 16:9 and 640 pixels wide.
+                        FileUpload::new(Post::cover)
+                            .image()
+                            .disk("local")
+                            .directory("covers")
+                            .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                            .max_size(2_048)
+                            .image_aspect_ratio(AspectRatio::new(16, 9))
+                            .image_dimensions(ImageDimensions::new().min_width(640))
+                            .column_span_full(),
+                        Checkbox::new(Post::cover_licensed)
+                            .label("Licensed cover")
+                            .helper_text("The magazine holds the rights to this cover")
+                            .accepted()
+                            .visible_when(field(Post::cover).filled()),
+                    )),
+                    Section::new("Details").columns(2).schema((
+                        Select::relationship(Post::user_id, User::name)
+                            .label("Author")
+                            .hidden_on(Operation::Create)
+                            .read_only(),
                         // An editor tags a post with a topic the magazine hasn't covered yet without leaving it.
                         Select::belongs_to_many(Post::tags, Tag::name)
                             .label("Tags")
                             .create_option_form(),
-                    )),
-                    // An editor files a contributor's post: they see its category but list none to choose.
-                    Grid::new().schema((
+                        // An editor files a contributor's post: they see its category but list none to choose.
                         Select::relationship(Post::category_id, Category::name)
                             .label("Category")
                             .editable_for(ability!(CategoryPolicy::view_any)),
@@ -310,144 +406,51 @@ impl halogen::ResourceHooks for PostResource {
                             .label("Subcategory")
                             .options_with(Post::category_id, subcategories)
                             .editable_for(ability!(CategoryPolicy::view_any)),
+                        // Writers see the reviewer an editor chose but can't change it. Only verified staff
+                        // review, found by name or email, and the editor tells them apart by their portraits.
+                        Select::relationship(Post::reviewer_id, User::name)
+                            .label("Reviewer")
+                            .editable_for(ability!(PostPolicy::assign_reviewer))
+                            .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                            .searchable_columns([User::name, User::email])
+                            .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                            .option_image_with(User::avatar_url)
+                            .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
+                        TextInput::new(Post::reading_time)
+                            .min_value(1)
+                            .max_value(600)
+                            .suffix("min"),
+                        // Đồng, read and grouped as the staff member's language writes them.
+                        TextInput::new(Post::fee)
+                            .money("VND")
+                            .min_value(0)
+                            .visible_for(ability!(PostPolicy::view_fee)),
+                        Grid::new().columns(Responsive::new(2)).column_span_full().schema((
+                            TextEntry::new(Post::created_at)
+                                .label("Created")
+                                .date_time()
+                                .hidden_on(Operation::Create),
+                            TextEntry::computed("word_count", word_count)
+                                .label("Words")
+                                .hidden_on(Operation::Create),
+                        )),
                     )),
-                    // Writers see the reviewer an editor chose but can't change it. Only verified staff
-                    // review, found by name or email, and the editor tells them apart by their portraits.
-                    Select::relationship(Post::reviewer_id, User::name)
-                        .label("Reviewer")
-                        .editable_for(ability!(PostPolicy::assign_reviewer))
-                        .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
-                        .searchable_columns([User::name, User::email])
-                        .option_label_with(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
-                        .option_image_with(User::avatar_url)
-                        .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
-                    Textarea::new(Post::excerpt)
-                        .rows(3)
-                        .autosize()
-                        .max_length(500)
-                        .required_if(Post::stage, Stage::Ready)
-                        .helper_text("Required before the post is ready")
-                        .below_content(Slot::character_count())
-                        .column_span_full(),
-                    // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
-                    // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
-                    // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
-                    // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
-                    // the writer and the editor write the article together, each seeing the other's caret and the
-                    // images the other attaches, in a draft that reaches the post only when one of them saves. Once
-                    // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
-                    RichEditor::new(Post::content)
-                        .collaborative()
-                        .disabled_when(field(Post::stage).eq("ready"))
-                        .hint("Locked while the post is Ready")
-                        .toolbar_buttons::<ToolbarItem>(&[
-                            &[
-                                RichEditorTool::Bold.into(),
-                                RichEditorTool::Italic.into(),
-                                RichEditorTool::Strike.into(),
-                                RichEditorTool::Code.into(),
-                                RichEditorTool::Highlight.into(),
-                                RichEditorTool::Small.into(),
-                                RichEditorTool::Link.into(),
-                            ],
-                            &[
-                                ToolbarButtonGroup::new(
-                                    "Heading",
-                                    [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
-                                )
-                                .textual_buttons()
-                                .into(),
-                                RichEditorTool::Lead.into(),
-                            ],
-                            &[
-                                RichEditorTool::Blockquote.into(),
-                                RichEditorTool::CodeBlock.into(),
-                                RichEditorTool::BulletList.into(),
-                                RichEditorTool::OrderedList.into(),
-                            ],
-                            &[
-                                RichEditorTool::Table.into(),
-                                RichEditorTool::Grid.into(),
-                                RichEditorTool::Details.into(),
-                                RichEditorTool::AttachFiles.into(),
-                                RichEditorTool::CustomBlocks.into(),
-                            ],
-                            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
-                        ])
-                        .floating_toolbars([
-                            (
-                                RichEditorNode::Table,
-                                &[
-                                    RichEditorTool::TableAddColumnAfter,
-                                    RichEditorTool::TableDeleteColumn,
-                                    RichEditorTool::TableAddRowAfter,
-                                    RichEditorTool::TableDeleteRow,
-                                    RichEditorTool::TableToggleHeaderRow,
-                                    RichEditorTool::TableDelete,
-                                ][..],
-                            ),
-                            (
-                                RichEditorNode::Grid,
-                                &[
-                                    RichEditorTool::GridAddColumnAfter,
-                                    RichEditorTool::GridDeleteColumn,
-                                    RichEditorTool::GridDelete,
-                                ][..],
-                            ),
-                        ])
-                        .custom_block::<MeetupCard>()
-                        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
-                        .min_height("20rem")
-                        .resizable_images()
-                        .file_attachments_disk("local")
-                        .file_attachments_directory("posts")
-                        .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                        .file_attachments_max_size(4_096)
-                        // The Media library keeps an article's images for another one.
-                        .without_deleting_files_with_record()
-                        .column_span_full(),
-                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
-                    // expire. The website's cover slot is 16:9 and 640 pixels wide.
-                    FileUpload::new(Post::cover)
-                        .image()
-                        .disk("local")
-                        .directory("covers")
-                        .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                        .max_size(2_048)
-                        .image_aspect_ratio(AspectRatio::new(16, 9))
-                        .image_dimensions(ImageDimensions::new().min_width(640))
-                        .column_span_full(),
-                    Checkbox::new(Post::cover_licensed)
-                        .label("Licensed cover")
-                        .helper_text("The magazine holds the rights to this cover")
-                        .accepted()
-                        .visible_when(field(Post::cover).filled()),
-                    TextInput::new(Post::reading_time)
-                        .min_value(1)
-                        .max_value(600)
-                        .suffix("min"),
-                    // Đồng, read and grouped as the staff member's language writes them.
-                    TextInput::new(Post::fee)
-                        .money("VND")
-                        .min_value(0)
-                        .visible_for(ability!(PostPolicy::view_fee)),
-                    TextEntry::new(Post::created_at)
-                        .label("Created")
-                        .date_time()
-                        .hidden_on(Operation::Create),
-                    TextEntry::computed("word_count", word_count)
-                        .label("Words")
-                        .hidden_on(Operation::Create),
                 )),
                 Group::new().without_grow().schema((
                     // A contributor sees whether and when the post is out, and an editor publishes it, at
                     // once from the section's header.
                     Section::new("Publishing")
                         .icon(Icon::Send)
-                        .compact()
                         .collapsible()
                         .header_actions(FormActions::new().add::<PublishNow>())
                         .schema((
+                            // Two to a line in the aside, in the order that a post goes through them.
+                            ToggleButtons::new(Post::stage)
+                                .options(Stage::options())
+                                .colors(Stage::colors())
+                                .icons(Stage::icons())
+                                .default(Stage::Draft)
+                                .columns(Responsive::new(2)),
                             Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
                             DateTimePicker::new(Post::published_at)
                                 .min_date(Self::FOUNDED_ON)
@@ -457,146 +460,157 @@ impl halogen::ResourceHooks for PostResource {
                             Radio::new(Post::visibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
-                                .default(Visibility::Public)
-                                .inline(),
+                                .default(Visibility::Public),
                             Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Shown at the top of the home page")
                                 .visible_for(ability!(PostPolicy::feature)),
                         )),
-                    Section::new("Search engines")
-                        .icon(Icon::Search)
-                        .compact()
-                        .collapsed()
-                        .schema((
-                            TextInput::new(Post::seo_title)
-                                .label("SEO title")
-                                .derive_from(Post::title, Derive::Copy)
-                                .max_length(255)
-                                .helper_text("Created from the title"),
-                            TextInput::new(Post::canonical_url)
-                                .label("Canonical URL")
-                                .url()
-                                .disabled()
-                                .hint(Text::markdown("Set on **import**"))
-                                .hint_color(Color::Info)
-                                .hint_icon(Icon::Lock)
-                                .hint_icon_tooltip(
-                                    "An imported post points search engines at the address where it first ran",
-                                ),
-                        )),
+                    Section::new("Search engines").icon(Icon::Search).collapsed().schema((
+                        TextInput::new(Post::seo_title)
+                            .label("SEO title")
+                            .derive_from(Post::title, Derive::Copy)
+                            .max_length(255)
+                            .helper_text("Created from the title"),
+                        TextInput::new(Post::canonical_url)
+                            .label("Canonical URL")
+                            .url()
+                            .disabled()
+                            .hint(Text::markdown("Set on **import**"))
+                            .hint_color(Color::Info)
+                            .hint_icon(Icon::Lock)
+                            .hint_icon_tooltip(
+                                "An imported post points search engines at the address where it first ran",
+                            ),
+                    )),
                 )),
             )),
         ))
     }
 
-    /// The View page shows the post rather than its form: its author and tags through their
-    /// relations, its stage as a badge and its dates in the reader's time zone. Its activity and
-    /// comments load once their section shows.
+    /// The View page shows the post rather than its form: the article in the main column, and beside it
+    /// where the post stands, who wrote it and how search engines see it. On a phone, where it stands
+    /// comes first. The comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
-        infolist.components((
-            TextEntry::new(Post::title)
-                .hidden_label()
-                .size(TextSize::Large)
-                .weight(FontWeight::SemiBold)
-                .column_span_full(),
-            // The post's short facts read across the page, as a property list, rather than down it.
-            Grid::new().columns(3).column_span_full().schema((
-                TextEntry::relationship(Post::user, User::name)
-                    .label("Author")
-                    .avatar()
-                    .suffix_action::<ChangeAuthor>(),
-                TextEntry::new(Post::stage)
-                    .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors()),
-                TextEntry::relationship(Post::tags, Tag::handle)
-                    .label("Tags")
-                    .badge()
-                    .prefix("#")
-                    .limit_list(5)
-                    .expandable_limited_list()
-                    .placeholder("No tags"),
-                IconEntry::new(Post::published).boolean(),
-                // The lock or the globe beside Private or Public.
-                IconEntry::new(Post::visibility)
-                    .icons(Visibility::icons())
-                    .colors(Visibility::colors())
-                    .labels(Visibility::options()),
+        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+            Group::new().schema((
+                Section::new("Article").schema((
+                    TextEntry::new(Post::excerpt)
+                        .line_clamp(3)
+                        .placeholder("No excerpt yet")
+                        .column_span_full(),
+                    // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
+                    // reached the database never runs on the page.
+                    // The editor stores the article's images on the private `local` disk, so each shows by a
+                    // signed URL.
+                    TextEntry::new(Post::content)
+                        .html()
+                        .custom_block::<MeetupCard>()
+                        .file_attachments_disk("local")
+                        .label("Article")
+                        .hidden_label()
+                        .placeholder("Not written yet")
+                        .column_span_full(),
+                    // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
+                    // that a storage cleanup removed shows as no cover.
+                    ImageEntry::new(Post::cover)
+                        .alt("Cover")
+                        .disk("local")
+                        .check_file_existence()
+                        .placeholder("No cover")
+                        .column_span_full(),
+                )),
+                Section::new("Comments")
+                    .lazy()
+                    .schema((RepeatableEntry::relationship(Post::comments)
+                        .label("Comments")
+                        .hidden_label()
+                        .placeholder("No comments yet")
+                        .columns(Responsive::new(1).from(ContainerSize::Md, 4))
+                        .schema((
+                            TextEntry::new(Comment::body).hidden_label().column_span(3),
+                            TextEntry::new(Comment::created_at)
+                                .label("Written")
+                                .hidden_label()
+                                .since()
+                                .size(TextSize::ExtraSmall)
+                                .color(Color::Gray)
+                                .alignment(Alignment::End),
+                        ))
+                        .column_span_full(),)),
             )),
-            TextEntry::new(Post::excerpt)
-                .line_clamp(3)
-                .placeholder("No excerpt yet")
-                .column_span_full(),
-            // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
-            // reached the database never runs on the page.
-            // The editor stores the article's images on the private `local` disk, so each shows by a
-            // signed URL.
-            TextEntry::new(Post::content)
-                .html()
-                .custom_block::<MeetupCard>()
-                .file_attachments_disk("local")
-                .label("Article")
-                .placeholder("Not written yet")
-                .column_span_full(),
-            // The `local` disk is private: the cover shows by a signed URL that expires, and a cover
-            // that a storage cleanup removed shows as no cover.
-            ImageEntry::new(Post::cover)
-                .alt("Cover")
-                .disk("local")
-                .check_file_existence()
-                .placeholder("No cover")
-                .column_span_full(),
-            Grid::new().columns(3).column_span_full().schema((
-                TextEntry::new(Post::seo_title)
-                    .label("SEO title")
-                    .limit(60)
-                    .placeholder("The title"),
-                TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
-                TextEntry::new(Post::canonical_url)
-                    .label("Canonical URL")
-                    .placeholder("Written here")
-                    .copyable()
-                    .suffix_url_action(open_original()),
-            )),
-            // Only the admins who pay the writers see what a post earns, and the others never receive it.
-            Section::new("Fee")
-                .visible_for(ability!(PostPolicy::view_fee))
-                .schema((TextEntry::new(Post::fee)
-                    .money("VND")
-                    .locale("vi-VN")
-                    .placeholder("No fee"),)),
-            Section::new("Publishing")
-                .header_actions(InfolistActions::new().add::<Publish>())
-                .columns(3)
-                .schema((
-                    TextEntry::new(Post::published_at)
-                        .since()
-                        .date_time_tooltip()
-                        .placeholder("Not published"),
-                    TextEntry::new(Post::expires_on).date().placeholder("No expiry"),
+            Group::new().without_grow().schema((
+                Section::new("Publishing")
+                    .columns(Responsive::new(2).from(ContainerSize::Lg, 3))
+                    .column_order(-1)
+                    .schema((
+                        TextEntry::new(Post::stage)
+                            .badge()
+                            .labels(Stage::options())
+                            .colors(Stage::colors())
+                            .icons(Stage::icons()),
+                        // The lock or the globe beside Private or Public.
+                        IconEntry::new(Post::visibility)
+                            .icons(Visibility::icons())
+                            .colors(Visibility::colors())
+                            .labels(Visibility::options())
+                            .size(IconSize::Small),
+                        IconEntry::new(Post::published).boolean().size(IconSize::Small),
+                        TextEntry::new(Post::published_at)
+                            .since()
+                            .date_time_tooltip()
+                            .placeholder("Not published"),
+                        TextEntry::new(Post::expires_on).date().placeholder("No expiry"),
+                        // Only the admins who pay the writers see what a post earns, and the others never receive it.
+                        TextEntry::new(Post::fee)
+                            .money("VND")
+                            .locale("vi-VN")
+                            .placeholder("No fee")
+                            .visible_for(ability!(PostPolicy::view_fee)),
+                    )),
+                Section::new("Details").columns(Responsive::new(2)).schema((
+                    TextEntry::relationship(Post::user, User::name)
+                        .label("Author")
+                        .avatar()
+                        .suffix_action::<ChangeAuthor>()
+                        .column_span_full(),
+                    TextEntry::relationship(Post::tags, Tag::handle)
+                        .label("Tags")
+                        .badge()
+                        .prefix("#")
+                        .limit_list(5)
+                        .expandable_limited_list()
+                        .placeholder("No tags")
+                        .column_span_full(),
                     TextEntry::new(Post::reading_time)
                         .numeric(0)
                         .suffix(" min")
                         .placeholder("Not timed"),
+                    TextEntry::computed("word_count", word_count)
+                        .label("Words")
+                        .tooltip("Counted from the content"),
+                    TextEntry::new(Post::created_at).label("Created").since(),
+                    TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 )),
-            // Named apart from the activity log's card, which the View page shows under it.
-            Section::new("Dates, words and comments").lazy().collapsible().schema((
-                TextEntry::new(Post::created_at).label("Created").since(),
-                TextEntry::new(Post::updated_at).label("Updated").date_time(),
-                TextEntry::computed("word_count", word_count)
-                    .label("Words")
-                    .tooltip("Counted from the content"),
-                RepeatableEntry::relationship(Post::comments)
-                    .label("Comments")
-                    .placeholder("No comments yet")
-                    .schema((
-                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
-                        TextEntry::new(Comment::created_at).label("Written").since(),
-                    ))
-                    .column_span_full(),
+                Section::new("Search engines").schema((
+                    TextEntry::new(Post::seo_title)
+                        .label("SEO title")
+                        .limit(60)
+                        .placeholder("The title")
+                        .column_span_full(),
+                    TextEntry::new(Post::slug)
+                        .font_family(FontFamily::Mono)
+                        .copyable()
+                        .column_span_full(),
+                    TextEntry::new(Post::canonical_url)
+                        .label("Canonical URL")
+                        .placeholder("Written here")
+                        .copyable()
+                        .suffix_url_action(open_original())
+                        .column_span_full(),
+                )),
             )),
-        ))
+        )),))
     }
 
     /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when

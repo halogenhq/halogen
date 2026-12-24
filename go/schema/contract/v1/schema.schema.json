@@ -3810,6 +3810,10 @@
                             "description": "Text shown under the inputs.",
                             "type": "string"
                         },
+                        "hiddenLabel": {
+                            "description": "Whether the label is only read out to screen readers.",
+                            "type": "boolean"
+                        },
                         "label": {
                             "description": "The label of the range, which names its group of inputs.",
                             "type": "string"
@@ -10578,6 +10582,13 @@
                         "iconPosition": {
                             "$ref": "#/$defs/IconPosition",
                             "description": "Where the icon sits: before the value by default, or after it."
+                        },
+                        "icons": {
+                            "description": "The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text.",
+                            "items": {
+                                "$ref": "#/$defs/ValueIcon"
+                            },
+                            "type": "array"
                         }
                     }
                 }

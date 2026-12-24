@@ -70,8 +70,11 @@ const grace = { name: 'Grace', lead: false, email: '' };
 describe('RepeaterField', () => {
     it('adds an item of its fields defaults, up to its max items', async () => {
         const store = await renderForm();
+        const list = screen.getAllByRole('group', { name: 'Members' })[0].closest('fieldset')!;
+        expect(list.hasAttribute('data-empty'), 'an empty list is one line').toBe(true);
         const add = screen.getByRole('button', { name: 'Add to Members' });
         fireEvent.click(add);
+        expect(list.hasAttribute('data-empty')).toBe(false);
         expect(store.current.values.members).toEqual([{ name: 'New member', lead: false, email: '' }]);
         expect(screen.getByRole('group', { name: 'New member' })).toBeDefined();
         fireEvent.click(add);
