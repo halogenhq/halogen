@@ -65,7 +65,7 @@ Next, register the provider that adds Halogen's commands. Its type, `React`, is 
 Add the module, which also holds the React renderer that draws the panel in the browser:
 
 ```sh
-go get halogenhq.dev/halogen@v0.6.2
+go get halogenhq.dev/halogen@v0.6.3
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer:

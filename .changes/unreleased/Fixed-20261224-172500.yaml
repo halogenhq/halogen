@@ -1,3 +1,0 @@
-kind: Fixed
-body: The registration page keeps the login page's space between its button and the link below it. What a render hook adds beside the form of the password reset pages keeps it too.
-time: 2026-12-24T17:25:00.000000+07:00
