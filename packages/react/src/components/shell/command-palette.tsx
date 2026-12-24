@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
+import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
 import {
     ArrowDownIcon,
@@ -21,6 +21,7 @@ import {
     LayoutGridIcon,
     MessageSquareTextIcon,
     PlusIcon,
+    SearchIcon,
     XIcon,
     ZapIcon,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import { useMemo, useRef, useState } from 'react';
 import { reachAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { CommandRow } from '@/components/shell/command-row';
 import { useMenuCommands } from '@/components/shell/menu-commands';
 import { Button } from '@/components/patterns/button';
 import {
@@ -35,8 +37,6 @@ import {
     CommandDialog,
     CommandEmpty,
     CommandGroup,
-    CommandInput,
-    CommandItem,
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
@@ -122,7 +122,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
             : visit(target);
     const navigationItem = (item: NavigationItem, place: string | undefined) => (
-        <CommandItem
+        <CommandRow
             key={item.url}
             value={`page:${item.url}`}
             label={item.label}
@@ -132,7 +132,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
             <Title>{item.label}</Title>
             {place && <Detail>{place}</Detail>}
-        </CommandItem>
+        </CommandRow>
     );
     const [isSearching, setSearching] = useState(false);
     const menus = useMenuCommands(isSearching, go);
@@ -160,9 +160,10 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                 }}
                 title={t('command_palette.title')}
                 description={t('command_palette.description')}
-                className="max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-h-[calc(100dvh*2/3-1rem)] sm:max-w-lg sm:grid-rows-[minmax(0,1fr)]"
+                className="grid-rows-[minmax(0,1fr)] max-sm:top-0 max-sm:h-(--visual-viewport-height,100dvh) max-sm:max-w-none max-sm:rounded-none! max-sm:pt-[env(safe-area-inset-top)] sm:top-[12%] sm:max-h-[min(38.75rem,76dvh)] sm:max-w-160"
             >
                 <Command
+                    className="p-0 max-sm:rounded-none!"
                     filter={filter}
                     status={search.status}
                     announcement={announcement}
@@ -175,7 +176,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                     {search.isEnabled && (
                         <CommandStatus
                             className={cn(
-                                'px-3 pt-2 text-xs text-muted-foreground empty:hidden',
+                                'px-4 pt-3 text-xs text-muted-foreground empty:hidden',
                                 search.state === 'found' && 'sr-only',
                             )}
                         >
@@ -186,11 +187,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                         {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
                     </CommandEmpty>
                     {/* Composed commands keep this order: what a search finds before what it creates. */}
-                    <CommandList>
+                    <CommandList className="max-h-none min-h-0 flex-1 p-1 **:[[cmdk-group-heading]]:px-3!">
                         {recent.length > 0 && (
                             <CommandGroup heading={t('command_palette.recent')}>
                                 {recent.map((record) => (
-                                    <CommandItem
+                                    <CommandRow
                                         key={`${record.slug}/${record.key}`}
                                         value={`recent:${record.slug}/${record.key}`}
                                         label={record.title}
@@ -200,20 +201,20 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                         <HistoryIcon />
                                         <Title>{record.title}</Title>
                                         <Detail>{record.label}</Detail>
-                                    </CommandItem>
+                                    </CommandRow>
                                 ))}
                             </CommandGroup>
                         )}
                         <CommandGroup heading={t('command_palette.navigation')}>
                             {!panel.homeUrl && (
-                                <CommandItem
+                                <CommandRow
                                     value={`page:${panel.path}`}
                                     label={t('pages.dashboard.title')}
                                     onSelect={() => visit(panel.path || '/')}
                                 >
                                     <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
                                     <Title>{t('pages.dashboard.title')}</Title>
-                                </CommandItem>
+                                </CommandRow>
                             )}
                             {(panel.navigation ?? []).flatMap((group) =>
                                 group.items.flatMap((item) => [
@@ -228,7 +229,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 {creatable.map((resource) => {
                                     const label = t('command_palette.create', { label: resource.modelLabel });
                                     return (
-                                        <CommandItem
+                                        <CommandRow
                                             key={resource.url}
                                             value={`create:${resource.url}`}
                                             label={label}
@@ -236,13 +237,13 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                         >
                                             <PlusIcon />
                                             <Title>{label}</Title>
-                                        </CommandItem>
+                                        </CommandRow>
                                     );
                                 })}
                                 {actions.map((action) => {
                                     const keys = availableKeys(action.keys);
                                     return (
-                                        <CommandItem
+                                        <CommandRow
                                             key={action.id}
                                             value={`action:${action.id}`}
                                             label={action.label}
@@ -253,7 +254,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                             <ZapIcon />
                                             <Title>{action.label}</Title>
                                             {keys && <CommandShortcut />}
-                                        </CommandItem>
+                                        </CommandRow>
                                     );
                                 })}
                             </CommandGroup>
@@ -263,7 +264,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 commands.length > 0 && (
                                     <CommandGroup key={heading} heading={heading}>
                                         {commands.map((command) => (
-                                            <CommandItem
+                                            <CommandRow
                                                 key={command.value}
                                                 value={command.value}
                                                 label={command.label}
@@ -274,25 +275,25 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                                 {command.icon}
                                                 <Title>{command.label}</Title>
                                                 {command.detail && <Detail>{command.detail}</Detail>}
-                                            </CommandItem>
+                                            </CommandRow>
                                         ))}
                                     </CommandGroup>
                                 ),
                         )}
                         {panel.assistant && (
                             <CommandGroup heading={t('assistant.title')}>
-                                <CommandItem
+                                <CommandRow
                                     value="assistant"
                                     label={t('assistant.ask')}
                                     onSelect={() => select(reachAssistant)}
                                 >
                                     <MessageSquareTextIcon />
                                     <Title>{t('assistant.ask')}</Title>
-                                </CommandItem>
+                                </CommandRow>
                             </CommandGroup>
                         )}
                         <CommandGroup heading={t('command_palette.help')}>
-                            <CommandItem
+                            <CommandRow
                                 value="shortcuts"
                                 label={t('shortcuts.title')}
                                 shortcut="?"
@@ -301,7 +302,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 <KeyboardIcon />
                                 <Title>{t('shortcuts.title')}</Title>
                                 <CommandShortcut />
-                            </CommandItem>
+                            </CommandRow>
                         </CommandGroup>
                     </CommandList>
                     <KeyHints />
@@ -316,10 +317,13 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
 function SearchInput({ placeholder }: { placeholder: string }) {
     const t = useTranslator();
     return (
-        <div className="flex items-end gap-1">
-            <div className="min-w-0 flex-1">
-                <CommandInput aria-label={placeholder} placeholder={placeholder} />
-            </div>
+        <div className="flex h-13 shrink-0 items-center gap-3 border-b ps-4 pe-2">
+            <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <CommandInput
+                aria-label={placeholder}
+                placeholder={placeholder}
+                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+            />
             <DialogClose
                 render={<Button variant="ghost" size="icon" className="sm:hidden" />}
                 aria-label={t('layout.close')}
@@ -338,7 +342,7 @@ function KeyHints() {
     return (
         <div
             aria-hidden="true"
-            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-muted/50 px-4 py-2 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden"
         >
             <span className="flex items-center gap-1.5">
                 <KbdGroup>

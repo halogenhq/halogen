@@ -1,8 +1,11 @@
 import {
     frameDraft,
+    isBuiltin,
     requestJson,
     translator,
+    withoutRequiredMarks,
     type AuthLoginProps,
+    type Component,
     type FormStore,
     type SharedProps,
 } from '@halogenhq/core';
@@ -12,11 +15,13 @@ import {
     isPasskeySupported,
 } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router, usePage } from '@inertiajs/react';
+import { FingerprintIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { hasHint } from '@/components/fields/field-label';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
-import { AUTH_LINK, AuthLink } from '@/components/auth-link';
+import { AUTH_LINK, AuthLink, ON_CARD } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
@@ -44,17 +49,25 @@ export default function Login({
     const { panel } = usePage().props;
     const passkeys = !!passkeyLoginUrl && isPasskeySupported();
     // The login field's autofill offers the user's passkeys too.
-    const components = useMemo(
+    const components = useMemo(() => {
+        const shown = withoutRequiredMarks(form.components);
+        return passkeys
+            ? shown.map((component) =>
+                  component.component === 'TextInput' && 'name' in component && component.name === panel.loginField
+                      ? { ...component, autocomplete: 'username webauthn' }
+                      : component,
+              )
+            : shown;
+    }, [passkeys, form.components, panel.loginField]);
+    const forgot = useMemo(
         () =>
-            passkeys
-                ? form.components.map((component) =>
-                      component.component === 'TextInput' && 'name' in component && component.name === panel.loginField
-                          ? { ...component, autocomplete: 'username webauthn' }
-                          : component,
-                  )
-                : form.components,
-        [passkeys, form.components, panel.loginField],
+            requestPasswordResetUrl ? (
+                <AuthLink href={requestPasswordResetUrl}>{t('auth.login.forgot_password')}</AuthLink>
+            ) : null,
+        [requestPasswordResetUrl, t],
     );
+    const onLabel = form.components.some(hasRoomForLink);
+    const labelLinks = useMemo(() => (onLabel && forgot ? { password: forgot } : undefined), [onLabel, forgot]);
     const store = useFormStore({ components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
     const [frame, setFrame] = useState<{ focused?: string }>();
@@ -85,18 +98,22 @@ export default function Login({
                 }}
             >
                 <FieldGroup>
-                    <FormRenderer store={store} resourceUrl={url} columns={form.columns} autofocus={frame?.focused} />
+                    <FormRenderer
+                        store={store}
+                        resourceUrl={url}
+                        columns={form.columns}
+                        autofocus={frame?.focused}
+                        labelLinks={labelLinks}
+                    />
                     <SubmitButton pending={processing} className="w-full">
                         {t('auth.login.actions.login')}
                     </SubmitButton>
-                    {requestPasswordResetUrl && (
-                        <AuthLink href={requestPasswordResetUrl}>{t('auth.login.forgot_password')}</AuthLink>
-                    )}
+                    {!onLabel && forgot}
                 </FieldGroup>
             </form>
             {(passkeys || socialProviders.length > 0) && (
                 <>
-                    <FieldSeparator className="my-0">{t('auth.login.or')}</FieldSeparator>
+                    <FieldSeparator className={ON_CARD}>{t('auth.login.or')}</FieldSeparator>
                     <div className="flex flex-col gap-2">
                         {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
                         {socialProviders.map((provider) => (
@@ -118,6 +135,19 @@ export default function Login({
             )}
             <RenderHook hook="loginFormAfter" />
         </div>
+    );
+}
+
+// The password's label line takes the link unless the host's form gives that line something else, or has no such field.
+function hasRoomForLink(component: Component) {
+    return (
+        isBuiltin(component) &&
+        component.component === 'TextInput' &&
+        component.name === 'password' &&
+        !component.hiddenLabel &&
+        !component.inlineLabel &&
+        !component.hintActions?.length &&
+        !hasHint(component)
     );
 }
 
@@ -183,6 +213,7 @@ function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
     return (
         <>
             <SubmitButton variant="outline" pending={pending} className="w-full" onClick={() => void confirm()}>
+                <FingerprintIcon aria-hidden="true" />
                 {t('auth.login.passkey.action')}
             </SubmitButton>
             <FieldError>{error}</FieldError>

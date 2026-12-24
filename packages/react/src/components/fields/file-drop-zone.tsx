@@ -16,6 +16,8 @@ type DropZoneProps = {
     room: number;
     // A smaller zone says so with its own button.
     replacing?: boolean;
+    // Draws the zone as one low row, beside an avatar.
+    row?: boolean;
     invalid?: boolean;
     ariaDescribedBy?: string;
     // A file pasted while the focus is in the zone counts as dropped.
@@ -39,6 +41,7 @@ export function FileDropZone({
     accept,
     room,
     replacing,
+    row = false,
     invalid,
     ariaDescribedBy,
     pastes = true,
@@ -88,6 +91,7 @@ export function FileDropZone({
                 className={cn(
                     'gap-2 border border-input data-dragging:bg-muted data-drag-reject:border-destructive',
                     replacing && 'flex-row flex-wrap justify-start p-2 text-start',
+                    row && 'min-h-18 flex-row flex-wrap justify-center gap-x-3 gap-y-1 px-3 py-2',
                     invalid && 'border-destructive',
                 )}
             >
@@ -95,6 +99,16 @@ export function FileDropZone({
                     <>
                         {trigger}
                         <EmptyDescription>{t('forms.fields.file_upload.drop_replace')}</EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
+                    </>
+                ) : row ? (
+                    <>
+                        <EmptyDescription className="flex items-center gap-2">
+                            <UploadIcon aria-hidden="true" className="size-4 shrink-0" />
+                            <span>
+                                {t('forms.fields.file_upload.drop')} {trigger}
+                            </span>
+                        </EmptyDescription>
                         {children && <EmptyDescription>{children}</EmptyDescription>}
                     </>
                 ) : (

@@ -40,6 +40,7 @@ export function Passkeys({
                         {passkeys.map((passkey) => (
                             <CredentialRow
                                 key={passkey.id}
+                                className="rounded-lg border px-3 py-2"
                                 title={passkey.name}
                                 lines={[
                                     [

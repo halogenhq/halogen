@@ -38,6 +38,21 @@
     }
 }
 
+/* The few controls of an account page, such as the login's, are 40 px high, and 44 px on a coarse pointer as below. */
+:where([data-account-page])
+    :where(
+        [data-slot='input'],
+        [data-slot='input-group'],
+        [data-slot='password-input'],
+        [data-slot='button'][data-size='default']
+    ) {
+    min-height: 2.5rem;
+}
+
+:where([data-account-page] [data-slot='input-group'] > input) {
+    height: 2.5rem;
+}
+
 /*
  * On a coarse pointer the fields, the buttons beside them, the tabs, a menu's or a list's items and the sidebar's links
  * are 44 px high themselves, as a field has no `::after` for a target. Outside the layers, over the registry's sizes.

@@ -54,13 +54,16 @@ export function SubNavigation({ items, children }: Props) {
                     orientation={column ? 'vertical' : 'horizontal'}
                     className="flex-col"
                 >
-                    <div ref={edges} className={cn('relative', !column && ['border-b', FADE.start, FADE.end])}>
-                        {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
-                        <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
+                    <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
+                        <div ref={setRow} className={cn(!column && 'overflow-x-auto')}>
                             <TabsList
                                 variant="line"
                                 aria-label={label}
-                                className={column ? 'w-full' : 'justify-start gap-6 p-0 pb-1 max-sm:gap-4'}
+                                className={cn(
+                                    column
+                                        ? 'w-full'
+                                        : 'w-max min-w-full justify-start gap-6 p-0 shadow-[inset_0_-1px_var(--border)] group-data-horizontal/tabs:h-11 max-sm:gap-4',
+                                )}
                             >
                                 {items.map((item) => (
                                     <TabsTrigger
@@ -69,10 +72,10 @@ export function SubNavigation({ items, children }: Props) {
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
                                         className={cn(
-                                            'flex-none group-data-vertical/tabs:min-h-8',
+                                            'flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8',
                                             // The labels keep the page's edge, and their targets meet between them.
                                             !column &&
-                                                'px-0 before:absolute before:-inset-x-2 sm:before:-inset-x-3 before:inset-y-0',
+                                                'before:absolute before:-inset-x-2 before:inset-y-0 sm:before:-inset-x-3',
                                         )}
                                     >
                                         {/* A phone's row has room for the labels of a record's pages alone. */}

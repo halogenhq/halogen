@@ -4,6 +4,7 @@ import { Clients } from '@/components/ai-access/clients';
 import { Tokens } from '@/components/ai-access/tokens';
 import { sectionId } from '@/components/fields/section';
 import { Section } from '@/components/patterns/section';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The page sends no `aiAccess` prop in a panel that keeps no personal access tokens and has no OAuth server.
@@ -25,7 +26,12 @@ export function AiAccess({ state }: { state: AiAccessState }) {
             title={t('ai.title')}
             description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
         >
-            <div className="flex flex-col gap-6">
+            <div
+                className={cn(
+                    '-mx-(--card-spacing) -mb-(--card-spacing) flex flex-col divide-y',
+                    state.isOwn ? '-mt-(--card-spacing)' : 'border-t',
+                )}
+            >
                 {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
                 {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
             </div>

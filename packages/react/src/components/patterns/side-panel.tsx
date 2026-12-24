@@ -30,7 +30,8 @@ import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
 // What the panel's header shows of its owner.
-type Heading = { title: string; description?: string };
+// On a phone, an `isSheet` owner rises from the bottom, with the page's bar above it, and any other fills the window.
+type Heading = { title: string; description?: string; isSheet?: boolean };
 
 type Opened = Heading & { id: string };
 
@@ -53,7 +54,7 @@ const SidePanelContext = createContext<Place | null>(null);
 const SidePanelHandle = lazyExport(() => import('@/components/patterns/side-panel-handle'), 'SidePanelHandle');
 
 // In pixels, until the user drags the panel to another width, which the browser keeps.
-const WIDTH = 384;
+const WIDTH = 400;
 
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
@@ -120,7 +121,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
         const close = <XIcon aria-hidden="true" />;
         return (
             <>
-                <div className="flex items-start gap-2 border-b p-4">
+                <div className="flex min-h-14 items-center gap-2 border-b py-2 ps-4 pe-3">
                     <div className="min-w-0 flex-1">
                         <Title
                             id={titleId}
@@ -167,7 +168,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         id={panelId}
                         aria-labelledby={titleId}
                         style={{ width, blockSize: 'calc(100svh - var(--header-height))' }}
-                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
+                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground"
                     >
                         <Suspense>
                             <SidePanelHandle
@@ -183,14 +184,14 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
             </div>
             {overPage && isOpen && (
                 <Sheet open modal={phone} closeOnOutsidePress={false} onOpenChange={(next) => !next && close()}>
-                    {phone ? (
+                    {phone && opened.isSheet ? (
                         <SheetContent
                             side="bottom"
                             showCloseButton={false}
                             ref={setSheet}
                             initialFocus="[data-side-panel-title]"
                             data-halogen-sheet=""
-                            className="top-12 gap-0 rounded-t-xl safe-area-pad pt-0 data-[side=bottom]:bottom-(--keyboard-inset)"
+                            className="top-12 gap-0 rounded-t-xl bg-card safe-area-pad pt-0 text-card-foreground data-[side=bottom]:bottom-(--keyboard-inset)"
                         >
                             {content(true)}
                         </SheetContent>
@@ -202,7 +203,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                             initialFocus="[data-side-panel-title]"
                             data-halogen-sheet=""
                             style={{ '--side-panel-width': `${width}px` } as CSSProperties}
-                            className="fixed inset-y-0 end-0 bottom-(--keyboard-inset) flex w-(--side-panel-width) max-w-1/2 flex-col border-s bg-popover safe-area-pad ps-0 text-sm text-popover-foreground shadow-lg"
+                            className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-card safe-area-pad text-sm text-card-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
                         >
                             {content(true)}
                         </DialogContent>
@@ -250,17 +251,20 @@ const NO_PLACE: Place = {
 export function useSidePanel(id: string, heading: Heading) {
     const { opened, setOpened, target, tools } = use(SidePanelContext) ?? NO_PLACE;
     const isOpen = opened?.id === id;
-    const { title, description } = heading;
+    const { title, description, isSheet } = heading;
     // The header follows its owner, such as a conversation that a first message titles.
     const changed = opened?.id === id && (opened.title !== title || opened.description !== description);
     useEffect(() => {
-        if (changed) setOpened({ id, title, description });
-    }, [changed, id, title, description, setOpened]);
+        if (changed) setOpened({ id, title, description, isSheet });
+    }, [changed, id, title, description, isSheet, setOpened]);
     // A page that leaves takes its panel with it.
     useEffect(() => () => setOpened((current) => (current?.id === id ? null : current)), [id, setOpened]);
     return {
         isOpen,
-        open: useCallback(() => setOpened({ id, title, description }), [setOpened, id, title, description]),
+        open: useCallback(
+            () => setOpened({ id, title, description, isSheet }),
+            [setOpened, id, title, description, isSheet],
+        ),
         close: useCallback(() => setOpened(null), [setOpened]),
         // Whether the focus is in the open panel, its header included.
         hasFocus: useCallback(

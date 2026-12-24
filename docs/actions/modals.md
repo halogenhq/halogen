@@ -35,7 +35,7 @@ The modal opens because the action has a :rust[`schema`]:go[`Schema`]:php[`schem
 
 Use :rust[`requires_confirmation`]:go[`RequiresConfirmation`]:php[`requiresConfirmation`] to ask before an action runs. The modal shows the action's name and the record's title. Say what the action does with :rust[`modal_description`]:go[`ModalDescription`]:php[`modalDescription`], and name the button with :rust[`modal_submit_action_label`]:go[`ModalSubmitActionLabel`]:php[`modalSubmitActionLabel`]:
 
-::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."'}
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a line on what cancelling does and a red Cancel the order button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/cancel_order.go#actions/modals/confirmation-1]{meta='title="admin/cancel_order.go"'}
 
@@ -49,7 +49,7 @@ The [built-in actions](built-in-actions.md) that delete records for good ask on 
 
 By default, the heading is the action's label and the record's title. Use :rust[`modal_heading`]:go[`ModalHeading`]:php[`modalHeading`] to write your own:
 
-::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-3]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel this order confirmation with a warning icon, a cancellation description and a red Cancel the order button."'}
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-3]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel this order confirmation with a cancellation description and a red Cancel the order button."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/details.go#actions/modals/confirmation-3]{meta='title="admin/details.go"'}
 
@@ -169,7 +169,7 @@ Use :rust[`modal_icon`]:go[`ModalIcon`]:php[`modalIcon`] to choose the icon besi
 
 ::include[../../php/examples/shop/docs/app/Modals/MarkAsShipped.php#actions/modals/appearance]{meta='title="app/Admin/Actions/MarkAsShipped.php"'}
 
-By default, the icon has the action's color. A red action shows a warning icon, and any other action shows none.
+A modal has no icon until you choose one. The icon has the action's color by default.
 
 A confirmation is medium wide, or `md`. A modal with fields, content or a [second button](#adding-another-button-to-the-modal) is wider, at `2xl`. A [side sheet](#sliding-in-from-the-side) is `md`, even with fields. Use :rust[`modal_width`]:go[`ModalWidth`]:php[`modalWidth`] to change any of them. A :rust[`Small`]:go[`WidthSM`]:php[`Width::Sm`] modal is centered.
 
@@ -219,7 +219,7 @@ The second action doesn't need a place in the row. It runs at the address of the
 
 Before a refund, you may want to be sure who is at the keyboard. Use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] to make users confirm their identity. They enter their [password](../users/profile.md#password-confirmation):rust[, or use their second factor if they have one]:go[, or use their second factor if they have one]:
 
-::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-4]{meta='title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."'}
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-4]{meta='title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with the line The customer gets back what they paid, and a red Refund button."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/refund_order.go#actions/modals/confirmation-4]{meta='title="admin/refund_order.go"'}
 

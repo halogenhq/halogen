@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from 'react';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -54,7 +53,7 @@ export function MergeDialog(props: Props) {
                 if (!open) props.onDismiss();
             }}
         >
-            <AlertDialogContent data-halogen-modal="" className="modal">
+            <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.heading}</AlertDialogTitle>
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>

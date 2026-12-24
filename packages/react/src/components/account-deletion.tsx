@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { sectionId } from '@/components/fields/section';
 import { Section } from '@/components/patterns/section';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
@@ -47,10 +46,10 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
             description={t('auth.account_deletion.description')}
         >
             {state.denial ? (
-                <Alert role="note">
-                    <InfoIcon aria-hidden />
-                    <AlertDescription>{state.denial}</AlertDescription>
-                </Alert>
+                <p role="note" className="flex items-start gap-2 text-muted-foreground">
+                    <InfoIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    {state.denial}
+                </p>
             ) : (
                 <div className="flex gap-2">
                     <Button variant="destructive" onClick={() => setConfirming(true)}>

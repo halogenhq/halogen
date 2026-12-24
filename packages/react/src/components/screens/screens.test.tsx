@@ -303,7 +303,18 @@ describe('a screen in a conversation', () => {
         );
     });
 
-    it("keeps an answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
+    it("draws an answer's records as lines while its panel is narrow", async () => {
+        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
+        render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
+        const title = await screen.findByText('Rust in production');
+        expect(title.closest('li')).toBeTruthy();
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.queryByRole('table')).toBeNull();
+        expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
+    });
+
+    it("keeps a wide answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
         const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
         render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();

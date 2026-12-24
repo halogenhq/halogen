@@ -127,7 +127,8 @@ export function HeaderActionBar({
     const isPage = useIsPageHeader();
     const size = isPage ? 'lg' : 'md';
     const more = useRef<HTMLButtonElement>(null);
-    // The declared colours pick the main action before the page's header leaves them out.
+    // A page's header has one filled action, in the panel's primary, and a colour there would read as a state. The
+    // declared colours pick the main action before the header leaves them out.
     const slots = headerSlots(given, (action) => !!givenStates[action.name], choice);
     const drawn = <T extends ActionItem>(item: T) => (isPage ? (dangerOnly(item, givenStates) as T) : item);
     const states = isPage

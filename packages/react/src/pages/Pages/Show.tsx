@@ -1,5 +1,6 @@
 import {
     breadcrumbItems,
+    isBuiltin,
     type ActionsEndpoint,
     type FormEndpoint,
     type FormStore,
@@ -18,6 +19,7 @@ import { FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { FormCard } from '@/components/patterns/form-card';
+import { ASIDE_COLUMN } from '@/components/patterns/section';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -31,6 +33,7 @@ import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/cn';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -69,7 +72,7 @@ export default function Show({
     footerWidgets,
     subNavigation,
 }: Props) {
-    const { panel } = usePage().props;
+    const { panel, auth } = usePage().props;
     const t = useTranslator();
     const url = `${panel.path}/${page.slug}`;
     const operation: Operation = !page.submit ? 'view' : record ? 'edit' : 'create';
@@ -87,10 +90,16 @@ export default function Show({
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     useUnsavedChanges(!!endpoint && status.isDirty);
     const save = useRef<HTMLButtonElement>(null);
+    const hasAside = components.some(
+        (component) => isBuiltin(component) && component.component === 'Section' && component.aside,
+    );
+    // A profile's form shares the page with the panel's own, so one without sections is a card that holds its button, in
+    // the column of the cards under it.
+    const hasFormCard = isProfile && !!endpoint && !hasAside && !hasWizard(components);
 
     const submit = (label?: string) =>
         endpoint && (
-            <SubmitButton ref={save} pending={status.saving}>
+            <SubmitButton ref={save} size={hasFormCard ? 'default' : 'lg'} pending={status.saving}>
                 {label ?? page.submitLabel ?? t('resources.form.save')}
             </SubmitButton>
         );
@@ -105,8 +114,6 @@ export default function Show({
         />
     );
 
-    // A profile's form shares the page with the panel's own, so each is a card that holds its button.
-    const hasFormCard = isProfile && !!endpoint && !hasWizard(components);
     const fields = (
         <FileProps value={FORM_FILES}>
             <FormRenderer
@@ -115,7 +122,13 @@ export default function Show({
                 entryUrls={entryUrls}
                 optionLabels={optionLabels ?? undefined}
                 columns={page.form.columns}
-                files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls, details: fileDetails }}
+                files={{
+                    target: { page: page.slug },
+                    urls: fileUrls,
+                    downloadUrls,
+                    details: fileDetails,
+                    person: isProfile ? auth.user?.name : undefined,
+                }}
                 tableOfContents={page.form.tableOfContents && !isProfile}
                 fillsPage
             />
@@ -141,23 +154,25 @@ export default function Show({
                 <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: statusLine }}>
                     {hasFormCard ? (
-                        <FormCard
-                            footer={
-                                <>
-                                    {submit()}
-                                    {statusLine}
-                                </>
-                            }
-                        >
-                            {fields}
-                        </FormCard>
+                        <div className={ASIDE_COLUMN}>
+                            <FormCard
+                                footer={
+                                    <>
+                                        {submit()}
+                                        {statusLine}
+                                    </>
+                                }
+                            >
+                                {fields}
+                            </FormCard>
+                        </div>
                     ) : (
                         fields
                     )}
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {endpoint && !hasFormCard && !hasWizard(components) && (
-                    <FormActionsBar sticky={false}>
+                    <FormActionsBar sticky className={cn(hasAside && ASIDE_COLUMN)}>
                         {submit()}
                         {statusLine}
                     </FormActionsBar>
@@ -233,7 +248,12 @@ export default function Show({
 // The links to the profile's sections, the form's and then the panel's own.
 function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
-    return <TableOfContents headings={[...headings, ...sections.filter((section): section is string => !!section)]} />;
+    return (
+        <TableOfContents
+            isLine
+            headings={[...headings, ...sections.filter((section): section is string => !!section)]}
+        />
+    );
 }
 
 Show.layout = (props: Props & SharedProps): PageLayout => [

@@ -67,7 +67,7 @@ impl halogen::Page for SettingsPage {
             Section::new("Publication")
                 .description("The magazine's name, and where readers write to.")
                 .aside()
-                .inline_label()
+                .columns(2)
                 .schema((
                     TextInput::new(Settings::site_name).required().max_length(100),
                     TextInput::new(Settings::tagline).max_length(255),
@@ -75,8 +75,11 @@ impl halogen::Page for SettingsPage {
                         .email()
                         .required()
                         .helper_text("Where readers write to, and the sender of the magazine's mail.")
-                        .hint_action::<SendTestEmail>(),
-                    Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+                        .hint_action::<SendTestEmail>()
+                        .column_span_full(),
+                    Toggle::new(Settings::comments_enabled_by_default)
+                        .label("Open new posts for comments")
+                        .column_span_full(),
                 )),
             Section::new("Search engines")
                 .description("The publisher's JSON-LD, which the website embeds in every page.")
@@ -191,6 +194,7 @@ impl FormAction<Settings> for SendTestEmail {
         definition
             .label("Send a test email")
             .past_label("Sent a test email")
+            .icon(Icon::Send)
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
                 Notification::new(lang::get!("Five test emails an hour"))

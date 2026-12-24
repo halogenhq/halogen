@@ -18,6 +18,7 @@ import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { FormCard } from '@/components/patterns/form-card';
 import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
@@ -490,6 +491,22 @@ describe('Section', () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('false');
         expect(section.getAttribute('data-halogen-state')).toBe('collapsed');
         expect(screen.getByLabelText('Publish at')).toBeTruthy();
+    });
+
+    it("sets an aside's title on the page beside its card, and in a card that holds it already", () => {
+        const section = (
+            <Section title="Account" aside footer={<button type="button">Save</button>}>
+                <input aria-label="Name" />
+            </Section>
+        );
+        const cardOf = (element: HTMLElement) => element.closest('[data-halogen-card]');
+        const { rerender } = render(section);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBeNull();
+        expect(cardOf(screen.getByLabelText('Name'))).not.toBeNull();
+        expect(cardOf(screen.getByRole('button', { name: 'Save' }))).toBe(cardOf(screen.getByLabelText('Name')));
+        rerender(<FormCard footer={null}>{section}</FormCard>);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).not.toBeNull();
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBe(cardOf(screen.getByLabelText('Name')));
     });
 
     it('takes another role, such as a landmark, under the same name', () => {

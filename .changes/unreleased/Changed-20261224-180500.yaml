@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A record''s modal takes its form''s `max_width` (`MaxWidth` in Go) unless its action sets a width of its own.'
+time: 2026-12-24T18:05:00.000000+07:00

@@ -76,9 +76,9 @@ export function FileItem({ item, layout, component, open, handle, children }: It
     // is opaque over the picture, on the surface the field shows.
     if (layout === 'avatar') {
         return inList(
-            <li className="relative size-24 shrink-0" />,
+            <li className="relative size-18 shrink-0" />,
             <>
-                <Thumbnail preview={item.preview} className="size-24 rounded-full" />
+                <Thumbnail preview={item.preview} className="size-18 rounded-full" />
                 <span className="sr-only">{item.label}</span>
                 <div className="absolute -end-1 -bottom-1 flex items-center rounded-lg border bg-card p-0.5 shadow-xs empty:hidden in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover">
                     {handle}
@@ -146,7 +146,7 @@ export function PendingItem({ name, layout, action, children }: PendingProps) {
                     <Thumbnail className="aspect-square size-auto w-full" />
                 </ItemHeader>
             ) : (
-                <ItemMedia variant="image" className={cn(layout === 'avatar' && 'size-24! rounded-full')}>
+                <ItemMedia variant="image" className={cn(layout === 'avatar' && 'size-18! rounded-full')}>
                     <Thumbnail className="size-full" />
                 </ItemMedia>
             )}

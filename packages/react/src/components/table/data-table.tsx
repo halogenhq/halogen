@@ -131,7 +131,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
-    const narrow = useIsBelow('sm');
+    const phone = useIsBelow('sm');
+    const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
     const calendar = query.layout === 'calendar' ? resource.table.calendar : undefined;
     const cards = !!board || showsCards(resource, narrow);
@@ -276,7 +277,7 @@ export function ListTable({
         return row && rowsContext.menuItems(stateOf(row), group, trigger);
     };
 
-    const isOnCard = !embedded || !!embedded.onCard;
+    const isCard = !embedded || !!embedded.isCard || !!embedded.isOnCard;
     // A table without its toolbar keeps the query that it came with, so its empty state offers no Reset.
     const toolbar = !embedded?.withoutToolbar;
     const slot = useSlot();
@@ -366,6 +367,7 @@ export function ListTable({
             columns={shownColumns}
             linkColumn={linkColumns[0]}
             loading={loading}
+            isBrief={embedded?.isNarrow}
             groupLevel={embedded || resource.table.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : 'h2'}
             tableRef={elements.tableElement}
             bar={bar}
@@ -389,7 +391,7 @@ export function ListTable({
     const boardBody = board && boardColumns && rows.length > 0 && (
         <Suspense fallback={<CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />}>
             <DataTableBoard
-                isOnCard={isOnCard}
+                isOnCard={isCard}
                 resource={resource}
                 base={base}
                 board={board}
@@ -569,7 +571,8 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
-            isOnCard={isOnCard}
+            isCard={isCard}
+            isFlush={embedded?.isOnCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}
             savedViews={views}

@@ -1,5 +1,6 @@
-import { translator, type AuthRegisterProps, type SharedProps } from '@halogenhq/core';
+import { translator, withoutRequiredMarks, type AuthRegisterProps, type SharedProps } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
+import { useMemo } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { AUTH_LINK } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
@@ -14,7 +15,8 @@ type Props = AuthRegisterProps;
 // A sign-up that goes through leads to the email verification prompt or to the panel.
 export default function Register({ form, url, loginUrl }: Props) {
     const t = useTranslator();
-    const store = useFormStore({ components: form.components, operation: 'create' });
+    const components = useMemo(() => withoutRequiredMarks(form.components), [form.components]);
+    const store = useFormStore({ components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
 
     return (

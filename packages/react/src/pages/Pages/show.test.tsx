@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Show from '@/pages/Pages/Show';
@@ -67,6 +67,33 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('[data-halogen-card]');
     expect(cardOf('Save changes')?.textContent).toContain('About you');
     expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
+});
+
+it("holds an aside profile's Save in a bar of its form, and shows the person's initials for a portrait", async () => {
+    const components = [
+        { component: 'Section', heading: 'Account', aside: true, children: settings.page.form.components },
+        {
+            component: 'Section',
+            heading: 'About you',
+            aside: true,
+            children: [{ component: 'FileUpload', name: 'avatar', label: 'Portrait', avatar: true, image: true }],
+        },
+    ];
+    const profile = {
+        ...settings,
+        page: { ...settings.page, slug: 'profile', form: { columns: {}, components } },
+        isProfile: true,
+    } as unknown as Props;
+    const page = usePage();
+    vi.mocked(usePage).mockReturnValue({
+        ...page,
+        props: { ...page.props, auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } } },
+    } as unknown as ReturnType<typeof usePage>);
+    render(<Show {...profile} />);
+    expect(await screen.findByText('LT')).toBeTruthy();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save.closest('form')!.contains(save.closest('[data-sticky-action-bar]'))).toBe(true);
+    expect(save.closest('form')).not.toBe(screen.getByRole('button', { name: 'Update password' }).closest('form'));
 });
 
 it('says that a save the network dropped was not saved, and sends it again', async () => {

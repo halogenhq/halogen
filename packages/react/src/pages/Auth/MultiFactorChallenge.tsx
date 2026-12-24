@@ -1,12 +1,12 @@
 import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type SharedProps } from '@halogenhq/core';
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
-import { Form, Link, router, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
+import { OtherMethods } from '@/components/multi-factor/other-methods';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/patterns/button';
-import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { FieldError, FieldGroup } from '@/components/ui/field';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
@@ -71,23 +71,7 @@ export default function MultiFactorChallenge(props: Props) {
                     )}
                 </div>
             )}
-            {others.length > 0 && (
-                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-6">
-                    <FieldSeparator className="my-0">{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
-                    <div className="flex flex-col gap-2">
-                        {others.map((other) => (
-                            <Button
-                                key={other.id}
-                                variant="outline"
-                                render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
-                                onClick={() => setRecovery(false)}
-                            >
-                                {other.label}
-                            </Button>
-                        ))}
-                    </div>
-                </nav>
-            )}
+            <OtherMethods url={url} providers={others} onChoose={() => setRecovery(false)} />
             {isLoggedIn ? (
                 <AuthLinkButton
                     onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}

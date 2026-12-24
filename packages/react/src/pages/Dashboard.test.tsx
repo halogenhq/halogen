@@ -144,11 +144,10 @@ describe("a dashboard's filters", () => {
                 .map((button) => button.textContent),
         ).toEqual(['Apply', 'Reset']);
         expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
-        // One row that wraps, each field as wide as its control, rather than the form's grid of whole rows.
+        // One line that wraps rather than the form's grid of whole rows.
         const fields = form.querySelector<HTMLElement>('[data-halogen-form]')!;
         expect(fields.className).toContain('flex-wrap');
         expect(fields.className).not.toMatch(/(^|\s)grid(\s|$)/);
-        expect(form.querySelector('[data-halogen-field="TextInput"]')!.className).toContain('min-w-56');
         expect(form.className).not.toContain('justify-end');
         cleanup();
 

@@ -74,6 +74,8 @@ type CardProps = {
     linkColumn: string | undefined;
     // Whether the cards take checkboxes, whose room a card that can't be selected keeps.
     selectable: boolean;
+    // A line of its title and its badge, as an answer lists what it found. Without a badge it keeps its facts.
+    isBrief?: boolean;
 };
 
 type Props = Omit<CardProps, 'state'> & {
@@ -161,7 +163,15 @@ const LINE =
 // As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
 // and its checkbox alone.
 export const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn, selectable, isLine }: CardProps & { isLine: boolean }) {
+    function RecordCard({
+        state,
+        columns,
+        layout,
+        linkColumn,
+        selectable,
+        isLine,
+        isBrief,
+    }: CardProps & { isLine: boolean }) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
@@ -191,7 +201,7 @@ export const RecordCard = memo(
                     {laidOut ? (
                         laidOut.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
                     ) : (
-                        <Placed columns={columns} linkColumn={linkColumn} state={state} />
+                        <Placed columns={columns} linkColumn={linkColumn} state={state} isBrief={isBrief} />
                     )}
                 </ItemContent>
                 {rows.expansion(state)}
@@ -209,6 +219,7 @@ export const RecordCard = memo(
         previous.linkColumn === next.linkColumn &&
         previous.selectable === next.selectable &&
         previous.isLine === next.isLine &&
+        previous.isBrief === next.isBrief &&
         sameRow(previous.state, next.state),
 );
 
@@ -290,14 +301,29 @@ function Placed({
     columns,
     linkColumn,
     state,
+    isBrief,
 }: {
     columns: Column[];
     linkColumn: string | undefined;
     state: RowState;
+    isBrief?: boolean;
 }) {
     const rows = use(RowsContext)!;
     const { record } = state;
     const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+    if (isBrief && title && badge) {
+        return (
+            <div className="flex min-w-0 items-center gap-3">
+                <div data-column={title.name} className="min-w-0 flex-1 truncate font-medium">
+                    {cardCell(title, record, { withoutDescription: true, truncate: true })}
+                </div>
+                <div data-column={badge.name} className="flex shrink-0">
+                    <span className="sr-only">{badge.label}: </span>
+                    {cardCell(badge, record)}
+                </div>
+            </div>
+        );
+    }
     const under = title && cellDescription(title, record);
     // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line
     // it stays with the facts.
@@ -403,7 +429,7 @@ function Placed({
     );
 }
 
-function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
+export function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
     return (
         <span data-column={column.name} className="flex min-w-0">
             <span className="sr-only">{column.label}: </span>
@@ -412,7 +438,7 @@ function DescriptionCell({ column, record }: { column: Column; record: ResourceR
     );
 }
 
-function hasSwatch(column: Column, record: ResourceRecord) {
+export function hasSwatch(column: Column, record: ResourceRecord) {
     return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
 }
 

@@ -20,15 +20,18 @@ const hidden: Record<ContainerSize | 'default', string> = {
     '7xl': '@7xl/form:hidden',
 };
 
+// A page of settings draws it as a `line`, as tabs are; a form's own can follow a record's tabs, so it is quieter.
 // 2.75rem high, which the page's sticky offset adds while the table of contents shows, so that the
 // next sticky layer sticks under it and the focus scrolls clear of it. It hides from `hiddenFrom`, where the form's
 // sections sit side by side, and then leaves the offset alone.
 export function TableOfContents({
     headings,
     hiddenFrom,
+    isLine = false,
 }: {
     headings: string[];
     hiddenFrom?: ContainerSize | 'default';
+    isLine?: boolean;
 }) {
     const t = useTranslator();
     const [current, follow] = useSectionInView(headings.map(sectionId));
@@ -41,20 +44,27 @@ export function TableOfContents({
             aria-label={t('forms.table_of_contents')}
             data-section-links={shown ? '' : undefined}
             className={cn(
-                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-center overflow-x-auto bg-background px-1 text-sm',
+                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-stretch overflow-x-auto bg-background px-1 text-sm',
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
-            <ul className="flex gap-x-1">
+            <ul
+                className={cn(
+                    'flex',
+                    isLine ? 'w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]' : 'items-center gap-x-1',
+                )}
+            >
                 {headings.map((heading) => (
-                    <li key={heading} className="shrink-0">
+                    <li key={heading} className="flex shrink-0">
                         <a
                             href={`#${sectionId(heading)}`}
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'relative inline-flex h-8 items-center rounded-lg px-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring hit-area',
-                                'aria-[current=location]:bg-secondary aria-[current=location]:text-foreground',
+                                'inline-flex items-center font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=location]:text-foreground',
+                                isLine
+                                    ? 'border-y-2 border-transparent focus-visible:ring-inset aria-[current=location]:border-b-foreground'
+                                    : 'relative h-8 rounded-lg px-2.5 hit-area aria-[current=location]:bg-secondary',
                             )}
                         >
                             {heading}

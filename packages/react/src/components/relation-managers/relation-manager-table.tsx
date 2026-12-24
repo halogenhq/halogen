@@ -175,7 +175,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     runnerFor,
                     url,
                     runner,
-                    onCard: true,
+                    isCard: true,
                     header: heading && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                             {heading}

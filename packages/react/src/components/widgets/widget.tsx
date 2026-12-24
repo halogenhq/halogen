@@ -9,7 +9,7 @@ import {
     type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
-import { fillingSpans, gridColumns, gridItem, statColumns } from '@halogenhq/core/grid';
+import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, useId, useState, type CSSProperties, type ReactNode } from 'react';
@@ -22,7 +22,7 @@ import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
-import { WidgetFrame } from '@/components/widgets/widget-frame';
+import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePolling } from '@/hooks/use-polling';
@@ -36,6 +36,7 @@ import { chunks } from '@/lib/page-chunks';
 const StatsOverviewWidget = lazyExport(chunks.statsOverview, 'StatsOverviewWidget');
 const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
 const ChartControls = lazyExport(chunks.chart, 'ChartControls');
+const ChartTools = lazyExport(chunks.chart, 'ChartTools');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
 export function widgetProp(name: string) {
@@ -153,16 +154,27 @@ const showsTable = ({ component }: Widget) => component === 'TableWidget' || com
 
 function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSize }) {
     const [open, setOpen] = useState(true);
+    const [withData, setWithData] = useState(false);
     const prop = widgetProp(widget.name);
-    // A stats overview is a row of cards of its own, without one around them, and a table's own heading is the widget's.
+    // A stats overview and a table draw their own card, with the widget's heading in it.
     const framed = widget.component !== 'StatsOverviewWidget' && !showsTable(widget);
     const content = (
         <Deferred
             data={prop}
             fallback={<Loading widget={widget} chartSize={chartSize} />}
-            rescue={<Failed prop={prop} heading={showsTable(widget) ? widget.heading : null} />}
+            rescue={
+                framed ? (
+                    <Failed prop={prop} />
+                ) : (
+                    <SectionCard>
+                        <SectionBody>
+                            <Failed prop={prop} heading={widget.heading} />
+                        </SectionBody>
+                    </SectionCard>
+                )
+            }
         >
-            <Content widget={widget} prop={prop} chartSize={chartSize} />
+            <Content widget={widget} prop={prop} chartSize={chartSize} withData={withData} />
         </Deferred>
     );
     const body = (
@@ -177,69 +189,70 @@ function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSiz
             )}
         </>
     );
-    if (!framed) {
-        return (
-            <section
-                aria-label={widget.heading ?? undefined}
-                data-halogen-widget={widget.name}
-                className="flex flex-col gap-3"
-            >
-                {widget.heading && !showsTable(widget) && (
-                    <div>
-                        <h2 className="text-base font-medium">{widget.heading}</h2>
-                        {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
-                    </div>
-                )}
-                {showsTable(widget) ? (
-                    <SectionCard>
-                        <SectionBody>{body}</SectionBody>
-                    </SectionCard>
-                ) : (
-                    body
-                )}
-            </section>
-        );
-    }
     return (
         <section aria-label={widget.heading ?? undefined} data-halogen-widget={widget.name} className="h-full">
-            <WidgetFrame
-                heading={widget.heading}
-                description={widget.description}
-                actions={
-                    widget.component === 'ChartWidget' && (
-                        <HeaderControls widget={widget} prop={prop} open={open} onOpenChange={setOpen} />
-                    )
-                }
-            >
-                {open && body}
-            </WidgetFrame>
+            {framed ? (
+                <WidgetFrame
+                    heading={widget.heading}
+                    description={widget.description}
+                    tools={
+                        widget.component === 'ChartWidget' && (
+                            <HeaderTools
+                                widget={widget}
+                                prop={prop}
+                                open={open}
+                                onOpenChange={setOpen}
+                                withData={withData}
+                                onWithData={setWithData}
+                            />
+                        )
+                    }
+                >
+                    {open && body}
+                </WidgetFrame>
+            ) : (
+                body
+            )}
         </section>
     );
 }
 
-// The chart's own controls come with its data.
-function HeaderControls({
+// The chart's legend and controls come with its data.
+function HeaderTools({
     widget,
     prop,
     open,
     onOpenChange,
+    withData,
+    onWithData,
 }: {
     widget: Widget;
     prop: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    withData: boolean;
+    onWithData: (withData: boolean) => void;
 }) {
     const data = usePage().props[prop] as Chart | undefined;
     if (!data) return null;
     return (
         <Suspense fallback={null}>
-            <ChartControls
+            <ChartTools
                 data={data}
-                name={widget.name}
-                prop={prop}
                 heading={widget.heading}
-                open={open}
-                onOpenChange={onOpenChange}
+                shown={open}
+                withData={withData}
+                onWithData={onWithData}
+                controls={
+                    <ChartControls
+                        data={data}
+                        name={widget.name}
+                        prop={prop}
+                        heading={widget.heading}
+                        open={open}
+                        onOpenChange={onOpenChange}
+                    />
+                }
             />
         </Suspense>
     );
@@ -261,29 +274,25 @@ export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; cha
             </div>
         );
     }
-    // A chart's own height, its drawing over its disclosure, so that what follows the widget doesn't move as it shows.
+    // A chart's own height, so that what follows the widget doesn't move as it shows.
     if (widget.component === 'ChartWidget') {
         return (
-            <div role="status" aria-label={label} className="flex flex-col gap-3">
+            <div role="status" aria-label={label}>
                 <Skeleton style={{ blockSize: `${CHART_HEIGHT[chartSize]}px` }} />
-                {chartSize !== 'band' && <Skeleton className="h-8 w-32" />}
             </div>
         );
     }
-    // A row of tiles, as many as the page has room for, since only the data says how many figures there are.
+    // A row of figures, or two on a phone, since only the data says how many there are.
     if (widget.component === 'StatsOverviewWidget') {
         return (
-            <div role="status" aria-label={label}>
-                <GridLayout columns={gridColumns(statColumns(4))} className="gap-4">
-                    <Skeleton className="h-31 rounded-xl" />
-                    <Skeleton className="h-31 rounded-xl @max-sm:hidden" />
-                    <Skeleton className="h-31 rounded-xl @max-4xl:hidden" />
-                    <Skeleton className="h-31 rounded-xl @max-4xl:hidden" />
-                </GridLayout>
+            <div role="status" aria-label={label} className="@container">
+                <StatsCard heading={widget.heading} description={widget.description}>
+                    <Skeleton className="m-4 h-21 rounded-md @max-2xl:h-34" />
+                </StatsCard>
             </div>
         );
     }
-    return (
+    const lines = (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
             {showsTable(widget) && widget.heading ? (
                 <h2 className="text-base font-medium">{widget.heading}</h2>
@@ -292,6 +301,13 @@ export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; cha
             )}
             <Skeleton className="h-48" />
         </div>
+    );
+    return showsTable(widget) ? (
+        <SectionCard>
+            <SectionBody>{lines}</SectionBody>
+        </SectionCard>
+    ) : (
+        lines
     );
 }
 
@@ -314,8 +330,17 @@ export function Failed({ prop, heading }: { prop: string; heading?: string | nul
 }
 
 // Reads the page, which each answer brings anew, while the widget draws again with its own data alone.
-function Content({ widget, prop, chartSize }: { widget: Widget; prop: string; chartSize: ChartSize }) {
-    return <Body widget={widget} prop={prop} data={usePage().props[prop]} chartSize={chartSize} />;
+function Content({
+    widget,
+    prop,
+    ...shown
+}: {
+    widget: Widget;
+    prop: string;
+    chartSize: ChartSize;
+    withData: boolean;
+}) {
+    return <Body widget={widget} prop={prop} data={usePage().props[prop]} {...shown} />;
 }
 
 const Body = memo(function Body({
@@ -323,23 +348,31 @@ const Body = memo(function Body({
     prop,
     data,
     chartSize,
+    withData,
 }: {
     widget: Widget;
     prop: string;
     data: unknown;
     chartSize: ChartSize;
+    withData: boolean;
 }): ReactNode {
     switch (widget.component) {
         case 'StatsOverviewWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
-                    <StatsOverviewWidget data={data as StatsOverview} name={widget.name} prop={prop} />
+                    <StatsOverviewWidget
+                        data={data as StatsOverview}
+                        name={widget.name}
+                        prop={prop}
+                        heading={widget.heading}
+                        description={widget.description}
+                    />
                 </Suspense>
             );
         case 'ChartWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} chartSize={chartSize} />}>
-                    <ChartWidget data={data as Chart} heading={widget.heading} size={chartSize} />
+                    <ChartWidget data={data as Chart} heading={widget.heading} size={chartSize} withData={withData} />
                 </Suspense>
             );
         case 'TableWidget':
