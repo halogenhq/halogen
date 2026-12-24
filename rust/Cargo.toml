@@ -65,3 +65,6 @@ laravel-rust = "laravel"
 # The Forge's published plugins build on this commit's Halogen, as the Forge does.
 [patch.crates-io]
 halogen = { path = "halogen" }
+# Laravel 1.0 until its tag, and the macros of its models, which Spatie's ports name.
+laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "ecb1d3ffb15ec8f1f7fc00637d28635d70ddcd7d" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "ecb1d3ffb15ec8f1f7fc00637d28635d70ddcd7d" }

@@ -30,7 +30,7 @@ A pull request runs the tests on PostgreSQL. The night runs them on the other en
 
 - **Find the framework's docs** for the resolved version with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Read the source under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
 - **Never use a `#[doc(hidden)]` or `__`-prefixed item from laravel-rust.** They are its internals.
-- **Require Laravel by caret.** `main` builds on `laravel-rust = "0.5.0"` from crates.io, which `Cargo.lock` pins, and `release/0.5` on `"0.4.0"`.
+- **Require Laravel by caret.** `main` builds on `laravel-rust = "0.5.0"`, which `rust/Cargo.toml` patches with a commit of `0.x` until Laravel 1.0 is tagged, and `release/0.5` on `"0.4.0"`.
 - **Mount the panel with `routing().routes()`.** It carries Halogen's own middleware stack.
 - **Leave the database driver to a feature** of the host: `database-postgres`, `database-mysql` or `database-sqlite`. Have the macros generate database code in the host crate.
 
