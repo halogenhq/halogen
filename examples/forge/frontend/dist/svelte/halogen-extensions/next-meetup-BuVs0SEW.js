@@ -3,7 +3,7 @@ import "svelte/internal/disclose-version";
 import * as e from "svelte/internal/client";
 import { StatusBadge as t, useFormattingLocale as n, useTimeZone as r } from "@halogenhq/svelte";
 import { Link as i } from "@inertiajs/svelte";
-import { t as a } from "./place-link-DfJrj3F7.js";
+import { t as a } from "./place-link-DIaUtWkz.js";
 // ../../../packages/core/dist/formatted-date.js
 var o = [
 	["year", 31536e3],
@@ -70,7 +70,7 @@ function l(e, t, n) {
 	let r = Math.round((e.getTime() - t) / 1e3), [i, a] = o.find(([, e]) => Math.abs(r) >= e) ?? o[o.length - 1];
 	return new Intl.RelativeTimeFormat(n, { numeric: "auto" }).format(Math.round(r / a), i);
 }
-// resources/svelte/components/next-meetup.svelte
+// svelte/components/next-meetup.svelte
 var u = e.from_html("<p class=\"text-sm text-muted-foreground\"> </p>"), d = e.from_html("<time> </time>"), f = e.from_html("<div class=\"@container text-sm\" data-next-meetup=\"\"><div class=\"grid grid-cols-2 items-start gap-x-6 gap-y-4 @3xl:grid-cols-[minmax(0,1.4fr)_1fr_1fr_auto]\"><div class=\"col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 @3xl:col-span-1 @3xl:self-center\"><p class=\"font-medium\"> </p> <!></div> <dl class=\"flex min-w-0 flex-col gap-0.5\"><dt class=\"text-xs text-muted-foreground\"> </dt> <dd><!></dd></dl> <dl class=\"flex min-w-0 flex-col gap-0.5\"><dt class=\"text-xs text-muted-foreground\"> </dt> <dd> </dd></dl> <div class=\"col-span-full flex flex-col items-start gap-2 pointer-coarse:gap-6 @3xl:col-span-1\"><!> <!></div></div></div>");
 function p(o, c) {
 	e.push(c, !0);

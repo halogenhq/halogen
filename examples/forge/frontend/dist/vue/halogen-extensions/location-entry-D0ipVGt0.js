@@ -1,6 +1,6 @@
 import { createBlock as e, defineComponent as t, openBlock as n } from "vue";
-import { t as r } from "./place-link-DmtFEB55.js";
-// resources/vue/components/location-entry.vue
+import { t as r } from "./place-link-83f5X-bv.js";
+// vue/components/location-entry.vue
 var i = /* @__PURE__ */ t({
 	__name: "location-entry",
 	props: {

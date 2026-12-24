@@ -1,5 +1,5 @@
 import { createElementBlock as e, defineComponent as t, openBlock as n, renderSlot as r } from "vue";
-// resources/vue/components/map-link.vue?vue&type=script&setup=true&lang.ts
+// vue/components/map-link.vue?vue&type=script&setup=true&lang.ts
 var i = ["href"], a = /* @__PURE__ */ t({
 	__name: "map-link",
 	props: {

@@ -1,5 +1,5 @@
 import { jsx as e, jsxs as t } from "react/jsx-runtime";
-// resources/js/halogen/components/location.tsx
+// react/components/location.tsx
 function n({ column: n, value: r }) {
 	return r ? /* @__PURE__ */ t(a, {
 		location: r,

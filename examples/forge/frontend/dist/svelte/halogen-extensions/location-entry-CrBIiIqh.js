@@ -1,8 +1,8 @@
 import "svelte/internal/init-operations";
 import "svelte/internal/disclose-version";
 import * as e from "svelte/internal/client";
-import { t } from "./place-link-DfJrj3F7.js";
-// resources/svelte/components/location-entry.svelte
+import { t } from "./place-link-DIaUtWkz.js";
+// svelte/components/location-entry.svelte
 function n(n, r) {
 	e.push(r, !0), t(n, {
 		get location() {
