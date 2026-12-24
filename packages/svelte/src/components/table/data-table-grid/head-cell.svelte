@@ -87,8 +87,7 @@
             </span>
         {:else if !header.isPlaceholder}
             <FlexRender {header} />
-        {/if}
-        {#if column?.headerTooltip}
+        {/if}{#if column?.headerTooltip}
             <Suspense>
                 <HeaderTooltip text={column.headerTooltip} {tabIndex} />
                 {#snippet fallback()}
