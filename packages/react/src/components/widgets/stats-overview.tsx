@@ -167,9 +167,12 @@ function StatCell({ stat, figure, reload }: { stat: Stat; figure: Stat['value'];
                     <span className="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @2xl:text-[1.75rem]/8">
                         {figure ?? '—'}
                         {max && (
-                            <span className="ps-1.5 text-sm font-normal tracking-normal text-muted-foreground">
-                                {t('widgets.stats.target', { target: max })}
-                            </span>
+                            <>
+                                {' '}
+                                <span className="inline-block max-w-full text-sm font-normal tracking-normal text-muted-foreground">
+                                    {t('widgets.stats.target', { target: max })}
+                                </span>
+                            </>
                         )}
                     </span>
                     {stat.chart && stat.chart.length > 1 && (
