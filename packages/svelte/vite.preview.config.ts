@@ -3,7 +3,6 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';
-import { lucideIcons } from './lucide.config.ts';
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -19,7 +18,6 @@ export default defineConfig(({ mode }) => {
         resolve: {
             alias: [
                 { find: '@', replacement: source },
-                { find: 'lucide', replacement: lucideIcons },
                 { find: /^cn$/, replacement: `${source}/lib/cn.ts` },
             ],
             conditions: ['@halogenhq/source', ...defaultClientConditions],

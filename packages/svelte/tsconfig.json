@@ -21,7 +21,6 @@
     "include": [
         "src",
         "preview",
-        "lucide.config.ts",
         "vite.config.ts",
         "vite.preview.config.ts",
         "vite.ssr.config.ts",

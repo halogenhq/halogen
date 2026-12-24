@@ -4,7 +4,6 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { lucideIcons } from './lucide.config.ts';
 
 // `@halogenhq/core` resolves to its sources, so that the tests run the workspace's core.
 const source = '@halogenhq/source';
@@ -23,7 +22,7 @@ declare module 'vitest' {
 export default defineConfig({
     plugins: [svelte(), svelteTesting({ autoCleanup: false })],
     resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)), lucide: lucideIcons },
+        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         conditions: [source, ...defaultClientConditions],
     },
     ssr: { resolve: { conditions: [source, ...defaultServerConditions] } },

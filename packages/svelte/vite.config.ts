@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 import { compression } from 'vite-plugin-compression2';
 import { VERSION } from '../core/src/version';
-import { lucideIcons } from './lucide.config.ts';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
@@ -145,7 +144,7 @@ const groups = [
     // Create and Edit: the resource's form, with its live record and the assistant's suggestions.
     { name: 'record-form', test: modules('/svelte/src/components/form/resource-form/') },
     // View: the record's entries and its activity.
-    { name: 'record', test: modules('/svelte/src/components/(activity-timeline/|record-view\\.svelte)') },
+    { name: 'record', test: modules('/svelte/src/components/(activity-timeline|record-view)/') },
     // The list, which a widget and a relation manager load on use.
     { name: 'table', test: modules('/svelte/src/components/table/data-table[/.]') },
 ];
@@ -169,7 +168,6 @@ export default defineConfig({
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
             // The registry's components import the package's `cn`, and take the panel's.
             { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
-            { find: 'lucide', replacement: lucideIcons },
         ],
         // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
         conditions: ['@halogenhq/source', ...defaultClientConditions],

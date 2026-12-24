@@ -19,15 +19,23 @@
     },
     "type": "module",
     "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "svelte": "./dist/index.js",
+            "import": "./dist/index.js"
+        },
         "./app.css": "./src/css/app.css"
     },
     "scripts": {
         "build": "vite build && vite build --config vite.ssr.config.ts",
+        "build:lib": "svelte-package --input src",
+        "watch": "vite build --watch",
         "types:check": "svelte-check --fail-on-warnings --tsconfig ./tsconfig.json",
         "lint": "oxlint --deny-warnings && eslint",
         "format": "oxfmt",
         "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
-        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts",
+        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts && npm run bundle:check",
+        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.css.br && test -f dist/ssr/ssr.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel dist/ssr; test $? -eq 1; }",
         "test": "vitest run",
         "preview": "vite build --config vite.preview.config.ts && vite build --config vite.preview.config.ts --mode react && vite preview --config vite.preview.config.ts"
     },
@@ -61,6 +69,7 @@
         "@inertiajs/core": "^3.11.0",
         "@inertiajs/svelte": "^3.11.0",
         "@intlify/eslint-plugin-svelte": "^1.0.0",
+        "@sveltejs/package": "^3.0.3",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
         "@testing-library/dom": "^10.4.2",
