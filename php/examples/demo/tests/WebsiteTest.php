@@ -64,7 +64,7 @@ it('finds no post that the public may not read', function (string $attribute, mi
     $post = published();
     $post->forceFill([$attribute => is_string($value) ? Date::parse($value) : $value])->save();
     get('/read/forge/async-rust-in-production')->assertNotFound();
-    postJson("/posts/{$post->id}'/comments", ['author_name' => 'Mai', 'author_email' => 'mai@example.com', 'body' => 'Hi'])->assertNotFound();
+    postJson("/posts/{$post->id}/comments", ['author_name' => 'Mai', 'author_email' => 'mai@example.com', 'body' => 'Hi'])->assertNotFound();
 })->with([
     'a draft' => ['published', false],
     "the members'" => ['visibility', Visibility::Members],
@@ -72,6 +72,10 @@ it('finds no post that the public may not read', function (string $attribute, mi
     'one for later' => ['published_at', '+1 hour'],
     'one past its last day' => ['expires_on', 'yesterday'],
 ]);
+
+it('finds no post under a key that is no number', function () {
+    postJson('/posts/first/comments', ['author_name' => 'Mai', 'author_email' => 'mai@example.com', 'body' => 'Hi'])->assertNotFound();
+});
 
 it("carries the publisher's JSON-LD, which no value breaks out of", function () {
     published();

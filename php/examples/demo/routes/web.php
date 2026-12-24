@@ -16,7 +16,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('login', [LoginController::class, 'store'])->name('login.store');
 });
 
-Route::get('subscriptions/{subscriber}/confirm', [SubscriptionController::class, 'confirm'])->middleware('signed')->name('subscriptions.confirm');
-Route::get('posts/{post}/preview', PostPreviewController::class)->middleware('signed')->name('posts.preview');
-Route::post('posts/{post}/comments', [CommentController::class, 'store'])->middleware('throttle:6,1')->name('posts.comments.store');
+Route::get('subscriptions/{subscriber}/confirm', [SubscriptionController::class, 'confirm'])->whereNumber('subscriber')->middleware('signed')->name('subscriptions.confirm');
+Route::get('posts/{post}/preview', PostPreviewController::class)->whereNumber('post')->middleware('signed')->name('posts.preview');
+Route::post('posts/{post}/comments', [CommentController::class, 'store'])->whereNumber('post')->middleware('throttle:6,1')->name('posts.comments.store');
 Route::get('read/{publication:slug}/{slug}', [PostController::class, 'show'])->name('posts.show');
