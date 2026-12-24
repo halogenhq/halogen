@@ -5,7 +5,7 @@ export type Place = 'hint' | 'affix' | 'row';
 <script setup lang="ts">
 import type { FormAction, FormStore, RecordActionState } from '@halogenhq/core';
 import { computed, ref } from 'vue';
-import ActionTrigger from '@/components/actions/action-trigger.vue';
+import { ActionTrigger } from '@/components/actions/action-trigger';
 import AffixTrigger from '@/components/fields/affix-trigger.vue';
 import ConfirmationDialog from '@/components/fields/confirmation-dialog.vue';
 import { toast } from '@/lib/toast';

@@ -48,7 +48,7 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import FileDropZone, { accepted } from './file-drop-zone.vue';
+import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.vue';
 import FileHints from './file-hints.vue';
 import FileList from './file-list.vue';
 import type { Editing, FileItemValue, Pending } from './files';
