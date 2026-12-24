@@ -12,7 +12,7 @@
 
 <DayNumber {isToday}>{number}</DayNumber>
 <span class="flex h-2 items-center gap-1">
-    {#each Math.min(count, DOTS) as dot (dot)}
+    {#each { length: Math.min(count, DOTS) }}
         <span class={cn('size-2 rounded-full', colorClass(color, 'mark'))} data-dot=""></span>
     {/each}
 </span>

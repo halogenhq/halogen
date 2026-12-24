@@ -137,7 +137,7 @@
     {...searchProps}
     {announcement}
     {multiple}
-    value={multiple ? chosen : (chosen[0] ?? '')}
+    value={(multiple ? chosen : (chosen[0] ?? '')) as string}
     onValueChange={change}
     onQueryChange={changeQuery}
     onOpenChange={changeOpen}
@@ -153,9 +153,9 @@
     {:else}
         <!-- A button named by the filter's label above and by what it keeps, which it shows. -->
         <ComboboxTrigger {@attach hold} aria-labelledby={`${labelId} ${summaryId}`}>
-            {#snippet render({ props, children })}
+            {#snippet render({ props, state, children })}
                 <SelectButton class={cn(value === undefined && 'text-muted-foreground')} {...props}>
-                    {@render children?.()}
+                    {@render children?.(state)}
                 </SelectButton>
             {/snippet}
             <span class="truncate" id={summaryId}>{chosenSummary(filter, value, labels, t)}</span>

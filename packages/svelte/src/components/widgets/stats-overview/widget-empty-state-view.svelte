@@ -7,10 +7,20 @@
     import EmptyState from '@/components/patterns/empty-state.svelte';
 
     let { state }: { state: WidgetEmptyState } = $props();
+    const action = $derived(state.action);
 </script>
 
+{#snippet link()}
+    <Button variant="outline">
+        {#snippet render({ props, state: button, children })}
+            <Link {...props} href={action!.url}>{@render children?.(button)}</Link>
+        {/snippet}
+        {action!.label}
+    </Button>
+{/snippet}
+
 <!-- The widget's own heading is the region's. -->
-<EmptyState title={state.heading} titleAs="p" description={state.description ?? undefined}>
+<EmptyState title={state.heading} titleAs="p" description={state.description ?? undefined} actions={action && link}>
     {#snippet icon()}
         {#if state.icon}
             <Icon name={state.icon} />
@@ -18,14 +28,4 @@
             <ChartNoAxesColumnIcon />
         {/if}
     {/snippet}
-    {#if state.action}
-        {#snippet actions()}
-            <Button variant="outline">
-                {#snippet render({ props, children })}
-                    <Link {...props} href={state.action.url}>{@render children?.()}</Link>
-                {/snippet}
-                {state.action.label}
-            </Button>
-        {/snippet}
-    {/if}
 </EmptyState>

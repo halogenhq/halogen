@@ -24,8 +24,8 @@
     import { useRows, type RowState } from '@/components/table/data-table-cells';
     import { RecordRows } from '@/components/table/data-table-row';
     import type { SummaryCell } from '@/components/table/data-table-summary';
-    import type { GroupProps } from '@/components/table/use-list-table';
-    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
+    import type { GroupProps } from '@/components/table/use-list-table.svelte';
+    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
@@ -80,7 +80,10 @@
         for (const run of runs) {
             for (const row of run.rows) {
                 const [state, index, before] = [stateOf(row), rowIndexes.get(row.id) ?? 0, held?.get(row.id)];
-                next.set(row.id, before?.state === state && before.index === index ? before : { row, state, index });
+                next.set(
+                    row.id,
+                    before && before.state === state && before.index === index ? before : { row, state, index },
+                );
             }
         }
         previous = next;
@@ -93,17 +96,17 @@
     {#if hasRows}
         {#each runs as run, runIndex (run.group ? groupId(run.group) : `rows-${runIndex}`)}
             {#if run.group}
+                {#snippet summary()}
+                    <Suspense>
+                        <GroupSummary
+                            class="ms-0 justify-start"
+                            columns={summarized}
+                            values={run.group?.summaries as ColumnSummaries}
+                        />
+                        {#snippet failed()}{/snippet}
+                    </Suspense>
+                {/snippet}
                 <Suspense>
-                    {#snippet summary()}
-                        <Suspense>
-                            <GroupSummary
-                                class="ms-0 justify-start"
-                                columns={summarized}
-                                values={run.group?.summaries as ColumnSummaries}
-                            />
-                            {#snippet failed()}{/snippet}
-                        </Suspense>
-                    {/snippet}
                     <DataTableGroupRow
                         columns={layout.columns.length}
                         {...groupProps(run.group)}

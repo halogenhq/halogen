@@ -24,8 +24,10 @@
             <DialogTitle>{t('table.filters.label')}</DialogTitle>
             {#snippet close()}
                 <DialogClose aria-label={t('layout.close')}>
-                    {#snippet render({ props, children })}
-                        <Button class="-me-1" variant="ghost" size="icon-sm" {...props}>{@render children?.()}</Button>
+                    {#snippet render({ props, state, children })}
+                        <Button class="-me-1" variant="ghost" size="icon-sm" {...props}>
+                            {@render children?.(state)}
+                        </Button>
                     {/snippet}
                     <XIcon aria-hidden="true" />
                 </DialogClose>

@@ -17,6 +17,7 @@
 <script lang="ts">
     import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
     import { getContext, type Snippet } from 'svelte';
+    import Portal from '@/components/portal.svelte';
     import { RenderHook } from '@/components/render-hook';
     import Suspense from '@/components/suspense.svelte';
     import { COUNTS_PLACE, type CountsPlace } from '@/components/table/late-props';

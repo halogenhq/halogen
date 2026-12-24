@@ -16,14 +16,15 @@
 {#each links as link, index (link.page ?? `gap-${index}`)}
     <PaginationItem class="hidden @5xl:block">
         {#if link.page}
+            {@const { page } = link}
             <Button
                 class={cn('min-w-8', !link.active && 'text-muted-foreground')}
                 variant={link.active ? 'outline' : 'ghost'}
-                aria-label={t('table.pagination.go_to_page', { page: link.page })}
+                aria-label={t('table.pagination.go_to_page', { page })}
                 aria-current={link.active ? 'page' : undefined}
-                onclick={() => !link.active && onTurn(pageTurn(records, link.page))}
+                onclick={() => !link.active && onTurn(pageTurn(records, page!))}
             >
-                {link.page}
+                {page}
             </Button>
         {:else}
             <PaginationEllipsis />

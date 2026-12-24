@@ -25,9 +25,9 @@
     <section aria-labelledby={heading}>
         <Collapsible class="flex flex-col gap-2" defaultOpen>
             <CollapsibleTrigger>
-                {#snippet render({ props, children })}
+                {#snippet render({ props, state, children })}
                     <Button class="group -ms-2 self-start" type="button" variant="ghost" size="sm" {...props}>
-                        {@render children?.()}
+                        {@render children?.(state)}
                     </Button>
                 {/snippet} <span class="text-sm font-medium" id={heading}>{section.heading}</span>
                 <ChevronDownIcon class="transition-transform group-data-closed:-rotate-90" />

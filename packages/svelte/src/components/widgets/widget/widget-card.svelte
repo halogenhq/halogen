@@ -14,14 +14,15 @@
     const framed = $derived(widget.component !== 'StatsOverviewWidget' && !showsTable(widget));
 </script>
 
+{#snippet tools()}<HeaderTools bind:open bind:withData {widget} />{/snippet}
+
 <section class="h-full" aria-label={widget.heading ?? undefined} data-halogen-widget={widget.name}>
     {#if framed}
-        <WidgetFrame heading={widget.heading} description={widget.description}>
-            {#if widget.component === 'ChartWidget'}
-                {#snippet tools()}
-                    <HeaderTools bind:open bind:withData {widget} />
-                {/snippet}
-            {/if}
+        <WidgetFrame
+            heading={widget.heading}
+            description={widget.description}
+            tools={widget.component === 'ChartWidget' ? tools : undefined}
+        >
             {#if open}
                 <WidgetBody {widget} {chartSize} {withData} framed />
             {/if}

@@ -62,9 +62,9 @@
     {#if saved?.isOwn && screensUrl}
         <DropdownMenu>
             <DropdownMenuTrigger>
-                {#snippet render({ props, children })}
+                {#snippet render({ props, state, children })}
                     <Button variant="outline" size="icon" aria-label={t('actions.more')} disabled={busy} {...props}>
-                        {@render children?.()}
+                        {@render children?.(state)}
                     </Button>
                 {/snippet}
                 <EllipsisIcon aria-hidden="true" />

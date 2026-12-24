@@ -46,7 +46,7 @@
                     width: x.size,
                     height: y.size,
                     fill: values.fill ?? marks[index],
-                    fillOpacity: values.fillOpacity,
+                    fillOpacity: values.fillOpacity === undefined ? undefined : Number(values.fillOpacity),
                     corners: cornersOf(start === first, end === last, Math.min(x.size, y.size) / 2),
                 };
             });

@@ -9,6 +9,7 @@
     import { GridLayout } from '@/components/fields/grid';
     import type { WidgetReload } from '@/components/widgets/widget-reload';
     import { cn } from '@/lib/cn';
+    import { styleOf } from '@/lib/style';
     import StatCell from './stat-cell.svelte';
     import { useWritten } from './use-written';
 
@@ -33,7 +34,7 @@
 <!-- Each figure draws the rules before and over it, which the card cuts at its own edges. -->
 <GridLayout class={cn('-ms-px gap-0', !isHeaded && '-mt-px')} columns={places.columns}>
     {#each stats as stat, index (index)}
-        <div class={cn('min-w-0 border-s border-t', spans[index].className)} style={spans[index].style}>
+        <div class={cn('min-w-0 border-s border-t', spans[index].className)} style={styleOf(spans[index].style)}>
             <StatCell {stat} figure={figures[index]} {reload} />
         </div>
     {/each}

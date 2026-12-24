@@ -18,7 +18,7 @@
         onClear,
         onkeydown,
         ...props
-    }: Omit<HTMLInputAttributes, 'value' | 'class'> & {
+    }: Omit<HTMLInputAttributes, 'value' | 'class' | 'disabled' | 'required' | 'readonly'> & {
         // One list of the page, never a table that another page embeds, which it may have several of.
         hasShortcut: boolean;
         value: string;
@@ -26,7 +26,11 @@
     } = $props();
 
     const t = useTranslator();
-    let input = $state<HTMLInputElement | null>(null);
+    let input: HTMLElement | null = null;
+    function hold(element: HTMLElement) {
+        input = element;
+        return () => (input = null);
+    }
     const focus = () => input?.focus();
     const hint = useShortcutHint(KEYS);
     const singleKeys = useSingleKeyShortcuts();
@@ -54,11 +58,11 @@
     <InputGroupInput
         class="text-ellipsis"
         {...props}
-        bind:ref={input}
+        {@attach hold}
         bind:value
         aria-label={t('table.search')}
         aria-keyshortcuts={showsKey ? hint.ariaKeyshortcuts : undefined}
-        maxlength="1000"
+        maxlength={1000}
         onkeydown={onKeydown}
     />
     <InputGroupAddon>

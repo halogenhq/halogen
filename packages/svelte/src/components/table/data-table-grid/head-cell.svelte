@@ -53,6 +53,53 @@
     const tabIndex = $derived(bar?.shows && isSelecting(rows.selected) ? -1 : undefined);
 </script>
 
+{#snippet body()}
+    <FixedWidth width={column && styles.fixedWidth(header.column)}>
+        <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
+                 the two stay within the cell's own padding, so that neighbours never overlap. An end-aligned label ends
+                 the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. -->
+        {#if !header.isPlaceholder && sorts}
+            <Button
+                class={cn('px-1.5', isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75', direction && 'text-foreground')}
+                tabindex={tabIndex}
+                variant="ghost"
+                onclick={(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)}
+            >
+                <FlexRender {header} />
+                <SortIcon {direction} />
+                {#if level}
+                    <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">{level}</span>
+                {/if}
+            </Button>
+        {:else if !header.isPlaceholder && direction}
+            <!-- The list's own order may start with a column that the user can't sort by. -->
+            <span
+                class={cn(
+                    'inline-flex items-center gap-1.5 text-foreground [&_svg]:size-4',
+                    isEnd && 'flex-row-reverse',
+                )}
+            >
+                <FlexRender {header} />
+                <SortIcon {direction} />
+                {#if level}
+                    <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">{level}</span>
+                {/if}
+            </span>
+        {:else if !header.isPlaceholder}
+            <FlexRender {header} />
+        {/if}
+        {#if column?.headerTooltip}
+            <Suspense>
+                <HeaderTooltip text={column.headerTooltip} {tabIndex} />
+                {#snippet fallback()}
+                    <span class="ms-1 inline-block size-3.5 align-middle"></span>
+                {/snippet}
+                {#snippet failed()}{/snippet}
+            </Suspense>
+        {/if}
+    </FixedWidth>
+{/snippet}
+
 <TableHead
     class={cn(
         CELL,
@@ -75,56 +122,6 @@
         : undefined}
 >
     <!-- A name that spans the header's two rows stands in the height of the second. -->
-    {#snippet body()}
-        <FixedWidth width={column && styles.fixedWidth(header.column)}>
-            <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
-                     the two stay within the cell's own padding, so that neighbours never overlap. An end-aligned label ends
-                     the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. -->
-            {#if !header.isPlaceholder && sorts}
-                <Button
-                    class={cn(
-                        'px-1.5',
-                        isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75',
-                        direction && 'text-foreground',
-                    )}
-                    tabindex={tabIndex}
-                    variant="ghost"
-                    onclick={(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)}
-                >
-                    <FlexRender {header} />
-                    <SortIcon {direction} />
-                    {#if level}
-                        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">{level}</span>
-                    {/if}
-                </Button>
-            {:else if !header.isPlaceholder && direction}
-                <!-- The list's own order may start with a column that the user can't sort by. -->
-                <span
-                    class={cn(
-                        'inline-flex items-center gap-1.5 text-foreground [&_svg]:size-4',
-                        isEnd && 'flex-row-reverse',
-                    )}
-                >
-                    <FlexRender {header} />
-                    <SortIcon {direction} />
-                    {#if level}
-                        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">{level}</span>
-                    {/if}
-                </span>
-            {:else if !header.isPlaceholder}
-                <FlexRender {header} />
-            {/if}
-            {#if column?.headerTooltip}
-                <Suspense>
-                    <HeaderTooltip text={column.headerTooltip} {tabIndex} />
-                    {#snippet fallback()}
-                        <span class="ms-1 inline-block size-3.5 align-middle"></span>
-                    {/snippet}
-                    {#snippet failed()}{/snippet}
-                </Suspense>
-            {/if}
-        </FixedWidth>
-    {/snippet}
     {#if rowSpan === undefined}
         {@render body()}
     {:else}

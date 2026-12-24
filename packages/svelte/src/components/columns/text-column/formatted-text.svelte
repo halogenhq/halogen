@@ -47,7 +47,7 @@
 {#if label !== undefined}
     <Cut text={label} {...cuts} />
 {:else if format.nameOf && typeof item === 'string'}
-    <Cut text={codeName(format.nameOf, item, language.current, format.codes)} {...cuts} />
+    <span><Cut text={codeName(format.nameOf, item, language.current, format.codes)} {...cuts} /></span>
 {:else if format.phone && typeof item === 'string'}
     <Suspense>
         <PhoneNumber value={item} format={format.phone} linked={!!format.linked} />

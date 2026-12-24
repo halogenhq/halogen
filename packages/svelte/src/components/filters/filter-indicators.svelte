@@ -54,7 +54,7 @@
         if (sent !== null && values[sent] !== undefined) sent = null;
     });
 
-    let addMenu = $state<InstanceType<typeof AddFilterMenu> | null>(null);
+    let addMenu = $state<ReturnType<typeof AddFilterMenu> | null>(null);
     // A chip that leaves as its filter closes gives the focus to the button that added it.
     async function close(filter: string) {
         open = null;

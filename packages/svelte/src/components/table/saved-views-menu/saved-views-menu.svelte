@@ -94,8 +94,8 @@
 
 <DropdownMenu>
     <DropdownMenuTrigger aria-label={triggerLabel}>
-        {#snippet render({ props, children })}
-            <Button class={cn('min-w-0', className)} {variant} {...props}>{@render children?.()}</Button>
+        {#snippet render({ props, state, children })}
+            <Button class={cn('min-w-0', className)} {variant} {...props}>{@render children?.(state)}</Button>
         {/snippet}
         <BookmarkIcon class={cn(selected && 'fill-current')} aria-hidden="true" />
         <span class="max-w-40 truncate">{selected?.name ?? t('table.views.label')}</span>

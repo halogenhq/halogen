@@ -125,9 +125,9 @@
                                     <DatePickerTrigger
                                         aria-label={t('forms.fields.date.choose', { label: part.label })}
                                     >
-                                        {#snippet render({ props, children })}
+                                        {#snippet render({ props, state, children })}
                                             <InputGroupButton size="icon-xs" variant="ghost" {...props}>
-                                                {@render children?.()}
+                                                {@render children?.(state)}
                                             </InputGroupButton>
                                         {/snippet}
                                         <CalendarIcon aria-hidden="true" />
@@ -158,14 +158,14 @@
         >
             {#each DATE_PRESETS as preset (preset)}
                 <DatePickerPreset value={presetRange(preset, today)}>
-                    {#snippet render({ props, children })}
+                    {#snippet render({ props, state, children })}
                         <Button
                             class="group/preset justify-between data-[selected]:font-medium"
                             variant="ghost"
                             size="sm"
                             {...props}
                         >
-                            {@render children?.()}
+                            {@render children?.(state)}
                         </Button>
                     {/snippet}
                     {t(PRESET_LABELS[preset])}

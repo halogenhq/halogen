@@ -15,7 +15,7 @@
 </script>
 
 <SortableItem value={row.key}>
-    {#snippet render({ props, children: cells })}
+    {#snippet render({ props, state, children: cells })}
         <TableRow
             data-record-row=""
             data-halogen-table-row=""
@@ -23,7 +23,7 @@
             {...props}
             class={cn('h-10 bg-card', tint, props.class as string)}
         >
-            {@render cells?.()}
+            {@render cells?.(state)}
         </TableRow>
     {/snippet}
     <TableCell class="w-9 pe-0" data-halogen-table-cell="">

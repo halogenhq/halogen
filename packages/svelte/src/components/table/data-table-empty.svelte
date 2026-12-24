@@ -95,8 +95,8 @@
 
 {#snippet create()}
     <Button>
-        {#snippet render({ props, children })}
-            <CreateLink href={createUrl!} {...props}>{@render children?.()}</CreateLink>
+        {#snippet render({ props, state, children })}
+            <CreateLink href={createUrl!} {...props}>{@render children?.(state)}</CreateLink>
         {/snippet}
         {t('resources.actions.new', { label: resource.modelLabel })}
     </Button>

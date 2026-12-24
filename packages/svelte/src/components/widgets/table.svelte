@@ -2,7 +2,7 @@
     import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
-    import RenderHook from '@/components/render-hook.svelte';
+    import { RenderHook } from '@/components/render-hook';
     import DataTable from '@/components/table/data-table.svelte';
 
     // The table's state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and its

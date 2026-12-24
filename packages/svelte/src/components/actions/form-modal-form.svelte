@@ -21,7 +21,14 @@
 </script>
 
 <script lang="ts">
-    import { colorClass, failed, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
+    import {
+        colorClass,
+        failed,
+        resourceCacheTag,
+        type Action,
+        type FormStore,
+        type FormValues,
+    } from '@halogenhq/core';
     import { runBody, runUrl } from '@halogenhq/core/action-run';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
@@ -78,7 +85,7 @@
         // The user's own, which asks first when the form has changed.
         onClose: () => void;
         // Once the form shows, after the record that the modal loads has arrived.
-        onShown: () => void;
+        onShown: (store: FormStore, submitButton: HTMLElement | null) => void;
     } = $props();
 
     const t = useTranslator();
@@ -111,7 +118,7 @@
     export const formStore = () => store;
     export const submitButton = () => submitElement;
     onMount(() => {
-        if (!loaded.loading) onShown();
+        if (!loaded.loading) onShown(store, submitElement);
     });
 
     function holdSubmit(element: HTMLElement) {

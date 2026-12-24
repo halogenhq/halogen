@@ -108,8 +108,8 @@
         keys={found.filter((name) => name !== kept)}
         onReorder={(order) => onLayout(withOrder(layout, order))}
     >
-        {#snippet render({ props, children })}
-            <ul {...props} aria-labelledby={`${id}-heading`}>{@render children?.()}</ul>
+        {#snippet render({ props, state, children })}
+            <ul {...props} aria-labelledby={`${id}-heading`}>{@render children?.(state)}</ul>
         {/snippet}
         {#snippet children(order)}
             {#each rowsOf(order) as column (column.name)}
@@ -157,7 +157,7 @@
     <!-- A disabled one keeps the focus, so that its tooltip shows. -->
     <Tooltip type="label">
         <TooltipTrigger>
-            {#snippet render({ props, children })}
+            {#snippet render({ props, state, children })}
                 <Button
                     {...props}
                     aria-label={t('table.layout.pin', { label: column.label })}
@@ -168,7 +168,7 @@
                     focusableWhenDisabled
                     onclick={() => onLayout(withPinned(layout, column.name, !column.isPinned, measure(column.name)))}
                 >
-                    {@render children?.()}
+                    {@render children?.(state)}
                 </Button>
             {/snippet}
             <PinIcon aria-hidden="true" />

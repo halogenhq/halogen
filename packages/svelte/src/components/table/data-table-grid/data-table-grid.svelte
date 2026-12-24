@@ -18,8 +18,8 @@
     import { useIsOnCard } from '@/components/table/list-frame';
     import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
-    import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table';
-    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
+    import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
+    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling.svelte';

@@ -99,9 +99,9 @@
     {#if tools && messages.length > 0}
         <Portal to={tools}>
             <NameTip name={t('assistant.new')}>
-                {#snippet render({ props, children })}
+                {#snippet render({ props, state, children })}
                     <Button variant="ghost" size="icon-sm" disabled={reading} {...props} onclick={startOver}>
-                        {@render children?.()}
+                        {@render children?.(state)}
                     </Button>
                 {/snippet}
                 <SquarePenIcon aria-hidden="true" />

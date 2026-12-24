@@ -27,6 +27,7 @@
     import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
     import { GridLayout } from '@/components/fields/grid';
     import { cn } from '@/lib/cn';
+    import { styleOf } from '@/lib/style';
     import WidgetCard from './widget-card.svelte';
 
     // Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
@@ -55,7 +56,7 @@
         {#each items as { widget, span } (widget.name)}
             <div
                 class={cn('min-w-0', span.className, widget.visibleFrom && HIDDEN_BELOW[widget.visibleFrom])}
-                style={span.style}
+                style={styleOf(span.style)}
             >
                 <WidgetCard {widget} {chartSize} />
             </div>

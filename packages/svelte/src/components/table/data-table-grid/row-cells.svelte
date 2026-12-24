@@ -1,7 +1,7 @@
 <script lang="ts">
     import { FlexRender } from '@tanstack/svelte-table';
     import { FixedWidth } from '@/components/table/data-table-cells';
-    import type { ListRow } from '@/components/table/use-rows-context';
+    import type { ListRow } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableHead } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import { cellStyles, PINNED_CELL, type CellLayout } from './cell-styles';
@@ -24,7 +24,6 @@
                     'data-halogen-table-cell': column ? cell.column.id : '',
                     'data-align': column?.alignment ?? undefined,
                     'data-fluid': column && width === undefined && !column.width ? '' : undefined,
-                    ...(headsRow && { scope: 'row' }),
                     ...pinnedProps(cell.column),
                     class: cn(
                         'group/cell',
@@ -42,7 +41,7 @@
 
 {#each cells as { cell, headsRow, props, width } (cell.id)}
     {#if headsRow}
-        <TableHead {...props}><FixedWidth {width}><FlexRender {cell} /></FixedWidth></TableHead>
+        <TableHead {...props} scope="row"><FixedWidth {width}><FlexRender {cell} /></FixedWidth></TableHead>
     {:else}
         <TableCell {...props}><FixedWidth {width}><FlexRender {cell} /></FixedWidth></TableCell>
     {/if}

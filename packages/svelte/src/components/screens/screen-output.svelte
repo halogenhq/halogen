@@ -72,8 +72,8 @@
                 {#if view.url}
                     <CardAction class={cn('-me-1.5 self-center', !view.description && 'row-span-1')}>
                         <Button variant="ghost" size="sm">
-                            {#snippet render({ props, children })}
-                                <Link {...props} href={view.url}>{@render children?.()}</Link>
+                            {#snippet render({ props, state, children })}
+                                <Link {...props} href={view.url}>{@render children?.(state)}</Link>
                             {/snippet}
                             {t('assistant.screen.open')}
                         </Button>

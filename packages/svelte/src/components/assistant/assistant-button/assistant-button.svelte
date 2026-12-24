@@ -18,7 +18,7 @@
 
 {#if assistant}
     <NameTip name={t('assistant.open')} keys={availableKeys(keysOf(assistant)) || undefined} container={body}>
-        {#snippet render({ props, children })}
+        {#snippet render({ props, state, children })}
             <Button
                 variant="ghost"
                 size="icon-sm"
@@ -28,7 +28,7 @@
                 onpointerdown={() => void load()}
                 onfocus={() => void load()}
             >
-                {@render children?.()}
+                {@render children?.(state)}
             </Button>
         {/snippet}
         <MessageSquareTextIcon aria-hidden="true" />

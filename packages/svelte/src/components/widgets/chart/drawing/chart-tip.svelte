@@ -49,7 +49,7 @@
     class="pointer-events-none absolute top-0 left-0 z-1 w-max"
     data-slot="chart-tooltip"
     style={styleOf({
-        transform: place && `translate(${place.x}px, ${place.y}px)`,
+        ...(place && { transform: `translate(${place.x}px, ${place.y}px)` }),
         visibility: place ? 'visible' : 'hidden',
     })}
     {@attach measure}

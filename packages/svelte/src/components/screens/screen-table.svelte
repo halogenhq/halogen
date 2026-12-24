@@ -76,8 +76,8 @@
 
 {#snippet openList()}
     <Button variant="outline">
-        {#snippet render({ props, children })}
-            <Link {...props} href={listUrl!}>{@render children?.()}</Link>
+        {#snippet render({ props, state, children })}
+            <Link {...props} href={listUrl!}>{@render children?.(state)}</Link>
         {/snippet}
         {t('screens.open_list')}
     </Button>

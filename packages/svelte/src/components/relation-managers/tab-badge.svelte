@@ -9,9 +9,9 @@
 
 {#if badge.tooltip}
     <NameTip name={`${badge.label} ${badge.tooltip}`}>
-        {#snippet render({ props, children })}
+        {#snippet render({ props, state, children })}
             <StatusBadge color={badge.color ?? undefined} {...props} role="img">
-                {@render children?.()}
+                {@render children?.(state)}
             </StatusBadge>
         {/snippet}
         {badge.label}

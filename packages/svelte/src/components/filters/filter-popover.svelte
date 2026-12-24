@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Filter, FilterForm, FilterValue } from '@halogenhq/core';
+    import { onMount } from 'svelte';
     import type { FilterTrigger } from '@/components/filters/filter-select';
     import { FiltersForm } from '@/components/filters/table-filters';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -35,7 +36,7 @@
     const sheet = useIsBelow(() => 'sm');
     let open = $state(false);
     // A popover that mounts open leaves the focus where it was, so one that a menu asks for opens after it mounts.
-    $effect(() => {
+    onMount(() => {
         open = defaultOpen;
     });
     let form = $state<FiltersForm>();

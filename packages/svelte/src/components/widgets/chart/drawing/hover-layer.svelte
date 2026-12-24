@@ -33,6 +33,9 @@
         children: Snippet;
     } = $props();
 
+    // A series' own `value` would name the field that holds it.
+    const series = $derived(tip?.entries.map(({ key, label, color }) => ({ key, label, color })));
+
     // The category that the keyboard was last on.
     let stepped = 0;
 
@@ -73,10 +76,12 @@
     <Chart
         {...size}
         data={[]}
+        x="x"
+        y="y"
         xDomain={[0, size.width]}
         yDomain={[0, size.height]}
         yRange={[0, size.height]}
-        series={tip?.entries}
+        {series}
         tooltipContext={{ mode: 'manual' }}
     >
         <Svg direction="ltr" aria-hidden="true">{@render children()}</Svg>

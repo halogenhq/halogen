@@ -15,8 +15,8 @@
 </script>
 
 <Root class={className} {onRowToggle}>
-    {#snippet render({ props, children })}
-        <TableBody {...props}>{@render children?.()}</TableBody>
+    {#snippet render({ props, state, children })}
+        <TableBody {...props}>{@render children?.(state)}</TableBody>
     {/snippet}
     {@render rows()}
 </Root>

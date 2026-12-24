@@ -43,8 +43,8 @@
 <Select {items} value={picked ?? value} onValueChange={pick}>
     {#if quiet}
         <QuietTrigger aria-label={label}>
-            {#snippet render({ props, children })}
-                <Button variant="ghost" size="sm" {...props}>{@render children?.()}</Button>
+            {#snippet render({ props, state, children })}
+                <Button variant="ghost" size="sm" {...props}>{@render children?.(state)}</Button>
             {/snippet}
             <SelectValue />
             <ChevronDownIcon aria-hidden="true" />

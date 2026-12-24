@@ -10,7 +10,7 @@
 
     let { resource }: { resource: Resource } = $props();
     const t = useTranslator();
-    const narrow = useIsBelow('sm');
+    const narrow = useIsBelow(() => 'sm');
     const label = $derived(t('table.loading', { label: resource.pluralModelLabel }));
     const columns = $derived(Math.min(Math.max(resource.table.columns.length, 1), 4));
 </script>

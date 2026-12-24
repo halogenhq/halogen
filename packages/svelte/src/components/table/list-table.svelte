@@ -108,7 +108,7 @@
         savedViews,
         filterForms,
         filterIndicators,
-        searchCapped,
+        searchCapped = false,
         embedded,
         actions,
         header,
@@ -124,7 +124,7 @@
     const base = $derived(`${panel.current.path}/${resource.current.slug}`);
     const listBase = $derived(listUrl(panel.current.path, resource.current));
     const isEmbedded = $derived(!!embedded);
-    const phone = useIsBelow('sm');
+    const phone = useIsBelow(() => 'sm');
     const narrow = $derived(phone.current || !!embedded?.isNarrow);
     const board = $derived(
         !embedded && query.layout === 'board' && boardColumns ? (schema.board ?? undefined) : undefined,
@@ -192,8 +192,8 @@
 
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page has
     // anything to put in it.
-    const hooksBefore = useRenderHook('tableRecordActionsBefore');
-    const hooksAfter = useRenderHook('tableRecordActionsAfter');
+    const hooksBefore = useRenderHook(() => 'tableRecordActionsBefore');
+    const hooksAfter = useRenderHook(() => 'tableRecordActionsAfter');
     const hasRowHooks = $derived(hooksBefore.current.length + hooksAfter.current.length > 0);
     const showsActions = $derived.by(() => {
         if (records.data.length === 0) return false;

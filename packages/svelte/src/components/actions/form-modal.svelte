@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { focusFirstEmpty, modalWidth, shownFields } from '@halogenhq/core';
+    import { focusFirstEmpty, modalWidth, shownFields, type FormStore } from '@halogenhq/core';
     import { untrack } from 'svelte';
     import type { ModalProps } from '@/components/actions/action-modal';
     import { alignmentOf, DescriptionSkeleton, ModalIcon, modalText } from '@/components/actions/action-modal-header';
@@ -53,12 +53,12 @@
     // A modal that loads the record opens on its heading, and moves on once the record is there, unless the user did.
     // The form that arrives takes the place of the one that waited, with the button that held the focus.
     const waited = untrack(() => loaded.loading);
-    function focusLoaded() {
+    function focusLoaded(store: FormStore, submit: HTMLElement | null) {
         if (!waited) return;
         const { activeElement } = document;
         if (activeElement !== heading && activeElement !== document.body) return;
-        if (confirms) submitButton()?.focus();
-        else if (!focusFirstEmpty(form?.formStore() ?? null)) heading?.focus();
+        if (confirms) submit?.focus();
+        else if (!focusFirstEmpty(store)) heading?.focus();
     }
 
     function change(next: boolean) {

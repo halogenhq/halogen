@@ -179,9 +179,13 @@
             {@render cancelButton()}{@render submitControls()}
         {/if}
     </Footer>
-    {#if conflicts.length > 0}
+    {#if conflicts.current.length > 0}
         <Suspense>
-            <ConflictDialog {conflicts} onResolve={store.resolveConflicts} onDismiss={store.dismissConflicts} />
+            <ConflictDialog
+                conflicts={conflicts.current}
+                onResolve={store.resolveConflicts}
+                onDismiss={store.dismissConflicts}
+            />
         </Suspense>
     {/if}
 </form>

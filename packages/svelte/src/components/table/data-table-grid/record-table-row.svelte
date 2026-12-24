@@ -2,7 +2,7 @@
     import { setContext } from 'svelte';
     import { ROW, RowExpansionPanel, useRows, type RowState } from '@/components/table/data-table-cells';
     import { RecordRow } from '@/components/table/data-table-row';
-    import type { ListRow } from '@/components/table/use-rows-context';
+    import type { ListRow } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import type { CellLayout } from './cell-styles';

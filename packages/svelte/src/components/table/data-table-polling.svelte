@@ -51,9 +51,9 @@
 {#if toggle}
     <Tooltip>
         <TooltipTrigger>
-            {#snippet render({ props, children })}
+            {#snippet render({ props, state, children })}
                 <Button variant="outline" size="icon" aria-label={label} {...props} onclick={flip}>
-                    {@render children?.()}
+                    {@render children?.(state)}
                 </Button>
             {/snippet}
             {#if paused.current}

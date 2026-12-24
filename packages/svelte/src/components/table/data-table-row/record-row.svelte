@@ -13,7 +13,7 @@
         index,
         children: cells,
         ...props
-    }: Omit<HTMLAttributes<HTMLTableRowElement>, 'value' | 'class'> & {
+    }: Omit<HTMLAttributes<HTMLTableRowElement>, 'value' | 'class' | 'id'> & {
         value: string;
         index: number;
         class?: string;
@@ -22,8 +22,8 @@
 </script>
 
 <Row {...props} class={cn('record-row', className)} {value} {index}>
-    {#snippet render({ props: row, children })}
-        <TableRow {...row}>{@render children?.()}</TableRow>
+    {#snippet render({ props: row, state, children })}
+        <TableRow {...row}>{@render children?.(state)}</TableRow>
     {/snippet}
     {@render cells()}
 </Row>

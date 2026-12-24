@@ -10,7 +10,7 @@
     import { router } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import { SortableList } from '@/components/fields/sortable';
-    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
+    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
     import { TableBody } from '@/components/ui/table';
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
@@ -67,8 +67,8 @@
 </script>
 
 <SortableList class={className} keys={rows.map((row) => row.id)} onReorder={reorder}>
-    {#snippet render({ props, children })}
-        <TableBody {...props}>{@render children?.()}</TableBody>
+    {#snippet render({ props, state, children })}
+        <TableBody {...props}>{@render children?.(state)}</TableBody>
     {/snippet}
     {#snippet children(order)}
         {#each order as key (key)}

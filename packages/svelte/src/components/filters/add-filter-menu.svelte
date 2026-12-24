@@ -43,12 +43,13 @@
     }
 </script>
 
+{#snippet label()}{t('table.filters.add')}{/snippet}
+
 <DropdownMenu onOpenChange={(open: boolean) => open && (moves = false)}>
     <DropdownMenuTrigger {@attach hold}>
-        {#snippet render({ props, children })}
-            {@render button({ props, children })}
+        {#snippet render({ props })}
+            {@render button({ props, children: label })}
         {/snippet}
-        {t('table.filters.add')}
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" finalFocus={() => (moves ? null : element)}>
         <DropdownMenuGroup>

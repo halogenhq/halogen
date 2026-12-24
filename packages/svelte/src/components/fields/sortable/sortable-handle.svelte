@@ -2,6 +2,7 @@
     import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical';
     import { Button } from '@/components/patterns/button';
     import { NameTip } from '@/components/patterns/tip';
+    import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { parts } from './parts';
 
@@ -11,6 +12,7 @@
         label,
         instructions,
         size = 'sm',
+        class: className,
     }: {
         value: string;
         label: string;
@@ -18,6 +20,7 @@
         instructions: string;
         // `xs` fits inside a chip.
         size?: 'xs' | 'sm';
+        class?: string;
     } = $props();
     const t = useTranslator();
 </script>
@@ -29,7 +32,7 @@
             {value}
             {label}
             aria-describedby={instructions}
-            class="cursor-grab touch-none active:cursor-grabbing"
+            class={cn('cursor-grab touch-none active:cursor-grabbing', className)}
         >
             {#snippet render(handle)}
                 <Button {...handle.props} variant="ghost" size={`icon-${size}`}>

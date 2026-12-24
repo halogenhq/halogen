@@ -27,8 +27,8 @@
 {:else}
     <Collapsible class="flex flex-col gap-3" bind:open>
         <CollapsibleTrigger>
-            {#snippet render({ props, children })}
-                <Button class="self-start" variant="outline" {...props}>{@render children?.()}</Button>
+            {#snippet render({ props, state, children })}
+                <Button class="self-start" variant="outline" {...props}>{@render children?.(state)}</Button>
             {/snippet}
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
             {open ? t('table.filters.hide') : t('table.filters.show')}

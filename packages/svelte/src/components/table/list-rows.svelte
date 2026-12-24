@@ -12,8 +12,8 @@
     import { DataTableGrid } from '@/components/table/data-table-grid';
     import ListCards from '@/components/table/list-cards/list-cards.svelte';
     import type { HeadingLevel } from '@/components/table/list-frame';
-    import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table';
-    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
+    import type { GroupProps, ListTableInstance } from '@/components/table/use-list-table.svelte';
+    import type { ListRow, RowStateOf } from '@/components/table/use-rows-context.svelte';
 
     // A list's records: as cards, or as the table's rows, with the empty state in their place.
     let {
