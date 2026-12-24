@@ -153,9 +153,19 @@ describe('DataTableBoard', () => {
         show([first, second, third]);
         (await screen.findByRole('link', { name: 'Second' })).focus();
         show([first, third]);
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Third' })));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('row', { name: 'Third' })));
         show([first]);
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First' })));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('row', { name: 'First' })));
+    });
+
+    it('names a card by its record, describes it by its facts, and counts the cards of its column', async () => {
+        renderBoard([text('author', 'Author', { card: 'meta' })]);
+        const card = await screen.findByRole('row', { name: 'Rust in production', description: 'Author Ada Obi' });
+        expect(card.getAttribute('aria-rowindex')).toBe('1');
+        const column = screen.getByRole('grid', { name: 'Draft' });
+        expect(column.contains(card)).toBe(true);
+        expect(column.getAttribute('aria-rowcount')).toBe('1');
+        expect(within(screen.getByRole('grid', { name: 'Ready' })).queryAllByRole('row')).toEqual([]);
     });
 
     it('offers no move to a user who may not change the record', async () => {

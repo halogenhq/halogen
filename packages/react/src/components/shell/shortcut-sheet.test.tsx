@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { setPlatform } from '@ui-sdk/core/testing';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShortcutSheet } from '@/components/shell/shortcut-sheet';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
+import { useNavigation } from '@/hooks/use-row-navigation';
 
 beforeEach(() => setPlatform('other'));
 
@@ -24,16 +26,18 @@ function Bindings() {
 }
 
 // Once the bindings have registered, as `?` opens the sheet on a page.
-function openSheet() {
+function openSheet(page?: ReactNode) {
     const { rerender } = render(
         <SidebarProvider>
             <Bindings />
+            {page}
             <ShortcutSheet open={false} onOpenChange={() => {}} />
         </SidebarProvider>,
     );
     rerender(
         <SidebarProvider>
             <Bindings />
+            {page}
             <ShortcutSheet open onOpenChange={() => {}} />
         </SidebarProvider>,
     );
@@ -57,6 +61,17 @@ describe('ShortcutSheet', () => {
         expect(within(page).queryByText('Archive'), "an action that can't run now").toBeNull();
         expect(within(page).getByText('Approve')).toBeTruthy();
         expect(within(page).getByText('On the row that has the focus')).toBeTruthy();
+    });
+
+    it("lists a board's keys while the page shows one", () => {
+        function Board() {
+            useNavigation('cards');
+            return null;
+        }
+        const sheet = openSheet(<Board />);
+        const cards = within(sheet).getByRole('region', { name: 'Cards of the board' });
+        expect(within(cards).getByText('Move to the column on the left')).toBeTruthy();
+        expect(within(sheet).queryByRole('region', { name: 'Rows of the table' })).toBeNull();
     });
 
     it('opens with the focus on itself, so a Space read as scrolling turns no setting off', async () => {
