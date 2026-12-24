@@ -71,9 +71,10 @@
     }
 
     /*
-     * A tab with a short label is as wide as it is high, and its list holds the taller tabs. The registry's tab grows
-     * from a basis of 0, and this minimum replaces the automatic one that keeps its label in, so it starts from its label
-     * and never shrinks: a list too narrow for its tabs scrolls.
+     * A tab with a short label is as wide as it is high, and its list holds the taller tabs in its 3 px of padding, as a
+     * length, since Firefox ignores `fit-content` here. The registry's tab grows from a basis of 0, and this minimum
+     * replaces the automatic one that keeps its label in, so it starts from its label and never shrinks: a list too
+     * narrow for its tabs scrolls.
      */
     :where([data-slot='tabs-tab']) {
         min-width: 2.75rem;
@@ -82,7 +83,7 @@
     }
 
     :where([data-slot='tabs-list']) {
-        min-height: fit-content;
+        min-height: calc(2.75rem + 6px);
     }
 
     :is([data-slot='checkbox'], [data-slot='radio'], [data-slot='switch'])::after {
