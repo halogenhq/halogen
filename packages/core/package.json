@@ -78,6 +78,11 @@
             "types": "./dist/chart.d.ts",
             "import": "./dist/chart.js"
         },
+        "./chart-shape": {
+            "@halogenhq/source": "./src/chart-shape.ts",
+            "types": "./dist/chart-shape.d.ts",
+            "import": "./dist/chart-shape.js"
+        },
         "./formatted-date": {
             "@halogenhq/source": "./src/formatted-date.ts",
             "types": "./dist/formatted-date.d.ts",

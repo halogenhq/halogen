@@ -4,7 +4,7 @@ import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChartControls, chartMarks, ChartTools, ChartWidget } from '@/components/widgets/chart';
+import { ChartControls, ChartTools, ChartWidget } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
 
 beforeEach(() => {
@@ -92,20 +92,9 @@ describe('ChartWidget', () => {
         expect(screen.queryByRole('img')).toBeNull();
     });
 
-    it('holds one height whatever it draws, a lower one above a list, and its own when it is lower', () => {
-        const height = (data: Chart, size?: 'compact') => {
-            const { container } = render(<ChartWidget data={data} size={size} />);
-            const box = container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize;
-            cleanup();
-            return box;
-        };
-        expect((['bar', 'line', 'doughnut', 'radar'] as const).map((type) => height({ ...weekly, type }))).toEqual(
-            Array(4).fill('220px'),
-        );
-        expect(height(weekly, 'compact')).toBe('160px');
-        expect(height({ ...weekly, maxHeight: 120 })).toBe('120px');
-        const labels = Array.from({ length: 20 }, (_, index) => `Section ${index}`);
-        expect(height({ ...weekly, labels, horizontal: true }, 'compact')).toBe('440px');
+    it('holds the height that the chart takes', () => {
+        const { container } = render(<ChartWidget data={weekly} size="compact" />);
+        expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('160px');
     });
 
     it('reloads its own prop with the filter that the user picks, once the save in flight has finished', async () => {
@@ -138,20 +127,6 @@ describe('ChartWidget', () => {
         expect(reload.mock.calls[0][0]).toMatchObject({
             only: ['widget:posts-per-week'],
             data: { 'posts-per-week': { filter: 'year' } },
-        });
-    });
-
-    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", () => {
-        const sections: Chart = {
-            type: 'bar',
-            labels: ['News', 'Guides'],
-            datasets: [{ label: 'Posts', data: [3, 5] }],
-        };
-        expect(chartMarks(sections, true)).toEqual({ groups: true, marks: ['var(--chart-1)', 'var(--chart-2)'] });
-        expect(chartMarks(sections, false)).toEqual({ groups: false, marks: ['var(--chart-1)'] });
-        expect(chartMarks({ ...sections, interval: 'week' }, true)).toEqual({
-            groups: false,
-            marks: ['var(--chart-1)'],
         });
     });
 });

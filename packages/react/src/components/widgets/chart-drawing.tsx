@@ -1,4 +1,16 @@
 import { CHART_LABELS_HOOK, type Chart as ChartData } from '@halogenhq/core';
+import type { ChartFormats } from '@halogenhq/core/chart';
+import {
+    cartesianShape,
+    chartSlices,
+    isListed,
+    progressKey,
+    radarRows,
+    seriesKey,
+    TOTAL,
+    type ChartRow,
+    type ChartSlice,
+} from '@halogenhq/core/chart-shape';
 import type { ReactElement, ReactNode } from 'react';
 import {
     Area,
@@ -31,7 +43,6 @@ import {
     type BaseTickContentProps,
 } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import type { ChartFormats } from '@/components/widgets/chart';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -90,13 +101,9 @@ const marginOf = (rtl: boolean) => ({ top: 12, [rtl ? 'left' : 'right']: 12 });
 // Room for a line of text around the slices, 20 px out, where Recharts writes their values.
 const SLICES_MARGIN = { top: 28, bottom: 28, left: 28, right: 28 };
 
-type Row = { row: number; fill?: string } & Record<string, number | string | undefined>;
 type Item = TooltipContentProps['payload'][number];
 
-const pointOf = (item: Item) => item.payload as Row;
-const seriesKey = (index: number) => `series${index}`;
-const TOTAL = 'total';
-const progressKey = (index: number) => `progress${index}`;
+const pointOf = (item: Item) => item.payload as ChartRow;
 
 function seriesConfig(data: ChartData): ChartConfig {
     return Object.fromEntries(
@@ -108,7 +115,7 @@ function seriesConfig(data: ChartData): ChartConfig {
 }
 
 type TipProps = TooltipContentProps & {
-    title?: (point: Row) => ReactNode;
+    title?: (point: ChartRow) => ReactNode;
     value: (item: Item) => string;
     nameKey?: string;
 };
@@ -149,29 +156,20 @@ function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps 
 }
 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
-// its first label on the right. The bucket still in progress has a figure that isn't final: its bar is paler, and the
-// line that leads to it dashed, to a hollow dot, over no fill.
+// its first label on the right. The line that leads to the bucket still in progress is dashed, to a hollow dot, over no
+// fill.
 function Cartesian({ data, name, groups, marks, format, partial, withTotals = false }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
     const bars = data.type === 'bar';
-    const horizontal = bars && Boolean(data.horizontal);
-    const stacked = Boolean(data.stacked) && data.datasets.length > 1;
     const last = data.labels.length - 1;
-    // A line changes its stroke only between series, so its last stretch is a series of its own.
-    const splits = !bars && partial(last);
-    const rows = data.labels.map((_, row) => {
-        const values: Row = { row };
-        if (groups) values.fill = marks[row];
-        if (bars && partial(row)) values.fillOpacity = 0.45;
-        for (const [index, dataset] of data.datasets.entries()) {
-            if (!splits || row < last) values[seriesKey(index)] = dataset.data?.[row] ?? (withTotals ? 0 : undefined);
-            if (splits && row >= last - 1) values[progressKey(index)] = dataset.data?.[row];
-        }
-        if (withTotals) values[TOTAL] = data.datasets.reduce((sum, dataset) => sum + (dataset.data?.[row] ?? 0), 0);
-        return values;
+    const { rows, horizontal, stacked, splits, tickCount } = cartesianShape(data, {
+        groups,
+        marks,
+        partial,
+        withTotals,
     });
-    const title = ({ row }: Row) => {
+    const title = ({ row }: ChartRow) => {
         const label = format.longLabel(data.labels[row]);
         return partial(row) ? t('widgets.chart.partial', { label }) : label;
     };
@@ -185,17 +183,12 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
             <CategoryLabel {...props} text={format.label(data.labels[props.payload.value])} fitted={horizontal} />
         ),
     } as const;
-    const totals = rows.map((_, row) => {
-        const all = data.datasets.map((dataset) => dataset.data?.[row] ?? 0);
-        return stacked ? all.reduce((sum, value) => sum + value, 0) : Math.max(...all);
-    });
     const values = {
         ...quiet,
         type: 'number',
         tickFormatter: format.value,
         allowDecimals: false,
-        // Three lines are enough to read a value from. Recharts would fill them with whole numbers above a highest of one.
-        tickCount: Math.min(3, Math.max(2, Math.ceil(Math.max(...totals)) + 1)),
+        tickCount,
     } as const;
     const side = rtl ? 'right' : 'left';
     const frame = (
@@ -222,12 +215,7 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
                 content={({ payload, ...props }: TooltipContentProps) => (
                     <Tip
                         {...props}
-                        // Both parts of a line hold the point where they meet.
-                        payload={payload.filter(
-                            (item) =>
-                                item.dataKey !== TOTAL &&
-                                (!String(item.dataKey).startsWith('progress') || pointOf(item).row === last),
-                        )}
+                        payload={payload.filter((item) => isListed(data, String(item.dataKey), pointOf(item).row))}
                         title={title}
                         value={(item) => format.value(item.value)}
                     />
@@ -352,13 +340,9 @@ function Cartesian({ data, name, groups, marks, format, partial, withTotals = fa
 
 // The radar's rings and spokes, without the values along them.
 function Spokes({ data, name, marks, format }: Props) {
-    const rows = data.labels.map((_, row): Row => ({
-        row,
-        ...Object.fromEntries(data.datasets.map((dataset, index) => [seriesKey(index), dataset.data?.[row]])),
-    }));
     return (
         <Container config={seriesConfig(data)}>
-            <RadarChart {...LTR} data={rows} aria-label={name}>
+            <RadarChart {...LTR} data={radarRows(data)} aria-label={name}>
                 <PolarGrid />
                 <PolarAngleAxis
                     dataKey="row"
@@ -391,18 +375,8 @@ function Spokes({ data, name, marks, format }: Props) {
     );
 }
 
-// A pie, a doughnut and a polar area draw their first dataset, a slice for each label. A polar area's slices are as wide
-// as each other and as long as their value.
 function Sliced({ data, name, marks, format }: Props) {
-    const values = data.labels.map((_, row) => data.datasets[0]?.data?.[row] ?? 0);
-    const largest = Math.max(...values, 0) || 1;
-    const polar = data.type === 'polarArea';
-    const slices = values.map((value, row) => ({
-        slice: `slice${row}`,
-        row,
-        value: polar ? 1 : value,
-        fill: marks[row],
-    }));
+    const slices = chartSlices(data, marks);
     const config = Object.fromEntries(
         slices.map(({ slice, row }) => [slice, { label: format.longLabel(data.labels[row]) }]),
     );
@@ -412,18 +386,22 @@ function Sliced({ data, name, marks, format }: Props) {
                 <ChartTooltip
                     isAnimationActive={false}
                     content={(props: TooltipContentProps) => (
-                        <Tip {...props} nameKey="slice" value={(item) => format.value(values[pointOf(item).row])} />
+                        <Tip
+                            {...props}
+                            nameKey="slice"
+                            value={(item) => format.value(slices[pointOf(item).row].figure)}
+                        />
                     )}
                 />
                 <Pie
                     data={slices}
-                    dataKey="value"
+                    dataKey="size"
                     nameKey="slice"
                     rootTabIndex={-1}
                     innerRadius={data.type === 'doughnut' ? '60%' : 0}
                     startAngle={90}
                     endAngle={-270}
-                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 100}%` : '100%'}
+                    outerRadius={({ reach }: ChartSlice) => `${reach * 100}%`}
                     stroke="var(--card)"
                     strokeWidth={2}
                     labelLine={false}
@@ -440,7 +418,7 @@ function Sliced({ data, name, marks, format }: Props) {
                                 dominantBaseline="central"
                                 className="fill-foreground text-xs font-medium"
                             >
-                                {format.value(values[slice.index ?? 0])}
+                                {format.value(slices[slice.index ?? 0].figure)}
                             </text>
                         )
                     }
