@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The `size` of `Toolbar` in `@halogenhq/react` is `sm`, `default` or `lg`. Write `default` for `md`.'
+time: 2026-12-24T17:02:00.000000+07:00
