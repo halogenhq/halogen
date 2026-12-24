@@ -1,0 +1,121 @@
+<script lang="ts">
+    import { chartColor, colorClass, type Stat } from '@halogenhq/core';
+    import { comparisonChange } from '@halogenhq/core/chart';
+    import { replaceValues } from '@halogenhq/core/formatted-value';
+    import { progressBar } from '@halogenhq/core/progress';
+    import { Link } from '@inertiajs/svelte';
+    import Icon from '@/components/icon.svelte';
+    import { ProgressBar } from '@/components/patterns/progress-bar';
+    import Sparkline from '@/components/patterns/sparkline.svelte';
+    import type { WidgetReload } from '@/components/widgets/widget-reload';
+    import { cn } from '@/lib/cn';
+    import { useFormattingLocale, useTimeZone } from '@/lib/format';
+    import { useTranslator } from '@/lib/i18n';
+    import RangePicker from './range-picker.svelte';
+    import StatComparison from './stat-comparison.svelte';
+    import { TREND_COLORS } from './trend-colors';
+    import { useWritten } from './use-written';
+
+    // Every figure has the same rows, whatever it shows, so that a row of them lines up: the label with the range picker at
+    // its end, the value with its sparkline, the bar toward its target, then the comparison and the description. One that
+    // links stretches its label's link over itself, under the picker, since a link holds no control.
+    let { stat, figure, reload }: { stat: Stat; figure: Stat['value']; reload?: WidgetReload } = $props();
+
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    const written = useWritten();
+
+    const bar = $derived(
+        stat.progress && progressBar(stat.value, stat.progress.maxValue, { ...stat.progress, color: stat.color }),
+    );
+    const max = $derived(bar && (written(stat, stat.progress?.maxValue) ?? String(bar.max)));
+    const description = $derived(
+        stat.description &&
+            replaceValues(stat.description, stat.descriptionValues, {
+                locale: locale.current,
+                timeZone: timeZone.current,
+            }),
+    );
+    const descriptionColor = $derived(stat.descriptionColor ?? stat.color);
+    const change = $derived(stat.comparison ? comparisonChange(stat.comparison, { locale: locale.current }) : null);
+    // A compared figure's line follows its comparison, so that it never rises in green over a fall.
+    const lineColor = $derived(stat.chartColor ?? (change ? (TREND_COLORS[change.direction] ?? 'gray') : stat.color));
+</script>
+
+<div
+    class={cn(
+        'flex h-full flex-col gap-1.5 px-3 pt-2.5 pb-3 @2xl:px-4 @2xl:pt-3 @2xl:pb-4',
+        stat.url && 'relative has-[a:hover]:bg-muted/50',
+    )}
+    data-halogen-stat=""
+>
+    <div>
+        <div class="flex min-h-7 items-center gap-2">
+            <div class="flex min-w-0 items-center gap-2 font-medium text-muted-foreground" role="term">
+                {#if stat.icon}
+                    <Icon class="size-4 shrink-0" name={stat.icon} aria-hidden="true" />
+                {/if}
+                {#if stat.url}
+                    <Link
+                        class="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                        href={stat.url}
+                    >
+                        {stat.label}
+                    </Link>
+                {:else}
+                    {stat.label}
+                {/if}
+            </div>
+            {#if reload && stat.ranges && stat.range}
+                <div class="relative z-1 ms-auto -me-2.5 shrink-0">
+                    <RangePicker label={stat.label} range={stat.range} ranges={stat.ranges} {reload} />
+                </div>
+            {/if}
+        </div>
+        <!-- The sparkline takes the room the figure leaves, and moves under a long figure in a narrow cell. -->
+        <div class="mt-0.5 flex flex-wrap items-end justify-between gap-x-6" role="definition">
+            <span class="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @2xl:text-[1.75rem]/8">
+                {figure ?? '—'}{#if max}
+                    {' '}<span
+                        class="inline-block max-w-full text-sm font-normal tracking-normal text-muted-foreground"
+                    >
+                        {t('widgets.stats.target', { target: max })}
+                    </span>
+                {/if}
+            </span>
+            {#if stat.chart && stat.chart.length > 1}
+                <Sparkline class="max-w-45 min-w-24 flex-1" points={stat.chart} color={chartColor(lineColor, 0)} />
+            {/if}
+        </div>
+    </div>
+    {#if bar}
+        <ProgressBar
+            value={bar.value}
+            max={bar.max}
+            color={bar.color}
+            label={stat.label}
+            valueText={t('values.progress', { value: String(figure), max: String(max) })}
+        />
+    {/if}
+    {#if change || description}
+        <div class="flex flex-col gap-1 text-xs">
+            {#if stat.comparison}
+                <StatComparison comparison={stat.comparison} range={stat.range} />
+            {/if}
+            {#if description}
+                <p
+                    class={cn(
+                        'flex items-center gap-1',
+                        descriptionColor ? colorClass(descriptionColor, 'text') : 'text-muted-foreground',
+                    )}
+                >
+                    {#if stat.descriptionIcon}
+                        <Icon class="size-3.5 shrink-0" name={stat.descriptionIcon} aria-hidden="true" />
+                    {/if}
+                    {description}
+                </p>
+            {/if}
+        </div>
+    {/if}
+</div>

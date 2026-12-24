@@ -1,0 +1,30 @@
+// `svelte-check` calls TypeScript 7 experimental, so the package pins TypeScript 6 until it doesn't.
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2022", "ES2023.Intl", "ES2025.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "customConditions": ["@halogenhq/source"],
+        "strict": true,
+        "resolveJsonModule": true,
+        "verbatimModuleSyntax": true,
+        "isolatedModules": true,
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "skipLibCheck": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        },
+        "types": ["vite/client", "svelte"]
+    },
+    "include": [
+        "src",
+        "preview",
+        "vite.config.ts",
+        "vite.preview.config.ts",
+        "vite.ssr.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+    ]
+}
