@@ -13,13 +13,13 @@ require (
 	github.com/halogenhq/halogen-tags/go v0.2.0
 	github.com/halogenhq/halogen-translatable/go v0.2.0
 	github.com/pquerna/otp v1.5.0
-	github.com/reearth/ygo v1.62.1
+	github.com/reearth/ygo v1.63.0
 	github.com/spatie/laravel-backup-go v0.1.5
-	github.com/spatie/laravel-health-go v0.1.2
+	github.com/spatie/laravel-health-go v0.1.3
 	github.com/spatie/laravel-medialibrary-go v0.1.4
-	github.com/spatie/laravel-permission-go v0.1.4
+	github.com/spatie/laravel-permission-go v0.1.5
 	github.com/spatie/laravel-schedule-monitor-go v0.1.3
-	github.com/spatie/laravel-tags-go v0.1.2
+	github.com/spatie/laravel-tags-go v0.1.3
 	github.com/spatie/laravel-translatable-go v0.1.3
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.5.0
@@ -93,7 +93,7 @@ require (
 	github.com/xuri/nfp v0.0.2-0.20250530014748-2ddeb826f9a9 // indirect
 	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
-	github.com/yuin/goldmark v1.8.7 // indirect
+	github.com/yuin/goldmark v1.8.8 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0 // indirect

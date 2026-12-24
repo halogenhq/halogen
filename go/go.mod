@@ -16,12 +16,12 @@ require (
 	github.com/nyaruka/phonenumbers/v2 v2.1.1
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/pquerna/otp v1.5.0
-	github.com/reearth/ygo v1.62.1
+	github.com/reearth/ygo v1.63.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/xuri/excelize/v2 v2.11.1
 	github.com/xuri/nfp v0.0.2-0.20250530014748-2ddeb826f9a9
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	go.laravel.com v0.5.0
 	go.opentelemetry.io/otel v1.48.0
 	golang.org/x/image v0.49.0
