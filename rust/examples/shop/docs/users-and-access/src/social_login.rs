@@ -1,7 +1,6 @@
 //! The samples of docs/users/social-login.md.
 
 pub mod offer_providers {
-    //#region users-and-access/social-login/1
     use halogen::Panel;
     use halogen::accounts::social::Provider;
     use halogen_react::React;
@@ -12,9 +11,10 @@ pub mod offer_providers {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/social-login/1
             .social_login([Provider::github(), Provider::google()])
+        //#endregion users-and-access/social-login/1
     }
-    //#endregion users-and-access/social-login/1
 }
 
 pub mod match_returned_profile {
@@ -51,7 +51,6 @@ pub mod match_returned_profile {
 }
 
 pub mod customize_offered_button {
-    //#region users-and-access/social-login/4
     use halogen::accounts::social::Provider;
     use halogen::{Icon, Panel};
     use halogen_react::React;
@@ -62,6 +61,7 @@ pub mod customize_offered_button {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/social-login/4
             .social_login([
                 Provider::microsoft()
                     .label("Shop account")
@@ -70,6 +70,6 @@ pub mod customize_offered_button {
                     .label("GitLab")
                     .scopes(["read_user"]),
             ])
+        //#endregion users-and-access/social-login/4
     }
-    //#endregion users-and-access/social-login/4
 }

@@ -57,8 +57,8 @@ final readonly class PanelNavigation
         private LivePages $live,
     ) {}
 
-    /** @return list<Group> */
-    public function groups(Authenticatable $user): array
+    /** @return list<Group> A guest's holds the lists open to them and the links that need no user. */
+    public function groups(?Authenticatable $user): array
     {
         [$entries, $groups] = $this->entries($user);
         $entries = NavigationEntry::sorted($entries);
@@ -291,7 +291,7 @@ final readonly class PanelNavigation
     }
 
     /** @return array{list<NavigationEntry>, list<NavigationGroup>} */
-    private function entries(Authenticatable $user): array
+    private function entries(?Authenticatable $user): array
     {
         $built = $this->built($user);
         if ($built !== null) {
@@ -326,20 +326,20 @@ final readonly class PanelNavigation
         return [array_values(array_filter($entries)), $this->panel->navigation->groups];
     }
 
-    private function built(Authenticatable $user): ?NavigationBuilder
+    private function built(?Authenticatable $user): ?NavigationBuilder
     {
         $build = $this->panel->navigation->build;
 
-        return $build === null ? null : $build(new NavigationBuilder, $user);
+        return $build === null || $user === null ? null : $build(new NavigationBuilder, $user);
     }
 
-    private function item(NavigationItem $item, Authenticatable $user, ?string $group = null): ?NavigationEntry
+    private function item(NavigationItem $item, ?Authenticatable $user, ?string $group = null): ?NavigationEntry
     {
         if (! $this->access->allowsItem($item)) {
             return null;
         }
         $read = $item->badge;
-        $badge = $read === null ? null : function () use ($read, $user): ?NavigationBadge {
+        $badge = $read === null || $user === null ? null : function () use ($read, $user): ?NavigationBadge {
             /** @var NavigationBadge|null */
             return $read($user);
         };
@@ -427,9 +427,10 @@ final readonly class PanelNavigation
         return array_map(PageResource::declared(...), [...$resources, ...$pages]);
     }
 
-    private static function link(string|Closure|null $url, Authenticatable $user, string $label): ?string
+    private static function link(string|Closure|null $url, ?Authenticatable $user, string $label): ?string
     {
-        $url = $url instanceof Closure ? $url($user) : $url;
+        // A closure takes the user, whom a guest isn't.
+        $url = $url instanceof Closure ? ($user === null ? null : $url($user)) : $url;
         if ($url === null || $url === '') {
             return null;
         }

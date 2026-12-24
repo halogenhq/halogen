@@ -524,17 +524,17 @@ pub mod choose_save_destinations {
 pub mod choose_save_destinations_2 {
     use crate::models::User;
     use crate::policies::AdminPolicy;
-    //#region resources/pages/edit-page-2
     use halogen::{Panel, RedirectPage};
     use halogen_react::React;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region resources/pages/edit-page-2
             .resource_create_page_redirect(RedirectPage::View)
             .resource_edit_page_redirect(RedirectPage::Index)
+        //#endregion resources/pages/edit-page-2
     }
-    //#endregion resources/pages/edit-page-2
 }
 
 pub mod word_save_confirmation {

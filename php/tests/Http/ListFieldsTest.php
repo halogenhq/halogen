@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
+use Halogen\Events\RecordCreated;
+use Halogen\Events\RecordUpdated;
+use Halogen\Form\Form;
+use Halogen\Form\Repeater;
+use Halogen\Form\TextInput;
 use Halogen\Tests\FestivalTestCase;
 use Halogen\Tests\Fixtures\Festival\Band;
 use Halogen\Tests\Fixtures\Festival\Cue;
@@ -9,6 +15,7 @@ use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
@@ -240,6 +247,37 @@ describe('items of related records', function () {
             ['title' => 'The band', 'minutes' => 60, 'position' => 1], ['title' => 'Encore', 'minutes' => 10, 'position' => 2],
         ])->and(FestivalResource::$log)->toBe(['saved The band', 'created Encore', 'deleting Doors', 'deleted Doors'])
             ->and(Cue::query()->sole()->slot_id)->toBe($festival->slots()->where('title', 'Encore')->sole()->id);
+    });
+
+    it('tells a listener no password of an item', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->required(),
+                        TextInput::make($slot->room)->label('Door code')->password(),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->password()]),
+                    ]),
+                ]);
+            }
+        });
+        Event::fake([RecordCreated::class, RecordUpdated::class]);
+        $slots = [['title' => 'Doors', 'room' => 'tulip-7', 'cues' => [['name' => 'orchid-9']]]];
+
+        postJson('/festival/festivals', ['title' => 'Midsummer', 'slots' => $slots])->assertRedirect();
+        $festival = Festival::query()->sole();
+        patchJson("/festival/festivals/{$festival->id}", ['slots' => [...$slots, ['title' => 'Encore', 'room' => 'tulip-8', 'cues' => []]]])->assertRedirect();
+
+        expect($festival->slots()->pluck('room')->all())->toBe(['tulip-7', 'tulip-8']);
+        $told = [...Event::dispatched(RecordCreated::class)->flatten(), ...Event::dispatched(RecordUpdated::class)->flatten()];
+        expect($told)->toHaveCount(2);
+        foreach ($told as $event) {
+            expect(array_map(fn (mixed $item): mixed => data_get($item, 'title'), (array) data_get($event, 'changes.slots')))->toContain('Doors')
+                ->and(preg_match('/tulip|orchid|room/', (string) json_encode($event)))->toBe(0);
+        }
     });
 
     it('writes none of another record\'s under its key', function () {

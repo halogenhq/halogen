@@ -1,0 +1,7 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockAlertsReorderPointProps",
+    "description": "The `StockAlertsReorderPoint` component receives no props of its own.",
+    "type": "object",
+    "additionalProperties": false
+}

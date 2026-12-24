@@ -2,7 +2,6 @@
 // docs/panels/languages.md.
 package admin
 
-//#region panels/languages/6
 import (
 	"strings"
 
@@ -19,6 +18,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/6
 		Translations("es", []byte(`{"resources.created": "Creado."}`)).
 		LocaleFunc(func(r *web.Request, user *models.User) (string, error) {
 			if user != nil && user.Locale != nil {
@@ -29,6 +29,5 @@ func Panel() *halogen.Panel[models.User] {
 
 			return strings.TrimSpace(language), nil
 		})
+	//#endregion panels/languages/6
 }
-
-//#endregion panels/languages/6

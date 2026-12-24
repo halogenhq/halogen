@@ -86,6 +86,7 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'no kebab case' => [fn () => plugged([new Redirects('../x')]), "the ID [../x] of Halogen\\Tests\\Fixtures\\Plugins\\Redirects isn't in kebab case"],
     'a later schema' => [fn () => plugged([new Redirects(schema: 2)]), 'was built for version 2 of the schema, and this Halogen draws version 1. Update Halogen'],
     'the way in' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accessFor('anyone'))]), 'plugins(): [redirects] sets accessFor(), which only the application may.'],
+    'who reads without an account' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guestAccess())]), 'sets guestAccess(), which only the application may.'],
     'the guard' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guard('api'))]), 'sets guard(), which only the application may.'],
     'the second factor' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->multiFactorAuthentication(MultiFactorAuthentication::make()))]), 'sets multiFactorAuthentication(), which only the application may.'],
     'the passkey login' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->passkeyLogin())]), 'sets passkeyLogin(), which only the application may.'],
@@ -178,6 +179,13 @@ it("loads a plugin's module with the pages that show it, at its content's URL", 
 
     preg_match('~<script type="importmap" nonce="[^"]+">(.+?)</script>~', (string) $page->getContent(), $map);
     expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('http://localhost/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
+});
+
+it("links the themes, then the plugins' stylesheets, then the panel's own", function () {
+    actingAs(user('admin'));
+    preg_match_all('~halogen-plain/app\.css|soft/theme\.css|redirects\.css|halogen-module-stylesheets|build/print\.css~', strstr((string) get('/workshop/website/check-link')->assertOk()->getContent(), '<style', true) ?: '', $order);
+
+    expect($order[0])->toBe(['halogen-plain/app.css', 'soft/theme.css', 'redirects.css', 'halogen-module-stylesheets', 'build/print.css']);
 });
 
 it('serves the built files of a package, and nothing else of the disk', function () {

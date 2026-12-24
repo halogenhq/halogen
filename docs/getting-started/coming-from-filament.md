@@ -149,7 +149,7 @@ Halogen doesn't convert a Filament panel. You would keep your models and policie
 You don't have to choose at once, because both panels can run in one application. Filament often has `/admin`, so give your Halogen panel another name:
 
 ```sh
-php artisan halogen:install office --renderer='Halogen\React\React'
+php artisan halogen:install office --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 Your team then opens Filament at `/admin` and Halogen at `/office`, and you may move one resource at a time. This is what to expect with Filament 5:

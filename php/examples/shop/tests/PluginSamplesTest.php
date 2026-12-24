@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Acme\Announcements\Announcement;
 use Acme\Announcements\CheckUser;
 use App\Admin\Dashboards\ShopDashboard;
+use App\Admin\Plugins\StockAlerts;
+use App\Admin\TagResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
@@ -17,6 +19,7 @@ use Docs\Plugins\Boot;
 use Docs\Plugins\Configured;
 use Docs\Plugins\Generated;
 use Docs\Plugins\Links;
+use Docs\Plugins\Lists;
 use Docs\Plugins\Placement\TagManager;
 use Docs\Plugins\Reading;
 use Docs\Plugins\Services\Package\MaintenanceBannerServiceProvider;
@@ -25,11 +28,13 @@ use Docs\Plugins\Status\StatusLink;
 use Docs\Plugins\Supplier\SupplierCatalog;
 use Docs\Plugins\Targets;
 use Docs\Plugins\Widgets;
+use Docs\RelatedValues\ReorderedProductResource;
 use Halogen\PanelInfo;
 use Halogen\PanelProvider;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Tests\ServesPanel;
@@ -143,6 +148,28 @@ it('counts what sold out on the dashboard, unless it leaves the widget out', fun
 
     ServesPanel::serve(ServesPanel::panel()->pages([Widgets\ShopDashboard::class])->plugins([Widgets\StockAlerts::make()]));
     expect(array_column(decoded(get('/admin')->assertOk()->inertiaProps('dashboard.widgets')), 'name'))->toBe(['shop-overview', 'revenue-per-week', 'orders-by-status']);
+});
+
+it('counts by the reorder point of a product before the setting', function () {
+    Product::query()->update(['status' => ProductStatus::Active, 'stock' => 40]);
+    [$scarce, $popular] = Product::query()->oldest('id')->limit(2)->pluck('id')->all();
+    Product::query()->whereKey($scarce)->update(['stock' => 8]);
+    DB::table('stock_alert_reorder_points')->insert([['product_id' => $scarce, 'reorder_below' => 5], ['product_id' => $popular, 'reorder_below' => 50]]);
+
+    expect(StockAlerts::lowOnStock()->pluck('id')->all())->toBe([$popular]);
+});
+
+it('marks what sold out in the list of the products alone', function () {
+    Product::query()->update(['stock' => 40]);
+    $soldOut = Product::query()->orderBy('name')->firstOrFail();
+    $soldOut->forceFill(['stock' => 0])->save();
+    ServesPanel::serve(ServesPanel::panel()->resources([TagResource::class, ReorderedProductResource::class])->plugins([Lists\StockAlerts::make()]));
+    ServesPanel::signIn(Role::Admin);
+
+    $page = get('/admin/products?per_page=100')->assertOk();
+    $states = get('/admin/products?per_page=100', ['X-Inertia' => 'true', 'X-Inertia-Version' => $page->inertiaPage()['version'], 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
+    expect(array_keys(array_filter((array) $states->json('props.lazyStates'), fn (mixed $values): bool => data_get($values, 'sold_out') !== null)))->toBe([$soldOut->slug])
+        ->and(array_column(decoded(get('/admin/tags')->assertOk()->inertiaProps('resource.table.columns')), 'name'))->not->toContain('sold_out');
 });
 
 it('publishes as the user of the directory\'s check', function () {

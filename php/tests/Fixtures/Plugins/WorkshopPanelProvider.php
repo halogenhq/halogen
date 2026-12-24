@@ -26,7 +26,7 @@ final class WorkshopPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('workshop')->renderer(PlainRenderer::class)->accessFor('open-admin')
+        return Panel::make('workshop')->renderer(PlainRenderer::class)->accessFor('open-admin')->stylesheet('/build/print.css')
             ->resources([UserResource::class])
             ->plugins([(new Redirects)->cluster(WebsiteCluster::class)])
             ->brandName('The "Workshop"')->brandLogo('/logo.svg')->darkModeBrandLogo('/logo-dark.svg')->brandLogoHeight('1.75rem')->brandLogoCollapsed('/mark.svg')

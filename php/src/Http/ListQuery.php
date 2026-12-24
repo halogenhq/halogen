@@ -78,16 +78,16 @@ final readonly class ListQuery
     /**
      * @param  string|null  $namespace  What the query string keeps the table's state under, as in `posts[page]`, on a page that shows others too.
      * @param  array<string, mixed>  $opens  What it asks where it asks for nothing of the kind.
+     * @param  ListLayout|null  $shows  The layout that a widget shows its records in. Otherwise the layouts are the page's own list's.
      */
-    public static function read(Request $request, ListTable $table, ?string $namespace = null, array $opens = []): self
+    public static function read(Request $request, ListTable $table, ?string $namespace = null, array $opens = [], ?ListLayout $shows = null): self
     {
         $asked = $namespace === null ? $request->query->all() : Arr::wrap($request->query->all()[$namespace] ?? []);
         $asked += $opens;
         $perPage = self::whole($asked['per_page'] ?? null);
 
         $isByCursor = $table->declared->pagination->isByCursor();
-        // The layouts are the page's own list's.
-        $layout = $namespace === null ? self::layout($table, $asked['layout'] ?? null) : null;
+        $layout = self::layout($table, $namespace === null ? $asked['layout'] ?? null : $shows?->value);
         $search = $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH));
         $group = match (true) {
             $layout !== null => null,
@@ -119,7 +119,7 @@ final readonly class ListQuery
             searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
             fields: self::fields($table, $asked['filter'] ?? null),
             layout: $layout,
-            calendar: $layout === ListLayout::Calendar ? CalendarView::tryFrom(self::text($asked['calendar'] ?? null) ?? '') ?? $table->calendar?->view() : null,
+            calendar: $layout === ListLayout::Calendar ? CalendarView::tryFrom(self::text($asked['calendar'] ?? null) ?? '') ?? CalendarView::tryFrom(self::text($opens['calendar'] ?? null) ?? '') ?? $table->calendar?->view() : null,
             date: $layout === ListLayout::Calendar ? self::day($asked['date'] ?? null) : null,
             limits: $layout === ListLayout::Board ? self::limits($asked['limits'] ?? null) : [],
             total: self::whole($asked['total'] ?? null),

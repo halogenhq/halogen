@@ -24,7 +24,6 @@ pub mod declare_typed_props {
 }
 
 pub mod register_module_panel {
-    //#region extending/custom-elements/5
     use halogen::{AssetModule, CustomElements, Panel};
     use halogen_react::React;
 
@@ -34,10 +33,11 @@ pub mod register_module_panel {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/custom-elements/5
             .asset_module(
                 AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["StockStepper"]),
             )
+        //#endregion extending/custom-elements/5
     }
-    //#endregion extending/custom-elements/5
 }

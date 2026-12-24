@@ -134,7 +134,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, admitsGuests?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -580,6 +580,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Opens the lists and the View pages to people without an account, for each resource whose policy takes a `?User` in
+     * `viewAny()` and `view()`. Everything else asks them to log in.
+     */
+    public function guestAccess(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['admitsGuests'] = true;
+
+        return $this;
+    }
+
     /** Asks for a second factor besides the password, which users add on their `profile()`. */
     public function multiFactorAuthentication(MultiFactorAuthentication $factors): self
     {
@@ -926,8 +938,8 @@ final class Panel
     }
 
     /**
-     * Adds routes for those whom the panel lets in, under the tenant's path in a panel with tenants. They come before the
-     * panel's own, so `posts/calendar` is theirs rather than a post's page.
+     * Adds routes for those whom the panel lets in, directly under the panel's path, without the tenant in a panel that has
+     * them. They come before the panel's own, so `posts/calendar` is theirs rather than a post's page.
      *
      *     ->authenticatedRoutes(fn (Router $router) => $router->get('broken-links.csv', BrokenLinks::class)->name('broken-links'))
      *

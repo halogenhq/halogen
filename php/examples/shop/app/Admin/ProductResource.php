@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Plugins\ReorderPoints;
 use App\Enums\ProductStatus;
 use App\Models\Product;
-use App\Plugins\ReorderPoints;
 use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;

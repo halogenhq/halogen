@@ -13,20 +13,20 @@ final class Snippets
 {
     public static function handbook(): Panel
     {
-        // #region resources/global-search/10
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/global-search/10
             ->globalSearchProviders([Handbook::class]);
         // #endregion resources/global-search/10
     }
 
     public static function palette(): Panel
     {
-        // #region resources/global-search/11
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/global-search/11
             ->globalSearchDebounce(300)
             ->globalSearchKeyBindings(
                 KeyBinding::make(Key::K)->primary(),
@@ -37,10 +37,10 @@ final class Snippets
 
     public static function off(): Panel
     {
-        // #region resources/global-search/off
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/global-search/off
             ->withoutGlobalSearch();
         // #endregion resources/global-search/off
     }

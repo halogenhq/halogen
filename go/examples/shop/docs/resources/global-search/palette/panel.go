@@ -2,7 +2,6 @@
 // page "Global Search" (docs/resources/global-search.md).
 package admin
 
-//#region resources/global-search/11
 import (
 	"time"
 
@@ -18,19 +17,17 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region resources/global-search/11
 		GlobalSearchDebounce(300*time.Millisecond).
 		GlobalSearchKeyBindings("mod+k", "mod+/")
+	//#endregion resources/global-search/11
 }
-
-//#endregion resources/global-search/11
-
-//#region resources/global-search/off
 
 // PanelWithoutSearch leaves the records out of the palette.
 func PanelWithoutSearch() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region resources/global-search/off
 		WithoutGlobalSearch()
+	//#endregion resources/global-search/off
 }
-
-//#endregion resources/global-search/off

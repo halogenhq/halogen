@@ -14,9 +14,9 @@ import (
 // Panel serves the store's settings as the warehouse's Rates, at
 // /warehouse/rates.
 func Panel() *halogen.Panel[models.User] {
-	//#region panels/index/multiple-panels-7
 	return halogen.NewPanel("warehouse", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/index/multiple-panels-7
 		Pages(admin.SettingsPage().Slug("rates").NavigationLabel("Rates"))
 	//#endregion panels/index/multiple-panels-7
 }

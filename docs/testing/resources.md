@@ -116,6 +116,13 @@ For a [lens](../resources/lenses.md), open its address, such as `/admin/products
 :::
 
 :::php
+You may also test a [saved view](../tables/tabs-and-saved-views.md) from start to end:
+
+- Save it with `saveView`, which takes a name, a `layout`, `isShared` and `isDefault`.
+- Read it with `savedView` or `savedViews`.
+- Change it with `updateView` and delete it with `deleteView`.
+- Check that another user can't see it with `assertSavedViewMissing`.
+
 For a [lens](../resources/lenses.md), call `lens` with its name before `index`.
 :::
 
@@ -638,7 +645,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Rows | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records` | `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords`, `AssertCountTableRecords`, `Keys` | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows on the page. |
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
 | Late rows | `load_table`, `reload_only` | `LoadTable` | | Load what the page leaves for later. |
-| Saved views | `save_view`, `update_view`, `delete_view`, `saved_view`, `saved_views`, `assert_saved_view_missing` | `SaveView`, `UpdateView`, `DeleteView`, `SavedView`, `SavedViews`, `AssertSavedViewMissing` | | Test a saved view. |
+| Saved views | `save_view`, `update_view`, `delete_view`, `saved_view`, `saved_views`, `assert_saved_view_missing` | `SaveView`, `UpdateView`, `DeleteView`, `SavedView`, `SavedViews`, `AssertSavedViewMissing` | `saveView`, `updateView`, `deleteView`, `savedView`, `savedViews`, `assertSavedViewMissing` | Test a saved view. |
 | Cells, order | `update_column`, `reorder`, `versions` | `UpdateColumn`, `Reorder`, `TableRecordVersion` | | Change a cell or the order of the rows. |
 | Save | `store`, `update`, `store_raw`, `update_raw`, `autosave` | `Store`, `Update`, `Autosave` | `store`, `update`, `assertSaved` | Save a record. |
 | Form values | `submitted`, `submitted_from` | `Submitted`, `SubmittedFrom` | | Send the form as the browser does. |

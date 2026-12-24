@@ -6,6 +6,7 @@ namespace App\Admin\Pages;
 
 use App\Admin\Actions\InviteStaff;
 use App\Admin\Actions\PurgeCache;
+use App\Admin\Actions\RebuildSearchIndex;
 use App\Admin\Actions\SendTestEmail;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Models\PublicationSettings;
@@ -54,7 +55,7 @@ final class SettingsPage extends FormPage
 
     public function headerActions(): array
     {
-        return [ActionGroup::make([InviteStaff::class, PurgeCache::class])->label(__('Tools'))->icon(Icon::Wrench)->button()->outlined()];
+        return [ActionGroup::make([InviteStaff::class, PurgeCache::class, RebuildSearchIndex::class])->label(__('Tools'))->icon(Icon::Wrench)->button()->outlined()];
     }
 
     public function form(Columns $settings): Form

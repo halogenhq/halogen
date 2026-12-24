@@ -12,20 +12,20 @@ final class Snippets
 {
     public static function live(): Panel
     {
-        // #region panels/realtime/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/realtime/1
             ->broadcasting();
         // #endregion panels/realtime/1
     }
 
     public static function stored(): Panel
     {
-        // #region panels/notifications/broadcast-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/broadcast-1
             ->databaseNotifications()
             ->broadcasting();
         // #endregion panels/notifications/broadcast-1
@@ -33,10 +33,10 @@ final class Snippets
 
     public static function identity(): Panel
     {
-        // #region panels/realtime/presence-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/realtime/presence-1
             ->broadcasting()
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->name})")
             ->userAvatarUsing(fn (User $user): string => "/avatars/{$user->id}.png");

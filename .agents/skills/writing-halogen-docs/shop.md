@@ -21,7 +21,7 @@ Use an isolated declaration when a page needs a different form or policy. Add da
 
 ## Sample files
 
-Keep real code in the application. Put reusable definitions in a module that other examples can import. Mark only what the reader writes, including necessary imports and trailing commas. Leave setup for the example outside its region.
+Keep real code in the application. Put reusable definitions in a module that other examples can import. Mark only what the reader writes, including necessary imports and trailing commas. In a chain on the panel, open the region after the line that picks the renderer, and after `accessFor('view-panel')` in PHP. Leave setup for the example outside its region.
 
 | Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` | Under `php/examples/shop/` |
 |---|---|---|---|

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
+use Halogen\Http\GuestAccess;
 use Halogen\Http\SessionUse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,14 +19,16 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @internal
  */
-final class KeepPageOfEndedSession
+final readonly class KeepPageOfEndedSession
 {
+    public function __construct(private GuestAccess $guests) {}
+
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
         $keepsPage = $request->expectsJson()
             || $request->hasHeader(Header::INERTIA) && (! $request->isMethodSafe() || SessionUse::isReload($request));
-        if (! $keepsPage || Auth::check()) {
+        if (! $keepsPage || Auth::check() || $this->guests->admits($request)) {
             return $next($request);
         }
 

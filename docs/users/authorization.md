@@ -253,11 +253,13 @@ If you write this as a plugin, you may add a button that edits a user's role to 
 
 ## Opening pages to guests [#guest-access]
 
-By default, a visitor has to log in. You may let anyone read some resources using the panel's :rust[`guest_access`]:go[`GuestAccess`] method:
+By default, a visitor has to log in. You may let anyone read some resources using the panel's :rust[`guest_access`]:go[`GuestAccess`]:php[`guestAccess`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/guest-access-panel]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/admin/panel.go#users-and-access/authorization/guest-access-panel]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Authorization/Guests/AdminPanelProvider.php#users-and-access/authorization/guest-access-panel]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 This opens nothing yet. Each resource stays closed until its policy accepts a user who may be missing:
 
@@ -265,12 +267,20 @@ This opens nothing yet. Each resource stays closed until its policy accepts a us
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/admin/catalog.go#users-and-access/authorization/guest-access-1]{meta='title="admin/catalog.go"'}
 
+::include[../../php/examples/shop/docs/app/Authorization/Guests/ProductPolicy.php#users-and-access/authorization/guest-access-1]{meta='title="app/Policies/ProductPolicy.php"'}
+
+::include[../../php/examples/shop/docs/app/Authorization/Guests/CatalogResource.php#users-and-access/authorization/guest-access-1]{meta='title="app/Admin/CatalogResource.php"'}
+
 :::rust
 Take `Option<&User>` in `view_any` and `view`. A method that takes `&User` refuses a guest. The `query` method also receives `None` for a guest, and `halogen::reaches_nothing(query)` returns a query without records.
 :::
 
 :::go
 Use `GuestViewAny` and `GuestView`, with an `auth.GuestAbility`. A plain `auth.Ability` refuses a guest. The ability and `QueryFunc` both receive a `nil` user for a guest.
+:::
+
+:::php
+Take a `?User` in `viewAny` and `view`. A method that takes a `User` refuses a guest, as in the rest of Laravel. In `query`, `Auth::user()` is `null` for a guest, so choose the records that anyone may read.
 :::
 
 A guest may only open the list and the View page. If the resource has no infolist, the View page shows its form, so check every field in it. Guests don't get actions, saved views, widgets, or filters on a relationship. The dashboard and every change still need a login.
@@ -283,6 +293,8 @@ It is a good idea to test what a guest may open, and that the other pages stay c
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/guest-access/tests/catalog_test.go#users-and-access/authorization/guest-access-3]{meta='title="tests/catalog_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/CatalogTest.php#users-and-access/authorization/guest-access-3]{meta='title="tests/Feature/CatalogTest.php"'}
+
 ## Available methods
 
 These belong to the panel:
@@ -292,7 +304,7 @@ These belong to the panel:
 | Answer first | `authorize_with` | `AuthorizeFunc` | `authorizeUsing` | Answer before the policies, such as from roles. |
 | Names | `ability!` | `ability.New`, `ability.NewRecord`, `AccessAbility` | The policy's method | Name a check of your own. |
 | List | `abilities`, `allows` | `Abilities`, `Allows` | `PanelAbilities` | List the checks, and ask one for a user. |
-| Guests | `guest_access` | `GuestAccess` |  | Let resources open to people without an account. |
+| Guests | `guest_access` | `GuestAccess` | `guestAccess` | Let resources open to people without an account. |
 
 These belong to a resource:
 

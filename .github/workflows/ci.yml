@@ -117,6 +117,8 @@ jobs:
               - 'rust/examples/shop/**'
               - 'go/examples/shop/**'
               - 'php/examples/shop/**'
+              - 'packages/*/samples/**'
+              - 'packages/*/package.json'
               - 'scripts/docs-pages*.mjs'
               - 'package-lock.json'
 

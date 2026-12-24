@@ -2,7 +2,6 @@
 // docs/panels/command-palette.md.
 package admin
 
-//#region panels/command-palette/1
 import (
 	"time"
 
@@ -18,9 +17,9 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/command-palette/1
 		Resources(Orders()).
 		GlobalSearchKeyBindings("mod+k", "/").
 		GlobalSearchDebounce(300 * time.Millisecond)
+	//#endregion panels/command-palette/1
 }
-
-//#endregion panels/command-palette/1

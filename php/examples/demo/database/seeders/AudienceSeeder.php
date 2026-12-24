@@ -14,6 +14,8 @@ use App\Models\Publication;
 use App\Models\Subscriber;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class AudienceSeeder extends Seeder
 {
@@ -116,6 +118,9 @@ final class AudienceSeeder extends Seeder
                     default => ['status' => IssueStatus::Draft, 'created_at' => $this->at(-1, 1)],
                 },
             ]);
+            if ($number === 5) {
+                $this->planningThread($created);
+            }
             if (isset(self::DELIVERIES[$index])) {
                 Delivery::query()->create(['issue_id' => $created->id, ...self::DELIVERIES[$index]]);
             }
@@ -250,5 +255,31 @@ final class AudienceSeeder extends Seeder
             'created_at' => $joined,
             'updated_at' => $joined,
         ];
+    }
+
+    /** The editors' thread on the next issue, which leads with the Hanoi meetup. */
+    private function planningThread(Issue $issue): void
+    {
+        [$admin, $editor] = [$this->member('test@example.com'), $this->member('editor@example.com')];
+        $lead = null;
+        foreach ([
+            [$admin, 2, 'The Hanoi meetup is confirmed. @Minh Nguyen, can we lead with its WebAssembly story?', [$editor->id]],
+            [$editor, 4, "Yes. I'll move the sponsor below it and keep the year in review for the last issue.", []],
+        ] as [$author, $hour, $body, $mentions]) {
+            $at = $this->at(-2, $hour);
+            $id = (string) Str::ulid($at);
+            DB::table('halogen_discussion_messages')->insert([
+                'id' => $id,
+                'panel' => '/admin',
+                'context_type' => 'issues',
+                'context_key' => (string) $issue->id,
+                'parent_id' => $lead,
+                'user_id' => $author->id,
+                'body' => $body,
+                'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR),
+                'created_at' => $at,
+            ]);
+            $lead ??= $id;
+        }
     }
 }

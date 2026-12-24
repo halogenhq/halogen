@@ -140,6 +140,7 @@ Every write event says where the change was made and who made it. The other fiel
 | `action` | `string` | The action's name, such as `mark-as-shipped`. |
 | `changes` | `array` | The new values of the attributes that changed, by name. |
 | `changed` | `array` | On `PageSaved`, the names of the fields that changed. |
+| `actionChanges` | `array` | What a record or bulk action reported itself, on `ActionRan` and `BulkActionRan`. |
 | `batch` | `string` | On `BulkActionRan`, an ID that every record of one run shares. |
 
 `PageSaved` and `PageActionRan` have a page in place of a resource and a record. `ResourceActionRan` has no record, and `RecordDeleted` has no changes.
@@ -178,7 +179,7 @@ This works in an action that runs on a record, alone or in a selection. See [rec
 :::php
 Look for the attribute's name in `changes`. A name that isn't there didn't change. The value is the one that the database stores, so an enum is its backing value and a date is text. To read it as your model casts it, use `record`.
 
-The changes leave out what your model lists in `$hidden`, such as a password. `PageSaved` holds names alone, and an action event never holds what the user typed in its modal. The other attributes of `record` are still within reach, so take care what you write to a log.
+The changes leave out what your model lists in `$hidden`, such as a password. They also leave out the password fields in the items of a related repeater. `PageSaved` holds names alone, and an action event never holds what the user typed in its modal. The other attributes of `record` are still within reach, so take care what you write to a log.
 :::
 
 ### Reading the origin

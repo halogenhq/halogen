@@ -38,7 +38,6 @@ pub mod register_profile_page {
     mod pages {
         pub use crate::profile::write_profile_page::ProfilePage;
     }
-    //#region users-and-access/profile/profile
     use halogen::Panel;
     use halogen_react::React;
 
@@ -48,9 +47,10 @@ pub mod register_profile_page {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/profile/profile
             .profile::<pages::ProfilePage>()
+        //#endregion users-and-access/profile/profile
     }
-    //#endregion users-and-access/profile/profile
 }
 
 pub mod generate_account_page {
@@ -124,7 +124,6 @@ pub mod generate_account_page {
 }
 
 pub mod generate_account_page_2 {
-    //#region users-and-access/profile/3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -135,10 +134,11 @@ pub mod generate_account_page_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/profile/3
             .email_change_verification()
             .profile::<ProfilePage>()
+        //#endregion users-and-access/profile/3
     }
-    //#endregion users-and-access/profile/3
 }
 
 pub mod delete_the_account {
@@ -264,7 +264,6 @@ pub mod protect_action {
 }
 
 pub mod choose_timeout {
-    //#region users-and-access/profile/password-confirmation-2
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -275,16 +274,16 @@ pub mod choose_timeout {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/profile/password-confirmation-2
             .password_confirmation(15.minutes())
+        //#endregion users-and-access/profile/password-confirmation-2
     }
-    //#endregion users-and-access/profile/password-confirmation-2
 }
 
 pub mod offer_account_deletion {
     mod pages {
         pub use crate::profile::write_profile_page::ProfilePage;
     }
-    //#region users-and-access/profile/account-deletion
     use halogen::Panel;
     use halogen_react::React;
 
@@ -294,10 +293,11 @@ pub mod offer_account_deletion {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/profile/account-deletion
             .profile::<pages::ProfilePage>()
             .account_deletion()
+        //#endregion users-and-access/profile/account-deletion
     }
-    //#endregion users-and-access/profile/account-deletion
 }
 
 pub mod hand_over_orders {

@@ -830,6 +830,12 @@ abstract class Field
         return Str::isMatch('/^.\p{Lu}/u', $label) ? $label : Str::lcfirst($label);
     }
 
+    /** @internal The field of one language, as a change of that language alone shows. */
+    public function inOneLanguage(): static
+    {
+        return $this;
+    }
+
     /** @internal Whether it keeps a value for each language that the panel's records are written in. */
     public function isTranslatable(): bool
     {

@@ -1,6 +1,5 @@
 package admin
 
-//#region production/deployment/domain
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,8 +12,8 @@ import (
 func PanelOnItsDomain() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region production/deployment/domain
 		Domain("admin.shop.example.com").
 		Path("/")
+	//#endregion production/deployment/domain
 }
-
-//#endregion production/deployment/domain

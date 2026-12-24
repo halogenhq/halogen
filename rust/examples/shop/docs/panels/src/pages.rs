@@ -663,9 +663,9 @@ pub mod load_custom_page {
     use halogen::{AssetModule, Panel};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/pages/asset-module
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/pages/asset-module
             .custom_page::<ScanToShipPage>()
             .asset_module(
                 AssetModule::new(React, "/build/halogen-extensions/extensions.js")

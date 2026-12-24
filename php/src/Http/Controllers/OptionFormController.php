@@ -101,7 +101,7 @@ final readonly class OptionFormController
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
             // The page around the modal has a version of its own record, so this one sends none.
-            record: new Map(array_diff_key($values->attributes, ['version' => true])),
+            record: new Map(array_diff_key($values->attributes, $related->hasVersionCheck() ? ['version' => true] : [])),
             recordKey: $this->routeKey($record),
         ));
     }

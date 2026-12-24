@@ -1,6 +1,5 @@
 package admin
 
-//#region extending/render-hooks/2
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -15,6 +14,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region extending/render-hooks/2
 		RenderHooks(
 			LoginHelp(schema.RenderHookLoginFormAfter).
 				Props(LoginHelpProps{Contact: "olivia@example.com"}),
@@ -23,8 +23,7 @@ func Panel() *halogen.Panel[models.User] {
 			halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").
 				Components("LoginHelp"),
 		)
+	//#endregion extending/render-hooks/2
 }
-
-//#endregion extending/render-hooks/2
 
 var panels = halogen.For[models.User]()

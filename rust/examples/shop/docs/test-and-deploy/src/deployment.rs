@@ -15,7 +15,6 @@ pub mod trust_load_balancer_hosts {
 }
 
 pub mod dedicated_domain {
-    //#region production/deployment/domain
     use halogen::Panel;
     use halogen_react::React;
 
@@ -25,14 +24,14 @@ pub mod dedicated_domain {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region production/deployment/domain
             .domain("admin.shop.example.com")
             .path("/")
+        //#endregion production/deployment/domain
     }
-    //#endregion production/deployment/domain
 }
 
 pub mod hold_session_lock {
-    //#region production/deployment/session-lock
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -43,8 +42,9 @@ pub mod hold_session_lock {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region production/deployment/session-lock
             .session_lock(30.seconds())
             .session_lock_wait(5.seconds())
+        //#endregion production/deployment/session-lock
     }
-    //#endregion production/deployment/session-lock
 }

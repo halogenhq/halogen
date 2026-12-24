@@ -140,7 +140,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             ...$this->panel->look->props(),
             ...$this->panel->shell,
             ...($isMember ? ['creatableResources' => self::kept('creatableResources', $this->creatable(...))] : []),
-            ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => [...$this->navigation->groups($user), ...$this->screens->groups($request)])] : []),
+            ...(($isMember || $user === null && $this->panel->accounts->admitsGuests) && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => [...$this->navigation->groups($user), ...($isMember ? $this->screens->groups($request) : [])])] : []),
             ...($user === null ? [] : ['userMenu' => self::kept('userMenu', fn (): UserMenu => $isMember ? $this->navigation->userMenu($user) : new UserMenu)]),
         ];
     }

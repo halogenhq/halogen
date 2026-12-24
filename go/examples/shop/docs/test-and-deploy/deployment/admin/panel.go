@@ -1,7 +1,6 @@
 // Package admin holds the examples for docs/production/deployment.md.
 package admin
 
-//#region production/deployment/session-lock
 import (
 	"time"
 
@@ -17,8 +16,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region production/deployment/session-lock
 		SessionLock(30 * time.Second).
 		SessionLockWait(5 * time.Second)
+	//#endregion production/deployment/session-lock
 }
-
-//#endregion production/deployment/session-lock

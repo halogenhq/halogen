@@ -68,7 +68,6 @@ pub mod register_page_verification_gate {
     mod pages {
         pub use crate::registration::generate_registration_page::RegisterPage;
     }
-    //#region users-and-access/registration/3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -78,10 +77,11 @@ pub mod register_page_verification_gate {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/registration/3
             .registration::<pages::RegisterPage>()
             .email_verification()
+        //#endregion users-and-access/registration/3
     }
-    //#endregion users-and-access/registration/3
 }
 
 pub mod collect_additional_requirements {
@@ -155,7 +155,6 @@ pub mod collect_additional_requirements {
 }
 
 pub mod enable_verified_address_gate {
-    //#region users-and-access/registration/email-verification-1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -165,10 +164,11 @@ pub mod enable_verified_address_gate {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/registration/email-verification-1
             .password_reset()
             .email_verification()
+        //#endregion users-and-access/registration/email-verification-1
     }
-    //#endregion users-and-access/registration/email-verification-1
 }
 
 pub mod enable_verified_address_gate_2 {

@@ -2,7 +2,6 @@
 // docs/reference/panel-methods.md.
 package admin
 
-//#region panels/configuration/3
 import (
 	"time"
 
@@ -18,9 +17,9 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/configuration/3
 		MaxPendingUploadBytes(64 << 20).
 		FilesDisk("local").
 		ExportsRetention(48 * time.Hour)
+	//#endregion panels/configuration/3
 }
-
-//#endregion panels/configuration/3

@@ -20,11 +20,11 @@ const server = process.env.BASE_URL;
 // party is the host the browser is on.
 export const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The Forge again, on the port after the renderers', with the run's own Node process to render its panel's pages
-// (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace. It serves the same seed, so the saved sessions hold.
-export const ssrURL = server ? '' : `http://localhost:${port + renderers.length}`;
+// (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace, where the implementation has server rendering. It serves
+// the same seed, so the saved sessions hold.
+export const ssrURL = server || !forge.rendersOnServer ? '' : `http://localhost:${port + renderers.length}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
-const binary = forge.console;
 
 // The panel broadcasts its writes through a Reverb server of the run's own, which the Forge starts with its console's
 // `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it, and a live list reloads on
@@ -60,12 +60,12 @@ const LAST = ['login-throttle.spec.ts', 'assistant-publish.spec.ts'];
 const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
 
 // The database that `migrate:fresh --seed` empties for the run, on an engine the Forge serves: the Rust Forge's build
-// names its engine's feature, and the Go Forge serves all four. It comes from the environment, never from `.env`, so
+// names its engine's feature, and the others serve all four. It comes from the environment, never from `.env`, so
 // that a run can't empty the database the developer works in.
-function database(): string {
+function database() {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error('Set DATABASE_URL to a database created for the run, such as postgres://127.0.0.1/e2e.');
-    return url;
+    return forge.database(url);
 }
 
 // The Reverb server, a Forge for each renderer on a fresh seed, and the one whose pages its server renders, unless
@@ -74,20 +74,21 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
     ? []
     : [
           {
-              command: `exec "${binary}" reverb:start`,
+              command: `exec ${forge.console} reverb:start`,
               cwd: forge.app,
               port: reverbPort,
               env: {
                   ...reverb,
                   REVERB_SERVER_HOST: '127.0.0.1',
                   REVERB_SERVER_PORT: String(reverbPort),
-                  DATABASE_URL: database(),
+                  ...database(),
+                  ...forge.reverb,
                   PATH: '/usr/bin:/bin',
               },
               timeout: 60_000,
           },
           ...renderers.map((_, index) => ({
-              command: `"${binary}" migrate:fresh --seed --force && exec "${binary}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
+              command: `${forge.console} migrate:fresh --seed --force && ${forge.serve(port + index)} 2> "${process.env.SERVER_LOG}"`,
               cwd: forge.app,
               url: `${baseURL(index)}/admin/login`,
               // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
@@ -98,33 +99,37 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
                   ...reverb,
                   APP_URL: baseURL(index),
                   BCRYPT_ROUNDS: '4',
-                  DATABASE_URL: database(),
+                  ...database(),
                   QUEUE_CONNECTION: 'sync',
                   PATH: '/usr/bin:/bin',
               },
               timeout: 180_000,
           })),
-          {
-              command: `"${binary}" halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
-              cwd: forge.app,
-              url: 'http://127.0.0.1:13714/health',
-              env: { DATABASE_URL: database(), PATH: '/usr/bin:/bin' },
-              timeout: 60_000,
-          },
-          {
-              command: `exec "${binary}" serve --port ${port + renderers.length}`,
-              cwd: forge.app,
-              url: `${ssrURL}/admin/login`,
-              env: {
-                  ...reverb,
-                  APP_URL: ssrURL,
-                  DATABASE_URL: database(),
-                  INERTIA_SSR: 'true',
-                  QUEUE_CONNECTION: 'sync',
-                  PATH: '/usr/bin:/bin',
-              },
-              timeout: 60_000,
-          },
+          ...(ssrURL
+              ? [
+                  {
+                      command: `${forge.console} halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
+                      cwd: forge.app,
+                      url: 'http://127.0.0.1:13714/health',
+                      env: { ...database(), PATH: '/usr/bin:/bin' },
+                      timeout: 60_000,
+                  },
+                  {
+                      command: forge.serve(port + renderers.length),
+                      cwd: forge.app,
+                      url: `${ssrURL}/admin/login`,
+                      env: {
+                          ...reverb,
+                          APP_URL: ssrURL,
+                          ...database(),
+                          INERTIA_SSR: 'true',
+                          QUEUE_CONNECTION: 'sync',
+                          PATH: '/usr/bin:/bin',
+                      },
+                      timeout: 60_000,
+                  },
+                ]
+              : []),
       ];
 
 // A renderer's projects leave out the other renderers' tags and the scenarios that the Forge doesn't serve yet.

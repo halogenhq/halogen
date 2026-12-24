@@ -14,10 +14,6 @@ This page lists the features of each minor release, with links to the pages that
 
 Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
-:::php
-Halogen for Laravel PHP has no release yet. The releases on this page are those of Laravel Rust and Laravel Go. The development version for PHP is built to the same design, and the linked pages say what it has.
-:::
-
 ## Halogen 0.6
 
 Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
@@ -36,6 +32,8 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 - **More relationships.** [Relation managers](../resources/managing-relationships.md) work with has-many-through and polymorphic relationships.
 - **Cleaning up files.** When a record is deleted for good, its [uploaded files](../forms/file-upload.md) are deleted too. A file that another record still uses stays, and so do the files of a field with :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`].
 - **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`]:php[`environmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
+
+Version 0.6.1 came out on December 24, 2026, and fixes security problems. Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).
 
 Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
 

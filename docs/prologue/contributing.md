@@ -16,15 +16,11 @@ You may help Halogen with a bug report, an idea, a better page of this documenta
 - **For a feature**, describe what the user wants to do, and where it belongs in the panel.
 - **For a security problem**, don't open an issue. [Report it privately](support-policy.md#security-policy).
 
-:::php
-Halogen for Laravel PHP is still being built. Look at its [plan](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p78-php.md) before you start on something it doesn't have.
-:::
-
 The rest of this page is for changes to the code.
 
 ## Finding the code
 
-Halogen's repository holds every language, the renderer and this documentation. Before you start, read the [guide to the repository](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). The folder `.agents/skills` has instructions for each area.
+Halogen's repository holds every language, every renderer and this documentation. Before you start, read the [guide to the repository](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). The folder `.agents/skills` has instructions for each area.
 
 A good way to learn an area is to follow one value. Start at the builder that a developer calls, then find the JSON it becomes, and then the control that draws it:
 

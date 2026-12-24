@@ -1,7 +1,6 @@
 //! The samples of docs/panels/appearance.md.
 
 pub mod choose_colors_fonts {
-    //#region panels/branding/2
     use halogen::{Font, Panel};
     use halogen_react::React;
 
@@ -11,14 +10,14 @@ pub mod choose_colors_fonts {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/2
             .font(Font::new("Lexend").url("/fonts/lexend.css"))
             .mono_font(Font::new("IBM Plex Mono").url("/fonts/ibm-plex-mono.css"))
+        //#endregion panels/branding/2
     }
-    //#endregion panels/branding/2
 }
 
 pub mod choose_light_dark {
-    //#region panels/branding/3
     use halogen::{Panel, ThemeMode};
     use halogen_react::React;
 
@@ -28,13 +27,13 @@ pub mod choose_light_dark {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/3
             .default_theme_mode(ThemeMode::Dark)
+        //#endregion panels/branding/3
     }
-    //#endregion panels/branding/3
 }
 
 pub mod mark_environment {
-    //#region panels/branding/environment
     use halogen::{Color, EnvironmentIndicator, Panel};
     use halogen_react::React;
     use laravel::config::app::Environment;
@@ -45,6 +44,7 @@ pub mod mark_environment {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/environment
             .environment_indicator_with(|environment| match environment {
                 Environment::Local => None,
                 Environment::Production => {
@@ -52,12 +52,11 @@ pub mod mark_environment {
                 }
                 _ => Some(EnvironmentIndicator::of(environment)),
             })
+        //#endregion panels/branding/environment
     }
-    //#endregion panels/branding/environment
 }
 
 pub mod colors {
-    //#region panels/branding/colors-1
     use halogen::{Colors, Panel};
     use halogen_react::React;
 
@@ -67,13 +66,14 @@ pub mod colors {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/colors-1
             .colors(
                 Colors::new()
                     .primary("#3654d5")
                     .success("oklch(0.58 0.15 150)"),
             )
+        //#endregion panels/branding/colors-1
     }
-    //#endregion panels/branding/colors-1
 }
 
 pub mod primary {
@@ -89,7 +89,6 @@ pub mod primary {
 }
 
 pub mod register {
-    //#region panels/branding/colors-4
     use halogen::{Colors, Panel};
     use halogen_react::React;
 
@@ -99,9 +98,10 @@ pub mod register {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/colors-4
             .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
+        //#endregion panels/branding/colors-4
     }
-    //#endregion panels/branding/colors-4
 }
 
 pub mod register_2 {
@@ -120,7 +120,6 @@ pub mod register_2 {
 }
 
 pub mod icons {
-    //#region panels/branding/icons-1
     use halogen::{Icon, IconAlias, NavigationGroup, Panel};
     use halogen_react::React;
 
@@ -131,6 +130,7 @@ pub mod icons {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/icons-1
             .navigation_groups([
                 NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
                 NavigationGroup::new(Department::Catalog).icon(Icon::Store),
@@ -139,8 +139,8 @@ pub mod icons {
                 (IconAlias::DashboardNavigationItem, Icon::ChartNoAxesColumn),
                 (IconAlias::TablesSearchField, Icon::TextSearch),
             ])
+        //#endregion panels/branding/icons-1
     }
-    //#endregion panels/branding/icons-1
 }
 
 pub mod custom_shapes {
@@ -171,7 +171,6 @@ pub mod custom_shapes {
 }
 
 pub mod cap_contents_width {
-    //#region panels/branding/layout-1
     use halogen::{Panel, ScreenSize, Sidebar, Width};
     use halogen_react::React;
 
@@ -181,11 +180,12 @@ pub mod cap_contents_width {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/layout-1
             .max_content_width(Width::SixExtraLarge)
             .simple_page_max_content_width(Width::Medium)
             .sidebar(Sidebar::new().width("18rem").breakpoint(ScreenSize::Md))
+        //#endregion panels/branding/layout-1
     }
-    //#endregion panels/branding/layout-1
 }
 
 pub mod give_one_page_own {
@@ -224,9 +224,9 @@ pub mod option_name {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/name
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/name
             .brand_name("Shop")
         //#endregion panels/branding/name
     }
@@ -238,9 +238,9 @@ pub mod option_logo {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/logo
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/logo
             .brand_logo("/logo.svg")
             .dark_mode_brand_logo("/logo-dark.svg")
             .brand_logo_height("1.75rem")
@@ -255,9 +255,9 @@ pub mod option_browser_icons {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/browser-icons
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/browser-icons
             .favicon("/favicon.svg")
             .touch_icon("/apple-touch-icon.png")
         //#endregion panels/branding/browser-icons
@@ -270,9 +270,9 @@ pub mod option_manifest {
     use halogen::{Panel, ThemeColor};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/manifest
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/manifest
             .manifest()
             .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
         //#endregion panels/branding/manifest
@@ -285,9 +285,9 @@ pub mod option_density {
     use halogen::{Density, Panel};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/density
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/density
             .density(Density::Compact)
         //#endregion panels/branding/density
     }
@@ -299,9 +299,9 @@ pub mod option_light_only {
     use halogen::{Panel, ThemeMode};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/light-only
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/light-only
             .default_theme_mode(ThemeMode::Light)
             .without_theme_switcher()
         //#endregion panels/branding/light-only
@@ -314,9 +314,9 @@ pub mod option_environment_indicator {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/environment-indicator
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/environment-indicator
             .environment_indicator()
         //#endregion panels/branding/environment-indicator
     }
@@ -328,9 +328,9 @@ pub mod option_sidebar_width {
     use halogen::{Panel, Sidebar};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/sidebar-width
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/sidebar-width
             .sidebar(Sidebar::new().width("18rem").collapsed_width("4rem"))
         //#endregion panels/branding/sidebar-width
     }
@@ -342,9 +342,9 @@ pub mod option_fully_collapsible {
     use halogen::{Panel, Sidebar};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/fully-collapsible
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/fully-collapsible
             .sidebar(Sidebar::new().fully_collapsible())
         //#endregion panels/branding/fully-collapsible
     }
@@ -356,9 +356,9 @@ pub mod option_sidebar_breakpoint {
     use halogen::{Panel, ScreenSize, Sidebar};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/branding/sidebar-breakpoint
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/branding/sidebar-breakpoint
             .sidebar(Sidebar::new().breakpoint(ScreenSize::Md))
         //#endregion panels/branding/sidebar-breakpoint
     }

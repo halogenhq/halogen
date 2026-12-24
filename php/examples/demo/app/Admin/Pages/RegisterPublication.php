@@ -38,6 +38,11 @@ final class RegisterPublication extends FormPage
         return __('Register publication');
     }
 
+    public function submitLabel(): string
+    {
+        return __('Register publication');
+    }
+
     public function ability(): string
     {
         return 'create-publication';

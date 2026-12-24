@@ -2,7 +2,6 @@
 // docs/panels/appearance.md.
 package admin
 
-//#region panels/branding/environment
 import (
 	"go.laravel.com/config"
 
@@ -19,6 +18,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/branding/environment
 		EnvironmentIndicatorFunc(func(environment config.Environment) *halogen.EnvironmentIndicator {
 			switch environment {
 			case config.Local:
@@ -29,6 +29,5 @@ func Panel() *halogen.Panel[models.User] {
 				return halogen.EnvironmentIndicatorOf(environment)
 			}
 		})
+	//#endregion panels/branding/environment
 }
-
-//#endregion panels/branding/environment

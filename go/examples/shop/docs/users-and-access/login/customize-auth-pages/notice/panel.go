@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/login/customize-auth-pages-2
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,7 +12,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/login/customize-auth-pages-2
 		Login(TeamLogin())
+	//#endregion users-and-access/login/customize-auth-pages-2
 }
-
-//#endregion users-and-access/login/customize-auth-pages-2

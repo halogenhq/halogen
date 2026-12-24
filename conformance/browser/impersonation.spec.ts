@@ -7,6 +7,8 @@ import { expect, logInThroughForm, records, test } from './support';
 test('an admin sees the panel as a writer, then stops', async ({ page, errors }) => {
     // The run leads to the impersonation's signed link as an Inertia location visit, whose 409 the browser reports.
     errors.allow(/status of 409/);
+    // Stopping ends the session under a page that may still be asking for its channels.
+    errors.allow(/status of 401/);
     const staff = records(page.getByRole('table', { name: 'Staff', exact: true }));
     await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/staff?search=An%20Pham');

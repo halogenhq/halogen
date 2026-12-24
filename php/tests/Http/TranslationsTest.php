@@ -327,6 +327,40 @@ it('refuses to page by cursor in the order of a translated column', function () 
         ->toContain("table(): defaultSort() may hold null, which a list that pages by cursor can't sort by.");
 });
 
+it('logs a change under its language, and puts one language back', function () {
+    $kept = new class extends TermResource
+    {
+        public function isRestorable(): bool
+        {
+            return true;
+        }
+
+        public function slug(): string
+        {
+            return 'terms';
+        }
+    };
+    lexicon(fn (Panel $panel) => $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(TermTranslations::class)->activityLog(), $kept::class);
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+    translate($term, ['en' => 'A line', 'vi' => 'Gạch'])->assertRedirect();
+    translate($term, ['vi' => 'Gạch ngang'])->assertRedirect();
+    $entries = fn (): mixed => get("/lexicon/terms/{$term->id}", [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => version('lexicon'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+    ])->assertOk()->json('props.activity.data');
+
+    expect(data_get($entries(), '0.changes.*.field'))->toBe(['summary.vi'])
+        ->and(data_get($entries(), '1.changes.*.label'))->toBe(['Summary (English)', 'Summary (Vietnamese)'])
+        ->and(data_get($entries(), '1.changes.0'))->toMatchArray(['old' => 'A mark', 'new' => 'A line', 'restorable' => true])
+        ->and(data_get($entries(), '1.changes.0.component'))->not->toHaveKey('translatable');
+
+    $url = data_get($entries(), '1.restoreUrl');
+    assert(is_string($url));
+    expect(getJson("{$url}?field=summary.vi")->assertOk()->json('changes.*.field'))->toBe(['summary.vi']);
+    getJson("{$url}?field=name.vi")->assertUnprocessable();
+    postJson($url, ['fields' => ['summary.vi']])->assertRedirect();
+    expect($term->refresh()->summary)->toEqual(['en' => 'A line', 'vi' => 'Dấu']);
+});
+
 it('keeps the translations in the column with a fake in the place of the driver', function () {
     app()->instance(TermTranslations::class, FakeTranslations::make()->translates(Term::class, 'summary')->fallback('vi'));
     lexicon();

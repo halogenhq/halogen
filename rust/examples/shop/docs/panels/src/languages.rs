@@ -1,7 +1,6 @@
 //! The samples of docs/panels/languages.md.
 
 pub mod load_interface_catalog {
-    //#region panels/languages/1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -11,6 +10,7 @@ pub mod load_interface_catalog {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/1
             .translations(
                 "es",
                 r#"{
@@ -20,12 +20,11 @@ pub mod load_interface_catalog {
                 }"#,
             )
             .locale("es")
+        //#endregion panels/languages/1
     }
-    //#endregion panels/languages/1
 }
 
 pub mod set_reading_direction {
-    //#region panels/languages/3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -35,10 +34,11 @@ pub mod set_reading_direction {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/3
             .translations("ar", r#"{ "layout.direction": "rtl" }"#)
             .locale("ar")
+        //#endregion panels/languages/3
     }
-    //#endregion panels/languages/3
 }
 
 pub mod reword_english_messages {
@@ -47,16 +47,15 @@ pub mod reword_english_messages {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/languages/4
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/4
             .translations("en", r#"{ "resources.created": "Saved to the shop." }"#)
         //#endregion panels/languages/4
     }
 }
 
 pub mod select_requests_language {
-    //#region panels/languages/6
     use halogen::Panel;
     use halogen_react::React;
     use laravel::http::Request;
@@ -67,6 +66,7 @@ pub mod select_requests_language {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/6
             .translations("es", r#"{ "resources.created": "Creado." }"#)
             .locale_with(|request: &Request, user: Option<&User>| {
                 if let Some(locale) = user.and_then(|user| user.locale.clone()) {
@@ -78,12 +78,11 @@ pub mod select_requests_language {
                     .next()?;
                 Some(language.trim().to_owned())
             })
+        //#endregion panels/languages/6
     }
-    //#endregion panels/languages/6
 }
 
 pub mod offer_choice_languages {
-    //#region panels/languages/7
     use halogen::Panel;
     use halogen::i18n::chosen_locale;
     use halogen_react::React;
@@ -95,6 +94,7 @@ pub mod offer_choice_languages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/7
             .translations("es", r#"{ "resources.created": "Creado." }"#)
             .locales(["en", "es"])
             // The user's saved choice, or else the one this browser keeps.
@@ -112,8 +112,8 @@ pub mod offer_choice_languages {
                     Ok(())
                 })
             })
+        //#endregion panels/languages/7
     }
-    //#endregion panels/languages/7
 }
 
 pub mod translate_own_texts {
@@ -145,7 +145,6 @@ pub mod read_texts {
 }
 
 pub mod name_columns {
-    //#region panels/languages/12
     use halogen::Panel;
     use halogen_react::React;
 
@@ -157,6 +156,7 @@ pub mod name_columns {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/12
             .translations(
                 "es",
                 r#"{
@@ -166,12 +166,11 @@ pub mod name_columns {
                 }"#,
             )
             .locale("es")
+        //#endregion panels/languages/12
     }
-    //#endregion panels/languages/12
 }
 
 pub mod set_panels_time_zone {
-    //#region panels/languages/time-zones-1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -181,9 +180,10 @@ pub mod set_panels_time_zone {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/time-zones-1
             .timezone("America/New_York")
+        //#endregion panels/languages/time-zones-1
     }
-    //#endregion panels/languages/time-zones-1
 }
 
 pub mod respect_user_preference {
@@ -192,9 +192,9 @@ pub mod respect_user_preference {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/languages/time-zones-2
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/time-zones-2
             .timezone("America/New_York")
             .timezone_with(|user: &User| user.timezone.clone())
         //#endregion panels/languages/time-zones-2
@@ -247,7 +247,6 @@ pub mod read_zone_application_code {
 }
 
 pub mod write_numbers_readers_locale {
-    //#region panels/languages/time-zones-6
     use halogen::Panel;
     use halogen_react::React;
 
@@ -257,9 +256,10 @@ pub mod write_numbers_readers_locale {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/time-zones-6
             .formatting_locale("es-ES")
+        //#endregion panels/languages/time-zones-6
     }
-    //#endregion panels/languages/time-zones-6
 }
 
 pub mod follow_browser_format {
@@ -269,9 +269,9 @@ pub mod follow_browser_format {
     use halogen_react::React;
     use laravel::http::Request;
     pub fn panel() -> Panel<User> {
-        //#region panels/languages/browser-format
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/browser-format
             .formatting_locale_with(|request: &Request, _user: Option<&User>| {
                 let format = request
                     .header("accept-language")?
@@ -301,9 +301,9 @@ pub mod option_vietnamese {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/languages/vietnamese
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/vietnamese
             .locale("vi")
         //#endregion panels/languages/vietnamese
     }
@@ -315,9 +315,9 @@ pub mod option_preferred_locale {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/languages/preferred-locale
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/languages/preferred-locale
             .preferred_locale_with(|user: &User| user.locale.clone())
         //#endregion panels/languages/preferred-locale
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Panels\Defaults;
 
-// #region forms/field-basics/31
 use Halogen\Form\FormDefaults;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -17,7 +16,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region forms/field-basics/31
             ->formDefaults(FormDefaults::make()->withoutTrim()->withoutSeconds()->liveValidation());
+        // #endregion forms/field-basics/31
     }
 }
-// #endregion forms/field-basics/31

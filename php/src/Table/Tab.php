@@ -30,7 +30,7 @@ final class Tab
     /** @internal */
     public private(set) bool $countsRecords = false;
 
-    private string $label;
+    private ?string $label = null;
 
     private Icon|CustomIcon|null $icon = null;
 
@@ -38,10 +38,7 @@ final class Tab
 
     private ?Closure $query = null;
 
-    private function __construct(public readonly string $name)
-    {
-        $this->label = Words::text((new Name($name))->label());
-    }
+    private function __construct(public readonly string $name) {}
 
     public static function make(string $name): self
     {
@@ -107,7 +104,7 @@ final class Tab
     public function toSchema(): TableTab
     {
         return new TableTab(
-            $this->label,
+            $this->label ?? Words::text((new Name($this->name))->label()),
             $this->name,
             badgeColor: $this->badgeColor ?? Absent::Property,
             badgeCount: $this->countsRecords ?: Absent::Property,

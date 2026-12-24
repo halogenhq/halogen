@@ -15,9 +15,11 @@ use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
+use Halogen\I18n\Translations;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\ActivityRestorePreview;
 use Halogen\Schema\Status;
@@ -56,7 +58,7 @@ final readonly class ActivityRestoreController
         $field = $request->query('field');
         $values = $restore->values($source, is_string($field) && $field !== '' ? [$field] : null);
 
-        return response()->json(new ActivityRestorePreview($this->changes($found, $values), RecordVersion::of($this->resource, $found)))->header('Cache-Control', 'no-store');
+        return response()->json(new ActivityRestorePreview($this->changes($found, $values), RecordVersion::of($this->resource, $found) ?? Absent::Property))->header('Cache-Control', 'no-store');
     }
 
     public function store(Request $request, RecordWriter $writer, string $record, string $entry): RedirectResponse
@@ -68,12 +70,12 @@ final readonly class ActivityRestoreController
         }
         $values = $restore->values($source, $asked);
         $version = $request->input('version');
-        $isCurrent = $version === null || is_scalar($version) && hash_equals((string) RecordVersion::of($this->resource, $found), (string) $version);
+        $isCurrent = $version === null || ! RecordVersion::isStale($this->resource, $found, is_scalar($version) ? (string) $version : '');
         if ($isCurrent && $this->changes($found, $values) === []) {
             return $this->back($found, 'nothing', Status::Info);
         }
         try {
-            $writer->update($this->resource, $found, [...$values, 'version' => $version], restoredFrom: $source->id);
+            $writer->update($this->resource, $found, [...$values, ...($this->resource->hasVersionCheck() ? ['version' => $version] : [])], restoredFrom: $source->id);
         } catch (StaleRecord) {
             return $this->back($found, 'stale', Status::Danger);
         }
@@ -103,7 +105,8 @@ final readonly class ActivityRestoreController
      */
     private function changes(Model $found, array $values): array
     {
-        $after = (clone $found)->forceFill($this->form->validate($values, $this->resource, $found));
+        $after = clone $found;
+        $after->forceFill(Translations::current()->write($after, $this->resource->resolveForm()->fields, $this->form->validate($values, $this->resource, $found)));
 
         return $this->reader->projection($this->resource, $found)->changes($this->recorder->changes($this->resource, $found, $after));
     }

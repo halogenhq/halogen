@@ -70,27 +70,27 @@ In production, serve the panel over HTTPS. Browsers only allow the encryption th
 ## Installing Halogen [#add-the-dependencies-and-command-provider]
 
 :::rust
-Add Halogen and its React renderer, which draws the panel in the browser:
+Add Halogen and a renderer, the crate that draws the panel in the browser:
 
 ```sh
-cargo add halogen@0.6 halogen-react@0.6
+cargo add halogen@0.6 halogen-{renderer}@0.6
 ```
 
-Next, register the provider that adds Halogen's commands. Its type, `React`, is the renderer that the installer gives your panel. Keep your other providers beside it:
+Next, register the provider that adds Halogen's commands. Its type is the renderer that the installer gives your panel. Keep your other providers beside it:
 :::
 
 :::go
-Add the module, which also holds the React renderer that draws the panel in the browser:
+Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.6.0
+go get halogenhq.dev/halogen@v0.6.1
 ```
 
-Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer:
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package that draws the panel in the browser:
 
 ```sh
 go mod tidy
-laravel halogen:install --renderer halogenhq.dev/halogen/react
+laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 The installer writes `admin/panel.go` and a test, `admin/panel_test.go`. It doesn't overwrite files that already exist.
@@ -101,16 +101,18 @@ Add `admin.Panel()` to `Packages` to make the panel available. This is how it lo
 :::
 
 :::php
-Halogen for Laravel PHP isn't released, so you install its development version from the `main` branch:
+Add Halogen with Composer:
 
 ```sh
 composer require halogen/halogen:dev-main
 ```
 
-The package also holds the React renderer, which draws the panel in the browser. Pass its class to the installer:
+`dev-main` follows the `main` branch, so commit your `composer.lock` to keep the version you tested.
+
+Then run the installer. Its `--renderer` option names the class that draws the panel in the browser:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React'
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`. It doesn't overwrite files that already exist.
@@ -166,7 +168,7 @@ laravel halogen:install --notifications --saved-views
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React' --notifications --saved-views
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}' --notifications --saved-views
 ```
 
 Then run `php artisan migrate`. The installer never changes a panel that you already have. In that case, also turn the feature on in your provider, as its page shows.

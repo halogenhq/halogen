@@ -44,6 +44,7 @@ final readonly class AccountSettings
         public bool $hasPasskeyLogin = false,
         public bool $verifiesEmailChanges = false,
         public bool $impersonates = false,
+        public bool $admitsGuests = false,
         public array $socialProviders = [],
         // Longer than a password's hash takes to check.
         public int $timeboxMilliseconds = 500,

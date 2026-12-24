@@ -2,7 +2,6 @@
 // docs/panels/languages.md.
 package admin
 
-//#region panels/languages/3
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -15,8 +14,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/3
 		Translations("ar", []byte(`{"layout.direction": "rtl"}`)).
 		Locale("ar")
+	//#endregion panels/languages/3
 }
-
-//#endregion panels/languages/3

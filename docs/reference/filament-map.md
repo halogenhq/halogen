@@ -365,7 +365,7 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 
 | In Filament | In Halogen |
 |---|---|
-| Livewire and Blade | [Pages](../panels/custom-pages.md#custom-pages) and [components](../customization/custom-components.md) of your own, in React |
+| Livewire and Blade | [Pages](../panels/custom-pages.md#custom-pages) and [components](../customization/custom-components.md) of your own |
 | `visibleJs`, `hiddenJs` | :rust[`visible_when`, `hidden_when`]:go[`VisibleWhen`, `HiddenWhen`]:php[`visibleWhen`, `hiddenWhen`], which run in the browser [without JavaScript](../forms/conditional-fields.md) |
 | Strict authorization | Always on. Every resource has a [policy](../users/authorization.md). |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | A resource or a page |

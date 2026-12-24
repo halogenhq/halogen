@@ -11,6 +11,7 @@
 | The reader's app | Shop's own `src/` and `tests/` | `cargo test -p halogen-shop` |
 | Rejected Rust samples | Shop's `tests/compile_fail/` | `cargo test -p halogen-shop --test compile_fail` |
 | Go samples | `go/examples/shop/docs/<section>/<page>/`, and `tests/samples` for those that no page includes | `go vet ./...` and `go test ./docs/...` in Go Shop |
+| Frontend samples | `packages/<renderer>/samples/<page>/`, a file in every renderer for each include | `npm run types:check --workspace @halogenhq/react` and `npm run test:docs` |
 | Samples that need a database in both implementations | `conformance/http/samples/`, an HTTP case each, on Shop's seed | `cargo test -p halogen-shop --test samples`, and `go test ./tests/samplecases` in Go Shop |
 | The pages' structure | Front matter, navigation, each language's rendering, includes, links, anchors and Go's pages | `npm run test:docs` at the repository's root, with no database |
 | A plugin crate and a theme | Shop's `tests/plugin_crate.rs` and `docs/extending` | `cargo test -p halogen-shop --test plugin_crate` |

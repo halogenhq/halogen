@@ -75,6 +75,7 @@ use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Widgets\Context;
+use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -161,8 +162,8 @@ final readonly class ResourceController
             'resource' => fn (): OnceProp => $this->resource(null, $table),
             ...($asks('subNavigation', 'subNavigationBadges', ...self::HEADER) ? $this->aboveList($toolbar) : []),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            ...($asks(...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
-            ...$this->heading(),
+            ...($asks(...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
+            ...($asks('heading') ? $this->heading(Page::Index) : []),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
             ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
@@ -191,6 +192,9 @@ final readonly class ResourceController
     /** @return array<string, mixed> The tabs over the list and what runs on no record. */
     private function aboveList(BoundActions $toolbar): array
     {
+        if ($this->access->isGuest()) {
+            return self::withoutActions();
+        }
         // A nested list is a page of its parent.
         [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
         $tabs = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
@@ -201,11 +205,16 @@ final readonly class ResourceController
     }
 
     /** @return array{heading?: PageHeading} */
-    private function heading(): array
+    private function heading(Page $page, ?Model $record = null): array
     {
-        $label = $this->resource->lens()?->shownLabel();
+        $label = $page === Page::Index ? $this->resource->lens()?->shownLabel() : null;
+        $heading = match (true) {
+            $label !== null => new PageHeading(breadcrumb: $label, title: $label),
+            $record !== null => $this->resource->recordHeading($page, $record),
+            default => $this->resource->pageHeading($page),
+        };
 
-        return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
+        return $heading === null ? [] : ['heading' => $heading];
     }
 
     public function create(Request $request): InertiaResponse
@@ -222,6 +231,7 @@ final readonly class ResourceController
             ...$tabs,
             ...$header,
             ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...$this->heading(Page::Create),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
@@ -343,6 +353,23 @@ final readonly class ResourceController
         );
     }
 
+    /** @return array<string, mixed> The header of a page that a guest reads. */
+    private static function withoutActions(): array
+    {
+        return ['headerActions' => [], 'actionStates' => new Map];
+    }
+
+    /**
+     * A widget may read what no policy of the page's decides on, so a guest has none.
+     *
+     * @param  Context<NoFilters>  $context
+     * @return array<string, mixed>
+     */
+    private function widgetsOf(Request $request, Context $context): array
+    {
+        return $this->access->isGuest() ? ['headerWidgets' => [], 'footerWidgets' => []] : $this->widgets->ofResource($request, $this->resource, $context);
+    }
+
     private function find(string $key): Model
     {
         return RecordQuery::ofRoute($this->resource, $key)->firstOrFail();
@@ -452,7 +479,7 @@ final readonly class ResourceController
     private function pageProps(Request $request, Model $record, Page $page, array $shown): array
     {
         $around = self::asks($request, $page, 'subNavigation', 'subNavigationBadges', 'relationManagers', 'relationManagersCombined', 'relationManagerBadges', 'relationManager:*', ...self::HEADER)
-            ? [...$this->headerProps($page, $record), ...$this->tabs($record, $page), ...$this->managers->props($request, $this->resource, $record, $page)]
+            ? ($this->access->isGuest() ? [...self::withoutActions(), 'relationManagers' => []] : [...$this->headerProps($page, $record), ...$this->tabs($record, $page), ...$this->managers->props($request, $this->resource, $record, $page)])
             : [];
         $drawn = $shown['iconNodes'] ?? null;
         $icons = [
@@ -464,8 +491,9 @@ final readonly class ResourceController
             ...$shown,
             ...$around,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
-            ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
-            ...(self::asks($request, $page, 'discussion') ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
+            ...(self::asks($request, $page, 'heading') ? $this->heading($page, $record) : []),
+            ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
+            ...(self::asks($request, $page, 'discussion') && ! $this->access->isGuest() ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
             ...$this->neighbours($request, $record, $page),
         ];
     }

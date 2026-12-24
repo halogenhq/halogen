@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Models\Publication;
 use App\Models\User;
 use App\Write\DraftResource;
+use App\Write\MeetupResource;
 use App\Write\ProfilePage;
 use App\Write\SignUp;
 use Halogen\Colors;
@@ -53,7 +54,7 @@ final class WritePanelProvider extends PanelProvider
             ->timezone('Asia/Ho_Chi_Minh')
             ->translations('en', resource_path('messages/en.json'))
             ->translations('vi', resource_path('messages/vi.json'))
-            ->resources([DraftResource::class])
+            ->resources([DraftResource::class, MeetupResource::class])
             ->accessTokens()
             ->mcp(Mcp::make())
             ->theme('/build/halogen/theme.css')

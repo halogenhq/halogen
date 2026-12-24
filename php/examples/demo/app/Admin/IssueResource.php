@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\SendIssue;
+use App\Admin\Actions\SendTestIssue;
 use App\Admin\Items\HeadingBlock;
 use App\Admin\Items\SponsorBlock;
 use App\Admin\Items\StoryBlock;
@@ -14,6 +15,7 @@ use App\Events\IssueReachedReaders;
 use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
+use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
@@ -228,7 +230,7 @@ final class IssueResource extends Resource
 
     public function viewHeaderActions(Columns $issue): array
     {
-        return [SendIssue::class, EditAction::make()];
+        return [SendTestIssue::class, SendIssue::class, EditAction::make()];
     }
 
     public function table(Columns $issue): Table
@@ -250,7 +252,10 @@ final class IssueResource extends Resource
             ->defaultSort($issue->number, SortDirection::Descending)
             // The desk watches a send reach its readers.
             ->liveOnChannel(IssueReachedReaders::class, 'issues.{tenant}')
-            ->autoRefresh();
+            ->autoRefresh()
+            // Issues take their numbers one at a time.
+            ->withoutCreateAnother()
+            ->recordActions([SendTestIssue::class, EditAction::make(), DeleteAction::make()]);
     }
 
     /** The editor follows the send on the page where they started it. */

@@ -52,6 +52,6 @@ final class MemberResource extends Resource
         return Table::make([
             TextColumn::make($member->handle),
             TextColumn::make($member->born_on)->date(),
-        ]);
+        ])->recordActions([ResetMember::class]);
     }
 }

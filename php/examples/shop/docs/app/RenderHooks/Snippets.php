@@ -21,10 +21,10 @@ final class Snippets
 {
     public static function loginHelp(): Panel
     {
-        // #region extending/render-hooks/2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/render-hooks/2
             ->renderHooks([
                 HookComponent::make(RenderHook::LoginFormAfter, 'LoginHelp')->props(['contact' => 'olivia@example.com']),
             ])
@@ -34,10 +34,10 @@ final class Snippets
 
     public static function priceNote(): Panel
     {
-        // #region extending/render-hooks/3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/render-hooks/3
             ->resources([ProductResource::class])
             ->renderHooks([
                 HookComponent::make(RenderHook::PageHeaderHeadingAfter, 'PriceNote')
@@ -51,10 +51,10 @@ final class Snippets
 
     public static function ordersToShip(): Panel
     {
-        // #region extending/render-hooks/4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/render-hooks/4
             ->renderHooks([
                 HookComponent::make(RenderHook::TopbarEnd, 'OrdersToShip')
                     ->propsUsing(fn (User $user, HookPage $page): array => [
@@ -68,10 +68,10 @@ final class Snippets
 
     public static function productSales(): Panel
     {
-        // #region extending/render-hooks/5
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/render-hooks/5
             ->resources([ProductResource::class])
             ->renderHooks([
                 HookComponent::make(RenderHook::PageHeaderHeadingAfter, 'ProductSales')

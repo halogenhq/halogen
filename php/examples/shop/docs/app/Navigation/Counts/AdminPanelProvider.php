@@ -7,7 +7,6 @@ namespace Docs\Navigation\Counts;
 use Docs\Navigation\Cluster\CatalogCluster;
 use Docs\Navigation\Cluster\CategoryResource;
 use Docs\Navigation\Cluster\ProductResource;
-// #region panels/navigation/clusters-6
 use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -22,6 +21,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/navigation/clusters-6
             ->resources([ProductResource::class, CategoryResource::class])
             ->navigationItems([
                 NavigationItem::for(CatalogCluster::class)->badgeUsing(function (): ?NavigationBadge {
@@ -30,6 +30,6 @@ final class AdminPanelProvider extends PanelProvider
                     return $low === 0 ? null : new NavigationBadge((string) $low, Color::Danger, 'Products low on stock');
                 }),
             ]);
+        // #endregion panels/navigation/clusters-6
     }
 }
-// #endregion panels/navigation/clusters-6

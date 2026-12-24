@@ -23,10 +23,10 @@ final class Snippets
 {
     public static function api(): Panel
     {
-        // #region integrations/http-api/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/http-api/1
             ->accessTokens()
             ->api(Api::make());
         // #endregion integrations/http-api/1
@@ -46,10 +46,10 @@ final class Snippets
 
     public static function mcp(): Panel
     {
-        // #region integrations/mcp-server/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/mcp-server/1
             ->accessTokens()
             ->mcp(Mcp::make());
         // #endregion integrations/mcp-server/1
@@ -71,10 +71,10 @@ final class Snippets
 
     public static function tokens(): Panel
     {
-        // #region integrations/access/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/access/1
             ->accessTokens()
             ->maxTokenLifetime(30)
             ->mcp(Mcp::make());
@@ -113,10 +113,10 @@ final class Snippets
 
     public static function oauth(): Panel
     {
-        // #region integrations/oauth/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/oauth/1
             ->oauth(OAuthServer::make())
             ->mcp(Mcp::make())
             ->api(Api::make());

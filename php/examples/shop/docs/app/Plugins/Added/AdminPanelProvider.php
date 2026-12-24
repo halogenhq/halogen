@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Plugins\Added;
 
-// #region extending/plugins/1
 use App\Admin\Plugins\StockAlerts;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -17,7 +16,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/plugins/1
             ->plugins([StockAlerts::make()]);
+        // #endregion extending/plugins/1
     }
 }
-// #endregion extending/plugins/1

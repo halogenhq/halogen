@@ -68,7 +68,7 @@ Here is a small form with a text field and a select:
 
 Halogen turns this into a **schema**: a JSON description that says there is a text field with a limit of 32 characters, and a select with a search box. The values travel separately, so the browser can keep the schema and load only the next record.
 
-The **renderer** draws the schema. Halogen comes with one built on React, :rust[and your binary contains it, so your server needs no Node.]:go[and your binary contains it, so your server needs no Node.]:php[and the package contains it, so your server needs no Node.] The schema is the same for every language that Halogen supports, and the [reference](../shared/schema.md) describes it.
+The **renderer** draws the schema. :rust[Your binary contains its files]:go[Your binary contains its files]:php[The package contains its files], so your server needs no Node. The schema is the same for every language that Halogen supports, and the [reference](../shared/schema.md) describes it.
 
 :::rust
 When the built-in fields aren't enough, you may add [your own component](../customization/custom-components.md). You may also change the [colors](../customization/themes.md) or the [words](../panels/languages.md). The panel comes in English and Vietnamese.

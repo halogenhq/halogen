@@ -30,7 +30,6 @@ pub mod store_views {
 }
 
 pub mod register_store {
-    //#region tables/saved-views/3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -40,9 +39,10 @@ pub mod register_store {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region tables/saved-views/3
             .saved_views::<SavedView>()
+        //#endregion tables/saved-views/3
     }
-    //#endregion tables/saved-views/3
 }
 
 pub mod views_menu {
