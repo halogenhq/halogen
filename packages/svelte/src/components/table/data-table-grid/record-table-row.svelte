@@ -1,6 +1,6 @@
 <script lang="ts">
     import { setContext } from 'svelte';
-    import { ROW, RowExpansionPanel, useRows, type RowState } from '@/components/table/data-table-cells';
+    import { presses, ROW, RowExpansionPanel, useRows, type RowState } from '@/components/table/data-table-cells';
     import { RecordRow } from '@/components/table/data-table-row';
     import type { ListRow } from '@/components/table/use-rows-context.svelte';
     import { TableCell, TableRow } from '@/components/ui/table';
@@ -15,7 +15,7 @@
     setContext(ROW, () => drawn.state);
 
     const isSelected = $derived(rows.selected.keys.has(drawn.state.key));
-    const click = (event: MouseEvent) => rows.click(event, drawn.state);
+    const pressed = presses((event) => rows.click(event, drawn.state));
 </script>
 
 <!-- At least the density's row height. -->
@@ -32,9 +32,7 @@
     data-halogen-table-row=""
     data-halogen-state={isSelected ? 'selected' : 'unselected'}
     aria-selected={drawn.state.canSelect ? isSelected : undefined}
-    onmousedown={click}
-    onmouseup={click}
-    onclick={click}
+    {@attach pressed}
 >
     <RowCells row={drawn.row} {layout} tint={rows.tint(drawn.state.record, drawn.index, 'pinned')} />
 </RecordRow>

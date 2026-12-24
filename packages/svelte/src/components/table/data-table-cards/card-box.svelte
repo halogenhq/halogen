@@ -1,6 +1,6 @@
 <script lang="ts">
     import { setContext, type Snippet } from 'svelte';
-    import { ROW, useRows, type RowState } from '@/components/table/data-table-cells';
+    import { presses, ROW, useRows, type RowState } from '@/components/table/data-table-cells';
     import { Item } from '@/components/ui/item';
     import { cn } from '@/lib/cn';
 
@@ -21,7 +21,7 @@
     const rows = useRows();
     setContext(ROW, () => row);
     const isSelected = $derived(rows.selected.keys.has(row.key));
-    const click = (event: MouseEvent) => rows.click(event, row);
+    const pressed = presses((event) => rows.click(event, row));
 </script>
 
 <Item
@@ -34,16 +34,13 @@
     variant="outline"
 >
     {#snippet render({ props, children })}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <svelte:element
             this={isCell ? 'div' : 'li'}
             {...props}
             role={isCell ? 'gridcell' : undefined}
             data-record-row={isCell ? undefined : row.key}
             data-state={isSelected ? 'selected' : undefined}
-            onmousedown={click}
-            onmouseup={click}
-            onclick={click}
+            {@attach pressed}
         >
             {@render children?.()}
         </svelte:element>

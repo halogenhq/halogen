@@ -116,3 +116,12 @@ it.each(['table', 'cards', 'groups', 'board'] as const)('draws another page of r
         expect(screen.queryByText(`Post ${(3 - page) * 2}`)).toBeNull();
     }
 });
+
+it.each(['table', 'cards'] as const)('takes the presses of a finger on the %s itself', async (layout) => {
+    if (layout === 'cards') vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    const listen = vi.spyOn(EventTarget.prototype, 'addEventListener');
+    await render(() => part(DataTable, { resource: resource({}), ...pageOf(1) } as never));
+    const row = (await screen.findByText('Post 1')).closest('[data-record-row]');
+    const heard = listen.mock.calls.filter((_, call) => listen.mock.contexts[call] === row).map(([type]) => type);
+    expect(heard).toEqual(expect.arrayContaining(['mousedown', 'mouseup', 'click']));
+});
