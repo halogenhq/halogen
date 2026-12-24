@@ -324,14 +324,27 @@ export function floatingAnchor(editor: Editor, nodes: string[]): Element | null 
     return element instanceof Element ? (element.querySelector('tbody') ?? element) : null;
 }
 
-// A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
-export function belowToolbar(box: HTMLElement | null, node: string) {
-    const toolbar = box?.querySelector('[data-editor-toolbar]');
+// Where a floating toolbar goes: over its text, or under it where the space above, down from the window's top, is the main
+// toolbar's. A table's goes under it, where `editor-content` keeps its room, so that it covers no line of the text.
+// One that ends below the window has it beside it, or over it where it is too wide.
+export function floatingOptions(field: () => HTMLElement | null | undefined, node: string) {
+    const isTable = node === 'table';
     return {
-        boundary: [],
-        // Beside a narrow table, a toolbar covers no text.
-        fallbackPlacements: node === 'table' ? ['right-start' as const, 'bottom-start' as const] : undefined,
-        padding: { top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0) },
+        placement: isTable ? ('bottom-start' as const) : ('top-start' as const),
+        offset: 8,
+        flip: () => {
+            const box = field();
+            const toolbar = box?.querySelector('[data-editor-toolbar]');
+            const bar = box?.closest('form')?.querySelector('[data-sticky-action-bar]');
+            return {
+                boundary: [],
+                fallbackPlacements: isTable ? ['right-start' as const, 'top-start' as const] : undefined,
+                padding: {
+                    top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0),
+                    bottom: Math.max(0, bar ? window.innerHeight - bar.getBoundingClientRect().top : 0),
+                },
+            };
+        },
     };
 }
 

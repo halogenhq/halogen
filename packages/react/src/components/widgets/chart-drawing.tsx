@@ -2,6 +2,7 @@ import { CHART_LABELS_HOOK, type Chart as ChartData } from '@halogenhq/core';
 import type { ChartFormats } from '@halogenhq/core/chart';
 import {
     cartesianShape,
+    categoryRoom,
     chartSlices,
     isListed,
     progressKey,
@@ -138,7 +139,9 @@ function Tip({ active, payload, label, title, value, nameKey }: TipProps) {
 const TICK = { fill: 'var(--muted-foreground)' };
 const LABEL = { [CHART_LABELS_HOOK]: '' };
 
-// A category's label. One beside horizontal bars takes up to half the chart, and the tooltip and the table have it whole.
+// Recharts measures a text by its `style` alone, and without one at the page's own size.
+const FONT = { fontSize: '0.75rem' };
+
 function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps & { text: string; fitted?: boolean }) {
     const width = useChartWidth();
     return (
@@ -146,7 +149,8 @@ function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps 
             {...props}
             {...LABEL}
             {...TICK}
-            width={fitted && width ? width / 2 : undefined}
+            style={FONT}
+            width={fitted && width ? categoryRoom(width) : undefined}
             maxLines={1}
             breakAll={fitted}
         >

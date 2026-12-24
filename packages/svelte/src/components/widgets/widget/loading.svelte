@@ -3,7 +3,7 @@
     import { CHART_HEIGHT, type ChartSize } from '@halogenhq/core/chart';
     import { SectionBody, SectionCard } from '@/components/patterns/section';
     import { Skeleton } from '@/components/ui/skeleton';
-    import { StatsCard } from '@/components/widgets/widget-frame';
+    import { StatsLoading } from '@/components/widgets/widget-frame';
     import { useTranslator } from '@/lib/i18n';
     import { styleOf } from '@/lib/style';
     import LinesLoading from './lines-loading.svelte';
@@ -23,12 +23,7 @@
 {#if height !== undefined}
     <div role="status" aria-label={label}><Skeleton style={styleOf({ 'block-size': `${height}px` })} /></div>
 {:else if widget.component === 'StatsOverviewWidget'}
-    <!-- A row of figures, or two on a phone, since only the data says how many there are. -->
-    <div class="@container" role="status" aria-label={label}>
-        <StatsCard heading={widget.heading} description={widget.description}>
-            <Skeleton class="m-4 h-21 rounded-md @max-2xl:h-34" />
-        </StatsCard>
-    </div>
+    <StatsLoading heading={widget.heading} description={widget.description} />
 {:else if showsTable(widget)}
     <SectionCard><SectionBody><LinesLoading {label} heading={widget.heading} /></SectionBody></SectionCard>
 {:else}

@@ -27,4 +27,5 @@ it("draws the rich editor's sections, columns and carets", async () => {
     expect(css).toContain(".editor-content [data-type='details'].is-open > button");
     expect(css).toContain('border-style: dashed;');
     expect(css).toContain('.editor-content .collaboration-caret-label');
+    expect(css).toMatch(/\[data-table-toolbar\] \.editor-content\[contenteditable='true'\] table\s*{\s*margin-bottom/);
 });

@@ -252,7 +252,7 @@
 
 <Field data-invalid={!!error} data-disabled={disabled || undefined}>
     <FieldHeading {id} {component} />
-    <div bind:this={box} class="relative">
+    <div bind:this={box} data-table-toolbar={floating.table && ''} class="relative">
         <InputGroup
             aria-disabled={disabled || undefined}
             class={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}

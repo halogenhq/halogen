@@ -146,6 +146,11 @@
         scroll-margin-top: var(--editor-toolbar-height, 0px);
     }
 
+    /* The room of the toolbar that floats under a table. */
+    [data-table-toolbar] &[contenteditable='true'] table {
+        @apply mb-14 pointer-coarse:mb-18;
+    }
+
     & [data-type='details'] {
         @apply my-2 flex gap-1 rounded-md border p-2;
     }

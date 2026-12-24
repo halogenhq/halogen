@@ -259,7 +259,7 @@ function place(config: Record<string, unknown>) {
 <template>
     <Field :data-invalid="!!error" :data-disabled="disabled || undefined">
         <FieldHeading :id="id" :component="component" />
-        <div ref="box" class="relative">
+        <div ref="box" :data-table-toolbar="floating.table && ''" class="relative">
             <InputGroup
                 :aria-disabled="disabled || undefined"
                 :class="cn('h-auto flex-col items-stretch', disabled && 'opacity-50')"

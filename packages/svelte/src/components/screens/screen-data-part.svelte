@@ -11,7 +11,7 @@
     import Suspense from '@/components/suspense.svelte';
     import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
     import { Skeleton } from '@/components/ui/skeleton';
-    import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
+    import { StatsCard, StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import ScreenData from './screen-data.svelte';
@@ -38,7 +38,7 @@
         class="flex flex-col gap-2"
     >
         <Skeleton class="h-6 w-1/3" />
-        <Skeleton class={part.type === 'stats' ? 'h-20' : 'h-48'} />
+        <Skeleton class="h-48" />
     </div>
 {/snippet}
 
@@ -76,10 +76,12 @@
     <section class={cn(place === 'answer' && !data && 'px-4 py-3')} aria-label={part.heading}>{@render body()}</section>
 {:else if part.type === 'stats'}
     <section aria-label={part.heading}>
-        {#if data?.type === 'stats'}
+        {#if data}
             {@render body()}
-        {:else}
+        {:else if failed}
             <StatsCard heading={part.heading} headingAs={heading}><div class="p-4">{@render body()}</div></StatsCard>
+        {:else}
+            <StatsLoading heading={part.heading} headingAs={heading} />
         {/if}
     </section>
 {:else}

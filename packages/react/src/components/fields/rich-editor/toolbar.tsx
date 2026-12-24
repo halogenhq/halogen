@@ -1,8 +1,8 @@
 import type { RichEditorTool, RichEditorToolbarItem, ToolbarButtonGroup } from '@halogenhq/core';
 import {
-    belowToolbar,
     floatingAnchor,
     floatingNode,
+    floatingOptions,
     groupKey,
     isToolGroup,
     itemKey,
@@ -253,7 +253,7 @@ export function FloatingToolbars({
             appendTo={() => container.current ?? document.body}
             shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node}
             getReferencedVirtualElement={() => floatingAnchor(editor, nodes)}
-            options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current, node) }}
+            options={floatingOptions(() => container.current, node)}
             className="z-20"
         >
             <SharedTips>
