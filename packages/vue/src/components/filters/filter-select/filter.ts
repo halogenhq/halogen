@@ -20,7 +20,7 @@ export type FilterEmits = { change: [value: FilterValue | undefined] };
 
 // With the control's `trigger` slot in place of the select's own trigger: a button that says what the filter keeps, such
 // as "Stage: Draft", and binds the slot's `props`.
-export type FilterPopup = {
+type FilterPopup = {
     label: string;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;

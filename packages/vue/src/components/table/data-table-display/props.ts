@@ -1,7 +1,7 @@
 import type { Column, ListLayout, SortLevel, Table, TableLayout } from '@halogenhq/core';
 
 // When the table has a column to show or hide.
-export type ColumnManagerProps = {
+type ColumnManagerProps = {
     layout: TableLayout;
     // Pinning a column keeps the width it renders at.
     measure: (id: string) => number | undefined;
