@@ -18,7 +18,7 @@ import { icon } from './icons.js';
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'];
 
 const ICON_BUTTON =
-    'inline-flex size-control-sm shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
+    'inline-flex not-pointer-coarse:size-7 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
 
 // In 1,024s, as the field's `maxSize` counts.
 function formatSize(bytes) {
@@ -162,7 +162,7 @@ class MediaUpload extends HTMLElement {
 
         const zone = root.appendChild(document.createElement('div'));
         zone.className =
-            'relative flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-ring has-focus-visible:border-ring has-focus-visible:outline-2 has-focus-visible:outline-ring/50 has-disabled:opacity-50 data-[dragging]:border-primary data-[dragging]:bg-primary-subtle';
+            'relative flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-ring has-focus-visible:border-ring has-focus-visible:outline-2 has-focus-visible:outline-ring/50 has-disabled:opacity-50 data-[dragging]:border-primary data-[dragging]:bg-primary/10';
         // The picker covers the drop zone, so that a click anywhere in it chooses files.
         const input = (this.#input = zone.appendChild(document.createElement('input')));
         input.type = 'file';
@@ -175,7 +175,7 @@ class MediaUpload extends HTMLElement {
         zone.append(icon('upload', 'size-5'));
         this.#drop = zone.appendChild(document.createElement('p'));
         this.#hint = zone.appendChild(document.createElement('p'));
-        this.#hint.className = 'text-small';
+        this.#hint.className = 'text-xs';
 
         this.#list = root.appendChild(document.createElement('ul'));
         this.#list.className = 'flex flex-col gap-2';
@@ -459,7 +459,7 @@ class MediaUpload extends HTMLElement {
     #parts(entry) {
         const item = document.createElement('li');
         item.className =
-            'flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2 data-[dragging]:opacity-50 data-[drop]:outline-2 data-[drop]:outline-primary data-[failed]:border-danger';
+            'flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2 data-[dragging]:opacity-50 data-[drop]:outline-2 data-[drop]:outline-primary data-[failed]:border-destructive';
 
         const grip = item.appendChild(document.createElement('span'));
         grip.className = 'flex cursor-grab text-muted-foreground';
@@ -474,7 +474,7 @@ class MediaUpload extends HTMLElement {
 
         const body = item.appendChild(document.createElement('div'));
         // At least ten rems for the name, so that on a phone the buttons go under it.
-        body.className = 'flex min-w-0 flex-1 basis-40 flex-col gap-1';
+        body.className = 'flex min-w-0 grow basis-36 flex-col gap-1';
         const name = body.appendChild(document.createElement('input'));
         name.type = 'text';
         name.autocomplete = 'off';
@@ -486,7 +486,7 @@ class MediaUpload extends HTMLElement {
             this.#emit();
         });
         const meta = body.appendChild(document.createElement('p'));
-        meta.className = 'flex flex-wrap items-center gap-x-2 px-1.5 text-small text-muted-foreground';
+        meta.className = 'flex flex-wrap items-center gap-x-2 px-1.5 text-xs text-muted-foreground';
         const size = meta.appendChild(document.createElement('span'));
         const cropped = meta.appendChild(document.createElement('span'));
         cropped.className = 'inline-flex items-center gap-1';
@@ -495,7 +495,7 @@ class MediaUpload extends HTMLElement {
         progress.className = 'mx-1.5 h-1.5 accent-primary';
         progress.max = 100;
         const error = body.appendChild(document.createElement('p'));
-        error.className = 'px-1.5 text-small text-danger-text';
+        error.className = 'px-1.5 text-xs text-destructive';
         error.setAttribute('role', 'alert');
 
         const actions = item.appendChild(document.createElement('div'));
