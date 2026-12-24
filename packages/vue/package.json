@@ -1,0 +1,72 @@
+{
+    "name": "@halogenhq/vue",
+    "version": "0.6.0",
+    "private": true,
+    "description": "Vue renderer for Halogen, open-source admin panels for Laravel.",
+    "keywords": [
+        "admin-panel",
+        "halogen",
+        "inertia",
+        "laravel",
+        "vue"
+    ],
+    "homepage": "https://halogenhq.dev",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/vue"
+    },
+    "type": "module",
+    "scripts": {
+        "types:check": "vue-tsc --noEmit",
+        "lint": "oxlint --deny-warnings && eslint",
+        "format": "oxfmt",
+        "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
+        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@halogenhq/core": "0.6.0",
+        "@lucide/vue": "1.89.0",
+        "@ui-sdk/core": "0.1.0-beta.25",
+        "@ui-sdk/vue": "0.1.0-beta.25",
+        "@unovis/ts": "^1.8.1",
+        "@unovis/vue": "^1.8.1",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2"
+    },
+    "devDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/user-event": "^14.6.15",
+        "@testing-library/vue": "^8.1.0",
+        "@types/node": "^26.6.12",
+        "@typescript-eslint/parser": "^8.76.0",
+        "@vitejs/plugin-vue": "^6.1.1",
+        "eslint": "^10.17.0",
+        "eslint-plugin-better-tailwindcss": "^4.12.0",
+        "eslint-plugin-oxlint": "^1.98.0",
+        "eslint-plugin-vue": "^10.13.0",
+        "jsdom": "^31.3.0",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
+        "tailwindcss": "^4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.47",
+        "vue-eslint-parser": "^10.5.1",
+        "vue-tsc": "^3.4.3"
+    },
+    "peerDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "vue": "^3.5.47"
+    },
+    "engines": {
+        "node": ">=26"
+    }
+}
