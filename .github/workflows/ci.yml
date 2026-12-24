@@ -70,45 +70,41 @@ jobs:
               - '.github/workflows/php.yml'
               - '.github/workflows/rust.yml'
               - '.github/actions/**'
-            # What Rust's tests read, the copies of the frontend among them; `cargo`, what its lints read.
-            rust:
-              - 'rust/**'
+            # What every backend's tests read in place, and the sources of its copies.
+            shared: &shared
               - 'contract/**'
               - 'conformance/**'
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
               - 'scripts/**'
+            # What the other languages' Forges read of the Rust one: its frontend, its translations, its plugin and its
+            # theme.
+            forge: &forge
+              - 'rust/examples/demo/lang/**'
+              - 'rust/examples/demo/plugins/**'
+              - 'rust/examples/demo/resources/**'
+              - 'rust/examples/demo/themes/**'
+              - 'rust/examples/demo/package.json'
+              - 'rust/examples/demo/vite.halogen.config.ts'
+            # Each language's tests, then what its lints read.
+            rust:
+              - *shared
+              - 'rust/**'
             cargo:
               - 'rust/**'
+            go:
+              - *shared
+              - *forge
+              - 'go/**'
             gomod:
               - 'go/**'
-            go:
-              - 'go/**'
-              - 'contract/**'
-              - 'conformance/**'
-              - 'packages/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'scripts/**'
-              - 'rust/examples/demo/resources/**'
-              - 'rust/examples/demo/vite.halogen.config.ts'
-              - 'rust/halogen-react/stubs/**'
+            php:
+              - *shared
+              - *forge
+              - 'php/**'
             composer:
               - 'php/**'
-            # What PHP's tests read in place, and the sources of its copies.
-            php:
-              - 'php/**'
-              - 'contract/**'
-              - 'conformance/contract/**'
-              - 'conformance/corpus/**'
-              - 'conformance/http/**'
-              - 'conformance/previews/**'
-              - 'conformance/vectors/**'
-              - 'packages/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'scripts/**'
             docs:
               - 'docs/**'
               - '**/README.md'
