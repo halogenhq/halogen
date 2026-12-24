@@ -129,7 +129,7 @@ export function SearchInput({
                 aria-invalid={choice.invalid}
                 aria-describedby={choice.describedBy}
                 placeholder={isLocked(choice) && !choice.waiting ? undefined : placeholder}
-                render={<InputGroupInput />}
+                render={<InputGroupInput className="text-ellipsis" />}
             />
             {!isLocked(choice) && (
                 <InputGroupAddon align="inline-end">

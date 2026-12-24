@@ -641,6 +641,7 @@ describe('SelectField that searches the options of another field', () => {
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', true);
         expect(input.getAttribute('placeholder')).toBe('Choose Lead type first');
+        expect(input.className, 'a narrow box shows that its placeholder goes on').toContain('text-ellipsis');
         cleanup();
 
         controlled(null, (props) => (
