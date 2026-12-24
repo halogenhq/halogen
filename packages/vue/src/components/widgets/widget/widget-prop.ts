@@ -1,7 +1,8 @@
-import type { Widget } from '@halogenhq/core';
+import type { Widget } from "@halogenhq/core";
 
 export function widgetProp(name: string) {
-    return `widget:${name}`;
+  return `widget:${name}`;
 }
 
-export const showsTable = ({ component }: Widget) => component === 'TableWidget' || component === 'CalendarWidget';
+export const showsTable = ({ component }: Widget) =>
+  component === "TableWidget" || component === "CalendarWidget";
