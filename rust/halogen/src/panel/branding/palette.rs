@@ -232,13 +232,13 @@ mod tests {
     const SHADES: [(&str, [&str; 5], [&str; 5]); 2] = [
         (
             "#3654d5",
-            ["#3654d5", "#ffffff", "#324fcf", "#4364df", "#3e5ed8"],
-            ["#4c6cd9", "#ffffff", "#aec4ff", "#7798fb", "#668af9"],
+            ["#3654d5", "#ffffff", "#304ccc", "#4364df", "#3e5ed8"],
+            ["#4c6cd9", "#ffffff", "#b2c8ff", "#7798fb", "#668af9"],
         ),
         (
             "#1447e6",
-            ["#1447e6", "#ffffff", "#2452cf", "#3767de", "#3261d8"],
-            ["#3164e7", "#ffffff", "#a2c1ff", "#6f9bfb", "#5d8cf9"],
+            ["#1447e6", "#ffffff", "#214fcc", "#3767de", "#3261d8"],
+            ["#3164e7", "#ffffff", "#aac6ff", "#6f9bfb", "#5d8cf9"],
         ),
     ];
 
