@@ -28,7 +28,7 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 - The Redirects plugin reads `REDIRECTS_POST_PATH`, the path that the website serves posts under, and `REDIRECTS_SEARCH_CONSOLE_PROPERTY`.
 - `laravel halogen:doctor` checks the panels, their tables and their storage.
 
-`public/build` is a link to the Rust Forge's theme and asset module. [Building the theme](../../../rust/examples/demo/README.md#building-the-theme) says what builds them and the other copies that CI commits.
+`public/build` is a link to the Rust Forge's theme and asset module. [Building the theme](../../../rust/examples/demo/README.md#building-the-theme) says what builds them.
 
 ## Layout
 

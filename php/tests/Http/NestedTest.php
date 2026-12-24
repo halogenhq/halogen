@@ -436,7 +436,7 @@ it('lists the nested records among the managers of their parent, as the nested l
     teach("courses/{$rust->id}/relations/lessons/intro", ['title' => 'Start', 'slug' => 'intro'], 'patch')->assertSessionHasNoErrors();
     teach("courses/{$rust->id}/relations/lessons/channels", ['title' => 'Taken', 'slug' => 'channels'], 'patch');
     teach("courses/{$rust->id}/relations/lessons/channels/actions/delete");
-    expect($rust->lessons()->pluck('title')->all())->toBe(['Start', 'Traits'])->and($go->lessons()->pluck('title')->all())->toBe(['Channels']);
+    expect($rust->lessons()->orderBy('title')->pluck('title')->all())->toBe(['Start', 'Traits'])->and($go->lessons()->pluck('title')->all())->toBe(['Channels']);
     teach("courses/{$rust->id}/relations/lessons/intro/actions/delete");
     expect($rust->lessons()->pluck('title')->all())->toBe(['Traits']);
 

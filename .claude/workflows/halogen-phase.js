@@ -43,7 +43,6 @@ const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts
 // Cargo runs in rust/, the workspace's root, and npm at the repository's root.
 const FULL_CHECKS = 'npm run build && npm --prefix rust/examples/demo run build:theme && npm --prefix rust/examples/demo run build:halogen; (cd rust && cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres); npm run check; npm run types:check; npm test'
 const CHECKS = codeOnly ? "(cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings); npm run types:check" : FULL_CHECKS
-const OUTPUT = 'rust/halogen-react/dist rust/halogen-react/ssr rust/examples/demo/public/build'
 const RULES_BASE = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
@@ -54,7 +53,7 @@ Follow AGENTS.md. In particular:
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, Docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
-- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}\`. CI builds it and commits it to main each night.
+- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`npm run copies:restore\`. CI builds it and commits it to main each night.
 - Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`rust/target/\` (\`rm -rf rust/target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 const RULES = RULES_BASE + (codeOnly ? CODE_ONLY : '')
 
@@ -258,7 +257,7 @@ ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outside
 Run the full checks once, which build rust/halogen-react/dist and the demo's theme and asset module to test them: ${CHECKS}
 Keep that build in place while you test: the E2E below runs against it.
 ${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or rust/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
-Fix integration breakage only. Once the checks and the E2E are done, and immediately before you commit, restore the build output (git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}) and never commit it: CI builds it and commits it to main each night. Commit on ${branch}.`,
+Fix integration breakage only. Once the checks and the E2E are done, and immediately before you commit, restore the build output (npm run copies:restore) and never commit it: CI builds it and commits it to main each night. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
   integrations.push(integration)

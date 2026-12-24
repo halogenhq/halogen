@@ -1,29 +1,30 @@
-# The copies that CI writes (`npm run copies`), and those of the contract, of the standards' codes and of the
-# development server's tools, which pull requests commit with their sources.
-/rust/halogen-react/dist/** binary linguist-generated
-/go/react/dist/** binary linguist-generated
-/php/react/dist/** binary linguist-generated
-/rust/halogen-react/ssr/** binary linguist-generated
-/go/react/ssr/dist/** binary linguist-generated
+# The copies that scripts/copies.json lists, whoever commits them. The globs match every renderer's.
+/rust/halogen-*/dist/** binary linguist-generated
+/go/*/dist/** binary linguist-generated
+/php/*/dist/** binary linguist-generated
+/rust/halogen-*/ssr/** binary linguist-generated
+/go/*/ssr/dist/** binary linguist-generated
 /rust/examples/demo/public/build/** binary linguist-generated
-/rust/halogen/resources/lang/en.json linguist-generated
-/rust/halogen/resources/lang/vi.json linguist-generated
-/go/internal/lang/en.json linguist-generated
-/go/internal/lang/vi.json linguist-generated
-/php/resources/lang/en.json linguist-generated
-/php/resources/lang/vi.json linguist-generated
-/rust/halogen/resources/icon-nodes.json linguist-generated
-/go/internal/icons/icon-nodes.json linguist-generated
-/rust/halogen/resources/codes.json linguist-generated
-/go/internal/codes/codes.json linguist-generated
+/rust/halogen-*/stubs/** linguist-generated
+/go/*/stubs/** linguist-generated
+/go/console/stubs/** -linguist-generated
+/php/*/stubs/** linguist-generated
+/*/console/stubs/plugin/** linguist-generated
+/*/console/stubs/element.*.stub linguist-generated
+/*/stubs/plugin/** linguist-generated
+/*/stubs/element.*.stub linguist-generated
+/rust/halogen/resources/*.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated
+/rust/halogen/resources/lang/*.json linguist-generated
+/go/internal/*/*.json linguist-generated
 /go/internal/devmcp/resources/*.json linguist-generated
+/php/resources/*.json linguist-generated
 /php/resources/dev-mcp/*.json linguist-generated
-/rust/halogen-react/stubs/** linguist-generated
-/go/react/stubs/** linguist-generated
+/php/resources/lang/*.json linguist-generated
+/go/examples/demo/admin/script.json linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
-/go/examples/demo/resources/lang/** linguist-generated
 /php/examples/demo/lang/vi.json linguist-generated
+/go/examples/demo/resources/lang/** linguist-generated
 /php/examples/demo/resources/messages/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated

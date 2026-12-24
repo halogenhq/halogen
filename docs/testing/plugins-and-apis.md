@@ -413,7 +413,7 @@ The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) ins
 | Small application | `plugin_app`, `FixtureUser`, `FixtureNotification` | `FixtureNotifications`, `FixtureMigrations` |  | Test a plugin on its own. |
 | Component | `assert_custom_props` | `AssertCustomProps` | `assertCustomProps` | Check the values of a component. |
 | Record store | `StoreFixtures`, `assert_store_conforms` | `NewStoreFixtures`, `AssertStoreConforms` | `StoreFixtures`, `assertStoreConforms` | Check a store of records. |
-| Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` | `assertThemeConforms`, `assertIconSetConforms` | Check a renderer, a theme or icons. |
+| Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` | `assertRendererConforms`, `assertThemeConforms`, `assertIconSetConforms` | Check a renderer, a theme or icons. |
 | Fake search | `FakeGlobalSearchProvider`, `result`, `searches`, `assert_searched`, `assert_nothing_searched`, `assert_global_search_provider_results` | `NewFakeGlobalSearchProvider`, `Result`, `Searches`, `AssertSearched`, `AssertNothingSearched`, `AssertGlobalSearchProviderResults` |  | Stand in for a search of your own. |
 | Fake translations | `FakeTranslations`, `translates`, `fallback` | `NewFakeTranslations`, `Translates`, `Fallback` |  | Stand in for the store of translated values. |
 | Fake company login | `FakeIdentityProvider`, `jwk_set`, `id_jag` | `NewFakeIdentityProvider`, `JWKSet`, `IDJAG` |  | Stand in for a company login. |

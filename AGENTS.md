@@ -59,7 +59,7 @@ Run npm at the repository root and each language's tools where its guide says. T
 
 ### Copies
 
-Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository. `scripts/copies.json` lists each copy's source, its target in each language and its writer, `ci` or `author`. `scripts/copies.mjs`, the workflows and `scripts/docs.mjs` read that list. Add a copy there, in `.gitattributes` and, for a source that no row names, here.
+Published packages contain only their own directories. Each backend therefore keeps a copy of every file it embeds from elsewhere in the repository. `scripts/copies.json` lists each copy's source, its target in each language and its writer, `ci` or `author`. `scripts/copies.mjs`, the workflows and `scripts/docs.mjs` read that list. Add a copy there, in `.gitattributes` if no glob matches it and, for a source that no row names, here.
 
 | Source | Who writes its copies |
 |---|---|
@@ -71,7 +71,7 @@ Published packages contain only their own directories. Each backend therefore ke
 | `contract/v1` | You |
 | `conformance/vectors/codes.json`, `conformance/dev-mcp/server.json` and `conformance/assistant/script.json` | You |
 | `packages/core/css/contrast.json` and `packages/core/css/theme-contract.json` | You |
-| `rust/halogen/src/console/stubs/plugin`, the stubs of a plugin's repository that every implementation writes | You |
+| `rust/halogen/src/console/stubs`: `plugin`, the files of a plugin's repository, and `element.*.js.stub`, the custom elements, which every implementation writes the same | You |
 
 - Write the copies that are yours in the commit that changes their source, with `node scripts/copies.mjs copy <source>`.
 - Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [each night and by hand](#ci).
@@ -99,13 +99,13 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 
 The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
 
-- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. PHP has the first three. Another language adds its file and a call for each round.
+- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. PHP has all but `laravel`. Another language adds its file and a call for each round.
 - **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Each language runs its lints and its tests, with its Forge on the engines that its guide names. The docs job checks links and pages.
 - **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
 - **The `e2e` label** adds the browser suite and a trace against every Forge on PostgreSQL.
 - **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, each language's first install as the docs' pages give it, on this commit and on the latest release, a generated plugin, each language's own release checks and a report of the links on the web.
 - **The copies** land on `main` each night, when `build.yml` commits what changed since its last run. CI, the benchmark and the deploy build their own, so only a clone or a dependency on `main` reads the committed ones, a day behind at most. Before a release, run `gh workflow run build.yml` and wait for its commit, since the release refuses copies older than their sources.
-- **Weekly**, `laravel.yml` tests every implementation on its framework's `0.x` branch. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
+- **Weekly**, `laravel.yml` tests the Rust and Go implementations on their frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
 - **Daily**, `deploy.yml` deploys The Forge.
 
 ## Rules

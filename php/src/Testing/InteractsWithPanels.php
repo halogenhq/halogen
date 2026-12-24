@@ -228,6 +228,17 @@ trait InteractsWithPanels
     }
 
     /**
+     * Checks that a renderer keeps the renderer contract: its bundle has every file, page and shared module, built for this
+     * Halogen's version of the schema, and its package every stub that a generator writes from.
+     *
+     * @param  class-string<Renderer>  $renderer
+     */
+    public static function assertRendererConforms(string $renderer): void
+    {
+        self::assertNothing("The renderer [{$renderer}] doesn't conform:", new RendererConformance(new $renderer)->problems());
+    }
+
+    /**
      * Checks a theme as its package ships it: it loads its own files alone, sets the tokens and styles the hooks of the version
      * of the theme contract that it follows, and keeps the contrast rules over the renderer's stylesheet in light and dark mode
      * and in every density.

@@ -8,8 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -35,33 +33,6 @@ func (member) AuthRememberToken() string { return "" }
 
 func TestTheRendererConforms(t *testing.T) {
 	halogentest.AssertRendererConforms(t, react.New())
-}
-
-// The stubs are CI's copies of packages/react/stubs, which the generators of
-// both implementations write from.
-func TestTheStubsArePackagesReacts(t *testing.T) {
-	stubs := react.New().Bundle().Stubs
-	source := filepath.Join("..", "..", "packages", "react", "stubs")
-	files, err := os.ReadDir(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(files) != len(bundle.Stubs) || len(stubs) != len(bundle.Stubs) {
-		t.Errorf("packages/react has %d stubs and the renderer %d, not one of each of %v", len(files), len(stubs), bundle.Stubs)
-	}
-	for _, name := range bundle.Stubs {
-		matches, err := filepath.Glob(filepath.Join(source, name+".*stub"))
-		if err != nil || len(matches) != 1 {
-			t.Fatalf("packages/react has no %s stub: %v", name, err)
-		}
-		want, err := os.ReadFile(matches[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if stubs[name] != string(want) {
-			t.Errorf("the %s stub differs from %s", name, matches[0])
-		}
-	}
 }
 
 func TestTheBundleIsServedWithNoNode(t *testing.T) {
