@@ -113,10 +113,13 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, 600);
-    const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
-    expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(
-        nav!.y + nav!.height - 1,
-    );
+    // The wheel's scroll goes on after the call.
+    await expect(async () => {
+        const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
+        expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(
+            nav!.y + nav!.height - 1,
+        );
+    }).toPass({ timeout: 5000 });
 });
 
 // The header moves with the page as each of its cells, since WebKit stacks no table section of its own: there a header
