@@ -120,7 +120,7 @@ An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a m
 
 Suppose Olivia and Sam both open an order. Olivia adds a delivery note and saves first. Sam's form still has the version he opened.
 
-When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Take theirs**. An automatic save can open the same dialog.
+When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Use theirs**. An automatic save can open the same dialog.
 
 ### Counting saves
 

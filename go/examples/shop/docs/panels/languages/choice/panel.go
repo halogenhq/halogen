@@ -23,7 +23,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		//#region panels/languages/7
-		Translations("es", []byte(`{"resources.created": "Creado."}`)).
+		Translations("es", []byte(`{"resources.created": "Creado"}`)).
 		Locales("en", "es").
 		// The member's saved choice, or else the one this browser keeps.
 		LocaleFunc(func(r *web.Request, user *models.User) (string, error) {

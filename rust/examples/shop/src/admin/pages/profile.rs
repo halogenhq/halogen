@@ -32,7 +32,7 @@ impl halogen::Page for ProfilePage {
                 .label("Current password")
                 .password()
                 .current_password()
-                .hint("Needed to change your email address."),
+                .hint("Required to change your email"),
             AiAccess::new(),
         ))
     }

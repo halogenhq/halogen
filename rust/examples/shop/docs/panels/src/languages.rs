@@ -14,7 +14,7 @@ pub mod load_interface_catalog {
             .translations(
                 "es",
                 r#"{
-                    "resources.created": "Creado.",
+                    "resources.created": "Creado",
                     "auth.throttled.one": "Reinténtalo en :count segundo.",
                     "auth.throttled.other": "Reinténtalo en :count segundos."
                 }"#,
@@ -67,7 +67,7 @@ pub mod select_requests_language {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             //#region panels/languages/6
-            .translations("es", r#"{ "resources.created": "Creado." }"#)
+            .translations("es", r#"{ "resources.created": "Creado" }"#)
             .locale_with(|request: &Request, user: Option<&User>| {
                 if let Some(locale) = user.and_then(|user| user.locale.clone()) {
                     return Some(locale);
@@ -95,7 +95,7 @@ pub mod offer_choice_languages {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             //#region panels/languages/7
-            .translations("es", r#"{ "resources.created": "Creado." }"#)
+            .translations("es", r#"{ "resources.created": "Creado" }"#)
             .locales(["en", "es"])
             // The user's saved choice, or else the one this browser keeps.
             .locale_with(|request: &Request, user: Option<&User>| {

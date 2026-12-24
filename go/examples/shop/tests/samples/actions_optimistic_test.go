@@ -49,7 +49,7 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 	stale := *featured.Version
 	halogentest.CallActionAsShown(client.ActingAs(&admin).Client.From("/admin/products"), "/admin/products/aria-wireless-headphones", "toggle-featured", stale, nil).AssertRedirect("/admin/products")
 	refused := halogentest.Toasts(t, halogentest.CallActionAsShown(client.ActingAs(&admin).Client.From("/admin/products"), "/admin/products/aria-wireless-headphones", "toggle-featured", stale, nil))
-	if len(refused) != 1 || refused[0].Title != "The product changed since you opened it." {
+	if len(refused) != 1 || refused[0].Title != "The product has changed. Reload and try again." {
 		t.Fatalf("a run on the stale row shows %+v", refused)
 	}
 }

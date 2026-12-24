@@ -7,7 +7,7 @@ import "halogenhq.dev/halogen"
 
 // SavedNotification tells the user that their change is saved.
 func SavedNotification() *halogen.Notification {
-	return halogen.NewNotification("Saved.")
+	return halogen.NewNotification("Saved")
 }
 
 //#endregion panels/notifications/reference-1

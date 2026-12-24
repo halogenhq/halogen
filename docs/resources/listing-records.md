@@ -63,7 +63,7 @@ By default, each row's menu offers **Edit** and **Delete**. The toolbar offers *
 
 For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
 
-::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
+::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Delete permanently buttons above the table."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
 
@@ -140,11 +140,11 @@ Use :rust[`slide_over`]:go[`SlideOver`]:php[`slideOver`] on the Edit action to o
 ::include[../../php/examples/shop/docs/app/Pages/SlideOver/CategoryResource.php#resources/pages/simple-resources-2]{meta='title="app/Admin/CategoryResource.php"'}
 
 :::rust
-Use `without_create_another` on the table to hide **Create & create another**:
+Use `without_create_another` on the table to hide **Create and add another**:
 :::
 
 :::go
-Use `WithoutCreateAnother` on the table to hide **Create & create another**:
+Use `WithoutCreateAnother` on the table to hide **Create and add another**:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-3]{meta='title="src/admin/resources/categories.rs"'}
@@ -232,7 +232,7 @@ These methods arrange the list and extend the resources on a panel.
 | Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | `emptyStateHeading`, `emptyStateDescription`, `emptyStateIcon` | Explain an empty table and offer a header action. |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Override the panel's width. |
 | Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | `isSimple`, `slideOver`, `modalWidth` | Create and edit over the list. |
-| Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Hide **Create & create another**. |
+| Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Hide **Create and add another**. |
 | Registrations | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Extend each resource on the panel. |
 | Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | `addColumns`, `TextColumn::loaded` | Load values by route key. |
 | Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | `toggleable`, `toggleableHiddenByDefault` | Let users choose when the column appears. |

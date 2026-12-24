@@ -67,7 +67,7 @@ it('saves the settings for an admin, and shows them to the staff', function () {
     open(Settings\SettingsPage::class);
     ServesPanel::signIn(Role::Admin);
     from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Corner Shop', 'support_email' => 'help@example.com', 'free_shipping_threshold' => ''])
-        ->assertRedirect('/admin/settings')->assertInertiaFlash('toasts.0.title', 'Saved.');
+        ->assertRedirect('/admin/settings')->assertInertiaFlash('toasts.0.title', 'Saved');
     expect(Setting::current()->only(['store_name', 'support_email', 'free_shipping_threshold']))->toBe(['store_name' => 'Corner Shop', 'support_email' => 'help@example.com', 'free_shipping_threshold' => null]);
 
     ServesPanel::signIn(Role::Staff);

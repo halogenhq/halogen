@@ -516,7 +516,7 @@ pub mod offer_panels_languages {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             //#region panels/navigation/user-menu-2
-            .translations("es", r#"{ "resources.created": "Creado." }"#)
+            .translations("es", r#"{ "resources.created": "Creado" }"#)
             .locales(["en", "es"])
         //#endregion panels/navigation/user-menu-2
     }

@@ -33,7 +33,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
 				form.NewTextInput(&p.CurrentPassword).Label("Current password").Password().CurrentPassword().
-					Hint("Needed to change your email address."),
+					Hint("Required to change your email"),
 			)
 		}).
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {

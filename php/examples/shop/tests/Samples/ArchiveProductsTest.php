@@ -28,7 +28,7 @@ it('puts the archive on the queue', function () {
 
     $this->panel()->resource(ProductResource::class)
         ->callBulkAction(ArchiveSelected::class, [Product::query()->firstOrFail()])
-        ->assertNotified(Status::Info, 'Archive is running in the background.');
+        ->assertNotified(Status::Info, 'Archive is running in the background');
 
     $this->assertActionQueued(ProductResource::class, ArchiveSelected::class, jobs: 1);
 });
@@ -43,6 +43,6 @@ it('archives the products and tells the admin', function () {
     $this->panel()->resource(ProductResource::class)->callBulkAction(ArchiveSelected::class, [$product]);
 
     expect($product->refresh()->status)->toBe(ProductStatus::Archived);
-    $this->assertDatabaseNotificationSent($admin, 'Archive: done for 1.');
+    $this->assertDatabaseNotificationSent($admin, 'Archive: done for 1');
 });
 // #endregion testing/actions-and-accounts/queued-action

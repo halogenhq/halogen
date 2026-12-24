@@ -247,7 +247,7 @@ pub mod usage {
     use halogen::Notification;
 
     pub fn saved_notification() -> Notification {
-        Notification::new("Saved.")
+        Notification::new("Saved")
     }
     //#endregion panels/notifications/reference-1
 }
@@ -372,7 +372,7 @@ pub mod lifetime_2 {
     use halogen::Notification;
 
     fn saved_notification() -> Notification {
-        Notification::new("Saved.").duration(Duration::from_secs(10))
+        Notification::new("Saved").duration(Duration::from_secs(10))
     }
     //#endregion panels/notifications/reference-13
 }
