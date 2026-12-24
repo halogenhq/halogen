@@ -22,8 +22,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{draft, forge, staff};
+use crate::support::{draft, edit_of, forge, staff};
 
 /// The timeline's entry of `event` in the page's `activity` prop.
 fn timeline_entry<'a>(timeline: &'a AssertableHalogenPage<()>, event: &str) -> &'a Value {

@@ -145,23 +145,13 @@ impl ValidationRule for Notation {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::ValidationError;
     use serde_json::{Map, Value, json};
 
     use super::*;
     use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
-    }
+    use crate::ready::ready;
 
     fn errors(picker: ColorPicker<Post>, value: Value) -> Vec<String> {
         let form = Form::<Post>::new().components((picker,));

@@ -1,6 +1,4 @@
 use std::collections::BTreeMap;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
@@ -11,16 +9,10 @@ use super::run::RunInput;
 use super::*;
 use crate::entries::{Infolist, TextEntry};
 use crate::form::{FileUpload, TextInput};
+use crate::ready::ready;
 use crate::resource::{ErasedRecord, RecordAbility};
 use crate::schema::{self, BuiltinActionName};
 use crate::{Badge, Color, Icon, ResourcePage};
-
-fn ready<F: Future>(future: F) -> F::Output {
-    match pin!(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the future waited"),
-    }
-}
 
 #[derive(Clone)]
 struct Note {

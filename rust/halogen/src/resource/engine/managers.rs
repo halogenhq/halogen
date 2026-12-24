@@ -442,6 +442,8 @@ mod tests {
 
     use super::*;
 
+    use crate::ready::ready;
+
     #[laravel::model::join_row(table = "category_tag")]
     struct Beat {
         lead_editor: bool,
@@ -454,14 +456,6 @@ mod tests {
 
     fn read_notes(editor: &Editor) -> bool {
         editor.is_admin
-    }
-
-    fn ready<T>(future: impl Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
     }
 
     #[test]

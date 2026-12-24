@@ -265,7 +265,7 @@ async fn an_entry_of_an_earlier_release_shows_and_restores_no_password(app: Appl
             .await
     };
     let refused = restores(json!(["keywords", "speakers"])).await;
-    assert_eq!(crate::error_names(&refused), ["keywords", "speakers"]);
+    assert_eq!(crate::support::error_names(&refused), ["keywords", "speakers"]);
     restores(json!(["title"])).await;
 
     let restored = Meetup::find_or_fail(meetup.id).await?;

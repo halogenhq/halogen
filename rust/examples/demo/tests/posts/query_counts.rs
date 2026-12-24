@@ -17,8 +17,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{forge, names, pending_comment, staff};
+use crate::support::{edit_of, forge, names, pending_comment, staff};
 
 /// The SQL of the queries from now on, in lowercase, with its identifiers unquoted, so that one
 /// check fits every engine.

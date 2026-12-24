@@ -80,9 +80,7 @@ mod tests {
             reader.is_none()
         }
         let check = |ability: BoxAbility<Reader>, user: Option<&Reader>| {
-            crate::entries::tests::ready(ability.check_viewer(user))
-                .unwrap()
-                .allowed()
+            crate::ready::ready(ability.check_viewer(user)).unwrap().allowed()
         };
         assert!(!check(BoxAbility::new(members), None), "`&Reader` denies a guest");
         assert!(check(BoxAbility::new(members), Some(&Reader)));

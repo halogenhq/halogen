@@ -331,9 +331,6 @@ pub(super) fn choice(value: Value) -> Option<(String, Value)> {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::{Rule, ValidationError};
     use serde::Deserialize;
     use serde_json::{Map, json};
@@ -341,6 +338,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     struct Column<T>(&'static str, PhantomData<T>);
 
@@ -562,14 +560,6 @@ mod tests {
     #[should_panic(expected = "the `tags` radio chooses one value, but its column holds a list")]
     fn a_list_column_takes_a_multiple_select() {
         let _ = Radio::<Post, _>::new(Post::TAGS);
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn errors<V: 'static>(radio: Radio<Post, V>, value: Value) -> Vec<String> {

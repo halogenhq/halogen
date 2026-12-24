@@ -1,6 +1,3 @@
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
-
 use laravel::http::StatusCode;
 use laravel::validation::{self, InvalidInput, Message, Rule, RuleError, Rules, ValidationError, ValidationRule};
 use serde_json::{Map, Value, json};
@@ -12,14 +9,7 @@ use crate::form::{
 };
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
-
-fn ready<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the future waited"),
-    }
-}
+use crate::ready::ready;
 
 fn input(value: Value) -> Map<String, Value> {
     match value {

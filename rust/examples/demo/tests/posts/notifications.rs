@@ -11,8 +11,7 @@ use laravel::model::create;
 use laravel::notification;
 use laravel::testing::prelude::*;
 
-use crate::edit_of;
-use crate::support::{forge, new_post, staff};
+use crate::support::{edit_of, forge, new_post, staff};
 
 /// Whether `notification` is about `post` and opens its edit page, marking itself as read.
 fn opens(notification: &halogen::schema::Notification, post: &Post) -> bool {

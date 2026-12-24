@@ -2,11 +2,14 @@
 //! others are dead code there.
 #![allow(dead_code)]
 
+pub mod spans;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{Comment, CommentStatus, Post, Publication, Role, User};
 use halogen::testing::FormData;
+use laravel::Application;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 
@@ -142,4 +145,36 @@ pub fn names(sql: &str, identifier: &str) -> bool {
 /// each of its queries fails.
 pub async fn fail_notifications_store() -> laravel::Result<()> {
     laravel::db::default_connection()?.schema().drop("notifications").await
+}
+
+/// The post form's input for an edit of `post`, which carries the values the form requires:
+/// the title is required, and so are the excerpt of a ready post and the rights to a cover.
+pub fn edit_of(post: &Post) -> FormData<Post> {
+    FormData::new()
+        .set(Post::title, post.title.as_str())
+        .set(Post::excerpt, post.excerpt.clone())
+        .set(Post::cover_licensed, post.cover_licensed)
+}
+
+/// The names of the fields that a JSON response's errors name, in order.
+#[track_caller]
+pub fn error_names(response: &TestResponse) -> Vec<String> {
+    response.assert_status(422);
+    let errors = response.json()["errors"].clone();
+    errors.as_object().expect("the errors").keys().cloned().collect()
+}
+
+pub const REVERB: [(&str, &str); 7] = [
+    ("BROADCAST_CONNECTION", "reverb"),
+    ("REVERB_APP_ID", "forge"),
+    ("REVERB_APP_KEY", "forge-key"),
+    ("REVERB_APP_SECRET", "forge-secret"),
+    ("REVERB_HOST", "ws.theforge.test"),
+    ("REVERB_PORT", "443"),
+    ("REVERB_SCHEME", "https"),
+];
+
+/// The application as it runs with Reverb.
+pub fn with_reverb() -> Application {
+    app::testing::configure().with_envs(REVERB).create()
 }

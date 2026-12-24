@@ -248,9 +248,6 @@ impl ValidationRule for ValidNumber {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::ValidationError;
     use serde::Deserialize;
     use serde_json::{Map, Value, json};
@@ -258,6 +255,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -274,14 +272,6 @@ mod tests {
         let vector: Value =
             serde_json::from_str(include_str!("../../../../../conformance/vectors/phone-numbers.json")).unwrap();
         serde_json::from_value(vector["cases"].clone()).unwrap()
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn errors(form: &Form<Post>, value: Value) -> Vec<String> {

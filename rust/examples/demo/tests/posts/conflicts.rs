@@ -15,8 +15,7 @@ use laravel::task;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{forge, staff};
+use crate::support::{edit_of, forge, staff};
 
 /// The version of the post that the edit page shows.
 async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {

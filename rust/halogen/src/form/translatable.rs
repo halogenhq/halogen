@@ -517,9 +517,6 @@ pub(crate) fn problems(
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::{Rules, ValidationError};
     use serde_json::json;
 
@@ -527,14 +524,8 @@ mod tests {
     use crate::form::rules::locale_rules_in;
     use crate::form::{Form, SchemaError, TextInput};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
     use crate::testing::FakeTranslations;
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        match pin!(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
-    }
 
     fn locales() -> Vec<ContentLocale> {
         [("en", "English"), ("vi", "Vietnamese")]

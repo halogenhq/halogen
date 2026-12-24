@@ -439,10 +439,11 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::tests::{ready, record};
+    use crate::entries::tests::record;
     use crate::entries::{EntryRelation, Infolist, InfolistAccess, TextEntry};
     use crate::form::Section;
     use crate::model_column::fixtures::{Comment, Post};
+    use crate::ready::ready;
     use crate::table::{Table, TableSpec};
 
     static COMMENTS: [Comment; 3] = [Comment, Comment, Comment];

@@ -11,13 +11,12 @@ use halogen::{Panel, PanelId, any_user};
 use halogen_react::React;
 use laravel::db::Json;
 use laravel::model::{HasMany, MorphType, create, model, update};
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
+use crate::support::{error_names, forge, staff};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
 pub struct PickBlock {
@@ -223,14 +222,6 @@ fn picked(lead_type: &str, lead_id: i64) -> Value {
 
 fn option(lead_type: &str, lead_id: i64, label: &str) -> Value {
     json!({ "value": lead_id.to_string(), "label": label, "parent": lead_type })
-}
-
-/// The names of the fields that a JSON response's errors name, in order.
-#[track_caller]
-fn error_names(response: &TestResponse) -> Vec<String> {
-    response.assert_status(422);
-    let errors = response.json()["errors"].clone();
-    errors.as_object().expect("the errors").keys().cloned().collect()
 }
 
 #[laravel::test(app = with_picks)]

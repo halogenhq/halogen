@@ -491,9 +491,6 @@ fn list_value<V: FormValue, O: Serialize>(values: impl IntoIterator<Item = O>) -
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::db::Json;
     use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
     use serde_json::{Map, json};
@@ -501,6 +498,7 @@ mod tests {
     use super::*;
     use crate::form::{FieldAccess, Form, FormComponentSpec, FormInput, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
     use crate::resource::{Write, WriteKind};
     use crate::schema::ContainerSize;
 
@@ -585,14 +583,6 @@ mod tests {
     #[should_panic(expected = "the default of the `ids` checkbox list isn't a value of its column")]
     fn a_default_is_a_list_of_values() {
         let _ = CheckboxList::<Post, _>::new(IDS).default(["x"]);
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn errors<V: 'static>(list: CheckboxList<Post, V>, value: Value) -> Vec<String> {

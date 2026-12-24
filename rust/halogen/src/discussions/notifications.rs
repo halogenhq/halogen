@@ -339,6 +339,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ready::ready;
     use crate::{Notification, NotificationAction};
 
     fn delivery(url: &str) -> DiscussionDelivery {
@@ -460,14 +461,6 @@ mod tests {
         }
     }
 
-    fn block_on<T>(future: impl Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
-
     fn is_staff(member: &Member) -> bool {
         member.0 == 1
     }
@@ -480,7 +473,7 @@ mod tests {
             panel: panel.erased(),
             store,
         };
-        block_on(delivery.deliver(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
+        ready(delivery.deliver(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 
     #[test]
@@ -520,7 +513,7 @@ mod tests {
             panel: panel.erased(),
             store,
         };
-        block_on(delivery.mail(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
+        ready(delivery.mail(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 
     #[test]
@@ -562,12 +555,12 @@ mod tests {
     fn nobody_reads_a_context_that_the_panel_lacks_nor_a_user_who_lost_the_panel() {
         let panel = Panel::new(is_staff);
         assert!(
-            block_on(reachable(&panel, &Member(2), "posts", "1", None))
+            ready(reachable(&panel, &Member(2), "posts", "1", None))
                 .unwrap()
                 .is_none()
         );
         assert!(
-            block_on(reachable(&panel, &Member(1), "posts", "1", None))
+            ready(reachable(&panel, &Member(1), "posts", "1", None))
                 .unwrap()
                 .is_none()
         );

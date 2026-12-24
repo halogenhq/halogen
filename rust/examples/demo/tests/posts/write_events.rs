@@ -12,8 +12,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{draft, forge, new_post, staff};
+use crate::support::{draft, edit_of, forge, new_post, staff};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
     FieldChange {

@@ -465,6 +465,7 @@ async fn prune_files(disk: &Disk, paths: &[String], seconds: i64, pruned: &mut P
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ready::ready;
 
     fn panel(domain: Option<&str>, path: &str) -> PanelFiles {
         PanelFiles {
@@ -588,14 +589,6 @@ mod tests {
     }
 
     /// The output of a future that is ready at once, as the in-memory store's are.
-    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
-
     #[test]
     fn a_draft_idle_past_the_retention_is_pruned() {
         use laravel::time::ToSpan;
@@ -614,7 +607,7 @@ mod tests {
             "the retention",
         )
         .unwrap();
-        assert_eq!(block_on(drafts.store.prune("/admin", &since)).unwrap(), 1);
+        assert_eq!(ready(drafts.store.prune("/admin", &since)).unwrap(), 1);
         assert_eq!(
             *DRAFTS.lock().unwrap(),
             [("/admin", days_ago(29)), ("/members", days_ago(90))],

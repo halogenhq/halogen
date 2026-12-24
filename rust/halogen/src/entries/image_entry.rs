@@ -292,8 +292,9 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::entries::tests::{ready, record};
+    use crate::entries::tests::record;
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     #[test]
     fn an_image_is_described_or_decorative() {

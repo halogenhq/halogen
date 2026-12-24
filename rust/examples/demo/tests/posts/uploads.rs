@@ -15,8 +15,7 @@ use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
-use crate::edit_of;
-use crate::support::{Masthead, forge, new_post, staff};
+use crate::support::{Masthead, edit_of, forge, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, field: impl IntoFieldPath<Post>, file: Attachment) -> TestResponse {

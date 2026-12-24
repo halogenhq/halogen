@@ -518,23 +518,13 @@ pub fn form_actions_problem(form: &FormSpec, owner: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use serde_json::json;
 
     use super::*;
     use crate::form::{Fieldset, Form, FormActions, FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
     use crate::schema::Derive;
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
-    }
 
     struct Editor {
         is_admin: bool,

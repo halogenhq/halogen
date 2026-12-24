@@ -9,8 +9,7 @@ use halogen::{RecordAbility, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::edit_of;
-use crate::support::{Masthead, draft, forge, new_post, staff};
+use crate::support::{Masthead, draft, edit_of, forge, new_post, staff};
 
 #[laravel::test]
 async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result<()> {

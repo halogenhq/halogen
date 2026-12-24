@@ -944,9 +944,6 @@ impl FormValue for ItemValues {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::Rule;
     use serde_json::json;
 
@@ -954,6 +951,7 @@ mod tests {
     use crate::entries::TextEntry;
     use crate::form::{FileUpload, Form, FormComponentSpec, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, User};
+    use crate::ready::ready;
 
     impl HasQuery for Comment {
         type Query = Vec<String>;
@@ -973,14 +971,6 @@ mod tests {
 
     impl<R: Fn(&Comment) -> Vec<N>, N: 'static> HasRelation<R> for Comment {
         type Related = N;
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn comments() -> Repeater<Post, Comment> {

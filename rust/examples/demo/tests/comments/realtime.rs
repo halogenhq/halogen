@@ -18,24 +18,9 @@ use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{draft, forge, pending_comment, staff};
+use crate::support::{REVERB, draft, forge, pending_comment, staff, with_reverb};
 
-const REVERB: [(&str, &str); 7] = [
-    ("BROADCAST_CONNECTION", "reverb"),
-    ("REVERB_APP_ID", "forge"),
-    ("REVERB_APP_KEY", "forge-key"),
-    ("REVERB_APP_SECRET", "forge-secret"),
-    ("REVERB_HOST", "ws.theforge.test"),
-    ("REVERB_PORT", "443"),
-    ("REVERB_SCHEME", "https"),
-];
-
-/// The application as it runs with Reverb.
-fn with_reverb() -> Application {
-    app::testing::configure().with_envs(REVERB).create()
-}
-
-/// The same, with a plugin's column on each resource.
+/// The application as it runs with Reverb, with a plugin's column on each resource.
 fn with_reverb_and_a_plugins_column() -> Application {
     app::testing::configure()
         .with_envs(REVERB)

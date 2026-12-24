@@ -471,20 +471,10 @@ mod tests {
     use super::*;
     use crate::form::{Form, Operation, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn never(_: &()) -> bool {
         false
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = std::pin::pin!(future);
-        match future
-            .as_mut()
-            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-        {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future waited"),
-        }
     }
 
     #[test]

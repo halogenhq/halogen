@@ -2,79 +2,43 @@
 //! policy check, validation, write and query, opens a span that names the resource and the action,
 //! and never carries what a post holds.
 
-use std::collections::BTreeMap;
-use std::fmt::Debug;
-use std::sync::{Arc, Mutex};
-
 use app::admin::resources::PostResource;
 use app::models::{Post, Role};
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id};
-use tracing::{Dispatch, Subscriber};
-use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing::Dispatch;
+use tracing_subscriber::layer::SubscriberExt;
 
+use crate::support::spans::Spans;
 use crate::support::{draft, forge, new_post, staff};
 
-/// A span's name, with its attributes as text.
-type Recorded = (String, BTreeMap<String, String>);
-
-/// The spans that open.
-#[derive(Clone, Default)]
-struct Spans(Arc<Mutex<Vec<Recorded>>>);
-
-impl<S: Subscriber> Layer<S> for Spans {
-    fn on_new_span(&self, attributes: &Attributes<'_>, _: &Id, _: Context<'_, S>) {
-        let mut fields = Fields::default();
-        attributes.record(&mut fields);
-        let name = attributes.metadata().name().to_owned();
-        self.0.lock().unwrap().push((name, fields.0));
-    }
-}
-
-impl Spans {
-    /// Halogen's spans since the last call, as `(name, action)`, after checking that each names the
-    /// resource `posts` and that none carries `secret`.
-    #[track_caller]
-    fn take(&self, secret: &str) -> Vec<(String, String)> {
-        let spans = std::mem::take(&mut *self.0.lock().unwrap());
-        let mut stages = Vec::new();
-        for (name, fields) in spans.into_iter().filter(|(name, _)| name.starts_with("halogen.")) {
-            assert_eq!(
-                fields.get("halogen.resource").map(String::as_str),
-                Some("posts"),
-                "{name}"
-            );
-            assert!(
-                !fields.values().any(|value| value.contains(secret)),
-                "{name}: {fields:?}"
-            );
-            let action = fields
-                .get("halogen.action")
-                .cloned()
-                .expect("every span names its action");
-            if !stages.contains(&(name.clone(), action.clone())) {
-                stages.push((name, action));
-            }
+/// Halogen's spans since the last call, as `(name, action)`, after checking that each names the resource `posts` and
+/// that none carries `secret`.
+#[track_caller]
+fn take(spans: &Spans, secret: &str) -> Vec<(String, String)> {
+    let spans = std::mem::take(&mut *spans.0.lock().unwrap());
+    let mut stages = Vec::new();
+    for (name, fields) in spans.into_iter().filter(|(name, _)| name.starts_with("halogen.")) {
+        assert_eq!(
+            fields.get("halogen.resource").map(String::as_str),
+            Some("posts"),
+            "{name}"
+        );
+        assert!(
+            !fields.values().any(|value| value.contains(secret)),
+            "{name}: {fields:?}"
+        );
+        let action = fields
+            .get("halogen.action")
+            .cloned()
+            .expect("every span names its action");
+        if !stages.contains(&(name.clone(), action.clone())) {
+            stages.push((name, action));
         }
-        stages
     }
-}
-
-#[derive(Default)]
-struct Fields(BTreeMap<String, String>);
-
-impl Visit for Fields {
-    fn record_str(&mut self, field: &Field, value: &str) {
-        self.0.insert(field.name().to_owned(), value.to_owned());
-    }
-
-    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
-        self.0.insert(field.name().to_owned(), format!("{value:?}"));
-    }
+    stages
 }
 
 /// `(name, action)` for each of the spans `names` of `action`.
@@ -104,7 +68,10 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
         .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
-    assert_eq!(spans.take(secret), stages("store", &["authorize", "validate", "write"]));
+    assert_eq!(
+        take(&spans, secret),
+        stages("store", &["authorize", "validate", "write"])
+    );
 
     app.halogen()
         .tenant(&forge)
@@ -112,7 +79,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    assert_eq!(spans.take(secret), stages("index", &["authorize", "query"]));
+    assert_eq!(take(&spans, secret), stages("index", &["authorize", "query"]));
 
     app.halogen()
         .tenant(&forge)
@@ -122,7 +89,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
         .await
         .assert_ok()
         .assert_see(secret);
-    assert_eq!(spans.take(secret), stages("export", &["authorize", "query"]));
+    assert_eq!(take(&spans, secret), stages("export", &["authorize", "query"]));
 
     // A bulk delete checks each selected post, the published one that it skips too, in its span.
     let published = create!(Post::factory().published() { user: &editor, title: secret })
@@ -136,7 +103,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
         .from("/admin/forge/posts")
         .await
         .assert_redirect();
-    let bulk = spans.take(secret);
+    let bulk = take(&spans, secret);
     let action = &bulk.first().expect("the bulk delete has spans").1;
     assert_eq!(bulk, stages(action, &["query", "authorize", "write"]));
     Ok(())

@@ -193,8 +193,9 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
-    use crate::entries::tests::{ready, record};
+    use crate::entries::tests::record;
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     #[test]
     fn the_modal_carries_its_heading_description_button_icon_and_width() {

@@ -207,22 +207,12 @@ pub(super) use related;
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::validation::{InvalidInput, Rule};
     use serde_json::{Map, Value, json};
 
     use crate::form::{FieldAccess, Fieldset, Form, FormComponent, Group, Operation, Repeater, TextInput, field};
     use crate::model_column::fixtures::{Comment, Post};
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
-    }
+    use crate::ready::ready;
 
     fn object(value: Value) -> Map<String, Value> {
         let Value::Object(map) = value else { unreachable!() };

@@ -30,7 +30,7 @@ use laravel::{broadcast, cache, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 use sha2::{Digest, Sha256};
 
-use crate::support::{anvil, forge, staff};
+use crate::support::{anvil, forge, staff, with_reverb};
 
 /// The queue batch of a run's first chunks, whose dispatch the tests replace and which the queue
 /// doesn't keep.
@@ -466,21 +466,6 @@ async fn stopped_import(
     app.travel(11.minutes());
     stop(app, &run, moderator).await?;
     Ok((run, format!("/admin/forge/subscribers/imports/retry/{}", import.id())))
-}
-
-/// The application as it runs with Reverb.
-fn with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
-        .create()
 }
 
 /// The moderator's pages show the import at 100% and running until they reload once its run has ended.

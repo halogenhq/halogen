@@ -13,8 +13,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::edit_of;
-use crate::support::{Masthead, draft, forge, new_post, staff};
+use crate::support::{Masthead, draft, edit_of, forge, new_post, staff};
 
 type RedirectResource = halogen_redirects::RedirectResource<User>;
 type CheckLinkPage = halogen_redirects::CheckLinkPage<User>;

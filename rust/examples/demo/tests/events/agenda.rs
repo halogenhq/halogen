@@ -17,8 +17,8 @@ use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
-use crate::{error_names, input, meetup};
+use crate::support::{error_names, forge, staff};
+use crate::{input, meetup};
 
 /// A meetup with its agenda's `slots`, by title and minutes, each starting at half past six.
 async fn programme(title: &str, slots: &[(&str, Option<i32>)]) -> laravel::Result<Meetup> {

@@ -9,8 +9,7 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{cache, storage};
 
-use crate::edit_of;
-use crate::support::{draft, forge, staff};
+use crate::support::{draft, edit_of, forge, staff};
 
 #[laravel::test]
 async fn halogen_prune_deletes_the_entries_past_a_year_and_no_others(app: Application) -> laravel::Result<()> {

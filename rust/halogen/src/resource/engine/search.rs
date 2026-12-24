@@ -263,23 +263,15 @@ pub(crate) fn with_keys<'k>(
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::task::{Context, Poll, Waker};
 
     use laravel::db::Builder;
 
     use super::super::fixtures::{Article, articles};
     use super::*;
+    use crate::ready::ready;
     use crate::table::{Table, TextColumn};
-
-    fn ready<T>(future: impl Future<Output = T>) -> T {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
 
     fn same(records: ModelQuery, expected: Builder<Article>) {
         assert_eq!(format!("{:?}", records.downcast::<Article>()), format!("{expected:?}"));
