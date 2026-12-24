@@ -3,7 +3,7 @@ module shop
 go 1.27
 
 require (
-	go.laravel.com v0.5.0
+	go.laravel.com v0.5.1-0.20261223200626-99b8eebb9da8
 	halogenhq.dev/halogen v0.0.0
 )
 

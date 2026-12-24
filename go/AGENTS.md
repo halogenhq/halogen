@@ -42,7 +42,7 @@ A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night
 
 - **Find the framework's docs** for the resolved version, beside the module source, with `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh`.
 - **Never use `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.** They reach the framework's internals.
-- **Pin Laravel in `go.mod`.** `main` builds on `go.laravel.com v0.5.0`, and `release/0.5` on `v0.4.0`.
+- **Pin Laravel in `go.mod`.** `main` builds on a commit of `0.x` until Laravel 1.0 is tagged, and `release/0.5` on `v0.4.0`.
 - **Mount the panel with `app.Bare`.** It carries Halogen's own middleware stack.
 - **Leave the database driver to `laravel.Options.Drivers`** in the host. Branch on the connection's dialect.
 
