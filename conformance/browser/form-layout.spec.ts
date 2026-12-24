@@ -103,3 +103,50 @@ test("the profile's AI access is one card, after the profile's fields and their 
     const save = page.getByRole('button', { name: 'Save changes', exact: true });
     expect((await box(save)).y, 'the profile saves before its AI access begins').toBeLessThan((await box(access)).y);
 });
+
+test("a record's title takes the room up to its actions before it wraps, beside an open discussion too", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('/admin/forge/posts/6');
+    const title = page.getByRole('heading', { level: 1, name: 'WebAssembly components in practice' });
+    const lines = () =>
+        title.evaluate((heading) => heading.clientHeight / parseFloat(getComputedStyle(heading).lineHeight));
+    await page.getByRole('button', { name: /^Discussion/ }).click();
+    await expect(page.getByRole('region', { name: 'Discussion' })).toBeVisible();
+    await expect.poll(lines, 'the title keeps to one line').toBeCloseTo(1, 1);
+    const more = page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' });
+    expect((await box(more)).x, 'which ends before the actions').toBeGreaterThanOrEqual(
+        (await box(title)).x + (await box(title)).width,
+    );
+});
+
+test.describe('with a thumb', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('the row of a checkbox or a radio without a description is 44 px high and takes the tap', async ({ page }) => {
+        await page.goto('/admin/forge/posts/58/edit');
+        for (const control of [
+            page.getByRole('radio', { name: 'Public', exact: true }),
+            page.getByRole('checkbox', { name: 'Comments', exact: true }),
+        ]) {
+            const checked = await control.isChecked();
+            const row = control.locator('xpath=ancestor::*[@data-slot="field"][1]');
+            await row.scrollIntoViewIfNeeded();
+            const { width, height } = await box(row);
+            expect(height, 'tall enough for a thumb').toBeGreaterThanOrEqual(44);
+            await row.tap({ position: { x: width - 4, y: height - 4 } });
+            await expect(control, 'the corner of the row takes the tap').toBeChecked({ checked: !checked });
+        }
+
+        await page.goto('/admin/forge/meetups/create');
+        const [students, teams] = ['Students', 'Teams'].map((name) =>
+            page.getByRole('checkbox', { name, exact: true }).locator('xpath=ancestor::*[@data-slot="field"][1]'),
+        );
+        await students.scrollIntoViewIfNeeded();
+        expect((await box(students)).height).toBeGreaterThanOrEqual(44);
+        expect((await box(teams)).y, "a list's rows don't overlap").toBeGreaterThanOrEqual(
+            (await box(students)).y + (await box(students)).height,
+        );
+    });
+});

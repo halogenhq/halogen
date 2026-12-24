@@ -1,6 +1,7 @@
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/patterns/button';
+import { fitActions } from '@/components/patterns/page-header';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -32,6 +33,14 @@ export function fittingCount(widths: number[], available: number, gap: number, r
         count++;
     }
     return count;
+}
+
+// What the row takes of `room`, which a page's header leaves it beside a long title.
+export function takenWidth(widths: number[], room: number, gap: number, more: number, isAlwaysMore: boolean): number {
+    const menu = more + gap;
+    const count = fittingCount(widths, room - (isAlwaysMore ? menu : 0), gap, isAlwaysMore ? 0 : more);
+    const taken = widths.slice(0, count).reduce((sum, width) => sum + width + gap, 0);
+    return Math.max(0, taken + (isAlwaysMore || count < widths.length ? menu : 0) - gap);
 }
 
 type Props = {
@@ -74,6 +83,7 @@ export function Toolbar({
     useLayoutEffect(() => {
         const element = row.current;
         if (!element) return;
+        const cell = element.parentElement?.matches('[data-slot="page-actions"]') ? element.parentElement : null;
         const measure = () => {
             const width = (selector: string) =>
                 element.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().width ?? 0;
@@ -81,12 +91,16 @@ export function Toolbar({
             const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 0;
             const widths = controls.map((control) => control.getBoundingClientRect().width);
             const more = width('[data-toolbar-more]');
-            const fixed = (hasPrimary ? width('[data-toolbar-primary]') + gap : 0) + (alwaysMore ? more + gap : 0);
+            const main = hasPrimary ? width('[data-toolbar-primary]') + gap : 0;
+            const fixed = main + (alwaysMore ? more + gap : 0);
             setFitting(fittingCount(widths, element.clientWidth - fixed, gap, alwaysMore ? 0 : more));
+            if (cell)
+                fitActions(cell, element, (room) => takenWidth(widths, room - main, gap, more, alwaysMore) + main);
         };
         const observer = new ResizeObserver(measure);
         observer.observe(element);
         for (const child of element.children) observer.observe(child);
+        if (cell) observer.observe(cell.parentElement!);
         measure();
         return () => observer.disconnect();
     }, [keys, hasPrimary, alwaysMore]);

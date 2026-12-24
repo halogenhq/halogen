@@ -233,6 +233,29 @@
     }
 }
 
+/*
+ * A checkbox or a radio with nothing but its label, whose whole row takes a thumb. The margin gives back a part of the
+ * gap between the rows, as the row brings its own.
+ */
+@utility choice-row {
+    @media (pointer: coarse) {
+        position: relative;
+        min-height: 2.75rem;
+        margin-block: calc(var(--spacing) * -1);
+        padding-block: 0.75rem;
+
+        & :is([data-slot='field-label'], [data-slot='label'])::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+        }
+        & [data-slot='field-content'] :is(a, button) {
+            position: relative;
+            z-index: 1;
+        }
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

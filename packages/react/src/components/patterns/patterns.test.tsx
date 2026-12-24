@@ -23,7 +23,7 @@ import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
-import { fittingCount, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { fittingCount, takenWidth, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 
 afterEach(() => {
@@ -156,6 +156,15 @@ describe('Toolbar', () => {
     });
 });
 
+describe('takenWidth', () => {
+    it('is what fits of the controls with their menu, and no more than a short row needs', () => {
+        expect(takenWidth([80, 90], 300, 8, 36, false), 'all of them, without a menu').toBe(178);
+        expect(takenWidth([80, 90, 100], 220, 8, 36, false), 'one and the menu').toBe(124);
+        expect(takenWidth([80, 90], 60, 8, 36, true), 'the menu alone').toBe(36);
+        expect(takenWidth([], 300, 8, 36, false)).toBe(0);
+    });
+});
+
 describe('PageHeader', () => {
     it('heads the page with its title, description and actions', () => {
         render(
@@ -168,6 +177,16 @@ describe('PageHeader', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy();
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
         expect(screen.getByRole('group', { name: 'Actions' })).toBeTruthy();
+    });
+
+    it('leaves the title what a toolbar takes less than its share of the row', () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+        render(<PageHeader title="Posts" actions={<Toolbar items={items} label="Actions" />} />);
+        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
+        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
     });
 
     it("puts the page's filters under the title's row, across the header", () => {

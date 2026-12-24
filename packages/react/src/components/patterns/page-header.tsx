@@ -14,6 +14,23 @@ import { cn } from '@/lib/cn';
 
 const InPageHeader = createContext(false);
 
+// The share of the title's line that the actions keep beside a long title.
+const ACTIONS_SHARE = 0.3;
+
+// Keeps for the actions of a page's header only what their `toolbar` takes of their share, so that the title has the
+// rest. The share follows the row's width and never the title, so the links beside the toolbar keep their place.
+export function fitActions(cell: HTMLElement, toolbar: HTMLElement, taken: (room: number) => number) {
+    const row = cell.parentElement!;
+    const gap = Number.parseFloat(getComputedStyle(cell).columnGap) || 0;
+    const beside = [...cell.children]
+        .filter((child) => child !== toolbar)
+        .map((child) => child.getBoundingClientRect().width)
+        .reduce((sum, width) => sum + (width && width + gap), 0);
+    // A pixel more, since the toolbar reads its room in whole pixels.
+    const width = Math.ceil(beside + taken(row.clientWidth * ACTIONS_SHARE - beside)) + 1;
+    row.style.setProperty('--actions-width', `${width}px`);
+}
+
 // A page's own actions are a step larger than the controls of its lists and forms.
 export function useIsPageHeader(): boolean {
     return use(InPageHeader);
@@ -142,7 +159,7 @@ export function PageHeader({
                     className={cn(
                         'grid min-w-0 gap-x-4 gap-y-0.5 sm:gap-y-1',
                         actions &&
-                            'grid-cols-[minmax(0,1fr)_fit-content(60%)] sm:grid-cols-[minmax(0,max-content)_minmax(30%,1fr)]',
+                            'grid-cols-[minmax(0,1fr)_fit-content(60%)] sm:grid-cols-[minmax(0,max-content)_minmax(var(--actions-width,30%),1fr)]',
                     )}
                 >
                     <h1
@@ -158,6 +175,7 @@ export function PageHeader({
                         // Level with a title of one line and its description, and there too beside a title that wraps, so
                         // that the links to the next record keep their place.
                         <div
+                            data-slot="page-actions"
                             className={cn(
                                 'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden max-sm:flex-wrap sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
                                 description && 'sm:min-h-15',
