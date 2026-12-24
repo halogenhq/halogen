@@ -13,7 +13,7 @@
             "response": {
                 "status": 200,
                 "headers": { "Cache-Control": "no-store" },
-                "json": { "footerActions": { "schedule-post": {} }, "$etc": true }
+                "json": { "description": "$absent", "$etc": true }
             }
         },
         {

@@ -778,9 +778,9 @@ pub(crate) mod tests {
         let module = translator.module("vi").unwrap();
         assert_eq!(
             std::str::from_utf8(&module.plain).unwrap(),
-            "export default {\"resources.created\":\"Đã tạo.\"};\n"
+            "export default {\"resources.created\":\"Đã tạo\"};\n"
         );
-        assert_eq!(module.hash, "964546de96076533");
+        assert_eq!(module.hash, "0eac3fb997105b2d");
     }
 
     #[test]
