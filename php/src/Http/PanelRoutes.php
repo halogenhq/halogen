@@ -511,6 +511,7 @@ final readonly class PanelRoutes
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             // An import writes the resource's records, whichever list it opens from.
             ...self::exports($router, "{$slug}/"),
         ];
@@ -572,6 +573,7 @@ final readonly class PanelRoutes
             'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
             'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             'undo' => $router->post("{$slug}/undo/{token}", [UndoController::class, 'store']),
             'undo.forget' => $router->delete("{$slug}/undo/{token}", [UndoController::class, 'destroy']),
             'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
@@ -764,6 +766,7 @@ final readonly class PanelRoutes
             'block-form.store' => $router->post('fields/{field}/blocks/{block}', [EditorController::class, 'preview']),
             'block-preview' => $router->post('fields/{field}/blocks/{block}/preview', [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get('filters/{filter}/options', [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get('filters/{filter}/fields/{field}/options', [OptionsController::class, 'filterField']),
             'bulk-action' => $router->post('bulk-actions/{action}', BulkActionController::class)->middleware($live),
             'bulk-action.form-state' => $router->post('bulk-actions/{action}/form-state', [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get('bulk-actions/{action}/fields/{field}/options', [ActionController::class, 'bulkOptions']),

@@ -242,6 +242,13 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	if got := mustJSON(t, chips); !equalJSON(t, got, want) {
 		t.Errorf("the chips are %s, not %s", got, want)
 	}
+	values, err := words.FormValues(context.Background(), schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "05"}, "max": {Value: ""}}})
+	if got := mustJSON(t, values); err != nil || !equalJSON(t, got, `{"min":5}`) {
+		t.Errorf("the form holds %s (%v)", got, err)
+	}
+	if values, err := words.FormValues(context.Background(), schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "0"}}}); err != nil || values != nil {
+		t.Errorf("the form holds %v of a value that its rules refuse (%v)", values, err)
+	}
 	for _, filter := range []bind.Filter{mine, words} {
 		if filter.Query == nil || filter.Query.User != reflect.TypeFor[staff]() || filter.Query.Model != reflect.TypeFor[story]() {
 			t.Errorf("the %s filter's query is %+v", filter.Name, filter.Query)

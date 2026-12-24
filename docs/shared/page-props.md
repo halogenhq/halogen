@@ -146,7 +146,7 @@ These props arrive in a second request, which Inertia sends by itself. Leave roo
 
 - `tabCounts`, `actionBadges`, `relationManagerBadges` and `subNavigationBadges`
 - `allSummaries`, which holds the totals of every row that matches
-- Everything about the rows, in a table that loads lazily: `records`, `can`, `query`, `recordActions`, `pageSummaries`, `filterIndicators` and `searchCapped`
+- Everything about the rows, in a table that loads lazily: `records`, `can`, `query`, `recordActions`, `pageSummaries`, `filterIndicators`, `filterForms` and `searchCapped`
 
 An action with `countBadge` has its number in `actionBadges`. If its name isn't there once the prop arrives, use its fixed `badge`.
 

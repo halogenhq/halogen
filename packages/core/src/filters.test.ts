@@ -10,6 +10,7 @@ import {
     EMPTY_OPTION,
     filterParams,
     formFilterRecord,
+    formFilterState,
     formFilterValue,
     filtersFormParts,
     indicatorOf,
@@ -135,6 +136,21 @@ describe('filters', () => {
         expect(formFilterValue({ min: null })).toBeUndefined();
         expect(formFilterRecord({ min: '5' })).toEqual({ min: '5' });
         expect(formFilterRecord('5')).toEqual({});
+    });
+
+    it('start a form with the values that the server decoded, and the text of a field that has changed since', () => {
+        const applied = { km: '05', user_id: '7' };
+        const form = { values: { km: 5, user_id: 7 }, optionLabels: { user_id: 'Ada' } };
+        expect(formFilterState(applied, applied, form)).toEqual({
+            record: { km: 5, user_id: 7 },
+            optionLabels: { user_id: 'Ada' },
+        });
+        expect(formFilterState({ km: '05', user_id: '8' }, applied, form)).toEqual({
+            record: { km: 5, user_id: '8' },
+            optionLabels: {},
+        });
+        expect(formFilterState({ km: '05' }, applied, form)).toEqual({ record: { km: 5 }, optionLabels: {} });
+        expect(formFilterState(applied, applied, undefined)).toEqual({ record: applied, optionLabels: {} });
     });
 
     it('travel in the query string by nested keys', () => {

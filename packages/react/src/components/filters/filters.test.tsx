@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import type { Filter, FilterValue } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
-import { usePage } from '@inertiajs/react';
+import { registerHalogenComponent } from '@halogenhq/core/registry';
+import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
+import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import { PromotedFilters } from '@/components/filters/promoted-filters';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
@@ -270,5 +272,70 @@ describe('PromotedFilters', () => {
         expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Stage: Draft' }));
         fireEvent.click(screen.getByRole('button', { name: 'My posts', pressed: true }));
         expect(onApply).toHaveBeenLastCalledWith({ stage: 'draft' });
+    });
+});
+
+describe('FormFilter', () => {
+    const waiting = {
+        component: 'QueryFilter',
+        name: 'review',
+        label: 'Waiting for review',
+        form: {
+            components: [
+                {
+                    component: 'Select',
+                    name: 'reviewer_id',
+                    label: 'Reviewer',
+                    relationship: { titleAttribute: 'name' },
+                    searchable: true,
+                },
+                { component: 'DaysField', custom: 'field', name: 'days', label: 'Days' },
+            ],
+        },
+    } as unknown as FormQueryFilter;
+    const applied = { reviewer_id: '7', days: '05' };
+    const shown = (onChange = vi.fn()) => {
+        render(
+            <FormFilter
+                filter={waiting}
+                value={applied}
+                applied={applied}
+                form={{ values: { reviewer_id: 7, days: 5 }, optionLabels: { reviewer_id: 'Minh' } }}
+                onChange={onChange}
+                labels={{}}
+                optionsUrl="/admin/posts"
+            />,
+        );
+        return onChange;
+    };
+    const received = vi.fn();
+    registerHalogenComponent('DaysField', () =>
+        Promise.resolve({
+            default: ({ value }: { value: unknown }) => {
+                received(value);
+                return null;
+            },
+        }),
+    );
+
+    it('gives its fields the values that the server decoded, without a change', async () => {
+        const onChange = shown();
+        const reviewer = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Reviewer' });
+        await waitFor(() => expect(reviewer.value).toBe('Minh'));
+        await waitFor(() => expect(received).toHaveBeenLastCalledWith(5));
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('searches the options of its selects under the filter', async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '8', label: 'Lan' }]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const onChange = shown();
+        fireEvent.click(await screen.findByRole('combobox', { name: 'Reviewer' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Lan' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ reviewer_id: '8', days: '5' }));
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({ url: '/admin/posts/filters/review/fields/reviewer_id/options' }),
+        );
+        vi.restoreAllMocks();
     });
 });

@@ -108,7 +108,7 @@ pub fn aggregate<'a>(
                 .into());
         };
         let named = Named::of(source.model(), &table, &aggregation)?;
-        let query = client_query(&table, validate_filters(&table, query).await?);
+        let query = client_query(&table, validate_filters(&table, query, engine.viewer()).await?);
         let (matching, _) = filtered(&*engine, &table, &query).await?;
         trace.query(run(&*engine, matching, named)).await
     })
