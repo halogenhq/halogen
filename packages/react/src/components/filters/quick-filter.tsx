@@ -1,6 +1,6 @@
 import { sameJson, type Filter, type FilterValue } from '@halogenhq/core';
 import { isListed } from '@halogenhq/core/filters';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FilterPopup } from '@/components/filters/filter-select';
 import { SelectFilter } from '@/components/filters/select-filter';
 import { FiltersForm } from '@/components/filters/table-filters';
@@ -58,7 +58,9 @@ function FilterPopover({
     onOpenChangeComplete,
 }: Props) {
     const sheet = useIsBelow('sm');
-    const [open, setOpen] = useState(defaultOpen);
+    const [open, setOpen] = useState(false);
+    // A popover that mounts open leaves the focus where it was, so one that a menu asks for opens after it mounts.
+    useEffect(() => setOpen(defaultOpen), [defaultOpen]);
     const form = useRef<HTMLFormElement>(null);
     const show = (next: boolean) => {
         setOpen(next);

@@ -903,6 +903,18 @@ describe('filters', () => {
         await waitFor(() => expect(document.activeElement).toBe(add));
     });
 
+    it('takes the focus into the popover of the filter that it adds', async () => {
+        const reading = { component: 'QueryFilter', name: 'reading', label: 'Reading time', form: { components: [] } };
+        const filtered = { query: { ...query, filters: { stage: ['pitch'] } } };
+        renderTable(undefined, { filters: [stage, reading] } as unknown as Partial<Resource['table']>, filtered);
+        const add = await screen.findByRole('button', { name: t('table.filters.add') });
+        add.focus();
+        fireEvent.click(add);
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Reading time' }));
+        const popover = await screen.findByRole('dialog', { name: 'Reading time' });
+        await waitFor(() => expect(popover.contains(document.activeElement)).toBe(true));
+    });
+
     it('sends what a chip’s popover still waits for as it closes', async () => {
         const text = { component: 'TextInput', name: 'min', label: 'From' };
         const reading = {
