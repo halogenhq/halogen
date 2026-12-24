@@ -20,9 +20,8 @@ const server = process.env.BASE_URL;
 // party is the host the browser is on.
 export const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The Forge again, on the port after the renderers', with the run's own Node process to render its panel's pages
-// (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace, where the implementation has server rendering. It serves
-// the same seed, so the saved sessions hold.
-export const ssrURL = server || !forge.rendersOnServer ? '' : `http://localhost:${port + renderers.length}`;
+// (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace. It serves the same seed, so the saved sessions hold.
+export const ssrURL = server ? '' : `http://localhost:${port + renderers.length}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
 
@@ -100,6 +99,7 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
                   APP_URL: baseURL(index),
                   BCRYPT_ROUNDS: '4',
                   ...database(),
+                  [forge.ssr]: 'false',
                   QUEUE_CONNECTION: 'sync',
                   PATH: '/usr/bin:/bin',
               },
@@ -122,7 +122,7 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
                           ...reverb,
                           APP_URL: ssrURL,
                           ...database(),
-                          INERTIA_SSR: 'true',
+                          [forge.ssr]: 'true',
                           QUEUE_CONNECTION: 'sync',
                           PATH: '/usr/bin:/bin',
                       },
