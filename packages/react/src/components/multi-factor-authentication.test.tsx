@@ -85,7 +85,7 @@ describe('MultiFactorAuthentication', () => {
         expect(row.className.split(' ')).not.toContain('flex-col');
         const [mark, body] = [...row.children];
         expect(mark.getAttribute('aria-hidden')).toBe('true');
-        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']));
+        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', '@lg:flex-row']));
         expect(body.contains(screen.getByRole('button', { name: 'Set up' }))).toBe(true);
     });
 

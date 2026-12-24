@@ -96,6 +96,16 @@ describe('the login page', () => {
         );
     });
 
+    it("wraps a social provider's long name in its button", () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
+        const label = 'The Forge Editorial Staff Identity Provider (Production)';
+        render(<Login {...props} socialProviders={[{ id: 'staff', label, url: '/admin/login/staff' }] as never} />);
+        const button = screen.getByText(new RegExp('Editorial Staff')).closest('[data-slot=button]')!;
+        expect(button.classList).toContain('whitespace-normal');
+        expect(button.classList).not.toContain('whitespace-nowrap');
+    });
+
     it('leaves the passkeys out of a browser that has none, and of a panel that offers none', () => {
         const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);

@@ -51,9 +51,13 @@ function Shell({ title, description, children }: Props) {
                 <Card data-halogen-card="" data-halogen-auth-card="" className="auth-card w-full">
                     <CardHeader>
                         <CardTitle>
-                            <h1 className="page-title">{title}</h1>
+                            <h1 className="page-title wrap-anywhere">{title}</h1>
                         </CardTitle>
-                        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+                        {description && (
+                            <p className="mt-1 text-sm text-pretty wrap-anywhere text-muted-foreground">
+                                {description}
+                            </p>
+                        )}
                     </CardHeader>
                     <CardContent className="flex flex-col gap-5">
                         <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
