@@ -2,10 +2,10 @@
 import { isWindowBottomCovered } from '@halogenhq/core';
 import type { PendingVisit } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SidePanelDock, SidePanelProvider, useSidePanel } from '@/components/patterns/side-panel';
+import { SidePanelDock, SidePanelProvider, useHeldSidePanel, useSidePanel } from '@/components/patterns/side-panel';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
 
@@ -17,6 +17,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 // An owner with its own state, which the panel keeps as it draws the owner's content.
 function Owner({ id, title }: { id: string; title: string }) {
     const side = useSidePanel(id, { title });
+    const { hold, release } = useHeldSidePanel();
     const [count, setCount] = useState(0);
     return (
         <>
@@ -24,9 +25,17 @@ function Owner({ id, title }: { id: string; title: string }) {
                 Open {title}
             </button>
             {side.portal(
-                <button type="button" onClick={() => setCount(count + 1)}>
-                    {title} counted {count}
-                </button>,
+                <>
+                    <button type="button" onClick={() => setCount(count + 1)}>
+                        {title} counted {count}
+                    </button>
+                    <button type="button" onClick={hold}>
+                        Save {title}
+                    </button>
+                    <button type="button" onClick={release}>
+                        Saved {title}
+                    </button>
+                </>,
             )}
             {side.tools(
                 <button type="button" onClick={() => setCount(0)}>
@@ -147,6 +156,14 @@ describe('the side panel', () => {
         fire('before', visit());
         expect(screen.queryByRole('dialog')).toBeNull();
         await open('dialog');
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        await open('dialog');
+        fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }));
+        fire('navigate', { page: {}, type: 'visit' });
+        fireEvent.click(screen.getByRole('button', { name: 'Saved Notes' }));
+        expect(screen.getByRole('dialog', { name: 'Notes' }), "the panel's own write keeps it").toBeTruthy();
         fire('navigate', { page: {}, type: 'visit' });
         expect(screen.queryByRole('dialog')).toBeNull();
         cleanup();

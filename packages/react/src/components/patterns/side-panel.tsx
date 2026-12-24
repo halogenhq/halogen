@@ -14,6 +14,7 @@ import {
     type CSSProperties,
     type Dispatch,
     type ReactNode,
+    type RefObject,
     type SetStateAction,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,6 +43,8 @@ type Place = {
     // Where its owner draws its own buttons in the header, beside Close.
     tools: HTMLElement | null;
     setTools: (tools: HTMLElement | null) => void;
+    // Whether a write that the owner sends keeps the panel over the page it lands on.
+    heldRef: RefObject<boolean>;
 };
 
 const SidePanelContext = createContext<Place | null>(null);
@@ -63,14 +66,18 @@ export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
     const [tools, setTools] = useState<HTMLElement | null>(null);
-    const place = useMemo(() => ({ opened, setOpened, target, setTarget, tools, setTools }), [opened, target, tools]);
+    const heldRef = useRef(false);
+    const place = useMemo(
+        () => ({ opened, setOpened, target, setTarget, tools, setTools, heldRef }),
+        [opened, target, tools],
+    );
     return <SidePanelContext value={place}>{children}</SidePanelContext>;
 }
 
 // Where the side panel docks beside `children`, the page.
 export function SidePanelDock({ children }: { children: ReactNode }) {
     const t = useTranslator();
-    const { opened, setOpened, setTarget, setTools } = use(SidePanelContext)!;
+    const { opened, setOpened, setTarget, setTools, heldRef } = use(SidePanelContext)!;
     const { overPage } = useShellSidebar();
     const isOpen = opened !== null;
     const close = useCallback(() => setOpened(null), [setOpened]);
@@ -101,7 +108,10 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 (opener.current as HTMLElement | null)?.focus?.();
         };
     }, [openedId]);
-    useCloseOnVisit(overPage && isOpen, close);
+    const leave = useCallback(() => {
+        if (!heldRef.current) close();
+    }, [heldRef, close]);
+    useCloseOnVisit(overPage && isOpen, leave);
 
     const content = (dialog: boolean) => {
         if (!opened) return null;
@@ -221,6 +231,7 @@ const NO_PLACE: Place = {
     setTarget: () => {},
     tools: null,
     setTools: () => {},
+    heldRef: { current: false },
 };
 
 // The side panel of the owner `id`, headed by `heading`: whether it has the place, and what draws its content there,
@@ -250,6 +261,15 @@ export function useSidePanel(id: string, heading: Heading) {
         // Buttons of its own in the header, beside Close.
         tools: (content: ReactNode) => (isOpen && tools ? createPortal(content, tools) : null),
     };
+}
+
+// The callbacks of a write that starts in the panel, whose page shows behind it, so that the user goes on there.
+export function useHeldSidePanel() {
+    const { heldRef } = use(SidePanelContext) ?? NO_PLACE;
+    return useMemo(
+        () => ({ hold: () => void (heldRef.current = true), release: () => void (heldRef.current = false) }),
+        [heldRef],
+    );
 }
 
 // Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar, or
