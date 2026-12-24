@@ -171,7 +171,7 @@ export const RecordCard = memo(
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
                     actions too. */}
                 <ItemContent className="block min-w-0 space-y-1.5">
-                    <div className="float-end ms-2 -mt-0.5 -mb-1 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                    <div className="float-end ms-2 -mt-0.5 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
                         {rows.expands && rows.expandToggle(state, true)}
                         {rows.actions(state, 'inline')}
                     </div>
@@ -282,11 +282,11 @@ function Placed({
         <>
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
-                // rather than to their longest word. They are blocks here, so that only the first line makes room for the
-                // actions, but for an icon's row.
+                // rather than to their longest word. They are inline here, so that only the first line makes room for
+                // the actions, but for an icon's row.
                 <div
                     data-column={title.name}
-                    className="leading-snug font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-2 [&_a>span:not(:has(>svg))]:inline [&_span:has(>svg)]:flex [&_span:has([data-cell-description]):not(:has(>svg))]:block"
+                    className="leading-snug font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:clear-end [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-2 [&_span:has(>svg)]:flex [&_span:not([data-cell-description],:has(>svg))]:inline"
                 >
                     {cardCell(title, record)}
                 </div>
