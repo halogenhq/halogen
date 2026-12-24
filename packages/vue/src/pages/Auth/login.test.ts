@@ -2,7 +2,7 @@
 import type { AuthLoginProps } from '@halogenhq/core';
 import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Login from '@/pages/Auth/Login.vue';
 import { english } from '@/test/catalog';

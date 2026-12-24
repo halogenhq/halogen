@@ -2,7 +2,7 @@
 import type { AuthRequestPasswordResetProps, AuthResetPasswordProps, SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RequestPasswordReset from '@/pages/Auth/RequestPasswordReset.vue';
 import ResetPassword from '@/pages/Auth/ResetPassword.vue';

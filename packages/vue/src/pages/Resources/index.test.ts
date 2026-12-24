@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Index from '@/pages/Resources/Index.vue';
 import { english } from '@/test/catalog';

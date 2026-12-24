@@ -215,7 +215,7 @@ export function runList({ mount }: ListOptions): void {
                     fireEvent.keyDown(document.activeElement!, { key, code: key });
                     expect(document.activeElement, `${key} moves the focus`).toBe(card);
                 }
-                expect(cards.map(({ tabIndex }) => tabIndex)).toEqual([-1, 0, -1]);
+                await waitFor(() => expect(cards.map(({ tabIndex }) => tabIndex)).toEqual([-1, 0, -1]));
 
                 fireEvent.keyDown(cards[1], { key: ' ', code: 'Space' });
                 await waitFor(() => expect(isChecked(controls(cards[1])[0]), 'Space selects the card').toBe(true));
