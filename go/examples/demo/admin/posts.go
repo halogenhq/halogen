@@ -246,8 +246,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
 									Descriptions(descriptionsOf([]models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}, models.Visibility.Description)).
-									Default(models.VisibilityPublic).
-									Inline(),
+									Default(models.VisibilityPublic),
 								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
 									HelperText("Shown at the top of the home page").

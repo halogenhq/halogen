@@ -460,8 +460,7 @@ impl halogen::ResourceHooks for PostResource {
                             Radio::new(Post::visibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
-                                .default(Visibility::Public)
-                                .inline(),
+                                .default(Visibility::Public),
                             Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
                                 .helper_text("Shown at the top of the home page")

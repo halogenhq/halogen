@@ -301,7 +301,7 @@ class PostResource extends Resource
                             ->visibleWhen(field($post->published)->isTrue())
                             ->editableFor('publishPosts'),
                         DatePicker::make($post->expires_on)->helperText(__('Last day on the website')),
-                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
+                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public),
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
                         Checkbox::make($post->featured)->helperText(__('Shown at the top of the home page'))->visibleFor('feature'),
                     ]),

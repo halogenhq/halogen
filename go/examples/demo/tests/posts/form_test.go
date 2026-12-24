@@ -264,7 +264,7 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 		t.Errorf("the stage's buttons are colored %v with icons %v", stage["colors"], stage["icons"])
 	}
 	visibility := formField(t, page, "visibility")
-	if visibility["component"] != "Radio" || visibility["default"] != "public" || visibility["inline"] != true ||
+	if visibility["component"] != "Radio" || visibility["default"] != "public" ||
 		!is(t, visibility["descriptions"], `{"members": "Logged-in readers", "private": "Only the staff"}`) {
 		t.Errorf("the visibility is %v", visibility)
 	}
