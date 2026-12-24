@@ -941,13 +941,10 @@ func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldC
 		if sameJSON(old, next) {
 			continue
 		}
-		if holdsPassword(field) {
-			old, next = redactedValue(old), redactedValue(next)
-		}
 		changes = append(changes, FieldChange{Field: name, Old: old, New: next})
 	}
 
-	return changes, nil
+	return recordedChanges(pg.inputs, changes), nil
 }
 
 // A password left blank is none.
@@ -957,20 +954,6 @@ func filledValue(value jsontext.Value, isPassword bool) jsontext.Value {
 	}
 
 	return value
-}
-
-func redactedValue(value jsontext.Value) jsontext.Value {
-	if string(value) == "null" {
-		return value
-	}
-
-	return masked
-}
-
-func holdsPassword(input bind.Input) bool {
-	return input.Password || input.Items != nil && slices.ContainsFunc(input.Items.Kinds, func(kind bind.ItemKind) bool {
-		return slices.ContainsFunc(kind.Inputs, holdsPassword)
-	})
 }
 
 func (pg *schemaPage) failed(p *panel, r *web.Request, err error) *web.Response {

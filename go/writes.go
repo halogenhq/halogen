@@ -1017,7 +1017,7 @@ func (r *resource) apply(record any, written written) {
 }
 
 // A column that the record's JSON leaves out, such as a password's hash, is
-// compared by its value and masked unless it is null.
+// compared by its value and masked unless it is null, as is a password.
 func (r *resource) changes(before, after any, written written) ([]FieldChange, error) {
 	if !r.hasPages() {
 		return r.representedChanges(before, after)
@@ -1061,7 +1061,7 @@ func (r *resource) changes(before, after any, written written) ([]FieldChange, e
 		changes = append(changes, change)
 	}
 
-	return changes, nil
+	return recordedChanges(r.resolved.inputs, changes), nil
 }
 
 type maskedValue struct {

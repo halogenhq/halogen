@@ -50,7 +50,7 @@ func (r *resource) previewCreate(ctx context.Context, w write) ([]FieldChange, e
 			changes = append(changes, FieldChange{Field: column, Old: jsontext.Value("null"), New: w.values[column]})
 		}
 
-		return changes, nil
+		return recordedChanges(r.resolved.inputs, changes), nil
 	}
 	related, err := r.previewRelated(ctx, record, nil, written, w.session)
 

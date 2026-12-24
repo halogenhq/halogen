@@ -1865,7 +1865,24 @@ func (r *resource) addTitle(ctx context.Context, attributes schema.ResourceRecor
 	return err
 }
 
+// editAttributes are the values of record that its form shows, without its passwords, which no read returns.
 func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
+	attributes, err := r.formAttributes(record)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, input := range r.resolved.inputs {
+		if input.Password {
+			delete(attributes, input.Field.Column)
+		}
+	}
+
+	return attributes, nil
+}
+
+// formAttributes are the values of record that its form writes, its passwords too, which its version covers.
+func (r *resource) formAttributes(record any) (schema.ResourceRecord, error) {
 	all, err := wire.Record(record)
 	if err != nil {
 		return nil, err

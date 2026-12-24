@@ -61,7 +61,7 @@ func (r *resource) replicate(ctx context.Context, action *bind.Action, record an
 		}
 		inputs = values.Written
 	}
-	attributes, err := r.editAttributes(copied)
+	attributes, err := r.formAttributes(copied)
 	if err != nil {
 		return nil, err
 	}
