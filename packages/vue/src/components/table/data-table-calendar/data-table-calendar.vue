@@ -124,9 +124,9 @@ const targetOf = (row: RowState) =>
         ? null
         : rowTarget({ resource: page.value, record: row.record, base, panelPath, recordUrls, can, list });
 
-// The calendar draws every event anew for another array.
-const shown = useKept(() =>
-    rows.flatMap((row): EventInput[] => {
+// The calendar draws every event anew for another array, which `keepSame` keeps as a record's value alone.
+const kept = useKept(() => ({
+    events: rows.flatMap((row): EventInput[] => {
         const span = held.value?.key === row.key ? held.value.to : spanOf(calendar, row.record);
         if (!span) return [];
         const url = targetOf(row)?.url;
@@ -144,7 +144,8 @@ const shown = useKept(() =>
             },
         ];
     }),
-);
+}));
+const shown = computed(() => kept.value.events);
 
 const rowsOn = (day: Date) =>
     rows.filter((row) => {
