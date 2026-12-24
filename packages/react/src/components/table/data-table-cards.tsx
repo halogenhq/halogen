@@ -55,6 +55,9 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
+// Its margins are the gaps, whose last one the list's own margin takes back.
+const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
+
 type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
 
 // A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
@@ -398,23 +401,29 @@ function Placed({
                     <DescriptionCell column={description} record={record} />
                 </div>
             )}
-            {/* On the first line of the facts, which the action shares however many they take. Right under the title, its
-                target starts where the menu's ends. */}
+            {/* The facts flow as text around the action's float, so that only their first line makes room for it. Right under
+                the title, its target starts where the menu's ends. */}
             <div
                 className={cn(
-                    'flex min-w-0 items-baseline gap-3 empty:hidden',
+                    'flow-root min-w-0 text-sm empty:hidden',
                     (title || description) && 'mt-1 pt-1',
-                    rows.hasPrimaryAction && !under && !description && 'clear-end pointer-coarse:pt-4',
+                    rows.hasPrimaryAction &&
+                        (under || description ? 'pointer-coarse:pt-2' : 'clear-end pointer-coarse:pt-5'),
                 )}
             >
+                {rows.hasPrimaryAction && (
+                    // As high as the line whose middle it stands on, however high its button is.
+                    <div className="float-end -me-2.5 flex h-lh items-center empty:hidden">
+                        {rows.actions(state, 'primary')}
+                    </div>
+                )}
                 {(badge || facts.length > 0) && (
-                    // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
-                    <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm [&_a]:-my-1 [&_a]:min-h-6">
+                    <dl className="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
                         {/* First, so that the badges of a list's cards line up. */}
                         {badge && (
-                            <div className="flex min-w-0">
+                            <div className={FACT}>
                                 <dt className="sr-only">{badge.label}</dt>
                                 <dd data-column={badge.name} className="flex min-w-0">
                                     {cardCell(badge, record)}
@@ -425,7 +434,7 @@ function Placed({
                             <div
                                 key={column.name}
                                 className={cn(
-                                    'flex max-w-full min-w-0 gap-1',
+                                    FACT,
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >
@@ -440,25 +449,25 @@ function Placed({
                                 </dt>
                                 {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                                 <dd data-column={column.name} className="flex min-w-0">
-                                    {cardCell(column, record, { truncate: true })}
+                                    {cardCell(column, record, { truncate: !isDate(column) })}
                                 </dd>
                             </div>
                         ))}
                     </dl>
-                )}
-                {rows.hasPrimaryAction && (
-                    <div className="-my-2 -me-2.5 ms-auto shrink-0 empty:hidden">{rows.actions(state, 'primary')}</div>
                 )}
             </div>
         </>
     );
 }
 
+// A date without its end reads as another one, so it wraps.
+const isDate = (column: Column) => column.component === 'TextColumn' && !!(column as TextColumn).format;
+
 export function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
     return (
         <span data-column={column.name} className="flex min-w-0">
             <span className="sr-only">{column.label}: </span>
-            {cardCell(column, record, { truncate: true })}
+            {cardCell(column, record, { truncate: !isDate(column) })}
         </span>
     );
 }

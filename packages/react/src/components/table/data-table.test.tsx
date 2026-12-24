@@ -481,7 +481,6 @@ describe('cards', () => {
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         const [meta, icon] = within(card).getAllByRole('definition');
         // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
-        expect(meta.closest('dl')!.className.split(' ')).toContain('items-baseline');
         expect(meta.parentElement!.className.split(' ')).toContain('items-baseline');
         expect(icon.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
@@ -569,9 +568,38 @@ describe('cards', () => {
         expect(terms(first)).toEqual(['Author']);
         const facts = within(first).getByRole('term').closest('dl')!.parentElement!;
         expect(facts.contains(within(first).getByRole('button', { name: 'Publish' }))).toBe(true);
-        expect(facts.classList).toContain('items-baseline');
+        // The facts flow around the action, so that a line under it keeps the card's whole width.
+        const action = facts.firstElementChild!;
+        expect(action.classList).toContain('float-end');
+        expect(action.textContent).toBe('Publish');
+        expect(action.nextElementSibling!.classList).not.toContain('flex');
         // Without a line under its title, the swatch is a fact as any other.
         expect(terms(second)).toEqual(['Author', 'Section']);
+    });
+
+    it("wraps a card's date and cuts its other facts", async () => {
+        onPhone();
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    { ...column('title', 'Title'), card: 'title' },
+                    { ...column('created_at', 'Created at'), format: 'datetime', card: 'meta' },
+                    { ...column('status', 'Status'), card: 'meta' },
+                ],
+            } as Partial<Resource['table']>,
+            {
+                records: {
+                    ...records,
+                    data: [{ ...data[0], created_at: '2026-12-30T11:00:00Z' }],
+                } as unknown as Records,
+            },
+        );
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const [date, status] = within(card).getAllByRole('definition');
+        expect(date.querySelector('time')).toBeTruthy();
+        expect(date.querySelector('.truncate')).toBeNull();
+        expect(status.querySelector('.truncate')).toBeTruthy();
     });
 
     it('leaves a blank value off a card, unless its column stands something in for it', async () => {
