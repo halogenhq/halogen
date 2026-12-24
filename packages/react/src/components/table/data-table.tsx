@@ -348,7 +348,7 @@ export function ListTable({
                 layout={layout}
                 onApply={session.open}
                 onLayout={setLayout}
-                variant={!narrow && hasTabs ? 'ghost' : 'outline'}
+                variant={narrow ? 'outline' : 'ghost'}
                 className={cn(narrow && 'w-full justify-start')}
             />
         </Suspense>
@@ -457,6 +457,23 @@ export function ListTable({
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
+    const chips = toolbar && filtered && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
+            <FilterIndicators
+                filters={resource.table.filters}
+                values={filters}
+                labels={labels}
+                forms={filterForms ?? undefined}
+                indicators={filterIndicators ?? undefined}
+                promoted={promotedFilters(resource.table)}
+                optionsUrl={listBase}
+                onChange={session.changeFilter}
+                onReset={session.reset}
+            />
+        </Suspense>
+    );
+    // Filters laid out above the list stand between its toolbar and their chips.
+    const chipsInToolbar = beside !== '3xl';
     const listBody = (
         <>
             <ListCardBand>
@@ -499,6 +516,7 @@ export function ListTable({
                         onGroup={session.group}
                         onListLayout={session.showLayout}
                         viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
+                        chips={chipsInToolbar && chips}
                         searched={searched}
                         onSearch={session.search}
                     />
@@ -506,21 +524,7 @@ export function ListTable({
 
                 {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
-                {toolbar && filtered && (
-                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
-                        <FilterIndicators
-                            filters={resource.table.filters}
-                            values={filters}
-                            labels={labels}
-                            forms={filterForms ?? undefined}
-                            indicators={filterIndicators ?? undefined}
-                            promoted={promotedFilters(resource.table)}
-                            optionsUrl={listBase}
-                            onChange={session.changeFilter}
-                            onReset={session.reset}
-                        />
-                    </Suspense>
-                )}
+                {!chipsInToolbar && chips}
             </ListCardBand>
 
             <FileProps value={fileProps}>

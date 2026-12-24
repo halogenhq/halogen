@@ -1392,7 +1392,7 @@ describe('the toolbar', () => {
 
     // U1: the search and the toolbar's buttons share one row, and the Display button holds the rest.
     it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
-        const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!;
+        const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!.parentElement!;
         await act(async () => {
             renderTable();
             await vi.dynamicImportSettled();
@@ -1414,7 +1414,7 @@ describe('the toolbar', () => {
             groups: [{ name: 'status', label: 'Status' }],
         } as Partial<Resource['table']>);
         const search = screen.getByRole('textbox', { name: t('table.search') });
-        const row = search.parentElement?.parentElement;
+        const row = search.parentElement?.parentElement?.parentElement;
         const display = screen.getByRole('button', { name: t('table.display') });
         expect(display.parentElement?.parentElement).toBe(row);
         expect(row?.className).not.toContain('wrap');
