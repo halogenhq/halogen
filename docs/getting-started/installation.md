@@ -67,16 +67,52 @@ You don't need Node to run a panel.:rust[ Node 26 or later is only needed to bui
 
 In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
 
+## Choosing a renderer
+
+A renderer is the package that draws your panel in the browser. Halogen has one for React, one for Vue and one for Svelte. All three draw the same panel, so your team won't see a difference.
+
+The choice matters when you write [components](../customization/custom-components.md) or [pages](../panels/custom-pages.md#custom-pages) of your own, because you write them in the renderer's framework. Choose the one that you already know. If you don't plan to write any, choose the one you like.
+
+This table shows how your panel names each one:
+
+:::rust
+| Renderer | Crate | In the panel |
+|---|---|---|
+| React | `halogen-react` | `.renderer::<React>()` |
+| Vue | `halogen-vue` | `.renderer::<Vue>()` |
+| Svelte | `halogen-svelte` | `.renderer::<Svelte>()` |
+:::
+
+:::go
+| Renderer | Package | In the panel |
+|---|---|---|
+| React | `halogenhq.dev/halogen/react` | `.Renderer(react.New())` |
+| Vue | `halogenhq.dev/halogen/vue` | `.Renderer(vue.New())` |
+| Svelte | `halogenhq.dev/halogen/svelte` | `.Renderer(svelte.New())` |
+:::
+
+:::php
+| Renderer | Class | In the panel |
+|---|---|---|
+| React | `Halogen\React\React` | `->renderer(React::class)` |
+| Vue | `Halogen\Vue\Vue` | `->renderer(Vue::class)` |
+| Svelte | `Halogen\Svelte\Svelte` | `->renderer(Svelte::class)` |
+:::
+
+The installer writes this line for you. In these docs, a sample that shows a whole panel uses React, so keep your own line when you copy one.
+
+You may change the renderer later. Your resources and pages stay as they are, and only the components and pages that you drew yourself have to be written again.
+
 ## Installing Halogen [#add-the-dependencies-and-command-provider]
 
 :::rust
-Add Halogen and a renderer, the crate that draws the panel in the browser:
+Add Halogen and the crate of your renderer:
 
 ```sh
 cargo add halogen@0.6 halogen-{renderer}@0.6
 ```
 
-Next, register the provider that adds Halogen's commands. Its type is the renderer that the installer gives your panel. Keep your other providers beside it:
+Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
 :::
 
 :::go
@@ -86,7 +122,7 @@ Add the module:
 go get halogenhq.dev/halogen@v0.6.2
 ```
 
-Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package that draws the panel in the browser:
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:
 
 ```sh
 go mod tidy
@@ -109,7 +145,7 @@ composer require halogen/halogen:dev-main
 
 `dev-main` follows the `main` branch, so commit your `composer.lock` to keep the version you tested.
 
-Then run the installer. Its `--renderer` option names the class that draws the panel in the browser:
+Then run the installer. Its `--renderer` option names the class of your renderer:
 
 ```sh
 php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'

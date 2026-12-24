@@ -44,7 +44,8 @@
                 "vite.config.ts",
                 "cn.config.mjs",
                 "src/app.ts",
-                "src/lib/browser-only.ts"
+                "src/lib/browser-only.ts",
+                "samples/**/*.{ts,vue}"
             ],
             "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]

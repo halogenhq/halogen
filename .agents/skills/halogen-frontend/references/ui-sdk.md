@@ -4,7 +4,7 @@ Halogen is built on UI SDK the way that UI SDK documents it. Read the `ui-sdk` s
 
 ## Find the part
 
-1. Open `node_modules/@ui-sdk/react/docs/llms.txt`, then the component's page: its composition, its API, its state attributes and the reasons of its change callback.
+1. Open `node_modules/@ui-sdk/react/docs/llms.txt`, or `vue`'s or `svelte`'s, which ship the same parts under the same subpaths, then the component's page: its composition, its API, its state attributes and the reasons of its change callback.
 2. No page? Look the behaviour up in the skill's `references/build-interface.md`. A listbox, menu, dialog, tab list, slider, toolbar, tree, live region or measured popup written by hand needs a reason that the review can check. `roadmap/research/ui-sdk-conformance-2026-12-10.md` has the ones that Halogen accepts.
 3. Still missing? Name its WAI-ARIA pattern and build a primitive in core, by `references/create-component.md`: `definePrimitive` over the public blocks, such as `createRovingFocus`, `createReorder` or `createFocusRecovery`. `sortable.ts`, `stepper.ts` and `rows.ts` are Halogen's three. The renderer draws one with `createParts`.
 4. When the docs and the declarations leave a question open, answer it with a small test, never from `dist/*.js`.
@@ -13,7 +13,7 @@ Number fields are the documented exception to UI SDK's Number Input, which rever
 
 ## Registry primitives
 
-`components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`. Nobody edits it, and the formatter and the linter skip it.
+In React, `components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`. In Vue and Svelte it is the same primitives over their UI SDK package, a folder for each, with React's classes and slots. Nobody edits React's, and the formatter and the linter skip it.
 
 - Compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
 - Import a UI SDK part directly when the registry has none, as the image cropper's, the date parts', the OTP input's, the Trigger Menu's and the File Input's.
@@ -21,7 +21,7 @@ Number fields are the documented exception to UI SDK's Number Input, which rever
 
 ## Compose
 
-- Change an element with `render={<Link .. />}`, and keep its semantics.
+- Change an element with `render`, which is `render={<Link .. />}` in React, a `#render` slot in Vue and a `render` snippet in Svelte, and keep its semantics.
 - Style from `data-slot` and the state attributes. Write `data-[selected]:`, since the shadcn variant expects a value that UI SDK doesn't set.
 - A popup opens in the browser's top layer, without a portal or a `z-index`. Pass `container` when a form in a dialog must stay apart from the form around it.
 - `ResponsiveDialog` is a bottom sheet under `sm` and a dialog above. A component that chooses by window reads `useIsBelow`.
@@ -43,8 +43,8 @@ Follow the skill's `references/report-a-bug.md`: reproduce it with UI SDK's part
 ## Upgrade
 
 1. Read the releases since the pin, and the Gaps and workarounds that they close.
-2. Pin the same exact `@ui-sdk/core` in `packages/core` and `packages/react`, and the matching `@ui-sdk/react`. Run `npm install`, which links the new skill.
+2. Pin the same exact `@ui-sdk/core` in `packages/core` and every renderer, and the matching `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte`. Run `npm install`, which links the new skill.
 3. Read the skill again, and the pages of the parts that changed.
-4. Raise shadcn in core's manifest. Run its `add --diff`, then write the primitives again with `--overwrite`, unchanged.
+4. Raise shadcn in core's manifest. Run its `add --diff`, then write the primitives again with `--overwrite`, unchanged. Carry the difference into Vue's and Svelte's.
 5. Adapt the callers through the public API, and delete each workaround with its test, its boot check and its entry in the Gaps.
 6. Check Number Input again against what Halogen needs.

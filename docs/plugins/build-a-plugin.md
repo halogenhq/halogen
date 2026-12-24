@@ -44,7 +44,7 @@ php artisan make:halogen-plugin StockAlerts --element
 ```
 :::
 
-With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer.
+With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
 
 :::go
 Then add the plugin to the panel yourself, with the line that the command prints:
@@ -431,7 +431,7 @@ Compile it and put the result beside your JavaScript. :rust[If a file that you l
 
 ### Supporting more than one renderer
 
-A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. The panel loads the modules that are made for its renderer. In this example, the notice has a component for React:
+A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. Give each module the ID of its renderer, which is `react`, `vue` or `svelte`, and the panel loads the ones that are made for it. In this example, the notice has a component for React and a custom element:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -439,7 +439,9 @@ A custom element works in every panel. If you also have a component for one rend
 
 ::include[../../php/examples/shop/docs/app/Plugins/Targets/StockAlerts.php#extending/asset-modules/5]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The modules for that renderer must then list every component that the plugin shows. The custom elements are used in every other panel.
+A panel that uses Vue or Svelte loads the custom element here. To give it a component too, write one in that framework, build it into a file of its own and add a module with its ID.
+
+If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The modules for that renderer must then list every component that the plugin shows.
 
 ## Storing data for a record [#keep-a-products-reorder-point]
 
@@ -662,7 +664,7 @@ If an action calls another service, :rust[use `without_database_transactions` on
 :::rust
 The comparison with the JSON Schema needs the `contract-checks` feature of `halogen` in your [test dependencies](../testing/index.md). A component without a schema file isn't compared.
 
-The test creates a panel for the plugin. If yours needs tenants, resources or another ID, build the panel yourself and pass it to `assert_plugin_conforms_in::<StockAlerts, React, _, _>`.
+The test creates a panel for the plugin, with the renderer that you name. If the plugin has modules for more than one renderer, run the test once for each. If yours needs tenants, resources or another ID, build the panel yourself and pass it to `assert_plugin_conforms_in::<StockAlerts, React, _, _>`.
 
 A plugin in a crate of its own also sets `VERSION` and `MANIFEST_DIR`. The first tells `halogen:doctor` which release is installed, and the second tells the test where the JSON Schemas are. Both are `None` by default, which is right for a plugin inside your application.
 :::

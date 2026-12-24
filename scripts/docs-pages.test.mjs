@@ -829,7 +829,7 @@ test("a page renders each language’s blocks, spans, includes and links", () =>
 test("a sample of the renderers is a tab for each, and plain for one", () => {
   const file = join(docs, "widgets", "index.md");
   const page = [
-    "::include[../../packages/{renderer}/samples/widgets/index/halogen-extensions.{ext}]{meta='title=\"halogen-extensions.{ext}\"'}",
+    "::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title=\"packing-line.{ext}\"'}",
     "",
     ":::php",
     "```sh",
@@ -848,7 +848,7 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
   assert.equal(
     render(page, "php", file, [], [react]),
     [
-      "::include[../../packages/react/samples/widgets/index/halogen-extensions.ts]{meta='title=\"halogen-extensions.ts\"'}",
+      "::include[../../packages/react/samples/widgets/index/halogen/components/packing-line.tsx]{meta='title=\"packing-line.tsx\"'}",
       "",
       "```sh",
       "php artisan halogen:install --renderer='Halogen\\React\\React'",
@@ -863,10 +863,9 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
   assert.equal(
     render(page, "go", file, [], [react, vue]),
     [
-      '::include[../../packages/react/samples/widgets/index/halogen-extensions.ts]{meta=\'title="halogen-extensions.ts" tab="React" tab-group="renderer"\'}',
+      '::include[../../packages/react/samples/widgets/index/halogen/components/packing-line.tsx]{meta=\'title="packing-line.tsx" tab="React" tab-group="renderer"\'}',
       "",
-      // The package of Vue has no such sample, which the test of the samples names.
-      '::include[../../packages/vue/samples/widgets/index/halogen-extensions.{ext}]{meta=\'title="halogen-extensions.{ext}" tab="Vue" tab-group="renderer"\'}',
+      '::include[../../packages/vue/samples/widgets/index/halogen/components/packing-line.vue]{meta=\'title="packing-line.vue" tab="Vue" tab-group="renderer"\'}',
       "",
       '```css title="theme.css" tab="React" tab-group="renderer"',
       "@import '@halogenhq/react/app.css';",
@@ -877,6 +876,11 @@ test("a sample of the renderers is a tab for each, and plain for one", () => {
       "```",
       "",
     ].join("\n"),
+  );
+  // `{ext}` stays for a renderer that has no such sample, which the test of the samples names.
+  assert.match(
+    render(page, "go", file, [], [{ slug: "solid", title: "Solid" }]),
+    /packages\/solid\/samples\/widgets\/index\/halogen\/components\/packing-line\.\{ext\}/,
   );
 });
 

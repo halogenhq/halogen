@@ -32,9 +32,9 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 | `rust/halogen-schema`, `go/schema`, `php/src/Schema` | The types of the JSON |
 | `rust/halogen-macros` | The macros and derives |
 | `packages/core` | The generated types, the logic in the browser, the registry, the messages and the design tokens |
-| `packages/react` | The React renderer, its styles and the templates of the generators |
+| `packages/react`, `packages/vue`, `packages/svelte` | The renderers, each with its styles, the templates of the generators and the samples of this documentation |
 | `packages/conformance` | The tests for renderers and custom elements |
-| `rust/halogen-react`, `go/react`, `php/react` | The built renderer, as each language ships it |
+| `rust/halogen-<renderer>`, and `<renderer>` in `go` and `php` | The built renderers, as each language ships them |
 | `examples/demo` in `rust`, `go` and `php` | The Forge, the demo of a magazine, with its Redirects plugin |
 | `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
@@ -50,7 +50,7 @@ The right place for the test depends on what you change:
 | Logic without a request | A case in `conformance/vectors` |
 | Something in one language only | A test in that language, next to the feature in The Forge |
 
-If you change the JSON, change all its parts together: the schema, its copy in each language, their types and the renderer. Test a field that is missing and a field that is null as two cases. For a built-in component, add its output to the corpus and update the checksums. If a language should differ, write the reason into `conformance/parity/accepted.json`.
+If you change the JSON, change all its parts together: the schema, its copy in each language, their types and the three renderers. Test a field that is missing and a field that is null as two cases. For a built-in component, add its output to the corpus and update the checksums. If a language should differ, write the reason into `conformance/parity/accepted.json`.
 
 After a change to the schema, generate the TypeScript types again from the root of the repository:
 
@@ -80,7 +80,9 @@ To run the tests of one package, name its workspace. For example, this draws eve
 npm test --workspace @halogenhq/react -- corpus
 ```
 
-Each language contains a copy of the built renderer. If your local tests need your changes to it, build the copies, and compare them with their sources:
+For the other renderers, the workspaces are `@halogenhq/vue` and `@halogenhq/svelte`.
+
+Each language contains a copy of the built renderers. If your local tests need your changes to them, build the copies, and compare them with their sources:
 
 ```sh
 npm run copies

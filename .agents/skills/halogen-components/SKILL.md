@@ -1,6 +1,6 @@
 ---
 name: halogen-components
-description: Use when adding, changing, naming or removing a Halogen field, layout, entry, column, filter, widget, action or resource feature. Follows a declaration through typed builders, model and store resources, plugins, reader access, validation, writes, the wire contract, core and the React renderer. Covers custom components, catalogs, the assistant, The Forge and conformance.
+description: Use when adding, changing, naming or removing a Halogen field, layout, entry, column, filter, widget, action or resource feature. Follows a declaration through typed builders, model and store resources, plugins, reader access, validation, writes, the wire contract, core and the React, Vue and Svelte renderers. Covers custom components, catalogs, the assistant, The Forge and conformance.
 ---
 
 # Building a Halogen component
@@ -35,7 +35,7 @@ Rust paths in the following sections start at `rust/halogen/src/` unless a works
 | Declarations and engine                   | `hooks.rs`, `resource/declared/`, `resource/engine/`, `store/`, `rust/halogen-macros/src/`     |
 | Program access                            | `records/`, `api/`, `ai/`, `assistant/`, `screens/`                                            |
 | Wire                                      | `contract/v1/`, `rust/halogen-schema/src/`, `go/schema/`                                       |
-| Shared logic and drawing                  | `packages/core/src/`, `packages/react/src/components/`                                         |
+| Shared logic and drawing                  | `packages/core/src/`, `packages/{react,vue,svelte}/src/components/`                            |
 | Examples and expected behavior            | `rust/examples/demo/`, `go/examples/demo/`, `conformance/`                                     |
 
 When a file grows into a directory, keep its module name. Put the shared declarations and re-exports in `mod.rs`, each concern in a file of its own and the tests beside the behavior they describe.
@@ -191,7 +191,9 @@ Reject empty labels and settings with no effect, including an AI action absent f
 
 ## Core and the renderer
 
-Put decoding, conditions, query encoding, request construction and shared presentation rules in core with their tests. Keep layout and controls in the renderer. Start in `packages/react/src/components/` and follow the dispatch for a sibling of the same kind.
+Put decoding, conditions, query encoding, request construction and shared presentation rules in core with their tests. Keep layout and controls in the renderers. A feature is drawn by React, Vue and Svelte in the same change.
+
+Start in `packages/react/src/components/` and follow the dispatch for a sibling of the same kind. The table names React's files. Vue and Svelte have each at the same path in their own extension, or as a folder of that name when React's file holds several components. `halogen-frontend` lists [how the three differ](../halogen-frontend/SKILL.md#the-renderers).
 
 | Kind              | Implementation and dispatch                                                                                                                          |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -210,13 +212,13 @@ Check narrow cards as well as full tables. Assign `card_title`, `card_descriptio
 
 ### Chunks and placeholders
 
-Text inputs, checkboxes, toggles and light layouts load with the form. For other controls add a dynamic import to `chunks` in `form/form-chunks.ts` under the schema name. Use `lazyExport(chunks.Textarea, 'TextareaField')` as a pattern. A static import on the eager path defeats the split.
+Text inputs, checkboxes, toggles and light layouts load with the form. For other controls add a dynamic import to `chunks` in `form/form-chunks.ts` under the schema name. Use `lazyExport(chunks.Textarea, 'TextareaField')` as a pattern in React, and `lazyPart` in Vue and Svelte. A static import on the eager path defeats the split.
 
 Reserve the control's space with `FieldPlaceholder`, `EditorPlaceholder` or `LayoutPlaceholder`. A placeholder accepts no input. Extend `preload` for any nested components beyond `children` and a builder's `blocks`. Verify that a nested control can start loading alongside its layout. Check the bundle budgets in `halogen-frontend`.
 
 ### Interactive controls and the agent bridge
 
-Use UI SDK directly or through the shadcn registry. When a control needs custom behavior, compose SDK primitives in core and draw the parts with `createParts`. Follow the [UI SDK guide](../halogen-frontend/references/ui-sdk.md), [forms](../halogen-frontend/references/forms.md), [lists](../halogen-frontend/references/lists.md) and [design system](../halogen-frontend/references/design-system.md). Test the accessible name, keyboard operation, focus return and submitted value.
+Use UI SDK directly or through the shadcn registry. When a control needs custom behavior, compose SDK primitives in core and draw the parts with `createParts` in each renderer. Follow the [UI SDK guide](../halogen-frontend/references/ui-sdk.md), [forms](../halogen-frontend/references/forms.md), [lists](../halogen-frontend/references/lists.md) and [design system](../halogen-frontend/references/design-system.md). Test the accessible name, keyboard operation, focus return and submitted value.
 
 Keep the agent bridge and WebMCP off (D54). Core primitives declare `agent: { actions: [] }`. Components pass no `agent` prop. The bundle check rejects `data-agent-` attributes. Expose assistant operations through server tools and their authorization checks.
 
@@ -226,7 +228,7 @@ Declare the component on the server and register the drawing through an asset mo
 
 - In `custom/components.rs`, `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` declare `COMPONENT` and `Props: Serialize + Send + Sync + 'static`. Keep the JSON Schema beside the component and type the props with the project's `types:halogen`.
 - Use `CustomWidget` for serialized widget content, `HookComponent` for a layout hook and `CustomPage` with `PageHandler` for a page with server calls.
-- Register a renderer component with `registerHalogenComponent`, a page with `registerHalogenPage` or a custom element with `registerHalogenElement`. List it in a panel asset module for boot checks. Handle load failure in its own place. A host using `@halogenhq/react` takes UI SDK through its exports to share the panel's instance.
+- Register a renderer component with `registerHalogenComponent`, a page with `registerHalogenPage` or a custom element with `registerHalogenElement`. List it in a panel asset module for boot checks. Handle load failure in its own place. A host takes UI SDK through the exports of its renderer's package, such as `@halogenhq/vue`, to share the panel's instance.
 - Keep field validation and visibility on the server. For plugin-owned rows use `CustomField::related` and `RelatedValue<M>`. Read them with `TextColumn::related`, `CustomColumn::related`, `TextEntry::related` or `CustomEntry::related`. Go uses `form.RelatedValue[M, V]`.
 - Pair a `RichEditorExtension` declaration with `registerHalogenEditorExtensions` for the TipTap extensions. Keep the allowed elements and marks consistent with the sanitizer.
 

@@ -99,7 +99,7 @@ cargo add --dev halogen --features contract-checks
 laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
-It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. You need `--renderer` only the first time.
+It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. `--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel, and you need it only the first time.
 :::
 
 :::php
@@ -107,7 +107,7 @@ It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/ap
 php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
-It writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
+`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::
@@ -792,7 +792,7 @@ The first part of a name tells you what the template is for:
 The policy of a resource comes from Laravel's own `make:policy`.
 :::
 
-Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`.]
+Six more come from your panel's renderer. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`, with `vue` or `svelte` in place of `react` if that is your renderer.]
 
 If you change `extensions.vite.config`, keep these words in double braces: `entry`, `out_dir`, `file_name`, `build_script`, `watch_script` and `external`. The build of [your components](../customization/custom-components.md#building-the-javascript) also needs a directory of its own, with a `manifest.json` in it. A plugin that you share keeps its frontend, with a build of its own, in `ui`.
 

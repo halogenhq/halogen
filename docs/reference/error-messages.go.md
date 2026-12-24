@@ -81,8 +81,8 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 
 | Message | What to do |
 |---|---|
-| `has no renderer` | Add `Renderer(react.New())` to the panel. |
-| `isn't a plain name` | Give your own renderer an ID such as `react`. |
+| `has no renderer` | Add a [renderer](../getting-started/installation.md#choosing-a-renderer) to the panel, such as `Renderer(react.New())`. |
+| `isn't a plain name` | Give your own renderer an ID such as `solid`. |
 | `renderer` … `was built for schema version` | Use the version of the renderer that belongs to your version of Halogen. |
 | `version.json` … `isn't` | Build the renderer again, with the matching version of `@halogenhq/core`. |
 | `bundle has no` … `app.css` | Embed everything the build wrote, with the styles and fonts. |

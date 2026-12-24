@@ -72,12 +72,12 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 
 | Message | What to do |
 |---|---|
-| `no renderer draws its pages` | Add `.renderer::<halogen_react::React>()` to the panel. |
-| `isn't a plain name` | Give your own renderer an ID such as `react`. |
+| `no renderer draws its pages` | Add a [renderer](../getting-started/installation.md#choosing-a-renderer) to the panel, such as `.renderer::<halogen_react::React>()`. |
+| `isn't a plain name` | Give your own renderer an ID such as `solid`. |
 | `renderer` … `was built for schema version` | Use the version of the renderer that belongs to your version of Halogen. |
 | `version.json` … `isn't` | Build the renderer again, with the matching version of `@halogenhq/core`. |
 | `bundle has no` … `app.css` | Embed everything the build wrote, with the styles and fonts. |
-| `has no module to render the pages on the server with` | Turn on the `ssr` feature of `halogen-react`, or turn off `ssr`. |
+| `has no module to render the pages on the server with` | Turn on the `ssr` feature of your renderer's crate, such as `halogen-react`, or turn off `ssr`. |
 | `but the panel's renderer is` | Build the module for the renderer you use, or write it with custom elements. |
 | `whose ID isn't a plain name` | Give the renderer's ID, not the name of its package. |
 | `asset module` … `lists schema version` | Build the module again, with the matching version of `@halogenhq/core`. |
