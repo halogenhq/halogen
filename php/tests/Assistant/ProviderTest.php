@@ -28,7 +28,7 @@ use Laravel\Ai\Responses\Data\ToolResult;
 
 uses(AssistantTestCase::class);
 
-final class HeardStep implements StepListener
+class HeardStep implements StepListener
 {
     /** @var list<array<string, mixed>> */
     public array $events = [];
@@ -224,16 +224,30 @@ it('waits as long as the provider asks, a second at a time', function () {
 });
 
 it('hears each second that a provider thinks', function () {
-    $server = proc_open([PHP_BINARY, __DIR__.'/../Fixtures/slow-provider.php'], [1 => ['pipe', 'w']], $pipes);
+    $server = proc_open([PHP_BINARY, __DIR__.'/../Fixtures/slow-provider.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
     assert(is_resource($server));
     $address = trim((string) fgets($pipes[1]));
 
-    $heard = new HeardStep;
+    // The provider goes on once the listener has heard two quiet seconds after its first words.
+    $heard = new class($pipes[0]) extends HeardStep
+    {
+        public int $quiet = 0;
+
+        /** @param resource $provider */
+        public function __construct(private $provider) {}
+
+        public function beat(int $seconds = 0): void
+        {
+            parent::beat($seconds);
+            if ($this->events !== [] && ++$this->quiet === 2) {
+                fwrite($this->provider, "\n");
+            }
+        }
+    };
     $answer = providerOfWire('openai-compatible', ['base_url' => "http://{$address}/v1"], 'model')->step('', [new UserMessage('Hi')], [], $heard);
     proc_terminate($server);
 
-    // One beat before the request, and one for each quiet second.
-    expect($answer->text)->toBe('Four posts.')->and($heard->beats)->toBeGreaterThanOrEqual(3);
+    expect($answer->text)->toBe('Four posts.')->and($heard->quiet)->toBeGreaterThanOrEqual(2);
 });
 
 it('hears each read of an answer that comes without a pause, and reads one of a bounded size', function () {

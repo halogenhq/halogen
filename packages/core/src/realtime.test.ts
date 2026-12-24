@@ -3,7 +3,9 @@ import { http, router } from '@inertiajs/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION } from './broadcast-events';
 import type { Broadcasting } from './contract.gen';
+import { memberSignal } from './member-signal';
 import { createRealtime } from './realtime';
+import { followSession } from './session-ended';
 import { trackVisits } from './writes';
 
 type Authorize = (
@@ -37,7 +39,7 @@ vi.mock('@inertiajs/core', async (original) => ({
 // One connection, as a renderer keeps it.
 const notify = vi.fn();
 const realtime = createRealtime({ notify });
-let stopTracking = () => {};
+let stops: (() => void)[] = [];
 
 const broadcasting = (authEndpoint: string): Broadcasting => ({
     key: 'key',
@@ -67,14 +69,28 @@ function broadcast(props: string[]) {
 }
 
 beforeAll(() => {
-    stopTracking = trackVisits();
+    stops = [trackVisits(), followSession({ show: vi.fn(), dismiss: vi.fn() })];
 });
 
 afterEach(() => vi.restoreAllMocks());
 
-afterAll(() => stopTracking());
+afterAll(() => stops.forEach((stop) => stop()));
 
 describe('createRealtime', () => {
+    // The first of these to connect.
+    it('asks for no channel of a page whose session ended before it connected', async () => {
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        visit('start', 'delete', [], '/admin/impersonation');
+        await realtime.connect(broadcasting('/admin/forge/broadcasting/auth'));
+        settings.authorize?.({ socketId: '1.2', channelName: 'private-halogen-user.3' }, vi.fn());
+        await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+        expect(request.mock.calls[0][0].signal.aborted).toBe(true);
+
+        visit('finish', 'delete', [], '/admin/impersonation');
+        expect(memberSignal().aborted).toBe(false);
+    });
+
     it("authorizes each channel at the route of the page shown, which follows a visit to another tenant's page", async () => {
         const request = vi.fn().mockResolvedValue({ data: '{"auth":"key:signature"}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -127,6 +143,8 @@ describe('createRealtime', () => {
         const request = vi.fn().mockResolvedValue({ data: '{}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const panel = { broadcasting: broadcasting('/admin/forge/broadcasting/auth') };
+        const pageOf = (id: string) => ({ detail: { page: { props: { panel, auth: { user: { id } } } } } });
+        document.dispatchEvent(new CustomEvent('inertia:navigate', pageOf('3')));
         await realtime.connect(panel.broadcasting);
         const subscribe = () => settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, vi.fn());
         subscribe();
@@ -138,13 +156,15 @@ describe('createRealtime', () => {
             document.dispatchEvent(new CustomEvent('inertia:location', { detail }));
         } else {
             visit('start', method, [], path);
-            visit('finish', method, [], path);
         }
         expect(signal.aborted).toBe(true);
-        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: { panel } } } }));
+        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', pageOf('3')));
+        expect(memberSignal().aborted).toBe(true);
+        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', pageOf('1')));
         subscribe();
         await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
         expect(request.mock.calls[1][0].signal.aborted).toBe(false);
+        if (method !== 'location') visit('finish', method, [], path);
     });
 
     it('reloads what events feed during a write once the write lands, together', async () => {
