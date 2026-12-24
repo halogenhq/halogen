@@ -66,6 +66,20 @@ final class Catalogs
         return $this->find($panel, $tag) ?? $this->find($panel, $language) ?? $this->find($panel, 'en') ?? throw new LogicException('Halogen has no messages in English.');
     }
 
+    /** @return array<string, Catalog> Each that a page of the panel may name, by its locale. */
+    public function all(PanelDefinition $panel): array
+    {
+        $files = [...self::files(), ...(glob($this->app->langPath('*.json')) ?: [])];
+        $locales = [...array_map(fn (string $file): string => basename($file, '.json'), $files), ...array_keys($panel->translations), ...$panel->languages->offered, $panel->locale ?? config()->string('app.locale')];
+        $catalogs = [];
+        foreach ($locales as $locale) {
+            $catalog = $this->of($panel, $locale);
+            $catalogs[$catalog->locale] = $catalog;
+        }
+
+        return $catalogs;
+    }
+
     public function find(?PanelDefinition $panel, string $tag): ?Catalog
     {
         if (preg_match('/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/D', $tag) !== 1) {

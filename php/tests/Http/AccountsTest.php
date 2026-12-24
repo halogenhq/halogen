@@ -225,10 +225,12 @@ describe('a verification link', function () {
         post('/lounge/verify-email')->assertRedirect('/lounge/verify-email');
         $mail = Notification::sent($ada, VerifyEmailLink::class)->sole();
         assert($mail instanceof VerifyEmailLink);
+        // Shows the toast of the link that was sent.
+        get('/lounge/verify-email')->assertOk();
 
         $url = $change($ada, $mail->url);
         assert(is_string($url));
-        get($url)->assertForbidden();
+        get($url)->assertRedirect('/lounge/verify-email')->assertInertiaFlash('toasts.0.title', 'This link no longer works. Send a new one.');
         expect(Patron::query()->whereNotNull('email_verified_at')->exists())->toBeFalse();
     })->with([
         'another user' => [function (Patron $ada, string $url): string {
@@ -248,7 +250,31 @@ describe('a verification link', function () {
             return $url;
         }],
         'another signature' => [fn (Patron $ada, string $url): string => (string) Uri::of($url)->withQuery(['expires' => '9999999999'])],
+        'no hash' => [fn (Patron $ada, string $url): string => '/lounge/verify-email/verify'],
     ]);
+
+    it('changes nothing when it is opened again', function () {
+        Notification::fake();
+        Event::fake([Verified::class]);
+        $ada = Patron::join(isVerified: false);
+        actingAs($ada);
+        post('/lounge/verify-email');
+        $mail = Notification::sent($ada, VerifyEmailLink::class)->sole();
+        assert($mail instanceof VerifyEmailLink);
+        expect($mail->url)->not->toContain('ada');
+
+        get($mail->url)->assertRedirect('/lounge');
+        get($mail->url)->assertRedirect('/lounge');
+        Event::assertDispatchedTimes(Verified::class, 1);
+    });
+
+    it('is opened six times a minute at most', function () {
+        actingAs(Patron::join(isVerified: false));
+
+        foreach ([302, 302, 302, 302, 302, 302, 429] as $status) {
+            get('/lounge/verify-email/verify')->assertStatus($status);
+        }
+    });
 
     it('is sent twice a minute at most', function () {
         Notification::fake();

@@ -217,7 +217,11 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
             message: 'the same width',
         })
         .toBe(width);
-    expect((await shellSidebar.boundingBox())!.y, "the dashboard's item at its place").toBeCloseTo(first, 0);
+    await expect
+        .poll(async () => Math.abs((await shellSidebar.boundingBox())!.y - first), {
+            message: "the dashboard's item at its place",
+        })
+        .toBeLessThan(0.5);
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 
     await page.goto('/admin/forge/venues/1/edit');

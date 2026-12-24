@@ -20,7 +20,7 @@ final class Catalog
     }
 
     /** @var array<string, string> */
-    private array $messages {
+    public private(set) array $messages {
         get => $this->messages ??= $this->decode();
     }
 

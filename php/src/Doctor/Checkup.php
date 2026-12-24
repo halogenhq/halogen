@@ -10,6 +10,7 @@ use Halogen\Assistant\AssistantProblems;
 use Halogen\Files\Uploads;
 use Halogen\Http\PageResource;
 use Halogen\Http\PolicyMethods;
+use Halogen\Http\ServerRendering;
 use Halogen\InvalidDeclarations;
 use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
@@ -37,7 +38,7 @@ use Throwable;
  */
 final readonly class Checkup
 {
-    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers) {}
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers, private ServerRendering $rendering) {}
 
     /** Whether the database has what the panel reads, and its disk takes a file. */
     public function isReady(PanelDefinition $panel): bool
@@ -131,6 +132,7 @@ final readonly class Checkup
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
+            "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: run `php artisan halogen:ssr`, then start its server again." => $panel->rendersOnServer && config()->boolean('inertia.ssr.enabled') && ! $this->rendering->isWritten($panel),
             "The default queue [{$queue}] is `sync`, so queued actions, exports, imports and notifications run inside the request." => $isProduction && config("queue.connections.{$queue}.driver") === 'sync',
             "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
             "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),

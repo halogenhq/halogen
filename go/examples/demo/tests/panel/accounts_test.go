@@ -55,8 +55,7 @@ func TestAccountsContributorSignsUpAndVerifiesInThePortal(t *testing.T) {
 	}
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.Registered) bool { return e.Panel == "/write" && e.Actor == user.AuthIdentifier() })
 	guest.Get("/write/verify-email").AssertRedirect("/write/verify-email")
-	guest.Get(halogentest.VerificationLink(t, emails, user.Email)).AssertRedirect("/write/verify-email")
-	guest.Get("/write/verify-email").AssertRedirect("/write")
+	guest.Get(halogentest.VerificationLink(t, emails, user.Email)).AssertRedirect("/write")
 	guest.Get("/write").AssertForbidden()
 }
 

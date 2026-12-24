@@ -93,8 +93,11 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
     assert!(emails[0].has_to("lan@example.com"));
 
     // The link leads back to the portal, which she never asked for on her way from the sign-up to the prompt.
-    app.get(&emails[0].mailable().url)
-        .with_cookies_from(&asked)
+    let opened = app.get(&emails[0].mailable().url).with_cookies_from(&asked).await;
+    opened.assert_redirect();
+    let page = opened.header("location").unwrap_or_default().to_owned();
+    app.get(&page)
+        .with_cookies_from(&opened)
         .await
         .assert_redirect_to("/write");
     assert!(User::find_or_fail(lan.id).await?.email_verified_at.is_some());

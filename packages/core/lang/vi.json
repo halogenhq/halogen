@@ -249,6 +249,7 @@
     "auth.email_verification.description": "Mở liên kết đã gửi tới :email",
     "auth.email_verification.resend": "Gửi lại",
     "auth.email_verification.sent": "Đã gửi liên kết mới",
+    "auth.email_verification.expired": "Liên kết này không còn dùng được. Hãy gửi liên kết mới.",
     "auth.email_verification.unverified": "Xác minh địa chỉ email để tiếp tục",
     "auth.profile.password.title": "Đổi mật khẩu",
     "auth.profile.password.fields.current_password": "Mật khẩu hiện tại",

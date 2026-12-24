@@ -1,5 +1,6 @@
 .env
 /.phpunit.cache/
+/bootstrap/ssr/
 /database/*.sqlite*
 /public/frankenphp-worker.php
 /public/storage

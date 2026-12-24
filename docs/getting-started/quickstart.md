@@ -119,7 +119,7 @@ The command writes the resource, with a policy that allows everything, and a tes
 :::php
 The command writes the resource in `app/Admin/ProductResource.php`. If the model has no policy, it also writes one in `app/Policies/ProductPolicy.php`.
 
-Register the resource by adding `->resources([ProductResource::class])` to the panel in `app/Providers/AdminPanelProvider.php`, and import `App\Admin\ProductResource` there.
+Register the resource by adding `ProductResource::class` to the panel's `resources` in `app/Providers/AdminPanelProvider.php`, and import `App\Admin\ProductResource` there.
 
 The policy denies everything, so nobody sees the products yet. Return `true` from its `viewAny`, `view`, `create`, `update` and `delete` methods.
 :::

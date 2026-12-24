@@ -25,6 +25,7 @@ final class React implements Renderer
                 '@inertiajs/react' => 'runtime/inertia-react.js',
                 '@halogenhq/react' => 'runtime/halogen-react.js',
             ],
+            serverModule: dirname(__DIR__).'/ssr/ssr.js',
         );
     }
 }

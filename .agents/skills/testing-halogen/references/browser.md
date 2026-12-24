@@ -17,11 +17,11 @@ Use `localhost` rather than an IP address, which WebAuthn refuses.
 
 ### The PHP Forge
 
-`forge.ts` starts PHP's own server with eight workers and Laravel's router script, with a time limit of 300 seconds a request: the default 30 end a slow page on a busy machine, and the scenario sees a dialog that never opens. Debug is off, since under it each request checks the whole panel again. Reverb takes the `array` cache, because it polls the cache for a restart while the seed drops the cache's table. PHP has no server rendering, so its run leaves out the next section's Forge.
+`forge.ts` starts PHP's own server with eight workers and Laravel's router script, with a time limit of 300 seconds a request: the default 30 end a slow page on a busy machine, and the scenario sees a dialog that never opens. Debug is off, since under it each request checks the whole panel again. Reverb takes the `array` cache, because it polls the cache for a restart while the seed drops the cache's table.
 
 ### The Forge that renders on the server
 
-The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_SSR`. Before it, the config runs `halogen:ssr` and starts `node bootstrap/ssr/app.js`, on port 13714, which no setting moves in the Rust implementation, so a machine runs the suite once at a time. The saved sessions hold on both. A scenario reaches it through the `ssrURL` fixture.
+The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_SSR`, or `INERTIA_SSR_ENABLED` in PHP. Before it, the config runs `halogen:ssr` and starts `node bootstrap/ssr/app.js`, on port 13714, which no setting moves in the Rust implementation, so a machine runs the suite once at a time. The saved sessions hold on both. A scenario reaches it through the `ssrURL` fixture.
 
 ## Projects
 

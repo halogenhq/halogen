@@ -110,6 +110,7 @@ final readonly class PanelDefinition
         public bool $encryptsHistory,
         public bool $allowsPublicFilesDisk,
         public ?int $maxPendingUploadBytes,
+        public bool $rendersOnServer,
     ) {}
 
     public function info(): PanelInfo

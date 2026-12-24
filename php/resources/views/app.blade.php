@@ -42,7 +42,7 @@
         @if ($css !== '')
             <style nonce="{{ Vite::cspNonce() }}">{!! $css !!}</style>
         @endif
-        @includeWhen($paint->kind !== null, 'halogen::first-paint-styles')
+        @includeWhen(! $isDrawn && $paint->kind !== null, 'halogen::first-paint-styles')
         @foreach ($preloads as $url)
             <link rel="modulepreload" href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach
@@ -50,10 +50,17 @@
         @foreach ($prefetches as $url)
             <link rel="prefetch" as="script" crossorigin href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach
-        @inertiaHead
+        @if ($isDrawn)
+            @inertiaHead
+        @endif
     </head>
     <body class="h-full antialiased">
-        @inertia
-        @include('halogen::first-paint')
+        @if ($isDrawn)
+            @inertia
+        @else
+            {{-- As `@inertia` prints it, which would ask the SSR server for a page that the browser draws. --}}
+            <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script><div id="app"></div>
+            @include('halogen::first-paint')
+        @endif
     </body>
 </html>

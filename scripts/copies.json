@@ -6,7 +6,7 @@
     },
     {
         "source": "packages/react/dist/ssr",
-        "targets": { "rust": "rust/halogen-react/ssr", "go": "go/react/ssr/dist" },
+        "targets": { "rust": "rust/halogen-react/ssr", "go": "go/react/ssr/dist", "php": "php/react/ssr" },
         "writer": "ci"
     },
     {

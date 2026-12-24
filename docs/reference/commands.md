@@ -940,11 +940,25 @@ php artisan halogen:clear
 
 This command writes the script that Node runs to [draw pages on the server](../production/performance.md#server-rendering). Run it after each frontend build:
 
+:::rust
 ```sh
 laravel halogen:ssr
 ```
+:::
 
-It writes to `bootstrap/ssr` and keeps an `app.js` of your own. At least one panel must turn on :rust[`ssr`]:go[`SSR`], and all of those must share one renderer.
+:::go
+```sh
+laravel halogen:ssr
+```
+:::
+
+:::php
+```sh
+php artisan halogen:ssr
+```
+:::
+
+It writes to `bootstrap/ssr` and keeps :rust[an `app.js`]:go[an `app.js`]:php[a script] of your own. At least one panel must turn on :rust[`ssr`]:go[`SSR`]:php[`ssr`], and all of those must share one renderer.
 
 ### Pausing the panel [#halogendown]
 

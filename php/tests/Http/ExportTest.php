@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Panel;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\DepotTestCase;
@@ -12,6 +13,7 @@ use Halogen\Tests\Fixtures\Depot\DepotIssue;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
+use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Database\Eloquent\Collection;
@@ -276,6 +278,18 @@ it('keeps a file for the panel\'s days alone', function () {
     touch(Storage::disk('local')->path(Storage::disk('local')->allFiles()[0]), now()->subDays(3)->getTimestamp());
     artisan('halogen:prune');
     expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it("tells of a file on the panel's own host, which the bell of another panel may show", function () {
+    config(['queue.default' => 'database']);
+    tenantPanel(fn (Panel $panel) => $panel->path('/')->domain('quay.test')->databaseNotifications()->resources([OrderResource::class, PackerResource::class]), 'quay');
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    from('http://quay.test/forge/orders')->post('http://quay.test/forge/orders/exports', ['format' => 'xlsx'], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('quay')])->assertRedirect('http://quay.test/forge/orders');
+    work();
+
+    expect(fileOf($editor))->toStartWith('http://quay.test/forge/orders/exports/');
+    get(fileOf($editor))->assertOk();
 });
 
 it('stops the queue where the user lost their access since', function (Closure $lose) {
