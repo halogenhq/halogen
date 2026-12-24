@@ -92,7 +92,7 @@ jobs:
       matrix:
         include:
           - name: the crates
-            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects -p halogen-forge-theme
+            packages: --workspace --exclude halogen-demo --exclude halogen-shop*
             doc: true
             dev-mcp: true
             postgres: ghcr.io/halogenhq/ci/postgres:19
@@ -422,7 +422,8 @@ jobs:
           cargo test
 
   # The published crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each
-  # verifies against the others of this commit.
+  # verifies against the others of this commit. cargo-hack warns that it finds no `halogen-shop*`, a pattern that Cargo
+  # alone reads.
   crates:
     if: inputs.round == 'full'
     runs-on: ubuntu-latest
@@ -443,11 +444,13 @@ jobs:
           fallback: none
       - run: >-
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
-          -p halogen-schema -p halogen-macros -p halogen -p halogen-react
+          --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects
+          --exclude 'halogen-shop*'
       - if: ${{ !cancelled() }}
         run: >-
-          cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked
-          --features laravel-rust/database-postgres
+          cargo package --locked --features laravel-rust/database-postgres
+          --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects
+          --exclude 'halogen-shop*'
 
   # rust/examples/demo/benches/panel, whose cases go/examples/demo/bench shares.
   bench:

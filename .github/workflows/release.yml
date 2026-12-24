@@ -249,7 +249,10 @@ jobs:
       # one the build workflow committed on the base, which the release branch carries.
       - name: Verify the crates
         working-directory: rust
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
+        run: >-
+          cargo package --locked --features laravel-rust/database-postgres
+          --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects
+          --exclude 'halogen-shop*'
       - id: crates-io
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Publish the crates that crates.io doesn't have
