@@ -67,6 +67,10 @@ updates:
     ignore:
       # The contract lists the icons of one Lucide release, so a release is raised by hand with the contract.
       - dependency-name: 'lucide-*'
+      - dependency-name: '@lucide/*'
+      # svelte-check and the Vue and Svelte packages' tests read the compiler API, which TypeScript 7.0 doesn't have.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
       # Node's types follow `.node-version`.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
