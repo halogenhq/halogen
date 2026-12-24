@@ -412,8 +412,9 @@ function Placed({
                 )}
             >
                 {rows.hasPrimaryAction && (
-                    // As high as the line whose middle it stands on, however high its button is.
-                    <div className="float-end -me-2.5 flex h-lh items-center empty:hidden">
+                    // As high as the line whose middle it stands on, however high its button is. A finger's target reaches
+                    // past that line, so a fact too wide to stand beside it starts under it.
+                    <div className="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                         {rows.actions(state, 'primary')}
                     </div>
                 )}
