@@ -127,7 +127,7 @@ export function FilterIndicators({
                 <AddFilterMenu
                     filters={addable}
                     onAdd={add}
-                    movesFocus
+                    movesFocus={(filter) => !isOnOff(filter)}
                     trigger={<Button variant="ghost" size="xs" className="text-muted-foreground" ref={addButton} />}
                 />
             )}

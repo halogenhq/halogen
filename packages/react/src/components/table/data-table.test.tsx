@@ -891,6 +891,18 @@ describe('filters', () => {
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ 'filter[mine]': '1' });
     });
 
+    it('gives the focus back to Add filter when its menu closes with nothing added', async () => {
+        const filtered = { query: { ...query, filters: { stage: ['pitch'] } } };
+        renderTable(undefined, { filters: [stage, featured] } as Partial<Resource['table']>, filtered);
+        const add = await screen.findByRole('button', { name: t('table.filters.add') });
+        add.focus();
+        fireEvent.click(add);
+        const item = await screen.findByRole('menuitem', { name: 'Featured' });
+        await waitFor(() => expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true));
+        fireEvent.keyDown(item, { key: 'Escape' });
+        await waitFor(() => expect(document.activeElement).toBe(add));
+    });
+
     it('sends what a chip’s popover still waits for as it closes', async () => {
         const text = { component: 'TextInput', name: 'min', label: 'From' };
         const reading = {
