@@ -239,7 +239,7 @@ final readonly class PanelRoutes
                     }
                     $router->get('verify-email', [EmailVerificationController::class, 'show'])->name('verify-email');
                     $router->post('verify-email', [EmailVerificationController::class, 'store'])->name('verify-email.store');
-                    $router->get('verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])->name('verify-email.verify');
+                    $router->get('verify-email/verify', [EmailVerificationController::class, 'verify'])->name('verify-email.verify');
                     $router->middleware(RequireVerifiedEmail::class)->group(fn (Router $router) => $this->members($router, $panel));
                 });
             }));

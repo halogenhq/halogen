@@ -31,22 +31,20 @@ final readonly class EmailVerification
     /** Emails a link that binds to the user and to the address that it goes to. */
     public function send(MustVerifyEmail&Authenticatable $user): void
     {
-        $id = $user->getAuthIdentifier();
         // A proxy may change the host that a full URL's signature would cover.
         $link = $this->url->temporarySignedRoute(
             "halogen.{$this->panel->id}.verify-email.verify",
             now()->addMinutes(config()->integer('auth.verification.expire', 60)),
-            ['id' => is_scalar($id) ? (string) $id : '', 'hash' => self::hash($user)],
+            ['hash' => $this->hash($user)],
             absolute: false,
         );
         $this->notifications->send($user, (new VerifyEmailLink(url($link)))->locale($this->app->getLocale()));
     }
 
-    /** @return bool Whether the link was the user's own, for the address that they have. */
-    public function verify(MustVerifyEmail&Authenticatable $user, string $id, string $hash): bool
+    /** @return bool Whether the link was this panel's own to the user, for the address that they have. */
+    public function verify(MustVerifyEmail&Authenticatable $user, string $hash): bool
     {
-        $own = $user->getAuthIdentifier();
-        if (! is_scalar($own) || ! hash_equals((string) $own, $id) || ! hash_equals(self::hash($user), $hash)) {
+        if (! hash_equals($this->hash($user), $hash)) {
             return false;
         }
         if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
@@ -56,8 +54,11 @@ final readonly class EmailVerification
         return true;
     }
 
-    private static function hash(MustVerifyEmail $user): string
+    // Names neither the user nor the address, which a link in a log would give away.
+    private function hash(MustVerifyEmail&Authenticatable $user): string
     {
-        return hash('sha256', $user->getEmailForVerification());
+        $id = $user->getAuthIdentifier();
+
+        return hash('sha256', implode("\0", [$this->panel->id, is_scalar($id) ? (string) $id : '', $user->getEmailForVerification()]));
     }
 }

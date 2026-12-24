@@ -12,6 +12,7 @@ use halogen::events::{EmailChangeRequested, EmailChangeReverted, EmailChanged};
 use halogen::mail::{EmailChangeNotice, EmailChangeVerification};
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
+use laravel::auth::events::EmailVerified;
 use laravel::auth::{ResetPasswordEmail, VerificationEmail};
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -388,6 +389,90 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
         .await
         .assert_redirect_to("/admin");
     mail.assert_queued_times::<VerificationEmail>(2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_verification_link_works_for_its_user_address_and_panel_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mail = mail::fake();
+    let events = event::fake();
+    let version = app.halogen::<User>().asset_version().await;
+    let invitee = || User::factory().has(User::publications, &forge).unverified();
+    let mut uma = create!(invitee() { role: Role::Author }).await?;
+    let bob = create!(invitee() { role: Role::Author }).await?;
+    visit(app.post("/admin/verify-email"), "/admin/verify-email", &version)
+        .acting_as_past_challenge(&uma)
+        .await
+        .assert_redirect_to("/admin/verify-email");
+    let link = mail.queued::<VerificationEmail>()[0].mailable().url.clone();
+    assert!(!link.contains(&uma.email), "{link}");
+
+    // A guest logs in first.
+    app.get(&link).await.assert_redirect_to("/admin/login");
+    let elsewhere = link.replace("/admin/", "/write/");
+    for (user, url) in [
+        (&bob, link.clone()),
+        (&uma, format!("{link}0")),
+        (&uma, elsewhere),
+        (&uma, "/admin/verify-email/verify".to_owned()),
+    ] {
+        let prompt = if url.contains("/write/") {
+            "/write/verify-email"
+        } else {
+            "/admin/verify-email"
+        };
+        app.get(&url)
+            .acting_as_past_challenge(user)
+            .await
+            .assert_redirect_to(prompt);
+    }
+    let address = uma.email.clone();
+    uma.update().email("uma@example.org".to_owned()).await?;
+    app.get(&link)
+        .acting_as_past_challenge(&uma)
+        .await
+        .assert_redirect_to("/admin/verify-email");
+    uma.update().email(address).await?;
+    assert!(User::find_or_fail(uma.id).await?.email_verified_at.is_none());
+    assert!(User::find_or_fail(bob.id).await?.email_verified_at.is_none());
+
+    app.travel(61.minutes());
+    app.get(&link)
+        .acting_as_past_challenge(&uma)
+        .await
+        .assert_redirect_to("/admin/verify-email");
+
+    visit(app.post("/admin/verify-email"), "/admin/verify-email", &version)
+        .acting_as_past_challenge(&uma)
+        .await
+        .assert_redirect_to("/admin/verify-email");
+    let link = mail.queued::<VerificationEmail>()[1].mailable().url.clone();
+    // Again once the address is verified, which changes nothing.
+    for _ in 0..2 {
+        let uma = User::find_or_fail(uma.id).await?;
+        let opened = app.get(&link).acting_as_past_challenge(&uma).follow_redirects().await;
+        opened.assert_ok();
+    }
+    assert!(User::find_or_fail(uma.id).await?.email_verified_at.is_some());
+    events.assert_dispatched_times::<EmailVerified<User>>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_seventh_opened_link_in_a_minute_is_throttled(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let uma = User::factory()
+        .has(User::publications, &forge)
+        .unverified()
+        .create()
+        .await?;
+    let open = || app.get("/admin/verify-email/verify").acting_as_past_challenge(&uma);
+
+    for _ in 0..6 {
+        open().await.assert_redirect_to("/admin/verify-email");
+    }
+    open().await.assert_status(429);
     Ok(())
 }
 

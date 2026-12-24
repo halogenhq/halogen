@@ -166,6 +166,8 @@ By default, the browser draws the panel after its scripts arrive. You may draw t
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/server-rendering/admin/panel.go#test-and-deploy/performance/server-rendering-panel]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Production/ServerRendering/AdminPanelProvider.php#test-and-deploy/performance/server-rendering-panel]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 :::rust
 The script for Node adds about 2.4 MB to your application, so the crate of the renderer leaves it out until you turn on its `ssr` feature:
 
@@ -178,6 +180,7 @@ cargo add halogen-{renderer} --features ssr
 The script for Node adds about 2.4 MB to your application. It's in a package of its own, `ssr`, beside the renderer. For example, the package for React is `halogenhq.dev/halogen/react/ssr`. Only an application that imports it has the script.
 :::
 
+:::rust
 You also need Node 26 or later beside your application. Turn on server rendering in the environment:
 
 ```ini
@@ -191,7 +194,42 @@ With each release, write the script that Node runs, and restart Node:
 node bootstrap/ssr/app.js
 ```
 
-Keep Node running with your process manager. It listens on `127.0.0.1:13714`, and `GET /health` tells you whether it is up. :go[If it runs somewhere else, set its address in `INERTIA_SSR_URL`.]
+Keep Node running with your process manager. It listens on `127.0.0.1:13714`, and `GET /health` tells you whether it is up.
+:::
+
+:::go
+You also need Node 26 or later beside your application. Turn on server rendering in the environment:
+
+```ini
+INERTIA_SSR=true
+```
+
+With each release, write the script that Node runs, and restart Node:
+
+```sh
+./shop halogen:ssr
+node bootstrap/ssr/app.js
+```
+
+Keep Node running with your process manager. It listens on `127.0.0.1:13714`, and `GET /health` tells you whether it is up. If it runs somewhere else, set its address in `INERTIA_SSR_URL`.
+:::
+
+:::php
+You also need Node 26 or later beside your application. With each release, write the script that Node runs, and restart Node:
+
+```sh
+php artisan halogen:ssr
+php artisan inertia:start-ssr
+```
+
+Keep the second command running with your process manager. Node listens on `127.0.0.1:13714`, and `php artisan inertia:check-ssr` tells you whether it is up. If it runs somewhere else, set its address in `INERTIA_SSR_URL`. To turn server rendering off in one environment, set `INERTIA_SSR_ENABLED` to `false`.
+
+The command writes to `bootstrap/ssr`. Add this directory to your `.gitignore`.
+
+A page waits for Node before it reaches the browser. Set `INERTIA_SSR_TIMEOUT` to the number of seconds after which the browser should draw the page instead.
+
+While Vite's development server runs, the browser draws the panel.
+:::
 
 :::warning
 Never open this port to the internet. Node receives everything your users see.
@@ -199,7 +237,17 @@ Never open this port to the internet. Node receives everything your users see.
 
 Only the first page of a visit is drawn this way. The dashboard, your [pages with a form](../panels/custom-pages.md), the pages of a resource and the activity log all support it. The browser still draws the login, the error pages, the pages you wrote as components and every custom component. If Node doesn't answer, the browser draws the whole page.
 
+:::rust
 If your application already renders pages of its own, the command keeps your `app.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. In Vite, use `output.entryFileNames` to keep the name `app.js`.
+:::
+
+:::go
+If your application already renders pages of its own, the command keeps your `app.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. In Vite, use `output.entryFileNames` to keep the name `app.js`.
+:::
+
+:::php
+If your application already renders pages of its own, the command keeps your script, such as `bootstrap/ssr/ssr.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. Build your script first, because Vite empties the folder.
+:::
 
 All panels that use this must share one renderer. If you wrote your own, it has to [bring a script for Node](../shared/renderer-contract.md#render-on-the-server).
 
@@ -230,4 +278,4 @@ These go on a select, an export, a resource and the panel:
 | Options | `options_limit`, `preload` | `OptionsLimit`, `Preload` | `optionsLimit`, `preload` | Choose how many options load, or send them with the page. |
 | Export | `max_rows`, `queued` | `MaxRows`, `Queued` | `maxRows`, `queued` | Choose when an export runs on the queue. |
 | Whole records | `without_projection` | `WithoutProjection` | | Send every column of a record. |
-| Server rendering | `ssr` | `SSR` | | Draw the first page on the server. |
+| Server rendering | `ssr` | `SSR` | `ssr` | Draw the first page on the server. |

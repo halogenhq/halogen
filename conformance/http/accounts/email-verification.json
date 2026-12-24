@@ -1,0 +1,106 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor's altered link leads back to the prompt, which says that it no longer works. The emailed one verifies their address, and goes on to the portal, which waits for an editor to add them, when it's opened again too.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/write/register",
+                "json": {
+                    "name": "Mai Ly",
+                    "email": "mai@example.test",
+                    "password": "a-long-password",
+                    "password_confirmation": "a-long-password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/write/verify-email"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/verify-email",
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/EmailVerificationPrompt",
+                "verificationLink": {
+                    "$capture": "link"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/verify-email/verify",
+                "query": {
+                    "hash": "another",
+                    "expires": 9999999999,
+                    "signature": "another"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/write/verify-email"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/verify-email"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/EmailVerificationPrompt",
+                "props": {
+                    "email": "mai@example.test",
+                    "$etc": true
+                },
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Liên kết này không còn dùng được. Hãy gửi liên kết mới.",
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{link}",
+                "followRedirects": true
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/write/verify-email"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/write"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "{link}",
+                "followRedirects": true
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error"
+            }
+        }
+    ]
+}

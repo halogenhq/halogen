@@ -84,7 +84,7 @@ These methods change how the panel handles a request:
 | [No error message](../panels/index.md#errors) | `without_error_notifications` | `WithoutErrorNotifications` | `withoutErrorNotifications` | Show the whole error page instead. |
 | [Session lock](../production/deployment.md#waiting-for-another-request) | `session_lock`, `session_lock_wait` | `SessionLock`, `SessionLockWait` | `sessionLock`, `sessionLockWait` | Choose how long one request holds the session, and how long the next one waits. Both are 10 seconds by default. |
 | [No session lock](../production/deployment.md#waiting-for-another-request) | `without_session_lock` | `WithoutSessionLock` | `withoutSessionLock` | Let requests of one session run at once. |
-| [Server rendering](../production/performance.md#server-rendering) | `ssr` | `SSR` |  | Draw the first page on the server. |
+| [Server rendering](../production/performance.md#server-rendering) | `ssr` | `SSR` | `ssr` | Draw the first page on the server. |
 | [Ready check](../production/health-checks.md#checking-a-server-before-it-gets-traffic) | `readiness_route` | `ReadinessRoute` | `readinessRoute` | Answer `GET /admin/ready`, which says whether the server is ready. |
 
 ## Saving

@@ -46,7 +46,7 @@ php artisan vendor:publish --tag=halogen-assets --force
 php artisan optimize
 ```
 
-The third command copies the panel's scripts and styles to `public/vendor`, so that your web server sends them without starting PHP. You don't need Node on the server.
+The third command copies the panel's scripts and styles to `public/vendor`, so that your web server sends them without starting PHP. You only need Node on the server for [server rendering](performance.md#server-rendering).
 
 The last command caches your configuration, events, routes and views, and your panels with them. It checks every panel first. If a panel has a problem, such as a policy that is missing, the command fails and tells you what to fix. Run it on the server, or with the same environment, because the cache holds the values of that environment.
 
@@ -108,15 +108,17 @@ Replace `10.0.0.0/8` with your load balancer's networks. A request for a host th
 
 ### Giving the panel its own domain
 
-By default, the panel answers on every host. :rust[Its address is `/admin`.]:go[Its address is its ID, so a panel named `admin` opens at `/admin`.] You may give it a host of its own using the :rust[`domain`]:go[`Domain`] method:
+By default, the panel answers on every host. :rust[Its address is `/admin`.]:go[Its address is its ID, so a panel named `admin` opens at `/admin`.]:php[Its address is its ID, so a panel named `admin` opens at `/admin`.] You may give it a host of its own using the :rust[`domain`]:go[`Domain`]:php[`domain`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/deployment.rs#production/deployment/domain]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/deployment/admin/domain.go#production/deployment/domain]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Production/OwnDomain/AdminPanelProvider.php#production/deployment/domain]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 With the path `/`, the panel opens at `https://admin.shop.example.com`. The links in its emails use this host too. Two panels may share a domain if their paths differ.
 
-The domain must also be a host that Laravel trusts. By default, those are `APP_URL`'s host and its subdomains. Add any other domain to `TrustHosts`, as above, or its pages answer `400`.
+:rust[The domain must also be a host that Laravel trusts. By default, those are `APP_URL`'s host and its subdomains. Add any other domain to `TrustHosts`, as above, or its pages answer `400`.]:go[The domain must also be a host that Laravel trusts. By default, those are `APP_URL`'s host and its subdomains. Add any other domain to `TrustHosts`, as above, or its pages answer `400`.]:php[If you list your hosts with `trustHosts`, as above, the domain must be one that Laravel trusts, or its pages answer `400`. `APP_URL`'s host and its subdomains always are.]
 
 ## Sharing sessions between servers
 
@@ -353,7 +355,7 @@ These methods go on the panel:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Domain | `domain` | `Domain` | | Answer on one host. |
+| Domain | `domain` | `Domain` | `domain` | Answer on one host. |
 | Address | `path` | `Path` | `path` | Change where the panel opens on its host. |
 | Longest hold | `session_lock` | `SessionLock` | `sessionLock` | Set how long a request may hold its session. |
 | Longest wait | `session_lock_wait` | `SessionLockWait` | `sessionLockWait` | Set how long the next request waits. |

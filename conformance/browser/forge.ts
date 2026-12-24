@@ -15,8 +15,8 @@ interface Forge {
     database: (url: string) => Record<string, string>;
     // What Reverb needs besides, as it starts.
     reverb: Record<string, string>;
-    // Whether it renders the panel's pages with Node.
-    rendersOnServer: boolean;
+    // The variable that has it ask for the panel's pages from Node.
+    ssr: string;
     overrides: string;
     missing: RegExp[];
     // Whether it runs the Operations plugin.
@@ -28,7 +28,7 @@ const compiled = (binary: string) => ({
     serve: (port: number) => `exec "${binary}" serve --port ${port}`,
     database: (url: string) => ({ DATABASE_URL: url }),
     reverb: {},
-    rendersOnServer: true,
+    ssr: 'INERTIA_SSR',
 });
 
 // The PHP that is on the PATH here, since the servers run without it. Only a run that starts the PHP Forge asks.
@@ -76,10 +76,10 @@ const forges: Record<string, Forge> = {
         }),
         // It polls the cache for a restart, and ends where the seed has just dropped the cache's table.
         reverb: { CACHE_STORE: 'array' },
-        rendersOnServer: false,
+        ssr: 'INERTIA_SSR_ENABLED',
         overrides: 'resources/messages',
-        // It renders no page on the server, and runs none of the official plugins but Redirects.
-        missing: [/server-rendering\.spec/, /roles\.spec/],
+        // It runs none of the official plugins but Redirects.
+        missing: [/roles\.spec/],
         hasOperations: false,
     },
 };

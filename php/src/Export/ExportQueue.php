@@ -88,7 +88,7 @@ final readonly class ExportQueue
             $files->put($run->file(), $file);
             [$name, $parameters] = $run->origin->route($run->slug, 'exports.show', ['file' => basename($run->file())]);
             // The bell shows it on the host of each tenant.
-            $isAbsolute = $this->app->make(PanelDefinition::class)->tenancy->domain !== null;
+            $isAbsolute = $this->app->make(PanelDefinition::class)->host() !== null;
             $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.completed.title'))
                 ->status(Status::Success)
                 ->body(fn (): string => Catalog::current()->choice('exports.completed.body', $written))

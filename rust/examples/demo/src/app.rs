@@ -14,6 +14,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+            auth.discover("halogen");
         })
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).health("/up");

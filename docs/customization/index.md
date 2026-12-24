@@ -107,6 +107,7 @@ These values describe your package:
 | Files | `ASSETS`, `DIST` | `Assets` | `directory` | The built files:rust[, and their directory during development]. |
 | Shared code | `SHARED_MODULES` | `SharedModules` | `sharedModules` | The packages that components share with the panel, each with its file. |
 | Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | `pages`, `extension` | The directory and the file extension of your pages, so the panel can load the first one early. |
+| Server script | `SSR` | Not needed | `serverModule` | The file that [draws the pages on the server](../shared/renderer-contract.md#render-on-the-server), if you have one. |
 | Templates | `STUBS` | `Stubs` | `stubs` | The six [templates](../reference/commands.md#generators) that commands write components from. |
 
 A component must run on the same copy of a package as the panel. :rust[`SHARED_MODULES`]:go[`SharedModules`]:php[`sharedModules`] lists the packages of your framework. Halogen adds four packages of its own to that list, and your bundle must have a file for each:

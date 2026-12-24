@@ -61,6 +61,7 @@ A field that doesn't suit the type of its column isn't found here, but in the pa
 | `Two panels have the ID` | Give each panel another name in `Panel::make`. |
 | `have the same address` | Give one of the panels another `path` or a `domain`. |
 | `No panel has the ID` | Add the panel's provider to `bootstrap/providers.php`. |
+| `is no host, such as` | Give `domain` the host alone, without `https://` or a port. |
 | `has a home dashboard and a homeUrl()` | Keep only one of the two. |
 | `has widgets() and no home to show them on` | Add a [dashboard](../widgets/dashboards.md) with an empty slug. |
 
@@ -68,6 +69,7 @@ A field that doesn't suit the type of its column isn't found here, but in the pa
 
 | Message | What to do |
 |---|---|
+| `has no module that ssr() renders` | Leave out `ssr`, or choose a renderer that [draws on the server](../shared/renderer-contract.md#render-on-the-server). |
 | `which no module of assetModules() lists` | Name the component in the module, with `components` or `pages`. |
 | `isn't in the public directory` | Build your frontend, and deploy the files with your application. |
 | `names the color` … `which the panel doesn't have` | Register the color on the panel's `colors`. |

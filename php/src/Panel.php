@@ -202,6 +202,8 @@ final class Panel
 
     private ?int $maxPendingUploadBytes = null;
 
+    private bool $rendersOnServer = false;
+
     private function __construct(public readonly string $id)
     {
         $this->path = $id;
@@ -1505,6 +1507,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Renders the panel's pages on the server, through Inertia's server-side rendering, so that the first document holds the
+     * page's rows and fields. Run `php artisan halogen:ssr` on each deploy, and keep `php artisan inertia:start-ssr` running.
+     */
+    public function ssr(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->rendersOnServer = true;
+
+        return $this;
+    }
+
     /** Leaves the pages in the browser's history as they are, where they can be read after a logout. */
     public function withoutHistoryEncryption(): self
     {
@@ -1522,6 +1536,10 @@ final class Panel
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
             throw new InvalidDeclarations($problems);
+        }
+
+        if ($this->rendersOnServer && $this->hasUi && $this->renderer?->bundle()->serverModule === null) {
+            throw new LogicException("The [{$this->id}] panel's renderer has no module that ssr() renders its pages with.");
         }
 
         return new PanelDefinition(
@@ -1578,6 +1596,7 @@ final class Panel
             encryptsHistory: $this->encryptsHistory,
             allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
             maxPendingUploadBytes: $this->maxPendingUploadBytes,
+            rendersOnServer: $this->rendersOnServer,
         );
     }
 
@@ -1600,6 +1619,7 @@ final class Panel
             'assistant()' => $this->assistant !== null,
             'screens()' => $this->keepsScreens,
             'broadcasting()' => $this->isBroadcasting,
+            'ssr()' => $this->rendersOnServer,
             'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
         ]));
         if ($shown !== []) {

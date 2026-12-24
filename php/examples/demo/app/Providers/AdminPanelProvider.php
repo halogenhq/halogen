@@ -178,6 +178,9 @@ final class AdminPanelProvider extends PanelProvider
             ->contentSecurityPolicyReportToPanel()
             ->broadcasting()
             ->readinessRoute()
+            // An editor opens the posts from a link many times a day, so a deploy with `INERTIA_SSR_ENABLED` sends the rows with
+            // the page.
+            ->ssr()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
             ->discussionMail(DiscussionReason::Mention)
