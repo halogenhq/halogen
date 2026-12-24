@@ -1,5 +1,6 @@
 import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/vue';
+import { overlays } from '@ui-sdk/core/overlays';
 import { afterAll, afterEach, inject, vi } from 'vitest';
 
 declare global {
@@ -18,6 +19,9 @@ afterAll(() => vi.dynamicImportSettled());
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;
+
+// The panel's app draws the toasts, which a component that is rendered alone doesn't have around it.
+overlays.attachHost();
 
 // The page that a component's composables read, which `src/test/panel.ts` gives.
 vi.mock('@inertiajs/vue3', async (original) => {

@@ -1,5 +1,6 @@
 import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/svelte';
+import { overlays } from '@ui-sdk/core/overlays';
 import { flushSync } from 'svelte';
 import { afterAll, afterEach, inject, vi } from 'vitest';
 
@@ -27,6 +28,9 @@ afterAll(() => vi.dynamicImportSettled());
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;
+
+// The panel's app draws the toasts, which a component that is rendered alone doesn't have around it.
+overlays.attachHost();
 
 // The page that a component's rune modules read, which `src/test/page.svelte.ts` gives.
 vi.mock('@inertiajs/svelte', async (original) => {
