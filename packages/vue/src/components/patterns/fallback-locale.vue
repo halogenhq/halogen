@@ -15,6 +15,6 @@ const t = useTranslator();
         <template #render="{ props, children }">
             <span role="img" data-halogen-fallback-locale="" v-bind="props"><component :is="children" /></span>
         </template>
-        {{ locale }}
+        <template #default>{{ locale }}</template>
     </NameTip>
 </template>

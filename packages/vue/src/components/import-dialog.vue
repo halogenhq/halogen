@@ -155,7 +155,9 @@ const expected = computed(() =>
                         :aria-described-by="`${id}-file-hint`"
                         @files="(files) => choose(files[0] ?? null)"
                     >
-                        <span v-if="file" class="min-w-0 truncate font-medium text-foreground">{{ file.name }}</span>
+                        <template v-if="file" #default>
+                            <span class="min-w-0 truncate font-medium text-foreground">{{ file.name }}</span>
+                        </template>
                     </FileDropZone>
                     <FieldDescription :id="`${id}-file-hint`">{{ hint }}</FieldDescription>
                     <FieldError :errors="fileErrors.map((message) => ({ message }))" />
