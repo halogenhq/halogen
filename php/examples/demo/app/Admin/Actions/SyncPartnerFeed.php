@@ -34,7 +34,7 @@ final class SyncPartnerFeed extends ResourceAction
             ->label(__('Sync partner feed'))
             ->pastLabel(__('Synced the partner feed'))
             ->requiresConfirmation()
-            ->modalDescription(__("New articles become drafts. Existing titles and excerpts are overwritten."));
+            ->modalDescription(__('New articles become drafts. Existing titles and excerpts are overwritten.'));
     }
 
     public function handle(Input $input): ActionResult

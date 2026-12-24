@@ -268,7 +268,7 @@ describe('an email change', function () {
         actingAs($ada);
 
         patch('/harbour/profile', ['name' => 'ada', 'email' => 'new@example.com', 'current_password' => 'secret-password'])->assertRedirect('/harbour/profile');
-        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toContain("Open the link sent to new@example.com to finish the change");
+        expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toContain('Open the link sent to new@example.com to finish the change');
         [$verify] = changeLinks();
         get($verify)->assertRedirect('/harbour');
         expect($ada->refresh()->email)->toBe('new@example.com')->and(harbourToasts())->toBe(['Your email address is now new@example.com']);
@@ -364,7 +364,7 @@ describe('an email change', function () {
         actingAs($ada);
 
         patch('/harbour/profile', ['name' => 'ada', 'email' => 'bob@example.com', 'current_password' => 'secret-password'])->assertRedirect('/harbour/profile');
-        expect(harbourToasts())->toBe(["Open the link sent to bob@example.com to finish the change", 'Saved']);
+        expect(harbourToasts())->toBe(['Open the link sent to bob@example.com to finish the change', 'Saved']);
         get(changeLinks('bob@example.com')[0]);
         expect($ada->refresh()->email)->toBe('ada@example.com')->and(harbourToasts())->toBe(['This link has expired. Change your address again.']);
     });
@@ -489,7 +489,7 @@ describe('an impersonation', function () {
         $bob = Sailor::join('bob', ['password' => 'another-password']);
         actAs($bob);
 
-        deleteJson('/harbour/profile')->assertForbidden()->assertJsonPath('message', "Return to your account to delete it");
+        deleteJson('/harbour/profile')->assertForbidden()->assertJsonPath('message', 'Return to your account to delete it');
         patch('/harbour/profile', ['name' => 'bob', 'email' => 'ada2@example.com'])->assertRedirect('/harbour/confirm-password');
         getJson('/harbour/multi-factor-authentication/app/create')->assertStatus(423);
         Notification::assertNothingSent();

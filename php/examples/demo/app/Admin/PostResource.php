@@ -245,7 +245,7 @@ class PostResource extends Resource
                             ->nullable()
                             ->maxLength(500)
                             ->requiredIf($post->stage, Stage::Ready)
-                            ->helperText(__("Required before the post is ready"))
+                            ->helperText(__('Required before the post is ready'))
                             ->belowContent(Slot::characterCount()),
                         $this->content($post),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's

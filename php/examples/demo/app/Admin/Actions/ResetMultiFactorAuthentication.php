@@ -44,6 +44,6 @@ final class ResetMultiFactorAuthentication extends Action
     {
         $record->resetMultiFactorAuthentication();
 
-        return ActionResult::success(__("Two-factor authentication reset for :name", ['name' => $record->name]));
+        return ActionResult::success(__('Two-factor authentication reset for :name', ['name' => $record->name]));
     }
 }

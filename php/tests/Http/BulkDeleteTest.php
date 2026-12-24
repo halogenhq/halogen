@@ -81,7 +81,7 @@ it('leaves what the policy, another record or the reach of the user keeps, and s
     expect(toasted())->toBe([
         'status' => 'warning',
         'title' => 'Deleted 1, skipped 8',
-        'body' => "Post 1, Post 2, Post 3 and 2 more skipped: Unfeature it first. Post 6 failed: Other records use it. Change those first. 2 skipped.",
+        'body' => 'Post 1, Post 2, Post 3 and 2 more skipped: Unfeature it first. Post 6 failed: Other records use it. Change those first. 2 skipped.',
     ]);
     assertDatabaseCount('posts', 6);
 
@@ -99,7 +99,7 @@ it('deletes what the query of the list matches, but the records unticked since',
 
 it('deletes nothing where the list leaves out a part of the query, and says so of a hidden filter too', function () {
     article(['title' => 'rust one', 'featured' => true]);
-    $stale = ['status' => 'danger', 'title' => "The filters have changed, so nothing ran. Select the records again."];
+    $stale = ['status' => 'danger', 'title' => 'The filters have changed, so nothing ran. Select the records again.'];
     actingAs(user('admin'));
     foreach (['filter[unknown]=1', 'filter[status][]=draft&filter[status][]=gone', 'filter[featured]=maybe', 'tab=gone'] as $query) {
         bulkDelete(['all' => true], "?search=rust&{$query}")->assertRedirect('/admin/posts?page=1');

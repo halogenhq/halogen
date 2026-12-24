@@ -72,7 +72,7 @@ final class SettingsPage extends FormPage
                     ->columnSpanFull(),
                 Toggle::make($settings->comments_enabled_by_default)->label(__('Open new posts for comments'))->columnSpanFull(),
             ]),
-            Section::make(__('Search engines'))->description(__("Helps search engines show the magazine"))->aside()->schema([
+            Section::make(__('Search engines'))->description(__('Helps search engines show the magazine'))->aside()->schema([
                 CodeEditor::make($settings->structured_data)->language(Language::Json),
             ]),
         ]);

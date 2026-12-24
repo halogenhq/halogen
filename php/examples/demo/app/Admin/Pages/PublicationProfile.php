@@ -47,7 +47,7 @@ final class PublicationProfile extends FormPage
     {
         return Form::make([
             TextInput::make($publication->name)->required()->maxLength(255),
-            TextInput::make($publication->tagline)->maxLength(255)->helperText(__("Shown under the name on the website")),
+            TextInput::make($publication->tagline)->maxLength(255)->helperText(__('Shown under the name on the website')),
             FileUpload::make($publication->logo)->image()->disk('public')->directory('publications')->maxSize(512),
             ColorPicker::make($publication->color)->label(__('Accent')),
         ]);

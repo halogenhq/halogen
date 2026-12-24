@@ -58,7 +58,7 @@ final class RegisterPublication extends FormPage
                 ->maxLength(255)
                 ->uniqueIn((new Columns(Publication::class))->slug)
                 ->rule(new ReservedSlug(__('This address is taken. Choose another.'))),
-            TextInput::make($publication->tagline)->maxLength(255)->helperText(__("Shown under the name on the website")),
+            TextInput::make($publication->tagline)->maxLength(255)->helperText(__('Shown under the name on the website')),
         ]);
     }
 

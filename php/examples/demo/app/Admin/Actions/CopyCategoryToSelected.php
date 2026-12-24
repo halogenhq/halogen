@@ -32,7 +32,7 @@ final class CopyCategoryToSelected extends Action
             ->pastLabel(__('Copied the category to other posts'))
             ->icon(Icon::FolderInput)
             ->requiresConfirmation()
-            ->modalDescription(__("Replaces their category and subcategory"))
+            ->modalDescription(__('Replaces their category and subcategory'))
             ->modalSubmitActionLabel(__('Copy category'))
             ->accessSelectedRecords(CopyCategoryInput::class, fn (Columns $input): Column => $input->posts)
             ->visibleUsing(fn (Post $post): bool => $post->category_id !== null);

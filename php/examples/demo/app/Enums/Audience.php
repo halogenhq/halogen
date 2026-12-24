@@ -19,7 +19,7 @@ enum Audience: string implements HasLabel
     public static function descriptions(): array
     {
         return [
-            self::Beginners->value => __("New to the topic"),
+            self::Beginners->value => __('New to the topic'),
             self::Experts->value => __('Shipping it in production'),
         ];
     }

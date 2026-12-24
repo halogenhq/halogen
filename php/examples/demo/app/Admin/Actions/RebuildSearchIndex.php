@@ -31,7 +31,7 @@ final class RebuildSearchIndex extends PageAction
             ->pastLabel(__('Rebuilt the search index'))
             ->icon(Icon::ScanSearch)
             ->requiresConfirmation()
-            ->modalDescription(__("Runs in the background"))
+            ->modalDescription(__('Runs in the background'))
             ->queue('search')
             ->timeout(30 * 60)
             ->withoutOverlapping()

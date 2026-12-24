@@ -231,7 +231,7 @@ final class SubscriberResource extends Resource
         ])->formats(new Xlsx, new Csv)->options(SubscriberExportOptions::class, fn (Columns $options): array => [
             Toggle::make($options->mask_addresses)
                 ->label(__('Mask the addresses'))
-                ->helperText(__("For sponsor reports. Mailing needs full addresses.")),
+                ->helperText(__('For sponsor reports. Mailing needs full addresses.')),
         ]);
     }
 

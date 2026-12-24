@@ -126,7 +126,7 @@ final class IssueResource extends Resource
                     TextInput::make($issue->preheader)
                         ->translatable()
                         ->maxLength(150)
-                        ->helperText(__("Shown after the subject in the inbox")),
+                        ->helperText(__('Shown after the subject in the inbox')),
                     MorphToSelect::make($issue->lead, [
                         MorphType::make(Post::class, fn (Columns $post) => $post->title)->label(__('Post'))->tableSelect(),
                         MorphType::make(Meetup::class, fn (Columns $meetup) => $meetup->title)
@@ -184,7 +184,7 @@ final class IssueResource extends Resource
                 Select::records($story->post_id, Post::class, fn (Columns $post) => $post->title)
                     ->label(__('Post'))
                     ->searchable()
-                    ->helperText(__("Only if the magazine published it"))
+                    ->helperText(__('Only if the magazine published it'))
                     ->afterStateUpdated(fn (FormState $state) => $this->fillStory($state, $story)),
                 TextInput::make($story->title)->required()->maxLength(150),
                 Textarea::make($story->summary)->required()->rows(3)->maxLength(500),

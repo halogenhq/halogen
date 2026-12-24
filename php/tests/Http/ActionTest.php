@@ -227,7 +227,7 @@ it('goes to the pages of the built-in actions, and deletes through its own', fun
     run($post, 'edit')->assertRedirect("/desk/stories/{$post->id}/edit");
     run($post, 'view')->assertRedirect("/desk/stories/{$post->id}");
     run($used, 'delete')->assertStatus(302);
-    expect(toasted()['title'])->toBe("Other records use it. Change those first.");
+    expect(toasted()['title'])->toBe('Other records use it. Change those first.');
     run($post, 'delete')->assertRedirect('/desk/stories?search=rust');
     expect(toasted())->toBe(['status' => 'success', 'title' => 'Post deleted', 'body' => 'Rust in production'])->and(Post::query()->pluck('id')->all())->toBe([$used->id]);
     Event::assertDispatchedTimes(RecordDeleted::class, 1);

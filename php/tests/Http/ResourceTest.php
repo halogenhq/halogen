@@ -256,7 +256,7 @@ it('deletes a record that no other holds', function () {
     Comment::query()->forceCreate(['post_id' => $held->id, 'body' => 'Nice']);
     actingAs(user('admin'));
 
-    postJson("/admin/posts/{$held->id}/actions/delete")->assertConflict()->assertJsonPath('message', "Other records use it. Change those first.");
+    postJson("/admin/posts/{$held->id}/actions/delete")->assertConflict()->assertJsonPath('message', 'Other records use it. Change those first.');
     from("/admin/posts/{$post->id}/edit")->post("/admin/posts/{$post->id}/actions/delete")->assertStatus(302)->assertRedirect('/admin/posts');
     from('/admin/posts?page=2')->post("/admin/posts/{$post->id}/actions/delete")->assertNotFound();
     assertDatabaseCount('posts', 1);
