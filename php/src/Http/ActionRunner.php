@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\Action;
+use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BulkAction;
@@ -14,6 +15,7 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\Fail;
 use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\Input;
+use Halogen\Action\ReportedChanges;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\Skip;
@@ -63,6 +65,7 @@ final readonly class ActionRunner
         private RelationLinks $links,
         private WriteAnnouncer $announcer,
         private ActivityRecorder $log,
+        private ReportedChanges $reported,
     ) {}
 
     /**
@@ -79,7 +82,7 @@ final readonly class ActionRunner
         $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
             ? $input->handle(StoredRecord::connection($resource, $record), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
             : $handler->handle($record, $input), $action->name, null, $undo,
-            fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes));
+            fn (array $changes, array $reported): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes, $reported));
 
         return $this->onLocked($resource, $action, $found, $run, $version);
     }
@@ -97,7 +100,7 @@ final readonly class ActionRunner
         $isDownload = $action->own()->isDownload ?? false;
         $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
             $record = $isDownload ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
-            if ($action->isVersioned() && $version !== null && ! hash_equals((string) RecordVersion::of($resource, $record), $version)) {
+            if ($action->isVersioned() && RecordVersion::isStale($resource, $record, $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
             $this->access->authorizeAction($resource, $action, $record);
@@ -218,7 +221,7 @@ final readonly class ActionRunner
                 if (! $handler instanceof BulkAction) {
                     throw new LogicException("[{$run->action->name}] is no bulk action.");
                 }
-                $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), $run->action->name, $run->batch, $run->undo, fn (array $changes): object => $this->ran($run, $record, $changes));
+                $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), $run->action->name, $run->batch, $run->undo, fn (array $changes, array $reported): object => $this->ran($run, $record, $changes, $reported));
             });
             $outcome->succeed($key, $title);
         } catch (Skip $skipped) {
@@ -302,7 +305,7 @@ final readonly class ActionRunner
         }
         $title = $this->access->allows($run->resource, 'view', $record) ? $this->values->title($run->resource, $record) : null;
         $seen = $run->versions[$key] ?? null;
-        if ($run->action->isVersioned() && $seen !== null && ! hash_equals((string) RecordVersion::of($run->resource, $record), $seen)) {
+        if ($run->action->isVersioned() && RecordVersion::isStale($run->resource, $record, $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));
         }
         if (! $run->action->isVisible($record) || $run->action->isDisabled($record)) {
@@ -313,10 +316,13 @@ final readonly class ActionRunner
         return $answer->allowed() ? $record : throw new Skip(ActionStates::reason($answer) ?? '');
     }
 
-    /** @param array<string, mixed> $changes */
-    private function ran(BulkRun $run, Model $record, array $changes): BulkActionRan
+    /**
+     * @param  array<string, mixed>  $changes
+     * @param  list<ActionChange>  $reported
+     */
+    private function ran(BulkRun $run, Model $record, array $changes, array $reported = []): BulkActionRan
     {
-        return new BulkActionRan($this->panel->id, ManagedResource::classOf($run->resource), $record, $run->action->name, Auth::id(), $changes, $run->batch);
+        return new BulkActionRan($this->panel->id, ManagedResource::classOf($run->resource), $record, $run->action->name, Auth::id(), $changes, $run->batch, $reported);
     }
 
     /**
@@ -324,22 +330,22 @@ final readonly class ActionRunner
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Closure(): TResult  $handle
-     * @param  Closure(array<string, mixed>): object  $event
+     * @param  Closure(array<string, mixed>, list<ActionChange>): object  $event
      * @return TResult
      */
     private function watched(Resource $resource, Model $record, Closure $handle, string $action, ?string $batch, ?UndoLog $undo, Closure $event): mixed
     {
         $before = $this->log->snapshot($resource, $record);
         $stored = $record->getRawOriginal();
-        $result = $handle();
+        [$result, $reported] = $this->reported->during($handle);
         if ($resource->recordStore() !== null) {
             // The action wrote through the store, past the record.
             StoredRecord::reread($resource, $record);
         }
         $this->writer->keep($resource, $record);
-        $this->log->write($resource, $action, $before, $record, $batch);
+        $this->log->write($resource, $action, $before, $record, $batch, reported: $reported);
         $undo?->add($resource, $record, $stored);
-        Dispatch::event($event(self::changes($record, $stored)));
+        Dispatch::event($event(self::changes($record, $stored), $reported));
 
         return $result;
     }

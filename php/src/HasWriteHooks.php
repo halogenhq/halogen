@@ -86,7 +86,7 @@ trait HasWriteHooks
     public function saveRecord(Model $record): void
     {
         $store = StoredRecord::storeOf($this);
-        $store === null ? $record->saveOrFail() : StoredRecord::save($store, $record);
+        $store === null ? $record->saveOrFail() : StoredRecord::save($store, $record, ! $this instanceof Resource || $this->hasVersionCheck());
     }
 
     /** @param TModel $record */

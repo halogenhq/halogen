@@ -20,6 +20,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Docs\Actions;
+use Docs\ActivityLog;
 use Docs\BulkActions;
 use Docs\CommandPalette;
 use Docs\Modals;
@@ -169,6 +170,8 @@ it('declares what a resource can place', function (string $action) {
     Actions\ShipOrder::class,
     Actions\Shortcut\MarkAsShipped::class,
     Actions\ToggleFeatured::class,
+    ActivityLog\RotateKey::class,
+    ActivityLog\SetReorderPoint::class,
     BulkActions\CopyCategoryToSelected::class,
     BulkActions\EmailCustomers::class,
     BulkActions\MarkSelectedAsShipped::class,
@@ -178,6 +181,7 @@ it('declares what a resource can place', function (string $action) {
     Modals\Content\CancelOrder::class,
     Results\BookPickup::class,
     Results\CheckParcel::class,
+    Results\Data\MoveProduct::class,
     Results\ShipWithCarrier::class,
     Results\ToggleFeatured::class,
     Shop\MarkAsShipped::class,

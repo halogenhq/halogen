@@ -329,7 +329,7 @@ You may add routes under the panel's address using :rust[`authenticated_routes`]
 
 Halogen checks that the user may open the panel, and nothing else. If your route reads a record, check in the handler that the user may see it.
 
-For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. :rust[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:go[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:php[In a panel with tenants, those of `authenticatedRoutes` are under the tenant's address, and Halogen checks that the user belongs to it. Those of `routes` stay directly under the panel's address.]
+For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, they stay directly under the panel's address, without the tenant.
 
 If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[Laravel's `HandlePrecognitiveRequests` middleware] to the route.
 

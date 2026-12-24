@@ -9,6 +9,7 @@ use App\Admin\Actions\ApproveSelected;
 use App\Admin\Actions\MarkAsSpam;
 use App\Admin\Actions\MarkSelectedAsSpam;
 use App\Enums\CommentStatus;
+use App\Events\CommentPosted;
 use App\Models\Comment;
 use App\Models\Post;
 use Halogen\Action\ActionGroup;
@@ -193,6 +194,8 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->emptyStateHeading(__('No comments yet'))
             ->emptyStateDescription(__('Comments show here once a reader writes one.'))
             ->emptyStateIcon(Icon::MessageSquare)
+            // A reader's comment reaches the queue as the website saves it.
+            ->liveOnChannel(CommentPosted::class, 'comments.{tenant}')
             ->poll(30)
             ->pollingToggle()
             ->infiniteScroll()

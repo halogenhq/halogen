@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Plugins;
+namespace App\Admin\Plugins;
 
 // #region extending/build-a-plugin/reorder-points
 use App\Models\Product;

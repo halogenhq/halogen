@@ -64,6 +64,7 @@ By default, the panel doesn't start with a public disk, since anyone with the ad
 
 ## Logging in with another service
 
+:::rust
 Each service of a [social login](../users/social-login.md) needs an ID and a secret:
 
 | Service | Variables |
@@ -73,6 +74,29 @@ Each service of a [social login](../users/social-login.md) needs an ID and a sec
 | Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
 
 Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organization. The default is `common`, which accepts any account.
+:::
+
+:::go
+Each service of a [social login](../users/social-login.md) needs an ID and a secret:
+
+| Service | Variables |
+|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
+
+Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organization. The default is `common`, which accepts any account.
+:::
+
+:::php
+Each service of a [social login](../users/social-login.md) needs an entry in `config/services.php`, such as `github`:
+
+| Key | Holds |
+|---|---|
+| `client_id` | The ID that the service gave you. |
+| `client_secret` | The secret that goes with it. |
+| `redirect` | `null`. The panel builds the address itself. |
+:::
 
 ## Assistant
 

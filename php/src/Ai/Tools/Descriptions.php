@@ -175,7 +175,7 @@ final readonly class Descriptions
             'destructive' => Reach::destroys($action),
             'confirms' => $this->reach->confirms($at->resource, $action),
             'queued' => $shown->queued === true,
-            'requiresVersion' => $action->isVersioned(),
+            'requiresVersion' => $action->isVersioned() && $at->isVersioned(),
             'input' => $tool?->input === null ? $this->schemas->action($at->resource, $action) : JsonSchemas::ofInput($at->access::inputOf($tool->input)),
         ];
     }

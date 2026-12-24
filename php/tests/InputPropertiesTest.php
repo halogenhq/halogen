@@ -52,3 +52,13 @@ test('a field that no public property holds is a problem', function () {
 
     expect(InputClass::problems(Preferences::class, $fields, isMounted: true))->toBe(['[kept] is no public property of Preferences that a form may set.']);
 });
+
+test('the pairs of a key-value field fill an array', function () {
+    $input = new class implements Input
+    {
+        /** @var array<string> */
+        public array $names = [];
+    };
+
+    expect(InputClass::make($input::class, ['names' => (object) ['en' => 'Forge', '1' => 'One']])->names)->toBe(['en' => 'Forge', 1 => 'One']);
+});

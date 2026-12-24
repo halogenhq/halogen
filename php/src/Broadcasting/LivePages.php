@@ -15,11 +15,12 @@ use Halogen\Schema\BroadcastEvent;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Widgets\EagerProp;
 use Halogen\Widgets\Placement;
-use Halogen\Widgets\TableWidget;
+use Halogen\Widgets\ResourceWidget;
 use Halogen\Widgets\Widget;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Inertia\DeferProp;
 use Inertia\LiveProp;
 use Inertia\Mergeable;
@@ -71,7 +72,7 @@ final readonly class LivePages
     }
 
     /**
-     * The records of a table widget, and those of the models that it is `live()` with, where the user may list them.
+     * The records of a table widget or a calendar widget, and those of the models that it is `live()` with, where the user may list them.
      *
      * @param  Placement<*>  $placed
      * @param  Widget<*>  $widget
@@ -84,7 +85,7 @@ final readonly class LivePages
         }
 
         return $this->ofResources([
-            ...($widget instanceof TableWidget ? [$this->resources->get($widget->resource())] : []),
+            ...($widget instanceof ResourceWidget ? [$this->resources->get($widget->resource())] : []),
             ...array_filter(array_map($this->resources->ofModel(...), $placed->models)),
         ]);
     }
@@ -189,7 +190,8 @@ final readonly class LivePages
 
     private function channels(): ?Channels
     {
-        return ReverbServer::of($this->panel) === null ? null : Channels::of($this->panel, $this->tenant->get());
+        // A channel is a user's to follow.
+        return Auth::guest() || ReverbServer::of($this->panel) === null ? null : Channels::of($this->panel, $this->tenant->get());
     }
 
     /**

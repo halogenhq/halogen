@@ -191,7 +191,7 @@ final readonly class ProgramRecords
 
     public function version(Exposed $at, Model $record): int|string|null
     {
-        return $at->isVersioned() ? RecordVersion::of($at->resource, $record) : null;
+        return RecordVersion::of($at->resource, $record);
     }
 
     /**
@@ -516,7 +516,7 @@ final readonly class ProgramRecords
     {
         $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => ! $field instanceof FileUpload || $field->storage()->isPublic()));
         if ($at->access->withheld === []) {
-            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, ['version' => true]);
+            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, $at->isVersioned() ? ['version' => true] : []);
 
             // An item's file that isn't public has no URL here, and its path is nobody's business.
             return FormTree::map($fields, $values, fn (FieldAt $file): array => $file->field instanceof FileUpload && ! $file->field->storage()->isPublic() ? [$file->field->name() => null] : []);

@@ -8,21 +8,27 @@ use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Subscriber;
+use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 
-/** An issue as a reader receives it: the editor's note, which greets them by name, what the issue leads with, and its stories. */
-final class IssueEmail extends Notification
+/** An issue as a reader receives it, or an editor who tests it: the editor's note, which greets them by name, what the issue leads with, and its stories. */
+final class IssueEmail extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     public function __construct(public readonly Issue $issue) {}
 
     /** @return list<string> */
-    public function via(Subscriber $reader): array
+    public function via(Subscriber|User $reader): array
     {
         return ['mail'];
     }
 
-    public function toMail(Subscriber $reader): MailMessage
+    public function toMail(Subscriber|User $reader): MailMessage
     {
         $lead = $this->issue->lead;
         $mail = (new MailMessage)->subject($this->issue->subject)->greeting($this->issue->subject);
@@ -40,9 +46,9 @@ final class IssueEmail extends Notification
     }
 
     /** @return list<string> The paragraphs of the note, as plain text. */
-    private function note(Subscriber $reader): array
+    private function note(Subscriber|User $reader): array
     {
-        $values = ['first_name' => $reader->first_name, 'email' => $reader->email];
+        $values = ['first_name' => $reader instanceof User ? Str::before($reader->name, ' ') : $reader->first_name, 'email' => $reader->email];
         $note = preg_replace_callback('/<span data-type="mergeTag" data-id="(\w+)">.*?<\/span>/', fn (array $tag): string => e($values[$tag[1]] ?? ''), $this->issue->intro ?? '');
         $paragraphs = array_map(fn (string $paragraph): string => trim(html_entity_decode(strip_tags($paragraph))), explode('</p>', (string) $note));
 

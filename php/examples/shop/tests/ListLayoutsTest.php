@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Order;
+use Docs\Labels\Heading;
 use Docs\Tables\Board;
 use Docs\Tables\Calendar;
 use Docs\Tables\ClientSide;
@@ -15,6 +16,7 @@ use Docs\Tables\Rates;
 use Docs\Tables\Reordering;
 use Docs\Tables\Tabs;
 use Docs\Tables\Views;
+use Docs\Widgets\Placed;
 use Halogen\Table\Table;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -104,4 +106,25 @@ it("sorts and pages the carrier's rates", function () {
         ->and(data_get($rates('table[page]=2'), 'data.*.service'))->toBe(['Overnight'])
         ->and(data_get($rates('table[sort]=-price'), 'data.*.service'))->toBe(['Overnight', 'Economy'])
         ->and(data_get($rates(''), 'total'))->toBe(3);
+});
+
+it('puts the calendar of the products on a dashboard, as its preview does', function () {
+    /** @var TestCase $this */
+    ServesPanel::serve(ServesPanel::panel()->resources([Calendar\ProductResource::class])->pages([Placed\EmptyDashboard::class])->widgets([Calendar\Sales::class]));
+    ServesPanel::signIn(Role::Admin);
+    $data = decoded($this->panel()->widgetData(Calendar\Sales::class));
+    $scene = data_get(decoded(json_decode((string) file_get_contents(scene('tables/calendar/widget')))), 'data.preview');
+
+    foreach (['resource.table.columns', 'resource.table.calendar', 'query.layout', 'query.calendar'] as $part) {
+        expect(data_get($data, $part))->toEqual(data_get($scene, $part));
+    }
+});
+
+it('says when orders ship, and that one has', function () {
+    servesList(Heading\OrderResource::class);
+    $edit = fn (OrderStatus $status): mixed => get('/admin/orders/'.Order::query()->where('status', $status)->firstOrFail()->number.'/edit')->assertOk()->inertiaProps('heading');
+
+    expect(data_get(get('/admin/orders')->inertiaProps('heading'), 'subheading'))->toBe('Paid orders ship within two working days.')
+        ->and(data_get($edit(OrderStatus::Shipped), 'subheading'))->toStartWith('This order has shipped')
+        ->and($edit(OrderStatus::Pending))->toBeNull();
 });

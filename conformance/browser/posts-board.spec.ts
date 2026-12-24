@@ -11,7 +11,14 @@ const stage = (page: Page, name: string) => page.getByRole('region', { name, exa
 const card = (column: Locator, title: string) => column.getByRole('row', { name: title, exact: true });
 const total = (column: Locator) => column.getByRole('heading').locator('span').last();
 
+// The page that the save's redirect leads to, which moves the card for good. A move before it takes the focus with it.
 const written = (page: Page) =>
+    page.waitForResponse((response) => {
+        const save = response.request().redirectedFrom();
+        return save?.method() === 'PATCH' && save.url().endsWith('/columns/stage');
+    });
+
+const answered = (page: Page) =>
     page.waitForResponse(
         (response) => response.request().method() === 'PATCH' && response.url().endsWith('/columns/stage'),
     );
@@ -234,7 +241,7 @@ test.describe('a contributor', () => {
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowRight');
         await expect(card(ready, title)).toBeVisible();
-        const refused = written(page);
+        const refused = answered(page);
         await page.keyboard.press('Space');
         expect((await refused).status()).toBe(403);
         const region = said['notifications.heading'];
@@ -244,7 +251,7 @@ test.describe('a contributor', () => {
         await expect(card(drafts, title)).toBeVisible();
         await expect(total(ready)).toHaveText(waiting);
 
-        const refusedDrop = written(page);
+        const refusedDrop = answered(page);
         await dragOntoTitle(page, card(drafts, title), ready, title);
         expect((await refusedDrop).status()).toBe(403);
         await expect(card(drafts, title)).toBeVisible();

@@ -171,6 +171,35 @@ final readonly class HalogenPage
     }
 
     /**
+     * One of the views that the list's Views menu holds, with the query that it keeps in `state.query`.
+     *
+     * @return array<mixed>
+     */
+    public function savedView(string $name): array
+    {
+        $views = $this->savedViews();
+
+        return array_find($views, fn (array $view): bool => ($view['name'] ?? null) === $name)
+            ?? Assert::fail($this->told("has no saved view [{$name}]. It has {$this->listed(array_column($views, 'name'))}"));
+    }
+
+    public function assertSavedViewMissing(string $name): self
+    {
+        Assert::assertNotContains($name, array_column($this->savedViews(), 'name'), $this->told("has the saved view [{$name}]"));
+
+        return $this;
+    }
+
+    /** @return list<array<mixed>> */
+    public function savedViews(): array
+    {
+        $menu = $this->table()['savedViews'] ?? Assert::fail($this->told('has no Views menu'));
+
+        /** @var list<array<mixed>> */
+        return is_array($menu) ? $menu['views'] ?? [] : [];
+    }
+
+    /**
      * What the form that the page shows sends.
      *
      * @internal

@@ -137,6 +137,11 @@ final class ManagedResource extends Resource
         return $this->related->version($columns);
     }
 
+    public function hasVersionCheck(): bool
+    {
+        return $this->related->hasVersionCheck();
+    }
+
     public function formLocked(Model $record): ?string
     {
         return $this->related->formLocked($record);

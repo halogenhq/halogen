@@ -124,9 +124,10 @@ use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Transfers\TransferProblems;
+use Halogen\Widgets\CalendarWidget;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\RelatedTrend;
-use Halogen\Widgets\TableWidget;
+use Halogen\Widgets\ResourceWidget;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -756,6 +757,9 @@ final class Declarations
             return;
         }
         $at = self::at($resource)."::version(): [{$column->name()}]";
+        if (! $resource->hasVersionCheck()) {
+            $this->problems[] = "{$at} counts the saves, which hasVersionCheck() doesn't check. Remove one of them.";
+        }
         if ($column->model() !== $resource->model()) {
             $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
 
@@ -833,6 +837,9 @@ final class Declarations
         )), [Operation::Create, Operation::Edit]));
         foreach (array_unique($written) as $name) {
             $this->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
+        }
+        if ($isPage && $resource->hasVersionCheck() && ! $resource instanceof ResourceWithoutPages && ! $resource instanceof PageResource && array_any($form->fields, fn (Field $field): bool => $this->isNamed($field) && $field->name() === 'version')) {
+            $this->problems[] = "{$at}: a save carries the version of its record in [version]. Name the field otherwise, or return false from hasVersionCheck().";
         }
         foreach ($isItem ? [] : array_filter($form->fields, fn (Field $field): bool => $field->isDistinct) as $field) {
             $this->problems[] = "{$at}: [{$field->name()}] is `distinct()` among the items of a list, and it's in none.";
@@ -2304,9 +2311,12 @@ final class Declarations
                 }
             }
             $shown = $widget->widget();
-            $nested = $shown instanceof TableWidget ? $this->resources[$shown->resource()] ?? null : null;
+            $nested = $shown instanceof ResourceWidget ? $this->resources[$shown->resource()] ?? null : null;
             if ($nested?->parentResource() !== null) {
                 $this->problems[] = "{$onIt} shows the table of ".$nested::class.', whose records have their pages under a parent record. Show another resource\'s.';
+            }
+            if ($shown instanceof CalendarWidget && $nested !== null && $nested->resolveTable()->calendar === null) {
+                $this->problems[] = "{$onIt} shows the calendar of ".$nested::class.', whose table has none. Give it one with `calendar()`.';
             }
             if ($widget->ability !== null) {
                 $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ($isOfRecord || ! in_array(HeaderPage::Index, $widget->pages, true)));

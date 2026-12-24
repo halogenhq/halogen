@@ -120,15 +120,17 @@ If the user may create records, they may also select a day or a few hours. The c
 
 ## Putting a calendar on a dashboard
 
-You may show the calendar of a resource on a [dashboard](../widgets/dashboards.md). Return a :rust[`CalendarWidget`]:go[`widgets.NewCalendarWidget`] from your widget. This one opens on the agenda, using the :rust[`view`]:go[`View`] method:
+You may show the calendar of a resource on a [dashboard](../widgets/dashboards.md). :rust[Return a `CalendarWidget` from your widget]:go[Return a `widgets.NewCalendarWidget` from your widget]:php[Extend `CalendarWidget` and name the resource]. This one opens on the agenda, using the :rust[`view`]:go[`View`]:php[`view`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/widget]{meta='title="src/admin/widgets/sales.rs" preview="A widget headed Sales that lists the products of November 2026 by the day that their sales start."'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/widgets/sales.go#tables/calendar/widget]{meta='title="admin/widgets/sales.go"'}
 
+::include[../../php/examples/shop/docs/app/Tables/Calendar/Sales.php#tables/calendar/widget]{meta='title="app/Admin/Widgets/Sales.php"'}
+
 The resource's table must have a calendar of its own. The widget shows it across the width of the dashboard, to users who may list the records.
 
-You may narrow the records with :rust[`query_with`]:go[`QueryFunc`] and :rust[`filter`]:go[`Filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
+You may narrow the records with :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
 
 ## Available methods
 
@@ -143,9 +145,9 @@ You may narrow the records with :rust[`query_with`]:go[`QueryFunc`] and :rust[`f
 
 ### Calendar widget
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Widget | `CalendarWidget::new` | `NewCalendarWidget` | Show the calendar of a resource. |
-| First view | `view` | `View` | Open on another view than the table's. |
-| Records | `query_with` | `QueryFunc` | Narrow the records for good. |
-| Filter | `filter` | `Filter` | Set a filter to start with. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Widget | `CalendarWidget::new` | `NewCalendarWidget` | `CalendarWidget` | Show the calendar of a resource. |
+| First view | `view` | `View` | `view` | Open on another view than the table's. |
+| Records | `query_with` | `QueryFunc` | `queryUsing` | Narrow the records for good. |
+| Filter | `filter` | `Filter` | `filter` | Set a filter to start with. |

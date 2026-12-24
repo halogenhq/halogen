@@ -31,6 +31,11 @@ final class IssuePolicy
         return $this->edits($user);
     }
 
+    public function sendTest(User $user, Issue $issue): Response
+    {
+        return $this->edits($user);
+    }
+
     public function send(User $user, Issue $issue): Response
     {
         return $issue->status === IssueStatus::Sent ? Response::deny(__('The issue is already sent.')) : $this->edits($user);

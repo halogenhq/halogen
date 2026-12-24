@@ -50,6 +50,11 @@ final class ActivityResource extends Resource
         return self::word('title');
     }
 
+    public function navigationLabel(): string
+    {
+        return self::word('title');
+    }
+
     public function form(Columns $columns): Form
     {
         return Form::make([]);

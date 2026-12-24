@@ -18,6 +18,7 @@ use Halogen\Schema\ActivityChange;
 use Halogen\Schema\ActivityKind;
 use Halogen\Schema\Operation;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -51,9 +52,10 @@ final readonly class ActivityRestore
      */
     public function refusal(ActivityLogEntry $entry, array $shown, string $name): ?string
     {
+        $change = array_find($shown, fn (ActivityChange $change): bool => $change->field === $name);
+        $name = $this->projection->fieldOf($name)?->name() ?? $name;
         $declared = $this->resource->resolveForm()->fields;
         $field = array_find($declared, fn (Field $field): bool => $field->name() === $name);
-        $change = array_find($shown, fn (ActivityChange $change): bool => $change->field === $name);
 
         return match (true) {
             $field === null || $field->isInput() && ! $field->isWriteOnly() => 'not_kept',
@@ -76,14 +78,14 @@ final readonly class ActivityRestore
      */
     public function values(ActivityLogEntry $entry, ?array $asked): array
     {
-        $shown = $this->projection->changes($entry->changes);
+        $shown = array_values(array_filter($this->projection->changes($entry->changes), fn (ActivityChange $change): bool => $change->component !== Absent::Property || $change->masked === true));
         $old = array_combine(array_map(fn (ActivityChange $change): string => $change->field, $shown), array_map(fn (ActivityChange $change): mixed => $change->old, $shown));
         $names = array_values(array_unique(array_filter($asked ?? array_keys($old), is_string(...))));
         $refusals = [];
         foreach (count($names) > self::MAX_FIELDS ? [] : $names as $name) {
             $reason = $this->refusal($entry, $shown, $name);
             if ($reason !== null) {
-                $refusals[$name] = Catalog::current()->message("activity.restore.{$reason}", ['label' => ($this->projection->fields[$name] ?? null)?->resolvedLabel() ?? $name]);
+                $refusals[$name] = Catalog::current()->message("activity.restore.{$reason}", ['label' => $this->projection->fieldOf($name)?->resolvedLabel() ?? $name]);
             }
         }
         if ($asked !== null && $refusals !== []) {
@@ -94,7 +96,18 @@ final readonly class ActivityRestore
             throw ValidationException::withMessages(['fields' => Catalog::current()->message('activity.restore.none')]);
         }
 
-        return array_intersect_key($old, array_flip($names));
+        $values = $byLanguage = [];
+        foreach ($names as $name) {
+            $field = $this->projection->fieldOf($name)?->name() ?? $name;
+            if ($field === $name) {
+                $values[$name] = $old[$name];
+            } else {
+                // The write keeps the languages that the restore leaves out.
+                $byLanguage[$field][Str::after($name, '.')] = $old[$name];
+            }
+        }
+
+        return [...$values, ...$byLanguage];
     }
 
     /** An update and a run of an action on the record hold what each field held before. */

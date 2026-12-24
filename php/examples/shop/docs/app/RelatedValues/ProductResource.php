@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Docs\RelatedValues;
 
+use App\Admin\Plugins\ReorderPoints;
 use App\Models\Product;
-use App\Plugins\ReorderPoints;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\CustomEntry;

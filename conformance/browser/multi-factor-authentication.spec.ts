@@ -148,8 +148,8 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     errors,
 }) => {
     test.skip(browserName !== 'chromium', "the virtual authenticator is Chromium's");
-    // Adding a passkey asks the admin to confirm it's them first.
-    errors.allow(/status of 423/);
+    // Adding a passkey asks the admin to confirm it's them first, and what a page still loads as she logs out is refused.
+    errors.allow(/status of (423|401)/);
     await logInThroughForm(page, 'admin');
 
     // The laptop's fingerprint reader, as the browser's virtual authenticator.

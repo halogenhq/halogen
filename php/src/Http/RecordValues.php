@@ -145,7 +145,9 @@ final readonly class RecordValues
     {
         $values = $resource->mutateBeforeFill($record, $this->held($record, $fields));
 
-        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), 'version' => RecordVersion::of($resource, $record)]);
+        $version = RecordVersion::of($resource, $record);
+
+        return $this->record($resource, $record, [...$entries, ...$this->encode($fields, $this->hydrate($record, $fields, $values)), ...($version === null ? [] : ['version' => $version])]);
     }
 
     /**

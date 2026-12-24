@@ -105,7 +105,7 @@ Settings that differ between your computer and production are environment variab
 STOCK_ALERTS_THRESHOLD=20
 ```
 
-Stock alerts counts the active products with fewer units than this number. The default is 10, and the application doesn't start if it is below 1.:rust[ A product may also have a [limit of its own](build-a-plugin.md#keep-a-products-reorder-point), which is used in place of the setting.]:go[ A product may also have a [limit of its own](build-a-plugin.md#keep-a-products-reorder-point), which is used in place of the setting.]
+Stock alerts counts the active products with fewer units than this number. The default is 10, and the application doesn't start if it is below 1. A product may also have a [limit of its own](build-a-plugin.md#keep-a-products-reorder-point), which is used in place of the setting.
 
 :::rust
 You may also change such a setting in your code. Edit the plugin's configuration where you configure the application:

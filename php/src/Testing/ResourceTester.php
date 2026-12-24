@@ -18,6 +18,7 @@ use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Schema\TableLayout;
 use Halogen\Table\Lens;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -277,6 +278,43 @@ final class ResourceTester
             ...($mapping === [] ? [] : ['mapping' => $mapping]),
             ...($options === [] ? [] : ['options' => json_encode($options, JSON_THROW_ON_ERROR)]),
         ], $this->list());
+    }
+
+    /**
+     * Saves the list's search, filters, sort and tab as one of the user's views, as the dialog of the Views menu does. A
+     * layout of the columns may go with them.
+     */
+    public function saveView(string $name, ?TableLayout $layout = null, bool $isShared = false, bool $isDefault = false): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path('saved-views'), [
+            'name' => $name,
+            'query' => http_build_query($this->query),
+            'layout' => self::layout($layout),
+            'shared' => $isShared,
+            'isDefault' => $isDefault,
+        ], $this->path());
+    }
+
+    /**
+     * Changes one of the user's views. Another user's isn't found, even a shared one.
+     *
+     * @param  array{name?: string, query?: string, layout?: TableLayout|null, shared?: bool, isDefault?: bool}  $changes
+     */
+    public function updateView(string $id, array $changes): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->path("saved-views/{$id}"), isset($changes['layout']) ? [...$changes, 'layout' => self::layout($changes['layout'])] : $changes, $this->path());
+    }
+
+    public function deleteView(string $id): PanelResponse
+    {
+        return $this->panel->write('DELETE', $this->path("saved-views/{$id}"), [], $this->path());
+    }
+
+    /** @return array<mixed>|null As the browser sends it. */
+    private static function layout(?TableLayout $layout): ?array
+    {
+        /** @var array<mixed>|null */
+        return json_decode(json_encode($layout, JSON_THROW_ON_ERROR), associative: true);
     }
 
     /**

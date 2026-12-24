@@ -6,6 +6,8 @@ namespace Database\Seeders;
 
 use App\Models\Publication;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 
 final class PublicationSeeder extends Seeder
 {
@@ -13,6 +15,7 @@ final class PublicationSeeder extends Seeder
 
     public function run(): void
     {
+        Storage::disk('public')->put('publications/forge.svg', File::get(public_path('logo-mark.svg')));
         $forge = Publication::query()->create([
             'name' => 'The Forge',
             'slug' => 'forge',

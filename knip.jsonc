@@ -47,9 +47,11 @@
             "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
-        // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it.
+        // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it. Only the PHP
+        // Forge's run needs `php`.
         "conformance/browser": {
             "playwright": false,
+            "ignoreBinaries": ["php"],
             "entry": ["playwright.config.ts", "trace-report.ts", "*.spec.ts", "*.setup.ts"]
         }
     }

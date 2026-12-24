@@ -1,31 +1,35 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{ __('Log in') }} - {{ config('app.name') }}</title>
-        <style>
-            :root { color-scheme: light dark; }
-            body { font: 1rem/1.5 system-ui, sans-serif; margin: 10vh auto; max-width: 22rem; padding: 0 1rem; }
-            label, input:not([type='checkbox']), button { box-sizing: border-box; display: block; font: inherit; width: 100%; }
-            input:not([type='checkbox']) { margin: 0.25rem 0 1rem; padding: 0.5rem; }
-            button { margin: 1rem 0; padding: 0.5rem; }
-        </style>
-    </head>
-    <body>
-        <h1>{{ config('app.name') }}</h1>
-        <form method="post" action="{{ route('login.store') }}">
+@extends('layouts.site')
+
+@section('head')
+    <meta name="robots" content="noindex">
+    <title>Log in · The Forge</title>
+@endsection
+
+@section('content')
+    <section class="card" aria-labelledby="login-heading">
+        <h1 id="login-heading">Log in to write for The Forge</h1>
+        <form method="post" action="{{ route('login.store') }}" class="stack">
             @csrf
-            <label for="email">{{ __('Email') }}</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus @error('email') aria-invalid="true" aria-describedby="email-error" @enderror />
-            @error('email')
-                <p id="email-error" role="alert">{{ $message }}</p>
-            @enderror
-            <label for="password">{{ __('Password') }}</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
-            <label><input name="remember" type="checkbox" value="1" /> {{ __('Remember me') }}</label>
-            <button>{{ __('Log in') }}</button>
+            <p class="stack">
+                <label for="email">Email address</label>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="username" required autofocus @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
+                @error('email')
+                    <span id="email-error" role="alert">{{ $message }}</span>
+                @enderror
+            </p>
+            <p class="stack">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" autocomplete="current-password" required @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
+                @error('password')
+                    <span id="password-error" role="alert">{{ $message }}</span>
+                @enderror
+            </p>
+            <p>
+                <label class="check"><input type="checkbox" name="remember" value="1"> Remember me</label>
+            </p>
+            <button type="submit">Log in</button>
         </form>
-        <a href="{{ route('halogen.write.register') }}">{{ __('Write for us') }}</a>
-    </body>
-</html>
+    </section>
+    <p class="muted">New to The Forge? <a href="{{ route('halogen.write.register') }}">Sign up to write for us</a>.</p>
+    <p class="muted">Staff of the newsroom log in to <a href="{{ route('halogen.admin.login') }}">the admin panel</a>.</p>
+@endsection

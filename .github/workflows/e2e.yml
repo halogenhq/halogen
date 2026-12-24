@@ -1,8 +1,9 @@
 name: e2e
 
 # The browser suite, conformance/browser, against each Forge on PostgreSQL: ci.yml calls it for a pull request labelled
-# `e2e`, and full.yml with WebKit. It runs in Playwright's Linux image on arm64. The feature tests hold the other
-# engines (full.yml): nothing that a browser adds depends on one.
+# `e2e`, and full.yml with WebKit. It runs in Playwright's Linux image on arm64, but for PHP's, whose image has no PHP
+# 8.4: its jobs run on the runner itself, the same release of Ubuntu, with the browsers that Playwright installs. The
+# feature tests hold the other engines (full.yml): nothing that a browser adds depends on one.
 
 on:
   workflow_call:
@@ -19,7 +20,7 @@ on:
 permissions: {}
 
 jobs:
-  # Each Forge's console, built once for its shards and its trace.
+  # The console of each Forge that compiles, built once for its shards and its trace.
   forge:
     name: forge (${{ matrix.language }})
     runs-on: ubuntu-24.04-arm
@@ -70,13 +71,14 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # An empty image runs the job on the runner.
     container:
-      image: mcr.microsoft.com/playwright:v${{ needs.forge.outputs.playwright }}-noble
+      image: ${{ matrix.language != 'php' && format('mcr.microsoft.com/playwright:v{0}-noble', needs.forge.outputs.playwright) || '' }} # zizmor: ignore[unpinned-images] the lock file's release
       options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, go]
+        language: [rust, go, php]
         shard: [1, 2, 3, 4]
     # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
     # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
@@ -89,11 +91,13 @@ jobs:
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       HALOGEN_LANGUAGE: ${{ matrix.language }}
-      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
+      DATABASE_URL: postgres://postgres:password@${{ matrix.language == 'php' && 'localhost' || 'postgres' }}:5432/halogen_demo
       E2E_TAG: '@${{ matrix.language }}'
       # The languages' shards share their numbers, and the report job gathers their blob reports in one directory.
       PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.language }}-${{ matrix.shard }}.zip
@@ -107,6 +111,10 @@ jobs:
           language: ${{ matrix.language }}
       - uses: ./.github/actions/setup-node
       - run: npm ci
+      - if: matrix.language == 'php'
+        env:
+          WEBKIT: ${{ inputs.webkit && 'webkit' || '' }}
+        run: npx playwright install --with-deps chromium ${WEBKIT:+"$WEBKIT"}
       - working-directory: conformance/browser
         env:
           SHARD: ${{ matrix.shard }}/4
@@ -126,8 +134,9 @@ jobs:
           if-no-files-found: ignore
 
   # What the dashboard, the posts list and the post form take to load and to use, on each Forge, with its pages drawn by
-  # the browser and rendered by the server, as a report: the job's summary has the table, and the artifact the same
-  # numbers, which compare two commits. A page that the server renders must paint its content with the document.
+  # the browser and, where the implementation has server rendering, rendered by the server. It's a report: the job's
+  # summary has the table, and the artifact the same numbers, which compare two commits. A page that the server renders
+  # must paint its content with the document.
   trace:
     name: trace (${{ matrix.language }})
     needs: forge
@@ -136,17 +145,18 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # An empty image runs the job on the runner.
     container:
-      image: mcr.microsoft.com/playwright:v${{ needs.forge.outputs.playwright }}-noble
+      image: ${{ matrix.language != 'php' && format('mcr.microsoft.com/playwright:v{0}-noble', needs.forge.outputs.playwright) || '' }} # zizmor: ignore[unpinned-images] the lock file's release
       options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, go]
+        language: [rust, go, php]
     services: *services
     env:
       HALOGEN_LANGUAGE: ${{ matrix.language }}
-      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
+      DATABASE_URL: postgres://postgres:password@${{ matrix.language == 'php' && 'localhost' || 'postgres' }}:5432/halogen_demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,6 +167,8 @@ jobs:
           language: ${{ matrix.language }}
       - uses: ./.github/actions/setup-node
       - run: npm ci
+      - if: matrix.language == 'php'
+        run: npx playwright install --with-deps chromium
       - run: npm run trace --workspace halogen-browser
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

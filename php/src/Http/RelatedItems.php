@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
+use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\PanelResources;
@@ -428,7 +430,7 @@ final readonly class RelatedItems
     }
 
     /**
-     * The values of an event, without what the items' models hide.
+     * The values of an event, without the passwords of the form and what the items' models hide.
      *
      * @param  Repeater<*>|RelatedRecord  $list
      * @param  array<array-key, mixed>  $items
@@ -439,9 +441,14 @@ final readonly class RelatedItems
         return $list->map($items, function (array $values, ItemForm $form): array {
             $hidden = is_a($form->class, Model::class, true) ? (new ($form->class))->getHidden() : [];
             $values = array_diff_key($values, array_flip($hidden));
-            foreach (self::of($form->form->fields) as $name => $nested) {
-                if (is_array($values[$name] ?? null)) {
-                    $values[$name] = self::told($nested, $values[$name]);
+            foreach ($form->form->fields as $field) {
+                $name = $field->name();
+                if ($field->isWriteOnly()) {
+                    unset($values[$name]);
+                } elseif (is_array($values[$name] ?? null) && ($field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson())) {
+                    $values[$name] = self::told($field, $values[$name]);
+                } elseif ($field instanceof ListField && isset($values[$name])) {
+                    $values[$name] = ActivityRecorder::withoutSecrets($field, $values[$name]);
                 }
             }
 

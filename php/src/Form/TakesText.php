@@ -52,6 +52,16 @@ trait TakesText
         return $this;
     }
 
+    /** @internal The field of one language, as a change of that language alone shows. */
+    public function inOneLanguage(): static
+    {
+        $field = clone $this;
+        $field->isTranslatable = false;
+        $field->neededLocales = [];
+
+        return $field;
+    }
+
     public function isTranslatable(): bool
     {
         return $this->isTranslatable;

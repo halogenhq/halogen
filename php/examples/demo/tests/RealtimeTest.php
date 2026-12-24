@@ -37,12 +37,12 @@ function followed(string $path, string $prop): array
 
 it('keeps the moderators\' queue, its count and its badge live', function () {
     actAs(Role::Moderator);
-    $comments = ['halogen.admin.forge.comments' => ['RecordsChanged']];
+    $comments = ['halogen.admin.forge.comments' => ['RecordsChanged'], 'comments.forge' => ['CommentPosted']];
 
     get('/admin/forge/comments?page=1')->assertInertia(fn (AssertableInertia $page) => $page->where('resource.table.pollingInterval', 30_000)->where('resource.table.pollingToggle', true)->etc());
     expect(followed('/admin/forge/comments?page=1', 'tabCounts'))->toBe($comments)
         ->and(followed('/admin/forge', 'widget:audience-overview'))->toBe($comments)
-        ->and(followed('/admin/forge', 'navigationBadges'))->toBe(['halogen-navigation.admin.forge' => ['halogen.navigation-badges']]);
+        ->and(followed('/admin/forge', 'navigationBadges'))->toBe(['halogen-navigation.admin.forge' => ['halogen.navigation-badges'], 'comments.forge' => ['CommentPosted']]);
 
     Event::fake([RecordsChanged::class]);
     $comment = Comment::query()->where('status', CommentStatus::Pending)->whereHas('post', fn ($post) => $post->whereBelongsTo(magazine()))->firstOrFail();

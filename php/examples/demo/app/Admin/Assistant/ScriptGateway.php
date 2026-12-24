@@ -60,7 +60,8 @@ final readonly class ScriptGateway implements StepTextGateway
             yield new TextDelta((string) Str::uuid7(), 'text', $delta, 0);
         }
 
-        return new StepResponse($text, $calls, $calls === [] ? FinishReason::Stop : FinishReason::ToolCalls, new TextUsage(0, 0), new Meta('script', 'script'));
+        // The run estimates a step that counts no token, and scripted answers would spend the day's budget.
+        return new StepResponse($text, $calls, $calls === [] ? FinishReason::Stop : FinishReason::ToolCalls, new TextUsage(1, 0), new Meta('script', 'script'));
     }
 
     /**
