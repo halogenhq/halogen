@@ -24,6 +24,8 @@ final readonly class EmailVerificationController
 {
     private const int PER_MINUTE = 2;
 
+    private const int OPENED_PER_MINUTE = 6;
+
     public function __construct(private PanelDefinition $panel, private EmailVerification $verification) {}
 
     public function show(): Response|RedirectResponse
@@ -51,10 +53,19 @@ final readonly class EmailVerificationController
         return redirect()->back(fallback: $this->verification->promptUrl());
     }
 
-    public function verify(Request $request, string $id, string $hash): RedirectResponse
+    /** Says the same of every link that doesn't work, whether it's altered, late, of another user or of an old address. */
+    public function verify(Request $request, AccountThrottle $throttle): RedirectResponse
     {
+        $wait = $throttle->hit('open-verify-email', (string) Auth::id(), self::OPENED_PER_MINUTE);
+        if ($wait !== null) {
+            throw new TooManyRequestsHttpException($wait);
+        }
         $user = Auth::user();
-        abort_unless($request->hasValidSignature(absolute: false) && $user instanceof MustVerifyEmail && $this->verification->verify($user, $id, $hash), 403);
+        if (! $user instanceof MustVerifyEmail || ! $request->hasValidSignature(absolute: false) || ! $this->verification->verify($user, $request->string('hash')->toString())) {
+            Notification::make(Catalog::current()->message('auth.email_verification.expired'))->status(Status::Danger)->send();
+
+            return redirect()->to($this->verification->promptUrl());
+        }
 
         return $this->goOn();
     }

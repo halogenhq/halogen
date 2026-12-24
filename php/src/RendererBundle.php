@@ -22,6 +22,7 @@ final readonly class RendererBundle
      * @param  string  $package  Its npm package, which a host's own components import, and its `app.css` a compiled theme.
      * @param  string  $stubs  The directory of the generators' stubs: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`.
      * @param  array<string, string>  $sharedModules  The bundle's file for each bare specifier that a host's components share with the panel.
+     * @param  string|null  $serverModule  The file that `ssr()` renders the pages with: one ES module that runs on Node with no other package, and exports `render(page)` and `serve()`.
      */
     public function __construct(
         public string $id,
@@ -31,6 +32,7 @@ final readonly class RendererBundle
         public string $package,
         public string $stubs,
         public array $sharedModules = [],
+        public ?string $serverModule = null,
     ) {}
 
     /**

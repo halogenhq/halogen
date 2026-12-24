@@ -63,7 +63,7 @@ Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you 
 Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
-You don't need Node to run a panel.:rust[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:go[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]
+You don't need Node to run a panel.:rust[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:go[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:php[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]
 
 In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
 

@@ -59,6 +59,7 @@ A panel only has the endpoints of the features that it turns on. A developer may
 | `GET`, `POST forgot-password` | Sends a link to reset the password. |
 | `GET reset-password/{token}`, `POST reset-password` | Sets another password with the link. |
 | `GET`, `POST verify-email` | Asks the user to verify their address, and sends the link again. |
+| `GET verify-email/verify` | Verifies the address, from the link in the email. |
 | `GET`, `POST confirm-password` | Asks who the user is before an important action. |
 | `POST confirm-password/codes` | Sends another code for that page. |
 | `GET auth/{provider}/redirect`, `GET auth/{provider}/callback` | Logs in with another service, such as GitHub. |
@@ -320,6 +321,7 @@ The server limits how often a user or a network may call some endpoints. A netwo
 | Asking for a link to reset the password | 2 for the network |
 | Registration, setting the password with the link | 2 for the network, and 2 for the account |
 | Asking for a verification email, a change of address or a code by email | 2 for each user |
+| Opening a link that verifies an address | 6 for each user |
 | Links that change an address, starting an impersonation | 6 for the user, and 6 for the network |
 | `ready` | 6 for the network |
 | `GET login/passkey` and `/.well-known/passkey-endpoints` | 60 for the network |

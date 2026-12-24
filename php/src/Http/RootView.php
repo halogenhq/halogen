@@ -27,6 +27,7 @@ final readonly class RootView
         $paint = new FirstPaint($page['component'], $page['props'], $catalog);
 
         $view->with([
+            'isDrawn' => ServerRendering::draws($this->panel, $page),
             'paint' => $paint,
             'login' => $paint->login($this->request),
             'locale' => $catalog->locale,

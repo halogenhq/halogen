@@ -16,11 +16,13 @@ use Illuminate\Auth\Access\Events\GateEvaluated;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Tests\OctaneWorker;
@@ -144,6 +146,23 @@ it('serves two users from one worker, each what is theirs', function () {
         ->and($seen($page($admin)))->toBe($first)
         ->and($worker->serve(Request::create('/admin/forge/posts'))->isRedirect())->toBeTrue()
         ->and($seen($page($writer)))->toBe($second);
+});
+
+it("renders each user's rows on the server from one worker, and none of a guest's", function () {
+    config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
+    Http::fake(['127.0.0.1:13714/render' => fn (HttpRequest $request) => Http::response(['head' => [], 'body' => 'Rendered '.json_encode([data_get($request->data(), 'props.auth.user.name'), data_get($request->data(), 'props.records.total')])])]);
+    $worker = new OctaneWorker(app());
+    foreach ([Role::Admin, Role::Author, Role::Admin] as $role) {
+        $user = User::query()->where('role', $role)->oldest('id')->firstOrFail();
+        $total = $role === Role::Admin ? Post::query()->whereRelation('publication', 'slug', 'forge')->count() : $user->posts()->whereRelation('publication', 'slug', 'forge')->count();
+        $html = (string) $worker->serve(Request::create('/admin/forge/posts'), function () use ($user): void {
+            Auth::setUser($user);
+            Session::put(SecondFactorSession::passed('web', $user));
+        })->getContent();
+        expect($html)->toContain('Rendered '.json_encode(["{$user->name} ({$role->label()})", $total]))
+            ->and(str_contains($html, 'data-halogen-shell'))->toBeFalse()
+            ->and(str_contains((string) $worker->serve(Request::create('/admin/login'))->getContent(), 'Rendered '))->toBeFalse();
+    }
 });
 
 it('checks what the code declares under debug, whatever its user may see', function () {

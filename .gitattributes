@@ -4,6 +4,7 @@
 /php/*/dist/** binary linguist-generated
 /rust/halogen-*/ssr/** binary linguist-generated
 /go/*/ssr/dist/** binary linguist-generated
+/php/*/ssr/** binary linguist-generated
 /rust/examples/demo/public/build/** binary linguist-generated
 /rust/halogen-*/stubs/** linguist-generated
 /go/*/stubs/** linguist-generated

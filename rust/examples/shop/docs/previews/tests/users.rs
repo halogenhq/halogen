@@ -169,10 +169,7 @@ fn username_scene() -> Scene {
                 ])
                 .with_auth(|auth, _| {
                     auth.session::<model::Users<UsernameUser>>();
-                })
-                // The target links Shop's verification page, which needs its route.
-                .with_routing(|routing, _| {
-                    routing.web(app::http::routes);
+                    auth.discover("halogen");
                 })
                 .with_providers(|providers| {
                     providers

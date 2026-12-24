@@ -11,6 +11,6 @@ final class Unbuilt implements Renderer
 {
     public function bundle(): RendererBundle
     {
-        return new RendererBundle('un built', dirname(__DIR__).'/unbuilt', 'src/pages', 'js', '@acme/unbuilt', dirname(__DIR__).'/unbuilt/stubs');
+        return new RendererBundle('un built', dirname(__DIR__).'/unbuilt', 'src/pages', 'js', '@acme/unbuilt', dirname(__DIR__).'/unbuilt/stubs', serverModule: dirname(__DIR__).'/unbuilt/ssr.js');
     }
 }

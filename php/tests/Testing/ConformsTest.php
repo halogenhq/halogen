@@ -98,6 +98,7 @@ it('says what a renderer breaks of the contract', function () {
         'its ID [un built] is no plain name, which its vendor directory needs.',
         'its bundle has no [app.js].',
         'its bundle has no [runtime/tiptap-core.js].',
+        'it has no ['.dirname(__DIR__).'/Fixtures/unbuilt/ssr.js], its server module.',
         "it was built for schema version 0, and this Halogen's is 1.",
         'it has no [component.field.js.stub].',
         'it has no [theme.css.stub].',

@@ -29,6 +29,7 @@ use Halogen\Console\PluginMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
+use Halogen\Console\SsrCommand;
 use Halogen\Console\ThemeMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
@@ -88,7 +89,7 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, SsrCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->optimizes('halogen:cache', 'halogen:clear', 'halogen');
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
             $this->publishesMigrations([dirname(__DIR__).'/database/ai' => $this->app->databasePath('migrations')], 'halogen-ai-migrations');

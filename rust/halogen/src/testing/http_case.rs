@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use laravel::Application;
-use laravel::auth::{Authenticatable, ResetPasswordEmail};
+use laravel::auth::{Authenticatable, ResetPasswordEmail, VerificationEmail};
 use laravel::db::{Decode, IntoExpr};
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::client::Attachment;
@@ -385,7 +385,7 @@ impl HttpCase {
             .case
             .steps
             .iter()
-            .any(|step| step.response.reset_link.is_some())
+            .any(|step| step.response.reset_link.is_some() || step.response.verification_link.is_some())
             .then(mail::fake);
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
@@ -415,6 +415,12 @@ impl HttpCase {
                 match emails.queued::<ResetPasswordEmail>().last() {
                     Some(sent) => capture(want, &Value::String(sent.mailable().url.clone()), &mut captured),
                     None => problems.push("no password reset email was queued".to_owned()),
+                }
+            }
+            if let (Some(want), Some(emails)) = (&expected.verification_link, &emails) {
+                match emails.queued::<VerificationEmail>().last() {
+                    Some(sent) => capture(want, &Value::String(sent.mailable().url.clone()), &mut captured),
+                    None => problems.push("no verification email was queued".to_owned()),
                 }
             }
             if !problems.is_empty() {
@@ -698,6 +704,8 @@ struct Expected {
     stream: Option<Value>,
     #[serde(rename = "resetLink", skip_serializing_if = "Option::is_none")]
     reset_link: Option<Value>,
+    #[serde(rename = "verificationLink", skip_serializing_if = "Option::is_none")]
+    verification_link: Option<Value>,
     #[serde(default, skip_serializing)]
     rust: Option<Accepted>,
     #[serde(default, skip_serializing)]

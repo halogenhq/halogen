@@ -158,6 +158,13 @@
                     "required": ["$capture"],
                     "additionalProperties": false,
                     "properties": { "$capture": { "type": "string", "pattern": "^[a-zA-Z]+$" } }
+                },
+                "verificationLink": {
+                    "type": "object",
+                    "description": "The URL in the last verification email that the case's requests queued, as { \"$capture\": \"name\" } keeps it for a later step to open.",
+                    "required": ["$capture"],
+                    "additionalProperties": false,
+                    "properties": { "$capture": { "type": "string", "pattern": "^[a-zA-Z]+$" } }
                 }
             },
             "dependentRequired": { "props": ["component"], "flash": ["component"], "errors": ["component"] },
