@@ -39,15 +39,13 @@ export function CalendarMonths({ className }: { className?: string }) {
                     <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden="true" />
                 </CalendarNext>
             </div>
+            <div className="mb-4 flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)">
+                {/* Announces the month as it changes. */}
+                <CalendarHeading className="sr-only" />
+                <Choice of={CalendarMonthSelect} label={t('forms.fields.date.month')} />
+                <Choice of={CalendarYearSelect} label={t('forms.fields.date.year')} />
+            </div>
             <CalendarGrid className="w-full border-collapse">
-                <caption className="mb-4">
-                    <div className="flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)">
-                        {/* Announces the month as it changes. */}
-                        <CalendarHeading className="sr-only" />
-                        <Choice of={CalendarMonthSelect} label={t('forms.fields.date.month')} />
-                        <Choice of={CalendarYearSelect} label={t('forms.fields.date.year')} />
-                    </div>
-                </caption>
                 <CalendarWeekdays className="[&>tr]:flex">
                     {(index) => (
                         <CalendarWeekday

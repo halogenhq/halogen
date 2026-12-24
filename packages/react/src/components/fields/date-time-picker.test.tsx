@@ -153,6 +153,9 @@ describe('DateTimePickerField, designed', () => {
         ));
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
         const grid = await screen.findByRole('grid', { name: 'December 2026' });
+        // The month's name and choices sit outside the grid, whose children are rows alone.
+        expect(grid.querySelector('select, [role="heading"], h2, caption')).toBeNull();
+        expect(screen.getByRole('combobox', { name: 'Month' })).toBeTruthy();
         expect(grid.querySelector('[role="columnheader"]')?.getAttribute('aria-label') ?? grid.textContent).toMatch(
             /^Mo/,
         );
