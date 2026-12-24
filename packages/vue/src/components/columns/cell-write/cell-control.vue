@@ -1,0 +1,15 @@
+<script setup lang="ts">
+import { cn } from '@/lib/cn';
+
+// A control that `fills` its cell takes a width that the column sets, or its own in a column that its content sizes.
+const { error, fills } = defineProps<{ error: string | undefined; fills?: boolean }>();
+</script>
+
+<template>
+    <span
+        :class="cn('inline-flex max-w-full min-w-0 flex-col gap-1', fills && 'group-[:not([data-fluid])]/cell:w-full')"
+    >
+        <slot />
+        <span v-if="error" role="alert" class="text-xs text-destructive">{{ error }}</span>
+    </span>
+</template>
