@@ -391,7 +391,7 @@ func (t *Table) FiltersLayout(layout schema.FiltersLayout) *Table {
 	return t
 }
 
-// WithoutCreateAnother leaves the "Create & create another" button off the
+// WithoutCreateAnother leaves the "Create and add another" button off the
 // create page and the create modal.
 func (t *Table) WithoutCreateAnother() *Table {
 	t.withoutCreateAnother = true

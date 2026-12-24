@@ -27,7 +27,7 @@ import (
 // request leads to, such as after a save that redirects, or a notification
 // that they keep in the panel's notifications until they remove it:
 //
-//	halogen.NewNotification("Saved.").Status(schema.StatusSuccess).Send(r)
+//	halogen.NewNotification("Saved").Status(schema.StatusSuccess).Send(r)
 //
 //	halogen.NewNotification("Export ready").
 //		Icon(schema.IconDownload).

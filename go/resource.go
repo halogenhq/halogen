@@ -661,7 +661,7 @@ const (
 
 // CreatePageRedirectFunc sends the create page, once it creates a record, to
 // the page that redirect gives for the record, in place of the panel's
-// ResourceCreatePageRedirect. "Create & create another" still returns to the
+// ResourceCreatePageRedirect. "Create and add another" still returns to the
 // create page.
 func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
 	r.engine.pages.createRedirect = valueOver(redirect)
