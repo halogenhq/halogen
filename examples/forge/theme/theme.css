@@ -1,0 +1,10 @@
+/*
+ * The Forge's house style, which both of the magazine's panels layer over their renderer's stylesheet. It selects the
+ * theme contract's hooks alone, so it draws the same on every renderer.
+ */
+
+/* Figures of one width, which line up down a desk's table and from one stat to the next. */
+[data-halogen-table-cell],
+[data-halogen-stat] {
+    font-variant-numeric: tabular-nums;
+}

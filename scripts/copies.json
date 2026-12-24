@@ -138,6 +138,15 @@
         "writer": "author"
     },
     {
+        "source": "examples/forge/theme/theme.css",
+        "targets": {
+            "rust": "rust/examples/demo/themes/forge/dist/theme.css",
+            "go": "go/examples/demo/themes/forge/dist/theme.css",
+            "php": "php/examples/demo/themes/forge/dist/theme.css"
+        },
+        "writer": "author"
+    },
+    {
         "source": "rust/halogen/src/console/stubs/plugin",
         "targets": { "go": "go/console/stubs/plugin", "php": "php/stubs/plugin" },
         "writer": "author"

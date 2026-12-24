@@ -24,6 +24,7 @@
 /php/resources/lang/*.json linguist-generated
 /go/examples/demo/admin/script.json linguist-generated
 /go/examples/demo/database/seeders/media/** linguist-generated
+/*/examples/demo/themes/forge/dist/theme.css linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated

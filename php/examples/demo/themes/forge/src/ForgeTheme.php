@@ -6,7 +6,7 @@ namespace Themes\Forge;
 
 use Halogen\Theme;
 
-/** The Forge's house style, whose stylesheet is the Rust Forge's, from `rust/examples/demo/themes/forge`. */
+/** The Forge's house style, whose stylesheet is a copy of `examples/forge/theme/theme.css`. */
 final class ForgeTheme
 {
     public static function make(): Theme
