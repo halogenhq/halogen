@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsBelow } from '@/hooks/use-breakpoint';
-import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 
 const InPageHeader = createContext(false);
@@ -30,6 +29,9 @@ type Dock = {
     // Where a form's bar takes the page's actions.
     slot: HTMLElement | null;
     setSlot: (slot: HTMLElement | null) => void;
+    // Where the page's main region holds a bar of the actions' own, so that a landmark holds it.
+    region: HTMLElement | null;
+    setRegion: (region: HTMLElement | null) => void;
     // Marks the actions as docked until it is called back.
     hold: () => () => void;
 };
@@ -40,12 +42,13 @@ const IsDocked = createContext(false);
 // Around the header and the page, which share a phone's bar.
 export function PageDockProvider({ children }: { children: ReactNode }) {
     const [slot, setSlot] = useState<HTMLElement | null>(null);
+    const [region, setRegion] = useState<HTMLElement | null>(null);
     const [holds, setHolds] = useState(0);
     const hold = useCallback(() => {
         setHolds((count) => count + 1);
         return () => setHolds((count) => count - 1);
     }, []);
-    const dock = useMemo(() => ({ slot, setSlot, hold }), [slot, hold]);
+    const dock = useMemo(() => ({ slot, setSlot, region, setRegion, hold }), [slot, region, hold]);
     return (
         <PageDock value={dock}>
             <IsDocked value={holds > 0}>{children}</IsDocked>
@@ -65,18 +68,24 @@ export function PageActionsSlot() {
     return isPhone && setSlot && <div ref={setSlot} className="flex empty:hidden" />;
 }
 
+// The end of the page's main region, which takes the bar of its actions.
+export function PageActionsRegion() {
+    return <div ref={use(PageDock)?.setRegion} className="contents" />;
+}
+
 // Where a phone's header puts its actions: in the page's form's bar, or in a bar of their own when one is the page's
 // main action. Without either they stay beside the title.
 export function usePageDock(hasMain: boolean): ((actions: ReactNode) => ReactNode) | undefined {
     const dock = use(PageDock);
     const isPhone = useFoldsActions();
     const slot = isPhone ? dock?.slot : null;
+    const region = isPhone ? dock?.region : null;
     const docks = isPhone && !!dock && (!!slot || hasMain);
     const hold = dock?.hold;
     useLayoutEffect(() => (docks ? hold?.() : undefined), [docks, hold]);
-    if (!docks || !body) return undefined;
-    return (actions) =>
-        slot ? createPortal(actions, slot) : createPortal(<PageActionsBar isDock>{actions}</PageActionsBar>, body!);
+    if (slot) return (actions) => createPortal(actions, slot);
+    if (!docks || !region) return undefined;
+    return (actions) => createPortal(<PageActionsBar isDock>{actions}</PageActionsBar>, region);
 }
 
 // The same actions in a bar at the bottom of a phone's window, within the thumb's reach: at their own width once the

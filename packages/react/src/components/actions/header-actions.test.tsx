@@ -24,7 +24,7 @@ import {
     type PrimaryChoice,
 } from '@/components/actions/header-actions';
 import { FormActionsBar } from '@/components/form/form-actions-bar';
-import { PageDockProvider, PageHeader } from '@/components/patterns/page-header';
+import { PageActionsRegion, PageDockProvider, PageHeader } from '@/components/patterns/page-header';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 import { english } from '@/test/catalog';
 
@@ -296,7 +296,12 @@ describe("A page header's actions (U8)", () => {
         );
 
         it("docks a record's main action beside the others' menu, and leaves the page's controls by the title", async () => {
-            render(<PageDockProvider>{header([publish, archive, edit], 'edit')}</PageDockProvider>);
+            render(
+                <PageDockProvider>
+                    {header([publish, archive, edit], 'edit')}
+                    <PageActionsRegion />
+                </PageDockProvider>,
+            );
             expect(row().closest('[data-page-actions-bar]')).toBeTruthy();
             expect(screen.getByRole('button', { name: 'Discussion' }).closest('[data-page-actions-bar]')).toBeNull();
             expect(controls()).toEqual(['More', 'Publish']);
