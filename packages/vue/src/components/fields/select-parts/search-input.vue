@@ -3,8 +3,9 @@ import { XIcon } from '@lucide/vue';
 import { ComboboxClear, ComboboxInput } from '@ui-sdk/vue/combobox';
 import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { InsideLabel } from '@/components/fields/field-label';
+import GroupControl from '@/components/fields/group-control.vue';
 import { ComboboxTrigger } from '@/components/ui/combobox';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import ChoiceAffix from './choice-affix.vue';
@@ -35,7 +36,7 @@ defineExpose({ input: () => elementOf(input.value) as HTMLInputElement | null })
             :placeholder="isLocked(choice) && !choice.waiting ? undefined : choice.placeholder"
             @blur="emit('blur')"
         >
-            <template #render="{ props }"><InputGroupInput v-bind="props" class="text-ellipsis" /></template>
+            <template #render="{ props }"><GroupControl v-bind="props" class="text-ellipsis" /></template>
         </ComboboxInput>
         <InputGroupAddon v-if="!isLocked(choice) || hasSuffix(choice)" align="inline-end">
             <ChoiceAffix :choice="choice" side="suffix" />

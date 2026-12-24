@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DatePickerHint, DatePickerInput } from '@ui-sdk/vue/date-picker';
-import { InputGroupInput } from '@/components/ui/input-group';
+import GroupControl from '@/components/fields/group-control.vue';
 
 defineOptions({ inheritAttrs: false });
 
@@ -15,10 +15,7 @@ defineProps<{ describedBy?: string; end?: boolean }>();
             <DatePickerInput v-bind="$attrs" :end="end" :placeholder="state.placeholder">
                 <!-- The picker describes its input with the hint alone. -->
                 <template #render="{ props }">
-                    <InputGroupInput
-                        v-bind="props"
-                        :aria-describedby="[describedBy, hint.id].filter(Boolean).join(' ')"
-                    />
+                    <GroupControl v-bind="props" :aria-describedby="[describedBy, hint.id].filter(Boolean).join(' ')" />
                 </template>
             </DatePickerInput>
         </template>

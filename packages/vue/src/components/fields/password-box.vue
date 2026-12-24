@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { PasswordInput, PasswordInputControl } from '@ui-sdk/vue/password-input';
 import type { InputHTMLAttributes } from 'vue';
-import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
+import GroupControl from '@/components/fields/group-control.vue';
+import { InputGroup } from '@/components/ui/input-group';
 
 // A revealable password is Password Input's: it holds the value and the field's state, and sets the input's type.
 const { control } = defineProps<{
@@ -37,7 +38,7 @@ const emit = defineEmits<{ valueChange: [value: string]; blur: [] }>();
             :aria-describedby="control['aria-describedby']"
             @blur="emit('blur')"
         >
-            <template #render="{ props }"><InputGroupInput v-bind="props" /></template>
+            <template #render="{ props }"><GroupControl v-bind="props" /></template>
         </PasswordInputControl>
         <slot />
     </PasswordInput>

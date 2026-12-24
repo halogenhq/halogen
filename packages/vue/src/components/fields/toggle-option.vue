@@ -6,6 +6,7 @@ import { ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
+import { useIsHydrated } from '@/lib/use-hydrated';
 
 const { component, option, joined, invalid } = defineProps<{
     component: ToggleButtons;
@@ -14,6 +15,7 @@ const { component, option, joined, invalid } = defineProps<{
     invalid: boolean;
 }>();
 
+const hydrated = useIsHydrated();
 const icon = computed(() => component.icons?.[option.value]);
 const tooltip = computed(() => component.tooltips?.[option.value]);
 const button = computed(() => ({
@@ -49,7 +51,7 @@ const button = computed(() => ({
             <span :class="cn(component.hiddenButtonLabels && 'sr-only')">{{ option.label }}</span>
         </TooltipTrigger>
         <!-- In place, it would be the group's last child and take the joined buttons' end corners. -->
-        <TooltipContent :container="body">{{ tooltip }}</TooltipContent>
+        <TooltipContent :container="hydrated ? body : undefined">{{ tooltip }}</TooltipContent>
     </Tooltip>
     <ToggleGroupItem v-else v-bind="button">
         <Icon

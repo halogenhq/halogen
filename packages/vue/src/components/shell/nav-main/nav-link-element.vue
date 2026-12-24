@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { isPanelUrl, linkCacheTags } from '@halogenhq/core';
+import { linkCacheTags } from '@halogenhq/core';
 import { computed } from 'vue';
 import PanelLink from '@/components/panel-link.vue';
 import { usePanel } from '@/lib/panel-context';
+import { useIsPanelUrl } from '@/lib/use-is-panel-url';
 import type { NavLink } from './use-nav-links';
 
 const { item } = defineProps<{ item: NavLink }>();
 const panel = usePanel();
+const isPanelUrl = useIsPanelUrl();
 const current = computed(() => (item.active ? 'page' : undefined));
 </script>
 
@@ -15,7 +17,7 @@ const current = computed(() => (item.active ? 'page' : undefined));
         ><slot
     /></a>
     <PanelLink
-        v-else-if="isPanelUrl(item.url, panel.path)"
+        v-else-if="isPanelUrl(item.url)"
         :href="item.url"
         :aria-current="current"
         prefetch

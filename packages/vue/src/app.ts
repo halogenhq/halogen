@@ -49,6 +49,9 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedPagePro
     if (root.lang !== lang) root.lang = lang;
     if (root.dir !== dir) root.dir = dir;
 }
+// Unovis reads it as its chunk loads, for the `<style>` that its charts write their rules to.
+Object.assign(globalThis, { UNOVIS_NONCE: cspNonce });
+
 initializeAppearance();
 trackVisits();
 followPage();
