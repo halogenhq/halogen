@@ -45,7 +45,7 @@ pub struct NextMeetupWords {
 impl NextMeetupWords {
     fn new() -> Self {
         Self {
-            none: lang::get!("No meetup is planned."),
+            none: lang::get!("No meetup is planned"),
             in_person: lang::get!("In person"),
             online: lang::get!("Online"),
             when: lang::get!("When"),

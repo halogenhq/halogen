@@ -361,12 +361,12 @@ func TestCheckALinkSaysWhereItLeads(t *testing.T) {
 		AssertProp("record.link", "").AssertProp("record.answer", "").AssertProp("page.submitLabel", "Check")
 	link := "https://theforge.example/posts/a-headline/?utm_source=mail"
 	leads := reader.PatchJSON("/admin/check-link", map[string]any{"link": link}).AssertOK()
-	halogentest.AssertNotified(t, leads, haloschema.StatusSuccess, "/posts/a-headline leads to /posts/the-headline, with a 302.")
+	halogentest.AssertNotified(t, leads, haloschema.StatusSuccess, "/posts/a-headline leads to /posts/the-headline, with a 302")
 	reader.Get("/admin/check-link").AssertProp("record.link", link).
-		AssertProp("record.answer", "/posts/a-headline leads to /posts/the-headline, with a 302.")
+		AssertProp("record.answer", "/posts/a-headline leads to /posts/the-headline, with a 302")
 	client.ActingAs(editor).Get("/admin/check-link").AssertProp("record.link", "")
 	served := reader.PatchJSON("/admin/check-link", map[string]any{"link": "/about"}).AssertOK()
-	halogentest.AssertNotified(t, served, haloschema.StatusInfo, "/about has no redirect: the website serves it as it is.")
+	halogentest.AssertNotified(t, served, haloschema.StatusInfo, "/about has no redirect")
 	reader.PatchJSON("/admin/check-link", map[string]any{"link": ""}).AssertUnprocessable()
 	client.ActingAs(writer).PatchJSON("/admin/check-link", map[string]any{"link": "/about"}).AssertForbidden()
 }

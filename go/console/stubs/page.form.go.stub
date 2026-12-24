@@ -26,7 +26,7 @@ func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
 		MountFunc(func(context.Context, *models.User) (*{{.Name}}, error) {
 			return &{{.Name}}{Title: "{{.Title}}"}, nil
 		}).
-		// A nil notification is the panel's "Saved.".
+		// A nil notification is the panel's "Saved".
 		SubmitFunc(func(context.Context, *models.User, {{.Name}}) (*halogen.Notification, error) {
 			return nil, nil
 		})

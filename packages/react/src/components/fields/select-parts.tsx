@@ -4,6 +4,7 @@ import { type ListData } from '@ui-sdk/react/select';
 import { XIcon } from 'lucide-react';
 import { Fragment, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import type { Choice } from '@/components/fields/select';
+import { InsideLabel } from '@/components/fields/field-label';
 import { CHIPS_BOX, ValueChips } from '@/components/fields/value-chips';
 import { Icon } from '@/components/icon';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
@@ -19,6 +20,7 @@ import {
     ComboboxSeparator,
     ComboboxTrigger,
 } from '@/components/ui/combobox';
+import { FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
@@ -48,7 +50,8 @@ export function listData(choice: Choice, isDisabled: (key: string) => boolean): 
 
 // A select that can't change shows no chevron, which offers nothing to open.
 export function Trigger({ choice, className, children }: { choice: Choice; className?: string; children: ReactNode }) {
-    return (
+    const { labelInside } = choice;
+    const trigger = (
         <SelectTrigger
             id={choice.id}
             onBlur={choice.onBlur}
@@ -61,8 +64,27 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
                 className,
             )}
         >
-            {children}
+            {labelInside ? (
+                <span className="flex min-w-0 items-center gap-2">
+                    <span aria-hidden="true" className="font-medium text-foreground">
+                        {labelInside}
+                    </span>
+                    {children}
+                </span>
+            ) : (
+                children
+            )}
         </SelectTrigger>
+    );
+    if (!labelInside) return trigger;
+    // A button holds no label, so the one tied to it is for screen readers.
+    return (
+        <>
+            <FieldLabel htmlFor={choice.id} className="sr-only" data-field-control={choice.id}>
+                {labelInside}
+            </FieldLabel>
+            {trigger}
+        </>
     );
 }
 
@@ -121,6 +143,7 @@ export function SearchInput({
     const t = useTranslator();
     return (
         <InputGroup ref={anchor}>
+            {choice.labelInside && <InsideLabel label={choice.labelInside} id={choice.id} />}
             <ComboboxInput
                 ref={ref}
                 id={choice.id}

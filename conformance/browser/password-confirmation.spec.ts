@@ -36,7 +36,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     await role.click();
     await page.getByRole('option', { name: 'Editor', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
-    await toast(page, 'Role changed.').waitFor();
+    await toast(page, 'Role changed').waitFor();
     await expect(row).toContainText('Editor');
 
     // Within the confirmation's time, the next change runs without asking again.
@@ -45,7 +45,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     await role.click();
     await page.getByRole('option', { name: 'Author', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
-    await toast(page, 'Role changed.').waitFor();
+    await toast(page, 'Role changed').waitFor();
     await expect(page).toHaveURL(/\/admin\/forge\/staff/);
     await expect(row).toContainText('Author');
 });

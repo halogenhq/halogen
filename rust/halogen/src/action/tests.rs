@@ -414,11 +414,11 @@ fn an_export_takes_no_password_that_its_dialog_would_not_ask() {
 #[test]
 fn a_built_in_is_in_the_panels_words_until_the_host_words_it() {
     let key = crate::action::builtin_label_key;
-    assert_eq!(key("force-delete", "Force delete"), Some("actions.force_delete"));
+    assert_eq!(key("force-delete", "Delete permanently"), Some("actions.force_delete"));
     assert_eq!(key("export", "Export"), Some("table.export"));
     assert_eq!(key("export", "Take the list home"), None);
-    assert_eq!(key("replicate", "Replicate"), Some("actions.replicate"));
-    assert_eq!(key("replicate", "Duplicate"), None);
+    assert_eq!(key("replicate", "Duplicate"), Some("actions.replicate"));
+    assert_eq!(key("replicate", "Copy to June"), None);
     assert_eq!(key("publish", "Publish"), None);
 }
 

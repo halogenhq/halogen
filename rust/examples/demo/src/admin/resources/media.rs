@@ -40,7 +40,7 @@ impl halogen::StoreHooks for MediaResource {
                 .without_deleting_files_with_record(),
             TextInput::new(MediaFile::name)
                 .label("File name")
-                .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
+                .helper_text("For example, hanoi-meetup-stage.jpg")
                 .required()
                 .max_length(255),
         ))

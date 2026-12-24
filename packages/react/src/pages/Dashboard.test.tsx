@@ -156,6 +156,39 @@ describe("a dashboard's filters", () => {
         expect(container.querySelector('[data-halogen-section]')).toBeNull();
     });
 
+    it("puts each filter's label inside its control, tied to it", async () => {
+        mockPage();
+        const options = [{ value: 'news', label: 'News' }];
+        const day = { component: 'DateTimePicker', required: false, withoutTime: true };
+        const components = [
+            {
+                component: 'DateRangePicker',
+                label: 'Days',
+                children: [
+                    { ...day, name: 'from', label: 'From' },
+                    { ...day, name: 'to', label: 'To' },
+                ],
+            },
+            { component: 'Select', name: 'section', label: 'Section', required: false, searchable: true, options },
+            { component: 'Select', name: 'period', label: 'Period', required: false, options },
+            { component: 'TextInput', name: 'q', label: 'Query', required: false },
+            { component: 'TextInput', name: 'code', label: 'Code', required: false, hint: 'Four letters' },
+        ];
+        await draw(layoutOf(page({ filters: { columns: {}, components } })).headerFilters);
+        const form = screen.getByRole('form', { name: 'Filters' });
+        for (const name of ['From', 'To', 'Section', 'Query']) {
+            const control = await within(form).findByLabelText(name);
+            expect(control.tagName, name).toBe('INPUT');
+            expect(control.closest('[data-slot="input-group"]')?.querySelector('label')?.textContent, name).toBe(name);
+        }
+        const period = within(form).getByLabelText('Period');
+        expect(period.tagName).toBe('BUTTON');
+        expect(period.textContent).toContain('Period');
+        // A hint keeps the line that it shares with the label.
+        expect(within(form).getByLabelText('Code').closest('[data-slot="input-group"]')).toBeNull();
+        expect(within(form).getByText('Four letters')).toBeTruthy();
+    });
+
     it('gives a phone the Filters button in place of the row, so that the widgets start on the first screen', async () => {
         mockPage();
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);

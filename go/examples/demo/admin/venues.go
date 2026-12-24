@@ -227,7 +227,7 @@ func venueForm(v *models.Venue) *form.Form {
 			ValueLabel("Value").
 			KeyPlaceholder("Door code").
 			ValuePlaceholder("2468#").
-			HelperText("What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.").
+			HelperText("For example, door code, Wi-Fi, contact").
 			ColumnSpanFull(),
 		// The first photo leads on the website, whose gallery shows ten at
 		// most.

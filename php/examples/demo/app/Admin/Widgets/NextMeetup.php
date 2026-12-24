@@ -36,7 +36,7 @@ final class NextMeetup extends CustomWidget
             'location' => $meetup?->venue?->location,
             'calendarUrl' => $day === null ? null : MeetupResource::indexUrl(['layout' => 'calendar', 'date' => $day]),
             'words' => [
-                'none' => __('No meetup is planned.'),
+                'none' => __('No meetup is planned'),
                 'inPerson' => __('In person'),
                 'online' => __('Online'),
                 'when' => __('When'),

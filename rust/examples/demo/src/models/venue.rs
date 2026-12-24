@@ -140,7 +140,7 @@ fn books(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The community team books venues."))
+        Access::deny(lang::get!("The community team books venues"))
     }
 }
 

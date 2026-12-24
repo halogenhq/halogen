@@ -112,7 +112,7 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         json!({
             "count": 1,
             "url": "http://localhost/admin/redirects/broken-links",
-            "lead": "1 redirect leads nowhere.",
+            "lead": "1 redirect leads nowhere",
             "download": "Download the list",
         })
     );

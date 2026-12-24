@@ -17,12 +17,12 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
 
     fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {
         definition
-            .label("Reset multi-factor authentication")
-            .past_label("Reset their multi-factor authentication")
+            .label("Reset two-factor authentication")
+            .past_label("Reset their two-factor authentication")
             .icon(Icon::ShieldOff)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description("They set up a new second factor as they next log in.")
+            .modal_description("They set it up again at their next login")
             .visible_with(User::has_multi_factor_authentication)
     }
 
@@ -42,7 +42,7 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
             })
             .await?;
         Ok(ActionResult::success(lang::get!(
-            ":name's multi-factor authentication is off.",
+            "Two-factor authentication reset for :name",
             name = member.name
         )))
     }

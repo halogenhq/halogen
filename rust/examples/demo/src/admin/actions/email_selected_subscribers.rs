@@ -56,8 +56,8 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
         mail::to(user).bcc(readers).queue(message).await?;
         Ok(ActionResult::success(lang::choice!(
             subscribers.len(),
-            "Emailed 1 reader.",
-            "Emailed :count readers."
+            "Emailed 1 reader",
+            "Emailed :count readers"
         )))
     }
 }

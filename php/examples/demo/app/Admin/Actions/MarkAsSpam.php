@@ -36,6 +36,6 @@ final class MarkAsSpam extends Action
     {
         $this->moderate($record, CommentStatus::Spam);
 
-        return ActionResult::success(__('Comment marked as spam.'));
+        return ActionResult::success(__('Comment marked as spam'));
     }
 }

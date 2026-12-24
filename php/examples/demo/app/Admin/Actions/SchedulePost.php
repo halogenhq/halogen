@@ -35,8 +35,7 @@ final class SchedulePost extends Action implements FooterAction
             ->schema(SchedulePostInput::class, fn (Columns $input): array => [
                 DateTimePicker::make($input->publish_on)
                     ->required()
-                    ->afterDate(RelativeDate::Now)
-                    ->helperText(__('The post waits in the editorial calendar until then.')),
+                    ->afterDate(RelativeDate::Now),
             ])
             ->modalHeading(__('Schedule the post'))
             ->modalSubmitActionLabel(__('Schedule post'))
@@ -52,6 +51,6 @@ final class SchedulePost extends Action implements FooterAction
     {
         $record->forceFill(['stage' => Stage::Ready, 'published_at' => $input->publish_on, 'lock_version' => $record->lock_version + 1])->save();
 
-        return ActionResult::success(__('Scheduled.'));
+        return ActionResult::success(__('Scheduled'));
     }
 }

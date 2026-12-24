@@ -57,7 +57,7 @@ impl FormAction<Venue> for LocateOnMap {
         ) else {
             return Err(laravel::abort_with(
                 422,
-                lang::get!("Enter the address and the city first."),
+                lang::get!("Enter the address and the city first"),
             ));
         };
         let app = &laravel::config().app;
@@ -81,7 +81,7 @@ impl FormAction<Venue> for LocateOnMap {
                 )
             })?
             .json()
-            .map_err(|_| laravel::abort_with(502, lang::get!("OpenStreetMap answered with something unexpected.")))?;
+            .map_err(|_| laravel::abort_with(502, lang::get!("Couldn't find the address. Place the pin by hand.")))?;
         let Some((lat, lng)) = places
             .first()
             .and_then(|place| Some((place.lat.parse::<f64>().ok()?, place.lon.parse::<f64>().ok()?)))

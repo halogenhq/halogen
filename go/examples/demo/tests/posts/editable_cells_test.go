@@ -108,7 +108,7 @@ func TestClosingCommentsOverANewerSaveWritesNothing(t *testing.T) {
 	halogentest.UpdateColumn(editor.From("/admin/forge/posts").WithoutRedirects(), recordOf(post), "comments_enabled", false, version).AssertFound()
 
 	page := halogentest.UpdateColumn(admin.From("/admin/forge/posts"), recordOf(post), "comments_enabled", true, version)
-	halogentest.AssertNotified(t, page, schema.StatusDanger, "The post changed since you opened it.")
+	halogentest.AssertNotified(t, page, schema.StatusDanger, "The post has changed. Reload and try again.")
 	if open := client.Find[models.Post](post.ID).CommentsEnabled; open == nil || *open {
 		t.Error("the stale cell opened the comments again")
 	}

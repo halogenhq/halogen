@@ -15,7 +15,7 @@ final class CategoryPolicy
     {
         return $user->role !== Role::Contributor
             ? Response::allow()
-            : Response::deny(__('An editor files your posts.'));
+            : Response::deny(__('An editor files your posts'));
     }
 
     public function view(User $user, Category $category): bool
@@ -47,6 +47,6 @@ final class CategoryPolicy
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__('The editors keep the sections.'));
+            : Response::deny(__('The editors keep the sections'));
     }
 }

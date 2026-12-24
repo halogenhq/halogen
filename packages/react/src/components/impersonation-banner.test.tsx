@@ -31,10 +31,10 @@ describe('ImpersonationBanner', () => {
         const remove = vi.spyOn(router, 'delete').mockImplementation(() => {});
         renderBanner({ stopUrl: '/admin/impersonation' });
 
-        expect(screen.getByRole('alert').textContent).toContain("You're acting as An Pham.");
+        expect(screen.getByRole('alert').textContent).toContain('Acting as An Pham');
         // A page that the impersonated user asked for is still on its way.
         document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: { method: 'get' } } }));
-        const stop = screen.getByRole('button', { name: 'Stop impersonating' });
+        const stop = screen.getByRole('button', { name: 'Return to your account' });
         fireEvent.click(stop);
         expect((stop as HTMLButtonElement).disabled, 'the button holds while the stop waits').toBe(true);
         await new Promise((resolve) => setTimeout(resolve));

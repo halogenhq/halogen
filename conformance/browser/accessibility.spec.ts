@@ -90,7 +90,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await compose(page, run);
             await page.getByRole('button', { name: 'Add a section' }).waitFor();
             await page.getByRole('button', { name: 'Next' }).click();
-            await page.getByText('Issues go out on Hanoi time').waitFor();
+            await page.getByText('Sent on Hanoi time').waitFor();
             await audit(page, "the Issue wizard's Schedule step");
         });
     });
@@ -148,7 +148,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 .filter({ has: page.getByText('Draft', { exact: true }) })
                 .first();
             await runRowAction(draft, 'Publish');
-            await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
+            await page.getByRole('dialog', { name: 'Publish' }).getByText('Leave empty to use the current time').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
             await page.getByRole('dialog').waitFor({ state: 'detached' });

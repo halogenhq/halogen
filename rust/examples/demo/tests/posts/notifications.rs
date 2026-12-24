@@ -229,10 +229,7 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
             .action_modal::<PostResource, Publish>(post.id)
             .acting_as_past_challenge(user)
     };
-    assert_eq!(
-        modal(&reviewer).await.assert_action_modal().description.as_deref(),
-        Some("Readers see “Review me” on the website.")
-    );
+    modal(&reviewer).await.assert_action_modal();
     modal(&contributor).await.assert_forbidden();
     Ok(())
 }

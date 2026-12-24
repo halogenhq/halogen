@@ -49,10 +49,9 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
 }
 
-func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
+func TestPublishsModalShowsNoDescriptionToThoseWhoMayPublish(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)
-	post := client.Find[models.Post](5)
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 	publish := headerAction(t, page, "publish")
@@ -60,8 +59,8 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 		t.Errorf("Publish shows as %v", publish)
 	}
 	modal := halogentest.ActionModal(t, editor, "/admin/forge/posts", "publish", "5")
-	if modal.Description == nil || *modal.Description != "Độc giả sẽ thấy “"+post.Title+"” trên trang web." {
-		t.Errorf("Publish's modal reads %v", modal.Description)
+	if modal.Description != nil {
+		t.Errorf("Publish's modal reads %q", *modal.Description)
 	}
 
 	// The modal shows a record that offers the action alone.
@@ -130,7 +129,7 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	halogentest.AssertActionHasLabel(t, list, "sync-partner-feed", "Đồng bộ nguồn tin đối tác")
 	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
 		AssertRedirect("/admin/forge/posts").
-		AssertFlash("toasts.0.title", "Đã đồng bộ nguồn tin đối tác: 1 bài mới, 1 bài cập nhật.")
+		AssertFlash("toasts.0.title", "Đã đồng bộ nguồn tin đối tác: 1 bài mới, 1 bài cập nhật")
 	feed.AssertSentCount(1)
 
 	retitled := client.Find[models.Post](syndicated.ID)
@@ -197,7 +196,7 @@ func TestAPartnerFeedThatDoesntAnswerFilesNothingAndSaysSo(t *testing.T) {
 
 	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
 		AssertRedirect("/admin/forge/posts").
-		AssertFlash("toasts.0.title", "Nguồn tin đối tác không phản hồi. Hãy thử lại sau.").
+		AssertFlash("toasts.0.title", "Nguồn tin đối tác không phản hồi. Thử lại sau.").
 		AssertFlash("toasts.0.status", "danger")
 	if after, err := model.Query[models.Post]().Count(client.Context()); err != nil || after != before {
 		t.Errorf("the title has %d posts, not %d: %v", after, before, err)
@@ -234,7 +233,7 @@ func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 		AssertJSONPath("errors.publish_on", []string{"Trường xuất bản vào phải là ngày sau bây giờ."})
 	scheduled := halogentest.CallFooterAction(editor.WithHeader("Referer", "/admin/forge/posts"), "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": nextYear})
 	scheduled.AssertInertia("Halogen/Resources/Index")
-	halogentest.AssertNotified(t, scheduled, schema.StatusSuccess, "Đã lên lịch.")
+	halogentest.AssertNotified(t, scheduled, schema.StatusSuccess, "Đã lên lịch")
 	post := client.Find[models.Post](5)
 	if post.Stage != models.StageReady || post.Published || post.PublishedAt == nil || !post.PublishedAt.Equal(nextYear) {
 		t.Errorf("the run left the post %+v", post)

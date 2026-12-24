@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\Color;
 use Halogen\Table\Calendar;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -25,6 +26,12 @@ $byCode = Table::make([
 ])->calendar(Calendar::make($product->sale_starts_at)->end($product->sale_ends_at)->title($product->sku));
 // #endregion tables/calendar/title
 
+// #region tables/calendar/color
+$green = Table::make([
+    TextColumn::make($product->name),
+])->calendar(Calendar::make($product->sale_starts_at)->end($product->sale_ends_at)->color(Color::Success));
+// #endregion tables/calendar/color
+
 // #region tables/calendar/default-view
 $week = Table::make([
     TextColumn::make($order->number),
@@ -40,6 +47,7 @@ $fixed = Table::make([
 return [
     'tables/calendar/end' => $sales,
     'tables/calendar/title' => $byCode,
+    'tables/calendar/color' => $green,
     'tables/calendar/default-view' => $week,
     'tables/calendar/without-moves' => $fixed,
 ];

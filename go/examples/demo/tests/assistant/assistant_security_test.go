@@ -359,7 +359,7 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 	)
 
 	answer := halogentest.NewAssistant(t, client, forgeAssistant, viewer).Send("Approve the pending comments").
-		AssertToolError("run-action", "Only moderators and editors moderate comments.")
+		AssertToolError("run-action", "Only moderators and editors moderate comments")
 
 	conversation := answer.Message.Metadata.ConversationID
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {

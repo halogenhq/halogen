@@ -112,10 +112,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
         .await
         .assert_halogen()
         .flash("toasts.0.title", "Import started")
-        .flash(
-            "toasts.0.body",
-            "2 rows are being imported. You'll get a notification once they're done.",
-        )
+        .flash("toasts.0.body", "2 rows. You'll get a notification when they're done.")
         .flash("toasts.0.status", "info");
 
     // The start is on the security trail, whatever its rows become.
@@ -247,7 +244,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     assert_eq!(
         lines[2],
         "\"'=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening,\
-         \"No record matches \"\"Gardening\"\" in the Category column.\"",
+         \"No record matches \"\"Gardening\"\" in the Category column\"",
         "a cell that a spreadsheet would run stays text"
     );
     assert_eq!(lines.len(), 3);
@@ -278,7 +275,7 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["mapping.canonical_url"][0],
-        "Choose the file's column for Original URL."
+        "Choose the file's column for Original URL"
     );
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
     Ok(())

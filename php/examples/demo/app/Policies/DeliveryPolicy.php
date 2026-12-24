@@ -40,6 +40,6 @@ final class DeliveryPolicy
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__('The editors write the newsletter.'));
+            : Response::deny(__('The editors write the newsletter'));
     }
 }

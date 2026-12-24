@@ -86,7 +86,7 @@ A deleted customer keeps their email address in the table, so a [unique rule](..
 
 Your database may refuse a delete. Suppose each order belongs to a customer, and the foreign key doesn't say what to do with the orders when the customer goes. The database then keeps the customer, because their orders would point to nobody.
 
-Your team sees the message "Still in use by other records, so it can't be deleted." and nothing changes. In a selection, the other records are deleted, and the message names the ones that stayed.:rust[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]:go[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]
+Your team sees the message "Other records use it. Change those first." and nothing changes. In a selection, the other records are deleted, and the message names the ones that stayed.:rust[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]:go[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]
 
 You choose this behavior in the migration. Leave the foreign key without a rule, or restrict it, to protect a record that others need. To let the delete go through, add :rust[`cascade_on_delete`]:go[`CascadeOnDelete`]:php[`cascadeOnDelete`] to delete the other records too, or :rust[`null_on_delete`]:go[`NullOnDelete`]:php[`nullOnDelete`] to empty their column.
 

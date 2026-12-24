@@ -223,7 +223,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await toast(page, 'Deleted 2.').waitFor();
+    await toast(page, 'Deleted 2').waitFor();
     await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
 });
 

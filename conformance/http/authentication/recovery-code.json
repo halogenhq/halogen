@@ -39,7 +39,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Auth/MultiFactorChallenge",
-                "errors": { "recovery_code": "This recovery code is invalid or has been used." },
+                "errors": { "recovery_code": "Wrong or used code. Try another one." },
                 "props": { "hasRecovery": false, "$etc": true }
             }
         }

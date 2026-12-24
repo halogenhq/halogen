@@ -29,7 +29,7 @@ final class PurgeCache extends PageAction
             ->pastLabel(__("Purged the website's cache"))
             ->icon(Icon::RefreshCw)
             ->requiresConfirmation()
-            ->modalDescription(__('Every page renders afresh on its next visit, which slows the website for a while.'))
+            ->modalDescription(__('The website will be slower for a while'))
             ->authorizationTooltip();
     }
 
@@ -38,6 +38,6 @@ final class PurgeCache extends PageAction
         Cache::add(self::GENERATION, 0, now()->addYear());
         Cache::increment(self::GENERATION);
 
-        return ActionResult::success(__("The website's cache was purged."));
+        return ActionResult::success(__("The website's cache was purged"));
     }
 }

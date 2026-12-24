@@ -229,6 +229,10 @@ func calendar(t testing.TB) []conformance.Parts {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Calendar(table.NewCalendar(&p.EmbargoOn).DefaultView(schema.CalendarViewAgenda).WithoutMoves())
 		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).
+				Calendar(table.NewCalendar(&p.PublishedAt).Title(&p.Title).Color(schema.ColorSuccess))
+		}))},
 	}
 }
 

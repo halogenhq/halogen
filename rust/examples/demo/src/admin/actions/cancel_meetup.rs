@@ -30,9 +30,9 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .past_label("Cancelled the meetup")
             .color(Color::Danger)
             .slide_over()
-            .modal_description_with(|meetup| lang::get!("“:title” comes off the calendar.", title = meetup.title))
+            .modal_description_with(|meetup| lang::get!("“:title” comes off the calendar", title = meetup.title))
             .schema((Textarea::new(CancelMeetupInput::reason)
-                .helper_text("The event page tells the registrants.")
+                .helper_text("The event page tells the registrants")
                 .required()
                 .max_length(500)
                 .rows(4),))
@@ -51,7 +51,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .cancellation_reason(Some(input.reason))
             .await?;
         Ok(ActionResult::success(
-            Notification::new(lang::get!("Meetup cancelled.")).body(meetup.title.clone()),
+            Notification::new(lang::get!("Meetup cancelled")).body(meetup.title.clone()),
         ))
     }
 }

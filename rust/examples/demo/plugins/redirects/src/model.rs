@@ -61,7 +61,7 @@ impl RedirectPolicy {
         if user.can_read_links() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("The editors keep the website's links."))
+            Access::deny(lang::get!("The editors keep the website's links"))
         }
     }
 
@@ -82,7 +82,7 @@ fn keeps_links<U: RedirectsUser>(user: &U) -> Access {
     if user.can_keep_links() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors keep the website's links."))
+        Access::deny(lang::get!("The editors keep the website's links"))
     }
 }
 

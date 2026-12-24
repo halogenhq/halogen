@@ -49,7 +49,7 @@ it('asks for each record, and says what it left', function () {
     runOn('publish-selected', ['keys' => keysOf(...$posts), 'input' => []])->assertStatus(302)->assertRedirect('/desk/stories?page=1');
     expect(toasted())->toBe([
         'status' => 'warning',
-        'title' => 'Publish selected: done for 2, skipped 4.',
+        'title' => 'Publish selected: done for 2, skipped 4',
         'body' => 'Skipped skipped: Already in print. Failing failed: The feed is down. 2 skipped.',
     ])->and(published())->toBe(['One', 'Out', 'Two']);
     expect($batches)->toHaveCount(2)->and(array_unique($batches))->toHaveCount(1);
@@ -57,7 +57,7 @@ it('asks for each record, and says what it left', function () {
     Session::flush();
     actingAs(user('proofreader', 'proof@example.com'));
     runOn('publish-selected', ['keys' => keysOf(article(['title' => 'New']))]);
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Publish selected: done for 0, skipped 1.', 'body' => 'New skipped: Proofreaders publish no posts.']);
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Publish selected: done for 0, skipped 1', 'body' => 'New skipped: Proofreaders publish no posts.']);
 });
 
 it('writes every record or none', function () {
@@ -84,7 +84,7 @@ it('leaves a record that changed since the user selected it', function () {
     runOn('publish-together', ['keys' => keysOf($post), 'versions' => [$post->id => $version]]);
     expect(toasted()['body'])->toBe('Changed skipped: changed since you selected it.')->and(published())->toBe([]);
     runOn('publish-together', ['all' => true]);
-    expect(toasted()['title'])->toBe('Select the records on this page: this action runs on the records as you saw them.');
+    expect(toasted()['title'])->toBe('Select the records on this page: this action runs on the records as you saw them');
 });
 
 it('runs once on the records that the user may run it on', function () {
@@ -95,10 +95,10 @@ it('runs once on the records that the user may run it on', function () {
     runOn('digest', ['all' => true, 'input' => ['url' => 'A']], '?search=o');
     expect(toasted()['title'])->toBe('Digest of 2.')->and(Post::query()->orderBy('id')->pluck('title')->all())->toBe(['A One', 'A Two', 'Secret']);
     runOn('digest', ['keys' => keysOf(...$posts), 'input' => ['url' => 'fail']]);
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Digest: done for 0, skipped 3.', 'body' => '1 skipped. A One, A Two failed: The feed is down.'])
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'Digest: done for 0, skipped 3', 'body' => '1 skipped. A One, A Two failed: The feed is down.'])
         ->and(Post::query()->where('title', 'like', 'fail%')->exists())->toBeFalse();
     runOn('digest', ['keys' => keysOf(...$posts), 'input' => ['url' => 'quiet']]);
-    expect(toasted()['title'])->toBe('Digest: done for 2, skipped 1.');
+    expect(toasted()['title'])->toBe('Digest: done for 2, skipped 1');
 });
 
 it('answers an action that the toolbar does not hold as missing', function () {
@@ -114,7 +114,7 @@ it('stops a run that takes the request too long', function () {
     actingAs(user('admin'));
     Date::setTestNow(now());
     runOn('publish-selected', ['keys' => keysOf(...$posts), 'input' => []]);
-    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Publish selected: done for 2, skipped 1.', 'body' => '1 not attempted: out of time.'])->and(published())->toBe(['One', 'Two']);
+    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Publish selected: done for 2, skipped 1', 'body' => '1 not attempted: out of time.'])->and(published())->toBe(['One', 'Two']);
 });
 
 it('counts a record as done where the application fails to hear of it', function () {

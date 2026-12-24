@@ -115,7 +115,7 @@ impl ActionResult {
         Self::notify(notification.into().status(schema::Status::Danger))
     }
 
-    /// Shows no toast of its own. A page's `submit` then shows the panel's "Saved.".
+    /// Shows no toast of its own. A page's `submit` then shows the panel's "Saved".
     pub fn none() -> Self {
         Self {
             notification: None,

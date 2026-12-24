@@ -48,9 +48,9 @@ func TestTestStreamSaysWhetherAnOnlineMeetupsStreamAnswers(t *testing.T) {
 	online := map[string]any{"online": true, "stream_url": "https://live.theforge.example/rust"}
 
 	meetups.FormAction("test-stream", online).Send(t, moderator).
-		AssertNotification(schema.StatusSuccess, "Buổi phát trực tiếp có phản hồi.")
+		AssertNotification(schema.StatusSuccess, "Đã kết nối được buổi phát")
 	meetups.FormAction("test-stream", online).Send(t, moderator).
-		AssertNotification(schema.StatusWarning, "Buổi phát trực tiếp không phản hồi. Hãy kiểm tra địa chỉ, hoặc bắt đầu phát.")
+		AssertNotification(schema.StatusWarning, "Buổi phát không phản hồi. Kiểm tra địa chỉ, hoặc bắt đầu phát.")
 	stream.AssertSent(func(req *httpclienttest.Request) bool {
 		return req.Method == http.MethodHead && req.URL == "https://live.theforge.example/rust"
 	})

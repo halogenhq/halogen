@@ -106,7 +106,7 @@ it('refuses a change of an issue that its readers have', function () {
 
     get('/admin/forge/issues/1/edit')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('resource.form.locked', true)
-        ->where('resource.form.components.0.heading', "This issue has been sent, so it can't change.")
+        ->where('resource.form.components.0.heading', "This issue has been sent, so it can't change")
         ->etc());
     patchJson('/admin/forge/issues/1', ['number' => 1, 'subject' => 'Rewritten'])->assertConflict();
     patchJson('/admin/forge/issues/6', ['number' => 6, 'subject' => 'Rewritten'])->assertStatus(302);
@@ -203,7 +203,7 @@ it('names a section once among the top ones', function () {
     actingAs(persona(Role::Admin));
     $write = fn (string $slug, array $input = []) => postJson('/admin/forge/categories', ['name' => 'News', 'slug' => $slug, ...$input]);
 
-    $write('latest')->assertOnlyJsonValidationErrors(['name' => 'A top-level category already has this name.']);
+    $write('latest')->assertOnlyJsonValidationErrors(['name' => 'Another category already uses this name']);
     $write('admin', ['name' => 'Desk'])->assertOnlyJsonValidationErrors('slug');
     $write('Two Words', ['name' => 'Desk'])->assertOnlyJsonValidationErrors('slug');
     $write('tin-tức', ['name' => 'Tin tức'])->assertStatus(302);
@@ -396,7 +396,7 @@ it('tells whoever saves a live post that the readers see it', function () {
     actingAs(persona(Role::Admin));
     foreach ([true, false] as $isLive) {
         $post = Post::query()->whereBelongsTo(magazine())->where('published', $isLive)->firstOrFail();
-        $body = $isLive ? "{$post->title} is live: readers see this version now." : $post->title;
+        $body = $isLive ? "{$post->title} is live: readers see this version now" : $post->title;
 
         $this->panel(tenant: magazine())->resource(PostResource::class)->update($post, ['title' => $post->title, 'user_id' => $post->user_id])->assertNotified(Status::Success, 'Post saved');
         expect(session('inertia.flash_data.toasts.0.body'))->toBe($body)

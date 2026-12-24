@@ -61,7 +61,7 @@ describe('CheckboxListField', () => {
             'true',
         ]);
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
-        expect(screen.getByRole('status').textContent).toBe('No options match.');
+        expect(screen.getByRole('status').textContent).toBe('No options match');
     });
 
     it("loads a relationship's records from the field-options endpoint", async () => {

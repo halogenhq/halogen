@@ -570,8 +570,8 @@ impl ManagerAction {
     pub fn to_schema(self, model_label: &str) -> schema::Action {
         let (label, icon) = match self {
             Self::Create => (format!("New {model_label}"), Icon::Plus),
-            Self::Attach => ("Attach".to_owned(), Icon::Link),
-            Self::Associate => ("Associate".to_owned(), Icon::Link),
+            Self::Attach => ("Add existing".to_owned(), Icon::Link),
+            Self::Associate => ("Add existing".to_owned(), Icon::Link),
             Self::Export => return RecordLessAction::<()>::builtin_schema(BuiltinActionName::Export),
             Self::Import => return RecordLessAction::<()>::builtin_schema(BuiltinActionName::Import),
         };
@@ -588,7 +588,7 @@ impl ManagerAction {
 /// `AssociateAction`'s pick from, which [`HeaderActions::add_with`] sets for the related model `N`,
 /// as in `actions.add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle,
 /// Tag::name]))`. A row's `EditAction` and `ViewAction` take their modal's options from their
-/// definitions, as any action does. The create modal offers "Create & create another" unless the
+/// definitions, as any action does. The create modal offers "Create and add another" unless the
 /// manager's table turns it off
 /// ([`Table::without_create_another`](crate::table::Table::without_create_another)).
 pub struct ManagerModal<N> {
@@ -1219,7 +1219,7 @@ mod tests {
         assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
         let attach = header.iter().nth(1).unwrap();
         let schema = attach.to_schema("tag", "tags", Some("name"));
-        assert_eq!(schema.label, "Attach");
+        assert_eq!(schema.label, "Add existing");
         let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
         assert_eq!(picker["relationship"]["preload"], true);
         assert_eq!(picker["tableSelect"], true);

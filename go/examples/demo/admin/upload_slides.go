@@ -61,5 +61,5 @@ func (UploadSlides) Handle(ctx context.Context, meetup *models.Meetup, _ *models
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Slides uploaded.")), nil
+	return action.Success(lang.Get(ctx, "Slides uploaded")), nil
 }

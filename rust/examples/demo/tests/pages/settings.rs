@@ -209,9 +209,9 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .assert_ok()
             .assert_halogen()
             .missing("page.submit")
-            .equals("page.submitDenial", "Only editors change the settings.")
+            .equals("page.submitDenial", "Only editors change the settings")
             .equals("record.site_name", "The Forge")
-            .assert_page_action_disabled::<PurgeCache>(Some("Only editors change the settings."))
+            .assert_page_action_disabled::<PurgeCache>(Some("Only editors change the settings"))
             .assert_page_action_hidden::<InviteStaff>()
             .missing("formActions.send-test-email");
         app.halogen()
@@ -220,7 +220,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .acting_as_past_challenge(&reader)
             .await
             .assert_forbidden()
-            .assert_see("Only editors change the settings.");
+            .assert_see("Only editors change the settings");
     }
     assert_eq!(site_name().await?, "The Forge");
     Ok(())
@@ -242,7 +242,7 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "The website's cache was purged.");
+        .assert_notified(Status::Success, "The website's cache was purged");
     assert_eq!(cache::get::<i64>(PAGE_CACHE_GENERATION).await?, Some(1));
     purge().await.assert_redirect();
     assert_eq!(cache::get::<i64>(PAGE_CACHE_GENERATION).await?, Some(2));
@@ -282,13 +282,13 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
     rebuild()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Rebuild the search index is running in the background.")
+        .assert_notified(Status::Info, "Rebuild the search index is running in the background")
         .equals("queuedRuns.0.label", "Rebuild the search index")
         .equals("queuedRuns.0.records", 0);
     rebuild()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Rebuild the search index is running already.");
+        .assert_notified(Status::Warning, "Rebuild the search index is running already");
     assert_eq!(queue.batches().len(), 1, "the refused rebuild queues nothing");
     assert_eq!(queue.batches()[0].queue(), Some("search"));
 
@@ -307,7 +307,7 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
     }
     panel.assert_activity_not_logged::<PostResource>(&elsewhere.id).await;
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "The search index holds the title's 2 posts." && notification.status == Status::Success
+        notification.title == "The search index holds the title's 2 posts" && notification.status == Status::Success
     });
     Ok(())
 }
@@ -336,7 +336,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
     send("desk@example.com")
         .await
         .assert_ok()
-        .assert_json_path("notification.title", format!("Test email sent to {}.", editor.email))
+        .assert_json_path("notification.title", format!("Test email sent to {}", editor.email))
         .assert_json_path("notification.status", "success");
     mail.assert_sent_where::<Message>(|sent| {
         sent.has_to(&editor.email) && sent.subject() == "A test email from The Forge"
@@ -388,7 +388,7 @@ async fn a_mail_and_a_job_read_in_the_language_of_the_editor_who_sends_them(app:
     }
     app.callback(finished).finally().await?;
     notifications.assert_database_notification_sent::<Notification>(&minh, |notification| {
-        notification.title == "Chỉ mục tìm kiếm có 1 bài viết của ấn phẩm."
+        notification.title == "Chỉ mục tìm kiếm có 1 bài viết của ấn phẩm"
     });
     Ok(())
 }
@@ -452,7 +452,7 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "2 colleagues invited.");
+        .assert_notified(Status::Success, "2 colleagues invited");
     let hoa = User::first_where(User::email.eq("hoa@example.com"))
         .await?
         .expect("invited");

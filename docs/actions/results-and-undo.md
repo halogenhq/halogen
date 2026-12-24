@@ -43,11 +43,11 @@ Not every run ends well. Use :rust[`danger`]:go[`action.Danger`]:php[`danger`] w
 ::include[../../php/examples/shop/docs/app/Results/CheckParcel.php#actions/results-and-undo/outcomes]{meta='title="app/Admin/Actions/CheckParcel.php"'}
 
 :::rust
-If you return `none` from a page's `submit`, the page still says "Saved.".
+If you return `none` from a page's `submit`, the page still says "Saved".
 :::
 
 :::go
-A page's `SubmitFunc` returns a notification instead of a result. If you return `nil, nil` there, the page says "Saved.".
+A page's `SubmitFunc` returns a notification instead of a result. If you return `nil, nil` there, the page says "Saved".
 :::
 
 :::warning
@@ -182,7 +182,7 @@ Before a refund, the order should still be the one your team looked at. Use :rus
 
 This sample only shows the check. Its handler doesn't refund anything.
 
-The user sees "The order changed since you opened it." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
+The user sees "The order has changed. Reload and try again." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
 
 The panel sends the version for you. A request from your own code that leaves it out isn't checked. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
 

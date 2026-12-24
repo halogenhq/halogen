@@ -30,8 +30,7 @@ impl Action<PostResource> for SchedulePost {
             .past_label("Scheduled")
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
                 .required()
-                .after_date(Date::Now)
-                .helper_text("The post waits in the editorial calendar until then."),))
+                .after_date(Date::Now),))
             .modal_heading("Schedule the post")
             .modal_submit_action_label("Schedule post")
             .modal_icon(Icon::CalendarClock)
@@ -48,7 +47,7 @@ impl Action<PostResource> for SchedulePost {
             .published_at(input.publish_on)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success(lang::get!("Scheduled.")))
+        Ok(ActionResult::success(lang::get!("Scheduled")))
     }
 }
 

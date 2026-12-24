@@ -74,7 +74,7 @@ func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 		t.Errorf("the reader who confirmed is %s, since %v", confirmed.Status, confirmed.ConfirmedAt)
 	}
 
-	// "Create & create another" stays on the create page.
+	// "Create and add another" stays on the create page.
 	admin.WithoutRedirects().
 		PostJSON("/admin/forge/subscribers?_another=1", map[string]any{"email": "an.nguyen@example.com", "first_name": "An"}).
 		AssertRedirect("/admin/forge/subscribers/create")

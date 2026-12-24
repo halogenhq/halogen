@@ -83,7 +83,7 @@ test("the pending comments are moderated from the dashboard without reloading it
     `A question from ${first}.`,
   );
   await approve.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(toast(page, "Comment approved."), "the run shows its toast").toBeVisible();
+  await expect(toast(page, "Comment approved"), "the run shows its toast").toBeVisible();
   await expect(rows, "the approved comment leaves the Pending tab").toHaveCount(2);
 
   for (const reader of others) {
@@ -94,7 +94,7 @@ test("the pending comments are moderated from the dashboard without reloading it
     ).toHaveCount(0);
   }
   await expect(
-    toast(page, "Comment marked as spam.").first(),
+    toast(page, "Comment marked as spam").first(),
     "the runs show their toasts",
   ).toBeVisible();
   await expect(

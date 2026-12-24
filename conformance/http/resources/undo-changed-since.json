@@ -13,7 +13,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã duyệt bình luận.", "actions": [{ "name": "undo", "runUrl": { "$capture": "undo" }, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã duyệt bình luận", "actions": [{ "name": "undo", "runUrl": { "$capture": "undo" }, "$etc": true }], "$etc": true }], "$etc": true }
             }
         },
         {
@@ -30,7 +30,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "$etc": true },
-                "flash": { "toasts": [{ "title": "Không có gì được hoàn tác.", "status": "danger", "body": "$any", "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Không có gì được hoàn tác", "status": "danger", "body": "$any", "$etc": true }], "$etc": true }
             }
         },
         {

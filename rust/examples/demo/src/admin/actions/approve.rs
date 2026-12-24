@@ -52,7 +52,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .status(CommentStatus::Approved)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success(lang::get!("Comment approved.")))
+        Ok(ActionResult::success(lang::get!("Comment approved")))
     }
 }
 

@@ -35,7 +35,7 @@ func (ResetDemo) Definition(d *action.Definition[struct{}, struct{}]) *action.De
 		Icon(schema.IconRotateCcw).
 		Color(schema.ColorDanger).
 		RequiresConfirmation().
-		ModalDescription("Every visitor's changes and uploads are deleted, the sample data comes back, and everyone signs in again.").
+		ModalDescription("Everyone's changes and uploads are deleted, and everyone is logged out").
 		RateLimit(rate.PerMinute(1))
 }
 

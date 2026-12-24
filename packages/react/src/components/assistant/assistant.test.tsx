@@ -159,7 +159,7 @@ describe('the composer', () => {
         const failure = { message: 'You have sent 10 messages in a minute.', retryAfter: 42 };
         rerender(<StateLine {...line} status={undefined} failure={failure} />);
         expect(screen.getByRole('status').textContent).toBe(
-            'You have sent 10 messages in a minute. Try again in 42 seconds.',
+            'You have sent 10 messages in a minute. Try again in 42 seconds',
         );
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
         rerender(<StateLine {...line} status="failed" />);
@@ -273,7 +273,7 @@ describe('a proposal', () => {
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
         expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
-        expect(card.textContent).toContain('tok_51, over a value that stays hidden');
+        expect(card.textContent).toContain('tok_51, replaces a hidden value');
     });
 
     it('counts the records that its approval writes beyond those it names', () => {
@@ -283,8 +283,8 @@ describe('a proposal', () => {
         const items = screen.getAllByRole('listitem').map((item) => item.textContent);
         expect(items).toEqual(['First pending comment', 'and 39 more records']);
         // A save says nothing of an undo, which another save gives.
-        expect(screen.queryByText('You can undo this.')).toBeNull();
-        expect(screen.queryByText("This can't be undone.")).toBeNull();
+        expect(screen.queryByText('You can undo this')).toBeNull();
+        expect(screen.queryByText("This can't be undone")).toBeNull();
     });
 
     it('names its one record in its summary alone, under which it keeps the line that tells it apart', () => {
@@ -335,12 +335,12 @@ describe('a proposal', () => {
         expect(items).toHaveLength(6);
         expect(items[0]).toBe('Comment by Thu Ha Nguyen 1Line 1 of the comment');
         expect(items[5]).toBe('and 7 more records');
-        expect(screen.getByText('You can undo this.')).toBeTruthy();
+        expect(screen.getByText('You can undo this')).toBeTruthy();
         cleanup();
 
         call.approval!.descriptor = { ...call.approval!.descriptor, undoable: false };
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
-        expect(screen.getByText("This can't be undone.")).toBeTruthy();
+        expect(screen.getByText("This can't be undone")).toBeTruthy();
     });
 });
 
@@ -436,7 +436,7 @@ describe('a message', () => {
                 onAnswer={() => {}}
             />,
         );
-        expect(screen.getByText('The model returned no answer.')).toBeTruthy();
+        expect(screen.getByText('No answer came back. Try again.')).toBeTruthy();
     });
 
     it('keeps the steps that follow each other in one run, which a text ends', () => {
@@ -507,7 +507,7 @@ describe('a message', () => {
             ['columns', 'title, stage'],
             ['search', 'Empty'],
         ]);
-        const json = screen.getByLabelText('The arguments as JSON');
+        const json = screen.getByLabelText('Details');
         expect(terms[0].compareDocumentPosition(json) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(JSON.parse(json.textContent!)).toEqual(input);
     });

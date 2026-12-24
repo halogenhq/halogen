@@ -2333,6 +2333,10 @@
             "additionalProperties": false,
             "description": "A layout that shows a table's records on a calendar, from the moment that a column of theirs holds. A record that the user moves writes its columns through `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.",
             "properties": {
+                "color": {
+                    "$ref": "#/$defs/Color",
+                    "description": "The color of the records on the days, `primary` unless set."
+                },
                 "defaultView": {
                     "$ref": "./query.schema.json#/$defs/CalendarView",
                     "description": "The view that opens when the query names none, the month unless set."
@@ -6771,7 +6775,7 @@
             "additionalProperties": false
         },
         "Notification": {
-            "description": "A message shown to the user as a toast, such as \"Saved.\", or kept in their notifications.",
+            "description": "A message shown to the user as a toast, such as \"Saved\", or kept in their notifications.",
             "properties": {
                 "actions": {
                     "description": "The links under the body, such as \"View\" for the record that the notification is about.",
@@ -9924,7 +9928,7 @@
                     "maximum": 9007199254740991
                 },
                 "createAnother": {
-                    "description": "Whether the create page offers \"Create & create another\".",
+                    "description": "Whether the create page offers \"Create and add another\".",
                     "type": "boolean"
                 },
                 "defaultGroup": {

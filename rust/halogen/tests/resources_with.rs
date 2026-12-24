@@ -681,7 +681,7 @@ async fn discards_with_the_delete_ability_alone(app: &Application, user: &User) 
         .await
         .assert_halogen()
         .assert_notification(
-            Notification::new("Discard selected: done for 1, skipped 1.")
+            Notification::new("Discard selected: done for 1, skipped 1")
                 .body("1 failed: the second note is kept.")
                 .status(Status::Warning),
         );

@@ -34,7 +34,7 @@ func TestASaveThatAHookRefusesRollsTheTagSyncBack(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	key := tagKeys(t, ctx)
-	refused := `Một bài khác đã dùng địa chỉ "taken". Hãy chọn tiêu đề khác.`
+	refused := `Một bài khác đã dùng địa chỉ "taken". Chọn tiêu đề khác.`
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Taken"}).AssertFound()
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Kept", "tags": []string{key["Rust"]}}).AssertFound()
 	kept := stored(t, ctx, "Kept")
@@ -182,7 +182,7 @@ func TestASaveOfALivePostSaysThatReadersSeeItAndStaysOnTheEditPage(t *testing.T)
 	}
 
 	live, page := saved(true)
-	page.AssertFlash("toasts.0.body", live.Title+" is live: readers see this version now.")
+	page.AssertFlash("toasts.0.body", live.Title+" is live: readers see this version now")
 	draft, page := saved(false)
 	page.AssertFlash("toasts.0.body", draft.Title)
 }

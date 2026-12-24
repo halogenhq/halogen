@@ -302,7 +302,7 @@ async fn the_api_and_an_ai_client_are_told_that_meetups_use_the_hall(app: Applic
         .header("if-match", "*")
         .await
         .assert_status(409)
-        .assert_json_path("detail", "Still in use by other records, so it can't be deleted.");
+        .assert_json_path("detail", "Other records use it. Change those first.");
 
     let mcp = app
         .halogen()

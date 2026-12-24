@@ -91,7 +91,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     ).toBeVisible();
     await expect(dialog.getByText('Their Second Name'), 'the dialog shows their value').toBeVisible();
     await expect(dialog.getByText('My Name'), 'the dialog shows mine').toBeVisible();
-    await dialog.getByRole('radio', { name: 'Take theirs' }).click();
+    await dialog.getByRole('radio', { name: 'Use theirs' }).click();
     const resolved = mine.waitForResponse((response) => response.request().method() === 'PATCH');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await resolved;
@@ -111,7 +111,7 @@ test('two sessions saving the settings', async ({ browser, run }) => {
 
     await tagline(theirs).fill(`Theirs ${run}`);
     await save(theirs);
-    await expect(toast(theirs, 'Saved.').first()).toBeVisible();
+    await expect(toast(theirs, 'Saved').first()).toBeVisible();
     await tagline(mine).fill(`Mine ${run}`);
     await save(mine);
     const dialog = mine.getByRole('alertdialog');
@@ -122,11 +122,11 @@ test('two sessions saving the settings', async ({ browser, run }) => {
 
     await dialog.getByRole('radio', { name: 'Keep mine' }).click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(toast(mine, 'Saved.').first(), 'the choice is saved on the current version').toBeVisible();
+    await expect(toast(mine, 'Saved').first(), 'the choice is saved on the current version').toBeVisible();
     await mine.reload();
     await expect(tagline(mine)).toHaveValue(`Mine ${run}`);
 
     await tagline(mine).fill(seeded);
     await save(mine);
-    await expect(toast(mine, 'Saved.').first()).toBeVisible();
+    await expect(toast(mine, 'Saved').first()).toBeVisible();
 });

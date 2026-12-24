@@ -15,7 +15,7 @@ test('the login page logs in with JavaScript blocked', async ({ browser }) => {
     await page.getByLabel('Password', { exact: true }).fill('wrong-password');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page, 'a refused login comes back to the form').toHaveURL(/\/admin\/login$/);
-    await expect(page.getByText('These credentials do not match our records.')).toBeVisible();
+    await expect(page.getByText('Your login details are wrong. Check them and try again.')).toBeVisible();
     await expect(email, 'with the address as typed').toHaveValue('author@example.com');
     await expect(email, 'which names its error').toHaveAttribute('aria-invalid', 'true');
 

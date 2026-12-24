@@ -187,7 +187,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         .timezone(TIMEZONE)
                         .minutes_step(15)
                         .before_or_equal(Meetup::starts_at)
-                        .helper_text("Registration closes by the start."),
+                        .helper_text("No later than the start"),
                 )),
                 Toggle::new(Meetup::online).default(false),
                 Select::relationship(Meetup::venue_id, Venue::name)
@@ -207,7 +207,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .schema((
                         // The organiser checks the stream answers before sharing its address.
                         Callout::new("Online meetups are recorded")
-                            .description("Attendees agree to the recording when they join the stream.")
+                            .description("Attendees agree to the recording when they join the stream")
                             .status(Status::Info)
                             .footer_actions(FormActions::new().add::<TestStream>()),
                         TextInput::new(Meetup::stream_url)
@@ -236,7 +236,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .column_span(1),
                 // The organiser sees at once when the sponsors' seats leave none for public registration.
                 Callout::new("Sponsors hold every seat")
-                    .description("Public registration has no seats left until the capacity grows.")
+                    .description("Public registration has no seats left until the capacity grows")
                     .status(Status::Warning)
                     .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
                     .column_span_full(),
@@ -267,7 +267,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         .color(Color::Info)
                         .max_items(6)
                         .tag_rules([Rule::alpha_dash(), Rule::max_length(30)]),
-                    TagsInput::separated(Meetup::keywords, ",").helper_text("The event page's meta keywords."),
+                    TagsInput::separated(Meetup::keywords, ","),
                 )),
                 Select::new(Meetup::languages)
                     .options(LANGUAGES)
@@ -305,7 +305,6 @@ impl halogen::ResourceHooks for MeetupResource {
                     .store_file_names_in(Meetup::slide_names)
                     .downloadable()
                     .openable()
-                    .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
                 // The night's photos, which the event page shows after the meetup, in the organiser's order.
@@ -569,7 +568,7 @@ impl halogen::ResourceHooks for MeetupResource {
                                 .min_value(1)
                                 .max_value(1000)
                                 .suffix("km")
-                                .helper_text("To each side of the pin, so a corner reaches a little farther."),
+                                .helper_text("Measured from the pin"),
                         ))
                     })
                     .query_with(near)
@@ -594,7 +593,8 @@ impl halogen::ResourceHooks for MeetupResource {
             .calendar(
                 Calendar::new(Meetup::starts_at)
                     .end(Meetup::ends_at)
-                    .title(Meetup::title),
+                    .title(Meetup::title)
+                    .color(Color::custom("chlorine")),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
@@ -616,9 +616,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as next month's meetup")
-                        .modal_description(
-                            "The copy starts a month later, without this meetup's slides, photos and agenda.",
-                        )
+                        .modal_description("Slides, photos and agenda aren't copied")
                         .excluded_attributes([Attribute::related_value("photos")])
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());

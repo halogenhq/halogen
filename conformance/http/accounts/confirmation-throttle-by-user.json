@@ -17,7 +17,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -36,7 +36,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -55,7 +55,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -74,7 +74,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -93,7 +93,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -112,7 +112,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -131,7 +131,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -150,7 +150,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -169,7 +169,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -188,7 +188,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -207,7 +207,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -226,7 +226,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -245,7 +245,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -264,7 +264,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -283,7 +283,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -302,7 +302,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -321,7 +321,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -340,7 +340,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -359,7 +359,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }
@@ -378,7 +378,7 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "recovery_code": ["This recovery code is invalid or has been used."]
+                        "recovery_code": ["Wrong or used code. Try another one."]
                     }
                 }
             }

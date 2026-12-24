@@ -46,7 +46,7 @@ test('a moderator works the pending comments from one page to the next', async (
 
     await page.keyboard.press('a');
     await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
-    await toast(page, 'Đã duyệt bình luận.', 'Thông báo').waitFor();
+    await toast(page, 'Đã duyệt bình luận', 'Thông báo').waitFor();
     await expect(place, 'the approved comment has no place in the tab').not.toContainText('trên');
     await expect(next, 'and still leads to the next one').toBeVisible();
     await page.getByRole('heading', { level: 1 }).click();

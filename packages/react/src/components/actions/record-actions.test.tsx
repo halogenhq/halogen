@@ -304,7 +304,7 @@ describe('RecordActions', () => {
         expect(onHttpException!({ status: 403, data } as never)).toBe(false);
         expect(toast).toHaveBeenCalledWith({
             status: 'danger',
-            title: 'Forbidden',
+            title: 'No access',
             body: 'Only moderators approve.',
         });
 
@@ -429,7 +429,7 @@ describe('RecordActions', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
         const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
-        expect(dialog.textContent).toContain('This post will be permanently deleted.');
+        expect(dialog.textContent).toContain("This can't be undone");
         // So that Enter deletes nothing before the user reads what goes.
         await waitFor(() =>
             expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),

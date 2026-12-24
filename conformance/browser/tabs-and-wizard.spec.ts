@@ -90,7 +90,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await page.waitForURL(/[?&]step=sections/);
 
     expect((await validate(page)).status(), 'an issue may go on without sections yet').toBe(204);
-    await page.getByText('Issues go out on Hanoi time').waitFor();
+    await page.getByText('Sent on Hanoi time').waitFor();
     await page.getByRole('group', { name: 'Track opens' }).getByRole('button', { name: 'Yes' }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // The last step saves the issue.

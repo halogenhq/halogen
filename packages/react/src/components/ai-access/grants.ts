@@ -3,17 +3,17 @@ import type { AiGrantSummary, MessageKey, Translator } from '@halogenhq/core';
 // The page's props show the list without the revoked grant.
 export const VISIT = { preserveScroll: true, preserveState: true } as const;
 
-// Each scope's label and what it lets a client do, by its wire name.
+// Each scope's label, by its wire name.
 const SCOPES = {
-    read: ['ai.scopes.read', 'ai.scopes.read_description'],
-    write: ['ai.scopes.write', 'ai.scopes.write_description'],
-    delete: ['ai.scopes.delete', 'ai.scopes.delete_description'],
-    actions: ['ai.scopes.actions', 'ai.scopes.actions_description'],
-} as const satisfies Record<string, readonly [MessageKey, MessageKey]>;
+    read: 'ai.scopes.read',
+    write: 'ai.scopes.write',
+    delete: 'ai.scopes.delete',
+    actions: 'ai.scopes.actions',
+} as const satisfies Record<string, MessageKey>;
 
 // The wire name for a scope that this renderer doesn't know yet.
-export function scopeText(t: Translator, scope: string, part: 0 | 1 = 0) {
-    return scope in SCOPES ? t(SCOPES[scope as keyof typeof SCOPES][part]) : scope;
+export function scopeText(t: Translator, scope: string) {
+    return scope in SCOPES ? t(SCOPES[scope as keyof typeof SCOPES]) : scope;
 }
 
 export function grantText(t: Translator, { scopes, resources, tenants }: AiGrantSummary) {

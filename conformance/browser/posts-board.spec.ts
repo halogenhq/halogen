@@ -252,7 +252,7 @@ test.describe('a contributor', () => {
         expect((await refused).status()).toBe(403);
         const region = said['notifications.heading'];
         await expect(
-            toast(page, translated('vi', "The editors review a post before it's ready."), region),
+            toast(page, translated('vi', "The editors review a post before it's ready"), region),
         ).toBeVisible();
         await expect(card(drafts, title)).toBeVisible();
         await expect(total(ready)).toHaveText(waiting);

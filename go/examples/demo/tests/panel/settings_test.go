@@ -49,7 +49,7 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 
 	viewer := tests.As(t, client, models.RoleViewer)
 	page := viewer.Get("/admin/forge/website/settings").AssertOK().Prop[schema.Page]("page")
-	if page.Submit != nil || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings." {
+	if page.Submit != nil || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings" {
 		t.Fatalf("a viewer's settings page submits %v, under %v", page.Submit, page.SubmitDenial)
 	}
 	viewer.PatchJSON("/admin/forge/website/settings", input).AssertForbidden()
@@ -150,7 +150,7 @@ func TestTheSettingsToolsShowAsTheEditorsMayRunThem(t *testing.T) {
 	// submit's reason, and no test email to send.
 	viewer := tests.As(t, client, models.RoleViewer)
 	viewer.Get("/admin/forge/website/settings").AssertOK().
-		AssertProp("actionStates.purge-cache", map[string]any{"disabled": true, "tooltip": "Only editors change the settings."}).
+		AssertProp("actionStates.purge-cache", map[string]any{"disabled": true, "tooltip": "Only editors change the settings"}).
 		AssertProp("formActions", map[string]any{})
 }
 
@@ -168,7 +168,7 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 
 	editor := tests.As(t, client, models.RoleEditor).From("/admin/forge/website/settings")
 	purged := halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "purge-cache", nil)
-	halogentest.AssertNotified(t, purged, schema.StatusSuccess, "Đã xóa bộ nhớ đệm của trang web.")
+	halogentest.AssertNotified(t, purged, schema.StatusSuccess, "Đã xóa bộ nhớ đệm của trang web")
 	if got := generation(); got != 1 {
 		t.Fatalf("the website's pages are of generation %d", got)
 	}
@@ -208,8 +208,8 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 		return halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "rebuild-search-index", nil)
 	}
 
-	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Xây dựng lại chỉ mục tìm kiếm đang chạy ở chế độ nền.")
-	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Xây dựng lại chỉ mục tìm kiếm đang chạy rồi.")
+	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Xây dựng lại chỉ mục tìm kiếm đang chạy nền")
+	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Xây dựng lại chỉ mục tìm kiếm đang chạy rồi")
 	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
 		t.Fatalf("the rebuilds queued %d batches", len(batches))
 	}
@@ -227,7 +227,7 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 	}
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", elsewhere.ID)
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
-		return n.Title == fmt.Sprintf("Chỉ mục tìm kiếm có %d bài viết của ấn phẩm.", len(posts)) && n.Status == schema.StatusSuccess
+		return n.Title == fmt.Sprintf("Chỉ mục tìm kiếm có %d bài viết của ấn phẩm", len(posts)) && n.Status == schema.StatusSuccess
 	})
 }
 
@@ -261,7 +261,7 @@ func TestATestEmailGoesOutFromTheContactAddressBeforeItIsSaved(t *testing.T) {
 	emails.AssertNothingSent()
 
 	sendTestEmail(t, editor, "desk@example.com").AssertOK().
-		AssertJSONPath("notification.title", "Đã gửi email thử đến "+user.Email+".").
+		AssertJSONPath("notification.title", "Đã gửi email thử đến "+user.Email).
 		AssertJSONPath("notification.status", "success")
 	emails.AssertSent(func(_ admin.TestEmail, email *mail.Email) bool {
 		return email.HasTo(user.Email) && email.From.Email == "desk@example.com" && email.Subject == "Email thử từ The Forge"
@@ -287,7 +287,7 @@ func TestAnEditorSendsFiveTestEmailsAnHour(t *testing.T) {
 	// The toast waits in the session for the page that the editor stays on.
 	editor.Get("/admin/forge/website/settings").
 		AssertFlash("toasts.0.title", "Năm email thử mỗi giờ").
-		AssertFlash("toasts.0.body", "Hãy gửi email tiếp theo sau 12 phút.").
+		AssertFlash("toasts.0.body", "Gửi email tiếp theo sau 12 phút").
 		AssertFlash("toasts.0.status", "warning")
 
 	// The hour gives the attempts back one by one, every twelve minutes.

@@ -23,5 +23,5 @@ func publishes(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "The publisher's admins look after its titles."))
+	return auth.Deny(lang.Get(ctx, "The publisher's admins look after its titles"))
 }

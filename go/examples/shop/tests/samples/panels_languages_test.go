@@ -65,8 +65,8 @@ func TestTheBootRefusesMisspeltMessagesAndAMissingLocale(t *testing.T) {
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
-		{panel().Translations("es", []byte(`{"resources.creado": "Creado."}`)), "resources.creado"},
-		{panel().Translations("es", []byte(`{"resources.created": "Creado."}`)).Locale("es").Locales("en", "fr"), "leave out its own locale"},
+		{panel().Translations("es", []byte(`{"resources.creado": "Creado"}`)), "resources.creado"},
+		{panel().Translations("es", []byte(`{"resources.created": "Creado"}`)).Locale("es").Locales("en", "fr"), "leave out its own locale"},
 	} {
 		err := tc.panel.Check()
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

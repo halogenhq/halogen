@@ -17,9 +17,9 @@ impl SubmitForReview {
     pub(in crate::admin) fn access(user: &User, post: &Post) -> Access {
         match post.stage {
             Stage::Draft => PostPolicy::update(user, post),
-            Stage::InReview => Access::deny(lang::get!("The post is already in review.")),
-            Stage::Pitch => Access::deny(lang::get!("An editor commissions a pitch before it's written.")),
-            Stage::Ready => Access::deny(lang::get!("The post is already reviewed.")),
+            Stage::InReview => Access::deny(lang::get!("The post is already in review")),
+            Stage::Pitch => Access::deny(lang::get!("An editor commissions a pitch before it's written")),
+            Stage::Ready => Access::deny(lang::get!("The post is already reviewed")),
         }
     }
 }
@@ -33,7 +33,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
             .past_label("Submitted it for review")
             .requires_confirmation()
             .modal_description_with(|post| {
-                lang::get!("The editors review “:title” before it's published.", title = post.title)
+                lang::get!("The editors review “:title” before it's published", title = post.title)
             })
     }
 
@@ -44,7 +44,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         post.update().stage(Stage::InReview).await?;
         Ok(ActionResult::success(
-            Notification::new(lang::get!("Sent for review.")).body(post.title.clone()),
+            Notification::new(lang::get!("Sent for review")).body(post.title.clone()),
         ))
     }
 }

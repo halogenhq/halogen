@@ -45,7 +45,7 @@ func {{.Page}}() *halogen.Page[New{{.Tenant}}, models.User] {
 			// logout, would be shadowed by its route.
 			if tenancy.IsReservedSlug(data.Slug) {
 				var invalid validation.Errors
-				invalid.Add("slug", "The panel uses this address for a page of its own.")
+				invalid.Add("slug", "This address is taken. Choose another.")
 				return nil, &web.InputError{Fields: invalid}
 			}
 			tenant := models.{{.Tenant}}{Name: data.Name, Slug: data.Slug}

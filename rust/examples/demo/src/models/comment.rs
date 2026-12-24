@@ -102,7 +102,7 @@ fn moderates(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("Only moderators and editors moderate comments."))
+        Access::deny(lang::get!("Only moderators and editors moderate comments"))
     }
 }
 

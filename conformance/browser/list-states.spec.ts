@@ -107,7 +107,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
-    const approved = toast(page, 'Approve: done for 2.');
+    const approved = toast(page, 'Approve: done for 2');
     await approved.waitFor();
     // Its Undo keeps it open, over the corner where the filters' Apply shows below.
     await approved.getByRole('button', { name: 'Close' }).click();

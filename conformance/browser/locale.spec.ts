@@ -31,7 +31,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await enterRecoveryCode(page, 'editor', 'vi');
     await page.waitForURL('/admin/forge');
     await expect(
-        page.getByRole('heading', { name: 'Bảng điều khiển' }),
+        page.getByRole('heading', { name: 'Tổng quan' }),
         "the editor's dashboard is in Vietnamese",
     ).toBeVisible();
 

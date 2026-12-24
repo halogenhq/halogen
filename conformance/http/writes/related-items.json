@@ -86,7 +86,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "flash": {
-                    "toasts": [{ "status": "danger", "title": "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch.", "$etc": true }],
+                    "toasts": [{ "status": "danger", "title": "Không thể xóa tiết mục đã xác nhận, chỉ có thể dời lịch", "$etc": true }],
                     "$etc": true
                 },
                 "props": {

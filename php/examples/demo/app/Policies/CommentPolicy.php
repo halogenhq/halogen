@@ -45,6 +45,6 @@ final class CommentPolicy
     {
         return $user->role->canModerate()
             ? Response::allow()
-            : Response::deny(__('Only moderators and editors moderate comments.'));
+            : Response::deny(__('Only moderators and editors moderate comments'));
     }
 }

@@ -352,7 +352,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
         .acting_as_past_challenge(&member)
         .await;
     let page = profile.assert_halogen();
-    page.assert_notified(Status::Success, "Authenticator app turned on.")
+    page.assert_notified(Status::Success, "Authenticator app turned on")
         .equals("multiFactorAuthentication.app.isEnabled", true)
         .equals("multiFactorAuthentication.app.recoveryCodesRemaining", 8);
     let codes = page.page().flash["recoveryCodes"].clone();
@@ -545,7 +545,7 @@ async fn an_emailed_code_is_in_its_readers_language(app: Application) -> laravel
     mail.assert_queued_where::<EmailAuthenticationCode>(|email| {
         email.subject() == "Mã đăng nhập của bạn"
             && email.html().is_some_and(|html| {
-                html.contains("Nhập mã này để hoàn tất đăng nhập") && html.contains("Mã hết hạn sau 4 phút.")
+                html.contains("Nhập mã này để đăng nhập") && html.contains("Mã hết hạn sau 4 phút.")
             })
     });
     Ok(())

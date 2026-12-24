@@ -123,7 +123,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             Hidden::new(Subscriber::source).default("panel"),
             Toggle::new(SubscriberInput::send_confirmation)
                 .label("Send confirmation email")
-                .helper_text("Mails the link that confirms the address, as the website does.")
+                .helper_text("Sends a confirmation email")
                 .default(true)
                 .visible_on(Operation::Create)
                 .visible_when(field(Subscriber::status).eq("pending"))
@@ -259,10 +259,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             .defer_filters()
             .filters_form_schema((
                 FiltersSection::new("Subscription").filters(["status", "confirmed_at", "created_at"]),
-                FiltersSection::new("Segment")
-                    .description("Readers who match every rule, or any rule of an Or group.")
-                    .collapsible()
-                    .filters(["builder"]),
+                FiltersSection::new("Segment").collapsible().filters(["builder"]),
             ))
             .striped()
             // A part of an address or a name finds a reader among a million through a trigram index.
@@ -298,7 +295,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             ),))
             .options::<SubscriberExportOptions>((Toggle::new(SubscriberExportOptions::mask_addresses)
                 .label("Mask the addresses")
-                .helper_text("For a sponsor's report. The mailing service needs the whole addresses."),))
+                .helper_text("For sponsor reports. Mailing needs full addresses."),))
     }
 
     /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
@@ -339,10 +336,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             )
             .options::<SubscriberImportOptions>((Toggle::new(SubscriberImportOptions::send_confirmation)
                 .label("Send the confirmation email")
-                .helper_text(
-                    "Each new address in the file gets an email, and its reader gets the newsletter once \
-                     they follow the link in it.",
-                ),))
+                .helper_text("Every new address gets a confirmation email"),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

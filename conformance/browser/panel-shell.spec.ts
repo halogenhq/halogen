@@ -94,7 +94,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
 
     // Accepting the prompt leaves.
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await leaving.getByRole('button', { name: 'Discard' }).click();
+    await leaving.getByRole('button', { name: 'Discard changes' }).click();
     await page.waitForURL('/admin/forge/posts');
 
     // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is gone,
@@ -115,7 +115,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
                 const url = new URL(`${update}-gone`, route.request().url()).href;
                 return route.fulfill({ response: await route.fetch({ url, maxRedirects: 0 }) });
             },
-            message: 'The record no longer exists, so nothing was saved.',
+            message: 'The record no longer exists, so nothing was saved',
         },
     ];
     for (const { save, route, message } of failedSaves) {
@@ -128,7 +128,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     }
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await expect(leaving, 'the edit form is still unsaved after the failed saves, so leaving asks').toBeVisible();
-    await leaving.getByRole('button', { name: 'Discard' }).click();
+    await leaving.getByRole('button', { name: 'Discard changes' }).click();
     await page.waitForURL('/admin/forge/posts');
     await page.goto(`${update}/edit`);
     await expect(name, 'the failed saves wrote nothing').toHaveValue('The Forge Loft');

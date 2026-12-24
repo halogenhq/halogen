@@ -58,7 +58,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Where every resource's create page goes once it creates a record: its edit page unless set,
     /// as in `resource_create_page_redirect(RedirectPage::Index)`. A page that the user may not open
     /// falls back to the edit page, then the View page, then the list. A resource's own
-    /// `create_page_redirect` hook overrides it, and "Create & create another" returns to the create
+    /// `create_page_redirect` hook overrides it, and "Create and add another" returns to the create
     /// page.
     pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
         self.checks.sets("resource_create_page_redirect");

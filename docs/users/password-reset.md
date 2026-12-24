@@ -51,7 +51,7 @@ The link takes its host from the request. Turn on Laravel's `trustHosts` in `boo
 
 ## What the user sees
 
-Whatever valid address someone enters, the form gives way to this answer: "If an account matches the address, we've emailed it a link to reset its password." It says the same when no account has the address, or when your [access rule](index.md#panel-access) refuses the user. From there the user may send the link again or enter another address. :rust[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:go[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:php[The answer also takes [as long as a login](login.md#make-every-attempt-take-as-long).]
+Whatever valid address someone enters, the form gives way to this answer: "If the address has an account, a reset link is on its way". It says the same when no account has the address, or when your [access rule](index.md#panel-access) refuses the user. From there the user may send the link again or enter another address. :rust[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:go[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:php[The answer also takes [as long as a login](login.md#make-every-attempt-take-as-long).]
 
 The link works once, for 60 minutes. After that, the page offers to send another one. A user gets at most one email a minute, and each link replaces the one before it.:php[ You may change both times with `expire` and `throttle` in `config/auth.php`.]
 
@@ -65,7 +65,7 @@ A reset also ends the user's [access tokens](../ai-and-api/access-tokens.md) and
 
 Why? People often reset a password because someone else got into their account. That person may have created a token of their own, which would keep working after the password changed.
 
-If anything ended, the login page tells the user: "Your personal access tokens and connected clients have stopped working. Set up again the ones you still need." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
+If anything ended, the login page tells the user: "Your access tokens and connected apps have stopped working. Set up the ones you still need again." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
 
 [Changing the password](profile.md#changing-the-password) on the profile keeps them, because the user has just typed their old password.
 

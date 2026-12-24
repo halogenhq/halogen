@@ -35,7 +35,7 @@ async fn the_sign_up_speaks_the_portals_words(app: Application) -> laravel::Resu
         .equals("form.components.0.heading", "Cộng tác viết bài")
         .equals("form.components.1.name", "name")
         .equals("form.components.1.label", "Họ và tên")
-        .equals("form.components.1.helperText", "In dưới các bài viết của bạn.")
+        .equals("form.components.1.helperText", "Hiện dưới bài viết của bạn")
         .equals("form.components.2.name", "email")
         .equals("loginUrl", "http://localhost/write");
     Ok(())
@@ -103,7 +103,7 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
     waiting.assert_forbidden();
     waiting.assert_halogen().component("Halogen/Error").equals(
         "error.message",
-        "Bạn chưa thuộc ấn phẩm nào. Khi một biên tập viên thêm bạn vào một ấn phẩm, bạn sẽ thấy ấn phẩm đó tại đây.",
+        "Bạn chưa thuộc ấn phẩm nào. Nhờ biên tập viên thêm bạn.",
     );
 
     let forge = forge().await?;

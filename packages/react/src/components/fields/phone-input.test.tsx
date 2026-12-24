@@ -75,7 +75,7 @@ describe('PhoneInputField', () => {
         expect(search.value).toBe('');
         expect(screen.getAllByRole('option')).toHaveLength(2);
         fireEvent.change(search, { target: { value: 'zz' } });
-        expect(await screen.findByText('No countries found.')).toBeTruthy();
+        expect(await screen.findByText('No countries found')).toBeTruthy();
     });
 
     it('writes null for an empty number of a nullable column, and a text that is no number as it is', () => {

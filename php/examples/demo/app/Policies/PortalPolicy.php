@@ -13,11 +13,11 @@ final class PortalPolicy
 {
     public function viewPortal(User $user): Response
     {
-        return $user->role->isWriter() ? Response::allow() : Response::deny(__("The portal is for the magazine's writers."));
+        return $user->role->isWriter() ? Response::allow() : Response::deny(__("The portal is for the magazine's writers"));
     }
 
     public function deleteOwnAccount(User $user): Response
     {
-        return $user->role === Role::Contributor ? Response::allow() : Response::deny(__('An admin closes a staff account from the Staff list.'));
+        return $user->role === Role::Contributor ? Response::allow() : Response::deny(__('An admin closes a staff account from the Staff list'));
     }
 }

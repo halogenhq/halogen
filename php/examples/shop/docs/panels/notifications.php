@@ -12,7 +12,7 @@ use Halogen\Schema\Status;
 return [
     'panels/notifications/reference-1' => function (): Notification {
         // #region panels/notifications/reference-1
-        return Notification::make('Saved.');
+        return Notification::make('Saved');
         // #endregion panels/notifications/reference-1
     },
     'panels/notifications/reference-2' => function (): Notification {
@@ -49,7 +49,7 @@ return [
     },
     'panels/notifications/reference-13' => function (): Notification {
         // #region panels/notifications/reference-13
-        return Notification::make('Saved.')->duration(10);
+        return Notification::make('Saved')->duration(10);
         // #endregion panels/notifications/reference-13
     },
     'panels/notifications/reference-12' => function (): Notification {

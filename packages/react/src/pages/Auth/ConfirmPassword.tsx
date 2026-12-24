@@ -15,11 +15,11 @@ import type { PageLayout } from '@/types';
 
 type Props = AuthConfirmPasswordProps;
 
-// Of each built-in second factor. A host's provider gets the general wording.
-const DESCRIPTIONS: Record<string, MessageKey> = {
+// Of each built-in second factor. A passkey needs none, and a host's provider gets the general wording.
+const DESCRIPTIONS: Record<string, MessageKey | undefined> = {
     app: 'auth.multi_factor.challenge.app',
     email: 'auth.multi_factor.challenge.email',
-    passkey: 'auth.multi_factor.challenge.passkey',
+    passkey: undefined,
 };
 
 // A logged-in user confirms it's them before an action that requires it. The server then returns to the page that the
@@ -165,10 +165,10 @@ ConfirmPassword.layout = (props: Props & SharedProps): PageLayout => {
     const description =
         provider == null
             ? props.hasPassword
-                ? 'auth.password_confirmation.description'
+                ? undefined
                 : 'auth.password_confirmation.no_password'
             : Object.hasOwn(DESCRIPTIONS, provider)
               ? DESCRIPTIONS[provider]
               : 'auth.multi_factor.challenge.code';
-    return [AuthLayout, { title: t('auth.password_confirmation.title'), description: t(description) }];
+    return [AuthLayout, { title: t('auth.password_confirmation.title'), description: description && t(description) }];
 };

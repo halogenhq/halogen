@@ -36,5 +36,5 @@ func ({{.Action}}) Authorize(ctx context.Context, user *models.User, record *mod
 func ({{.Action}}) Handle(ctx context.Context, record *models.{{.Model}}, user *models.User, input {{.InputType}}) {{if .Bulk}}error {
 	return nil
 }{{else}}(*action.Result, error) {
-	return action.Success("Done."), nil
+	return action.Success("Done"), nil
 }{{end}}

@@ -95,8 +95,9 @@ final class AdminPanelProvider extends PanelProvider
             // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
             ->touchIcon('/apple-touch-icon.png')
             ->manifest()
-            // The sections' swatches, as the theme's chart colors draw their series.
-            ->colors(Colors::make()->register('teal', '#1d9999')->register('orange', '#d27908'))
+            // The sections' swatches, as the theme's chart colors draw their series, and the logo's color, which
+            // draws the meetups on their calendar.
+            ->colors(Colors::make()->register('teal', '#1d9999')->register('orange', '#d27908')->register('chlorine', '#c9f31d'))
             ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'))
             // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
             // reads that it's the demo.
@@ -147,7 +148,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
-            ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again.')
+            ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again')
             // Browsers keep no copy of a logged-in user's pages.
             ->authMiddleware(['cache.headers:private;no_store'])
             ->accessTokens()

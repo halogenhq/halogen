@@ -140,7 +140,7 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
         .resource::<CategoryResource>();
     let slug = create.form_field(Category::slug);
     assert_eq!(slug["deriveFrom"], json!({ "field": "name", "using": "slug" }));
-    assert_eq!(slug["hint"], "Follows the name until you edit it");
+    assert_eq!(slug["hint"], "Created from the name");
     assert_eq!(slug["prefix"], "/categories/");
     assert_eq!(
         slug["hintActions"][0]["transform"],
@@ -199,7 +199,7 @@ async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> la
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("name", "A top-level category already has this name.")]);
+        .assert_invalid_messages(&[("name", "Another category already uses this name")]);
 
     // News › Releases and Events › Releases share a name.
     app.halogen()
@@ -426,7 +426,7 @@ async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors keep the sections.");
+        .assert_notified(Status::Danger, "The editors keep the sections");
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()

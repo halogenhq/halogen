@@ -212,7 +212,7 @@ pub struct Auth {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Impersonation {
-    /// Where "Stop impersonating" sends its `DELETE`.
+    /// Where "Return to your account" sends its `DELETE`.
     pub stop_url: String,
 }
 

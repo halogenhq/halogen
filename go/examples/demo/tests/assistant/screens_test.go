@@ -298,9 +298,9 @@ func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
 			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
 		}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
-	view := shownScreen(t, halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done."))
+	view := shownScreen(t, halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done"))
 
 	tests.AsUser(client, colleague).Get(*view.Parts[0].DataURL).AssertStatus(http.StatusNotFound)
 	tests.AsUser(client, colleague).Get(*view.URL).AssertStatus(http.StatusNotFound)
@@ -318,9 +318,9 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
 			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
 		}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
-	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done")
 	call := ""
 	for _, part := range answer.Message.Parts {
 		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
@@ -373,9 +373,9 @@ func TestAnEditorWhoMayNoLongerShareWithdrawsHerSharedScreenAndChangesNothingTha
 	editor := tests.Staff(t, ctx, models.RoleEditor)
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
-	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("The desk").AssertText("Done.")
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("The desk").AssertText("Done")
 	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": shownCall(t, answer)}
 	screen := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
 		AssertStatus(http.StatusFound).Header.Get("Location")
@@ -397,9 +397,9 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 	editor, contributor := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleContributor)
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 		halogentest.CallReply("show-screen", map[string]any{"title": "Notes", "parts": []any{map[string]any{"type": "text", "text": "Mine."}}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 	save := func(answer *halogentest.AssistantAnswer, shared bool) {
@@ -412,8 +412,8 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 			}
 		}
 	}
-	save(staff.Send("The desk").AssertText("Done."), true)
-	save(staff.Send("My notes").AssertText("Done."), false)
+	save(staff.Send("The desk").AssertText("Done"), true)
+	save(staff.Send("My notes").AssertText("Done"), false)
 
 	pinned := func(user *models.User) []string {
 		t.Helper()
@@ -449,7 +449,7 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 		halogentest.CallReply("show-screen", map[string]any{"title": "Weeks", "parts": []any{
 			map[string]any{"type": "widget", "widget": "posts-per-week"},
 		}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 		halogentest.CallReply("show-screen", map[string]any{"title": "Others", "parts": []any{
 			map[string]any{"type": "widget", "widget": "writer-fees"},
 			map[string]any{"type": "widget", "widget": "posts-per-week", "filters": map[string]any{"mine": true}},
@@ -458,7 +458,7 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 
-	view := shownScreen(t, staff.Send("Posts per week").AssertText("Done."))
+	view := shownScreen(t, staff.Send("Posts per week").AssertText("Done"))
 	if part := view.Parts[0]; part.Component == nil || *part.Component != "ChartWidget" || part.DataURL == nil {
 		t.Fatalf("the widget shows as %+v", part)
 	}
@@ -513,9 +513,9 @@ func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *te
 		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
 			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
 		}}),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
-	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done")
 	conversation, call := answer.Message.Metadata.ConversationID, ""
 	for _, part := range answer.Message.Parts {
 		if part.Tool != nil && part.Tool.ToolName == "show-screen" {

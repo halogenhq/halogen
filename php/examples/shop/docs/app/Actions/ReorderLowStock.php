@@ -25,6 +25,6 @@ final class ReorderLowStock extends PageAction
 
     public function handle(Input $input): ActionResult
     {
-        return ActionResult::success('Done.');
+        return ActionResult::success('Done');
     }
 }

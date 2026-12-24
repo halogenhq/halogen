@@ -311,7 +311,7 @@ describe('StatusBadge and Banner', () => {
             <>
                 <StatusBadge color="warning">In review</StatusBadge>
                 <Banner tone="danger" title="Not saved">
-                    The post changed since you opened it.
+                    The post has changed. Reload and try again.
                 </Banner>
                 <Banner tone="info">Drafts are private.</Banner>
             </>,

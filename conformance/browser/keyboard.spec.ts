@@ -114,7 +114,7 @@ test('a moderator approves the focused comment with A, until they turn single-ke
         'the modal, which has nothing to fill, opens on its button',
     ).toBeFocused();
     await page.keyboard.press('Enter');
-    await toast(page, 'Comment approved.').waitFor();
+    await toast(page, 'Comment approved').waitFor();
     await expect(rows(page), 'the approved comment leaves the Pending tab').toHaveCount(1);
 
     await rows(page).first().focus();

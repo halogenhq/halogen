@@ -40,7 +40,7 @@ You may also offer an [action](../actions/index.md) that runs on the resource.
 
 ## Creating several records in a row
 
-By default, **Create & create another** saves the record and clears the form for the next one.:rust[ It keeps the user on Create even if you choose a different destination after saving.]:go[ It keeps the user on Create even if you choose a different destination after saving.]
+By default, **Create and add another** saves the record and clears the form for the next one.:rust[ It keeps the user on Create even if you choose a different destination after saving.]:go[ It keeps the user on Create even if you choose a different destination after saving.]
 
 :::rust
 If your team usually adds one record at a time, use `without_create_another` on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):

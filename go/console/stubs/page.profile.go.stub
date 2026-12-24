@@ -35,7 +35,7 @@ func {{.Page}}() *halogen.Page[Profile, models.User] {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
-				form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
+				form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Required to change your email"),
 				form.NewAIAccess(),
 			)
 		}).

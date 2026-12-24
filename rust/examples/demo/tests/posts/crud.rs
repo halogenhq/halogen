@@ -133,7 +133,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "You can only edit your own posts.");
+        .assert_notified(Status::Danger, "You can only edit your own posts");
     app.assert_database_has("posts", json!({ "id": post.id, "title": "New title" }))
         .await;
     app.halogen()
@@ -164,7 +164,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .from("/admin/forge/posts")
         .await
         .assert_forbidden()
-        .assert_see("Unpublish the post before deleting it.");
+        .assert_see("Unpublish the post before deleting it");
     app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.halogen()
         .tenant(&forge)
@@ -339,7 +339,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 2, skipped 2.")
+        .assert_notified(Status::Warning, "Deleted 2, skipped 2")
         .assert_can_see_table_records([published.id])
         .assert_can_not_see_table_records([drafts[0].id]);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -373,7 +373,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1.")
+        .assert_notified(Status::Success, "Deleted 1")
         .assert_can_not_see_table_records([rust.id])
         .assert_can_see_table_records([laravel.id, published.id]);
 
@@ -385,7 +385,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
+        .assert_notified(Status::Danger, "Deleted 0, skipped 1");
     for url in [
         "/admin/forge/missing/bulk-actions/delete",
         "/admin/forge/posts/bulk-actions/archive",
@@ -421,7 +421,7 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 105, skipped 1.")
+        .assert_notified(Status::Warning, "Deleted 105, skipped 1")
         .assert_count_table_records(1)
         .assert_can_see_table_records([published.id]);
     Ok(())
@@ -455,7 +455,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2.")
+        .assert_notified(Status::Success, "Deleted 2")
         .assert_count_table_records(2);
 
     app.halogen()
@@ -469,7 +469,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 1, skipped 2.")
+        .assert_notified(Status::Warning, "Deleted 1, skipped 2")
         .assert_can_not_see_table_records([anns[0].id])
         .assert_can_see_table_records([anns[1].id]);
     app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
@@ -491,7 +491,7 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Select at most 1000 records at once.");
+        .assert_notified(Status::Danger, "Select at most 1000 records at once");
     app.assert_database_has("posts", json!({ "id": post.id })).await;
     Ok(())
 }

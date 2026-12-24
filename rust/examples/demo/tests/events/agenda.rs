@@ -276,7 +276,7 @@ async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> larav
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors set the programme.");
+        .assert_notified(Status::Danger, "The editors set the programme");
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Renamed");
     assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 15)]));
     Ok(())
@@ -315,7 +315,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "A confirmed slot can't be removed, only rescheduled.");
+        .assert_notified(Status::Danger, "A confirmed slot can't be removed, only rescheduled");
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
     assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 15), ("Keynote", 45)]));
 
@@ -370,7 +370,7 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
         .from("/admin/forge/meetups")
         .await
         .assert_forbidden()
-        .assert_see("The editors set the programme: they clear its agenda first.");
+        .assert_see("The editors set the programme: they clear its agenda first");
     panel
         .call_bulk_action::<MeetupResource, DeleteBulkAction>([planned.id, confirmed.id, empty.id], ())
         .acting_as_past_challenge(&moderator)
@@ -378,7 +378,7 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 1, skipped 2.");
+        .assert_notified(Status::Warning, "Deleted 1, skipped 2");
     assert!(Meetup::find(empty.id).await?.is_none());
 
     panel
@@ -387,7 +387,7 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
         .from("/admin/forge/meetups")
         .await
         .assert_forbidden()
-        .assert_see("Its agenda has a confirmed slot, which can't be removed, only rescheduled.");
+        .assert_see("Its agenda has a confirmed slot, which can't be removed, only rescheduled");
     panel
         .call_action::<MeetupResource, DeleteAction>(planned.id, ())
         .acting_as_past_challenge(&editor)
@@ -635,7 +635,7 @@ async fn an_action_runs_at_the_version_of_the_meetup_s_row_or_of_its_page(app: A
     move_doors(&saved).await?;
     delete(&saved, opened)
         .await
-        .assert_notified(Status::Danger, "The meetup changed since you opened it.");
+        .assert_notified(Status::Danger, "The meetup has changed. Reload and try again.");
     assert!(Meetup::find(saved.id).await?.is_some());
     delete(&saved, version_on_edit(&app, &saved).await?).await;
     assert!(Meetup::find(saved.id).await?.is_none());

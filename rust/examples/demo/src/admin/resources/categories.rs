@@ -37,10 +37,10 @@ impl halogen::ResourceHooks for CategoryResource {
                 .required()
                 .max_length(255)
                 .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
-                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
+                .validation_message(RuleKind::Unique, "Another category already uses this :attribute"),
             TextInput::new(Category::slug)
                 .derive_from(Category::name, Derive::Slug)
-                .hint("Follows the name until you edit it")
+                .hint("Created from the name")
                 // A renamed section takes a slug of its new name again.
                 .hint_client_action(ClientAction::set(
                     "Generate from name",
@@ -62,12 +62,10 @@ impl halogen::ResourceHooks for CategoryResource {
                 .label("Parent")
                 .ignore_record(),
             // The website's theme holds a palette of accents, which a new section picks from.
-            ColorPicker::new(Category::color)
-                .swatches([
-                    "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
-                ])
-                .helper_text("The section's accent on the website."),
-            IconPicker::new(Category::icon).helper_text("Shown beside the section in the website's menu."),
+            ColorPicker::new(Category::color).swatches([
+                "#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777",
+            ]),
+            IconPicker::new(Category::icon).helper_text("Shown in the website's menu"),
         ))
     }
 

@@ -97,6 +97,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/calendar/1", list_scene::<tables::calendar::show_sales_on_a_calendar::ProductResource>()),
         ("tables/calendar/end", preview!(table: Product, ProductPolicy, tables::calendar::show_how_long_a_record_takes::table)),
         ("tables/calendar/title", preview!(table: Product, ProductPolicy, tables::calendar::name_the_records::table)),
+        ("tables/calendar/color", preview!(table: Product, ProductPolicy, tables::calendar::color_the_records::table)),
         ("tables/calendar/default-view", preview!(table: Order, OrderPolicy, tables::calendar::open_on_the_week::table)),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),

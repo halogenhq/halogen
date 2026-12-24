@@ -80,10 +80,10 @@ final class CategoryResource extends Resource
                 ->required()
                 ->maxLength(255)
                 ->uniqueWhere(fn (Builder $query) => $query->whereNull('parent_id'))
-                ->validationMessage(RuleKind::Unique, __('A top-level category already has this :attribute.')),
+                ->validationMessage(RuleKind::Unique, __('Another category already uses this :attribute')),
             TextInput::make($category->slug)
                 ->deriveFrom($category->name, Derive::Slug)
-                ->hint(__('Follows the name until you edit it'))
+                ->hint(__('Created from the name'))
                 // A renamed section takes a slug of its new name again.
                 ->hintAction(ClientAction::set('Generate from name', $category->slug, $category->name, Derive::Slug)->label(__('Generate from name')))
                 ->prefix('/categories/')
@@ -98,9 +98,8 @@ final class CategoryResource extends Resource
             // The palette of the website's theme.
             ColorPicker::make($category->color)
                 ->nullable()
-                ->swatches('#1d4ed8', '#0891b2', '#7c3aed', '#16a34a', '#0d9488', '#ea580c', '#db2777')
-                ->helperText(__("The section's accent on the website.")),
-            IconPicker::make($category->icon)->nullable()->helperText(__("Shown beside the section in the website's menu.")),
+                ->swatches('#1d4ed8', '#0891b2', '#7c3aed', '#16a34a', '#0d9488', '#ea580c', '#db2777'),
+            IconPicker::make($category->icon)->nullable()->helperText(__("Shown in the website's menu")),
         ]);
     }
 

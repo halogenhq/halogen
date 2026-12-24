@@ -55,7 +55,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
         .await
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Saved");
     let saved = User::find_or_fail(author.id).await?;
     assert_eq!(saved.email, "desk@theforge.dev");
     assert_eq!(saved.timezone.as_deref(), Some("Asia/Tokyo"));
@@ -84,7 +84,7 @@ async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
-        .assert_json_path("errors.email.0", "A colleague already has this address.");
+        .assert_json_path("errors.email.0", "This email is already in use");
     // Their own address, unchanged, is no colleague's.
     app.halogen()
         .tenant(&forge)
@@ -145,7 +145,7 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
         .await
         .assert_halogen()
         .missing("page.submit")
-        .equals("page.submitDenial", "You can't edit staff.");
+        .equals("page.submitDenial", "You can't edit staff");
     app.halogen()
         .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact("viewer@theforge.dev", None))

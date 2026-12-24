@@ -575,7 +575,7 @@ function refusedAction(string $token, string $action, array $body): mixed
 it('tells no record from no selection', function () {
     $desk = new Desk;
     $token = WireTestCase::token($desk->ada);
-    $empty = 'No record is selected, so nothing ran.';
+    $empty = 'Nothing is selected. Select a record first.';
 
     foreach ([['keys' => []], (object) [], ['all' => true, 'search' => 'nowhere']] as $none) {
         WireTestCase::wire($token, 'POST', '/wire/forge/api/articles/actions/move-selected', ['selection' => $none, 'input' => ['number' => $desk->issue->id]])->assertOk()->assertExactJson(['data' => null, 'records' => []]);

@@ -25,7 +25,7 @@ type CopyCategoryInput struct {
 // Definition offers the action on posts with a category.
 func (CopyCategoryToSelected) Definition(d *action.Definition[models.Post, CopyCategoryInput]) *action.Definition[models.Post, CopyCategoryInput] {
 	return d.Label("Copy category to selected").PastLabel("Copied the category to other posts").Icon(schema.IconFolderInput).RequiresConfirmation().
-		ModalDescription("The selected posts take this post's category and subcategory.").ModalSubmitActionLabel("Copy category").
+		ModalDescription("Replaces their category and subcategory").ModalSubmitActionLabel("Copy category").
 		AccessSelectedRecords(func(in *CopyCategoryInput) *[]int64 { return &in.Posts }).
 		VisibleFunc(func(p *models.Post) bool { return p.CategoryID != nil })
 }
@@ -57,7 +57,7 @@ func (CopyCategoryToSelected) Handle(ctx context.Context, p *models.Post, u *mod
 		copied++
 	}
 	if skipped > 0 {
-		return action.Success(lang.Get(ctx, "Copied the category to :copied posts; you may not edit :skipped.", "copied", copied, "skipped", skipped)), nil
+		return action.Success(lang.Get(ctx, "Copied the category to :copied posts; you may not edit :skipped", "copied", copied, "skipped", skipped)), nil
 	}
-	return action.Success(lang.Get(ctx, "Copied the category to :copied posts.", "copied", copied)), nil
+	return action.Success(lang.Get(ctx, "Copied the category to :copied posts", "copied", copied)), nil
 }

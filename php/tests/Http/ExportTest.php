@@ -231,7 +231,7 @@ it('writes a workbook from the queue, and tells its user', function () {
 
     $message = told($editor);
     $url = fileOf($editor);
-    expect($message)->toMatchArray(['title' => 'Export ready', 'body' => '1 row exported.', 'status' => 'success'])->and($url)->toMatch('~^/depot/forge/orders/exports/[0-9A-Za-z]{26}\.xlsx$~');
+    expect($message)->toMatchArray(['title' => 'Export ready', 'body' => '1 row exported', 'status' => 'success'])->and($url)->toMatch('~^/depot/forge/orders/exports/[0-9A-Za-z]{26}\.xlsx$~');
     $answer = get($url)->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->assertDownload('orders.xlsx');
 
     $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');

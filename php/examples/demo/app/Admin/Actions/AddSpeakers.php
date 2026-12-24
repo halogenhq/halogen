@@ -37,6 +37,6 @@ final class AddSpeakers extends Action
     {
         Lineup::extend($record, $input->speakers);
 
-        return ActionResult::success(__('Speakers added.'));
+        return ActionResult::success(__('Speakers added'));
     }
 }

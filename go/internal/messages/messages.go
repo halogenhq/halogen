@@ -53,7 +53,7 @@ func New() (*Translator, error) {
 
 // Add adds locale's messages, or rewords those of the keys that catalog
 // names: a JSON object from the keys of Halogen's en catalog to messages,
-// such as {"resources.created": "Đã tạo."}. Omitted keys keep their
+// such as {"resources.created": "Đã tạo"}. Omitted keys keep their
 // translation or fall back to en. Keys under validation.attributes and
 // activity.event may also name the application's own columns and events. It
 // fails when locale isn't a language tag, such as vi or pt-BR, when catalog

@@ -83,7 +83,7 @@ describe('RichEditorField', () => {
         expect(input.accept).toBe('image/png');
         const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
         fireEvent.change(input, { target: { files: [large] } });
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 kB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is over 1 kB. Choose a smaller one.');
         expect(request).not.toHaveBeenCalled();
         fireEvent.change(input, { target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] } });
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('data-id="tok"')));
