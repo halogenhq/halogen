@@ -30,6 +30,7 @@ import { DataTableLoading } from '@/components/table/data-table-loading';
 import { RenderHook } from '@/components/render-hook';
 import { CountsSlotContext } from '@/components/table/late-props';
 import { SubNavigation } from '@/components/sub-navigation';
+import { ListBand } from '@/components/widgets/list-band';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/patterns/button';
 import { useSlot } from '@/hooks/use-slot';
@@ -44,7 +45,6 @@ import type { PageLayout } from '@/types';
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
 // A simple resource's create and edit modal.
-const ListBand = lazyExport(() => import('@/components/widgets/list-band'), 'ListBand');
 const RecordModal = lazyExport(chunks.recordModal, 'RecordModal');
 
 // The props that a lazily loaded table's page receives after it paints.
@@ -138,11 +138,7 @@ export default function Index({
             <div className="flex flex-col gap-3 sm:gap-5">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={above} aboveList />
-                {band && (
-                    <Suspense>
-                        <ListBand widget={band} counts={counts} />
-                    </Suspense>
-                )}
+                {band && <ListBand widget={band} counts={counts} />}
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
                 <CountsSlotContext value={band ? counts : null}>

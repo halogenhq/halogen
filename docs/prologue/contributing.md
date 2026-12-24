@@ -62,7 +62,7 @@ If you changed the icons, also run `go generate ./schema` in `go/` and `composer
 
 ## Checking your change
 
-You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The jobs for the others run once it is merged.
+You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The rest run each night on `main`.
 
 ### Checking the frontend
 
@@ -152,7 +152,7 @@ npm run test:docs
 
 ## Opening a pull request
 
-Make one commit for each change, and start its message with a verb, as in "Add a filter for dates". Include the documentation and the demo. In the description, write what the feature does, whether it breaks existing code and what you checked. The label `e2e` also runs the tests in a browser.
+Make one commit for each change, and start its message with a verb, as in "Add a filter for dates". Include the documentation and the demo. In the description, write what the feature does, whether it breaks existing code and what you checked. The tests in a browser start by themselves when your change can affect them.
 
 If users notice your change, add an entry for the changelog:
 
@@ -167,4 +167,4 @@ The command asks for a section. Most of them take one line for the list, such as
 
 Commit the file that appears in `.changes/unreleased`. You may add several entries. Don't edit `CHANGELOG.md`, because a release writes it from these files.
 
-The maintainers [prepare the release](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml). It sets the versions on a release branch, checks the copies, and is published after the checks pass and a maintainer approves it.
+The maintainers [prepare the release](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md#releasing). It sets the versions on a release branch, checks the copies, and is published after the checks pass and a maintainer approves it.

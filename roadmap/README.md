@@ -87,7 +87,30 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.7.0 | 1.0 | Step 3 | |
 | 1.0.0 | 1.x | Step 4 | |
 
-The crates, the npm packages and the Go module share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)). For a release, the maintainer dispatches the [release workflow](../.github/workflows/release.yml) twice: `prepare` cuts `release/X.Y.Z`, and `publish` publishes it once `ci` passes with the full matrix.
+The crates, the npm packages and the Go module share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)).
+
+### Releasing
+
+The [release workflow](../.github/workflows/release.yml) has two stages, `prepare` and `publish`, which the maintainer dispatches from `main`. Both take the base, the branch that the release is cut from and merges into: `main`, or a minor's line for its patches, such as `release/0.6` for 0.6.1.
+
+1. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release.
+2. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
+3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml` and the release's own `copies`, `pack` and `module` jobs.
+4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack` or `module` check hasn't passed.
+
+`publish` verifies the crates and publishes each one that crates.io lacks. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+
+npm and crates.io take the job's OIDC token through trusted publishing, which each package names `release.yml` and its `release` environment for.
+
+#### When `publish` fails
+
+Dispatch it again as long as no npm package is out. The crates' step skips what crates.io has, and nothing else is published before Craft's npm target. npm refuses a version that it has, so after the first npm package, finish by hand. The failed step's log names each target that Craft completed.
+
+- **npm:** publish each missing package with `npm publish --access public <tarball>` and your own login. The tarballs are in the `npm-packages` artifact of the release branch's run: `gh run download <run> -n npm-packages`.
+- **The GitHub release `vX.Y.Z`:** on `release/X.Y.Z`, run `craft publish X.Y.Z --target 'github[product]'` with a `GITHUB_TOKEN` that may write the repository's contents.
+- **The tag `go/vX.Y.Z`:** `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`. Never move a `v` or `go/v` tag. A bad version of the module takes a `retract` in the next release's `go.mod`.
+- **The release's title:** `gh release edit vX.Y.Z --title X.Y.Z`.
+- **The branch:** merge `release/X.Y.Z` into the base with `git merge --no-ff`, push the base and delete the release branch.
 
 ## Working from this page
 
@@ -95,4 +118,4 @@ The crates, the npm packages and the Go module share one version. Each Halogen m
 - A phase's status changes in its spec and in [phases](phases/README.md), in the pull request that finishes the work.
 - Sizes are for one agent: S is under half a day, M a day, L more.
 
-To run phases, pass them to `.claude/workflows/halogen-phase.js`, as in `{ "phase": ["P71", "P81"] }`. Give each wave three to five lanes with a worktree each. Leave builds and suites to CI, and label a pull request that changes HTTP or the interface `e2e` (D72). The orchestrator reviews and opens the pull requests.
+To run phases, pass them to `.claude/workflows/halogen-phase.js`, as in `{ "phase": ["P71", "P81"] }`. Give each wave three to five lanes with a worktree each. Leave builds and suites to CI (D72). The orchestrator reviews and opens the pull requests.

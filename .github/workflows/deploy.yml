@@ -28,19 +28,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The bundle and the theme that the binary embeds and serves, built from this commit, since the committed copies wait
-      # for the night.
       - uses: ./.github/actions/setup-node
       - run: npm ci
       - run: npm run copies
       - uses: ./.github/actions/setup-rust
-      # The container runs the demo on SQLite, which it migrates and seeds as it starts.
       - run: cargo build --release --locked -p halogen-demo --no-default-features --features sqlite
         working-directory: rust
       - run: ./container/prepare.sh ../../../../target/release/halogen-demo
         working-directory: rust/examples/demo/deploy/cloudflare
-      # A panel can compile and still refuse to boot, or boot on a configuration or a database that its doctor refuses, so
-      # the image has to pass both here before it replaces the live one. The live demo must then serve its bundle's URL.
+      # A panel can compile and still refuse to boot, or its doctor refuse its configuration.
       - name: Start the image and run its doctor
         id: check
         working-directory: rust/examples/demo/deploy/cloudflare/container
@@ -51,8 +47,7 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
           docker exec check ./halogen-demo halogen:doctor --strict
-          # The HTTP client that the assistant's provider sends with won't build without the system's CA store, which
-          # nothing above exercises.
+          # The assistant's HTTP client needs it, and nothing above exercises it.
           docker exec check test -s /etc/ssl/certs/ca-certificates.crt \
             || { echo '::error::The image has no CA certificates, which its HTTP client needs'; exit 1; }
           bundle=$(curl --silent --show-error --fail http://127.0.0.1:8080/admin/login \
@@ -65,9 +60,7 @@ jobs:
           cache-dependency-path: rust/examples/demo/deploy/cloudflare/package-lock.json
       - run: npm ci
         working-directory: rust/examples/demo/deploy/cloudflare
-      # cf builds the image with the runner's Docker and pushes the layers the registry lacks. The secrets file names
-      # APP_KEY and GROQ_API_KEY, whose values cf takes from the environment. The container never gets Groq's key: the
-      # Worker adds it to the assistant's requests.
+      # The secrets file names the two secrets, whose values cf takes from the environment. Only the Worker gets Groq's key.
       - name: Deploy
         working-directory: rust/examples/demo/deploy/cloudflare
         env:
@@ -80,8 +73,7 @@ jobs:
           printf 'APP_KEY=\nGROQ_API_KEY=\n' > "$RUNNER_TEMP/demo.env"
           commit=$(git rev-parse --short=12 HEAD)
           npx cf deploy --secrets-file "$RUNNER_TEMP/demo.env" --tag "$commit" --message "main at $commit"
-      # The running container keeps its image until its Durable Object runs the new version and replaces it, so the run
-      # ends once the demo answers from this commit with the bundle that the check served.
+      # The running container keeps its image until its Durable Object replaces it.
       - name: Wait for the demo to serve this commit
         env:
           BUNDLE: ${{ steps.check.outputs.bundle }}
