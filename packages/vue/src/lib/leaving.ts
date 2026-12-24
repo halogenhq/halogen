@@ -1,8 +1,7 @@
 import type { PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
-import type { Locale } from '@/lib/panel-context';
 
-type Leaving = { visit: PendingVisit; locale: Locale; open: boolean };
+type Leaving = { visit: PendingVisit; open: boolean };
 
 let leaving: Leaving | undefined;
 let discarding = false;
@@ -21,9 +20,9 @@ export function subscribeToLeaving(listener: () => void): () => void {
 export const getLeaving = () => leaving;
 
 // Whether the visit goes on. It waits for the answer of `LeavePrompt` instead, once for all the page's changed forms.
-export function mayLeave(visit: PendingVisit, locale: Locale): boolean {
+export function mayLeave(visit: PendingVisit): boolean {
     if (discarding) return true;
-    if (leaving?.visit !== visit) show({ visit, locale, open: true });
+    if (leaving?.visit !== visit) show({ visit, open: true });
     return false;
 }
 

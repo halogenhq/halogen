@@ -1,4 +1,14 @@
-import { computed, inject, toValue, watchPostEffect, type ComputedRef, type InjectionKey } from 'vue';
+import {
+    computed,
+    inject,
+    provide,
+    ref,
+    shallowRef,
+    toValue,
+    watchPostEffect,
+    type ComputedRef,
+    type InjectionKey,
+} from 'vue';
 import type { MaybeRefOrGetter, ShallowRef } from 'vue';
 import { useIsBelow } from '@/lib/use-breakpoint';
 
@@ -15,6 +25,22 @@ export type Dock = {
 };
 
 export const PAGE_DOCK: InjectionKey<Dock> = Symbol('halogen-page-dock');
+
+// Around the header and the page, which share a phone's bar.
+export function providePageDock(): Dock {
+    const holds = ref(0);
+    const dock: Dock = {
+        slot: shallowRef(null),
+        region: shallowRef(null),
+        isDocked: computed(() => holds.value > 0),
+        hold: () => {
+            holds.value++;
+            return () => holds.value--;
+        },
+    };
+    provide(PAGE_DOCK, dock);
+    return dock;
+}
 
 // Where a phone's header puts its actions, and whether they get a bar of their own there.
 export type DockPlace = { to: HTMLElement; hasBar: boolean };
