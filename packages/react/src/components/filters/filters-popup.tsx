@@ -1,4 +1,4 @@
-import type { FilterValue, Width } from '@halogenhq/core';
+import { modalWidth, type FilterValue, type Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { XIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -9,7 +9,6 @@ import { FilterButton } from '@/components/patterns/filter-button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
-import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
 
 const DROPDOWN_WIDTHS: Record<Width, string> = {

@@ -1,4 +1,4 @@
-import type { FormStore } from '@halogenhq/core';
+import type { FormStore } from './form-store';
 
 // Focuses the form's first empty field, and answers whether that took the focus: a control whose code still loads
 // doesn't, and no later field takes its turn. On a touch screen none does, since it would open the keyboard over the
