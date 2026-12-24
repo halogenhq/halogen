@@ -1,4 +1,4 @@
-import { getContext } from 'svelte';
+import { getContext, untrack } from 'svelte';
 import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
@@ -19,7 +19,7 @@ export class Dock {
 
     // Marks the actions as docked until it is called back.
     hold() {
-        this.#holds += 1;
+        untrack(() => (this.#holds += 1));
         return () => void (this.#holds -= 1);
     }
 }

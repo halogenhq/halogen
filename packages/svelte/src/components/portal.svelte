@@ -7,6 +7,8 @@
 
     function move(element: HTMLElement) {
         to?.append(element);
+        // A block around the portal that goes takes only what is left in its place.
+        return () => element.remove();
     }
 </script>
 
