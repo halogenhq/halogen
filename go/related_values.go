@@ -320,13 +320,13 @@ func (v linkValue) write(ctx context.Context, r *resource, w relatedWrite) (*Fie
 	if err := v.load(ctx, r, relatedLoad{records: []any{w.record}}); err != nil {
 		return nil, err
 	}
-	current, err := r.editAttributes(w.record)
+	current, err := r.formAttributes(w.record)
 	if err != nil {
 		return nil, err
 	}
 	change := &FieldChange{Field: column, Old: jsontext.Value("null"), New: current[column]}
 	if w.before != nil {
-		old, err := r.editAttributes(w.before)
+		old, err := r.formAttributes(w.before)
 		if err != nil {
 			return nil, err
 		}
@@ -669,6 +669,10 @@ func (v joinRowValue) write(ctx context.Context, r *resource, w relatedWrite) (*
 	}
 
 	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
+}
+
+func joinedInputs(inputs []bind.Input) []bind.Input {
+	return slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return !input.JoinRow && input.JoinRows == nil })
 }
 
 func (r *resource) joinRowInput() (bind.Input, bool) {

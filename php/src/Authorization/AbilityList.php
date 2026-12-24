@@ -30,6 +30,7 @@ use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Table\FormFilter;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -203,6 +204,11 @@ final class AbilityList
     {
         foreach ($resource->resolveTable()->columns as $column) {
             $this->add($column->ability, self::subject($resource));
+        }
+        foreach ($resource->resolveTable()->filters as $filter) {
+            if ($filter instanceof FormFilter) {
+                $this->ofForm($resource, $filter->form(), self::subject($resource));
+            }
         }
         if ($resource->lens() !== null) {
             $this->ofActions($this->actions->all($resource), self::subject($resource));

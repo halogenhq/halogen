@@ -194,6 +194,8 @@ type TableAdjustment struct {
 	HostProps func(ctx context.Context) (jsontext.Value, error)
 	// Form are what the components of the filter's form change.
 	Form []Adjustment
+	// Fields are those of the filter's form, whose abilities each request asks.
+	Fields []Input
 }
 
 // AdjustedTable is what a request makes of a table's adjustments, as data,
@@ -201,7 +203,7 @@ type TableAdjustment struct {
 type AdjustedTable []AdjustedPart
 
 // AdjustedPart is what a request makes of one [TableAdjustment]: its words,
-// and what it makes of a filter's form.
+// and what it makes of a filter's form, whose fields its user may not all see.
 type AdjustedPart struct {
 	Part              TablePart                     `json:"part"`
 	Index             int                           `json:"index"`
@@ -214,6 +216,7 @@ type AdjustedPart struct {
 	Labels            map[string]string             `json:"labels,omitempty"`
 	HostProps         jsontext.Value                `json:"hostProps,omitzero"`
 	Form              *Adjusted                     `json:"form,omitzero"`
+	Access            Access                        `json:"access,omitzero"`
 }
 
 // ResolveTable returns what adjustments make of their table for the request
@@ -254,6 +257,15 @@ func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedT
 				return nil, err
 			}
 			part.Form = &form
+		}
+		if len(adjustment.Fields) > 0 {
+			access, err := ResolveAccess(ctx, adjustment.Fields)
+			if err != nil {
+				return nil, err
+			}
+			if access.isRestricted() {
+				part.Access = access
+			}
 		}
 		resolved = append(resolved, part)
 	}
@@ -418,17 +430,19 @@ func (p AdjustedPart) filter(filter *schema.Filter) error {
 			return err
 		}
 	}
-	if p.Form == nil {
+	if p.Form == nil && !p.Access.isRestricted() {
 		return nil
 	}
 	var form schema.Form
 	if err := json.Unmarshal(filter.Props["form"], &form); err != nil {
 		return fmt.Errorf("the %s filter's form: %w", filter.Name, err)
 	}
-	if form, err = p.Form.Form(form); err != nil {
-		return err
+	if p.Form != nil {
+		if form, err = p.Form.Form(form); err != nil {
+			return err
+		}
 	}
-	encoded, err := json.Marshal(form)
+	encoded, err := json.Marshal(p.Access.Form(form))
 	if err != nil {
 		return err
 	}
