@@ -132,7 +132,7 @@ const appearance: CalendarOptions = {
     blockEventClass: cn('border hover:brightness-97 dark:hover:brightness-110', colorClass('primary', 'surface')),
     blockEventInnerClass: 'text-xs',
     rowEventClass: 'mx-0.5 mb-1 border-s-3 border-s-primary @5xl/calendar:mx-1',
-    rowEventInnerClass: 'flex min-w-0 flex-col px-1 py-1 @5xl/calendar:px-2',
+    rowEventInnerClass: 'flex min-w-0 flex-col py-1 ps-1 @5xl/calendar:px-2',
     rowEventTimeClass: 'tabular-nums',
     rowEventTitleClass: 'min-w-0 font-medium wrap-break-word whitespace-normal',
     columnEventClass: 'ring ring-card',
