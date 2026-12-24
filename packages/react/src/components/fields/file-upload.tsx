@@ -310,8 +310,10 @@ export function FileUploadField(props: Props) {
         </>
     );
     const listed = items.length > 0 || pending.length > 0 || editing.length > 0;
-    const list = (className: string) =>
-        sortable ? (
+    // The files hold no error of the field's, whose colour they would take.
+    const list = (layout: string) => {
+        const className = cn('text-foreground', layout);
+        return sortable ? (
             <SortableList
                 keys={values}
                 onReorder={write}
@@ -323,6 +325,7 @@ export function FileUploadField(props: Props) {
         ) : (
             <ul className={className}>{rows(values)}</ul>
         );
+    };
 
     return (
         <Field data-invalid={!!error}>

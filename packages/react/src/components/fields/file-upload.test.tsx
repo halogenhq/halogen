@@ -136,6 +136,13 @@ describe('FileUploadField', () => {
         expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
     });
 
+    it("keeps an invalid field's files in the page's color", () => {
+        controlled(['a.pdf'], (props) => (
+            <FileUploadField component={{ ...base, name: 'gallery', multiple: true }} target={posts} {...props} />
+        ));
+        expect(screen.getByRole('list').classList).toContain('text-foreground');
+    });
+
     it('takes no file without a target, as a form that has nothing to upload for', () => {
         controlled(['a.pdf'], (props) => (
             <FileUploadField component={{ ...base, name: 'gallery', multiple: true }} {...props} />

@@ -37,3 +37,12 @@ it("draws a time's rings on its group, since its segments take the focus in turn
     expect(css).toContain('field-sizing: content;');
     expect(css).toContain('--tw-numeric-spacing: tabular-nums;');
 });
+
+it("rings a fused group's own controls when a hint or a helper text shares its row", async () => {
+    const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
+    const preset = readFileSync(new URL('../css/preset.css', import.meta.url), 'utf8').replaceAll(/^@import .*$/gm, '');
+    const group = readFileSync(new URL('../css/patterns/fused-group.css', import.meta.url), 'utf8');
+    const css = (await compile(`${theme}\n${preset}\n${group}\n@tailwind utilities;`)).build(['fused-group']);
+    expect(css).toContain("[data-slot='grid']:not(:has([data-field-note])):has(:focus-visible)");
+    expect(css).toContain("[data-slot='grid']:not(:has([data-field-note])):has([aria-invalid='true'])");
+});
