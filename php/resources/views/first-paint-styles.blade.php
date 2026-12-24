@@ -3,7 +3,8 @@
     #app:not(:empty) ~ [data-halogen-shell] { display: none; }
     [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
     [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--muted); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
-    [data-halogen-shell="app"] .sidebar { display: var(--shell-docked, none); flex-direction: column; flex: none; box-sizing: border-box; width: var(--shell-width, 16rem); border-inline-end: 1px solid var(--sidebar-border); background: var(--sidebar); color: var(--sidebar-foreground); font-size: 0.875rem; }
+    [data-halogen-shell="app"]:has(.sidebar) { background: var(--sidebar); }
+    [data-halogen-shell="app"] .sidebar { display: var(--shell-docked, none); flex-direction: column; flex: none; box-sizing: border-box; width: var(--shell-width, 16rem); padding: 0.5rem; color: var(--sidebar-foreground); font-size: 0.875rem; }
     [data-halogen-shell="app"] .head { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
     [data-halogen-shell="app"] :is(.brand, .tenant) { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; }
     [data-halogen-shell="app"] .brand { font-weight: 500; }
@@ -13,11 +14,12 @@
     [data-halogen-shell="app"] .icon { flex: none; width: 1rem; height: 1rem; }
     [data-halogen-shell="app"] .place { border-radius: 0.25rem; background: var(--sidebar-accent); }
     [data-halogen-shell="app"] .child { padding-inline-start: 2rem; }
-    [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, 3rem); }
+    [data-halogen-shell="app"][data-collapsed] .sidebar { width: calc(var(--shell-width-collapsed, 3rem) + 1rem); }
     [data-halogen-shell="app"][data-collapsed] :is(.brand, .tenant, .label, .item) { visibility: hidden; }
     [data-halogen-shell="app"] .main { flex: 1; min-width: 0; background: var(--background); }
+    [data-halogen-shell="app"] .sidebar + .main { margin-block: var(--shell-inset, 0px); margin-inline-end: var(--shell-inset, 0px); border-radius: var(--shell-radius, 0px); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
     [data-halogen-shell="app"] .header { height: var(--header-height); border-bottom: 1px solid var(--border); }
-    [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: 1rem; max-width: 80rem; margin-inline: auto; padding: 1rem; }
+    [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: 1rem; max-width: 80rem; margin-inline: auto; padding: 1rem 0.75rem; }
     [data-halogen-shell="auth"] { align-items: flex-start; justify-content: center; padding: max(1.5rem, 16svh) 1.5rem 1.5rem; }
     [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
     [data-halogen-shell="auth"] h1 { margin: 0; text-align: center; font-size: 1.25rem; font-weight: 600; }
@@ -29,12 +31,12 @@
     [data-halogen-shell="auth"] .check input::after { content: ""; position: absolute; inset: min(0px, calc((100% - 1.5rem) / 2)); }
     [data-halogen-shell="auth"] .error { margin: 0; color: var(--destructive); font-weight: 400; }
     [data-halogen-shell="auth"] button { height: 2rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
-    @@media (min-width: 40rem) { [data-breakpoint="sm"] { --shell-docked: flex; } }
-    @@media (min-width: 48rem) { [data-halogen-shell="app"] .content { padding: 1.5rem; } }
+    @@media (min-width: 40rem) { [data-breakpoint="sm"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
+    @@media (min-width: 40rem) { [data-halogen-shell="app"] .content { padding: 1.5rem; } }
     @@media (pointer: coarse) { [data-halogen-shell="auth"] :is(input:not([type="checkbox"]), button) { height: 2.75rem; } }
-    @@media (min-width: 48rem) { [data-breakpoint="md"] { --shell-docked: flex; } }
-    @@media (min-width: 64rem) { [data-breakpoint="lg"] { --shell-docked: flex; } }
-    @@media (min-width: 80rem) { [data-breakpoint="xl"] { --shell-docked: flex; } }
+    @@media (min-width: 48rem) { [data-breakpoint="md"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
+    @@media (min-width: 64rem) { [data-breakpoint="lg"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
+    @@media (min-width: 80rem) { [data-breakpoint="xl"] { --shell-docked: flex; --shell-inset: 0.5rem; --shell-radius: calc(var(--radius) * 1.4); } }
     @@keyframes halogen-shell-pulse { 50% { opacity: 0.5; } }
     @@media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
 </style>

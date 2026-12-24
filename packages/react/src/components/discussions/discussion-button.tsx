@@ -48,8 +48,9 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
         <>
             <Button
                 variant="outline"
-                // The header's controls share the density's control height, and a phone's icon alone is as wide.
-                className="max-sm:min-w-8"
+                // As the header's other actions. A phone's icon alone is as wide.
+                size="lg"
+                className="max-sm:min-w-9"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}
                 onClick={side.open}

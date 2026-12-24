@@ -103,7 +103,7 @@ function PendingControl({ column, value, record, editable }: ColumnCellProps<Edi
         ? cellState(record, column.name)?.label
         : column.options?.find((option) => option.value === String(value))?.label;
     return (
-        <span className={cn('block truncate', cellState(record, column.name)?.color && 'ps-3.5', editable && 'pe-8')}>
+        <span className={cn('block truncate', cellState(record, column.name)?.color && 'ps-3.5', editable && 'pe-9')}>
             {label ?? (isBlank(value) ? (column.placeholder ?? '—') : String(value))}
         </span>
     );
