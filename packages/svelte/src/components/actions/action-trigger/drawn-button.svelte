@@ -26,7 +26,7 @@
 
 {#if link}
     <ActionButton {...trigger.button} {...rest}>
-        {#snippet render({ props })}
+        {#snippet render({ props }: { props: object })}
             <LinkElement {...props} {link}><DrawnContent {trigger} /></LinkElement>
         {/snippet}
     </ActionButton>
