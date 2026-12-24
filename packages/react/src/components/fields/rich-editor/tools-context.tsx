@@ -1,4 +1,5 @@
-import { trim, type MergeTag, type RichEditorBlock, type RichEditorTool, type TextColor } from '@halogenhq/core';
+import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halogenhq/core';
+import { setLink, toolStates, type RichTextToolStates } from '@halogenhq/core/rich-editor';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -7,13 +8,10 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
-import { toolState } from './tools';
-
-type ToolStates = Record<string, { active: boolean; available: boolean }>;
 
 type ToolsContextValue = {
     editor: Editor;
-    states: ToolStates;
+    states: RichTextToolStates;
     // The key of the text's color at the cursor, or `''`.
     color: string;
     colors: TextColor[];
@@ -57,16 +55,13 @@ export function ToolsProvider({
 }) {
     const { states, color } = useEditorState({
         editor,
-        selector: ({ editor }) => ({
-            states: Object.fromEntries(tools.map((tool) => [tool, toolState(editor, tool)])) as ToolStates,
-            color: (editor.getAttributes('textColor')['data-color'] as string | undefined) ?? '',
-        }),
+        selector: ({ editor }) => toolStates(editor, tools),
     });
     const [popover] = useState(() => createPopoverController());
-    const [link, setLink] = useState<{ anchor: HTMLElement; href: string }>();
+    const [link, setOpenLink] = useState<{ anchor: HTMLElement; href: string }>();
     // Opened from code rather than rendered open, so that the popover moves the focus to its address.
     const openLink = (anchor: HTMLElement) => {
-        setLink({ anchor, href: (editor.getAttributes('link').href as string | undefined) ?? '' });
+        setOpenLink({ anchor, href: (editor.getAttributes('link').href as string | undefined) ?? '' });
         void popover.open({ anchor });
     };
 
@@ -78,7 +73,7 @@ export function ToolsProvider({
                 controller={popover}
                 link={link}
                 active={states.link?.active ?? false}
-                onHrefChange={(href) => setLink(link && { ...link, href })}
+                onHrefChange={(href) => setOpenLink(link && { ...link, href })}
             />
         </ToolsContext>
     );
@@ -102,9 +97,7 @@ function LinkPopover({
     const id = useId();
     const address = useRef<HTMLInputElement>(null);
     const apply = (next: string) => {
-        const chain = editor.chain().focus().extendMarkRange('link');
-        const href = trim(next);
-        (href === '' ? chain.unsetLink() : chain.setLink({ href })).run();
+        setLink(editor, next);
         controller.close();
     };
 

@@ -1,18 +1,22 @@
 import {
-    cellState,
-    isColor,
     type ActionGroup,
     type Alignment,
-    type Color,
     type Column,
     type RecordActionState,
     type ResourceRecord,
     isPanelUrl,
-    isSafeUrl,
-    pathOf,
     sameJson,
 } from '@halogenhq/core';
-import { isEditableColumn, type RowTarget, type Selection } from '@halogenhq/core/table';
+import {
+    cellUrl,
+    isEditableColumn,
+    isRowClick,
+    isWithoutClick,
+    leadsToRecord,
+    recordLinkColumn,
+    type RowTarget,
+    type Selection,
+} from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
@@ -28,12 +32,6 @@ import { useTranslator } from '@/lib/i18n';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
 // the row's actions, which read their record through `RowContext` and what the rows share through `RowsContext`.
-
-export const SELECT = 'select';
-export const EXPAND = 'expand';
-export const ACTIONS = 'actions';
-// In pixels, where a pinned column after it starts.
-export const SELECT_WIDTH = 40;
 
 const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     start: '-mx-1',
@@ -79,7 +77,7 @@ export type RowsContextValue = {
     // With `range`, the rows from the one clicked last to `key`, as a shift-click selects them.
     selectRow: (key: string, selected: boolean, range: boolean) => void;
     choosesOne: boolean;
-    // Best first (see `rowLinkColumns`).
+    // Best first (core's `tableColumns`).
     linkColumns: string[];
     title: string | undefined;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
@@ -176,7 +174,7 @@ function valueCell(
             : undefined;
     const editable = isEditableColumn(column);
     const title = !card && column.name === rows.title;
-    const ownClick = withoutClick(column) || editable || !!url;
+    const ownClick = isWithoutClick(column) || editable || !!url;
     const related = !card && !title && leadsToRecord(record, column, rows.panelPath);
     const cell = (
         <ColumnCell
@@ -292,20 +290,6 @@ export function Fixed({ width, children }: { width: number | undefined; children
     );
 }
 
-function cellUrl(record: ResourceRecord, name: string) {
-    const url = cellState(record, name)?.url;
-    return url && isSafeUrl(url) ? url : undefined;
-}
-
-// Whether a cell of one line names a related record, by a link to it or a card of it.
-function leadsToRecord(record: ResourceRecord, column: Column, panelPath: string) {
-    const state = cellState(record, column.name);
-    // By its path alone: the server that renders the page doesn't know the panel's origin.
-    const isPage = !!state?.url && isSafeUrl(state.url) && pathOf(state.url).startsWith(`${panelPath}/`);
-    if (!state?.peek && !isPage) return false;
-    return !['wrap', 'list', 'bulleted', 'html'].some((name) => (column as Record<string, unknown>)[name] === true);
-}
-
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
     const rows = use(RowsContext)!;
     const className =
@@ -327,61 +311,11 @@ function CellLink({ url, newTab, children }: { url: string; newTab: boolean; chi
     );
 }
 
-// A cell with a button of its own can't hold a link, nor can rendered HTML, whose own links a link can't hold.
-function isLinkable(column: Column) {
-    return (
-        !('copyable' in column && column.copyable === true) &&
-        !('tooltip' in column && column.tooltip) &&
-        !('html' in column && column.html === true) &&
-        !('phone' in column && column.phone) &&
-        !('action' in column && column.action) &&
-        !('openable' in column && column.openable === true) &&
-        !withoutClick(column) &&
-        !isEditableColumn(column)
-    );
-}
-
-function withoutClick(column: Column) {
-    return 'withoutClick' in column && column.withoutClick === true;
-}
-
-// Best first, so that a screen reader names each row's one link after its record.
-export function rowLinkColumns(columns: Column[], titleAttribute: string | null | undefined) {
-    const linkable = columns.filter(isLinkable);
-    const everywhere = linkable.filter((column) => !column.visibleFrom);
-    const rank = (column: Column) => (column.name === titleAttribute ? 0 : column.component === 'TextColumn' ? 1 : 2);
-    return [
-        ...[...everywhere].sort((a, b) => rank(a) - rank(b)),
-        ...linkable.filter((column) => column.visibleFrom),
-    ].map((column) => column.name);
-}
-
-// A cell's own URL takes the place of the row's link in it, so the row's link moves to the next column, where a click
-// elsewhere in the row still finds it.
-export function recordLinkColumn(candidates: string[], record: ResourceRecord) {
-    return candidates.find((name) => !cellUrl(record, name));
-}
-
-const CONTROLS = 'a[href], button, input, select, textarea, label, [role=button], [role=checkbox], [tabindex]';
-
 // The whole row is a pointer's target while assistive technology lists one link (Inclusive Components' redundant
 // click): the press prefetches, and the release follows an Inertia link, as Inertia's `prefetch="click"` does.
 export function forwardToRowLink(event: ReactMouseEvent<HTMLElement>) {
-    if (!isRowClick(event)) return;
+    if (!isRowClick(event.currentTarget, event)) return;
     event.currentTarget.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
-}
-
-// A table's row takes the clicks of its columns' cells, and a card, which has no other cells, those of its blank space
-// too. A menu or a dialog opened from either bubbles its clicks here from outside it.
-export function isRowClick(event: ReactMouseEvent<HTMLElement>) {
-    const row = event.currentTarget;
-    const target = event.target as Element;
-    if (!row.contains(target)) return false;
-    const cell = target.closest('[data-column]') ?? (row.matches('tr') ? null : row);
-    const control = target.closest(CONTROLS);
-    if (!cell || !row.contains(cell) || (control && cell.contains(control))) return false;
-    if (target.closest('[data-without-click]')) return false;
-    return event.type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
 }
 
 type RowLinkProps = {
@@ -436,11 +370,4 @@ export function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
     return (
         <ArrowUpDownIcon className="text-muted-foreground opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100" />
     );
-}
-
-const RECORD_COLOR = '$color';
-
-export function recordColor(record: ResourceRecord): Color | undefined {
-    const color = record[RECORD_COLOR];
-    return isColor(color) ? color : undefined;
 }

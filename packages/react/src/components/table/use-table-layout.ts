@@ -1,6 +1,6 @@
-import { orderedColumns, readLayout, userStorageKey, writeJson, type Resource } from '@halogenhq/core';
+import { readLayout, userStorageKey, writeJson, type Resource } from '@halogenhq/core';
+import { tableColumns } from '@halogenhq/core/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ACTIONS, EXPAND, rowLinkColumns, SELECT } from '@/components/table/data-table-cells';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
 type Options = {
@@ -28,38 +28,10 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
         () => new Map(resource.table.columns.map((column) => [column.name, column])),
         [resource.table.columns],
     );
-    const shownColumns = useMemo(
-        () =>
-            orderedColumns(
-                layout,
-                resource.table.columns.map((column) => column.name),
-            ).flatMap((name) => (layout.columnVisibility[name] === false ? [] : (schemaColumns.get(name) ?? []))),
-        [layout, resource.table.columns, schemaColumns],
+    const columns = useMemo(
+        () => tableColumns(resource, { layout, narrow, expands }),
+        [resource, layout, narrow, expands],
     );
-    const linkColumns = useMemo(
-        () => rowLinkColumns(shownColumns, resource.recordTitleAttribute),
-        [shownColumns, resource.recordTitleAttribute],
-    );
-    // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
-    // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
-    // scrolls through, so it scrolls with them. The title is the record's title column where the table shows it, which
-    // keeps its place though another column holds the row's link, as a copyable title does.
-    const recordTitleColumn = shownColumns.find((column) => column.name === resource.recordTitleAttribute)?.name;
-    const titleColumn = recordTitleColumn ?? linkColumns[0];
-    const title = !narrow && titleColumn && !layout.pinned.includes(titleColumn) ? titleColumn : undefined;
-    const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
-    const columnPinning = useMemo(() => {
-        const toggle = expands ? [EXPAND] : [];
-        const lead = {
-            afterColumns: [SELECT, ...toggle],
-            beforeColumns: [SELECT, ...toggle, ACTIONS],
-            beforeCells: [ACTIONS, SELECT, ...toggle],
-        };
-        return {
-            start: [...lead[actionsPosition], ...layout.pinned, ...(title ? [title] : [])],
-            end: actionsPosition === 'afterColumns' ? [ACTIONS] : [],
-        };
-    }, [actionsPosition, layout.pinned, title, expands]);
 
     const tableElement = useRef<HTMLTableElement>(null);
 
@@ -71,11 +43,7 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
         layout,
         setLayout,
         schemaColumns,
-        shownColumns,
-        linkColumns,
-        recordTitleColumn,
-        title,
-        columnPinning,
+        columns,
         tableElement,
         widthOf,
     };

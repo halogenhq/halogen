@@ -1,14 +1,23 @@
-import { chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
-import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
+import { trim, type Chart } from '@halogenhq/core';
+import {
+    chartFormats,
+    chartHeight,
+    chartMarks,
+    isChartEmpty,
+    isPartialBucket,
+    isSliced,
+    saysTotals,
+    type ChartFormats,
+    type ChartSize,
+} from '@halogenhq/core/chart';
 import { ChevronDownIcon } from 'lucide-react';
-import { useCallback, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
 import { WidgetSelect } from '@/components/widgets/widget-select';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -141,11 +150,6 @@ export function ChartWidget({ data, heading, size = 'regular', colorsGroups = fa
     );
 }
 
-// Upright bars that stand on one base line say their totals, so they need no axis of values.
-export function saysTotals(data: Chart): boolean {
-    return data.type === 'bar' && !data.horizontal && (data.datasets.length === 1 || Boolean(data.stacked));
-}
-
 // The legend of a chart with several series, or of a pie's slices, in the order of their declaration.
 export function ChartKey({
     data,
@@ -176,61 +180,18 @@ export function ChartKey({
     );
 }
 
-// How the chart writes its labels and values: short on its axis, and with the year in its tooltip and its table.
-export type ChartFormats = {
-    label: (label: unknown) => string;
-    longLabel: (label: unknown) => string;
-    value: (value: unknown) => string;
-    number: (value: unknown) => string;
-};
-
 function useFormats(data: Chart): ChartFormats {
     const pageLocale = useFormattingLocale();
-    const locale = data.locale ?? pageLocale;
     const timeZone = useTimeZone();
-    const { interval, yAxis } = data;
+    const { interval, yAxis, locale } = data;
     return useMemo(
-        () => ({
-            label: (label) => formatBucket(String(label), { interval, locale, timeZone }),
-            longLabel: (label) => formatBucket(String(label), { interval, locale, timeZone, style: 'long' }),
-            value: (value) => formatNumber(value, { locale, ...yAxis }) ?? String(value ?? ''),
-            number: (value) => formatNumber(value, { locale }) ?? String(value ?? ''),
-        }),
-        [interval, yAxis, locale, timeZone],
+        () => chartFormats({ interval, yAxis, locale }, { locale: pageLocale, timeZone }),
+        [interval, yAxis, locale, pageLocale, timeZone],
     );
 }
 
 // It measures its card, so the server's page holds its place and its table.
 const ChartDrawing = lazyExport(chunks.chartDrawing, 'ChartDrawing');
-
-function isSliced(data: Chart): boolean {
-    return data.type === 'pie' || data.type === 'doughnut' || data.type === 'polarArea';
-}
-
-// Each dataset's colour, its own or the palette's next, or a colour for each label: a pie's slices, and the groups of a
-// column that one series counts, rather than buckets of time.
-export function chartMarks(data: Chart, colorsGroups: boolean): { groups: boolean; marks: string[] } {
-    const groups =
-        colorsGroups && data.type === 'bar' && !data.interval && data.datasets.length === 1 && !data.datasets[0].color;
-    return {
-        groups,
-        marks:
-            isSliced(data) || groups
-                ? data.labels.map((_, index) => chartColor(null, index))
-                : data.datasets.map((dataset, index) => chartColor(dataset.color, index)),
-    };
-}
-
-// The height that a horizontal bar's label needs, and the value axis under the bars.
-const ROW = 20;
-const AXIS = 40;
-
-// Horizontal bars too many for the held height take the room that their labels need.
-function box(data: Chart, size: ChartSize): CSSProperties {
-    const held = CHART_HEIGHT[size];
-    const height = data.type === 'bar' && data.horizontal ? Math.max(held, data.labels.length * ROW + AXIS) : held;
-    return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
-}
 
 function Figure({
     data,
@@ -244,7 +205,7 @@ function Figure({
     const partial = useCallback((row: number) => isPartialBucket(data, row), [data]);
     const name = heading || t('widgets.chart.unnamed');
     return (
-        <div style={box(data, size)}>
+        <div style={{ blockSize: `${chartHeight(data, size)}px` }}>
             <BrowserSuspense fallback={<Skeleton className="size-full" />}>
                 <ChartDrawing
                     data={data}

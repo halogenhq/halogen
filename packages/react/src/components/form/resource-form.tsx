@@ -22,10 +22,11 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { cardsWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
-import { cardsWidth, FormRenderer } from '@/components/form/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';

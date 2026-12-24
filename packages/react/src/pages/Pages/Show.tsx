@@ -9,13 +9,15 @@ import {
     type SharedProps,
     type PagesShowProps,
 } from '@halogenhq/core';
+import { sectionHeadings } from '@halogenhq/core/form-layout';
+import { cardsWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
-import { cardsWidth, FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { FormCard } from '@/components/patterns/form-card';

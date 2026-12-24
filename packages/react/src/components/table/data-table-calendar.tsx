@@ -13,23 +13,31 @@ import {
 } from '@halogenhq/core';
 import {
     CALENDAR_VIEWS,
+    calendarZone,
     dayAfter,
     dayBefore,
     daysSlot,
+    dayText,
+    keyStep,
+    momentOf,
     movedSpan,
     periodTitle,
+    placedSpan,
     resizedSpan,
     slotUrl,
+    SNAP_MINUTES,
     spanOf,
+    spanWords,
     spanWrite,
+    startsWithin,
     steppedDate,
+    takesDay,
     withSpan,
     type CalendarSpan,
-    type CalendarStep,
 } from '@halogenhq/core/calendar';
 import { nativeText } from '@halogenhq/core/date-time';
 import { rowTarget, type ListParams } from '@halogenhq/core/table';
-import FullCalendar, { type CalendarOptions, type EventApi, type EventInput } from '@fullcalendar/react';
+import FullCalendar, { type CalendarOptions, type EventInput } from '@fullcalendar/react';
 import dayGrid from '@fullcalendar/react/daygrid';
 import interaction from '@fullcalendar/react/interaction';
 import list from '@fullcalendar/react/list';
@@ -98,8 +106,6 @@ const FC_VIEWS: Record<CalendarView, string> = {
     day: 'timeGridDay',
     agenda: 'listMonth',
 };
-
-const SNAP_MINUTES = 15;
 
 const line = 'border border-border';
 
@@ -198,8 +204,7 @@ export function DataTableCalendar({
     const marksDays = view === 'month' && isNarrow;
     const date = query.date!;
     const timed = !calendar.withoutTime && (view === 'week' || view === 'day');
-    // A date and a wall time read the same in every zone.
-    const zone = calendar.withoutTime || calendar.withoutTimezone ? 'UTC' : timeZone;
+    const zone = calendarZone(calendar, timeZone);
     const weekStart = firstDayOfWeek(locale);
     const states = new Map(rows.map((row) => [row.key, row]));
 
@@ -247,25 +252,12 @@ export function DataTableCalendar({
         }),
     });
 
-    const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
-    const dayIn = (value: string) =>
-        calendar.withoutTime ? value.slice(0, 10) : nativeText(at(value).toISOString(), {}, zone, 19).slice(0, 10);
-    // The calendar hands a day over as its midnight in the zone.
-    const dayText = (day: Date) => nativeText(day.toISOString(), {}, zone, 19).slice(0, 10);
-    const rowsOn = (day: string) =>
+    const rowsOn = (day: Date) =>
         rows.filter((row) => {
             const span = spanOf(calendar, row.record);
-            return !!span && dayIn(span.start) <= day && day <= dayIn(span.end ?? span.start);
+            return !!span && takesDay(calendar, span, dayText(day, zone), zone);
         });
-
-    const spanWords = ({ start, end }: CalendarSpan) => {
-        const format = new Intl.DateTimeFormat(locale, {
-            dateStyle: 'full',
-            ...(!calendar.withoutTime && { timeStyle: 'short' }),
-            timeZone: zone,
-        });
-        return end ? format.formatRange(at(start), at(end)) : format.format(at(start));
-    };
+    const wordsOf = (span: CalendarSpan) => spanWords(calendar, span, zone, locale);
 
     const save = (key: string, to: CalendarSpan): boolean => {
         const row = states.get(key);
@@ -282,18 +274,6 @@ export function DataTableCalendar({
             }),
         });
         return true;
-    };
-
-    const wireOf = (at: Date, text: string) => {
-        if (calendar.withoutTime) return text.slice(0, 10);
-        return calendar.withoutTimezone ? text.slice(0, 19) : at.toISOString();
-    };
-    const placed = (event: EventApi): CalendarSpan => {
-        const end = event.end && wireOf(event.end, event.endStr);
-        return {
-            start: wireOf(event.start!, event.startStr),
-            end: end && calendar.withoutTime ? dayBefore(end) : end,
-        };
     };
 
     const open = (key: string, click: MouseEvent | null) => {
@@ -313,7 +293,7 @@ export function DataTableCalendar({
     const release = (message: 'drop' | 'cancel') => {
         if (!held) return;
         const span = message === 'drop' ? held.to : held.from;
-        announce(t(`table.calendar.${message}`, { label: titleOf(states.get(held.key)!), when: spanWords(span) }));
+        announce(t(`table.calendar.${message}`, { label: titleOf(states.get(held.key)!), when: wordsOf(span) }));
         if (message === 'drop') save(held.key, held.to);
         setHeld(null);
     };
@@ -324,7 +304,7 @@ export function DataTableCalendar({
         if (held || event.key !== ' ' || !span || !canMove(row)) return;
         event.preventDefault();
         setHeld({ key: row.key, from: span, to: span });
-        announce(t('table.calendar.grab', { label: titleOf(row), when: spanWords(span) }));
+        announce(t('table.calendar.grab', { label: titleOf(row), when: wordsOf(span) }));
     };
     const onHeldKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
         const row = held && states.get(held.key);
@@ -334,14 +314,14 @@ export function DataTableCalendar({
         event.stopPropagation();
         if (event.key === ' ' || event.key === 'Enter') return release('drop');
         if (event.key === 'Escape') return release('cancel');
-        const step = stepOf(event.key, view, timed, direction === 'rtl');
+        const step = keyStep(event.key, view, timed, direction === 'rtl');
         if (!step || (event.shiftKey && !canResize(row))) return;
         const to = event.shiftKey
             ? resizedSpan(calendar, held.to, step, zone)
             : movedSpan(calendar, held.to, step, zone);
-        if (!to || !isWithin(to, days.current)) return;
+        if (!to || (days.current && !startsWithin(to, days.current))) return;
         setHeld({ ...held, to });
-        announce(t('table.calendar.move', { label: titleOf(row), when: spanWords(to) }));
+        announce(t('table.calendar.move', { label: titleOf(row), when: wordsOf(to) }));
     });
     const cancel = useEffectEvent(() => release('cancel'));
     const isHolding = held !== null;
@@ -464,7 +444,7 @@ export function DataTableCalendar({
                     fixedWeekCount={false}
                     dayMaxEvents={view === 'month' ? 3 : false}
                     moreLinkClick={({ date }) => {
-                        onVisit({ calendar: 'day', date: dayText(date) });
+                        onVisit({ calendar: 'day', date: dayText(date, zone) });
                         return 'none';
                     }}
                     moreLinkText={(count) => t('table.calendar.more', { count })}
@@ -497,7 +477,7 @@ export function DataTableCalendar({
                             <MarkedDay
                                 number={day.dayNumberText}
                                 isToday={day.isToday}
-                                count={rowsOn(dayText(day.date)).length}
+                                count={rowsOn(day.date).length}
                                 color={color}
                             />
                         ) : (
@@ -506,16 +486,15 @@ export function DataTableCalendar({
                     }
                     navLinks={marksDays}
                     navLinkHint={(text, day) => {
-                        const titles = rowsOn(dayText(day)).map(titleOf);
+                        const titles = rowsOn(day).map(titleOf);
                         return titles.length > 0
                             ? t('table.calendar.show_day', { date: text, titles: titles.join(', ') })
                             : text;
                     }}
                     navLinkDayClick={(day) => {
-                        const on = dayText(day);
                         // The day's first record takes the focus, and the scroll, in the agenda.
-                        focused.current = rowsOn(on)[0]?.key ?? null;
-                        onVisit({ calendar: 'agenda', date: on });
+                        focused.current = rowsOn(day)[0]?.key ?? null;
+                        onVisit({ calendar: 'agenda', date: dayText(day, zone) });
                     }}
                     listDayFormat={{ weekday: 'long', day: 'numeric' }}
                     listDayAltFormat={{ month: 'short', year: 'numeric' }}
@@ -558,20 +537,23 @@ export function DataTableCalendar({
                     }}
                     eventClick={({ event, jsEvent }) => open(event.id, jsEvent)}
                     eventDrop={({ event, revert }) => {
-                        const to = placed(event);
+                        const to = placedSpan(calendar, event);
                         const { end } = spanOf(calendar, states.get(event.id)!.record)!;
                         if (!save(event.id, end === null ? { ...to, end } : to)) revert();
                     }}
                     eventResize={({ event, revert }) => {
                         const { start } = spanOf(calendar, states.get(event.id)!.record)!;
-                        if (!save(event.id, { ...placed(event), start })) revert();
+                        if (!save(event.id, { ...placedSpan(calendar, event), start })) revert();
                     }}
                     selectable={createUrl !== null}
                     selectMirror
                     select={({ start, startStr, end, endStr, allDay }) => {
                         const slot = allDay
                             ? daysSlot(calendar, startStr.slice(0, 10), dayBefore(endStr.slice(0, 10)), zone)
-                            : { start: wireOf(start, startStr), end: wireOf(end, endStr) };
+                            : {
+                                  start: momentOf(calendar, start, startStr),
+                                  end: momentOf(calendar, end, endStr),
+                              };
                         router.visit(slotUrl(createUrl!, calendar, slot, zone));
                     }}
                 />
@@ -655,27 +637,3 @@ function MarkedDay({
 }
 
 const DAY_GRIDS = { month: 'dayGridMonth', week: 'dayGridWeek', day: 'dayGridDay' };
-
-// How far an arrow key moves the held record: along the hours of a day in a grid of hours, else over the days.
-function stepOf(key: string, view: CalendarView, timed: boolean, rtl: boolean): CalendarStep | null {
-    const across = rtl ? -1 : 1;
-    const down = timed ? { minutes: SNAP_MINUTES } : { days: view === 'month' ? 7 : 1 };
-    switch (key) {
-        case 'ArrowLeft':
-            return { days: -across };
-        case 'ArrowRight':
-            return { days: across };
-        case 'ArrowUp':
-            return timed ? { minutes: -SNAP_MINUTES } : { days: -down.days! };
-        case 'ArrowDown':
-            return down;
-        default:
-            return null;
-    }
-}
-
-// Whether the calendar shows the day that the record starts on.
-function isWithin({ start }: CalendarSpan, days: Days | null): boolean {
-    const at = Date.parse(start);
-    return !days || (at >= days.start.getTime() && at < days.end.getTime());
-}
