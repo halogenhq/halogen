@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+    chartFormats,
+    chartHeight,
+    chartMarks,
     comparisonChange,
     comparisonMessage,
     formatBucket,
     isChartEmpty,
     isPartialBucket,
+    saysTotals,
     statRangeMessage,
 } from './chart';
 import type { Chart } from './contract.gen';
@@ -98,5 +102,55 @@ describe('comparisonMessage', () => {
         });
         expect(comparisonMessage(comparison, 'mtd')).toEqual({ key: 'widgets.stats.compared_month', replacements: {} });
         expect(comparisonMessage(comparison, 'ytd')).toEqual({ key: 'widgets.stats.compared_year', replacements: {} });
+    });
+});
+
+describe('chartHeight', () => {
+    const weekly = chart({ labels: ['2026-11-23', '2026-11-30'], datasets: [{ label: 'Posts', data: [3, 5] }] });
+
+    it('is one whatever the chart draws, lower above a list, and its own when it is lower', () => {
+        const types = ['bar', 'line', 'doughnut', 'radar'] as const;
+        expect(types.map((type) => chartHeight({ ...weekly, type }, 'regular'))).toEqual(Array(4).fill(220));
+        expect(chartHeight(weekly, 'compact')).toBe(160);
+        expect(chartHeight({ ...weekly, maxHeight: 120 }, 'regular')).toBe(120);
+    });
+
+    it('grows with the labels of horizontal bars', () => {
+        const labels = Array.from({ length: 20 }, (_, index) => `Section ${index}`);
+        expect(chartHeight({ ...weekly, labels, horizontal: true }, 'compact')).toBe(440);
+    });
+});
+
+describe('chartMarks', () => {
+    it("colours each group of one series by a column, as a pie its slices, and a trend's bars alike", () => {
+        const sections = chart({ labels: ['News', 'Guides'], datasets: [{ label: 'Posts', data: [3, 5] }] });
+        expect(chartMarks(sections, true)).toEqual({ groups: true, marks: ['var(--chart-1)', 'var(--chart-2)'] });
+        expect(chartMarks({ ...sections, type: 'pie' }, false).marks).toEqual(['var(--chart-1)', 'var(--chart-2)']);
+        expect(chartMarks(sections, false)).toEqual({ groups: false, marks: ['var(--chart-1)'] });
+        expect(chartMarks({ ...sections, interval: 'week' }, true)).toEqual({
+            groups: false,
+            marks: ['var(--chart-1)'],
+        });
+    });
+});
+
+describe('saysTotals', () => {
+    it('is for upright bars on one base line', () => {
+        const [news, guides] = [{ label: 'News' }, { label: 'Guides' }];
+        expect(saysTotals(chart({ datasets: [news] }))).toBe(true);
+        expect(saysTotals(chart({ datasets: [news, guides], stacked: true }))).toBe(true);
+        expect(saysTotals(chart({ datasets: [news, guides] }))).toBe(false);
+        expect(saysTotals(chart({ datasets: [news], horizontal: true }))).toBe(false);
+        expect(saysTotals(chart({ datasets: [news], type: 'line' }))).toBe(false);
+    });
+});
+
+describe('chartFormats', () => {
+    it("writes the values in the chart's format, in its own locale over the page's", () => {
+        const page = { locale: 'en-US', timeZone: 'UTC' };
+        const format = chartFormats({ interval: 'week', yAxis: { currency: 'USD' } }, page);
+        expect([format.label('2026-11-16'), format.longLabel('2026-11-16')]).toEqual(['Nov 16', 'Nov 16, 2026']);
+        expect([format.value(3), format.number(3), format.value(null)]).toEqual(['$3.00', '3', '']);
+        expect(chartFormats({ locale: 'vi' }, page).number(1234.5)).toBe('1.234,5');
     });
 });

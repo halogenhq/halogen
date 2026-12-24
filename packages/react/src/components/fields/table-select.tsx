@@ -1,4 +1,4 @@
-import { recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
+import { recordKey, type SelectOption, type SelectTable, modalWidth } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Related } from '@/components/fields/select-relationship';
@@ -10,7 +10,6 @@ import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 
 type Props = {
     // The select's endpoint, whose query string takes the table's state, as a list's does.

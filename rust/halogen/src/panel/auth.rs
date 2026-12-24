@@ -20,7 +20,7 @@ use crate::accounts::{
     request_password_reset_form, reset_password_form, timebox,
 };
 use crate::form::{FormSpec, Operation};
-use crate::http::routes::{self, Verification};
+use crate::http::routes::{self, Verification, VerifyPage};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::Icon;
@@ -45,6 +45,7 @@ pub(crate) struct Auth<U> {
     pub(crate) timebox: Duration,
     pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
+    pub(crate) verify_page: Option<VerifyPage>,
     pub(crate) profile: Option<Profile>,
     pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
     pub(crate) login_rate_limit: Limit,
@@ -79,6 +80,7 @@ impl<U: PanelUser> Default for Auth<U> {
             timebox: timebox::DEFAULT_BUDGET,
             revealable_passwords: true,
             verification: None,
+            verify_page: None,
             profile: None,
             multi_factor_authentication: None,
             login_rate_limit: LOGIN_RATE_LIMIT,
@@ -106,6 +108,7 @@ impl<U> Clone for Auth<U> {
             timebox: self.timebox,
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,
+            verify_page: self.verify_page,
             profile: self.profile,
             multi_factor_authentication: self.multi_factor_authentication.clone(),
             login_rate_limit: self.login_rate_limit,
@@ -419,16 +422,28 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Keeps users who haven't verified their email address on `{panel}/verify-email`, which offers
     /// to send them a new link, until they have. A request that expects JSON gets a `403` instead.
     ///
-    /// The link is laravel-rust's `VerificationEmail`, which opens the application's page marked
-    /// `#[laravel::auth::page(verify_email)]`. That page's `Redirect::intended` brings the user back
-    /// to the panel page they asked for. The user type derives `MustVerifyEmail` and converts into a
-    /// mail [`Address`].
+    /// The email is laravel-rust's `VerificationEmail`, and its link opens the panel's own
+    /// `{panel}/verify-email/verify`, which brings the user back to the panel page they asked for. The
+    /// link works for an hour, for that user alone, while they have the address that it was sent to.
+    /// The user type derives `MustVerifyEmail` and converts into a mail [`Address`].
+    ///
+    /// Laravel needs one page of the application that is marked `#[laravel::auth::page(verify_email)]`,
+    /// to save the verification with the application's user provider. An application without one of its
+    /// own takes Halogen's:
+    ///
+    /// ```ignore
+    /// .with_auth(|auth, _| {
+    ///     auth.session::<model::Users<User>>();
+    ///     auth.discover("halogen");
+    /// })
+    /// ```
     pub fn email_verification(mut self) -> Self
     where
         U: MustVerifyEmail,
         for<'a> &'a U: Into<Address>,
     {
         self.auth.verification = Some(Verification::new::<I>());
+        self.auth.verify_page = Some(routes::verify_page::<U, I>);
         self.bind("its email verification");
         self
     }

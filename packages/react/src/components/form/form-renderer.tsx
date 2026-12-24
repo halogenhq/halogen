@@ -1,5 +1,4 @@
 import {
-    fieldState,
     hasError,
     isBuiltin,
     isContent,
@@ -11,7 +10,6 @@ import {
     isRelated,
     placement,
     shownComponents,
-    shownFields,
     unreachable,
     type Component,
     type BuiltinComponent,
@@ -26,15 +24,20 @@ import {
     type Flex,
     type FormField,
     type FormStore,
-    type FormValues,
     type LayoutComponent,
-    type Operation,
     type OptionLabels,
     type RelatedLayout,
     type ResponsiveCount,
-    type Tab,
 } from '@halogenhq/core';
-import { pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
+import {
+    fieldNames,
+    isCardHidden,
+    isHidden,
+    isToggleRow,
+    sectionHeadings,
+    tabCount,
+} from '@halogenhq/core/form-layout';
+import { CARD_WIDTH, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
@@ -329,12 +332,6 @@ const Items = memo(function Items({
     return <ZoneContext value={shared}>{items}</ZoneContext>;
 });
 
-function isToggleRow(component: Component, fallback: ColumnSpan) {
-    if (!isBuiltin(component) || component.component !== 'Toggle' || component.inline === false) return false;
-    const spans = Object.values(component.columnSpan ?? {});
-    return spans.length > 0 ? spans.every((span) => span === 'full') : fallback === 'full';
-}
-
 type ItemProps<C> = { component: C; place: Place; context: FormContext };
 
 function FieldItem({
@@ -488,14 +485,6 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
     );
 }
 
-// A form's own `maxWidth` lifts it (`formWidth`).
-const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
-
-// What stands under the cards ends where the widest does.
-export function cardsWidth(components: Component[], operation: Operation) {
-    return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
-}
-
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
 // its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
@@ -503,7 +492,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
     const cards = useMemo(() => pageCards(components, operation), [components, operation]);
     const nested = useNested(context);
     const inCard = use(InCard);
-    const first = useFormSelector(store, () => cards.findIndex((card) => !isEmpty(card, context)));
+    const first = useFormSelector(store, () => cards.findIndex((card) => !isCardHidden(card, store, operation)));
     return cards.map((card, index) => (
         <Fragment key={index}>
             {inCard && index > first && <CardSeparator card={card} context={context} />}
@@ -522,19 +511,15 @@ function Cards({ components, context }: { components: Component[]; context: Form
     ));
 }
 
-function isEmpty({ components }: PageCard, { store, operation }: FormContext) {
-    return components.every((component) => isHidden(component, store, operation));
-}
-
 function CardSeparator({ card, context }: { card: PageCard; context: FormContext }) {
-    const empty = useFormSelector(context.store, () => isEmpty(card, context));
+    const empty = useFormSelector(context.store, () => isCardHidden(card, context.store, context.operation));
     return empty ? null : <Separator className="col-span-full" />;
 }
 
 function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { components, fills } = card;
     const { store, columns } = context;
-    const hidden = useFormSelector(store, () => isEmpty(card, context));
+    const hidden = useFormSelector(store, () => isCardHidden(card, context.store, context.operation));
     return (
         <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && CARD_WIDTH)}>
             <SectionCard>
@@ -687,7 +672,7 @@ function FormTabs({ component, context }: { component: TabsComponent; context: F
     const nested = useNested(context);
     const inner = (component.contained ?? true) ? nested : context;
     const tabs = useParts(component.children as Component[], isTab, context);
-    const counts = useFormSelector(context.store, (form) => tabs.map(({ part }) => badgeCount(part, form.values)));
+    const counts = useFormSelector(context.store, (form) => tabs.map(({ part }) => tabCount(part, form.values)));
     return (
         <Suspense fallback={<LayoutPlaceholder />}>
             <TabsLayout
@@ -749,10 +734,6 @@ function useParts<Part extends TabComponent | StepComponent>(
     return parts.map((part, index) => ({ ...part, errors: errors[index] })).filter((_, index) => !hidden[index]);
 }
 
-function fieldNames(components: Component[], operation: Operation): string[] {
-    return shownFields(components, operation).map(({ name }) => name);
-}
-
 function Content({ component }: { component: ContentComponent }) {
     switch (component.component) {
         case 'Callout':
@@ -778,51 +759,6 @@ function Content({ component }: { component: ContentComponent }) {
         default:
             return unreachable(component);
     }
-}
-
-// Over the values that the form submits.
-function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormValues) {
-    return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
-}
-
-// A layout every one of whose components hides is hidden too, and so is a row of actions none of which shows, so that
-// neither leaves an empty row.
-function isHidden(component: Component, store: FormStore, operation: Operation): boolean {
-    const { states, submitted } = store.getSnapshot();
-    if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
-    if (isBuiltin(component) && isRelated(component)) {
-        return states.get(component.relationship.name)?.hidden ?? false;
-    }
-    if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
-        if (isHiddenByConditions(component, submitted)) return true;
-        const children = shownComponents(component.children, operation);
-        return component.children.length > 0 && children.every((child) => isHidden(child, store, operation));
-    }
-    if (!isBuiltin(component) || isEntry(component)) return false;
-    if (isContent(component)) {
-        if (component.component === 'Actions' && !component.actions.some((action) => store.actionState(action)))
-            return true;
-        return isHiddenByConditions(component, submitted);
-    }
-    if (component.component === 'Hidden') return true;
-    return states.get(component.name)?.hidden ?? false;
-}
-
-// In the form's order, inside layouts or not, but not those of a related record, whose form is its own.
-export function sectionHeadings(components: Component[], store: FormStore, operation: Operation): string[] {
-    return shownComponents(components, operation).flatMap((component) => {
-        if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return [];
-        if (isHidden(component, store, operation)) return [];
-        const inner = sectionHeadings(component.children, store, operation);
-        return component.component === 'Section' ? [component.heading, ...inner] : inner;
-    });
-}
-
-// The relationship field that the tab's `badgeCount` names holds them, as the user picks them.
-function badgeCount(tab: Tab, values: FormValues) {
-    if (!tab.badgeCount) return undefined;
-    const value = values[tab.badgeCount];
-    return Array.isArray(value) ? value.length : 0;
 }
 
 // On a full load, and after a visit to the page, which otherwise focuses the page's heading.

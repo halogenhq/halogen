@@ -28,7 +28,6 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 - T78.53: the split repository's tag and Packagist, in the release workflow.
 - T78.54: the texts, such as the install page and the support policy.
 - T78.45: the PHP half of each official plugin.
-- What the docs still miss: a panel on its own domain, and server rendering.
 
 ### 2. Vue and Svelte
 

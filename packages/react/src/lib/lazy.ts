@@ -1,5 +1,5 @@
+import { onRetry, PartLoadError } from '@halogenhq/core';
 import { createElement, lazy, type ComponentType } from 'react';
-import { onRetry, PartLoadError } from '@/lib/part-load-error';
 
 type Part = { name: string; load: () => Promise<unknown> };
 

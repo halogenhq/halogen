@@ -248,7 +248,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	device := passkeyDevice{appURL: config.From(client.Context()).App.URL}
 	var answered jsontext.Value
 	var emails *mailtest.Fake
-	if slices.ContainsFunc(c.c.Steps, func(step step) bool { return step.Response.ResetLink != nil }) {
+	if slices.ContainsFunc(c.c.Steps, func(step step) bool { return step.Response.ResetLink != nil || step.Response.VerificationLink != nil }) {
 		emails = mailtest.New(client)
 	}
 	for i, step := range c.c.Steps {
@@ -288,6 +288,13 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 				capture(expected.ResetLink, sent[len(sent)-1].Mailable.URL, captured)
 			} else {
 				problems = append(problems, "no password reset email was queued")
+			}
+		}
+		if expected.VerificationLink != nil {
+			if sent := emails.Queued[auth.VerificationEmail](); len(sent) > 0 {
+				capture(expected.VerificationLink, sent[len(sent)-1].Mailable.URL, captured)
+			} else {
+				problems = append(problems, "no verification email was queued")
 			}
 		}
 		if len(problems) > 0 {
@@ -560,9 +567,11 @@ type expected struct {
 	Stream    jsontext.Value `json:"stream,omitzero"`
 	// ResetLink keeps the URL of the case's last password reset email.
 	ResetLink map[string]any `json:"resetLink,omitzero"`
-	Rust      *accepted      `json:"rust,omitzero"`
-	Go        *accepted      `json:"go,omitzero"`
-	PHP       *accepted      `json:"php,omitzero"`
+	// VerificationLink keeps the URL of the case's last verification email.
+	VerificationLink map[string]any `json:"verificationLink,omitzero"`
+	Rust             *accepted      `json:"rust,omitzero"`
+	Go               *accepted      `json:"go,omitzero"`
+	PHP              *accepted      `json:"php,omitzero"`
 }
 
 type accepted struct {

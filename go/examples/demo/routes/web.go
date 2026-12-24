@@ -15,16 +15,13 @@ import (
 	"demo/handlers/posts"
 	"demo/handlers/styleguide"
 	"demo/handlers/subscriptions"
-	"demo/handlers/verification"
 	"demo/handlers/welcome"
 )
 
 // Web registers the magazine's home page, under the name home, where a
 // writer's login falls back, its house style, its login page, under the name
 // login by which the contributors' portal sends its guests there, which sends
-// a logged-in visitor home, the page that verification links open, under the
-// name verification.verify by which Laravel Go's links reach it,
-// throttled so that no one can guess links, the page that confirms a
+// a logged-in visitor home, the page that confirms a
 // reader's subscription, which only the signed link of their mail opens, a
 // post before it's published, which only the signed link of the panel's
 // Preview opens, the form that readers comment on a post with, throttled so
@@ -37,8 +34,6 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Get("/login", login.Show).Name("login")
 		route.Post("/login", login.Store)
 	})
-	route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
-		Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	route.Get("/subscriptions/{subscriber}/confirm", subscriptions.Confirm).Name("subscriptions.confirm").
 		Middleware(middleware.ValidateSignature{})
 	route.Get("/posts/{post}/preview", posts.Preview).Name("posts.preview").

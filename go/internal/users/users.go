@@ -88,6 +88,8 @@ type Users interface {
 	With(ctx context.Context, user auth.Authenticatable) context.Context
 	// Find returns the user with the key id, or nil.
 	Find(ctx context.Context, id string) (auth.Authenticatable, error)
+	// MarkEmailAsVerified saves that the user verified their email address.
+	MarkEmailAsVerified(ctx context.Context, user auth.Authenticatable) error
 	// FindByEmail returns the user whose email address is email, or nil.
 	FindByEmail(ctx context.Context, email string) (auth.Authenticatable, error)
 	// Rows returns a query over the users.
@@ -98,10 +100,11 @@ type Users interface {
 	Session(username string, stack web.Stack) web.Middleware
 	Validate(r *web.Request, login, password string) (auth.Authenticatable, error)
 	Login(r *web.Request, user auth.Authenticatable, remember bool) error
-	// LoginFailed and Registered return Laravel's events, which hold a *U
-	// and a U.
+	// LoginFailed, Registered and EmailVerified return Laravel's events,
+	// which hold a *U, a U and a U.
 	LoginFailed(user auth.Authenticatable, login string) any
 	Registered(user auth.Authenticatable) any
+	EmailVerified(user auth.Authenticatable) any
 
 	SendResetLink(r *web.Request, email string, send func(ctx context.Context, user auth.Authenticatable, link string) error) error
 	ValidateResetToken(r *web.Request, email, token string) (auth.Authenticatable, error)
@@ -143,6 +146,10 @@ func (of[U]) Find(ctx context.Context, id string) (auth.Authenticatable, error) 
 	user, err := (auth.ModelUsers[U]{}).Find(ctx, id)
 
 	return Held(user), err
+}
+
+func (of[U]) MarkEmailAsVerified(ctx context.Context, user auth.Authenticatable) error {
+	return (auth.ModelUsers[U]{}).MarkEmailAsVerified(ctx, As[U](user))
 }
 
 func (of[U]) FindByEmail(ctx context.Context, email string) (auth.Authenticatable, error) {
@@ -189,6 +196,10 @@ func (of[U]) LoginFailed(user auth.Authenticatable, login string) any {
 
 func (of[U]) Registered(user auth.Authenticatable) any {
 	return auth.Registered[U]{User: *As[U](user)}
+}
+
+func (of[U]) EmailVerified(user auth.Authenticatable) any {
+	return auth.EmailVerified[U]{User: *As[U](user)}
 }
 
 func (of[U]) SendResetLink(r *web.Request, email string, send func(ctx context.Context, user auth.Authenticatable, link string) error) error {

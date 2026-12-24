@@ -1,0 +1,3 @@
+kind: Changed
+body: 'With email verification, the emailed link opens the panel''s own `{panel}/verify-email/verify` in every language. In Go, a panel needs no `verification.verify` route in the application. In Rust, `auth.discover("halogen")` in `with_auth` replaces a verification page of your own, which keeps working. In PHP, a link that no longer works leads back to the prompt with a message in place of a `403`, and a link sent before the upgrade has to be sent again.'
+time: 2026-12-24T20:30:00.000000+07:00

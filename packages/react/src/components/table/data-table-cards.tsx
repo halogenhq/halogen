@@ -10,11 +10,10 @@ import {
     type TextColumn,
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { awaitsLazyState, isEditableColumn } from '@halogenhq/core/table';
+import { awaitsLazyState, isEditableColumn, recordLinkColumn } from '@halogenhq/core/table';
 import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
-    recordLinkColumn,
     RowContext,
     RowsContext,
     sameRow,

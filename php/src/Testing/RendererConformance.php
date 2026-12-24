@@ -37,6 +37,7 @@ final readonly class RendererConformance
         return [
             ...preg_match('/\A[A-Za-z0-9_-]+\z/', $this->bundle->id) === 1 ? [] : ["its ID [{$this->bundle->id}] is no plain name, which its vendor directory needs."],
             ...array_map(fn (string $file): string => "its bundle has no [{$file}].", array_values($missing)),
+            ...$this->bundle->serverModule === null || is_file($this->bundle->serverModule) ? [] : ["it has no [{$this->bundle->serverModule}], its server module."],
             ...$this->versionProblems(),
             ...$this->manifestProblems($shared),
             ...$this->stubProblems(),

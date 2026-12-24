@@ -140,27 +140,23 @@ The panel needs to know who has verified their address. :rust[Derive `MustVerify
 
 ### Opening the link
 
-:rust[The link opens a page of your application, not of the panel. That way one page can serve every panel you have. Mark the handler with `#[laravel::auth::page(verify_email)]`, and call `verify()` to check the link and save the time:]:go[The link opens a page of your application, not of the panel. That way one page can serve every panel you have. In a handler, call `auth.VerifyEmail` to check the link and save the time, then go back to the panel:]:php[The link opens a page of the panel, so you have nothing to add. The page checks the link, saves the time and brings the user back to the page they first asked for. The link works for 60 minutes, and only for the user it was sent to. If they aren't logged in, they log in first.]
+The link opens a page of the panel, `/admin/verify-email/verify`. It saves the time in `email_verified_at` and brings the user back to the page they first asked for. If they aren't logged in, they log in first.
 
-::include[../../rust/examples/shop/docs/users-and-access/tests/samples/registration.rs#users-and-access/registration/email-verification-3]{meta='title="src/http.rs"'}
-
-::include[../../go/examples/shop/docs/users-and-access/registration/email-verification/routes/verify.go#users-and-access/registration/email-verification-3]{meta='title="routes/verify.go"'}
+The link works for 60 minutes:php[, or for the minutes in `auth.verification.expire`]. It only works in this panel, for the user it was sent to, while they still have that address. Any other link leads back to `/admin/verify-email`, with a message that it no longer works. A user may open six links a minute.
 
 :::rust
-`Redirect::intended` brings the user back to the page they first asked for.
+Laravel needs one page in your application to save the time. Halogen has one, so add it to your application with `auth.discover`:
 :::
 
-::::go
-`accounts.VerificationPrompt` gives the prompt of the panel where the user signed up. Its second argument is the address for everyone else, such as a user you created yourself. From the prompt, the panel takes them to the page they first asked for.
+::include[../../rust/examples/shop/src/app.rs#users-and-access/registration/email-verification-3]{meta='title="src/app.rs"'}
 
-Name the route `verification.verify`, with the `id` and the `hash` in its path:
+:::rust
+If your application has a page of its own, marked with `#[laravel::auth::page(verify_email)]`, keep it and leave out `auth.discover`. The panel sends the user through your page.
+:::
 
-::include[../../go/examples/shop/docs/users-and-access/registration/email-verification/routes/web.go#users-and-access/registration/email-verification-3]{meta='title="routes/web.go"'}
-
-The handler has to know who is logged in. Add `auth.Session` to the web middleware if your application doesn't have it:
-
-::include[../../go/examples/shop/docs/users-and-access/registration/email-verification/bootstrap/app.go#users-and-access/registration/email-verification-3]{meta='title="bootstrap/app.go"'}
-::::
+:::go
+If your application has a page of its own for `auth.VerifyEmail`, it keeps working for the links that your application sends. `accounts.VerificationPrompt` returns the panel's address to go back to.
+:::
 
 :rust[To verify an address that a user changes later, see [email changes](profile.md#email-change).]:go[To verify an address that a user changes later, see [email changes](profile.md#email-change).]:php[When a user changes their address later, their [profile](profile.md#asking-for-the-current-password) has it verified again.]
 
@@ -185,7 +181,7 @@ These are the methods of the panel:
 | Registration page | `registration` | `Registration` | `registration` | Let people create an account. |
 | Email verification | `email_verification` | `EmailVerification` | `emailVerification` | Ask for a verified email address. |
 
-The page and the link use these:
+The page uses these:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -193,4 +189,4 @@ The page and the link use these:
 | Extra fields | `Data` | The type your form edits | `$data` | Name the type that holds your fields. |
 | Form | `form` | The first argument | `form` | Arrange the fields. |
 | Account | `register` | The second argument | `register` | Create the user. |
-| Way back | `Redirect::intended` | `accounts.VerificationPrompt` | | Return to the panel from the link. |
+| Way back | `Redirect::intended` | `accounts.VerificationPrompt` | | Return to the panel from a verification page of your own. |

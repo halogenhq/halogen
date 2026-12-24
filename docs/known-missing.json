@@ -1,8 +1,6 @@
 {
   "description": "What a language's docs leave out until its implementation has it. An entry names the language, the page by its slug and the roadmap task that writes it. With `section`, one heading of the page waits, named by its anchor. Remove each entry when its text lands. A language without a release has no upgrade guides, which this list leaves out.",
   "missing": [
-    { "language": "php", "page": "production/deployment", "section": "giving-the-panel-its-own-domain", "task": "T78.40" },
-    { "language": "php", "page": "production/performance", "section": "server-rendering", "task": "T78.42" },
     { "language": "php", "page": "prologue/support-policy", "task": "T78.54" }
   ]
 }

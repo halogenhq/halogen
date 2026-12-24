@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { daysSlot, movedSpan, periodTitle, resizedSpan, slotUrl, spanWrite, steppedDate, withSpan } from './calendar';
+import {
+    calendarZone,
+    daysSlot,
+    dayText,
+    keyStep,
+    movedSpan,
+    periodTitle,
+    placedSpan,
+    resizedSpan,
+    slotUrl,
+    spanWords,
+    spanWrite,
+    startsWithin,
+    steppedDate,
+    takesDay,
+    withSpan,
+} from './calendar';
 import type { Calendar, Records } from './contract.gen';
 
 const HANOI = 'Asia/Ho_Chi_Minh';
@@ -93,5 +109,73 @@ describe('a selected slot', () => {
             end: '2026-12-29T03:00:00.000Z',
         });
         expect(daysSlot(days, '2026-12-28', '2026-12-29', HANOI)).toEqual({ start: '2026-12-28', end: '2026-12-29' });
+    });
+});
+
+describe('the days of a record', () => {
+    const party = { start: '2026-12-28T18:00:00Z', end: '2026-12-29T19:00:00Z' };
+
+    it("are the zone's", () => {
+        const taken = (zone: string) =>
+            ['2026-12-28', '2026-12-29', '2026-12-30'].filter((day) => takesDay(events, party, day, zone));
+        expect(taken('UTC')).toEqual(['2026-12-28', '2026-12-29']);
+        expect(taken(HANOI)).toEqual(['2026-12-29', '2026-12-30']);
+        expect(takesDay(events, { ...party, end: null }, '2026-12-29', 'UTC')).toBe(false);
+    });
+
+    it('are as they read for a date or a wall time, whatever the zone', () => {
+        const wall: Calendar = { ...events, withoutTimezone: true };
+        expect([events, wall, days].map((calendar) => calendarZone(calendar, HANOI))).toEqual([HANOI, 'UTC', 'UTC']);
+        expect(takesDay(wall, { start: '2026-12-28T23:00:00', end: null }, '2026-12-28', 'UTC')).toBe(true);
+        expect(takesDay(days, { start: '2026-12-28', end: '2026-12-29' }, '2026-12-29', 'UTC')).toBe(true);
+    });
+
+    it('are named by the midnight that a grid hands over', () => {
+        expect(dayText(new Date('2026-12-27T17:00:00Z'), HANOI)).toBe('2026-12-28');
+    });
+
+    it('are read out, with the time where the calendar has one', () => {
+        expect(spanWords(events, { ...party, end: null }, HANOI, 'en')).toMatch(
+            /^Tuesday, December 29, 2026 at 1:00\sAM$/,
+        );
+        expect(spanWords(days, { start: '2026-12-28', end: '2026-12-29' }, 'UTC', 'en')).toMatch(
+            /^Monday, December 28\s–\sTuesday, December 29, 2026$/,
+        );
+    });
+});
+
+describe("an event's place on the grid", () => {
+    const event = {
+        start: new Date('2026-12-28T00:00:00Z'),
+        startStr: '2026-12-28T07:00:00+07:00',
+        end: new Date('2026-12-30T00:00:00Z'),
+        endStr: '2026-12-30T07:00:00+07:00',
+    };
+
+    it('is an instant, a wall time, or its first and last day', () => {
+        expect(placedSpan(events, event)).toEqual({
+            start: '2026-12-28T00:00:00.000Z',
+            end: '2026-12-30T00:00:00.000Z',
+        });
+        expect(placedSpan({ ...events, withoutTimezone: true }, event).start).toBe('2026-12-28T07:00:00');
+        expect(placedSpan(days, event)).toEqual({ start: '2026-12-28', end: '2026-12-29' });
+        expect(placedSpan(days, { ...event, end: null }).end).toBeNull();
+    });
+});
+
+describe('an arrow key', () => {
+    it('moves a held record over days, or along the hours', () => {
+        expect(keyStep('ArrowDown', 'month', false, false)).toEqual({ days: 7 });
+        expect(keyStep('ArrowUp', 'agenda', false, false)).toEqual({ days: -1 });
+        expect(keyStep('ArrowUp', 'week', true, false)).toEqual({ minutes: -15 });
+        expect(keyStep('ArrowRight', 'week', true, false)).toEqual({ days: 1 });
+        expect(keyStep('ArrowRight', 'week', true, true)).toEqual({ days: -1 });
+        expect(keyStep('Home', 'week', true, false)).toBeNull();
+    });
+
+    it('stops at the days that show', () => {
+        const week = { start: new Date('2026-12-28T00:00:00Z'), end: new Date('2027-01-04T00:00:00Z') };
+        expect(startsWithin({ start: '2027-01-03T23:45:00Z', end: null }, week)).toBe(true);
+        expect(startsWithin({ start: '2027-01-04T00:00:00Z', end: null }, week)).toBe(false);
     });
 });

@@ -11,8 +11,7 @@ In `packages/react/src/components/table/`:
 | `data-table.tsx` | `DataTable` and what it composes, with `EmbeddedTable`, what a table on another page or on no page takes |
 | `late-props.ts` | The contexts of what the page loads after the rows |
 | `use-list-table.tsx` | The TanStack table, its column definitions, the rows under their groups |
-| `use-table-layout.ts` | The viewer's layout, the columns that show, the pins |
-| `use-row-target.ts` | Where a row leads, whether it can be selected and whether a click does more |
+| `use-table-layout.ts` | The viewer's layout, over which core's `tableColumns` says what shows and what stays in view |
 | `use-rows-context.tsx` | What every row shares, and the `RowState` of each: its record, link, actions and edits |
 | `use-row-expansion.tsx` | The expanded rows |
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
@@ -22,6 +21,13 @@ In `packages/react/src/components/table/`:
 | `saved-views-menu.tsx` | The view that the list is in, at the end of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
 | `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
+
+What these decide of their data is in core's `./table`:
+
+| Module | Responsibility |
+|---|---|
+| `table-cells.ts` | `tableColumns`, the columns that show, link and pin, the spans of the column groups, and the classes of a column's cells |
+| `table-rows.ts` | `rowRules`, where a row leads, whether it can be selected and whether a click does more, the column that holds its link, its tint, and whether the records show as cards |
 
 Beside them:
 
@@ -165,7 +171,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
 - A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
-- **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statColumns` of core's `./grid`.
+- **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` of core's `./chart` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statColumns` of core's `./grid`.
 - The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).

@@ -286,11 +286,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.37 | **Accounts (P51),** with Socialite. See the notes below. | `php/src/Accounts/**` | done |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** See the notes below. | `php/src/{Stores,Tenancy,I18n}/**` | done |
-| T78.40 | **PH9's pages.** | `docs/**`'s PHP text | done but for a panel's own domain, in `docs/known-missing.json` |
+| T78.40 | **PH9's pages.** | `docs/**`'s PHP text | done |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
-| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done but for server rendering |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/browser.yml` | done but for what the notes leave to other tasks |
-| T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for server rendering (T78.42) |
+| T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text, `php/src/Testing/Fake*`, `php/stubs/package/compatibility.yml.stub`, `php/examples/shop/app/Admin/Plugins` | done, see the notes |
@@ -343,7 +343,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done.** A scratch Laravel 13.49 application drew the login page in Chromium from the route and from a published copy, with routes cached, no Node, no violation of the policy and no console error. The suites cover the rest: `php/tests/Http` on a small bundle of its own, and `php/react/tests` on the renderer's.
 - **A host registers a panel** with a provider that extends `Halogen\PanelProvider`, whose `panel()` returns the `Panel`. The provider registers the routes, the middleware group `halogen.{id}` and the published files.
 - **`ASSET_URL`'s origin** joins the policy's styles and fonts, since the page loads the bundle from there.
-- **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
+- **The host's `inertia.pages` settings** are off for a panel's request: the host has no file of the panel's pages.
 - **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 caches it with `halogen:cache`.
 - **`Cache-Control`:** Symfony adds a scope, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` accept it under `php`.
 - **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.19), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
@@ -449,7 +449,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`coming-from-filament` and `filament-map`** name what Filament 5.12 has. The two panels ran in one application, at `/admin` and `/office`: routes, assets, logins, Livewire beside Inertia, saves in each and `optimize`.
 - **OpenSpout:** `suggest` names `^5.16.1`, the first release without GHSA-84qc-g7hh-cwgg, and Filament 5 needs 4.x. Halogen installs beside either. The boot check refuses an `Xlsx` export over an older one, an import refuses its workbooks and takes CSV, and the doctor says why. No setting turns this off.
 - **Pages with one file per language:** `getting-started/beside-laravel-php` and `reference/error-messages`, whose PHP text shares little with the others. The reference pages have no generator in any language.
-- **Moved to T78.42:** `production/performance`'s server rendering, which PHP lacks.
 
 **T78.32, T78.36 and T78.44 notes**
 - **Done:** soft deletes, undo, lenses, nested resources, record pages, record navigation, the redirect after a create, a create page left out, a link that fills in a form, two lists of one model, `createRecord()` and `onInputs()`, queued actions, a stopped import's **Try again**, realtime, live messages, and the test kit's sections on each.
@@ -798,7 +797,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`halogen:cache`** reads no database itself. A block or a field of the application's that does needs its tables, so a release migrates first.
 - **Octane.** `FORGE_OCTANE=1` runs the HTTP cases in one worker, in the full round. The worker is Octane's own class in the test's process, not FrankenPHP, which the bench runs.
 - **Autosave, the sticky form buttons and the question before leaving** came with it: `Resource::autosave()`, `hasStickyFormActions()` and `withoutUnsavedChangesAlerts()`.
-- **Left for other tasks:** the bench's query plans, summaries and search in the posts, and its list that loads after the page (T78.29 and T78.30); rendering on the server (T78.42); a panel's own domain (T78.39); the session lock (T78.26).
+- **Left for other tasks:** the bench's query plans, summaries and search in the posts, and its list that loads after the page (T78.29 and T78.30); the session lock (T78.26).
 
 **T78.33 notes**
 - **`broadcasting()`** tells the open pages of each write of the panel's, through the application's default broadcast connection. Lists, their counts, the sidebar's badges, clusters' badges, the bell, the queued runs, the widgets with `live()` and the Edit page's record are inertia-laravel's live props. Without a Reverb connection they poll as they are set to.
@@ -888,6 +887,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`pageHeading()` and `recordHeading()`** answer a `Schema\PageHeading`, or null for the defaults. A lens keeps its own.
 - **`CalendarWidget`** names a resource, as `TableWidget` does, and both extend `ResourceWidget`. A user who may not see the calendar's date column doesn't have the widget. Rust and Go answer an error there.
 - **The test kit's saved views:** `saveView()`, `updateView()` and `deleteView()` on a resource, `savedView()`, `savedViews()` and `assertSavedViewMissing()` on its list.
+- **`ssr()`** draws the panel's first page through inertia-laravel's gateway, with its `inertia.ssr` settings, commands and `SsrRenderFailed` event. `Http\RootView` asks for the eight pages that core's `render()` draws and prints the shell for the others itself, since `@inertia` would send a guest's page wherever the host turns SSR on. `INERTIA_SSR_ENABLED` is on unless set, so a panel with `ssr()` and no files asks nobody. While Vite runs hot, the browser draws the panel.
+- **`halogen:ssr`** keeps the server that Inertia's `BundleDetector` finds, `ssr.js` before `app.js`. No HTTP case covers it, since a case has no Node: `server-rendering.spec.ts` does, in every language.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `nightly.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
@@ -904,11 +905,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
 - **`Section::key()`** names a lazy section whose heading is translated, as a tab's `key()` does. PHP's heading reaches the section in the reader's language, and the key goes in the page's requests.
 - **`roles.spec.ts`** and the Operations half of `reflow.spec.ts` don't run until T78.45 brings the Permissions and Operations plugins (`missing` and `hasOperations` in `forge.ts`).
-- **`server-rendering.spec.ts`** doesn't run until T78.42 decides on server rendering. That row of the map stays empty, and so does the spans', which PHP's panel doesn't write.
+- **The spans' row** of the map stays empty, since PHP's panel writes none.
 - **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
 - **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
 - **A colleague's API token** is an encrypted attribute, which the log masks.
-- **Left for their tasks:** server rendering (T78.42) and the rows of the official plugins (T78.45).
+- **Left for their tasks:** the rows of the official plugins (T78.45).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
@@ -937,7 +938,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
 - **Passport 13 isn't the server.** Passport 13.14 on `league/oauth2-server` failed each of P54's OAuth cases that the task ran against it. It binds no token to a resource (RFC 8707), sends no `iss` (RFC 9207), reads no Client ID Metadata Document, registers no client and serves no metadata. It takes PKCE's `plain`, and answers errors in its own words. A consent of its own is an active token's scopes, so none is kept for a server or a tenant. Its routes, its key pair and its views are one for the application and not one for a panel. Halogen's own server covers the whole of it (D38).
 - **`oauth(OAuthServer::make())`** serves it in `src/Ai/OAuth`, on four tables. Codes and tokens are opaque, and the tables keep their SHA-256. A consent belongs to a panel, a user, a client and a server, so tables that two panels share mix nothing.
-- **One address:** the issuer, the servers' URLs and their metadata come from `app.url`, whatever host a request names, and another host gets a 421. A panel's own domain takes its place once PHP has one.
+- **One address:** the issuer, the servers' URLs and their metadata come from `app.url`, whatever host a request names, and another host gets a 421. The panel's `domain()` takes the place of its host.
 - **A token works** at the URL that it was asked for alone.
 - **A consent that loses a scope or a tenant** ends the client's tokens at that panel, and a refresh reads the consent again. A code that comes twice ends the tokens that it gave.
 - **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked, so it needs `ext-curl`. Its host is a plain ASCII name. No redirect, no proxy, 5 KB and 5 seconds.

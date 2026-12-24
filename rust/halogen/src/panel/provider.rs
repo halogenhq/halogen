@@ -14,6 +14,7 @@ use crate::api::problem::{self, ApiPaths};
 use crate::boot::BootError;
 use crate::console::Prune;
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::http::routes::{VerifyPages, verify_page_route};
 use crate::panel_id::PanelId;
 use crate::plugin::{PluginProviders, Source};
 use crate::renderer::{PanelRenderer, Renderer};
@@ -120,6 +121,9 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
                     .routes(move |route| crate::http::routes::passkey_endpoints::<U, I>(route, &endpoints));
             }
         }
+        if let Some(verify_page) = panel.auth.verify_page {
+            app.builder::<VerifyPages>().0.get_or_insert(verify_page);
+        }
         app.routing()
             .routes(move |route| crate::http::routes::routes::<U, I>(route, &routed));
     }
@@ -178,6 +182,9 @@ impl ServiceProvider for SharedServiceProvider {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.instance(Panels::default());
         app.instance(crate::assistant::Answering::default());
+        // Without a panel that verifies addresses too, since Laravel refuses a marked page that no route uses.
+        app.builder::<VerifyPages>();
+        app.routing().routes(verify_page_route);
     }
 }
 

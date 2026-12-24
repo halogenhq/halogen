@@ -1,4 +1,5 @@
-import type { MessageKey, RichEditorTool } from '@halogenhq/core';
+import type { RichEditorTool } from '@halogenhq/core';
+import { colorLabel, insertMergeTag, RICH_TEXT_TOOLS } from '@halogenhq/core/rich-editor';
 import { MenuCheckboxItem } from '@ui-sdk/react/menu';
 import { ToolbarButton } from '@ui-sdk/react/toolbar';
 import type { ReactElement, RefObject } from 'react';
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { TOOLS } from './tools';
+import { TOOL_ICONS } from './tool-icons';
 import { keepSelection, useTools } from './tools-context';
 
 // With their labels beside their icons when `textual`, or else as icons named for assistive technology and on hover.
@@ -40,7 +41,8 @@ export function MenuTools({
             {tools.map((tool) => {
                 if (tool === 'textColor') return <ColorItems key={tool} />;
                 if (tool === 'customBlocks' || tool === 'mergeTags') return <InsertItems key={tool} tool={tool} />;
-                const { icon: ToolIcon, label, keys, run, isActive } = TOOLS[tool];
+                const { label, keys, run, isActive } = RICH_TEXT_TOOLS[tool];
+                const ToolIcon = TOOL_ICONS[tool];
                 const { active, available } = states[tool] ?? { active: false, available: true };
                 const select = () => {
                     if (tool === 'attachFiles') onAttach();
@@ -109,7 +111,8 @@ const iconItemClassName =
 export function ColorMenu() {
     const t = useTranslator();
     const { states } = useTools();
-    const { icon: ToolIcon, label } = TOOLS.textColor;
+    const { label } = RICH_TEXT_TOOLS.textColor;
+    const ToolIcon = TOOL_ICONS.textColor;
 
     return (
         <DropdownMenu>
@@ -135,7 +138,8 @@ export function ColorMenu() {
 
 export function InsertMenu({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
     const t = useTranslator();
-    const { icon: ToolIcon, label } = TOOLS[tool];
+    const { label } = RICH_TEXT_TOOLS[tool];
+    const ToolIcon = TOOL_ICONS[tool];
 
     return (
         <DropdownMenu>
@@ -164,7 +168,7 @@ function InsertItems({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
 
     return (
         <DropdownMenuGroup>
-            <DropdownMenuLabel>{t(TOOLS[tool].label)}</DropdownMenuLabel>
+            <DropdownMenuLabel>{t(RICH_TEXT_TOOLS[tool].label)}</DropdownMenuLabel>
             {tool === 'customBlocks'
                 ? blocks.map((block) => (
                       <DropdownMenuItem key={block.id} onSelect={() => onInsertBlock(block)}>
@@ -173,37 +177,13 @@ function InsertItems({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
                       </DropdownMenuItem>
                   ))
                 : mergeTags.map((tag) => (
-                      <DropdownMenuItem
-                          key={tag.name}
-                          onSelect={() =>
-                              editor
-                                  .chain()
-                                  .focus()
-                                  .insertContent([
-                                      { type: 'mergeTag', attrs: { id: tag.name, label: tag.label } },
-                                      { type: 'text', text: ' ' },
-                                  ])
-                                  .run()
-                          }
-                      >
+                      <DropdownMenuItem key={tag.name} onSelect={() => insertMergeTag(editor, tag)}>
                           {tag.label}
                       </DropdownMenuItem>
                   ))}
         </DropdownMenuGroup>
     );
 }
-
-// The server sends the default colors without a label.
-const COLOR_LABELS: Record<string, MessageKey> = {
-    red: 'forms.fields.editor.color_red',
-    orange: 'forms.fields.editor.color_orange',
-    amber: 'forms.fields.editor.color_amber',
-    green: 'forms.fields.editor.color_green',
-    teal: 'forms.fields.editor.color_teal',
-    blue: 'forms.fields.editor.color_blue',
-    violet: 'forms.fields.editor.color_violet',
-    pink: 'forms.fields.editor.color_pink',
-};
 
 function ColorItems() {
     const t = useTranslator();
@@ -230,7 +210,7 @@ function ColorItems() {
                             className="size-3 rounded-full"
                             style={{ background: `light-dark(${option.color}, ${option.darkColor})` }}
                         />
-                        {option.label ?? (COLOR_LABELS[option.name] ? t(COLOR_LABELS[option.name]) : option.name)}
+                        {colorLabel(option, t)}
                     </DropdownMenuRadioItem>
                 ))}
             </DropdownMenuRadioGroup>

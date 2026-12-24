@@ -14,7 +14,7 @@ Checked on 2026-12-24 against Laravel 0.5.0 and each framework's `0.x`.
 | [rust#1267](https://github.com/laravel/rust-framework/pull/1267) | API resources and OpenAPI, Laravel's own | P82 T82.9 |
 | [rust#1142](https://github.com/laravel/rust-framework/pull/1142) (U33) | MCP servers, Laravel's own | P82 T82.9 |
 | [rust#1472](https://github.com/laravel/rust-framework/pull/1472) | Two-factor and password confirmation, Laravel's own | P82 T82.9 |
-| LG5, not filed | Go's verification link to a route of the package | P14 T14.8, after its choice |
+| LG5, not filed | Go's verification link to a route of the package | nothing: P14 T14.8 has a link of Halogen's own |
 | LG2, LG4, LG9, LG17 to LG20, LG22, LG23 | Go, not filed | Nothing: a workaround holds each. One that changes a public signature is filed before Laravel Go 1.0 |
 
 ## Closed since 0.5.0
@@ -27,7 +27,7 @@ The fixes are on `0.x`, and no release has them.
 | [rust#1235](https://github.com/laravel/rust-framework/issues/1235) (U10) | `queue::retry(id)`, by [#1451](https://github.com/laravel/rust-framework/pull/1451) | The Operations plugin retries a failed job in Rust |
 | [rust#1223](https://github.com/laravel/rust-framework/issues/1223) (U31) | fixed by [#1456](https://github.com/laravel/rust-framework/pull/1456) | P45 T45.7 runs SQLite's file tests in parallel |
 | [rust#1224](https://github.com/laravel/rust-framework/issues/1224) (U67) | fixed by [#1455](https://github.com/laravel/rust-framework/pull/1455) | The session lock's own wait through a deadlock can go |
-| [rust#1227](https://github.com/laravel/rust-framework/issues/1227) (U14) | not planned, on 2026-12-23 | P14 T14.8 needs a choice |
+| [rust#1227](https://github.com/laravel/rust-framework/issues/1227) (U14) | not planned, on 2026-12-23 | nothing: P14 T14.8 has a link of Halogen's own |
 | [rust#1214](https://github.com/laravel/rust-framework/pull/1214) | unmerged; #1472 carries it | P82 T82.9 |
 
 ## Register

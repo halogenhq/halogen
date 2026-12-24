@@ -130,7 +130,9 @@ pub(crate) use crate::http::handlers::passkey_logins::routes as passkey_login;
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;
 pub(crate) use crate::http::handlers::social_logins::routes as social_login;
-pub(crate) use crate::http::handlers::verification::Verification;
+pub(crate) use crate::http::handlers::verification::{
+    Verification, VerifyPage, VerifyPages, verify_page, verify_page_route,
+};
 
 pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, path: &str, is_home: bool) {
     if !is_home {

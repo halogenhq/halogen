@@ -1,16 +1,20 @@
-import type {
-    Alignment,
-    Column,
-    ColumnGroup,
-    ColumnSummaries,
-    ContainerSize,
-    RecordGroup,
-    Resource,
-    ResourceRecord,
-    TableLayout,
-    VerticalAlignment,
-} from '@halogenhq/core';
-import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
+import type { Column, ColumnSummaries, RecordGroup, Resource, ResourceRecord, TableLayout } from '@halogenhq/core';
+import {
+    ACTIONS,
+    ariaSort,
+    columnClass,
+    EXPAND,
+    groupClass,
+    groupId,
+    groupSpans,
+    groupSummaryPlace,
+    isSelecting,
+    SELECT,
+    summarizers,
+    underGroupClass,
+    verticalClass,
+    type GroupedRows,
+} from '@halogenhq/core/table';
 import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
 import {
     Fragment,
@@ -27,14 +31,11 @@ import {
 } from 'react';
 import { Suspense } from '@/components/suspense';
 import {
-    ACTIONS,
     CELL,
-    EXPAND,
     Fixed,
     RowContext,
     RowsContext,
     sameRow,
-    SELECT,
     SortIcon,
     type RowState,
 } from '@/components/table/data-table-cells';
@@ -42,7 +43,6 @@ import { ListCardContext } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
-import { isSelecting } from '@/components/table/selection-strip';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Button } from '@/components/patterns/button';
@@ -76,31 +76,10 @@ export const SKELETON_ROWS = 5;
 // every density, where the pinned column after it starts.
 const SELECT_CELL = 'w-[2.5rem] min-w-[2.5rem] ps-(--select-padding,var(--cell-padding))';
 
-// `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
-// or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
-// selection's, so that the box lines up with its heading.
-const ALIGNMENTS: Record<Alignment, string> = {
-    start: 'text-start',
-    center: 'in-data-tight:ps-1.75 in-data-tight:pe-0.5 text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
-    end: 'in-data-tight:ps-0.5 in-data-tight:pe-1.75 text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
-};
-
-// The start of a name that is the first of the header's second row, but not of its table: its cells' own.
-const UNDER_GROUP: Record<Alignment, string> = {
-    start: 'first:ps-(--cell-padding)',
-    center: 'first:ps-(--cell-padding) first:in-data-tight:ps-1.75',
-    end: 'first:ps-(--cell-padding) first:in-data-tight:ps-0.5',
-};
-
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
 // There a column of icons or numbers, which its heading alone keeps wide, takes the room of its heading's button on one
 // side, 7 px, and 2 px on the other.
 const CELL_PADDING = '[--cell-padding:0.75rem] data-tight:[--cell-padding:0.5rem]';
-const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
-    start: 'align-top',
-    center: 'align-middle',
-    end: 'align-bottom',
-};
 
 // The rows' lines, drawn by their cells. A collapsed border belongs to the table, and a pinned cell's background covers it
 // where a row ends between two pixels.
@@ -121,20 +100,6 @@ const HEADER =
 // stands on the names' row, and the groups' above is blank under it.
 const COVER =
     'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset) pt-(--table-head-top)';
-
-const VISIBLE_FROM: Record<ContainerSize, string> = {
-    xs: 'hidden @xs:table-cell',
-    sm: 'hidden @sm:table-cell',
-    md: 'hidden @md:table-cell',
-    lg: 'hidden @lg:table-cell',
-    xl: 'hidden @xl:table-cell',
-    '2xl': 'hidden @2xl:table-cell',
-    '3xl': 'hidden @3xl:table-cell',
-    '4xl': 'hidden @4xl:table-cell',
-    '5xl': 'hidden @5xl:table-cell',
-    '6xl': 'hidden @6xl:table-cell',
-    '7xl': 'hidden @7xl:table-cell',
-};
 
 type Runs = GroupedRows<Row<ListFeatures, ResourceRecord>>[];
 
@@ -244,12 +209,9 @@ export function DataTableGrid({
     const summarized = pinnedOrder
         .map((column) => schemaColumns.get(column.id))
         .filter((column) => column !== undefined && summarizers(column).length > 0) as Column[];
-    const summed = (group: RecordGroup | null) =>
-        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0;
-    // A single column's summary fits the group's heading, and a collapsed group shows nothing but its heading.
-    const inHeading = (group: RecordGroup) => summarized.length === 1 || isCollapsed(group);
+    const summaryPlace = (group: RecordGroup) => groupSummaryPlace(group, summarized, isCollapsed(group));
     const headingSummary = (group: RecordGroup) =>
-        summed(group) && inHeading(group) ? (
+        summaryPlace(group) === 'heading' ? (
             <Suspense failed={null}>
                 <GroupSummary
                     columns={summarized}
@@ -259,7 +221,7 @@ export function DataTableGrid({
             </Suspense>
         ) : null;
     const groupSummaries = (group: RecordGroup | null) =>
-        group && summed(group) && !inHeading(group) ? (
+        group && summaryPlace(group) === 'row' ? (
             <Suspense failed={null}>
                 <DataTableSummaryRow
                     cells={summaryCells}
@@ -280,9 +242,9 @@ export function DataTableGrid({
         ) : (
             control()
         );
-    const grouped = (resource.table.columnGroups ?? []).some((group) =>
-        group.columns.some((name) => columns.some((column) => column.id === name)),
-    );
+    const columnGroups = resource.table.columnGroups ?? [];
+    const isGrouped = (id: string) => columnGroups.some((group) => group.columns.includes(id));
+    const grouped = columns.some((column) => isGrouped(column.id));
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
         const direction = header.column.getIsSorted();
@@ -341,11 +303,11 @@ export function DataTableGrid({
                     HEAD_SURFACE,
                     grouped && 'h-8',
                     rowSpan && 'align-bottom',
-                    header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
+                    header.column.id === SELECT ? SELECT_CELL : columnClass(column),
                     grouped &&
                         !rowSpan &&
                         (reordering || header.column.id !== pinnedOrder[0]?.id) &&
-                        UNDER_GROUP[column?.alignment ?? 'start'],
+                        underGroupClass(column),
                     column?.wrapHeader && 'whitespace-normal',
                     pinnedClassName(header.column, 'z-4', ''),
                 )}
@@ -375,19 +337,10 @@ export function DataTableGrid({
         );
     };
 
-    // The heading over each group of columns spans its columns that show side by side, above their own headers, and a
-    // column outside a group heads both rows, so that no empty band runs over the columns that no group holds. Its name
-    // stands in the second, beside the others', which the selection's bar covers.
-    const columnGroups = new Map(
-        (resource.table.columnGroups ?? []).flatMap((group) => group.columns.map((name) => [name, group] as const)),
-    );
-    const groupSpans: GroupSpan[] = [];
-    for (const header of columnGroups.size > 0 ? (table.getHeaderGroups()[0]?.headers ?? []) : []) {
-        const group = columnGroups.get(header.column.id);
-        const last = groupSpans.at(-1);
-        if (group && last?.group === group) last.columns += 1;
-        else groupSpans.push({ header, group, columns: 1 });
-    }
+    // A group's name stands in the header's second row where it spans both, beside the others', which the selection's bar
+    // covers.
+    const headers = new Map(table.getHeaderGroups()[0]?.headers.map((header) => [header.column.id, header]));
+    const spans = groupSpans([...headers.keys()], columnGroups);
 
     // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
     const recordRows = (
@@ -480,24 +433,24 @@ export function DataTableGrid({
                     {grouped && (
                         <TableRow className="hover:bg-transparent">
                             {reordering && <ReorderHead rowSpan={2} className={HEAD_SURFACE} />}
-                            {groupSpans.map((span) =>
+                            {spans.map((span) =>
                                 span.group ? (
                                     <TableHead
-                                        key={span.header.id}
+                                        key={span.first}
                                         colSpan={span.columns}
                                         scope="colgroup"
                                         className={cn(
                                             CELL,
                                             'h-7 text-xs text-muted-foreground',
                                             HEAD_SURFACE,
-                                            ALIGNMENTS[span.group.alignment ?? 'center'],
+                                            groupClass(span.group),
                                             span.group.wrapHeader && 'whitespace-normal',
                                         )}
                                     >
                                         {span.group.label}
                                     </TableHead>
                                 ) : (
-                                    headCell(span.header, 2)
+                                    headCell(headers.get(span.first)!, 2)
                                 ),
                             )}
                         </TableRow>
@@ -506,7 +459,7 @@ export function DataTableGrid({
                         <TableRow key={group.id} className="hover:bg-transparent">
                             {reordering && !grouped && <ReorderHead className={HEAD_SURFACE} />}
                             {group.headers
-                                .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                .filter((header) => !grouped || isGrouped(header.column.id))
                                 .map((header) => headCell(header))}
                         </TableRow>
                     ))}
@@ -573,12 +526,6 @@ function Summary(props: Omit<ComponentProps<typeof DataTableSummary>, 'summaries
     );
 }
 
-type GroupSpan = {
-    header: ColumnHeader;
-    group: ColumnGroup | undefined;
-    columns: number;
-};
-
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
 type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
@@ -635,11 +582,7 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
                   ? SELECT_CELL
                   : column.id === EXPAND
                     ? 'w-10 ps-(--cell-padding) pe-0'
-                    : cn(
-                          CELL,
-                          columnClassName(schemaColumns.get(column.id)),
-                          verticalAlignment(schemaColumns.get(column.id)),
-                      ),
+                    : cn(CELL, columnClass(schemaColumns.get(column.id)), verticalClass(schemaColumns.get(column.id))),
     };
 }
 
@@ -786,23 +729,4 @@ function SkeletonRows({ rows, columns, label }: { rows: number; columns: number;
             ))}
         </TableRow>
     ));
-}
-
-function columnClassName(column: Column | undefined) {
-    if (!column) return undefined;
-    return cn(
-        column.alignment && ALIGNMENTS[column.alignment],
-        column.visibleFrom && VISIBLE_FROM[column.visibleFrom],
-        column.grow && 'w-full',
-    );
-}
-
-function verticalAlignment(column: Column | undefined) {
-    return column?.verticalAlignment ? VERTICAL_ALIGNMENTS[column.verticalAlignment] : undefined;
-}
-
-function ariaSort(direction: false | 'asc' | 'desc') {
-    if (direction === 'asc') return 'ascending';
-    if (direction === 'desc') return 'descending';
-    return 'none';
 }
