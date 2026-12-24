@@ -40,6 +40,7 @@ export const chunks = {
     recordNeighbours: () => import('@/components/record-neighbours.svelte'),
     // The content locales' switcher, of a form, a list or an infolist that names them.
     localeSwitcher: () => import('@/components/form/locale-switcher.svelte'),
+    infolistLocaleSwitcher: () => import('@/components/form/infolist-locale-switcher.svelte'),
 };
 
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
@@ -95,7 +96,10 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
     },
     'Halogen/Resources/View': (props, url) => {
         startRecordPage(props, url);
-        startForm(props.resource?.infolist ?? props.resource?.form, 'view');
+        const infolist = props.resource?.infolist;
+        if (infolist?.locales) void chunks.infolistLocaleSwitcher();
+        if (infolist) void preload(infolist.components, 'view');
+        else startForm(props.resource?.form, 'view');
         if (props.aiAccess) void controls.AiAccess();
     },
 };

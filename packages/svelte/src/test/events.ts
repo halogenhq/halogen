@@ -7,12 +7,26 @@ export function act(run: () => void) {
     flushSync();
 }
 
-export const fireEvent = {
-    click: (element: Element) => act(() => void events.click(element)),
-    input: (element: Element, value: string) => act(() => void events.input(element, { target: { value } })),
-    blur: (element: Element) => act(() => void events.blur(element)),
-    keyDown: (element: Element, init: object) => act(() => void events.keyDown(element, init)),
-};
+type Fire = (element: Element | Document | Window, init?: object) => void;
+
+const fired = Object.fromEntries(
+    Object.entries(events).map(([name, fire]): [string, Fire] => [
+        name,
+        (element, init) => act(() => void fire(element, init)),
+    ]),
+) as Record<keyof typeof events, Fire>;
+
+const fire = (element: Element | Document | Window, event: Event) => act(() => void events(element, event));
+
+export const fireEvent = Object.assign(fire, {
+    ...fired,
+    // As typing does, or a choice in a native select.
+    input: (element: Element, value: string) =>
+        act(
+            () =>
+                void events[element instanceof HTMLSelectElement ? 'change' : 'input'](element, { target: { value } }),
+        ),
+});
 
 export const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
 

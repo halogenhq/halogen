@@ -25,16 +25,18 @@ export function useJson<T>(
     let loading = $state(url() !== null);
     let reads = $state(0);
 
+    // By value, so that the same URL and parameters from another object read nothing again.
+    const address = $derived(url());
+    const query = $derived(JSON.stringify(params?.() ?? {}));
+
     $effect(() => {
-        const address = url();
-        const query = params?.() ?? {};
         void reads;
         data = undefined;
         error = undefined;
         loading = address !== null;
         if (address === null) return;
         const controller = new AbortController();
-        getJson<T>(address, { params: query, signal: controller.signal })
+        getJson<T>(address, { params: JSON.parse(query) as Record<string, unknown>, signal: controller.signal })
             .then((read) => {
                 data = read;
                 loading = false;

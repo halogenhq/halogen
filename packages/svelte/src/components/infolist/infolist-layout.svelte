@@ -3,7 +3,6 @@
     import { gridColumns } from '@halogenhq/core/grid';
 
     type Group = Extract<BuiltinComponent, { component: 'Group' }>;
-    type Tab = Extract<BuiltinComponent, { component: 'Tab' }>;
 
     const ONE = gridColumns({});
 
@@ -18,7 +17,7 @@
 </script>
 
 <script lang="ts">
-    import { shownComponents, type LayoutComponent } from '@halogenhq/core';
+    import { shownComponents, type LayoutComponent, type Tab } from '@halogenhq/core';
     import { listCount, mainColumn } from '@halogenhq/core/page-cards';
     import SectionLayout from '@/components/fields/section.svelte';
     import FieldsetLayout from '@/components/layouts/fieldset.svelte';
@@ -34,7 +33,9 @@
     const inner = $derived<InfolistContext>({ ...context, after: undefined });
 
     const tabsOf = (children: Component[]) =>
-        children.filter((child): child is Tab => child.component === 'Tab').map((tab) => ({ tab, errors: 0 }));
+        children
+            .filter((child): child is Extract<BuiltinComponent, { component: 'Tab' }> => child.component === 'Tab')
+            .map((tab) => ({ tab, errors: 0 }));
 </script>
 
 {#if component.component === 'Section'}

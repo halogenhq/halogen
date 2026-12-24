@@ -37,7 +37,7 @@
 </script>
 
 <script lang="ts">
-    import ResourceForm from '@/components/form/resource-form.svelte';
+    import { ResourceForm } from '@/components/form/resource-form';
     import SubNavigation from '@/components/sub-navigation.svelte';
 
     let { resource, optionLabels, formActions, subNavigation }: Props = $props();
