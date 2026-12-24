@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docs\Plugins\Configured;
 
 // #region extending/plugins/install-2
-// #region extending/build-a-plugin/4
 use App\Admin\Plugins\StockAlerts;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -19,8 +18,9 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/build-a-plugin/4
             ->plugins([StockAlerts::make()->renderHook(RenderHook::SidebarNavStart)]);
+        // #endregion extending/build-a-plugin/4
     }
 }
-// #endregion extending/build-a-plugin/4
 // #endregion extending/plugins/install-2

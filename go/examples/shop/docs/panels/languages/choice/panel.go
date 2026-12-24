@@ -2,7 +2,6 @@
 // docs/panels/languages.md.
 package admin
 
-//#region panels/languages/7
 import (
 	"context"
 
@@ -23,6 +22,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/7
 		Translations("es", []byte(`{"resources.created": "Creado."}`)).
 		Locales("en", "es").
 		// The member's saved choice, or else the one this browser keeps.
@@ -35,6 +35,5 @@ func Panel() *halogen.Panel[models.User] {
 		OnLocaleChanged(func(ctx context.Context, user *models.User, locale string) error {
 			return model.Update(ctx, user, db.Values{"locale": locale})
 		})
+	//#endregion panels/languages/7
 }
-
-//#endregion panels/languages/7

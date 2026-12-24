@@ -12,10 +12,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region users-and-access/login/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/1
             ->loginRateLimit(10);
         // #endregion users-and-access/login/1
     }

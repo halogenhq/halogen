@@ -1,7 +1,6 @@
 // Package admin holds the examples for docs/production/security.md.
 package admin
 
-//#region test-and-deploy/security/csp-5
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -15,8 +14,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region test-and-deploy/security/csp-5
 		ContentSecurityPolicyReportOnly().
 		ContentSecurityPolicyReportToPanel()
+	//#endregion test-and-deploy/security/csp-5
 }
-
-//#endregion test-and-deploy/security/csp-5

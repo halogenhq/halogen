@@ -2,7 +2,6 @@
 // for docs/panels/index.md.
 package admin
 
-//#region panels/index/errors-3
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -16,9 +15,9 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/index/errors-3
 		Translations("en", []byte(`{
 			"errors.descriptions.forbidden": "Ask an admin for access to this page."
 		}`))
+	//#endregion panels/index/errors-3
 }
-
-//#endregion panels/index/errors-3

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Users;
 
-// #region users-and-access/index/panel-access-2
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -15,7 +14,8 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
+            // #region users-and-access/index/panel-access-2
             ->accessFor('view-panel');
+        // #endregion users-and-access/index/panel-access-2
     }
 }
-// #endregion users-and-access/index/panel-access-2

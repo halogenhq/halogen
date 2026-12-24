@@ -17,30 +17,30 @@ final class Snippets
 {
     public static function primary(): Panel
     {
-        // #region panels/branding/colors-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/colors-3
             ->colors(Colors::make()->primary('#3654d5'));
         // #endregion panels/branding/colors-3
     }
 
     public static function name(): Panel
     {
-        // #region panels/branding/name
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/name
             ->brandName('Shop');
         // #endregion panels/branding/name
     }
 
     public static function logo(): Panel
     {
-        // #region panels/branding/logo
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/logo
             ->brandLogo('/logo.svg')
             ->darkModeBrandLogo('/logo-dark.svg')
             ->brandLogoHeight('1.75rem')
@@ -50,10 +50,10 @@ final class Snippets
 
     public static function browserIcons(): Panel
     {
-        // #region panels/branding/browser-icons
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/browser-icons
             ->favicon('/favicon.svg')
             ->touchIcon('/apple-touch-icon.png');
         // #endregion panels/branding/browser-icons
@@ -61,10 +61,10 @@ final class Snippets
 
     public static function manifest(): Panel
     {
-        // #region panels/branding/manifest
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/manifest
             ->manifest()
             ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'));
         // #endregion panels/branding/manifest
@@ -72,20 +72,20 @@ final class Snippets
 
     public static function density(): Panel
     {
-        // #region panels/branding/density
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/density
             ->density(Density::Compact);
         // #endregion panels/branding/density
     }
 
     public static function lightOnly(): Panel
     {
-        // #region panels/branding/light-only
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/light-only
             ->defaultThemeMode(ThemeMode::Light)
             ->withoutThemeSwitcher();
         // #endregion panels/branding/light-only
@@ -93,40 +93,40 @@ final class Snippets
 
     public static function environment(): Panel
     {
-        // #region panels/branding/environment-indicator
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/environment-indicator
             ->environmentIndicator();
         // #endregion panels/branding/environment-indicator
     }
 
     public static function sidebarWidth(): Panel
     {
-        // #region panels/branding/sidebar-width
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/sidebar-width
             ->sidebar(Sidebar::make()->width('18rem')->collapsedWidth('4rem'));
         // #endregion panels/branding/sidebar-width
     }
 
     public static function fullyCollapsible(): Panel
     {
-        // #region panels/branding/fully-collapsible
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/fully-collapsible
             ->sidebar(Sidebar::make()->fullyCollapsible());
         // #endregion panels/branding/fully-collapsible
     }
 
     public static function breakpoint(): Panel
     {
-        // #region panels/branding/sidebar-breakpoint
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/sidebar-breakpoint
             ->sidebar(Sidebar::make()->breakpoint(ScreenSize::Md));
         // #endregion panels/branding/sidebar-breakpoint
     }

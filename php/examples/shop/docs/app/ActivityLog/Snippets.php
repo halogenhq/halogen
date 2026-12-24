@@ -15,10 +15,10 @@ final class Snippets
 {
     public static function log(): Panel
     {
-        // #region resources/activity-log/2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/activity-log/2
             ->activityLog()
             ->activityLogPageFor('view-activity')
             ->activityLogRetention(days: 365);
@@ -27,10 +27,10 @@ final class Snippets
 
     public static function page(): Panel
     {
-        // #region resources/activity-log/4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/activity-log/4
             ->activityLog()
             ->activityLogPageFor('view-activity')
             ->navigationItems([
@@ -46,10 +46,10 @@ final class Snippets
 
     public static function own(): Panel
     {
-        // #region resources/activity-log/6
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/activity-log/6
             ->activityLog()
             ->activityLogPageFor('view-activity')
             ->navigationItems([

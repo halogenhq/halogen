@@ -417,7 +417,6 @@ pub mod declare_guest_readable_policies {
 pub mod open_panel_to_guests {
     use super::declare_guest_readable_policies::CatalogResource;
 
-    //#region users-and-access/authorization/guest-access-panel
     use halogen::Panel;
     use halogen_react::React;
 
@@ -427,8 +426,9 @@ pub mod open_panel_to_guests {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/authorization/guest-access-panel
             .guest_access()
             .resource::<CatalogResource>()
+        //#endregion users-and-access/authorization/guest-access-panel
     }
-    //#endregion users-and-access/authorization/guest-access-panel
 }

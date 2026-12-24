@@ -15,7 +15,6 @@ pub mod registration {
 }
 
 pub mod requests_writes {
-    //#region panels/configuration/2
     use halogen::{Panel, RedirectPage};
     use halogen_react::React;
 
@@ -25,15 +24,15 @@ pub mod requests_writes {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/configuration/2
             .database_transactions()
             .resource_create_page_redirect(RedirectPage::Index)
             .resource_edit_page_redirect(RedirectPage::Index)
+        //#endregion panels/configuration/2
     }
-    //#endregion panels/configuration/2
 }
 
 pub mod files {
-    //#region panels/configuration/3
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -44,11 +43,12 @@ pub mod files {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/configuration/3
             .max_pending_upload_bytes(64 * 1024 * 1024)
             .files_disk("local")
             .exports_retention(2.days())
+        //#endregion panels/configuration/3
     }
-    //#endregion panels/configuration/3
 }
 
 pub mod reading {

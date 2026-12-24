@@ -25,7 +25,6 @@ pub mod keep_drafts {
 }
 
 pub mod keep_drafts_2 {
-    //#region panels/collaboration/2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -35,10 +34,11 @@ pub mod keep_drafts_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/collaboration/2
             .broadcasting()
             .collaboration_drafts::<CollaborationDraft>()
+        //#endregion panels/collaboration/2
     }
-    //#endregion panels/collaboration/2
 }
 
 pub mod make_field_collaborative {
@@ -75,7 +75,6 @@ pub mod make_field_collaborative {
 }
 
 pub mod keep_prune_old_drafts {
-    //#region panels/collaboration/4
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -86,15 +85,15 @@ pub mod keep_prune_old_drafts {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/collaboration/4
             .broadcasting()
             .collaboration_drafts::<CollaborationDraft>()
             .collaboration_draft_retention(7.days())
+        //#endregion panels/collaboration/4
     }
-    //#endregion panels/collaboration/4
 }
 
 pub mod turn_discussions {
-    //#region panels/collaboration/discussions-1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -104,11 +103,12 @@ pub mod turn_discussions {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/collaboration/discussions-1
             .database_notifications::<DatabaseNotification>()
             .discussions::<DiscussionMessage>()
             .broadcasting()
+        //#endregion panels/collaboration/discussions-1
     }
-    //#endregion panels/collaboration/discussions-1
 }
 
 pub mod give_resources_records_discussion {
@@ -216,7 +216,6 @@ pub mod decide_who_reads_who {
 }
 
 pub mod mail_notifications_too {
-    //#region panels/collaboration/discussions-6
     use halogen::{DiscussionReason, Panel};
     use halogen_react::React;
 
@@ -226,9 +225,10 @@ pub mod mail_notifications_too {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/collaboration/discussions-6
             .database_notifications::<DatabaseNotification>()
             .discussions::<DiscussionMessage>()
             .discussion_mail([DiscussionReason::Mention])
+        //#endregion panels/collaboration/discussions-6
     }
-    //#endregion panels/collaboration/discussions-6
 }

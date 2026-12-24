@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Themes\Installed;
 
-// #region extending/themes/2
 use Acme\SoftTheme\SoftTheme;
 use Halogen\Colors;
 use Halogen\Panel;
@@ -18,8 +17,9 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/themes/2
             ->themePreset(SoftTheme::make())
             ->colors(Colors::make()->primary('#1447e6'));
+        // #endregion extending/themes/2
     }
 }
-// #endregion extending/themes/2

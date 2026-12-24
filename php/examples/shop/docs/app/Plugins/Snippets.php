@@ -23,10 +23,10 @@ final class Snippets
 
     public static function publicRoute(): Panel
     {
-        // #region extending/build-a-plugin/reference-14
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/build-a-plugin/reference-14
             ->routes(fn (Router $router) => $router->get('stock-alerts/status', fn (): string => 'ok'));
         // #endregion extending/build-a-plugin/reference-14
     }

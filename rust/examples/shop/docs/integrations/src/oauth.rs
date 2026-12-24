@@ -1,7 +1,6 @@
 //! The samples of docs/ai-and-api/oauth.md.
 
 pub mod enable_authorization_server {
-    //#region integrations/oauth/1
     use halogen::Panel;
     use halogen::ai::Mcp;
     use halogen::api::Api;
@@ -13,11 +12,12 @@ pub mod enable_authorization_server {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region integrations/oauth/1
             .oauth::<OauthClient>()
             .mcp(Mcp::new())
             .api(Api::new())
+        //#endregion integrations/oauth/1
     }
-    //#endregion integrations/oauth/1
 }
 
 pub mod dynamic_registration {

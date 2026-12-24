@@ -12,10 +12,10 @@ final class Snippets
 {
     public static function drafts(): Panel
     {
-        // #region panels/collaboration/2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/collaboration/2
             ->broadcasting()
             ->collaborationDrafts();
         // #endregion panels/collaboration/2
@@ -23,10 +23,10 @@ final class Snippets
 
     public static function retention(): Panel
     {
-        // #region panels/collaboration/4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/collaboration/4
             ->broadcasting()
             ->collaborationDrafts()
             ->collaborationDraftRetention(7);
@@ -35,10 +35,10 @@ final class Snippets
 
     public static function discussions(): Panel
     {
-        // #region panels/collaboration/discussions-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/collaboration/discussions-1
             ->databaseNotifications()
             ->discussions()
             ->broadcasting();
@@ -47,10 +47,10 @@ final class Snippets
 
     public static function search(): Panel
     {
-        // #region panels/collaboration/mention-search
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/collaboration/mention-search
             ->databaseNotifications()
             ->discussions('name', 'email');
         // #endregion panels/collaboration/mention-search
@@ -58,10 +58,10 @@ final class Snippets
 
     public static function mail(): Panel
     {
-        // #region panels/collaboration/discussions-6
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/collaboration/discussions-6
             ->databaseNotifications()
             ->discussions()
             ->discussionMail(DiscussionReason::Mention);

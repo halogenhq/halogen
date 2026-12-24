@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/tenant-pages/billing-slug
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -14,9 +13,9 @@ import (
 func SubscriptionPanel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/billing-slug
 		Tenant[models.Store]().
 		TenantBillingProvider(billing.Subscriptions{}).
 		TenantBillingRouteSlug("subscription")
+	//#endregion users-and-access/tenant-pages/billing-slug
 }
-
-//#endregion users-and-access/tenant-pages/billing-slug

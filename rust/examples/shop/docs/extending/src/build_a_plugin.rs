@@ -232,7 +232,6 @@ pub mod add_stock_alerts_download {
 }
 
 pub mod let_each_panel_place {
-    //#region extending/build-a-plugin/4
     use halogen::{Panel, RenderHook};
     use halogen_react::React;
 
@@ -243,9 +242,10 @@ pub mod let_each_panel_place {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/build-a-plugin/4
             .plugin_with(StockAlerts::default().render_hook(RenderHook::SidebarNavStart))
+        //#endregion extending/build-a-plugin/4
     }
-    //#endregion extending/build-a-plugin/4
 }
 
 pub mod trait_sample {

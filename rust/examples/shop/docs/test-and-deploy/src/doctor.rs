@@ -1,7 +1,6 @@
 //! Samples for docs/production/health-checks.md.
 
 pub mod probe_release_takes_traffic {
-    //#region test-and-deploy/doctor/18
     use halogen::Panel;
     use halogen_react::React;
 
@@ -11,7 +10,8 @@ pub mod probe_release_takes_traffic {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region test-and-deploy/doctor/18
             .readiness_route()
+        //#endregion test-and-deploy/doctor/18
     }
-    //#endregion test-and-deploy/doctor/18
 }

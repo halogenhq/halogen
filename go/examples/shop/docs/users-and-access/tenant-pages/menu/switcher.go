@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/tenant-pages/without-tenant-switcher
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,8 +12,8 @@ import (
 func SingleStorePanel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/without-tenant-switcher
 		Tenant[models.Store]().
 		WithoutTenantSwitcher()
+	//#endregion users-and-access/tenant-pages/without-tenant-switcher
 }
-
-//#endregion users-and-access/tenant-pages/without-tenant-switcher

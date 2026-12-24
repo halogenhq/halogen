@@ -77,7 +77,6 @@ pub mod send_feedback_hook_handler {
 }
 
 pub mod place_messages {
-    //#region panels/notifications/toasts-3
     use halogen::{NotificationsPosition, Panel};
     use halogen_react::React;
 
@@ -87,13 +86,13 @@ pub mod place_messages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/toasts-3
             .notifications_position(NotificationsPosition::TopCenter)
+        //#endregion panels/notifications/toasts-3
     }
-    //#endregion panels/notifications/toasts-3
 }
 
 pub mod register_store_2 {
-    //#region panels/notifications/database-3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -103,9 +102,10 @@ pub mod register_store_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/database-3
             .database_notifications::<DatabaseNotification>()
+        //#endregion panels/notifications/database-3
     }
-    //#endregion panels/notifications/database-3
 }
 
 pub mod send_notification_user {
@@ -146,7 +146,6 @@ pub mod send_notification_user_2 {
 }
 
 pub mod read_refresh_messages {
-    //#region panels/notifications/database-10
     use std::time::Duration;
 
     use halogen::Panel;
@@ -158,14 +157,14 @@ pub mod read_refresh_messages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/database-10
             .database_notifications::<DatabaseNotification>()
             .database_notifications_polling_interval(Duration::from_secs(60))
+        //#endregion panels/notifications/database-10
     }
-    //#endregion panels/notifications/database-10
 }
 
 pub mod place_bell {
-    //#region panels/notifications/database-11
     use halogen::{DatabaseNotificationsPosition, Panel};
     use halogen_react::React;
 
@@ -175,14 +174,14 @@ pub mod place_bell {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/database-11
             .database_notifications::<DatabaseNotification>()
             .database_notifications_position(DatabaseNotificationsPosition::Sidebar)
+        //#endregion panels/notifications/database-11
     }
-    //#endregion panels/notifications/database-11
 }
 
 pub mod enable_reception_panel {
-    //#region panels/notifications/broadcast-1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -192,10 +191,11 @@ pub mod enable_reception_panel {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/broadcast-1
             .database_notifications::<DatabaseNotification>()
             .broadcasting()
+        //#endregion panels/notifications/broadcast-1
     }
-    //#endregion panels/notifications/broadcast-1
 }
 
 pub mod send_durable_live_feedback {
@@ -403,9 +403,9 @@ pub mod stop_polling {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/notifications/without-polling
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/notifications/without-polling
             .database_notifications::<DatabaseNotification>()
             .without_database_notifications_polling()
         //#endregion panels/notifications/without-polling

@@ -10,13 +10,12 @@ import (
 	"shop/policies"
 )
 
-//#region panels/languages/time-zones-2
-
 // Panel returns the shop's panel on each member's own time zone, or else on
 // New York time.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/time-zones-2
 		Timezone("America/New_York").
 		TimezoneFunc(func(user *models.User) string {
 			if user.Timezone == nil {
@@ -24,6 +23,5 @@ func Panel() *halogen.Panel[models.User] {
 			}
 			return *user.Timezone
 		})
+	//#endregion panels/languages/time-zones-2
 }
-
-//#endregion panels/languages/time-zones-2

@@ -36,7 +36,6 @@ pub mod declare_navigation_groups {
 }
 
 pub mod add_application_links {
-    //#region panels/navigation/2
     use halogen::{Icon, NavigationItem, Panel, ResourcePage};
     use halogen_react::React;
 
@@ -48,6 +47,7 @@ pub mod add_application_links {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/2
             .resource::<OrderResource>()
             .navigation_item(
                 NavigationItem::new("New order")
@@ -63,8 +63,8 @@ pub mod add_application_links {
                     .open_url_in_new_tab()
                     .icon(Icon::ExternalLink),
             )
+        //#endregion panels/navigation/2
     }
-    //#endregion panels/navigation/2
 }
 
 pub mod show_count_beside_item {
@@ -142,7 +142,6 @@ pub mod nest_item_under_another {
 }
 
 pub mod nest_item_under_another_2 {
-    //#region panels/navigation/5
     use halogen::{NavigationItem, Panel};
     use halogen_react::React;
 
@@ -153,18 +152,18 @@ pub mod nest_item_under_another_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/5
             .resource::<ProductResource>()
             .resource::<CategoryResource>()
             .navigation_item(
                 NavigationItem::resource::<CategoryResource>()
                     .parent_item::<ProductResource>(),
             )
+        //#endregion panels/navigation/5
     }
-    //#endregion panels/navigation/5
 }
 
 pub mod build_navigation_each_user {
-    //#region panels/navigation/6
     use halogen::{Icon, NavigationGroup, NavigationItem, Panel};
     use halogen_react::React;
 
@@ -179,6 +178,7 @@ pub mod build_navigation_each_user {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/6
             .dashboard::<ShopDashboard>()
             .resource::<OrderResource>()
             .resource::<CustomerResource>()
@@ -210,8 +210,8 @@ pub mod build_navigation_each_user {
                     ]),
                 }
             })
+        //#endregion panels/navigation/6
     }
-    //#endregion panels/navigation/6
 }
 
 pub mod assign_members {
@@ -367,16 +367,15 @@ pub mod choose_plugin_cluster {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/plugin-cluster
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/plugin-cluster
             .plugin_with(LowStock::default().cluster::<CatalogCluster>())
         //#endregion panels/navigation/plugin-cluster
     }
 }
 
 pub mod order_sub_navigation {
-    //#region panels/navigation/clusters-5
     use halogen::{Panel, SubNavigationPosition};
     use halogen_react::React;
 
@@ -386,13 +385,13 @@ pub mod order_sub_navigation {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/clusters-5
             .sub_navigation_position(SubNavigationPosition::Top)
+        //#endregion panels/navigation/clusters-5
     }
-    //#endregion panels/navigation/clusters-5
 }
 
 pub mod show_counts_cluster {
-    //#region panels/navigation/clusters-6
     use halogen::{Badge, Color, NavigationItem, Panel};
     use halogen_react::React;
 
@@ -404,6 +403,7 @@ pub mod show_counts_cluster {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/clusters-6
             .resource::<ProductResource>()
             .navigation_item(NavigationItem::cluster::<CatalogCluster>().badge_with(
                 |user: User| async move {
@@ -418,8 +418,8 @@ pub mod show_counts_cluster {
                     }))
                 },
             ))
+        //#endregion panels/navigation/clusters-6
     }
-    //#endregion panels/navigation/clusters-6
 }
 
 pub mod remove_trails_panel {
@@ -428,9 +428,9 @@ pub mod remove_trails_panel {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/breadcrumbs-1
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/breadcrumbs-1
             .without_breadcrumbs()
         //#endregion panels/navigation/breadcrumbs-1
     }
@@ -506,7 +506,6 @@ pub mod add_links_actions {
 }
 
 pub mod offer_panels_languages {
-    //#region panels/navigation/user-menu-2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -516,14 +515,14 @@ pub mod offer_panels_languages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/user-menu-2
             .translations("es", r#"{ "resources.created": "Creado." }"#)
             .locales(["en", "es"])
+        //#endregion panels/navigation/user-menu-2
     }
-    //#endregion panels/navigation/user-menu-2
 }
 
 pub mod choose_displayed_identity {
-    //#region panels/navigation/user-menu-3
     use halogen::{HasLabel, Panel};
     use halogen_react::React;
 
@@ -533,12 +532,13 @@ pub mod choose_displayed_identity {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/user-menu-3
             .user_name_with(|user: &User| {
                 format!("{} ({})", user.name, user.role.label())
             })
             .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
+        //#endregion panels/navigation/user-menu-3
     }
-    //#endregion panels/navigation/user-menu-3
 }
 
 pub mod option_collapsed_group {
@@ -548,9 +548,9 @@ pub mod option_collapsed_group {
     use halogen::{Icon, NavigationGroup, Panel};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/collapsed-group
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/collapsed-group
             .navigation_groups([NavigationGroup::new(Department::Catalog)
                 .icon(Icon::Store)
                 .collapsed()])
@@ -565,9 +565,9 @@ pub mod option_top_navigation {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/top-navigation
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/top-navigation
             .resource::<OrderResource>()
             .top_navigation()
         //#endregion panels/navigation/top-navigation
@@ -580,9 +580,9 @@ pub mod option_without_topbar {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/without-topbar
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/without-topbar
             .without_topbar()
         //#endregion panels/navigation/without-topbar
     }
@@ -594,9 +594,9 @@ pub mod option_without_navigation {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/without-navigation
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/without-navigation
             .without_navigation()
         //#endregion panels/navigation/without-navigation
     }
@@ -608,9 +608,9 @@ pub mod option_user_menu_position {
     use halogen::{Panel, UserMenuPosition};
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/user-menu-position
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/user-menu-position
             .user_menu_position(UserMenuPosition::Sidebar)
         //#endregion panels/navigation/user-menu-position
     }
@@ -622,9 +622,9 @@ pub mod option_without_user_menu {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/navigation/without-user-menu
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/navigation/without-user-menu
             .without_user_menu()
         //#endregion panels/navigation/without-user-menu
     }

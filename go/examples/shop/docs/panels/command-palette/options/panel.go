@@ -12,9 +12,9 @@ import (
 
 // WithoutSearch is the panel of the without-search sample.
 func WithoutSearch() *halogen.Panel[models.User] {
-	//#region panels/command-palette/without-search
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/command-palette/without-search
 		WithoutGlobalSearch()
 	//#endregion panels/command-palette/without-search
 }

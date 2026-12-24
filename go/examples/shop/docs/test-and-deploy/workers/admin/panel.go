@@ -1,6 +1,5 @@
 package admin
 
-//#region test-and-deploy/workers/files-3
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,10 +12,10 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region test-and-deploy/workers/files-3
 		FilesDisk("local")
+	//#endregion test-and-deploy/workers/files-3
 }
-
-//#endregion test-and-deploy/workers/files-3
 
 //#region test-and-deploy/workers/files-5
 

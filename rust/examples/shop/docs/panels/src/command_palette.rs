@@ -1,7 +1,6 @@
 //! The samples of docs/panels/command-palette.md.
 
 pub mod configure_search {
-    //#region panels/command-palette/1
     use std::time::Duration;
 
     use halogen::{Key, KeyBinding, Panel};
@@ -14,14 +13,15 @@ pub mod configure_search {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/command-palette/1
             .resource::<OrderResource>()
             .global_search_key_bindings([
                 KeyBinding::primary(Key::K),
                 KeyBinding::new(Key::Slash),
             ])
             .global_search_debounce(Duration::from_millis(300))
+        //#endregion panels/command-palette/1
     }
-    //#endregion panels/command-palette/1
 }
 
 pub mod bind_key {
@@ -71,9 +71,9 @@ pub mod option_without_search {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/command-palette/without-search
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/command-palette/without-search
             .without_global_search()
         //#endregion panels/command-palette/without-search
     }

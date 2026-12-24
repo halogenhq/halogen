@@ -13,30 +13,30 @@ final class Snippets
 {
     public static function toasts(): Panel
     {
-        // #region panels/notifications/toasts-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/toasts-3
             ->notificationsPosition(NotificationsPosition::TopCenter);
         // #endregion panels/notifications/toasts-3
     }
 
     public static function bell(): Panel
     {
-        // #region panels/notifications/database-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/database-3
             ->databaseNotifications();
         // #endregion panels/notifications/database-3
     }
 
     public static function everyMinute(): Panel
     {
-        // #region panels/notifications/database-10
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/database-10
             ->databaseNotifications()
             ->databaseNotificationsPollingInterval(60);
         // #endregion panels/notifications/database-10
@@ -44,10 +44,10 @@ final class Snippets
 
     public static function withoutPolling(): Panel
     {
-        // #region panels/notifications/without-polling
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/without-polling
             ->databaseNotifications()
             ->withoutDatabaseNotificationsPolling();
         // #endregion panels/notifications/without-polling
@@ -55,10 +55,10 @@ final class Snippets
 
     public static function inSidebar(): Panel
     {
-        // #region panels/notifications/database-11
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/notifications/database-11
             ->databaseNotifications()
             ->databaseNotificationsPosition(DatabaseNotificationsPosition::Sidebar);
         // #endregion panels/notifications/database-11

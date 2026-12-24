@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Teal;
 
-// #region panels/branding/colors-4
 use Halogen\Colors;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -17,7 +16,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/colors-4
             ->colors(Colors::make()->primary('#3654d5')->register('teal', '#0d9488'));
+        // #endregion panels/branding/colors-4
     }
 }
-// #endregion panels/branding/colors-4

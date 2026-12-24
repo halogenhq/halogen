@@ -12,12 +12,11 @@ import (
 	"shop/models"
 )
 
-//#region resources/activity-log/6
-
 // Panel gives each admin a link to the entries they wrote.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region resources/activity-log/6
 		ActivityLog(ActivityLog).
 		ActivityLogPage(policies.ViewActivity).
 		NavigationItems(
@@ -28,6 +27,5 @@ func Panel() *halogen.Panel[models.User] {
 				Icon(schema.IconScrollText).
 				VisibleFor(policies.ViewActivity),
 		)
+	//#endregion resources/activity-log/6
 }
-
-//#endregion resources/activity-log/6

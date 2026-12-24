@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Drawings;
 
-// #region panels/branding/icons-2
 use Halogen\Icons\IconSet;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -19,10 +18,11 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/icons-2
             ->iconSet(
                 IconSet::make('shop-icons', resource_path('icons.json'))
                     ->icon(IconAlias::DashboardNavigationItem, new CustomIcon('shop-icons-mark')),
             );
+        // #endregion panels/branding/icons-2
     }
 }
-// #endregion panels/branding/icons-2

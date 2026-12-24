@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Dark;
 
-// #region panels/branding/3
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -17,7 +16,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/3
             ->defaultThemeMode(ThemeMode::Dark);
+        // #endregion panels/branding/3
     }
 }
-// #endregion panels/branding/3

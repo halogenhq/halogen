@@ -217,7 +217,6 @@ pub mod limit_order_results {
 }
 
 pub mod search_own_sources_2 {
-    //#region resources/global-search/10
     use halogen::Panel;
     use halogen_react::React;
 
@@ -228,13 +227,13 @@ pub mod search_own_sources_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region resources/global-search/10
             .global_search_provider(Handbook)
+        //#endregion resources/global-search/10
     }
-    //#endregion resources/global-search/10
 }
 
 pub mod configure_request_behaviour {
-    //#region resources/global-search/11
     use std::time::Duration;
 
     use halogen::{Key, KeyBinding, Panel};
@@ -246,17 +245,17 @@ pub mod configure_request_behaviour {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region resources/global-search/11
             .global_search_debounce(Duration::from_millis(300))
             .global_search_key_bindings([
                 KeyBinding::primary(Key::K),
                 KeyBinding::primary(Key::Slash),
             ])
+        //#endregion resources/global-search/11
     }
-    //#endregion resources/global-search/11
 }
 
 pub mod turn_search_off {
-    //#region resources/global-search/off
     use halogen::Panel;
     use halogen_react::React;
 
@@ -266,9 +265,10 @@ pub mod turn_search_off {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region resources/global-search/off
             .without_global_search()
+        //#endregion resources/global-search/off
     }
-    //#endregion resources/global-search/off
 }
 
 pub mod include_nested_records {

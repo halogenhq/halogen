@@ -11,10 +11,10 @@ final class Snippets
 {
     public static function queue(): Panel
     {
-        // #region resources/labels-and-urls/8
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/labels-and-urls/8
             ->resources([OrderResource::class, PackingQueue::class]);
         // #endregion resources/labels-and-urls/8
     }
