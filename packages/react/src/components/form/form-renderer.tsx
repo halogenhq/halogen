@@ -157,7 +157,7 @@ export function FormRenderer({
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-6">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-5">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -171,7 +171,7 @@ export function FormRenderer({
     );
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3 sm:gap-5">
             <Suspense fallback={<Skeleton className="h-8 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
@@ -184,7 +184,7 @@ export function FormRenderer({
         <FormActionsProvider value={store}>
             {tableOfContents ? (
                 <div className="@container/form">
-                    <div className="flex flex-col gap-6">
+                    <div className="flex flex-col gap-3 sm:gap-5">
                         <Contents store={store} />
                         {form}
                     </div>
@@ -374,7 +374,6 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
                     value={record?.[component.name]}
                     values={record}
                     url={context.entryUrls[component.name]}
-                    inForm={context.operation !== 'view'}
                 />
             </Suspense>
         </div>
@@ -511,7 +510,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             return <OwnColumns components={component.children} columns={component.columns} context={context} />;
         case 'Flex':
             return (
-                <flex.FlexLayout component={component}>
+                <flex.FlexLayout component={component} className="controls-fill">
                     <Items
                         components={component.children}
                         columns={context.columns}

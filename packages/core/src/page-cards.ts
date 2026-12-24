@@ -71,6 +71,24 @@ function isWide(component: Component, operation: Operation): boolean {
 
 const WIDE = new Set(['Repeater', 'Builder', 'RichEditor', 'MarkdownEditor', 'CodeEditor']);
 
+// The growing column beside a side column that keeps its width, when the two are all that the page shows.
+export function mainColumn(components: Component[], operation: Operation): Component | undefined {
+    const [row, ...others] = shownComponents(components, operation);
+    if (!row || others.length > 0 || !isBuiltin(row) || row.component !== 'Flex') return undefined;
+    const children = shownComponents(row.children, operation);
+    const keepsWidth = (child: Component) => 'grow' in child && child.grow === false;
+    return children.some(keepsWidth) ? children.find((child) => !keepsWidth(child)) : undefined;
+}
+
+// How many items a section lists when a list without a label of its own is all that it shows, once they have loaded.
+export function listCount(components: Component[], values: Record<string, unknown>): number | undefined {
+    const [list, ...others] = shownComponents(components, 'view');
+    if (!list || others.length > 0 || !isBuiltin(list)) return undefined;
+    if (list.component !== 'RepeatableEntry' || !list.hiddenLabel) return undefined;
+    const items = values[list.name];
+    return Array.isArray(items) && items.length > 0 ? items.length : undefined;
+}
+
 function isFramed(component: Component, operation: Operation): boolean {
     if (isBuiltin(component) && component.component === 'AiAccess') return true;
     if (!isBuiltin(component) || !isLayout(component)) return false;

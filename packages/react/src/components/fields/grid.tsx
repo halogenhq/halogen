@@ -18,7 +18,11 @@ export function GridLayout({
         <div data-slot="grid-container" className={cn(!fits && '@container')}>
             <div
                 data-slot="grid"
-                className={cn('grid gap-x-4 gap-y-6', layout.className, className)}
+                className={cn(
+                    'empty-lists-parted grid gap-x-4 gap-y-5 max-sm:has-[>*>*>[data-halogen-card]]:gap-y-3',
+                    layout.className,
+                    className,
+                )}
                 style={{ ...(layout.style as CSSProperties), ...style }}
                 {...props}
             />

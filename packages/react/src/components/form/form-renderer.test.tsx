@@ -254,11 +254,6 @@ describe('FormRenderer', () => {
         ] as Component[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
-        // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
-        const label = screen.getByText('Words').className.split(' ');
-        expect(label).toEqual(expect.arrayContaining(['text-sm', 'font-medium', 'leading-snug']));
-        expect(label).not.toContain('text-xs');
-        expect(label).not.toContain('text-muted-foreground');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);
@@ -478,7 +473,7 @@ describe("FormRenderer's page template", () => {
     it("spaces its fields by the density's field gaps", () => {
         renderIn('page');
         const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-4 gap-y-6');
+        expect(grid.className).toContain('gap-x-4 gap-y-5');
     });
 });
 

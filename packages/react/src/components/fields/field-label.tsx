@@ -30,6 +30,10 @@ type Props = {
 // The mark sits outside the label, so the control's name stays the label's words. The row is one label line high, so
 // that the controls of a row of fields start at one height, and a hint that doesn't fit beside the label wraps under
 // it, from its start, rather than over the control.
+// Puts what follows a fieldset's legend on the legend's line. A float takes the legend out of the fieldset's edge and
+// into its content.
+export const LEGEND_ROW = 'flex-row flex-wrap items-center gap-x-4 gap-y-2 [&>legend]:float-left [&>legend]:mb-0';
+
 export function FieldHeading({ component, id, legendId, className }: Props) {
     const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
         component;

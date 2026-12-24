@@ -54,13 +54,13 @@ export function SubNavigation({ items, children }: Props) {
                     orientation={column ? 'vertical' : 'horizontal'}
                     className="flex-col"
                 >
-                    <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
+                    <div ref={edges} className={cn('relative', !column && ['border-b', FADE.start, FADE.end])}>
                         {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
                         <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
                             <TabsList
                                 variant="line"
                                 aria-label={label}
-                                className={cn(column ? 'w-full' : 'justify-start')}
+                                className={column ? 'w-full' : 'justify-start gap-6 p-0 pb-1 max-sm:gap-4'}
                             >
                                 {items.map((item) => (
                                     <TabsTrigger
@@ -68,9 +68,21 @@ export function SubNavigation({ items, children }: Props) {
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
-                                        className="flex-none group-data-vertical/tabs:min-h-8"
+                                        className={cn(
+                                            'flex-none group-data-vertical/tabs:min-h-8',
+                                            // The labels keep the page's edge, and their targets meet between them.
+                                            !column &&
+                                                'px-0 before:absolute before:-inset-x-2 sm:before:-inset-x-3 before:inset-y-0',
+                                        )}
                                     >
-                                        {item.icon && <Icon name={item.icon} aria-hidden="true" />}
+                                        {/* A phone's row has room for the labels of a record's pages alone. */}
+                                        {item.icon && (
+                                            <Icon
+                                                name={item.icon}
+                                                aria-hidden="true"
+                                                className={item.label ? 'max-sm:hidden' : undefined}
+                                            />
+                                        )}
                                         {item.label}
                                         {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
                                     </TabsTrigger>

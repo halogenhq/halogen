@@ -39,6 +39,10 @@ export type EmbeddedTable = {
     actions?: ReactNode;
     source?: TableSource;
     choosing?: ChoosingTable;
+    // Draws the table in a card of its own, as a list's page does.
+    onCard?: boolean;
+    // The first line of that card, such as a relation manager's heading with its actions.
+    header?: ReactNode;
     // Its heading's level under the embedding page's own headings.
     headingLevel?: HeadingLevel;
 };

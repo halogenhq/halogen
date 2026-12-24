@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { Section as SectionPattern } from '@/components/patterns/section';
 import { Button } from '@/components/patterns/button';
 import { useBrowserState } from '@/hooks/use-hydrated';
@@ -26,6 +27,8 @@ type Props = {
     nested?: boolean;
     // Renders a record action of an infolist section's header on the record, which only a record's View page runs.
     renderRecordAction?: (action: EntryAction) => ReactNode;
+    // Of what the section lists, beside its heading.
+    count?: number;
     children: ReactNode;
 };
 
@@ -38,6 +41,7 @@ export function SectionLayout({
     saving = false,
     nested,
     renderRecordAction,
+    count,
     children,
 }: Props) {
     const t = useTranslator();
@@ -87,7 +91,15 @@ export function SectionLayout({
         <SectionPattern
             ref={root}
             id={sectionId(heading)}
-            title={heading}
+            title={
+                count === undefined ? (
+                    heading
+                ) : (
+                    <>
+                        {heading} <StatusBadge>{count}</StatusBadge>
+                    </>
+                )
+            }
             icon={component.icon && <Icon name={component.icon} aria-hidden="true" className="size-4 shrink-0" />}
             headingLevel={nested ? 3 : 2}
             description={description}

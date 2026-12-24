@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SharedProps } from '@halogenhq/core';
 import { act, render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import View from '@/pages/Resources/View';
 import { english } from '@/test/catalog';
@@ -16,7 +16,14 @@ vi.mock('@/components/form/form-chunks', async (original) => ({
     ...(await original<typeof import('@/components/form/form-chunks')>()),
     preload: () => code.promise,
 }));
-vi.mock('@/components/record-view', () => ({ RecordView: () => <p>The record</p> }));
+vi.mock('@/components/record-view', () => ({
+    RecordView: ({ after }: { after: ReactNode }) => (
+        <>
+            <p>The record</p>
+            {after}
+        </>
+    ),
+}));
 vi.mock('@/components/activity-timeline', () => ({ ActivitySection: () => <h2>Activity</h2> }));
 
 type LayoutArgs = Parameters<typeof View.layout>[0];

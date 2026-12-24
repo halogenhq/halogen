@@ -129,7 +129,7 @@ export function PageHeader({
             <div
                 className={cn(
                     'grid min-w-0 gap-x-4 gap-y-0.5 sm:gap-y-1',
-                    actions && 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,max-content)_minmax(40%,1fr)]',
+                    actions && 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,max-content)_minmax(30%,1fr)]',
                 )}
             >
                 <h1

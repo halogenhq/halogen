@@ -45,7 +45,7 @@ export function TableOfContents({
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
-            <ul className="flex gap-x-4">
+            <ul className="flex gap-x-1">
                 {headings.map((heading) => (
                     <li key={heading} className="shrink-0">
                         <a
@@ -53,8 +53,8 @@ export function TableOfContents({
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11',
-                                'aria-[current=location]:font-medium aria-[current=location]:text-foreground',
+                                'relative inline-flex h-8 items-center rounded-lg px-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:hit-area-y-1.5',
+                                'aria-[current=location]:bg-secondary aria-[current=location]:text-foreground',
                             )}
                         >
                             {heading}

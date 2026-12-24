@@ -48,7 +48,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
                 <CalendarPicker
                     component={component}
                     id={id}
@@ -269,7 +269,7 @@ export function TimeControl(props: TimeControlProps) {
                     // field's full width for its children.
                     className="w-28! max-w-full tabular-nums"
                 >
-                    <SelectValue />
+                    <SelectValue placeholder={t('forms.fields.date.time_placeholder')} />
                 </SelectTrigger>
                 <SelectContent>
                     <SelectGroup>

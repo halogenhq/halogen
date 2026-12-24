@@ -707,6 +707,7 @@
     "forms.fields.date.month": "Tháng",
     "forms.fields.date.year": "Năm",
     "forms.fields.date.time": "Giờ của :label",
+    "forms.fields.date.time_placeholder": "Giờ",
     "forms.fields.date.range_incomplete": "Hãy nhập cả hai ngày: :label đang để trống.",
     "forms.fields.slider.low": "Đầu thấp của :label",
     "forms.fields.slider.high": "Đầu cao của :label",

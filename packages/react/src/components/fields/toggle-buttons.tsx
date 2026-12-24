@@ -68,6 +68,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     balanced && 'grid',
                     (fullWidth || layout) && 'w-full',
                     layout?.className,
+                    layout && 'gap-2',
                 )}
                 // The registry's group sets its gap through a style that one of its own replaces whole.
                 {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
@@ -88,7 +89,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             disabled={disabledOptions.includes(option.value) || undefined}
                             aria-invalid={!!error}
                             className={cn(
-                                colors[option.value] && colorClass(colors[option.value], 'pressed'),
+                                colorClass(colors[option.value] ?? 'primary', 'pressed'),
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
                                 'data-disabled:opacity-50',
                                 // Animating padding and shared borders would measure a partially joined row.

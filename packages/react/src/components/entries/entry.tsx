@@ -58,8 +58,6 @@ type Props = {
     renderSuffixAction?: RenderSuffixAction;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
-    // Whether the entry sits among the fields of a form that isn't a View page, whose labels its own matches.
-    inForm?: boolean;
     // The locale that a translatable entry's value came from, where the page's content locale has none.
     fallback?: string;
 };
@@ -74,7 +72,6 @@ export function EntryView({
     renderSchema,
     renderSuffixAction,
     nested,
-    inForm,
     fallback,
 }: Props) {
     const panel = usePanel();
@@ -140,15 +137,11 @@ export function EntryView({
             role="group"
             aria-labelledby={labelId}
             orientation={inlineLabel ? 'horizontal' : 'vertical'}
-            className={cn(inlineLabel && 'items-start')}
+            className={inlineLabel ? 'items-start' : 'gap-1'}
         >
             <FieldTitle
                 id={labelId}
-                className={cn(
-                    inForm ? 'min-h-5 leading-snug' : ENTRY_LABEL,
-                    hiddenLabel && 'sr-only',
-                    inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
-                )}
+                className={cn(ENTRY_LABEL, hiddenLabel && 'sr-only', inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40')}
             >
                 {label}
             </FieldTitle>

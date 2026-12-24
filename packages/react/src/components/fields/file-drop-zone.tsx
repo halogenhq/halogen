@@ -59,7 +59,7 @@ export function FileDropZone({
                 replacing ? (
                     <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" className="h-auto p-0" />
+                    <Button type="button" variant="link" className="h-auto p-0 underline" />
                 )
             }
         >
@@ -86,7 +86,7 @@ export function FileDropZone({
             <FileInputDropzone
                 render={<Empty />}
                 className={cn(
-                    'gap-2 border data-dragging:bg-muted data-drag-reject:border-destructive',
+                    'gap-2 border border-input data-dragging:bg-muted data-drag-reject:border-destructive',
                     replacing && 'flex-row flex-wrap justify-start p-2 text-start',
                     invalid && 'border-destructive',
                 )}

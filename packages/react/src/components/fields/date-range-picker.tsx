@@ -18,10 +18,11 @@ import {
     usePickerZone,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, LEGEND_ROW } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -70,11 +71,12 @@ export function DateRangePickerField({
             data-halogen-field="DateRangePicker"
             data-halogen-state={start.error || end.error ? 'invalid' : 'valid'}
             data-invalid={!!(start.error || end.error)}
-            className="gap-2"
+            className={cn('gap-2', offset && [LEGEND_ROW, 'gap-x-2 [&>:not(legend,span)]:basis-full'])}
         >
             <FieldLegend id={legendId} variant="label">
                 {component.label}
             </FieldLegend>
+            {offset && <ZoneNote id={zoneId!} offset={offset} />}
             <DatePicker
                 locale={locale}
                 mode="range"
@@ -90,7 +92,7 @@ export function DateRangePickerField({
                 readOnly={readOnly}
                 controller={controller}
             >
-                <div ref={setRow} className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                <div ref={setRow} data-slot="date-range" className="flex flex-wrap items-start gap-x-3 gap-y-2">
                     {ends.map(({ field, parts, change, isEnd }) => {
                         // Each end's button is named by its own field, as its input is: the range's label heads both.
                         const chooseLabel = t('forms.fields.date.choose', { label: field.component.label });
@@ -110,7 +112,7 @@ export function DateRangePickerField({
                                 className="flex min-w-0 flex-col gap-2"
                             >
                                 <FieldHeading component={field.component} id={field.id} />
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
                                     <InputGroup className="max-w-(--input-width)" style={inputWidth(field.component)}>
                                         <DateInput
                                             end={isEnd}
@@ -161,7 +163,6 @@ export function DateRangePickerField({
                                             disabled={field.disabled}
                                         />
                                     )}
-                                    {isEnd && offset && <ZoneNote id={zoneId!} offset={offset} />}
                                 </div>
                                 <FieldError id={errorId(field.id)}>{error}</FieldError>
                             </div>

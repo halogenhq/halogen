@@ -52,6 +52,23 @@ const asides: Record<From, string> = {
     '7xl': '@7xl:w-80 @7xl:shrink-0',
 };
 
+// A group's components, in a column of their own in the row. While the row stacks, they join its column, so that their
+// orders place them among every component of it.
+const columns: Record<From, string> = {
+    default: 'flex flex-col gap-5',
+    xs: 'contents @xs:flex @xs:flex-col @xs:gap-5',
+    sm: 'contents @sm:flex @sm:flex-col @sm:gap-5',
+    md: 'contents @md:flex @md:flex-col @md:gap-5',
+    lg: 'contents @lg:flex @lg:flex-col @lg:gap-5',
+    xl: 'contents @xl:flex @xl:flex-col @xl:gap-5',
+    '2xl': 'contents @2xl:flex @2xl:flex-col @2xl:gap-5',
+    '3xl': 'contents @3xl:flex @3xl:flex-col @3xl:gap-5',
+    '4xl': 'contents @4xl:flex @4xl:flex-col @4xl:gap-5',
+    '5xl': 'contents @5xl:flex @5xl:flex-col @5xl:gap-5',
+    '6xl': 'contents @6xl:flex @6xl:flex-col @6xl:gap-5',
+    '7xl': 'contents @7xl:flex @7xl:flex-col @7xl:gap-5',
+};
+
 // A row once its own container is as wide as its `from` size, or always without one, so that a main column and an aside
 // sit side by side only where the region holds both.
 export function FlexLayout({ component, className, ...props }: ComponentProps<'div'> & { component: Flex }) {
@@ -59,7 +76,11 @@ export function FlexLayout({ component, className, ...props }: ComponentProps<'d
         <div data-slot="flex-container" className="@container">
             <div
                 data-slot="flex"
-                className={cn('flex flex-col gap-6', rows[component.from ?? 'default'], className)}
+                className={cn(
+                    'flex flex-col gap-5 max-sm:has-data-halogen-card:gap-3',
+                    rows[component.from ?? 'default'],
+                    className,
+                )}
                 {...props}
             />
         </div>
@@ -69,4 +90,8 @@ export function FlexLayout({ component, className, ...props }: ComponentProps<'d
 // A component whose `grow` is `false` keeps the aside's width, and the others share the room that is left.
 export function flexItem(flex: Flex, component: { grow?: boolean | null }) {
     return component.grow === false ? asides[flex.from ?? 'default'] : growers[flex.from ?? 'default'];
+}
+
+export function flexColumn(flex: Flex) {
+    return columns[flex.from ?? 'default'];
 }

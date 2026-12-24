@@ -29,14 +29,15 @@ export function levelUnder(level: HeadingLevel): HeadingLevel {
     return LEVELS[LEVELS.indexOf(level) + 1] ?? 'h6';
 }
 
-// Whether the list lies on a card of its own, whose edges and padding its parts keep to. A table that another page embeds
-// lies on that page's.
+// Whether the list lies on a card of its own, whose edges and padding its parts keep to. A table inside a card, as a
+// widget's or a select's, lies on that one.
 export const ListCardContext = createContext(false);
 
 type Props = {
     ref: Ref<HTMLDivElement>;
     resource: Resource;
     embedded: boolean;
+    isOnCard: boolean;
     // A phone's window, where the tabs that the page counts stand with their counts alone.
     narrow: boolean;
     headingLevel?: HeadingLevel;
@@ -60,6 +61,7 @@ export function ListFrame({
     ref,
     resource,
     embedded,
+    isOnCard,
     narrow,
     headingLevel: Heading = 'h2',
     savedViews,
@@ -81,14 +83,14 @@ export function ListFrame({
     // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
     // a narrower one.
     const list = (
-        <div className={cn('flex min-w-0 flex-col', embedded && 'gap-4', sidebar && '@4xl/list:flex-row')}>
+        <div className={cn('flex min-w-0 flex-col', !isOnCard && 'gap-4', sidebar && '@4xl/list:flex-row')}>
             {sidebar && (
                 <aside
                     aria-label={t('table.filters.label')}
                     className={cn(
                         'hidden w-80 shrink-0 @4xl/list:block',
-                        !embedded && 'border-e p-4',
-                        sidebar.side === 'end' && cn('order-last', !embedded && 'border-s border-e-0'),
+                        isOnCard && 'border-e p-4',
+                        sidebar.side === 'end' && cn('order-last', isOnCard && 'border-s border-e-0'),
                     )}
                 >
                     {/* The padding holds the focus rings, which the scroll would cut. */}
@@ -97,17 +99,17 @@ export function ListFrame({
                     </div>
                 </aside>
             )}
-            <div className={cn('flex min-w-0 flex-1 flex-col', embedded && 'gap-4')}>{children}</div>
+            <div className={cn('flex min-w-0 flex-1 flex-col', !isOnCard && 'gap-4')}>{children}</div>
         </div>
     );
     // It cuts its corners without a scroll of its own, which would hold what sticks to the window.
     const onCard = (content: ReactNode) =>
-        embedded ? (
-            content
-        ) : (
+        isOnCard ? (
             <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
                 <ListCardContext value>{content}</ListCardContext>
             </Card>
+        ) : (
+            content
         );
     return (
         <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
@@ -132,7 +134,7 @@ export function ListFrame({
                     <Tabs
                         value={tab}
                         onValueChange={(name) => name !== null && onTab(name)}
-                        className={cn(embedded ? 'gap-4' : 'gap-0')}
+                        className={cn(isOnCard ? 'gap-0' : 'gap-4')}
                     >
                         {place &&
                             createPortal(
@@ -146,7 +148,7 @@ export function ListFrame({
                                 place,
                             )}
                         {!(narrow && place) && (
-                            <div className={cn('flex min-w-0 items-center gap-3', !embedded && 'border-b px-4')}>
+                            <div className={cn('flex min-w-0 items-center gap-3', isOnCard && 'border-b px-4')}>
                                 <div className="min-w-0 flex-1">
                                     <Suspense
                                         fallback={

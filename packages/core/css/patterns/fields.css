@@ -2,8 +2,8 @@
  * Parts of the fields that the registry doesn't draw: a colour picker's transparency slider over a checkerboard, which
  * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as
  * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
- * its content; a field's label beside its control; and the controls of a table repeater's cells, which fill the cell that
- * their column sizes, whatever width their kind takes elsewhere.
+ * its content; a field's label beside its control; and the controls that fill their column, whatever width their
+ * kind takes elsewhere, as those of cards beside each other and of a table repeater's cells do.
  */
 
 @utility alpha-track {
@@ -30,10 +30,33 @@
     }
 }
 
-@utility fields-fill {
+@utility controls-fill {
     & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
         @apply max-w-none;
     }
+    /* A date takes the room that its time leaves, and a range's ends a column each. */
+    & [data-slot='date-time'] > :is([data-slot='input-group'], [data-slot='date-picker']) {
+        @apply flex-[1_1_8rem];
+    }
+    & [data-slot='date-range'] {
+        @apply grid grid-cols-1 gap-x-4 gap-y-5;
+
+        @container (width >= 28rem) {
+            @apply grid-cols-2;
+        }
+    }
+}
+
+/* Empty lists in a row, each one line of its label and its Add button, part by a rule. */
+@utility empty-lists-parted {
+    & > [data-halogen-field='Repeater']:has(> [data-empty]) + [data-halogen-field='Repeater']:has(> [data-empty]) {
+        @apply -mt-1 border-t pt-4;
+    }
+}
+
+@utility fields-fill {
+    @apply controls-fill;
+
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
     & [data-slot='select-trigger'] {
         @apply min-w-full;

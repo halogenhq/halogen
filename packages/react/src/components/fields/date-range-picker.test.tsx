@@ -189,11 +189,11 @@ describe('a date range', () => {
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
     });
 
-    it("keeps the zone's offset on the row of the end's controls, above its error (UX-069)", () => {
+    it("says the zone's offset once, on the range's own label's line, for both ends", () => {
         render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
         const offset = screen.getByText('GMT+7');
-        const row = screen.getByRole('group', { name: 'Time of Ends at' }).parentElement!;
-        expect(offset.parentElement).toBe(row);
-        expect(row.contains(screen.getByText('Pick an end.'))).toBe(false);
+        expect(offset.previousElementSibling?.tagName).toBe('LEGEND');
+        for (const name of ['Starts at', 'Ends at'])
+            expect(screen.getByRole('textbox', { name }).getAttribute('aria-describedby')).toContain(offset.id);
     });
 });

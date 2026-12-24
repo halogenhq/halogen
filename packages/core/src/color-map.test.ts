@@ -48,6 +48,12 @@ describe('the colour map', () => {
         }
     });
 
+    it('fills a pressed toggle as a button in its colour', () => {
+        const classes = colorClass('info', 'pressed').split(' ');
+        expect(classes).toContain('data-pressed:bg-(--tone)');
+        expect(classes).toContain('data-pressed:text-(--tone-foreground)');
+    });
+
     // The registry gives an unchecked switch a dark fill of its own.
     it("keeps an unchecked switch's colour in dark mode", () => {
         expect(colorClass('danger', 'unchecked').split(' ')).toContain('dark:data-unchecked:bg-(--tone)');
