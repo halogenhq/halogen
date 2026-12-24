@@ -85,7 +85,7 @@ pub struct ErrorProps {
 pub struct PageError {
     /// The response's status, such as `404`.
     pub status: u16,
-    /// The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+    /// The error's message, which a `402`, a `403` and a `410` show, since the policy or the panel writes it for
     /// the user.
     pub message: String,
 }

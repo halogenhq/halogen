@@ -5954,7 +5954,7 @@ export interface DiscussionThread {
  */
 export interface PageError {
     /**
-     * The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+     * The error's message, which a `402`, a `403` and a `410` show, since the policy or the panel writes it for
      * the user.
      */
     message: string;

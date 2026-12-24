@@ -728,7 +728,7 @@ type OAuthServer struct {
 
 // PageError is why a visit failed, as the error page tells it.
 type PageError struct {
-	// Message is the error's message, which a `403` and a `410` show, since the policy or the panel
+	// Message is the error's message, which a `402`, a `403` and a `410` show, since the policy or the panel
 	// writes it for the user.
 	Message string `json:"message"`
 	// Status is the response's status, such as `404`.
