@@ -20,7 +20,7 @@ A host enables the last two in its dev-dependencies, and `dev-mcp` on the comman
 
 ## Commands
 
-The commands are `#[command]` functions in `rust/halogen/src/console/`, which the discovery registers. `halogen:prune` is a command struct, which the panels' shared provider adds with `app.commands().add`, since only a struct sets how long its isolation lock lasts (`isolation_lock_expires_at`):
+The commands are `#[command]` functions in `rust/halogen/src/console/`, which the discovery registers:
 
 | Command | Does |
 |---|---|

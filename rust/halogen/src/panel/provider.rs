@@ -12,7 +12,6 @@ use crate::PanelUser;
 use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::api::problem::{self, ApiPaths};
 use crate::boot::BootError;
-use crate::console::Prune;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::routes::{VerifyPages, verify_page_route};
 use crate::panel_id::PanelId;
@@ -178,7 +177,6 @@ impl ServiceProvider for SharedServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.discover(env!("CARGO_CRATE_NAME"));
-        app.commands().add::<Prune>();
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.instance(Panels::default());
         app.instance(crate::assistant::Answering::default());
