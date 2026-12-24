@@ -111,7 +111,7 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
     const release = await hold(page, /\/admin\/forge\/categories$/);
 
     await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
-    const skeleton = page.getByRole('status').filter({ hasText: /^Loading$/ });
+    const skeleton = page.getByRole('status').filter({ hasText: /^\s*Loading\s*$/ });
     await expect(skeleton, 'the skeleton shows once the visit runs long').toBeVisible();
     await expect(
         page.getByRole('table', { name: 'Posts', exact: true }),
