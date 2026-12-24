@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`nigerian-naira`,size:24,node:[[`path`,{d:`M4 10h16`}],[`path`,{d:`M4 14h16`}],[`path`,{d:`M6 20V4.25a.25.25 0 0 1 .455-.143l11.09 15.786a.25.25 0 0 0 .455-.144V4`}]]};e.node;export{e as __iconData};

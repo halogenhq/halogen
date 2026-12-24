@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`rectangle-horizontal`,size:24,node:[[`rect`,{x:`2`,y:`5`,width:`20`,height:`14`,rx:`2`}]]};e.node;export{e as __iconData};

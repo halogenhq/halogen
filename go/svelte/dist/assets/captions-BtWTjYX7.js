@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`captions`,size:24,node:[[`rect`,{width:`18`,height:`14`,x:`3`,y:`5`,rx:`2`,ry:`2`}],[`path`,{d:`M7 15h4m4 0h2M7 11h2m4 0h4`}]],aliases:[`subtitles`]};e.node;export{e as __iconData};

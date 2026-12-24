@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chevrons-from-axis-dashed-vertical`,size:24,node:[[`path`,{d:`M12 14v2`}],[`path`,{d:`M12 20v2`}],[`path`,{d:`M12 2v2`}],[`path`,{d:`M12 8v2`}],[`path`,{d:`m17 8 4 4-4 4`}],[`path`,{d:`m7 8-4 4 4 4`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chart-no-axes-column-decreasing`,size:24,node:[[`path`,{d:`M5 21V3`}],[`path`,{d:`M12 21V9`}],[`path`,{d:`M19 21v-6`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`stroke-width`,size:24,node:[[`path`,{d:`M3.25 3h17.5`}],[`rect`,{x:`3`,y:`7`,width:`18`,height:`4`,rx:`1`}],[`rect`,{x:`3`,y:`15`,width:`18`,height:`6`,rx:`1`}]]};e.node;export{e as __iconData};

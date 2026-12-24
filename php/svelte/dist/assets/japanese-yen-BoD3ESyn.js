@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`japanese-yen`,size:24,node:[[`path`,{d:`M12 12v8`}],[`path`,{d:`m6 4 6 8 6-8`}],[`path`,{d:`M8 13h8`}],[`path`,{d:`M8 17h8`}]]};e.node;export{e as __iconData};

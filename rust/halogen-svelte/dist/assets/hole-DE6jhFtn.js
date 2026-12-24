@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`hole`,size:24,node:[[`path`,{d:`M2.57 14a10 6 0 0 1 18.86 0`}],[`ellipse`,{cx:`12`,cy:`12`,rx:`10`,ry:`6`}]]};e.node;export{e as __iconData};

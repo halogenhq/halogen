@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`square-bookmark`,size:24,node:[[`path`,{d:`M11 3v7.751a.25.25 0 0 0 .407.195l2.28-1.834a.5.5 0 0 1 .627 0l2.28 1.834a.25.25 0 0 0 .406-.195V3`}],[`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`}]],aliases:[`album`]};e.node;export{e as __iconData};

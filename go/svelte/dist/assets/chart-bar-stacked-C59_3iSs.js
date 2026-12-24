@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chart-bar-stacked`,size:24,node:[[`path`,{d:`M11 13v4`}],[`path`,{d:`M15 5v4`}],[`path`,{d:`M3 3v16a2 2 0 0 0 2 2h16`}],[`rect`,{x:`7`,y:`13`,width:`9`,height:`4`,rx:`1`}],[`rect`,{x:`7`,y:`5`,width:`12`,height:`4`,rx:`1`}]]};e.node;export{e as __iconData};

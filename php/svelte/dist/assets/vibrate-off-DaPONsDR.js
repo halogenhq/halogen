@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`vibrate-off`,size:24,node:[[`path`,{d:`M10.657 5H14a2 2 0 0 1 2 2v3.343`}],[`path`,{d:`M16 16v1a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8`}],[`path`,{d:`m2 2 20 20`}],[`path`,{d:`m2 8 2 2-2 2 2 2-2 2`}],[`path`,{d:`m22 8-2 2 2 2-2 2 2 2`}]]};e.node;export{e as __iconData};

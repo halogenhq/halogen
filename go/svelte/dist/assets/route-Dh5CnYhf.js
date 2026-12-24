@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`route`,size:24,node:[[`path`,{d:`M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15`}],[`circle`,{cx:`18`,cy:`19`,r:`3`}],[`circle`,{cx:`6`,cy:`5`,r:`3`}]]};e.node;export{e as __iconData};

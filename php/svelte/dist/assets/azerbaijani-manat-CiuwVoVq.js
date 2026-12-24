@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`azerbaijani-manat`,size:24,node:[[`path`,{d:`M12 4v16`}],[`path`,{d:`M18 20v-8a6 6 0 0 0-12 0v8`}]]};e.node;export{e as __iconData};

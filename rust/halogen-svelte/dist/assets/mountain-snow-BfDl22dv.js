@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`mountain-snow`,size:24,node:[[`path`,{d:`m8 3 4 8 5-5 5 15H2z`}],[`path`,{d:`M4.14 15.08q3.93-2.355 7.86.42c2.74 1.94 5.49 2 8.23.19`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`signal-low`,size:24,node:[[`path`,{d:`M2 20h.01`}],[`path`,{d:`M7 20v-4`}]]};e.node;export{e as __iconData};

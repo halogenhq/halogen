@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`grid-lines-horizontal`,size:24,node:[[`path`,{d:`M3 9h18`}],[`path`,{d:`M3 15h18`}]]};e.node;export{e as __iconData};

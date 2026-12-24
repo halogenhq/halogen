@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`square-kanban-plus`,size:24,node:[[`path`,{d:`M12 7v4`}],[`path`,{d:`M12.354 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7.354`}],[`path`,{d:`M15 18h6`}],[`path`,{d:`M16 7v4.536`}],[`path`,{d:`M18 21v-6`}],[`path`,{d:`M8 7v7`}]]};e.node;export{e as __iconData};

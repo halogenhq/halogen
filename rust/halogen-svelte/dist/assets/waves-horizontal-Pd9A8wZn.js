@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`waves-horizontal`,size:24,node:[[`path`,{d:`M2 12q2.5 2 5 0t5 0 5 0 5 0`}],[`path`,{d:`M2 19q2.5 2 5 0t5 0 5 0 5 0`}],[`path`,{d:`M2 5q2.5 2 5 0t5 0 5 0 5 0`}]],aliases:[`waves`]};e.node;export{e as __iconData};

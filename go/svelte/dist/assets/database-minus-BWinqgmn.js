@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`database-minus`,size:24,node:[[`path`,{d:`M21 15V5`}],[`path`,{d:`M22 19h-6`}],[`path`,{d:`M3 12a9 3 0 0 0 18 0`}],[`path`,{d:`M3 5v14a9 3 0 0 0 10.318 2.968`}],[`ellipse`,{cx:`12`,cy:`5`,rx:`9`,ry:`3`}]]};e.node;export{e as __iconData};

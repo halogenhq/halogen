@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`app-window-mac-minus`,size:24,node:[[`path`,{d:`M10 8h.01`}],[`path`,{d:`M13.354 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7`}],[`path`,{d:`M16 17h6`}],[`path`,{d:`M6 8h.01`}]]};e.node;export{e as __iconData};

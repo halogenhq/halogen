@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`circle-letter-p`,size:24,node:[[`path`,{d:`M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]],aliases:[`parking-circle`,`circle-parking`]};e.node;export{e as __iconData};

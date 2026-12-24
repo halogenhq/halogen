@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`airplay`,size:24,node:[[`path`,{d:`M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1`}],[`path`,{d:`m12 15 5 6H7Z`}]]};e.node;export{e as __iconData};

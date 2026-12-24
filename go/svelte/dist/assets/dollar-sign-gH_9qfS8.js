@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`dollar-sign`,size:24,node:[[`path`,{d:`M12 3v18`}],[`path`,{d:`M17 5H9.5a1 1 0 0 0 0 7h5a1 1 0 0 1 0 7H6`}]]};e.node;export{e as __iconData};

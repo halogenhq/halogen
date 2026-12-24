@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`dock`,size:24,node:[[`path`,{d:`M2 8h20`}],[`rect`,{width:`20`,height:`16`,x:`2`,y:`4`,rx:`2`}],[`path`,{d:`M6 16h12`}]]};e.node;export{e as __iconData};

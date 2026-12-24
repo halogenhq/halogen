@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`arrows-from-axis-dashed-vertical`,size:24,node:[[`path`,{d:`M12 10V8`}],[`path`,{d:`M12 16v-2`}],[`path`,{d:`M12 22v-2`}],[`path`,{d:`M12 4V2`}],[`path`,{d:`m19 15 3-3-3-3`}],[`path`,{d:`M22 12h-6`}],[`path`,{d:`m5 15-3-3 3-3`}],[`path`,{d:`M8 12H2`}]],aliases:[`unfold-horizontal`]};e.node;export{e as __iconData};

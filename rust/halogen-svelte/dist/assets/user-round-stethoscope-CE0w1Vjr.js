@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`user-round-stethoscope`,size:24,node:[[`path`,{d:`M12 21a2 2.5 0 0 1 4 0`}],[`path`,{d:`M14 13.258V18.5`}],[`path`,{d:`M20 21a8 8 0 0 0-16 0`}],[`path`,{d:`M8 14.08V19`}],[`circle`,{cx:`12`,cy:`8`,r:`5`}]]};e.node;export{e as __iconData};

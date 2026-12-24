@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`circle-arrow-down-right-exit`,size:24,node:[[`path`,{d:`M12 22a10 10 0 1 1 10-10`}],[`path`,{d:`M22 22 12 12`}],[`path`,{d:`M22 16v6h-6`}]],aliases:[`arrow-down-right-from-circle`,`circle-arrow-out-down-right`]};e.node;export{e as __iconData};

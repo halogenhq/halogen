@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`credit-card-x`,size:24,node:[[`path`,{d:`M12.5 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3.5`}],[`path`,{d:`M2 10h20`}],[`path`,{d:`M6 14h2`}],[`path`,{d:`m16.5 14.5 5 5`}],[`path`,{d:`m21.5 14.5-5 5`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`user-round`,size:24,node:[[`circle`,{cx:`12`,cy:`8`,r:`5`}],[`path`,{d:`M20 21a8 8 0 0 0-16 0`}]],aliases:[`user-2`]};e.node;export{e as __iconData};

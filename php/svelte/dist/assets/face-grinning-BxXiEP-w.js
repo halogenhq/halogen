@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`face-grinning`,size:24,node:[[`path`,{d:`M15 10V9`}],[`path`,{d:`M7.084 14.302a5.12 5.12 0 0 0 9.833 0 .24.24 0 0 0-.235-.302H7.32a.24.24 0 0 0-.235.302`}],[`path`,{d:`M9 10V9`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]],aliases:[`laugh`]};e.node;export{e as __iconData};

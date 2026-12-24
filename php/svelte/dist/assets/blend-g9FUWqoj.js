@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`blend`,size:24,node:[[`circle`,{cx:`15`,cy:`9`,r:`7`}],[`circle`,{cx:`9`,cy:`15`,r:`7`}]]};e.node;export{e as __iconData};

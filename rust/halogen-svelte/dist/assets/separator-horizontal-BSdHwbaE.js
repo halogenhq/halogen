@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`separator-horizontal`,size:24,node:[[`path`,{d:`m16 16-4 4-4-4`}],[`path`,{d:`M3 12h18`}],[`path`,{d:`m8 8 4-4 4 4`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`monitor-pc`,size:24,node:[[`path`,{d:`M10 15H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6`}],[`path`,{d:`M10 19H5`}],[`path`,{d:`M14 11h8`}],[`path`,{d:`M14 7h8`}],[`path`,{d:`M18 17h.01`}],[`path`,{d:`M9 19v-4`}],[`rect`,{x:`14`,y:`3`,width:`8`,height:`18`,rx:`1`}]]};e.node;export{e as __iconData};
