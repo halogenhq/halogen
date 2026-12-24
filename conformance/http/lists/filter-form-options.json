@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The form of a list's filter chooses a related record as a page's form does. The posts' \"Waiting for review\" searches the staff at the filter's own address, of whom only the verified may review. A moderator, who has no staff list, is refused, and so is a field or a filter that the list doesn't have. The page sends back what the form's fields decode, a number as a number, with the title of the record chosen, and a record that the select doesn't offer filters nothing.",
+    "description": "The form of a list's filter chooses a related record as a page's form does. The posts' \"Waiting for review\" searches the staff at the filter's own address, of whom only the verified may review. A moderator, who has no staff list, sees the number alone, and a link's reviewer counts for nothing with them: the options are refused, the days beside it still filter, and without them the filter is off. A field or a filter that the list doesn't have isn't found. The page sends back what the form's fields decode, a number as a number, with the title of the record chosen, and a record that the select doesn't offer filters nothing.",
     "persona": "editor",
     "steps": [
         {
@@ -144,7 +144,24 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "filterForms": {}, "$etc": true }
+                "props": { "records": { "total": 60, "$etc": true }, "filterForms": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "moderator",
+                "query": { "filter[review][reviewer_id]": "7", "filter[review][days]": "40" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 5, "$etc": true },
+                    "filterForms": { "review": { "values": { "days": 40 }, "optionLabels": {} } },
+                    "$etc": true
+                }
             }
         }
     ]

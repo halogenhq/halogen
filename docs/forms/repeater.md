@@ -316,6 +316,22 @@ Most fields work inside an item, with a few exceptions:
 
 A JSON column is saved as a whole. If the user may not see or change one field of the items, they can't edit the list.
 
+### Asking for a password in an item
+
+A [password](text-input.md#asking-for-a-password) in an item stays on the server. The page shows the item without it, and leaving the field blank keeps the saved one.
+
+:::rust
+In a JSON column, each item has a `_key`, which finds its password again after the user moves the item or changes its other fields. A copy of an item keeps the password of the original. The key changes with every change of the item, so a save from an older page may name an item that has changed since. That save fails on the list instead of losing the password.
+:::
+
+:::go
+In a JSON column, each item has a `_key`, which finds its password again after the user moves the item or changes its other fields. A copy of an item keeps the password of the original. The key changes with every change of the item, so a save from an older page may name an item that has changed since. That save fails on the list instead of losing the password.
+:::
+
+:::php
+An item of a JSON column can't ask for a password. Keep the password in a related record.
+:::
+
 ## Editing related records
 
 A repeater may also edit the records of a has-many relationship, such as the items of an order. Pass the relationship to :rust[`Repeater::has_many`]:go[`form.NewHasManyRepeater`]:php[`Repeater::hasMany`]:
