@@ -4,7 +4,7 @@
 - **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
-- **Depends on:** D85 for the word `language`. T79.2 and T79.3 wait for the F1 wave's pull requests to merge, T79.4 to T79.8 for 0.5.0, T79.9 and T79.10 for an empty queue of the competitor waves, T79.11 for 0.6.0, and T79.12 for T79.9 and T79.10.
+- **Depends on:** D85 for the word `language`. T79.9 waits for P78's first release and P71's work in The Forge, which share its files.
 - **Priority:** must-v1
 - **Goal:** each language's folder holds only what is that language's, every list of languages in the tooling and CI is data that a third language extends by one entry, and no file takes every pull request's changes.
 
@@ -20,12 +20,12 @@
 | T79.6 | **Copy commits nightly and by hand.** `build.yml` runs on a schedule and on dispatch rather than on every push to `main`. AGENTS.md's CI section says when the copies land. | `.github/workflows/build.yml`, AGENTS.md | done |
 | T79.7 | **An AGENTS.md for each language.** `rust/AGENTS.md` and `go/AGENTS.md` hold that language's commands, names and rules; the root's keeps what every language shares, with one row a language in its tables. | AGENTS.md, `rust/AGENTS.md`, `go/AGENTS.md` and the `CLAUDE.md` beside each | done |
 | T79.8 | **One reusable workflow a language.** `rust.yml` and `go.yml` hold a language's lints, tests, engines, first install and benchmark, and take the round and the framework's version as inputs. `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call them, and `ci` stays the one required check. | `.github/workflows` | done |
-| T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and the Go Forge reads `examples/forge` where it reads the Rust tree today. | `examples/`, `rust/examples`, `go/examples`, the Copies table | todo: before P78 starts |
-| T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo: after 0.6.0, one cluster at a time |
+| T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and the Go and PHP Forges read `examples/forge` where they read the Rust tree today. | `examples/`, `rust/examples`, `go/examples`, the Copies table | todo: PHP was written without it, and its Forge reads the Rust Forge's files as Go's does |
+| T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo: one cluster at a time |
 | T79.11 | **One name for the account area.** Rust's `halogen::auth` becomes `halogen::accounts`, the name Go's package has, in 0.6.0, with its upgrade note. | `rust/halogen/src/accounts`, docs, the skills | done |
 | T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | in progress: the removals from the public API are done in both languages, and the 0.6 upgrade guide lists them. The rest at any time |
 
-**Order.** T79.1 now. T79.2 and T79.3 once the F1 wave's pull requests have merged. T79.4 to T79.8 after 0.5.0 is published, T79.7 and T79.8 beside the open lanes, which barely touch their files. T79.9 and T79.10 once the competitor waves' queue is empty, T79.9 last. T79.11 with 0.6.0. T79.12 after T79.9 and T79.10, so that nothing is read twice, and before 0.6.0 is cut. PHP's folder and its split for Packagist belong to P78.
+**Order.** T79.10 can start at any time, one cluster a pull request. T79.12's rest runs beside other work. T79.9 is last.
 
 **Record**
 

@@ -1,6 +1,6 @@
 # P64: The design system and a responsive layout that holds
 
-- **Status:** done
+- **Status:** done. D96 holds the look: its tokens, sizes, surfaces and patterns stand in place of this spec's.
 - **Reopened:** on 2026-12-12 by wave Y2's E2E fixes (P36 T36.8) for T64.12; the earlier tasks stay done.
 - **Effort:** about 14 lane-days (estimate)
 - **Source:** the UI audit, the Filament design research and the frontend inventory of 2026-12-08 (`roadmap/research/ui-audit-2026-12-08.md`); D45, D39, D54, D57, D36
