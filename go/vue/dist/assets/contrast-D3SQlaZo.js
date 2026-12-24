@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`contrast`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`path`,{d:`M12 18a6 6 0 0 0 0-12z`,key:`1xx9iq`}]]};e(t);export{t as __iconData};

@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`dollar-sign`,size:24,node:[[`path`,{d:`M12 3v18`,key:`108xh3`}],[`path`,{d:`M17 5H9.5a1 1 0 0 0 0 7h5a1 1 0 0 1 0 7H6`,key:`1q08p3`}]]};e(t);export{t as __iconData};

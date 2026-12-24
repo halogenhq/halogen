@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`azerbaijani-manat`,size:24,node:[[`path`,{d:`M12 4v16`,key:`1654pz`}],[`path`,{d:`M18 20v-8a6 6 0 0 0-12 0v8`,key:`nm1zum`}]]};e(t);export{t as __iconData};

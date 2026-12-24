@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`exclamation-mark`,size:24,node:[[`path`,{d:`M12 15V4`,key:`1w66p8`}],[`path`,{d:`M12 20h.01`,key:`zekei9`}]]};e(t);export{t as __iconData};

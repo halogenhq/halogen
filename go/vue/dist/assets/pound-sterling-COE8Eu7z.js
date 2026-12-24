@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`pound-sterling`,size:24,node:[[`path`,{d:`M17 18a2 2 0 0 1-2 2H5a3 3 0 0 0 3-3V8a4 4 0 0 1 8 0`,key:`k296ya`}],[`path`,{d:`M6 12h7`,key:`1re8yl`}]]};e(t);export{t as __iconData};

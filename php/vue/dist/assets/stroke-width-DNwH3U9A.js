@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`stroke-width`,size:24,node:[[`path`,{d:`M3.25 3h17.5`,key:`r8pwzv`}],[`rect`,{x:`3`,y:`7`,width:`18`,height:`4`,rx:`1`,key:`1hberx`}],[`rect`,{x:`3`,y:`15`,width:`18`,height:`6`,rx:`1`,key:`1epx01`}]]};e(t);export{t as __iconData};
