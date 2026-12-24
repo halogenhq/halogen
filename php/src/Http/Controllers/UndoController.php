@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Assistant\Conversations;
+use Halogen\Assistant\UndoOrigin;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordWriter;
@@ -15,6 +17,7 @@ use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Status;
+use Halogen\Schema\UndoneRun;
 use Halogen\Stores\StoredRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -23,6 +26,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -43,6 +47,7 @@ final readonly class UndoController
         private RecordWriter $writer,
         private SavedRecord $saved,
         private WriteAnnouncer $announcer,
+        private Conversations $conversations,
         #[RouteParameter('resource')] string $resource,
         #[RouteParameter('token')] private string $token,
     ) {
@@ -51,10 +56,11 @@ final readonly class UndoController
 
     public function store(): RedirectResponse
     {
-        [$undos, $ends] = $this->undos->claim($this->resource, $this->token);
+        [$undos, $ends, $call] = $this->undos->claim($this->resource, $this->token);
         $written = [];
         $kept = $refused = 0;
-        $run = function () use ($undos, &$written, &$kept, &$refused): void {
+        $undone = null;
+        $run = function () use ($undos, $call, &$written, &$kept, &$refused, &$undone): void {
             foreach ($undos as $undo) {
                 try {
                     $written[] = $this->writer->undo($this->resource, $undo);
@@ -64,14 +70,18 @@ final readonly class UndoController
                     self::isRefusal($failure) ? $refused++ : throw $failure;
                 }
             }
+            $undone = $call === null ? null : $this->conversations->undid($call, new UndoneRun($kept, $refused, count($written)));
         };
         try {
-            $this->announcer->gather(fn () => StoredRecord::connection($this->resource)->transaction($run));
+            $this->announcer->gather(fn () => UndoOrigin::marking($call, fn () => StoredRecord::connection($this->resource)->transaction($run)));
         } catch (Throwable $failure) {
-            $isKept = $this->undos->giveBack($this->resource, $this->token, $undos, $ends);
+            $isKept = $this->undos->giveBack($this->resource, $this->token, $undos, $ends, $call);
             report($failure);
 
             throw new HttpException(500, previous: $failure, headers: $isKept ? ['Halogen-Undo' => 'kept'] : []);
+        }
+        if ($undone !== null) {
+            Inertia::flash('undone', json_decode((string) json_encode($undone, JSON_THROW_ON_ERROR), true));
         }
         if (count($written) === 1 && count($undos) === 1) {
             $this->saved->told($this->resource, $undos[0]->previous === null ? 'resources.notifications.restored' : 'actions.undo.change_undone', $written[0]);

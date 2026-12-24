@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\Tools;
 
-use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Ai\ProgramOperation;
-use Halogen\Ai\Server;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\RecordQuery;
 use Halogen\Records\Exposed;
@@ -20,6 +18,7 @@ use Halogen\Records\ProgramRecords;
 use Halogen\Records\ProgramRelations;
 use Halogen\Records\ReadyRun;
 use Halogen\Records\Selection;
+use Halogen\Records\ShownRun;
 use Halogen\Records\StaleVersion;
 use Halogen\Relations\ManagedResource;
 use Halogen\Schema\ActionRunResult;
@@ -44,17 +43,17 @@ final readonly class RunTool
         private ActionSchema $schema,
         private PanelPages $pages,
         private Questions $questions,
+        private WriteCards $cards,
     ) {}
 
-    /** @param Closure(): bool $approved Whether the user said yes to the call. */
-    public function run(Arguments $asked, Closure $approved): ToolReply
+    public function run(Arguments $asked, Approval $approval): ToolReply
     {
         try {
             return match (true) {
-                $asked->has('relationship') => $this->ofRelation($asked, $approved),
+                $asked->has('relationship') => $this->ofRelation($asked, $approval),
                 $asked->has('record') => throw ToolError::invalidArguments('`record` names the record whose `relationship` changes: send both, or neither.'),
-                $asked->has('resource') => $this->ofResource($asked, $approved),
-                default => $this->ofPanel($asked, $approved),
+                $asked->has('resource') => $this->ofResource($asked, $approval),
+                default => $this->ofPanel($asked, $approval),
             };
         } catch (StaleVersion) {
             throw new ToolError('stale', 'Someone saved the record after the version that you sent, so nothing ran. Read it again, then run the action with its current version if it should still run.');
@@ -69,8 +68,7 @@ final readonly class RunTool
         }
     }
 
-    /** @param Closure(): bool $approved */
-    private function ofResource(Arguments $asked, Closure $approved): ToolReply
+    private function ofResource(Arguments $asked, Approval $approval): ToolReply
     {
         if ($asked->has('selection') && $asked->has('keys')) {
             throw ToolError::invalidArguments('Send the records in `keys` or in `selection`, not both.');
@@ -83,21 +81,30 @@ final readonly class RunTool
             throw $this->mayRun($asked, $slug, $name) ? $lacking : ToolError::unknownResource($slug);
         }
         $action = $this->actions->opened($at)[$name] ?? throw new ToolError('not_found', "No action `{$name}` of `{$slug}` is open to you: describe-resources lists those that are.");
-        $isApproved = ! $this->reach->confirms($at->resource, $action) || $approved();
+        $isApproved = ! $approval->isMissing($this->reach->confirms($at->resource, $action));
+        $shown = $approval->ofEveryWrite ? new ShownRun : null;
+        $input = fn (): array => $this->input($at, $action, $asked->map('input'));
         $ready = $this->actions->ready(
             $at,
             $name,
             fn (): Selection => $asked->has('selection') ? Selection::of($asked->map('selection')) : new Selection($asked->keys(), isSent: $asked->has('keys')),
-            fn (): array => $this->input($at, $action, $asked->map('input')),
+            $input,
             fn (string $key): string => self::version($action, $asked, $key),
+            $shown,
         );
         $record = $action->kind === ActionKind::Record ? $this->records->find($at, $ready->keys[0]) : null;
         $title = $record === null ? null : $this->records->title($at, $record);
         if ($isApproved) {
-            return $this->reply($slug, $ready, $this->schema->one($at->resource, $action)->label, $title);
+            return $this->reply($slug, $ready, $this->schema->one($at->resource, $action)->label, $title, $shown);
         }
         $ready->check();
         $label = $this->schema->one($at->resource, $action)->label;
+        if ($approval->ofEveryWrite) {
+            $keys = $action->kind === ActionKind::Bulk ? $this->cards->runnable($at, $action, $ready->keys) : $ready->keys;
+            $writes = $this->cards->ofRun($at, $action, $label, $keys, $input());
+
+            return ToolReply::asks(new Proposal($writes->summary, null, $keys, writes: $writes));
+        }
 
         return ToolReply::asks(match ($action->kind) {
             ActionKind::Bulk => new Proposal($this->questions->records($at->resource, $at->grants(ProgramOperation::View) ? $at : null, $label, $ready->keys), $this->pages->ofRun($at, $ready), $ready->keys),
@@ -115,30 +122,29 @@ final readonly class RunTool
         return $action !== null && $namesRecords === in_array($action->kind, [ActionKind::Bulk, ActionKind::Record], true);
     }
 
-    /** @param Closure(): bool $approved */
-    private function ofPanel(Arguments $asked, Closure $approved): ToolReply
+    private function ofPanel(Arguments $asked, Approval $approval): ToolReply
     {
         if (array_intersect(['parent', 'keys', 'selection', 'version', 'versions'], $asked->names()) !== []) {
             throw ToolError::invalidArguments('An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or versions.');
         }
         $name = $asked->required('action');
-        [$page, $action] = $this->actions->openedOfPanel(Server::Mcp)[$name] ?? throw new ToolError('not_found', "No action `{$name}` of the admin panel is open to you: describe-resources lists those that are.");
+        [$page, $action] = $this->reach->openedOfPanel()[$name] ?? throw new ToolError('not_found', "No action `{$name}` of the admin panel is open to you: describe-resources lists those that are.");
         if (! $this->reach->program->grant->covers(AiScope::Actions, null)) {
             throw new InsufficientScope(AiScope::Actions->value);
         }
-        $isApproved = ! $this->reach->confirms($page, $action) || $approved();
-        $ready = $this->actions->readyOfPanel($this->reach->program, Server::Mcp, $name, fn (): array => $asked->map('input'));
+        $isApproved = ! $approval->isMissing($this->reach->confirms($page, $action));
+        $ready = $this->actions->readyOfPanel($this->reach->program, $this->reach->panelActions, $name, fn (): array => $asked->map('input'));
         $label = $this->schema->one($page, $action)->label;
         if ($isApproved) {
             return $this->reply(null, $ready, $label);
         }
         $ready->check();
+        $writes = $approval->ofEveryWrite ? $this->cards->ofPanel($page, $action, $label, $asked->map('input')) : null;
 
-        return ToolReply::asks(new Proposal($this->questions->run($label), $this->pages->ofPage($page, $name), []));
+        return ToolReply::asks(new Proposal($this->questions->run($label), $this->pages->ofPage($page, $name), [], writes: $writes));
     }
 
-    /** @param Closure(): bool $approved */
-    private function ofRelation(Arguments $asked, Closure $approved): ToolReply
+    private function ofRelation(Arguments $asked, Approval $approval): ToolReply
     {
         if (! $asked->has('resource') || ! $asked->has('record')) {
             throw ToolError::invalidArguments('A relationship\'s action names its `resource`, the `relationship` and the `record` whose relation changes.');
@@ -158,15 +164,47 @@ final readonly class RunTool
         }
         $managed = $this->relations->bound($at, $asked->required('record'), $relation);
         $action = $this->relations->actions($managed)[$name] ?? throw $unknown;
-        if (ProgramRelations::links($action)) {
+        $links = ProgramRelations::links($action);
+        if ($approval->isMissing(! $links)) {
+            $question = $links ? $this->links($managed, $action, $keys, $asked->map('input')) : $this->unlinks($at, $managed, $action, $keys);
+
+            return ToolReply::asks(new Proposal($question, null, $keys, writes: $approval->ofEveryWrite ? $this->relates($at, $managed, $action, $keys, $asked->map('input')) : null));
+        }
+        if ($links) {
             $this->relations->link($managed, $keys, $asked->map('input'));
 
-            return $this->ran($slug, $name, new ActionRunResult(null, array_map(fn (string $key): RecordOutcome => new RecordOutcome($key, Outcome::Succeeded), $keys)));
+            return $this->ran($slug, $name, new ActionRunResult(null, array_map(fn (string $key): RecordOutcome => new RecordOutcome($key, Outcome::Succeeded), $keys)), $this->schema->one($managed, $action)->label);
         }
 
-        return $approved()
-            ? $this->ran($slug, $name, new ActionRunResult(null, $this->relations->unlink($managed, $keys)))
-            : ToolReply::asks(new Proposal($this->unlinks($at, $managed, $action, $keys), null, $keys));
+        return $this->ran($slug, $name, new ActionRunResult(null, $this->relations->unlink($managed, $keys)), $this->schema->one($managed, $action)->label);
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array<string, mixed>  $input
+     */
+    private function links(ManagedResource $managed, BoundAction $action, array $keys, array $input): string
+    {
+        $this->relations->checkLink($managed, $keys, $input);
+
+        return $this->questions->records($managed, null, $this->schema->one($managed, $action)->label, $keys);
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array<string, mixed>  $input
+     */
+    private function relates(Exposed $at, ManagedResource $managed, BoundAction $action, array $keys, array $input): Writes
+    {
+        return $this->cards->ofRelation($this->reach->at($managed->related), $managed, $action, $this->schema->one($managed, $action)->label, $keys, $this->place($at, $managed), $input);
+    }
+
+    /** Whose relation changes. */
+    private function place(Exposed $at, ManagedResource $managed): string
+    {
+        $owner = Str::ucfirst($at->resource->modelLabel()).' '.Questions::quoted($this->records->title($at, $managed->owner));
+
+        return " ({$owner}, {$managed->registered->tab()->label})";
     }
 
     /** @param list<string> $keys */
@@ -178,12 +216,11 @@ final readonly class RunTool
                 throw new ToolError('not_found', "The `{$managed->registered->name}` of the record hold no record `{$key}`: send the keys of linked records alone.");
             }
         }
-        $owner = Str::ucfirst($at->resource->modelLabel()).' '.Questions::quoted($this->records->title($at, $managed->owner));
         $related = $this->reach->at($managed->related);
         // Who reads the record reads the titles of what it relates to, but none of a resource that is closed to AI clients.
         $isNamed = $at->grants(ProgramOperation::View) && $related->access->opens(ProgramOperation::View);
 
-        return $this->questions->records($managed, $isNamed ? $related : null, $this->schema->one($managed, $action)->label, $keys, " ({$owner}, {$managed->registered->tab()->label})");
+        return $this->questions->records($managed, $isNamed ? $related : null, $this->schema->one($managed, $action)->label, $keys, $this->place($at, $managed));
     }
 
     /**
@@ -209,7 +246,7 @@ final readonly class RunTool
         return is_int($version) || is_string($version) ? (string) $version : throw ToolError::invalidArguments("This action requires the `versions` of its records, as get-record gave them, and has none for {$key}.");
     }
 
-    private function reply(?string $slug, ReadyRun $ready, string $label, ?string $title = null): ToolReply
+    private function reply(?string $slug, ReadyRun $ready, string $label, ?string $title = null, ?ShownRun $shown = null): ToolReply
     {
         $name = $ready->action->name;
         $ran = $ready->run();
@@ -217,16 +254,16 @@ final readonly class RunTool
             return ToolReply::of("the queued run of `{$name}`", ['resource' => $slug, 'action' => $name, 'queued' => true, 'run' => $ran, 'label' => $label, 'records' => count($ready->keys)], $ran, $label);
         }
 
-        return $this->ran($slug, $name, $title === null ? $ran : new ActionRunResult($ran->data, array_map(fn (RecordOutcome $one): RecordOutcome => new RecordOutcome($one->key, $one->outcome, $one->reason, $title), $ran->records)));
+        return $this->ran($slug, $name, $title === null ? $ran : new ActionRunResult($ran->data, array_map(fn (RecordOutcome $one): RecordOutcome => new RecordOutcome($one->key, $one->outcome, $one->reason, $title), $ran->records)), $label, $shown);
     }
 
-    private function ran(?string $slug, string $name, ActionRunResult $ran): ToolReply
+    private function ran(?string $slug, string $name, ActionRunResult $ran, string $label, ?ShownRun $shown = null): ToolReply
     {
         return ToolReply::of("what the action `{$name}` did", [
             'resource' => $slug,
             'action' => $name,
             'outcomes' => array_map(ShownComponents::cut(...), $ran->records),
             'data' => ShownComponents::cut($ran->data),
-        ]);
+        ], label: $label, shown: $shown);
     }
 }

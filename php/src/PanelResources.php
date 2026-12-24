@@ -31,7 +31,7 @@ use LogicException;
 final class PanelResources
 {
     /** The panel's own pages. */
-    public const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
+    public const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'assistant', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'screens', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -401,7 +401,7 @@ final class PanelResources
     }
 
     /** @param array<string, mixed> $parameters */
-    private function route(string $name, array $parameters = [], bool $isAbsolute = false): string
+    public function route(string $name, array $parameters = [], bool $isAbsolute = false): string
     {
         $tenant = $this->tenant->get();
         // Another panel may have none, or others.

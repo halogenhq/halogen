@@ -133,10 +133,12 @@ final class SelectColumn extends EditableColumn
         return $this;
     }
 
-    /** @internal */
-    public function choosesRecords(): bool
+    /**
+     * @internal The one whose records it chooses from.
+     */
+    public function relation(): ?string
     {
-        return $this->title !== null;
+        return $this->title?->relation();
     }
 
     public function takes(mixed $value): bool

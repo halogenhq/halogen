@@ -14,13 +14,7 @@ related:
 
 In this guide you add products to a panel. Your team will be able to list, search, create, edit and delete them. You need an application with [Halogen installed](installation.md) and no `products` table.
 
-:::rust
 If you would rather build a whole store, start with the [tutorial](../tutorial/catalog.md). It has a products table of its own, so use a separate application for it.
-:::
-
-:::go
-If you would rather build a whole store, start with the [tutorial](../tutorial/catalog.md). It has a products table of its own, so use a separate application for it.
-:::
 
 ## Creating the model
 
@@ -253,13 +247,6 @@ The first run writes the snapshot to `admin/testdata/snapshots/products.user.jso
 
 ## Next steps
 
-:::rust
 - The [tutorial](../tutorial/catalog.md) builds a store with photos, categories, orders and a dashboard.
-:::
-
-:::go
-- The [tutorial](../tutorial/catalog.md) builds a store with photos, categories, orders and a dashboard.
-:::
-
 - [Fields](../forms/fields.md) and [Columns](../tables/columns.md) explain what every field and column can do.
 - [How It Works](how-it-works.md) follows a request through the panel.

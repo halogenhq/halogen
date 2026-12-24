@@ -1,23 +1,15 @@
 // Package react is Halogen's React renderer: the bundle that @halogenhq/react builds, embedded in
 // the module, which a panel serves with no Node. dist is CI's copy of packages/react's dist/panel,
-// and stubs CI's copy of packages/react's generator stubs, which the tests hold equal.
+// and stubs of its generator stubs.
 package react
 
 import (
 	"embed"
 	"io/fs"
-	"net/http"
-	"net/url"
-	"strings"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/config"
-	"go.laravel.com/routing"
-	"go.laravel.com/view"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/internal/bundle"
 )
 
 //go:embed all:dist
@@ -97,35 +89,9 @@ func stub(file string) string {
 	return string(content)
 }
 
-// Register serves the bundle at /vendor/halogen-react/ through a route of its own, which answers
-// before the framework's asset route and which no file of the application's
-// public/vendor/halogen-react/ shadows. A browser that accepts Brotli gets the copy that the build
-// compressed, and any other a file that the route compresses with gzip. The chunks under assets/,
-// whose names carry their content's hash, are cached for good at any URL, since the entry imports
-// them by name with no ?id= (LG6); any other file is cached for good at the ?id= that
-// view.VendorAsset gives it, and revalidated elsewhere.
-func (*React) Register(app *laravel.Registrar) error {
-	files := assets()
-	app.Assets(Namespace, files)
-	app.Bare(func(route *routing.Router, _ *config.Config) {
-		route.Get("/vendor/"+Namespace+"/{file...}", func(req *web.Request) *web.Response {
-			name := req.PathValue("file")
-			file := bundle.File{Name: name, NamedByContent: strings.HasPrefix(name, "assets/")}
-			contents, compressed := bundle.Brotli(files, name, req.Header)
-			if compressed {
-				file.Encoding = "br"
-			} else {
-				var err error
-				if contents, err = fs.ReadFile(files, name); err != nil {
-					return web.Abort(http.StatusNotFound)
-				}
-			}
-			versioned, _ := url.Parse(view.VendorAsset(req, Namespace, name))
-			file.Contents, file.Hash = contents, versioned.Query().Get("id")
-
-			return file.Serve(req)
-		})
-	})
+// Register serves the bundle at /vendor/halogen-react/.
+func (r *React) Register(app *laravel.Registrar) error {
+	r.Bundle().Serve(app)
 
 	return nil
 }

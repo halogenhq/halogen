@@ -204,7 +204,7 @@ final readonly class ListQuery
     }
 
     /** A filter's value in JSON, as a URL would have it. */
-    private static function written(mixed $value): mixed
+    public static function written(mixed $value): mixed
     {
         return match (true) {
             is_bool($value) => $value ? 'true' : 'false',

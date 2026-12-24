@@ -95,6 +95,14 @@ it('publishes the tables of the access tokens and of OAuth', function () {
         ->and(File::glob(database_path('migrations/*_create_halogen_oauth_tables.php')))->toHaveCount(1);
 });
 
+it('gives the panel an assistant, whose screens the users keep', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--assistant' => true])->expectsOutputToContain('The migrations for --assistant published.')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("use Halogen\Assistant\Assistant;\nuse Halogen\Panel;")
+        ->toContain("->assistant(Assistant::make()->provider(config()->string('ai.default')))\n            ->screens()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_halogen_conversations_tables.php')))->toHaveCount(1);
+});
+
 it('keeps the files that exist', function () {
     File::ensureDirectoryExists(app_path('Providers'));
     File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');

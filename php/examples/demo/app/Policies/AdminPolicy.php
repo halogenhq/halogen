@@ -58,6 +58,12 @@ final class AdminPolicy
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings.'));
     }
 
+    /** The editors and the admins share a saved screen with the newsroom. */
+    public function shareScreens(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function inviteStaff(User $user): Response
     {
         return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff.'));

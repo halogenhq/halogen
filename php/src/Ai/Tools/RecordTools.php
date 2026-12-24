@@ -16,15 +16,20 @@ use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\Undos;
+use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\ProgramGate;
 use Halogen\Records\ProgramRecords;
+use Halogen\Records\ShownRun;
 use Halogen\Records\StaleVersion;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Status;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -49,6 +54,8 @@ final readonly class RecordTools
         private PanelPages $pages,
         private Questions $questions,
         private Palette $palette,
+        private WriteCards $cards,
+        private Undos $undos,
     ) {}
 
     public function list(Arguments $asked): ToolReply
@@ -138,10 +145,15 @@ final readonly class RecordTools
         return ToolReply::of('the records that the search found', ['results' => array_merge(...$found)]);
     }
 
-    public function create(Arguments $asked): ToolReply
+    public function create(Arguments $asked, Approval $approval): ToolReply
     {
         $at = $this->reach->target($asked, ProgramOperation::Create);
         try {
+            if ($approval->isMissing()) {
+                $writes = $this->cards->ofCreate($this->records->checkCreate($at, $asked->map('values')));
+
+                return ToolReply::asks(new Proposal($writes->summary, null, [], writes: $writes));
+            }
             $record = $this->records->create($at, $asked->map('values'));
         } catch (ValidationException $invalid) {
             throw ToolError::ofInput($invalid, 'values');
@@ -150,14 +162,20 @@ final readonly class RecordTools
         return $this->saved($at, $record, "the record that was created in `{$at->resource->slug()}`");
     }
 
-    public function update(Arguments $asked): ToolReply
+    public function update(Arguments $asked, Approval $approval): ToolReply
     {
         $at = $this->reach->target($asked, ProgramOperation::Update);
         $record = $this->records->find($at, $asked->required('key'));
         $sent = $asked->text('version');
+        $matches = fn (int|string|null $version): bool => $version === null || (string) $version === ($sent
+            ?? throw new ToolError('invalid', 'The input isn\'t valid: version.', ['fields' => ['version' => ['This write requires the record\'s `version`, as get-record gave it.']]]));
         try {
-            $saved = $this->records->update($at, $record, $asked->map('values'), fn (int|string|null $version): bool => $version === null || (string) $version === ($sent
-                ?? throw new ToolError('invalid', 'The input isn\'t valid: version.', ['fields' => ['version' => ['This write requires the record\'s `version`, as get-record gave it.']]])));
+            if ($approval->isMissing()) {
+                $writes = $this->cards->ofUpdate($at, $record, $this->records->checkUpdate($at, $record, $asked->map('values'), $matches));
+
+                return ToolReply::asks(new Proposal($writes->summary, null, [ProgramRecords::key($record)], writes: $writes));
+            }
+            $saved = $this->records->update($at, $record, $asked->map('values'), $matches);
         } catch (StaleVersion $stale) {
             throw $this->stale($stale);
         } catch (ValidationException $invalid) {
@@ -167,12 +185,11 @@ final readonly class RecordTools
         return $this->saved($at, $saved, "the record of `{$at->resource->slug()}` that was saved");
     }
 
-    /** @param Closure(): bool $approved Whether the user said yes to the call. */
-    public function delete(Arguments $asked, Closure $approved): ToolReply
+    public function delete(Arguments $asked, Approval $approval): ToolReply
     {
         $at = $this->reach->target($asked, ProgramOperation::Delete);
         // Before the record, which the same yes may have deleted.
-        $isApproved = $approved();
+        $isApproved = ! $approval->isMissing(true);
         $record = $this->records->find($at, $asked->required('key'));
         $key = ProgramRecords::key($record);
         $sent = $asked->text('version');
@@ -186,14 +203,23 @@ final readonly class RecordTools
                     $this->pages->ofRecord($at, 'delete', $record, $sent),
                     [$key],
                     $sent === null && $version !== null ? (string) $version : null,
+                    $approval->ofEveryWrite ? $this->cards->ofDelete($at, $record) : null,
                 ));
             }
+            $title = $this->records->title($at, $record);
             $this->records->delete($at, $record, $matches);
         } catch (StaleVersion) {
             throw new ToolError('stale', 'Someone saved the record after the version that you sent, so nothing was deleted. Read it again, then delete it with its current version if it should still go.');
         }
 
-        return ToolReply::of("the record of `{$at->resource->slug()}` that was deleted", ['resource' => $at->resource->slug(), 'key' => $key, 'deleted' => true]);
+        return ToolReply::of("the record of `{$at->resource->slug()}` that was deleted", ['resource' => $at->resource->slug(), 'key' => $key, 'deleted' => true], label: $title, shown: $approval->ofEveryWrite ? $this->restorable($at, $record, $title) : null);
+    }
+
+    private function restorable(Exposed $at, Model $deleted, string $title): ShownRun
+    {
+        $toast = Notification::make(Str::ucfirst(Catalog::current()->message('resources.notifications.deleted', ['label' => $at->resource->modelLabel()])))->status(Status::Success)->body($title);
+
+        return ShownRun::of($toast, fn (): Notification => $this->undos->offerRestore($at->resource, $toast, $deleted));
     }
 
     /** @return array<string, mixed> As the list's program query has it. */

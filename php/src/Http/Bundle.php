@@ -18,10 +18,10 @@ use RuntimeException;
  */
 final class Bundle
 {
-    private const string ENTRY = 'app.js';
+    public const string ENTRY = 'app.js';
 
     // The files whose names don't change with their contents. The manifest names every other.
-    private const array FILES = [self::ENTRY, 'app.css', 'fonts.css', 'manifest.json', 'version.json'];
+    public const array FILES = [self::ENTRY, 'app.css', 'fonts.css', 'manifest.json', 'version.json'];
 
     private Manifest $manifest {
         get => $this->manifest ??= Manifest::read("{$this->renderer->directory}/manifest.json");
@@ -32,6 +32,12 @@ final class Bundle
     public function __construct(PanelDefinition $panel)
     {
         $this->renderer = $panel->renderer ?? throw new LogicException("The [{$panel->id}] panel is withoutUi(), and has no page to show.");
+    }
+
+    /** The key of a page's chunk in the manifest. */
+    public static function pageKey(RendererBundle $renderer, string $component): string
+    {
+        return "{$renderer->pages}/".Str::after($component, 'Halogen/').".{$renderer->extension}";
     }
 
     public function version(): string
@@ -112,7 +118,7 @@ final class Bundle
      */
     private function withPage(string $component, array $files): array
     {
-        $page = $this->manifest->chunk("{$this->renderer->pages}/".Str::after($component, 'Halogen/').".{$this->renderer->extension}");
+        $page = $this->manifest->chunk(self::pageKey($this->renderer, $component));
         if ($page === null || in_array($page['file'], $files, true)) {
             return $files;
         }

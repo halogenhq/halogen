@@ -84,7 +84,7 @@ final readonly class ListController
     public function columnOptions(Request $request, RelatedRecords $related, string $column): JsonResponse
     {
         $select = array_find($this->tables->of($this->resource)->columns, fn (Column $one): bool => $one->name() === $column);
-        abort_unless($select instanceof SelectColumn && $select->choosesRecords(), 404);
+        abort_unless($select instanceof SelectColumn && $select->relation() !== null, 404);
         $field = array_find($this->resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $column);
         $offered = $field instanceof ChoosesRecords ? $field->relatedRecords() : null;
         abort_if($offered === null, 404);

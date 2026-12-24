@@ -16,11 +16,15 @@ You may help Halogen with a bug report, an idea, a better page of this documenta
 - **For a feature**, describe what the user wants to do, and where it belongs in the panel.
 - **For a security problem**, don't open an issue. [Report it privately](support-policy.md#security-policy).
 
+:::php
+Halogen for Laravel PHP is still being built. Look at its [plan](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p78-php.md) before you start on something it doesn't have.
+:::
+
 The rest of this page is for changes to the code.
 
 ## Finding the code
 
-Halogen's repository holds both languages, the renderer and this documentation. Before you start, read the [guide to the repository](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). The folder `.agents/skills` has instructions for each area.
+Halogen's repository holds every language, the renderer and this documentation. Before you start, read the [guide to the repository](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md). The folder `.agents/skills` has instructions for each area.
 
 A good way to learn an area is to follow one value. Start at the builder that a developer calls, then find the JSON it becomes, and then the control that draws it:
 
@@ -28,15 +32,15 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 |---|---|
 | `contract/v1` | The JSON Schema files that describe what the server sends to the browser |
 | `conformance` | The cases that every language and renderer must pass, such as HTTP requests, the output of builders, previews and browser tests |
-| `rust/halogen`, `go/` | The panel, the resources, the builders, the requests and the test helpers |
-| `rust/halogen-schema`, `go/schema` | The types of the JSON |
+| `rust/halogen`, `go/`, `php/src` | The panel, the resources, the builders, the requests and the test helpers |
+| `rust/halogen-schema`, `go/schema`, `php/src/Schema` | The types of the JSON |
 | `rust/halogen-macros` | The macros and derives |
 | `packages/core` | The generated types, the logic in the browser, the registry, the messages and the design tokens |
 | `packages/react` | The React renderer, its styles and the templates of the generators |
 | `packages/conformance` | The tests for renderers and custom elements |
-| `rust/halogen-react`, `go/react` | The packages that contain the built renderer |
-| `examples/demo` in `rust` and `go` | The Forge, the demo of a magazine, with its Redirects plugin |
-| `examples/shop` in `rust` and `go` | Shop, the store that the samples of this documentation come from |
+| `rust/halogen-react`, `go/react`, `php/react` | The built renderer, as each language ships it |
+| `examples/demo` in `rust`, `go` and `php` | The Forge, the demo of a magazine, with its Redirects plugin |
+| `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
 ## Making a change [#develop]
 
@@ -46,11 +50,11 @@ The right place for the test depends on what you change:
 
 | What you change | Where the test goes |
 |---|---|
-| A request that both languages answer | A case in `conformance/http` |
+| A request that every language answers | A case in `conformance/http` |
 | Logic without a request | A case in `conformance/vectors` |
 | Something in one language only | A test in that language, next to the feature in The Forge |
 
-If you change the JSON, change all its parts together: the schema, its copy in both languages, their types and the renderer. Test a field that is missing and a field that is null as two cases. For a built-in component, add its output to the corpus and update the checksums. If the two languages should differ, write the reason into `conformance/parity/accepted.json`.
+If you change the JSON, change all its parts together: the schema, its copy in each language, their types and the renderer. Test a field that is missing and a field that is null as two cases. For a built-in component, add its output to the corpus and update the checksums. If a language should differ, write the reason into `conformance/parity/accepted.json`.
 
 After a change to the schema, generate the TypeScript types again from the root of the repository:
 
@@ -58,7 +62,7 @@ After a change to the schema, generate the TypeScript types again from the root 
 npm run contract:types --workspace @halogenhq/core
 ```
 
-If you changed the icons, also run `go generate ./schema` in `go/`.
+If you changed the icons, also run `go generate ./schema` in `go/` and `composer icons` in `php/`.
 
 ## Checking your change
 
@@ -80,7 +84,7 @@ To run the tests of one package, name its workspace. For example, this draws eve
 npm test --workspace @halogenhq/react -- corpus
 ```
 
-Both languages contain a copy of the built renderer. If your local tests need your changes to it, build the copies, and compare them with their sources:
+Each language contains a copy of the built renderer. If your local tests need your changes to it, build the copies, and compare them with their sources:
 
 ```sh
 npm run copies
@@ -117,17 +121,32 @@ Shop, The Forge and the Redirects plugin are modules of their own, so run the co
 
 The tests of the applications write to a database, so give them one that you use for nothing else.
 
+### Checking PHP
+
+Run these commands in `php/`, with the test that you changed:
+
+```sh
+composer install
+vendor/bin/pint --test
+vendor/bin/phpstan analyse
+vendor/bin/pest tests/ParityTest.php
+```
+
+`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. CI also runs `composer validate --strict` and `composer audit`.
+
+Shop and The Forge are applications of their own, in `php/examples`. Run `composer install` and the same commands in their folders.
+
 ## Showing the feature
 
 A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map), with the code and the tests in both languages. If the magazine has no use for the feature, add it to the list **Not placed**.
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
 
 ## Writing the documentation
 
 Change the page of the feature in the same pull request. Rewrite the page as a whole, so that it reads as one text, and don't add a paragraph at its end.
 
-The pages are in `docs/`, and one page serves both languages. The samples come from Shop, where the same sample has the same name in both languages. If you add a preview, register it in both languages, because both are compared with the same stored result.
+The pages are in `docs/`, and one page serves every language. The samples come from Shop, where the same sample has the same name in each language. If you add a preview, register it in every language, because all are compared with the same stored result.
 
 After you change a link or the menu, run this check:
 

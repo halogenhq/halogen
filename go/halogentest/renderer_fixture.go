@@ -12,10 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// fixtureNamespace is the vendor namespace that the fixture's bundle is served under, at
-// /vendor/halogen-fixture/.
-const fixtureNamespace = "halogen-fixture"
-
 // The Rust kit's fixture renderer has the same manifest.
 const fixtureManifest = `{
   "src/app.js": { "file": "app.js", "name": "app", "src": "src/app.js", "isEntry": true, "imports": ["_shell.js"] },
@@ -122,7 +118,7 @@ func (r *FixtureRenderer) Bundle() halogen.RendererBundle {
 
 // Register serves the bundle at /vendor/halogen-fixture/.
 func (r *FixtureRenderer) Register(app *laravel.Registrar) error {
-	app.Assets(fixtureNamespace, r.assets)
+	r.Bundle().Serve(app)
 
 	return nil
 }

@@ -1,6 +1,6 @@
 // The Post form's rich editor on its HTML `content`: formatting from the toolbar, a link, an attached image that
 // uploads to the private disk before the save, and the saved image shown again through its signed URL on the edit
-// page. It creates a draft named for the run.
+// page. It creates a draft named for the run. A second scenario attaches several images and saves nothing.
 import { expect, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
@@ -91,6 +91,27 @@ test("a post's rich content", async ({ page, run }) => {
             message: 'the signed URL serves the image',
         })
         .toBe(true);
+});
+
+test('images attached together and what is typed after them all stay', async ({ page }) => {
+    const editor = page.getByRole('textbox', { name: 'Content' });
+    const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const attach = async (...names: string[]) => {
+        const chooser = page.waitForEvent('filechooser');
+        await toolbar.getByRole('button', { name: 'More formatting', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Attach images', exact: true }).click();
+        await (await chooser).setFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer: png })));
+    };
+    await page.goto('/admin/forge/posts/create');
+    await editor.click();
+    await attach('first.png', 'second.png');
+    await expect(editor.getByRole('img'), 'both images show').toHaveCount(2);
+    await attach('third.png');
+    await expect(editor.getByRole('img'), 'the next one joins them').toHaveCount(3);
+    await expect(editor, 'the editor has the focus').toBeFocused();
+    await page.keyboard.type('Caption');
+    await expect(editor.getByText('Caption'), 'the text goes after them').toBeVisible();
+    await expect(editor.getByRole('img'), 'and replaces none').toHaveCount(3);
 });
 
 // ProseMirror scrolls the caret into view itself, so the editor keeps the line that it types on clear of the sticky

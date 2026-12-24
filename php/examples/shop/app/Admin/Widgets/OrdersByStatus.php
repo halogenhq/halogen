@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Widgets;
 
+// #region getting-started/tutorial-actions/dashboard-5
 // #region widgets/charts/3
 use App\Models\Order;
 use Halogen\Eloquent\Columns;
@@ -33,3 +34,4 @@ final class OrdersByStatus extends ChartWidget
     }
 }
 // #endregion widgets/charts/3
+// #endregion getting-started/tutorial-actions/dashboard-5

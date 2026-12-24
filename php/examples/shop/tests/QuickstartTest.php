@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Admin\CustomerResource;
 use App\Admin\ProductResource;
 use App\Enums\Role;
 use App\Models\User;
+use Docs\Introduction\CustomerResource as IntroductionResource;
 use Docs\Quickstart\Product;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Tests\Samples\Quickstart;
+use Tests\ServesPanel;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -25,6 +28,17 @@ it('draws the form and the table that the previews show', function () {
 
     expect($products->create()->prop('resource.form'))->toEqual($form['form'])
         ->and($products->index()->prop('resource.table.columns'))->toEqual(Arr::get($table, 'resource.table.columns'));
+});
+
+it('draws the customers that the introduction shows', function () {
+    /** @var TestCase $this */
+    app()->bind(CustomerResource::class, IntroductionResource::class);
+    ServesPanel::signIn(Role::Admin);
+    $customers = $this->panel()->resource(CustomerResource::class);
+    $scene = decoded(json_decode((string) file_get_contents(scene('getting-started/index/1'))));
+
+    expect($customers->create()->prop('resource.form'))->toEqual(Arr::get($scene, 'resource.form'))
+        ->and($customers->index()->prop('resource.table.columns'))->toEqual(Arr::get($scene, 'resource.table.columns'));
 });
 
 it('makes a product of the model', function () {

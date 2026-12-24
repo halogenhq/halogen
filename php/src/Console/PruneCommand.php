@@ -7,6 +7,8 @@ namespace Halogen\Console;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\OAuth\AuthorizationServer;
 use Halogen\Ai\ProgramSettings;
+use Halogen\Assistant\Conversations;
+use Halogen\Assistant\TokenBudget;
 use Halogen\Collaboration\Drafts;
 use Halogen\Discussions\Messages;
 use Halogen\Files\Uploads;
@@ -25,7 +27,7 @@ final class PruneCommand extends Command
 {
     protected $signature = 'halogen:prune';
 
-    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, and the tokens that stopped working over a day ago';
+    protected $description = 'Delete the uploads that no form saved within a day, the files of exports and imports, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, and the tokens that stopped working over a day ago';
 
     public function handle(Panels $panels, TransferProblems $transfers, ImportReceipts $receipts, Messages $messages, Drafts $drafts, Container $container): int
     {
@@ -49,6 +51,13 @@ final class PruneCommand extends Command
             if ($log?->retention !== null) {
                 $deleted = $log->model::query()->where('panel', $panel->id)->where('created_at', '<', now()->subDays($log->retention))->toBase()->delete();
                 $this->components->info(sprintf("Deleted %d entries of the [%s] panel's activity log.", $deleted, $panel->id));
+            }
+            if ($panel->assistant !== null) {
+                (new TokenBudget($panel, $panels))->prune();
+                $days = $panel->assistant->retention;
+                if ($days !== null) {
+                    $this->components->info(sprintf("Deleted %d conversations with the [%s] panel's assistant.", Conversations::prune($panel, $days), $panel->id));
+                }
             }
         }
         $receipts->prune(max(array_map(fn (PanelDefinition $panel): int => $panel->exportsRetention, $panels->all()) ?: [1]));

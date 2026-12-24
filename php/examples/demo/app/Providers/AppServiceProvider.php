@@ -32,6 +32,7 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('create-publication', [AdminPolicy::class, 'managePublications']);
         Gate::define('update-publication', [AdminPolicy::class, 'managePublications']);
         Gate::define('reset-demo', [AdminPolicy::class, 'viewPanel']);
+        Gate::define('share-screens', [AdminPolicy::class, 'shareScreens']);
         Gate::define('invite-staff', [AdminPolicy::class, 'inviteStaff']);
         Gate::define('clear-drafts', [AdminPolicy::class, 'clearDrafts']);
     }

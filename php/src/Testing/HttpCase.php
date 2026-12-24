@@ -26,6 +26,7 @@ use Inertia\Inertia;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * One run of a conformance case, with a browser of its own for each persona.
@@ -34,9 +35,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class HttpCase
 {
-    // The parts of the format whose phases are ahead.
-    private const array UNSUPPORTED = ['stream'];
-
     private const int REDIRECTS = 10;
 
     private readonly FakeAuthenticator $authenticator;
@@ -93,21 +91,13 @@ final class HttpCase
             $request = $step->request;
             /** @var stdClass $expected */
             $expected = $step->response;
-            $problems = $this->unsupported($request, $expected) ?? $this->check($request, $this->expected($expected), $this->send($request));
+            $problems = $this->check($request, $this->expected($expected), $this->send($request));
             if ($problems !== []) {
                 return "The case {$this->name}, step ".($at + 1).":\n  ".implode("\n  ", $problems);
             }
         }
 
         return null;
-    }
-
-    /** @return ?list<string> */
-    private function unsupported(stdClass $request, stdClass $expected): ?array
-    {
-        $found = array_filter(self::UNSUPPORTED, fn (string $part): bool => isset($request->{$part}) || isset($expected->{$part}));
-
-        return $found === [] ? null : ["the runner doesn't know ".implode(' and ', $found)];
     }
 
     private function expected(stdClass $response): stdClass
@@ -237,6 +227,7 @@ final class HttpCase
         } finally {
             $this->app->detectEnvironment(fn (): string => $environment);
         }
+        $response = self::read($response);
         foreach ($response->headers->getCookies() as $cookie) {
             if ($cookie->isCleared()) {
                 unset($this->cookies[$persona][$cookie->getName()]);
@@ -246,6 +237,30 @@ final class HttpCase
         }
 
         return $response;
+    }
+
+    // A stream runs as it is sent. Symfony adds a charset to its type, which has no other.
+    private static function read(Response $response): Response
+    {
+        if (! $response instanceof StreamedResponse || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream')) {
+            return $response;
+        }
+        $body = '';
+        ob_start(function (string $sent) use (&$body): string {
+            $body .= $sent;
+
+            return '';
+        });
+        try {
+            $response->sendContent();
+        } finally {
+            ob_end_clean();
+        }
+        $read = new Response($body, $response->getStatusCode());
+        $read->headers = clone $response->headers;
+        $read->headers->set('Content-Type', 'text/event-stream');
+
+        return $read;
     }
 
     /** @param (Closure(): void)|null $login */
@@ -305,6 +320,10 @@ final class HttpCase
             if ($this->relative($location) !== $redirect && $location !== $redirect) {
                 $problems[] = "the redirect is to {$location}, not {$redirect}";
             }
+        }
+        if (isset($expected->stream)) {
+            preg_match_all('/^data: ({.*)$/m', $body, $events);
+            $problems = [...$problems, ...$this->matcher->problems($expected->stream, array_map(json_decode(...), $events[1]), 'stream')];
         }
         if (isset($expected->json)) {
             $json = json_decode($body);

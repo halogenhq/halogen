@@ -1,0 +1,305 @@
+{
+    "$schema": "./script.schema.json",
+    "questions": [
+        {
+            "ask": "What waits for a review?",
+            "persona": "editor",
+            "roles": ["admin", "editor"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "show-screen",
+                            "input": {
+                                "title": { "$words": "Review desk" },
+                                "parts": [
+                                    {
+                                        "type": "table",
+                                        "resource": "posts",
+                                        "filters": {
+                                            "stage": ["in_review"]
+                                        },
+                                        "columns": ["title", "stage"],
+                                        "per_page": 10
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "say": "Here are the posts in review."
+                }
+            ]
+        },
+        {
+            "ask": "Publish the ready ones",
+            "persona": "editor",
+            "roles": ["admin", "editor"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "posts",
+                                "filters": {
+                                    "stage": ["ready"],
+                                    "published": false
+                                },
+                                "per_page": 50
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "when": "{0/count}",
+                            "input": {
+                                "resource": "posts",
+                                "action": "publish-selected",
+                                "keys": "{0/records/*/key}",
+                                "versions": {
+                                    "$each": "{0/records}",
+                                    "key": "key",
+                                    "value": "version"
+                                }
+                            }
+                        }
+                    ],
+                    "none": "There is nothing ready to publish."
+                },
+                {
+                    "say": "Published the :count posts that were ready.",
+                    "one": "Published the post that was ready.",
+                    "count": "{0/count}"
+                }
+            ]
+        },
+        {
+            "ask": "Approve the pending comments that aren't spam",
+            "persona": "moderator",
+            "roles": ["admin", "editor", "moderator"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "pending"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "when": "{0/count}",
+                            "input": {
+                                "resource": "comments",
+                                "action": "approve-selected",
+                                "selection": {
+                                    "all": true,
+                                    "read": "pending"
+                                }
+                            }
+                        }
+                    ],
+                    "none": "No comment is pending."
+                },
+                {
+                    "say": "The pending comments are approved."
+                }
+            ]
+        },
+        {
+            "ask": "How did publishing go this quarter?",
+            "persona": "admin",
+            "roles": ["admin", "editor"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "show-screen",
+                            "input": {
+                                "title": { "$words": "Publishing this quarter" },
+                                "parts": [
+                                    {
+                                        "type": "stats",
+                                        "stats": [
+                                            {
+                                                "label": { "$words": "Published" },
+                                                "resource": "posts",
+                                                "filters": {
+                                                    "published": true
+                                                },
+                                                "aggregate": "count",
+                                                "date": "published_at",
+                                                "days": 90
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "chart",
+                                        "heading": { "$words": "Every published post, by section" },
+                                        "chart": "bar",
+                                        "width": "half",
+                                        "resource": "posts",
+                                        "filters": {
+                                            "published": true
+                                        },
+                                        "aggregate": "count",
+                                        "by": "category_id"
+                                    },
+                                    {
+                                        "type": "table",
+                                        "heading": { "$words": "The latest" },
+                                        "resource": "posts",
+                                        "filters": {
+                                            "published": true
+                                        },
+                                        "sort": "-published_at",
+                                        "columns": ["title", "published_at"],
+                                        "per_page": 10
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "say": "Here is this quarter's count, and every published post by section."
+                }
+            ]
+        },
+        {
+            "ask": "Tighten the excerpt",
+            "persona": "editor",
+            "roles": ["admin", "editor", "author", "contributor"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "suggest-edits",
+                            "input": {
+                                "suggestions": [
+                                    {
+                                        "field": "excerpt",
+                                        "value": "What changed, why it matters, and how to try it today."
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                { "say": "A tighter excerpt waits beside the field, for you to accept or dismiss." }
+            ]
+        },
+        {
+            "ask": "Delete the spam comments",
+            "persona": "viewer",
+            "roles": ["admin", "editor", "moderator", "viewer"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "spam"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "when": "{0/count}",
+                            "input": {
+                                "resource": "comments",
+                                "action": "delete",
+                                "selection": {
+                                    "all": true,
+                                    "read": "spam"
+                                }
+                            }
+                        }
+                    ],
+                    "none": "There is no spam to delete."
+                },
+                {
+                    "say": "The spam comments are deleted."
+                }
+            ]
+        },
+        {
+            "ask": "Clear the comment queue",
+            "persona": "moderator",
+            "roles": ["moderator"],
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "pending"
+                            }
+                        },
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "spam"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "when": "{0/count}",
+                            "input": {
+                                "resource": "comments",
+                                "action": "approve-selected",
+                                "selection": { "all": true, "read": "pending" }
+                            }
+                        },
+                        {
+                            "tool": "run-action",
+                            "when": "{1/count}",
+                            "input": {
+                                "resource": "comments",
+                                "action": "delete",
+                                "selection": { "all": true, "read": "spam" }
+                            }
+                        }
+                    ],
+                    "none": "The queue is clear already."
+                },
+                {
+                    "say": "The queue is clear of pending comments and spam."
+                }
+            ]
+        }
+    ],
+    "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone:\n\n:questions",
+    "otherwiseNone": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
+    "failed": {
+        "default": "I couldn't do that.",
+        "forbidden": "I couldn't do that: you may not.",
+        "not_found": "I couldn't do that: the record is gone, or you may not read it.",
+        "empty": "Nothing ran, since no record matches.",
+        "stale": "I couldn't do that: the record changed meanwhile. Ask again.",
+        "invalid": "I couldn't do that: what it takes isn't valid.",
+        "rate_limited": "I couldn't do that now: too many tries. Ask again in a moment."
+    },
+    "declined": "Nothing ran, since you declined it.",
+    "declinedSome": "I ran what you approved, and nothing that you declined."
+}

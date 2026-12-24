@@ -60,7 +60,8 @@ func (s *Svelte) Bundle() halogen.RendererBundle {
 
 // Register serves the bundle at /vendor/halogen-svelte/.
 func (s *Svelte) Register(app *laravel.Registrar) error {
-	app.Assets("halogen-svelte", s.Bundle().Assets)
+	s.Bundle().Serve(app)
+
 	return nil
 }
 

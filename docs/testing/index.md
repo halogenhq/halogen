@@ -180,7 +180,7 @@ One helper:php[, `assertWorks`,] uses a whole resource for you. It sorts and fil
 
 ::include[../../php/examples/shop/tests/Samples/CustomerPagesTest.php#test-and-deploy/set-up-tests/smoke-tests-1]{meta='title="tests/Feature/CustomerPagesTest.php"'}
 
-You give it a user who may do everything, :rust[and a function that creates a record]:go[and a function that creates a record]:php[and a function that creates a record. The helper calls it more than once, so give each record its own email address]. The other users must each be refused at least one thing, and the helper checks that they are. It doesn't run your own actions, and it only opens the View page of a resource without an edit page, so test those yourself.
+You give it a user who may do everything, :rust[and a function that creates a record]:go[and a function that creates a record]:php[and a function that creates a record. The helper calls it more than once, so give each record its own email address]. The other users must each be refused at least one thing, and the helper checks that they are. It doesn't run your own actions, so test those yourself.:rust[ It also only opens the View page of a resource without an edit page.]:go[ It also only opens the View page of a resource without an edit page.]
 
 If your resource [leaves out a page](../resources/index.md#leaving-out-pages), the helper skips it. Without an edit page, it creates no record, since the values come from that page's form.
 

@@ -5,10 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/view"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/schema"
@@ -16,7 +22,8 @@ import (
 
 // Renderer draws a panel's pages in the browser from the schema and props
 // that the panel sends. A panel chooses it with Panel.Renderer, and registers
-// it as the package that serves its bundle at /vendor/halogen-<id>/.
+// it as the package that serves its bundle at /vendor/halogen-<id>/, with
+// RendererBundle.Serve.
 type Renderer interface {
 	laravel.Package
 	// Bundle returns the renderer's built bundle, with what the import map
@@ -41,7 +48,8 @@ type RendererBundle struct {
 	// @halogenhq/core built it for, such as {"schema": 1}, and an entry of
 	// each shared module, Halogen's and its own, beside the chunks they load.
 	// A file may have the copy that the build compressed with Brotli beside
-	// it, app.js.br beside app.js, for the renderer's own route to serve.
+	// it, app.js.br beside app.js, which Serve sends to a browser that accepts
+	// it.
 	Assets fs.FS
 	// SharedModules are its framework's bare specifiers that a host's asset
 	// module imports, and the bundle's entry that the import map resolves each
@@ -129,6 +137,39 @@ func (b RendererBundle) Check() error {
 	}
 
 	return errors.Join(problems...)
+}
+
+// Serve serves the bundle at /vendor/halogen-<id>/, as a renderer's Register
+// does, through a route of its own, which answers before the framework's asset
+// route and which no file of the application's public/vendor/halogen-<id>/
+// shadows. A browser that accepts Brotli gets the copy that the build
+// compressed, and any other a file that the route compresses with gzip. The
+// chunks under assets/, whose names carry their content's hash, are cached for
+// good at any URL, since the entry imports them by name with no ?id= (LG6);
+// any other file is cached for good at the ?id= that view.VendorAsset gives
+// it, and revalidated elsewhere.
+func (b RendererBundle) Serve(app *laravel.Registrar) {
+	namespace := b.vendorNamespace()
+	app.Assets(namespace, b.Assets)
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Get("/vendor/"+namespace+"/{file...}", func(req *web.Request) *web.Response {
+			name := req.PathValue("file")
+			file := bundle.File{Name: name, NamedByContent: strings.HasPrefix(name, "assets/")}
+			contents, compressed := bundle.Brotli(b.Assets, name, req.Header)
+			if compressed {
+				file.Encoding = "br"
+			} else {
+				var err error
+				if contents, err = fs.ReadFile(b.Assets, name); err != nil {
+					return web.Abort(http.StatusNotFound)
+				}
+			}
+			versioned, _ := url.Parse(view.VendorAsset(req, namespace, name))
+			file.Contents, file.Hash = contents, versioned.Query().Get("id")
+
+			return file.Serve(req)
+		})
+	})
 }
 
 func (b RendererBundle) vendorNamespace() string {

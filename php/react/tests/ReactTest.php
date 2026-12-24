@@ -8,12 +8,15 @@ use Halogen\HalogenServiceProvider;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Testing\InteractsWithPanels;
 use Inertia\ServiceProvider;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\Test;
 
 final class ReactTest extends TestCase
 {
+    use InteractsWithPanels;
+
     protected function defineEnvironment($app): void
     {
         config(['app.key' => 'base64:'.base64_encode(str_repeat('k', 32))]);
@@ -38,17 +41,17 @@ final class ReactTest extends TestCase
     }
 
     #[Test]
+    public function it_conforms(): void
+    {
+        self::assertRendererConforms(React::class);
+    }
+
+    #[Test]
     public function it_shares_its_modules_with_those_of_the_host(): void
     {
         foreach ((new React)->bundle()->shared() as $file) {
             $this->get("/vendor/halogen-react/{$file}")->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
         }
-    }
-
-    #[Test]
-    public function it_holds_the_bundle_of_the_wires_version(): void
-    {
-        $this->assertStringEqualsFile((new React)->bundle()->directory.'/version.json', '{"schema":1}'."\n");
     }
 }
 

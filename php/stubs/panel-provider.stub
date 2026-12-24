@@ -4,7 +4,7 @@ namespace {{ namespace }};
 
 use {{ rendererClass }};
 use {{ userClass }};
-use Halogen\Panel;
+{{ imports }}use Halogen\Panel;
 use Halogen\PanelProvider;
 use Illuminate\Support\Facades\Gate;
 

@@ -9,11 +9,11 @@ use Halogen\Export\ExportColumn;
 use Halogen\Export\Exporter;
 use Halogen\Export\Xlsx;
 use Halogen\Resource;
+use Halogen\Support\OpenSpout;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
-use OpenSpout\Writer\XLSX\Writer;
 
 /** @internal */
 final class ExporterMakeCommand extends TransferMakeCommand
@@ -37,8 +37,9 @@ final class ExporterMakeCommand extends TransferMakeCommand
         $columns = $this->option('generate') ? $this->unlisted($resource, $model) : [];
         $lines = implode('', array_map(fn (string $column): string => "\n            ExportColumn::make(\${$variable}->{$column}),", $columns));
         $formats = $this->option('xlsx') ? '->formats(new Csv, new Xlsx)' : '';
-        if ($this->option('xlsx') && ! class_exists(Writer::class)) {
-            $this->components->warn('A workbook needs OpenSpout: run composer require openspout/openspout.');
+        $problem = app(OpenSpout::class)->problem();
+        if ($this->option('xlsx') && $problem !== null) {
+            $this->components->warn(ucfirst($problem));
         }
 
         return [
