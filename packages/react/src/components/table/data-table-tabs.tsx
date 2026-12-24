@@ -42,7 +42,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
                         key={tab.name}
                         value={tab.name}
                         data-halogen-tab={tab.name}
-                        className="after:bg-primary"
+                        className="after:bg-ring"
                         data-halogen-state={tab.name === active ? 'active' : 'inactive'}
                     >
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
