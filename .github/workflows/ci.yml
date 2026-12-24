@@ -65,7 +65,7 @@ jobs:
             # What every language's Forge reads or serves.
             forge: &forge
               - 'examples/forge/**'
-              - 'rust/examples/demo/{plugins,resources}/**'
+              - 'rust/examples/demo/resources/**'
               - 'rust/examples/demo/package.json'
               - 'rust/examples/demo/vite.halogen.config.ts'
             copies:
@@ -142,7 +142,7 @@ jobs:
       - uses: ./.github/actions/build-copies
       - run: npm run copies:check
       # The Redirects plugin's stylesheet is committed with its sources, which the build above rebuilt it from.
-      - run: git diff --exit-code -- rust/examples/demo/plugins/redirects/dist
+      - run: git diff --exit-code -- examples/forge/plugins/redirects/dist
 
   frontend:
     needs: changes
@@ -168,7 +168,7 @@ jobs:
         name: Run a plugin's element cases on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what an author resolves
           npm pack --workspace @halogenhq/core --workspace @halogenhq/conformance --pack-destination "$RUNNER_TEMP"
-          cp -R rust/examples/demo/plugins/redirects "$RUNNER_TEMP/plugin"
+          cp -R examples/forge/plugins/redirects "$RUNNER_TEMP/plugin"
           cd "$RUNNER_TEMP/plugin"
           npm install "$RUNNER_TEMP"/halogenhq-*.tgz
           npm test

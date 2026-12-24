@@ -61,7 +61,7 @@ var langFiles embed.FS
 
 var translations, _ = fs.Sub(langFiles, "lang")
 
-// The same files as the Rust crate's dist. fs.Sub fails only on a path that isn't valid, which this one is.
+// A copy of examples/forge/plugins/redirects/dist. fs.Sub fails only on a path that isn't valid, which this one is.
 var bundle, _ = fs.Sub(dist, "dist")
 
 // User is what the plugin needs of the application's user: who keeps the

@@ -13,7 +13,7 @@ It is The Forge's plugin, the Go half of the Rust crate `halogen-redirects` in `
 - The editors' notice at the end of the sidebar's navigation of the redirects that lead nowhere, with their list as a CSV file at `GET {panel}/redirects/broken-links`.
 - The listeners that keep a renamed post's old link and refuse a new post a link that leads elsewhere, in the save's transaction.
 
-Its custom elements are plain ES modules in `dist/`, which every renderer hosts. They are built once, in the Rust crate, and this module embeds a copy of them, so an application builds nothing and needs no Node. The Forge's tests check that the copy and the props' schemas in `resources/js/halogen` equal the crate's.
+Its custom elements are plain ES modules in `dist/`, which every renderer hosts. This module embeds them, so an application builds nothing and needs no Node.
 
 ## Installation
 
@@ -95,7 +95,7 @@ DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects go test ./...
 
 The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The tests' fixtures create a posts table and add the foreign key above, as an application does, and `halogentest.AssertPluginConforms` checks the banner's and the notice's props against `resources/js/halogen`.
 
-The stylesheet and the custom elements are the Rust crate's: change them there, run its `npm run build`, and copy `dist/` and the `*.schema.json` files of `resources/js/halogen` here.
+`dist`, `lang/vi.json` and the props' schemas in `resources/js/halogen` are copies of [`examples/forge/plugins/redirects`](../../../../../examples/forge/plugins/redirects). Change them there, then run `npm run build --workspace halogen-redirects` and `node scripts/copies.mjs copy examples/forge/plugins/redirects` at the repository's root.
 
 ## License
 

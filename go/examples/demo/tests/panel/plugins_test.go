@@ -1,10 +1,8 @@
 package panel
 
 import (
-	"bytes"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -32,44 +30,6 @@ var redirectsSchemas = os.DirFS("../../plugins/redirects/resources/js/halogen")
 
 func TestTheRedirectsPluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, admin.Panel(), "redirects", redirectsSchemas)
-}
-
-// The plugin's bundle is built once, in the Rust crate, and the Go module
-// carries a copy of it and of its props' schemas.
-func TestThePluginsBundleIsTheRustCrates(t *testing.T) {
-	crate := filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "demo", "plugins", "redirects")
-	for _, dir := range []string{"dist", filepath.Join("resources", "js", "halogen")} {
-		copied := os.DirFS(filepath.Join("..", "..", "plugins", "redirects", dir))
-		names, err := fs.Glob(copied, "*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, name := range names {
-			ours, err := fs.ReadFile(copied, name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			theirs, err := os.ReadFile(filepath.Join(crate, dir, name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(ours, theirs) {
-				t.Errorf("plugins/redirects/%s/%s isn't the crate's: copy it from %s", dir, name, crate)
-			}
-		}
-		crateFiles, err := filepath.Glob(filepath.Join(crate, dir, "*"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, file := range crateFiles {
-			name := filepath.Base(file)
-			if dir == "dist" || strings.HasSuffix(name, ".schema.json") {
-				if !slices.Contains(names, name) {
-					t.Errorf("plugins/redirects/%s has no copy of the crate's %s", dir, name)
-				}
-			}
-		}
-	}
 }
 
 func TestBothPanelsBoot(t *testing.T) {

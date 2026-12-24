@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "BrokenLinksNoticeProps",
+    "description": "What `BrokenLinksNotice` receives as `props`.",
+    "type": "object",
+    "properties": {
+        "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many redirects lead to a post that no longer exists.",
+            "maximum": 9007199254740991
+        },
+        "url": {
+            "type": "string",
+            "description": "Where their list downloads, as a CSV file."
+        },
+        "lead": {
+            "type": "string",
+            "description": "How many lead nowhere, in the user's language."
+        },
+        "download": {
+            "type": "string",
+            "description": "The label of the link to their list, in the user's language."
+        }
+    },
+    "required": [
+        "count",
+        "url",
+        "lead",
+        "download"
+    ],
+    "additionalProperties": false
+}

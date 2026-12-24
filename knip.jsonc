@@ -11,7 +11,8 @@
         "packages/svelte/src/components/ui/**": ["exports", "files", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
-        "rust/examples/demo/**/*.schema.d.ts": ["types"]
+        "rust/examples/demo/**/*.schema.d.ts": ["types"],
+        "examples/forge/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
         // `scripts/copies.json` copies `lucide-static`'s drawings into every backend, and the conformance package's
@@ -70,8 +71,8 @@
             "vite": { "config": ["vite.halogen.config.ts", "resources/{vue,svelte}/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
-        // The plugin's crate embeds its module and its stylesheet from `dist`.
-        "rust/examples/demo/plugins/redirects": {
+        // Each language's plugin embeds a copy of its module and its stylesheet from `dist`.
+        "examples/forge/plugins/redirects": {
             "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
