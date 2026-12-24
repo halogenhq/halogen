@@ -68,6 +68,11 @@ export function cartesianShape(chart: Chart, options: CartesianOptions): Cartesi
     };
 }
 
+// How wide a category's label gets beside horizontal bars: half of the chart, and the tooltip and the table have it whole.
+export function categoryRoom(chartWidth: number): number {
+    return chartWidth / 2;
+}
+
 // Whether a tooltip lists the series `key` at `row`: not a total, and once where the two stretches of a line meet.
 export function isListed(chart: Chart, key: string, row: number): boolean {
     return key !== TOTAL && (!key.startsWith('progress') || row === chart.labels.length - 1);

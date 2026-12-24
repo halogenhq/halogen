@@ -1,6 +1,13 @@
 import type { Chart } from '@halogenhq/core';
 import type { ChartFormats } from '@halogenhq/core/chart';
-import { progressKey, seriesKey, TOTAL, type CartesianShape, type ChartRow } from '@halogenhq/core/chart-shape';
+import {
+    categoryRoom,
+    progressKey,
+    seriesKey,
+    TOTAL,
+    type CartesianShape,
+    type ChartRow,
+} from '@halogenhq/core/chart-shape';
 import {
     AXIS,
     extentOf,
@@ -89,10 +96,9 @@ export function cartesianLayout({ chart, shape, size, rtl, measure, format, with
     const domain: [number, number] = [ticks[0], ticks[ticks.length - 1]];
 
     const written = ticks.map((value) => ({ value, text: format.value(value) }));
-    // A label beside horizontal bars takes up to half the chart, and the tooltip and the table have it whole.
     const named = chart.labels.map((label, value) => {
         const text = format.label(label);
-        return { value, text: horizontal ? fitted(text, size.width / 2, measure) : text };
+        return { value, text: horizontal ? fitted(text, categoryRoom(size.width), measure) : text };
     });
 
     // Room for the half of the last label, and of the highest value's, past the plot.
