@@ -43,7 +43,7 @@ You may change what the command writes:
 
 | Option | Does |
 |---|---|
-| `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel, which is React, Vue or Svelte. |
+| `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel alone. |
 | `--vendor acme` | Put your name in front of the package's name. |
 | `--migration` | Add a migration, for a plugin with a table. |
 

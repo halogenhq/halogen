@@ -48,7 +48,7 @@ If no field, column or filter fits your data, you may write a [custom component]
 
 There are two ways to write one:
 
-- A component for your panel's renderer is written in React, Vue or Svelte. It uses [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
+- A component for your panel's [renderer](../getting-started/installation.md#choosing-a-renderer), the package that draws the panel with React, Vue or Svelte. You write it in the same framework, with [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
 - A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in every panel, whichever renderer draws it, so choose it for a plugin that you want to share.
 
 ## Sharing your changes
@@ -65,7 +65,7 @@ Your components run in the browser, so a user can read everything they receive. 
 
 ## Writing your own renderer [#renderer-integration]
 
-A renderer is the package that draws the panel in the browser. Halogen comes with [three of them](../getting-started/installation.md#choosing-a-renderer), for React, Vue and Svelte. If you want to draw the whole panel in your own way, or with another framework, you may write one. This is a large task, because it has to draw every page and component that Halogen has.
+If you want to draw the whole panel in your own way, or with a framework that Halogen has no renderer for, you may write a renderer. This is a large task, because it has to draw every page and component that Halogen has.
 
 :::rust
 Implement `Renderer` in a crate of its own, which embeds the files that your frontend builds. This one draws the panel with Solid:

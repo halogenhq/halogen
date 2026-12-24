@@ -112,7 +112,7 @@ Add Halogen and the crate of your renderer:
 cargo add halogen@0.6 halogen-{renderer}@0.6
 ```
 
-Next, register the provider that adds Halogen's commands. Its type is your renderer, which the installer then writes into the panel. This sample uses React. For Vue, write `halogen_vue::Vue`, and for Svelte, `halogen_svelte::Svelte`. Keep your other providers beside it:
+Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
 :::
 
 :::go

@@ -74,13 +74,15 @@ npm run check
 npm run types:check
 ```
 
-To run the tests of one package, name its workspace. For example, this draws every built-in component with the React renderer. For another one, write `@halogenhq/vue` or `@halogenhq/svelte`:
+To run the tests of one package, name its workspace. For example, this draws every built-in component with the React renderer:
 
 ```sh
 npm test --workspace @halogenhq/react -- corpus
 ```
 
-Each language contains a copy of the built renderer. If your local tests need your changes to it, build the copies, and compare them with their sources:
+For the other renderers, the workspaces are `@halogenhq/vue` and `@halogenhq/svelte`.
+
+Each language contains a copy of the built renderers. If your local tests need your changes to them, build the copies, and compare them with their sources:
 
 ```sh
 npm run copies

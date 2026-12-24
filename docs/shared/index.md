@@ -14,7 +14,7 @@ related:
 
 A renderer is the package that draws a panel in the browser. If you want to draw the whole panel in your own way, or with another framework, you may build one. The pages of this section describe everything it needs to know.
 
-Most teams use a renderer that comes with Halogen. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
+Halogen comes with three renderers, for React, Vue and Svelte, and most teams use one of them. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
 
 The section also helps when you write a custom element, read the panel's data from a test, or connect another client to the assistant.
 
@@ -78,7 +78,7 @@ These pages describe the code that runs in the browser:
 
 You need an Inertia adapter for your framework. Everything that doesn't depend on a framework is in `@halogenhq/core`, such as validation, conditions, selections and drafts. Your renderer draws the result.
 
-The entry files of Halogen's own renderers are good examples to read beside these steps. There is one for [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx) and one for [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/app.ts).
+Read the entry file of one of Halogen's own renderers beside these steps, such as the one for [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx) or for [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/app.ts).
 
 ### Starting the application
 

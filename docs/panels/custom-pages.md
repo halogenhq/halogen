@@ -469,11 +469,9 @@ Then build the module:
 npm run build:halogen
 ```
 
-Halogen draws the sidebar, the title and the header actions around your component. If you want to change this frame, give the page a `layout` function. It receives the props of the page and returns the title, and it may also return the breadcrumbs, the heading, the description, or buttons that go before the server's actions.
+Halogen draws the sidebar, the title and the header actions around your component. To change this frame, you may give the page a `layout` function. It receives the props of the page and returns the title. It may also return the breadcrumbs, the heading, the description, or buttons that go before the server's actions.
 
-Where you write the function depends on the framework. In React, it is a property of the component. In Vue, it is an option that you set with `defineOptions`. In Svelte, you export it from the `<script module>` block.
-
-The function is optional. A custom element changes its breadcrumbs by sending a `halogen-layout` event.
+Each framework has its own place for the function. In React, it is a property of the component. In Vue, you set it with `defineOptions`. In Svelte, you export it from the `<script module>` block. A custom element sends a `halogen-layout` event instead, to change its breadcrumbs.
 
 ## Available methods
 

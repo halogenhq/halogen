@@ -21,16 +21,17 @@ The names on this page are the exports of that package. Leave the package out of
 
 ## Using them in your framework [#frameworks]
 
-The packages for React, Vue and Svelte export the same names, and the props have the same names too. How you pass content, or read a value, depends on the framework:
+The packages for React, Vue and Svelte export the same names, and the props have the same names too. A hook is a function that gives your component what the panel knows, which Vue calls a composable. How you pass content or read a value depends on the framework:
 
 | To | React | Vue | Svelte |
 |---|---|---|---|
 | Fill in content, such as `actions` | A prop: `actions={…}` | A slot: `<template #actions>` | A snippet: `{#snippet actions()}` |
 | Follow a change, such as `onOpenChange` | A prop: `onOpenChange={…}` | An event: `@update:open="…"` | A prop: `onOpenChange={…}` |
 | Control a value, such as `open` | `open` with `onOpenChange` | `v-model:open` | `bind:open` |
+| Give a hook a value that changes | The value itself | A function that returns it | A function that returns it, also for a fixed value: `useIsBelow(() => 'sm')` |
 | Read what a hook returns | The value itself | A ref, so write `isPhone.value` in the script and `isPhone` in the template | An object, so write `isPhone.current` |
 
-The tables on this page use the names of the props in React.
+If a hook returns a function, such as `useTranslator`, you call it directly in all three. The tables on this page use the names of the props in React.
 
 ## Basic controls [#controls]
 
@@ -98,15 +99,13 @@ You may show one of the panel's forms in a page of your own. `useFormStore` keep
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/order-form.{ext}]{meta='title="resources/js/halogen/components/order-form.{ext}"'}
 
-`components` are the fields from the server. `resourceUrl` is where the selects of the form find their options.
-
-In React, you pass the options of the form to `useFormStore` as an object. In Vue and Svelte, you pass a function that returns them, so that the form follows a value that changes.
+`components` are the fields from the server, and `operation` is `create`, `edit` or `view`. `resourceUrl` is where the selects of the form find their options.
 
 The store doesn't draw your component again when a value changes. Read what you need using `useFormSelector`, as the button does with `processing`. You may read `values`, `submitted`, `errors`, `isDirty`, `processing`, `uploading` and `validating`. `submitted` holds only the values that would be sent. It leaves out disabled fields, and hidden ones unless they have `dehydratedWhenHidden`.
 
 ### Options of a form
 
-`operation` is `create`, `edit` or `view`. These are the other options of `useFormStore`:
+`useFormStore` also takes these options:
 
 | Option | Does |
 |---|---|
@@ -163,7 +162,7 @@ The [assistant](../ai-and-api/assistant.md) may suggest values. `suggest(suggest
 
 ## Hooks
 
-Hooks give your component what the panel knows, such as the user's language. Vue calls them composables. This one shows a number of results in words, or as a short number on a phone:
+This component uses four hooks to show a number of results in words, or as a short number on a phone:
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/result-count.{ext}]{meta='title="resources/js/halogen/components/result-count.{ext}"'}
 
@@ -171,13 +170,11 @@ These hooks are available:
 
 | Hook | Returns |
 |---|---|
-| `useTranslator()` | The function that translates a message, as in `t('controls.results', { count: 1 })`. You call it directly in every framework. |
+| `useTranslator()` | The function that translates a message, as in `t('controls.results', { count: 1 })`. |
 | `useFormattingLocale()`, `useTimeZone()` | Text such as `en` and `Europe/Paris`. Pass them to [`formatNumber` and `formatDate`](../shared/javascript-packages.md#numbers-and-dates). |
 | `useIsWriting()` | `true` while a save is on its way. |
 | `useIsBelow(breakpoint)` | Whether the window is narrower than a breakpoint, such as `sm` or `lg`. |
 | `useUnsavedChanges(isDirty)` | Nothing. While `isDirty` is `true`, it keeps the page when the session ends, and asks before the user leaves, unless [the panel turns the question off](../forms/drafts-and-autosave.md#warning-before-leaving-a-form). |
-
-In Vue, `isDirty` may be a ref or a function. In Svelte, `isDirty` and `breakpoint` are functions, as in `useIsBelow(() => 'sm')`.
 
 ## Messages and the frame of the page
 
