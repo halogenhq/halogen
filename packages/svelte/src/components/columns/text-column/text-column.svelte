@@ -49,6 +49,7 @@
 {:else if isBlank(shown)}
     <CellLink {link}><Placeholder text={column.placeholder} /></CellLink>
 {:else}
+    <!-- A card's title draws its parts inline, where a space between them would show. -->
     <span class={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
         {#if icon && !badgeIcon}
             <!-- The text sets the value's baseline, which the icon before it would set at its bottom edge. -->
@@ -58,8 +59,7 @@
             </span>
         {:else}
             {@render block()}
-        {/if}
-        {#if column.copyable}
+        {/if}{#if column.copyable}
             <Button
                 variant="ghost"
                 size="icon-xs"

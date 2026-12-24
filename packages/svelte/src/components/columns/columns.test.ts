@@ -142,7 +142,7 @@ describe('TextColumnCell', () => {
     it('shows the record’s description below the value', () => {
         const column = { ...base, component: 'TextColumn', description: 'slug' } as Column;
         const { container } = show(ColumnCell, { column, value: 'Hello', record: { slug: 'hello' } });
-        expect(textOf(container)).toBe('Hello hello');
+        expect(textOf(container)).toBe('Hellohello');
     });
 
     it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
@@ -194,7 +194,7 @@ describe('TextColumnCell', () => {
         const column = { ...base, limitList: 1, expandableLimitedList: true };
         const { container } = show(TextColumnCell, { column, value: ['rust', 'ops', 'async'], record: {} });
         await fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
-        expect(textOf(container)).toBe('rust, ops, async Show less');
+        expect(textOf(container)).toBe('rust, ops, asyncShow less');
         await fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
         expect(screen.getByRole('button', { name: 'Show 2 more' }).getAttribute('aria-expanded')).toBe('false');
     });
