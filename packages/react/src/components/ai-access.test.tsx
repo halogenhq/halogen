@@ -166,6 +166,20 @@ describe('AiAccess', () => {
         await waitFor(() => expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull());
     });
 
+    it('gives the focus back to New token as Escape closes its sheet on a phone', async () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        // jsdom scrolls nothing, and UI SDK's sheet scrolls itself into place.
+        Element.prototype.scrollTo = () => {};
+        render(<AiAccess state={state()} />);
+        const opener = screen.getByRole('button', { name: 'New token' });
+        opener.focus();
+        fireEvent.click(opener);
+        const name = await screen.findByLabelText('Name');
+        await waitFor(() => expect(document.activeElement).toBe(name));
+        fireEvent.keyDown(name, { key: 'Escape' });
+        await waitFor(() => expect(document.activeElement).toBe(opener));
+    });
+
     it("creates a token from inside the profile's own form without submitting that form", async () => {
         const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
