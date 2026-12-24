@@ -96,9 +96,9 @@ export function PageActionsBar({ isDock = false, children }: { isDock?: boolean;
         <div
             data-page-actions-bar=""
             className={cn(
-                'fixed inset-x-0 bottom-0 z-20 flex items-center justify-end gap-2 border-t bg-background px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+(--spacing(2.5)))] empty:hidden [:root:has([data-sticky-action-bar])_&]:hidden',
+                'fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-end gap-2 border-t bg-background px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+(--spacing(2.5)))] empty:hidden [:root:has([data-sticky-action-bar])_&]:hidden',
                 isDock
-                    ? '[&_[data-toolbar-primary]]:flex-1 [&_[data-toolbar-primary]>*]:flex-1 [&>[role=group]]:flex-1'
+                    ? '[&_[data-toolbar-primary]]:flex-1 [&_[data-toolbar-primary]>*]:flex-1 [&>[role=group]]:grow [&>[role=group]]:basis-40'
                     : '[&>[role=group]]:justify-end',
             )}
         >
@@ -142,7 +142,7 @@ export function PageHeader({
                     className={cn(
                         'grid min-w-0 gap-x-4 gap-y-0.5 sm:gap-y-1',
                         actions &&
-                            'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,max-content)_minmax(30%,1fr)]',
+                            'grid-cols-[minmax(0,1fr)_fit-content(60%)] sm:grid-cols-[minmax(0,max-content)_minmax(30%,1fr)]',
                     )}
                 >
                     <h1
@@ -159,7 +159,7 @@ export function PageHeader({
                         // that the links to the next record keep their place.
                         <div
                             className={cn(
-                                'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
+                                'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden max-sm:flex-wrap sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
                                 description && 'sm:min-h-15',
                             )}
                         >
