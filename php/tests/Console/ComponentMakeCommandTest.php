@@ -4,12 +4,24 @@ declare(strict_types=1);
 
 use Halogen\Panel;
 use Halogen\Panels;
+use Halogen\Renderer;
+use Halogen\RendererBundle;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 uses(ScratchTestCase::class);
+
+final class PartRenderer implements Renderer
+{
+    public function bundle(): RendererBundle
+    {
+        $plain = (new PlainRenderer)->bundle();
+
+        return new RendererBundle('part', $plain->directory, $plain->pages, 'part', '@acme/part', $plain->stubs);
+    }
+}
 
 /** @param list<string> $expected */
 it('writes what a resource names and the component that draws it, on the renderer of the panel', function (string $name, string $kind, array $expected) {
@@ -28,6 +40,16 @@ it('writes what a resource names and the component that draws it, on the rendere
     ['MapThumb', 'column', ['use Halogen\Table\CustomColumn;', '@param Column<Model, mixed> $column', 'make(Column $column): CustomColumn']],
     ['MapView', 'entry', ['use Halogen\Entries\CustomEntry;', 'make(Column $column): CustomEntry']],
 ]);
+
+it('imports a component that is no script with its extension', function () {
+    app(Panels::class)->add(Panel::make('admin')->renderer(PartRenderer::class)->accessFor('open-admin')->definition());
+    File::ensureDirectoryExists(base_path('stubs/halogen'));
+    File::put(base_path('stubs/halogen/component.field.part.stub'), "{{ name }}\n");
+    ScratchTestCase::command('make:halogen-component', ['name' => 'MapPicker'])->assertSuccessful();
+
+    expect(File::get(resource_path('js/halogen/components/map-picker.part')))->toBe("MapPicker\n")
+        ->and(File::get(resource_path('js/halogen-extensions.ts')))->toContain("import('./halogen/components/map-picker.part')");
+});
 
 it('writes a custom element, and registers each in the module once', function () {
     ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--element' => true])

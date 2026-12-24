@@ -71,7 +71,7 @@ final class AssetModule
         return new self("/vendor/{$namespace}/".ltrim($path, '/'), $directory);
     }
 
-    /** @param string $id The renderer that the module is written for, such as `react`. One of custom elements runs on any. */
+    /** @param string $id The ID of the renderer that the module is written for. One of custom elements runs on any. */
     public function renderer(string $id): self
     {
         $this->renderer = $id;

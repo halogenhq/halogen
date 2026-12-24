@@ -24,11 +24,10 @@ import (
 // browser fills. A page that the server can't render falls back to the
 // shell, which the browser draws the page over.
 //
-// The renderer's package of its own gives module, which only an application
-// that renders on the server then embeds, as halogenhq.dev/halogen/react/ssr
-// does for React:
+// The package ssr beside the renderer's gives module, which only an
+// application that renders on the server then embeds:
 //
-//	panel.Renderer(react.New()).SSR(ssr.Module())
+//	panel.Renderer(renderer.New()).SSR(ssr.Module())
 //
 // It is one ES module that runs on Node with no other package, and reads
 // halogen.json beside itself, where halogen:ssr writes messages, the catalog

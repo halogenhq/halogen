@@ -290,13 +290,17 @@ func (m assetModule) function(entry registration) string {
 	return "registerHalogenComponent"
 }
 
-// Vite resolves a renderer's component's extension, as the renderer's own imports leave it out.
+// Vite resolves the extension of a script alone, and TypeScript refuses a script's in an import.
 func (m assetModule) call(entry registration) string {
 	if m.renderer == nil {
 		file := strings.TrimPrefix(entry.file, "public/halogen/")
 		return fmt.Sprintf("registerHalogenElement('%s', '%s', () => import('./%s'));", entry.name, entry.tag, file)
 	}
-	file := strings.TrimSuffix(strings.TrimPrefix(entry.file, "resources/js/"), path.Ext(entry.file))
+	file := strings.TrimPrefix(entry.file, "resources/js/")
+	switch extension := path.Ext(file); extension {
+	case ".js", ".jsx", ".ts", ".tsx":
+		file = strings.TrimSuffix(file, extension)
+	}
 
 	return fmt.Sprintf("%s('%s', () => import('./%s'));", m.function(entry), entry.name, file)
 }

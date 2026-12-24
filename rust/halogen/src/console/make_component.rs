@@ -141,10 +141,13 @@ impl Module<'_> {
         };
         let import = file.strip_prefix(directory).unwrap_or(file);
         let (function, call) = match self {
-            // Vite resolves the component's extension, as the renderer's own imports leave it out.
+            // Vite resolves the extension of a script alone, and TypeScript refuses a script's in an import.
             Self::Extensions(_) => {
                 let function = registration.listed.function();
-                let import = import.rsplit_once('.').map_or(import, |(path, _)| path);
+                let import = match import.rsplit_once('.') {
+                    Some((path, "js" | "jsx" | "ts" | "tsx")) => path,
+                    _ => import,
+                };
                 (function, format!("{function}('{name}', () => import('./{import}'));"))
             }
             Self::Elements => (
@@ -691,6 +694,29 @@ mod tests {
                 .iter()
                 .any(|note| matches!(note, Note::Snippet(title, _) if title.starts_with("Install"))),
             "the module exists now"
+        );
+    }
+
+    #[test]
+    fn a_component_that_is_no_script_is_imported_with_its_extension() {
+        let project = empty();
+        let mut renderer = PanelRenderer::of::<Fixture>();
+        renderer.extension = "part";
+
+        make(
+            &project.0,
+            &Module::Extensions(&renderer),
+            "MapPicker",
+            Kind::Field,
+            false,
+        )
+        .unwrap();
+
+        assert!(project.exists("resources/js/halogen/components/map-picker.part"));
+        assert!(
+            project
+                .read(EXTENSIONS)
+                .contains("import('./halogen/components/map-picker.part')")
         );
     }
 

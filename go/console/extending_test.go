@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 )
 
 func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.T) {
@@ -63,6 +66,24 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	client.Command("make:halogen-component Rating --hook").AssertFailed().AssertErrorOutputContains("--hook writes a custom element")
 	client.Command("make:halogen-component Rating --entry --column").AssertFailed().AssertErrorOutputContains("one kind of component")
 	client.Command("make:halogen-component MapPicker --element").AssertFailed().AssertErrorOutputContains("is there already")
+}
+
+// partRenderer writes components in files that are no scripts.
+type partRenderer struct{ *halogentest.FixtureRenderer }
+
+func (r partRenderer) Bundle() halogen.RendererBundle {
+	bundle := r.FixtureRenderer.Bundle()
+	bundle.Extension = "part"
+
+	return bundle
+}
+
+func TestAComponentThatIsNoScriptIsImportedWithItsExtension(t *testing.T) {
+	module := assetModule{renderer: partRenderer{halogentest.NewFixtureRenderer()}}
+	call := module.call(registration{name: "MapPicker", file: module.file("components", "map-picker")})
+	if want := "registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker.part'));"; call != want {
+		t.Errorf("the module registers it with %s, not %s", call, want)
+	}
 }
 
 func TestTheGeneratorsNeedAPanel(t *testing.T) {
