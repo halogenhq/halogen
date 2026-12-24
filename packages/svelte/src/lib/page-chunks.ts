@@ -24,6 +24,7 @@ export const chunks = {
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.svelte'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters.svelte'),
+    dashboardFilterTrigger: () => import('@/components/widgets/dashboard-filter-trigger.svelte'),
     headerActions: () => import('@/components/actions/page-header-actions.svelte'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.svelte'),
@@ -54,7 +55,7 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         startWidgets(dashboard.widgets);
         if (dashboard.headerActions?.length) void chunks.headerActions();
         if (!dashboard.filters) return;
-        void chunks.dashboardFilters();
+        void (dashboard.filtersInModal ? chunks.dashboardFilterTrigger() : chunks.dashboardFilters());
         startForm(dashboard.filters);
     },
     'Halogen/Pages/Show': ({
