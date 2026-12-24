@@ -2,8 +2,9 @@
 import { type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChartControls, chartMarks, ChartWidget } from '@/components/widgets/chart';
+import { ChartControls, chartMarks, ChartTools, ChartWidget } from '@/components/widgets/chart';
 import { english } from '@/test/catalog';
 
 beforeEach(() => {
@@ -26,7 +27,17 @@ const weekly: Chart = {
 };
 
 function draw(data: Chart, heading: string | null = 'Posts') {
-    return render(<ChartWidget data={data} heading={heading} />);
+    return render(<ChartCard data={data} heading={heading} />);
+}
+
+function ChartCard({ data, heading }: { data: Chart; heading: string | null }) {
+    const [withData, setWithData] = useState(false);
+    return (
+        <>
+            <ChartTools data={data} heading={heading} withData={withData} onWithData={setWithData} />
+            <ChartWidget data={data} heading={heading} withData={withData} />
+        </>
+    );
 }
 
 function showData() {
@@ -43,7 +54,15 @@ describe('ChartWidget', () => {
     it('names its drawing and its legend after the chart', async () => {
         draw({ ...weekly, datasets: [...weekly.datasets, { label: 'Drafts', data: [1, 2] }] });
         expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-        expect(screen.getByRole('group', { name: 'Posts legend' })).toBeTruthy();
+        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('PostsDrafts');
+    });
+
+    it("lists a pie's slices in its legend, and leaves one series without one", () => {
+        draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
+        expect(screen.getByRole('list', { name: 'Posts legend' }).textContent).toBe('ZebraAnt');
+        cleanup();
+        draw(weekly);
+        expect(screen.queryByRole('list')).toBeNull();
     });
 
     it('lists its values with each bucket in full, and says that the last one is still in progress', () => {
@@ -57,7 +76,7 @@ describe('ChartWidget', () => {
         draw(weekly);
         expect(screen.queryByRole('table')).toBeNull();
         showData();
-        expect(screen.getByRole('button', { name: 'Show the data' }).getAttribute('aria-expanded')).toBe('true');
+        expect(screen.getByRole('button', { name: 'Hide the data' }).getAttribute('aria-expanded')).toBe('true');
         expect(within(screen.getByRole('group', { name: 'Data of Posts' })).getByRole('table')).toBeTruthy();
     });
 
@@ -81,7 +100,7 @@ describe('ChartWidget', () => {
             return box;
         };
         expect((['bar', 'line', 'doughnut', 'radar'] as const).map((type) => height({ ...weekly, type }))).toEqual(
-            Array(4).fill('256px'),
+            Array(4).fill('220px'),
         );
         expect(height(weekly, 'compact')).toBe('160px');
         expect(height({ ...weekly, maxHeight: 120 })).toBe('120px');

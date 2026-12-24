@@ -567,6 +567,7 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
+            isCard={!embedded || !!embedded.isCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}
             savedViews={views}

@@ -27,6 +27,8 @@ import type { HeadingLevel } from '@/components/table/list-frame';
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
+    // On a card of its own, as a list, rather than on the embedding page's surface.
+    isCard?: boolean;
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;

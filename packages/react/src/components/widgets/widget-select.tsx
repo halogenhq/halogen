@@ -2,6 +2,7 @@ import { afterWrites } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 
 // The widget's name, under which the query string carries its own keys, as `revenue[filter]=year`, and its prop, which
 // a pick reloads alone.
@@ -13,11 +14,13 @@ type Props = {
     queryKey: string;
     value: string;
     items: { value: string; label: string }[];
+    // Without a box, beside a label that says what it is of.
+    quiet?: boolean;
 };
 
 // A chart's filter or a stat's range. The reload waits for a save in flight, whose page would replace what loads before
 // it, and the select shows the pick while it loads.
-export function WidgetSelect({ label, reload, queryKey, value, items }: Props) {
+export function WidgetSelect({ label, reload, queryKey, value, items, quiet = false }: Props) {
     const [picked, setPicked] = useState<string | null>(null);
     const pick = async (next: string | null) => {
         if (!next || next === value) return;
@@ -31,7 +34,13 @@ export function WidgetSelect({ label, reload, queryKey, value, items }: Props) {
     };
     return (
         <Select items={items} value={picked ?? value} onValueChange={pick}>
-            <SelectTrigger aria-label={label} size="sm">
+            <SelectTrigger
+                aria-label={label}
+                size="sm"
+                className={cn(
+                    quiet && 'border-transparent bg-transparent font-medium hover:bg-muted dark:bg-transparent',
+                )}
+            >
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
