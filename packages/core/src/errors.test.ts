@@ -59,10 +59,13 @@ describe('errorDescription', () => {
         'errors.descriptions.not_found': 'It is gone.',
     });
 
-    it("says a 403's and a 410's own message, and any other status's description", () => {
+    it("says a 402's, a 403's and a 410's own message, and any other status's description", () => {
         expect(errorDescription(t, { status: 403, message: 'Only editors publish.' })).toBe('Only editors publish.');
         expect(errorDescription(t, { status: 410, message: 'The link expired.' })).toBe('The link expired.');
         expect(errorDescription(t, { status: 403, message: '' })).toBe('You may not open this page.');
+        expect(errorDescription(t, { status: 402, message: 'The Forge has no subscription.' })).toBe(
+            'The Forge has no subscription.',
+        );
         expect(errorDescription(t, { status: 404, message: 'Not Found' })).toBe('It is gone.');
     });
 });
