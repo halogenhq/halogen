@@ -59,7 +59,8 @@
                 "src/index.ts",
                 "src/lib/browser-only.ts",
                 "src/test/server-render.mjs",
-                "src/**/*.test-d.ts"
+                "src/**/*.test-d.ts",
+                "samples/**/*.{ts,svelte}"
             ],
             "vite": { "config": ["vite.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
         },
