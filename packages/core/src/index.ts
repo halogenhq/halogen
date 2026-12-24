@@ -51,7 +51,16 @@ export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
 export { fieldOptions } from './custom';
-export { isObject, keepSame, keyValueOf, keyValuePairs, sameItems, sameJson, type KeyValuePair } from './json';
+export {
+    isObject,
+    keepSame,
+    keyValueOf,
+    keyValuePairs,
+    sameItems,
+    sameJson,
+    type KeptRecord,
+    type KeyValuePair,
+} from './json';
 export {
     isBuiltin,
     isBuiltinColumn,
