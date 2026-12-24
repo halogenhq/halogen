@@ -135,7 +135,7 @@ const appearance: CalendarOptions = {
     rowEventInnerClass: 'flex min-w-0 flex-col py-1 ps-1 @5xl/calendar:px-2',
     rowEventTimeClass: 'tabular-nums',
     rowEventTitleClass: 'min-w-0 font-medium wrap-break-word whitespace-normal',
-    columnEventClass: 'ring ring-card',
+    columnEventClass: 'border-s-3 ring ring-card',
     columnEventInnerClass: ({ isShort }) =>
         cn('flex px-1.5 py-0.5', isShort ? 'flex-row items-center gap-1' : 'flex-col'),
     columnEventTimeClass: 'overflow-hidden whitespace-nowrap tabular-nums opacity-80',

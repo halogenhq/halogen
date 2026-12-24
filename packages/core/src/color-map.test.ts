@@ -62,6 +62,11 @@ describe('the colour map', () => {
         );
     });
 
+    it("tints a calendar's record strongly in a colour of its own, and lightly in the primary, which may be ink", () => {
+        expect(colorClass('custom:brand', 'event').split(' ')).toContain('bg-(--tone)/30');
+        expect(colorClass('primary', 'event').split(' ')).toContain('bg-(--tone)/10');
+    });
+
     it("keeps a gray surface's hairline and an unchecked gray track's input boundary", () => {
         expect(colorClass('gray', 'surface')).toBe('border-border bg-muted text-foreground color-gray');
         expect(colorClass('gray', 'unchecked')).toBe('data-unchecked:bg-input color-gray');
