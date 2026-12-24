@@ -1,4 +1,4 @@
-import { createApp, type VNodeChild } from 'vue';
+import { createApp, defineComponent, h, type Component, type VNodeChild } from 'vue';
 import { afterEach } from 'vitest';
 import { providePanel } from '@/lib/panel-context';
 
@@ -35,4 +35,12 @@ export function run<Result>(use: () => Result) {
         return () => null;
     });
     return { result, unmount };
+}
+
+// Mounts a template, whose tags are `parts` and whose names are what `setup` returns.
+export function renderTemplate(template: string, parts: Record<string, Component>, setup: () => object = () => ({})) {
+    return render(() => {
+        const Drawn = defineComponent({ components: parts, setup, template });
+        return () => h(Drawn);
+    });
 }
