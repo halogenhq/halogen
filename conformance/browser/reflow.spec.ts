@@ -555,8 +555,16 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     for (const { name, side } of await targets(comment.locator('[data-column="post__title"] button')))
         soft(side, `${name} on a card`).toBeGreaterThanOrEqual(44);
 
+    await page.goto('/admin/forge/website/settings');
+    for (const { name, side } of await targets(page.getByRole('button', { name: 'Send a test email' })))
+        soft(side, `${name} beside a label`).toBeGreaterThanOrEqual(43);
+    await page.goto('/admin/forge/profile');
+    for (const { side } of await targets(page.getByRole('button', { name: 'Show password' })))
+        soft(side, 'the button that shows a password').toBeGreaterThanOrEqual(43);
+
     // The card's corner, under its checkbox.
     await page.goto('/admin/forge/posts');
+    await soft(page.getByRole('main').locator('[data-page-actions-bar]'), "the main region holds the page's bar").toBeVisible();
     const card = cards(page, 'Posts').first();
     const box = (await card.boundingBox())!;
     await card.tap({ position: { x: 20, y: box.height - 5 } });
