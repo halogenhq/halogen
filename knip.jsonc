@@ -38,9 +38,14 @@
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
-        // As the React renderer's.
+        // As React's.
         "packages/vue": {
-            "entry": ["vite.config.ts", "cn.config.mjs", "src/app.ts", "src/lib/browser-only.ts"],
+            "entry": [
+                "vite.config.ts",
+                "cn.config.mjs",
+                "src/app.ts",
+                "src/lib/browser-only.ts"
+            ],
             "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
