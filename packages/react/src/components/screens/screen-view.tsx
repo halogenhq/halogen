@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HostComponent } from '@/components/host-component';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
@@ -130,12 +130,14 @@ function DataPart({ part, index, place }: PartProps) {
     let body: ReactNode = placeholder;
     if (failed && !data) {
         body = (
-            <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-                {t('widgets.failed')}
-                <Button variant="outline" size="sm" onClick={retry}>
-                    {t('widgets.retry')}
-                </Button>
-            </div>
+            <Alert>
+                <AlertDescription>{t('widgets.failed')}</AlertDescription>
+                <AlertAction>
+                    <Button variant="outline" size="xs" onClick={retry}>
+                        {t('widgets.retry')}
+                    </Button>
+                </AlertAction>
+            </Alert>
         );
     } else if (data) {
         body = (

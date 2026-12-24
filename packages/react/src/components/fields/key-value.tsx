@@ -158,7 +158,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
     );
     const grid = cn(
         'grid gap-2',
-        sortable ? 'grid-cols-[auto_1fr_1fr_auto]' : 'grid-cols-[1fr_1fr_--spacing(8)]',
+        sortable ? 'grid-cols-[auto_1fr_1fr_auto]' : 'grid-cols-[1fr_1fr_auto]',
         buttons && '@max-md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]',
     );
     const ids = rows.map((row) => String(row.id));

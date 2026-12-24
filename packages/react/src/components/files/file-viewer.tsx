@@ -87,9 +87,7 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
                 onKeyDown={onKeyDown}
             >
                 <DialogHeader className="gap-1 pe-8">
-                    <DialogTitle className="truncate leading-snug" title={file.name}>
-                        {file.name}
-                    </DialogTitle>
+                    <DialogTitle className="leading-snug wrap-anywhere">{file.name}</DialogTitle>
                     <DialogDescription>{facts.join(' · ')}</DialogDescription>
                 </DialogHeader>
                 <Stage key={index} file={file} zoom={zoom} onZoom={setZoom} />

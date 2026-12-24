@@ -181,6 +181,36 @@ describe('RichEditorField', () => {
         room.mockRestore();
     });
 
+    it('keeps every group in the menu of a toolbar too narrow for one, however often it is measured', async () => {
+        const measures: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(measure: () => void) {
+                    measures.push(measure);
+                }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            if (this.closest('[hidden]')) return { width: 0 } as DOMRect;
+            return { width: this.dataset.group ? 100 : 32 } as DOMRect;
+        });
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120);
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull());
+        act(() => measures.forEach((measure) => measure()));
+        expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull();
+        width.mockRestore();
+        room.mockRestore();
+        vi.unstubAllGlobals();
+    });
+
     const letter = {
         ...body,
         toolbarButtons: [['bold'], ['customBlocks', 'mergeTags']],

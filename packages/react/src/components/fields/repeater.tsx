@@ -212,7 +212,7 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
 
 // A cell holds one of the item's components, across the whole cell. The handle and the actions sit in a box of the
 // inputs' height, at their top, on their middle. Where the table is too narrow for its columns, a row's cells wrap,
-// each under its column's label.
+// each under its column's label, and the handle and the actions take the line over them.
 function TableItem(props: RowProps) {
     const { component, itemKey, instructions } = props;
     const { context, handle, actions, error, errorId } = useRow(props);
@@ -224,11 +224,17 @@ function TableItem(props: RowProps) {
             value={itemKey}
             sortable={instructions !== undefined}
             render={
-                <TableRow className="@max-xl/rows:flex @max-xl/rows:flex-wrap @max-xl/rows:items-end @max-xl/rows:gap-x-2 @max-xl/rows:gap-y-3 @max-xl/rows:p-3" />
+                <TableRow className="@max-xl/rows:relative @max-xl/rows:flex @max-xl/rows:flex-wrap @max-xl/rows:items-end @max-xl/rows:gap-x-2 @max-xl/rows:gap-y-3 @max-xl/rows:p-3" />
             }
         >
             {handle && (
-                <TableCell className={cn('w-0 pe-0 align-top @max-xl/rows:w-auto', y, STACKED)}>
+                <TableCell
+                    className={cn(
+                        'w-0 pe-0 align-top @max-xl/rows:absolute @max-xl/rows:start-3 @max-xl/rows:top-3 @max-xl/rows:w-auto',
+                        y,
+                        STACKED,
+                    )}
+                >
                     <div className={CONTROL_ROW}>{handle}</div>
                 </TableCell>
             )}
@@ -252,7 +258,14 @@ function TableItem(props: RowProps) {
                     {context.renderItems(cell, columns, context)}
                 </TableCell>
             ))}
-            <TableCell className={cn('w-0 ps-0 align-top @max-xl/rows:ms-auto @max-xl/rows:w-auto', y, STACKED)}>
+            <TableCell
+                className={cn(
+                    'w-0 ps-0 align-top @max-xl/rows:-order-1 @max-xl/rows:w-full',
+                    !handle && '@max-xl/rows:has-[>:only-child:empty]:hidden',
+                    y,
+                    STACKED,
+                )}
+            >
                 <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>{actions}</div>
                 {error && <FieldError id={errorId}>{error}</FieldError>}
             </TableCell>
@@ -308,11 +321,11 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
-// A text is aligned within its input, and a toggle or a checkbox within the cell.
+// A text is aligned within its input, and a toggle or a checkbox within the cell. Stacked, each follows its label.
 const CELL_ALIGNMENTS: Record<Alignment, string> = {
     start: '',
-    center: 'text-center [&_input]:text-center [&_[data-orientation=horizontal]]:justify-center [&_[data-slot=field-content]]:flex-none',
-    end: 'text-end [&_input]:text-end [&_[data-orientation=horizontal]]:justify-end [&_[data-slot=field-content]]:flex-none',
+    center: '@xl/rows:text-center @xl/rows:[&_input]:text-center @xl/rows:[&_[data-orientation=horizontal]]:justify-center @xl/rows:[&_[data-slot=field-content]]:flex-none',
+    end: '@xl/rows:text-end @xl/rows:[&_input]:text-end @xl/rows:[&_[data-orientation=horizontal]]:justify-end @xl/rows:[&_[data-slot=field-content]]:flex-none',
 };
 
 const CONTROL_ROW = 'flex h-8 items-center';

@@ -247,7 +247,7 @@ export function useRowsContext({
                 ));
                 if (!hasRowHooks || place === 'primary') return actions;
                 return (
-                    <div className="flex items-center justify-end gap-1">
+                    <div className="flex items-center justify-end gap-2">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         {actions}
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
@@ -256,7 +256,7 @@ export function useRowsContext({
             },
             hooks: (row) =>
                 hasRowHooks && (
-                    <div className="flex items-center justify-end gap-1">
+                    <div className="flex items-center justify-end gap-2">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
                     </div>

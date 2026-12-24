@@ -2,6 +2,7 @@ import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } f
 import { ActivityChanges } from '@/components/activity-timeline';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
 
@@ -33,7 +34,7 @@ function EntryChanges({ entry }: { entry: ActivityEntry }) {
             {entry.changes.length > 0 ? (
                 <ActivityChanges changes={entry.changes} />
             ) : (
-                <p className="text-sm text-muted-foreground">{t('activity.no_changes')}</p>
+                <EmptyState size="compact" title={t('activity.no_changes')} titleAs="p" />
             )}
         </div>
     );

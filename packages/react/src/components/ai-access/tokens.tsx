@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
 import { copyText } from '@/lib/clipboard';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -85,7 +86,7 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
                 )}
             </div>
             {state.tokens.length === 0 ? (
-                <p className="px-(--card-spacing) py-4 text-sm text-muted-foreground">{t('ai.tokens.empty')}</p>
+                <EmptyState size="compact" title={t('ai.tokens.empty')} titleAs="p" />
             ) : (
                 <ul className="flex flex-col divide-y">
                     {state.tokens.map((token) => (

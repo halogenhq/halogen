@@ -25,6 +25,7 @@ const renderHooks: RenderHookComponent[] = [
         props: { text: 'On lists' },
         pages: ['Halogen/Resources/Index'],
     },
+    { hook: 'bodyEnd', component: 'RenderHookNotice', props: { text: 'At the end' } },
 ];
 
 // A test stands in for the import of a module that isn't on disk.
@@ -91,6 +92,18 @@ describe('RenderHook', () => {
         const { container } = render(<RenderHook hook="loginFormAfter" />);
         expect(container.innerHTML).toBe('');
     });
+
+    it('spaces what a place holds, except outside the layout', async () => {
+        const { container } = render(<RenderHook hook="contentBefore" />);
+        const notice = await screen.findByText('Elsewhere');
+        const box = container.querySelector('[data-slot="render-hook"]')!;
+        expect(box.className.split(' ')).toContain('gap-3');
+        expect(box.contains(notice)).toBe(true);
+        cleanup();
+        const end = render(<RenderHook hook="bodyEnd" />);
+        await screen.findByText('At the end');
+        expect(end.container.querySelector('[data-slot="render-hook"]')).toBeNull();
+    });
 });
 
 describe('renderHooksOn', () => {
@@ -105,6 +118,7 @@ describe('renderHooksOn', () => {
             renderHooks[2],
             renderHooks[3],
             renderHooks[5],
+            renderHooks[7],
         ]);
     });
 });

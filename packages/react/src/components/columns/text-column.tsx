@@ -455,5 +455,9 @@ function Cut({ text, options: { words, limit } }: { text: string; options: TextF
     const characters = Array.from(kept);
     const cut = limit && characters.length > limit ? `${trimEnd(characters.slice(0, limit).join(''))}…` : kept;
     if (cut === text) return text;
-    return <span title={text}>{cut}</span>;
+    return (
+        <Tip type="label" text={text} render={<span />}>
+            {cut}
+        </Tip>
+    );
 }

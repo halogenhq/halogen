@@ -62,7 +62,12 @@ export function FileDropZone({
                 replacing ? (
                     <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" className="h-auto p-0 underline" />
+                    // In a sentence, the zone's edge says that it's invalid, and a thin ring keeps off the words.
+                    <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto p-0 underline focus-visible:ring-2 aria-invalid:border-transparent aria-invalid:not-focus-visible:ring-0"
+                    />
                 )
             }
         >

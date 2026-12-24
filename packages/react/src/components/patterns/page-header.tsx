@@ -113,9 +113,9 @@ export function PageActionsBar({ isDock = false, children }: { isDock?: boolean;
         <div
             data-page-actions-bar=""
             className={cn(
-                'fixed inset-x-0 bottom-0 z-20 flex items-center justify-end gap-2 border-t bg-background px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+(--spacing(2.5)))] empty:hidden [:root:has([data-sticky-action-bar])_&]:hidden',
+                'fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-end gap-2 border-t bg-background px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+(--spacing(2.5)))] empty:hidden [:root:has([data-sticky-action-bar])_&]:hidden',
                 isDock
-                    ? '[&_[data-toolbar-primary]]:flex-1 [&_[data-toolbar-primary]>*]:flex-1 [&>[role=group]]:flex-1'
+                    ? '[&_[data-toolbar-primary]]:flex-1 [&_[data-toolbar-primary]>*]:flex-1 [&>[role=group]]:grow [&>[role=group]]:basis-40'
                     : '[&>[role=group]]:justify-end',
             )}
         >
@@ -152,14 +152,14 @@ export function PageHeader({
     return (
         <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
             {breadcrumbs}
-            <div className="empty:hidden">{beforeHeading}</div>
+            {beforeHeading}
             {/* The actions' share of the row is the same however many fit, since their toolbar measures it. */}
             <div className={cn(joins && 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3')}>
                 <div
                     className={cn(
                         'grid min-w-0 gap-x-4 gap-y-0.5 sm:gap-y-1',
                         actions &&
-                            'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,max-content)_minmax(var(--actions-width,30%),1fr)]',
+                            'grid-cols-[minmax(0,1fr)_fit-content(60%)] sm:grid-cols-[minmax(0,max-content)_minmax(var(--actions-width,30%),1fr)]',
                     )}
                 >
                     <h1
@@ -177,7 +177,7 @@ export function PageHeader({
                         <div
                             data-slot="page-actions"
                             className={cn(
-                                'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
+                                'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden max-sm:flex-wrap sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
                                 description && 'sm:min-h-15',
                             )}
                         >
@@ -192,7 +192,7 @@ export function PageHeader({
                 </div>
                 {joins && <div className="max-w-full min-w-0">{filters}</div>}
             </div>
-            <div className="empty:hidden">{afterHeading}</div>
+            {afterHeading}
             {filters && !joins && <div className="min-w-0 pt-3">{filters}</div>}
         </div>
     );

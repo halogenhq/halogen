@@ -198,6 +198,7 @@ describe('a date range', () => {
     it("says the zone's offset once, after its last end, for both ends", () => {
         render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
         const offset = screen.getByText('GMT+7');
+        expect(screen.getByText('Pick an end.').closest('[data-invalid=true]')).not.toBeNull();
         expect(offset.closest('[data-halogen-field="DateTimePicker"]')?.textContent).toContain('Ends at');
         for (const name of ['Starts at', 'Ends at'])
             expect(screen.getByRole('textbox', { name }).getAttribute('aria-describedby')).toContain(offset.id);

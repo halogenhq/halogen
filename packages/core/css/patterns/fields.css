@@ -159,11 +159,11 @@
     }
 
     & [data-type='details'] > div {
-        @apply min-w-0 flex-1;
+        @apply min-w-0 flex-1 pointer-coarse:py-2;
     }
 
     & [data-type='details'] summary {
-        @apply font-medium;
+        @apply list-none font-medium;
     }
 
     & [data-type='detailsContent'][hidden] {

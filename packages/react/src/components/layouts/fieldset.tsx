@@ -10,10 +10,7 @@ export function FieldsetLayout({ component, children }: { component: Fieldset; c
     const contained = component.contained ?? true;
     return (
         <FieldSet className={cn('min-w-0 gap-3', contained && 'rounded-lg border px-4 pt-1 pb-4')}>
-            <FieldLegend
-                variant={contained ? 'label' : 'legend'}
-                className={cn('w-fit', contained ? 'mb-0 px-1' : 'mb-3')}
-            >
+            <FieldLegend variant={contained ? 'label' : 'legend'} className={cn('w-fit', contained ? 'px-1' : 'mb-3')}>
                 {component.label}
             </FieldLegend>
             {children}

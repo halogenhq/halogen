@@ -45,6 +45,7 @@ import { ControlPlaceholder, LabelledPlaceholder, RangeFieldPlaceholder } from '
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
@@ -550,9 +551,9 @@ function FieldPlaceholder({ component, id }: { component: FieldComponent; id: st
 // As tall as the textarea's rows, which size the field until its content does.
 function TextareaPlaceholder({ rows }: { rows: number }) {
     return (
-        <div
+        <Skeleton
             aria-hidden="true"
-            className="animate-pulse rounded-lg border border-input bg-muted/40 text-base md:text-sm"
+            className="rounded-lg text-base md:text-sm"
             style={{ height: `calc(${rows}lh + 1rem + 2px)` }}
         />
     );
@@ -564,12 +565,9 @@ function EditorPlaceholder({ component, id }: { component: FieldBase; id: string
     return (
         <Field>
             <FieldHeading component={component} id={id} />
-            <div
-                role="status"
-                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input bg-muted/40"
-            >
-                <div className="h-9 border-b border-input" />
-                <div className="min-h-40" />
+            <div role="status" className="flex flex-col gap-2">
+                <Skeleton className="h-9 rounded-lg" />
+                <Skeleton className="min-h-38 rounded-lg" />
                 <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
             </div>
         </Field>

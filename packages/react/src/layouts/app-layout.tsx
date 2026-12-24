@@ -292,8 +292,8 @@ function Shell({
                         <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
                     </Suspense>
                 )}
-                <RenderHook hook="bodyEnd" />
             </ShellSidebarProvider>
+            <RenderHook hook="bodyEnd" />
         </SidePanelProvider>
     );
 }

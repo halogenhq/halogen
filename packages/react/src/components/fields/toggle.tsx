@@ -35,8 +35,9 @@ export function ToggleSwitch({
                     aria-hidden="true"
                     data-slot="toggle-icon"
                     className={cn(
-                        'pointer-events-none absolute top-1/2 flex size-2.5 -translate-y-1/2 overflow-hidden [&>svg]:size-full',
-                        on ? 'end-1' : 'start-1',
+                        'pointer-events-none absolute top-1/2 flex size-2.5 -translate-1/2 rtl:translate-x-1/2 [&>svg]:size-full',
+                        // The thumb's middle: its size follows the panel's text, where its track is fixed.
+                        on ? 'start-[calc(--spacing(6)-1px)]' : 'start-[calc(--spacing(2)+1px)]',
                         colorClass(color ?? (on ? 'primary' : 'gray'), 'solidText'),
                     )}
                 >

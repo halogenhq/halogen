@@ -182,9 +182,10 @@ describe('TextColumnCell', () => {
         expect(copy.parentElement!.className.split(' ')).toContain('items-center');
     });
 
-    it('cuts the text after its words, with the whole text on hover', () => {
+    it('cuts the text after its words, with the whole text in a tooltip', () => {
         render(<TextColumnCell column={{ ...base, words: 3 }} value="What a year of Rust" record={{}} />);
-        expect(screen.getByTitle('What a year of Rust').textContent).toBe('What a year…');
+        expect(screen.getByText('What a year…')).toBeTruthy();
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('What a year of Rust');
     });
 
     it('splits text at its separator, and lists items as bullet points', () => {

@@ -22,7 +22,7 @@ import {
 } from '@/components/fields/date-time-picker';
 import { FieldHeading, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -107,11 +107,12 @@ export function DateRangePickerField({
                                 .filter(Boolean)
                                 .join(' ') || undefined;
                         return (
-                            <div
+                            <Field
                                 key={field.id}
                                 data-halogen-field="DateTimePicker"
                                 data-halogen-state={error ? 'invalid' : 'valid'}
-                                className="flex min-w-0 flex-col gap-2"
+                                data-invalid={!!error}
+                                className="w-auto min-w-0"
                             >
                                 {!labelInside && <FieldHeading component={field.component} id={field.id} />}
                                 <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
@@ -169,7 +170,7 @@ export function DateRangePickerField({
                                     {isEnd && offset && <ZoneNote id={zoneId!} offset={offset} />}
                                 </div>
                                 <FieldError id={errorId(field.id)}>{error}</FieldError>
-                            </div>
+                            </Field>
                         );
                     })}
                 </div>

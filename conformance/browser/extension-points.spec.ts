@@ -14,6 +14,11 @@ test("the plugin's stylesheet styles its banner", async ({ page }) => {
         await banner.evaluate((element) => getComputedStyle(element).borderTopStyle),
         "`redirects.css`, linked after the panel's stylesheet, draws the banner's border",
     ).toBe('solid');
+    const [heading, box] = await Promise.all([
+        page.getByRole('heading', { level: 1 }).boundingBox(),
+        banner.boundingBox(),
+    ]);
+    expect(box!.y - (heading!.y + heading!.height), 'the banner keeps clear of the heading').toBeGreaterThanOrEqual(4);
     await audit(page, "a post's edit page with the plugin's banner");
 });
 

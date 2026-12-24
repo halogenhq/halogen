@@ -238,7 +238,9 @@ describe('Button', () => {
                 </AlertDialogContent>
             </AlertDialog>,
         );
-        expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Delete' }).className, 'the one that destroys is filled').toContain(
+            'bg-(--tone)',
+        );
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });

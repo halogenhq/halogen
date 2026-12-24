@@ -59,8 +59,9 @@ describe('RelationManagers', () => {
         const group = { name: 'writing', label: 'Writing', managers: [posts, reviews] } as RelationManagerTab;
         render(<RelationManagers tabs={[group]} resource={resource} record={record} />);
         expect(screen.getByRole('tab', { name: 'Writing' })).toBeTruthy();
-        const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-        expect(headings).toEqual(['Posts12', 'Reviews3 Awaiting review']);
+        expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+        expect(screen.getByRole('heading', { name: /^Posts\s*12$/ })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: /^Reviews\s*3 Awaiting review$/ })).toBeTruthy();
     });
 
     it('loads the table of a tab that opens at once, wherever the page is scrolled, once the URL names it', async () => {

@@ -2,18 +2,23 @@ import { isBuiltin, type DateRangePicker } from '@halogenhq/core';
 import { use } from 'react';
 import { LabelsInside } from '@/components/fields/field-label';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 
-const BOX = 'h-8 animate-pulse rounded-lg border border-input bg-muted/40';
+const BOX = 'h-8 rounded-lg';
 
 // Placeholders of what loads from a chunk of its own, as high as what they stand in for.
 export function ControlPlaceholder() {
-    return <div aria-hidden="true" className={BOX} />;
+    return <Skeleton aria-hidden="true" className={BOX} />;
 }
 
 // A control's that draws its label inside its box.
 export function LabelledPlaceholder({ label }: { label: string }) {
-    return <div className={cn(BOX, 'flex items-center ps-2 pe-37 text-sm font-medium whitespace-nowrap')}>{label}</div>;
+    return (
+        <Skeleton className={cn(BOX, 'flex items-center ps-2 pe-37 text-sm font-medium whitespace-nowrap')}>
+            {label}
+        </Skeleton>
+    );
 }
 
 export function RangeFieldPlaceholder({ component }: { component: DateRangePicker }) {

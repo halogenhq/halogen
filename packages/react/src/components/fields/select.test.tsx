@@ -244,10 +244,21 @@ describe('SelectField', () => {
         expect(screen.getByRole('option', { name: 'Ann' })).toBeTruthy();
     });
 
-    it('shows its affixes around the select', () => {
-        renderSelect(null, { ...reviewer, options: [], prefix: 'Room', suffix: 'floor' });
-        expect(screen.getByText('Room')).toBeTruthy();
-        expect(screen.getByText('floor')).toBeTruthy();
+    it.each([
+        ['a plain', {}, null, '[data-slot=select-trigger]'],
+        ['a searchable', { searchable: true }, null, '[data-slot=input-group]'],
+        ['a multiple', { multiple: true, searchable: true }, ['draft'], '[data-slot=combobox-chips]'],
+    ])("shows its affixes inside %s select's box", (_, kind, value, box) => {
+        controlled(value, (props) => (
+            <SelectField
+                component={{ ...base, options, prefix: 'Room', suffix: 'floor', ...kind } as Select}
+                optionsUrl={url}
+                {...props}
+            />
+        ));
+        const control = document.querySelector(box)!;
+        expect(control.contains(screen.getByText('Room'))).toBe(true);
+        expect(control.contains(screen.getByText('floor'))).toBe(true);
     });
 
     it('moves a chosen option of a reorderable select, which writes the new order', () => {

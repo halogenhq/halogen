@@ -36,7 +36,7 @@ export default function Index({ screens }: Props) {
     const own = screens.filter((screen) => screen.isOwn);
     const others = screens.filter((screen) => !screen.isOwn);
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3 sm:gap-5">
             {own.length > 0 && <Screens screens={own} />}
             {others.length > 0 && (
                 <section aria-labelledby="halogen-shared-screens" className="flex flex-col gap-3">

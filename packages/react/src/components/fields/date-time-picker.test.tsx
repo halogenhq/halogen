@@ -88,7 +88,8 @@ describe('DateTimePickerField', () => {
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '2026-12-02T10:30');
         expect(input.getAttribute('step')).toBe('60');
-        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByText('GMT+7')).toBeTruthy();
+        expect(screen.getByText('Asia/Ho_Chi_Minh').getAttribute('role')).toBe('tooltip');
         fireEvent.change(input, { target: { value: '2026-12-02T11:00' } });
         expect(onChange).toHaveBeenLastCalledWith('2026-12-02T04:00:00.000Z');
     });
@@ -144,7 +145,8 @@ describe('DateTimePickerField, designed', () => {
         typeDate('2026-12-02');
         expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
         expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
-        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByText('GMT+7')).toBeTruthy();
+        expect(screen.getByText('Asia/Ho_Chi_Minh').getAttribute('role')).toBe('tooltip');
         expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toContain('title-time-zone');
     });
 

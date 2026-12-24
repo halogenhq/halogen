@@ -6,7 +6,7 @@ import { CreateLink } from '@/components/create-link';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
-import { RenderHook, useRenderHook } from '@/components/render-hook';
+import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
@@ -31,7 +31,6 @@ export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActio
         // The page's header holds the actions' shortcuts.
         .map((action) => ({ ...action, keyBindings: undefined }));
     const label = resource.pluralModelLabel;
-    const hasHook = useRenderHook('tableEmptyStateEnd').length > 0;
     const component = table.emptyStateComponent;
     const create = createUrl && (
         <Button render={<CreateLink href={createUrl} />}>
@@ -86,13 +85,7 @@ export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActio
                     create
                 )
             }
-            end={
-                hasHook && (
-                    <div className="w-full">
-                        <RenderHook hook="tableEmptyStateEnd" />
-                    </div>
-                )
-            }
+            end={<RenderHook hook="tableEmptyStateEnd" />}
         />
     );
 }

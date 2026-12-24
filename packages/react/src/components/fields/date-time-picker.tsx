@@ -19,6 +19,7 @@ import {
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon } from 'lucide-react';
 import { use, useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
+import { Tip } from '@/components/patterns/tip';
 import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { TimeBox } from '@/components/fields/time-box';
 import { ZoneContext } from '@/components/fields/zone-context';
@@ -336,24 +337,30 @@ export function SharedZoneField({ id, inputs, values }: { id: string; inputs: Da
     return (
         <div data-halogen-time-zone="" className="flex flex-col gap-2">
             <FieldTitle className="min-h-5">{t('forms.fields.date.time_zone')}</FieldTitle>
-            <span
-                id={id}
-                title={zone}
+            <Tip
+                type="label"
+                text={zone}
+                render={<span id={id} />}
                 className="flex min-h-8 flex-col justify-center text-sm text-muted-foreground tabular-nums"
             >
                 {lines.map((line) => (
                     <span key={line}>{line}</span>
                 ))}
-            </span>
+            </Tip>
         </div>
     );
 }
 
 export function ZoneNote({ id, offset }: { id: string; offset: { name: string; offset: string } }) {
     return (
-        <span id={id} title={offset.name} className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
+        <Tip
+            type="label"
+            text={offset.name}
+            render={<span id={id} />}
+            className="shrink-0 text-sm whitespace-nowrap text-muted-foreground"
+        >
             {offset.offset}
-        </span>
+        </Tip>
     );
 }
 
