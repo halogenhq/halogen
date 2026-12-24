@@ -2436,7 +2436,6 @@ name = "halogen-schema"
 version = "0.6.0"
 dependencies = [
  "jsonschema",
- "pluralizer",
  "proptest",
  "serde",
  "serde_json",
@@ -5276,16 +5275,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "pluralizer"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "04ce2d0ba56221e6c35e611c313f5cdff3686691d59ff212a042256cc0b93c37"
-dependencies = [
- "once_cell",
- "regex",
-]
 
 [[package]]
 name = "png"

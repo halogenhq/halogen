@@ -29,6 +29,18 @@
         { "name": "News", "id": "news", "title": "News", "slug": "news", "modelLabel": "news", "pluralModelLabel": "news", "navigationLabel": "News" },
         { "name": "Staff", "id": "staff", "title": "Staff", "slug": "staff", "modelLabel": "staff", "pluralModelLabel": "staff", "navigationLabel": "Staff" },
         { "name": "Equipment", "id": "equipment", "title": "Equipment", "slug": "equipment", "modelLabel": "equipment", "pluralModelLabel": "equipment", "navigationLabel": "Equipment" },
+        { "name": "Medium", "id": "medium", "title": "Medium", "slug": "media", "modelLabel": "medium", "pluralModelLabel": "media", "navigationLabel": "Media" },
+        { "name": "Lens", "id": "lens", "title": "Lens", "slug": "lenses", "modelLabel": "lens", "pluralModelLabel": "lenses", "navigationLabel": "Lenses" },
+        { "name": "Energy", "id": "energy", "title": "Energy", "slug": "energies", "modelLabel": "energy", "pluralModelLabel": "energies", "navigationLabel": "Energies" },
+        { "name": "Epoch", "id": "epoch", "title": "Epoch", "slug": "epochs", "modelLabel": "epoch", "pluralModelLabel": "epochs", "navigationLabel": "Epochs" },
+        { "name": "Stadium", "id": "stadium", "title": "Stadium", "slug": "stadiums", "modelLabel": "stadium", "pluralModelLabel": "stadiums", "navigationLabel": "Stadiums" },
+        { "name": "Plateau", "id": "plateau", "title": "Plateau", "slug": "plateaux", "modelLabel": "plateau", "pluralModelLabel": "plateaux", "navigationLabel": "Plateaux" },
+        { "name": "Money", "id": "money", "title": "Money", "slug": "money", "modelLabel": "money", "pluralModelLabel": "money", "navigationLabel": "Money" },
+        { "name": "CustomerFeedback", "id": "customer-feedback", "title": "Customer Feedback", "slug": "customer-feedback", "modelLabel": "customer feedback", "pluralModelLabel": "customer feedback", "navigationLabel": "Customer Feedback" },
+        { "name": "KnowledgeBase", "id": "knowledge-base", "title": "Knowledge Base", "slug": "knowledge-bases", "modelLabel": "knowledge base", "pluralModelLabel": "knowledge bases", "navigationLabel": "Knowledge Bases" },
+        { "name": "Middleware", "id": "middleware", "title": "Middleware", "slug": "middleware", "modelLabel": "middleware", "pluralModelLabel": "middleware", "navigationLabel": "Middleware" },
+        { "name": "Weather", "id": "weather", "title": "Weather", "slug": "weather", "modelLabel": "weather", "pluralModelLabel": "weather", "navigationLabel": "Weather" },
+        { "name": "RunnerUp", "id": "runner-up", "title": "Runner Up", "slug": "runner-ups", "modelLabel": "runner up", "pluralModelLabel": "runner ups", "navigationLabel": "Runner Ups" },
         { "name": "NewsletterIssue", "id": "newsletter-issue", "title": "Newsletter Issue", "slug": "newsletter-issues", "modelLabel": "newsletter issue", "pluralModelLabel": "newsletter issues", "navigationLabel": "Newsletter Issues" }
     ],
     "labels": [

@@ -61,15 +61,12 @@ pub(crate) fn check_slug(slug: Option<&LitStr>, model: Option<&Ident>) -> syn::R
         )),
         (None, Some(model)) => {
             let name = model.to_string();
-            let slug = names::plural(&names::kebab(&name));
-            if names::is_kebab(&slug) {
+            if names::is_kebab(&names::kebab(&name)) {
                 Ok(())
             } else {
                 Err(syn::Error::new(
                     model.span(),
-                    format!(
-                        "`{name}` gives the slug `{slug}`, which isn't in kebab case: declare one with `slug = \"..\"`"
-                    ),
+                    format!("`{name}` gives a slug that isn't in kebab case: declare one with `slug = \"..\"`"),
                 ))
             }
         }

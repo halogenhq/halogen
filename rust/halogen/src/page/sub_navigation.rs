@@ -122,7 +122,7 @@ where
     {
         self.push(SubPage::Nested {
             model: TypeId::of::<N::Model>(),
-            relation: N::RELATION,
+            relation: N::relation(),
         })
     }
 
@@ -236,7 +236,7 @@ pub trait NestedResource: ModelResource {
     /// The name of the relation manager over the resource's records
     /// ([`RelationManagers::resource`](crate::relation_manager::RelationManagers::resource)): its slug in snake
     /// case, as `agenda_items`.
-    const RELATION: &'static str;
+    fn relation() -> &'static str;
 
     /// The text of that manager's tab: the resource's navigation label, which its item in the parent record's
     /// sub-navigation shows.

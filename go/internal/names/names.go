@@ -12,11 +12,8 @@ import (
 	"strings"
 	"unicode"
 
-	pluralize "github.com/gertd/go-pluralize"
+	"go.laravel.com/str"
 )
-
-// gertd/go-pluralize ports the npm package pluralize's English rules, as pluralizer 0.6 does for Rust.
-var plurals = pluralize.NewClient()
 
 // Words returns the words of a declared name: each run of letters and
 // digits, split before a capital that follows a lowercase letter or a digit,
@@ -77,7 +74,7 @@ func Plural(text string) string {
 		return text
 	}
 
-	return stem + plurals.Plural(word)
+	return stem + str.Plural(word)
 }
 
 // Title returns text with the first letter of each word as a capital and the

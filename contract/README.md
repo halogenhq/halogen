@@ -215,7 +215,7 @@ To find the words of a name:
 | Plural model label | Pluralize the last word of the label | `blog posts` |
 | Navigation label | Capitalize the words of the plural label | `Blog Posts` |
 
-Plurals follow the English rules of `pluralize`, as `pluralizer` 0.6 ports them: `people`, `categories` and `report2024s`, while `sheep`, `media` and `staff` stay as they are. A navigation label capitalizes its first letter and each letter that follows anything but a letter, a digit or an apostrophe.
+Plurals follow the English rules of [Doctrine Inflector](https://www.doctrine-project.org/projects/inflector.html) 2.1, which Laravel’s own helpers share in every language: `people`, `categories`, `media` from `medium` and `report2024s`, while `sheep`, `feedback` and `staff` stay as they are. They read the last word alone, so `RunnerUp` gives `runner-ups`. A navigation label capitalizes its first letter and each letter that follows anything but a letter, a digit or an apostrophe.
 
 A host can write an ID, slug, widget name, title or label itself, such as the label `HTTP log` to keep its capitals. An ID is words of lowercase ASCII letters and digits, joined by single dashes. A name whose derived ID breaks that grammar needs a written one.
 

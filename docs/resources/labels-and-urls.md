@@ -320,7 +320,7 @@ Wrapping the panel in a second Inertia middleware can cause an asset version con
 
 ### Keeping links stable
 
-Halogen splits capitals at word boundaries and pluralizes the last word of the model name. For example, `OrderItem` gives `order-items` and `HTTPLog` gives `http-logs`.
+Halogen splits capitals at word boundaries and pluralizes the last word of the model name, as Laravel's string helpers do. For example, `OrderItem` gives `order-items` and `HTTPLog` gives `http-logs`.
 
 To keep a path when you rename a model, set the slug explicitly. Use lowercase ASCII letters and digits joined by single hyphens. Halogen refuses duplicate and reserved paths such as :rust[`uploads` and `global-search`]:go[`uploads` and `global-search`]:php[`login` and `lang`].:rust[ You may check tenant slugs with `tenancy::is_reserved_slug`.]:go[ You may check tenant slugs with `tenancy.IsReservedSlug`.]
 
