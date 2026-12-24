@@ -13,6 +13,6 @@ async fn {{ snake }}_runs_from_its_page(app: Application) -> laravel::Result<()>
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Done.");
+        .assert_notified(Status::Success, "Done");
     Ok(())
 }

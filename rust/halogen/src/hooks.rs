@@ -410,13 +410,13 @@ pub trait ResourceHooks: ModelResource + Sized {
     }
 
     /// The toast once `record` is created, or `None` for no toast. Without it, the page toasts
-    /// "Created.".
+    /// "Created".
     fn created_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None
     }
 
-    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved.".
+    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved".
     fn saved_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None
@@ -665,14 +665,14 @@ pub trait RelationManagerHooks: ModelResource + Sized {
     }
 
     /// The toast once `record` is created, or `None` for no toast. Without it, the modal toasts
-    /// "Created.".
+    /// "Created".
     fn created_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None
     }
 
     /// The toast once `record` is saved, or `None` for no toast. Without it, the modal toasts
-    /// "Saved.".
+    /// "Saved".
     fn saved_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None
@@ -909,13 +909,13 @@ pub trait StoreHooks: StoreResource {
     }
 
     /// The toast once `record` is created, or `None` for no toast. Without it, the page toasts
-    /// "Created.".
+    /// "Created".
     fn created_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None
     }
 
-    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved.".
+    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved".
     fn saved_notification(record: &Self::Model) -> Option<Notification> {
         let _ = record;
         None

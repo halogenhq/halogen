@@ -529,7 +529,7 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Leaves "Create & create another" off the create page.
+    /// Leaves "Create and add another" off the create page.
     pub fn without_create_another(mut self) -> Self {
         self.spec.create_another = false;
         self

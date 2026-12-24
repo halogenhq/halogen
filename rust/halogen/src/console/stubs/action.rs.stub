@@ -16,6 +16,6 @@ impl Action<{{ resource }}> for {{ action }} {
     }
 
     async fn handle(_{{ record }}: &mut {{ model }}, _user: &{{ user }}, _input: {{ input_type }}) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::success("Done."))
+        Ok(ActionResult::success("Done"))
     }
 }

@@ -119,9 +119,13 @@ mod tests {
             Some(figures()),
             None,
         ];
-        let view = view(&screen, &parts, &faults, "This part isn't available to you.", |index| {
-            format!("/admin/screens/01/{index}")
-        });
+        let view = view(
+            &screen,
+            &parts,
+            &faults,
+            "You don't have access to this part",
+            |index| format!("/admin/screens/01/{index}"),
+        );
         let kinds: Vec<_> = view.parts.iter().map(|part| part.r#type).collect();
         assert_eq!(
             kinds,
@@ -130,7 +134,10 @@ mod tests {
         assert_eq!(view.parts[1].data_url.as_deref(), Some("/admin/screens/01/1"));
         assert_eq!(view.parts[1].heading.as_deref(), Some("Waiting"));
         assert_eq!(view.parts[1].width, Some(crate::schema::ScreenPartWidth::Half));
-        assert_eq!(view.parts[2].text.as_deref(), Some("This part isn't available to you."));
+        assert_eq!(
+            view.parts[2].text.as_deref(),
+            Some("You don't have access to this part")
+        );
         assert_eq!(view.parts[2].heading, None);
         assert_eq!(view.parts[2].data_url, None);
     }

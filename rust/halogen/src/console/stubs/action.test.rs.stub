@@ -14,6 +14,6 @@ async fn {{ snake }}_runs_on_a_record(app: Application) -> laravel::Result<()> {
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Done.");
+        .assert_notified(Status::Success, "Done");
     Ok(())
 }

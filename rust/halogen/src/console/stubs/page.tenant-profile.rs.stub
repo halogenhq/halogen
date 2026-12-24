@@ -28,7 +28,7 @@ impl halogen::Page for {{ page }} {
     async fn submit(_user: &User, profile: {{ tenant }}Profile) -> laravel::Result<ActionResult> {
         let mut tenant = current().await?;
         tenant.update().name(profile.name).await?;
-        Ok(ActionResult::success("Saved."))
+        Ok(ActionResult::success("Saved"))
     }
 }
 

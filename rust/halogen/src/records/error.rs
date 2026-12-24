@@ -151,12 +151,12 @@ mod tests {
 
     #[laravel::test(app = application)]
     async fn a_stale_record_keeps_its_version_through_an_error_of_the_framework(_app: laravel::Application) {
-        let stale = StaleRecord::new("The post changed since you opened it.", Some(json!(3)));
+        let stale = StaleRecord::new("The post has changed. Reload and try again.", Some(json!(3)));
         let error = stale.clone().into_error();
         assert_eq!(error.status(), 409);
         assert_eq!(
             laravel::errors::public_message(&error),
-            "The post changed since you opened it."
+            "The post has changed. Reload and try again."
         );
         assert!(matches!(error.into(), ResourceError::Stale(found) if *found == stale));
     }
