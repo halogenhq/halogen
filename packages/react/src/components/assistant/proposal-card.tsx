@@ -41,7 +41,7 @@ export function ProposalCard({
     };
     const alone = calls.length === 1;
     return (
-        <section aria-label={t('assistant.proposal.heading')}>
+        <section aria-label={t('assistant.proposal.heading')} className="p-px">
             <Card size="sm">
                 {calls.map((call, index) => {
                     const proposal = call.approval?.descriptor;
@@ -51,7 +51,7 @@ export function ProposalCard({
                         <CardContent key={call.toolCallId} className="flex flex-col gap-2">
                             <p
                                 id={`${summaries}-${index}`}
-                                className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}
+                                className={cn('font-semibold', proposal.destructive && colorClass('danger', 'text'))}
                             >
                                 {proposal.summary}
                             </p>

@@ -160,7 +160,7 @@ export function FormRenderer({
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-6">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -246,7 +246,7 @@ const Items = memo(function Items({
     toggleRows?: boolean;
 }) {
     const placeOf = (component: Component): Place => {
-        if (wraps) return { className: 'min-w-56 max-w-full' };
+        if (wraps) return { className: 'max-w-full' };
         if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
         const { className, style } = gridItem(
             columns,

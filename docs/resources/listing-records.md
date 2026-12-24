@@ -125,7 +125,7 @@ If the form is short, you may want to keep the list in sight. Use :rust[`simple`
 
 ::include[../../php/examples/shop/docs/app/Pages/Simple/CategoryResource.php#resources/pages/simple-resources-1]{meta='title="app/Admin/CategoryResource.php"'}
 
-The modals have no page header actions. [Links to Create and Edit](labels-and-urls.md#linking) open the same modals. View keeps its own page.
+The modals are as wide as the [form's own width](editing-records.md#adjusting-the-form-width), if you set one. They have no page header actions. [Links to Create and Edit](labels-and-urls.md#linking) open the same modals. View keeps its own page.
 
 If validation fails, the modal stays open so the user can correct the fields. Saving refreshes the list.:rust[ You may [replace the modal's save](lifecycle-hooks.md#replacing-writes) without changing how other edits are saved.]:go[ You may [replace the modal's save](lifecycle-hooks.md#replacing-writes) without changing how other edits are saved.]
 

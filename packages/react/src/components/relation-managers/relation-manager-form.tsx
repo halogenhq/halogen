@@ -31,6 +31,7 @@ import { Button } from '@/components/patterns/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DIALOG_BODY,
+    PHONE_FOOTER,
     ResponsiveDialog,
     ResponsiveDialogContent,
     SHEET_BODY,
@@ -178,7 +179,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
     return (
         <ResponsiveDialog {...root}>
             <ResponsiveDialogContent
-                className={modalWidth(action?.modalWidth, '2xl')}
+                className={modalWidth(action?.modalWidth ?? resource.form.maxWidth, '2xl')}
                 initialFocus={loading ? () => heading.current : undefined}
                 finalFocus={finalFocus}
             >
@@ -189,7 +190,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 {form(DIALOG_BODY, (buttons) => (
-                    <DialogFooter>{buttons}</DialogFooter>
+                    <DialogFooter className={PHONE_FOOTER}>{buttons}</DialogFooter>
                 ))}
                 {discard}
             </ResponsiveDialogContent>

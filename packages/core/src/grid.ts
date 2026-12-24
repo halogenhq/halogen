@@ -147,14 +147,34 @@ export function balancedColumns(widths: readonly number[], gap: number, room: nu
     return null;
 }
 
-// The columns of `count` like tiles: two from 24rem, three from 42rem and four from 56rem, or one fewer where the last
-// tile would otherwise stand alone.
-export function statColumns(count: number): ResponsiveCount {
-    const columns = (most: number) => {
-        const held = Math.min(most, count);
+// What one figure of an overview takes: a wide one has a range or a line beside it, and a long one is as wide as a phone.
+export type StatRoom = { isWide?: boolean; isLong?: boolean };
+
+// The places of an overview's figures on its card: two to a row, where a wide one takes the row, three from 42rem and
+// four from 56rem, or one fewer where the last would otherwise stand alone. Of two or three from 42rem, a wide one is
+// half as wide again as the others.
+export function statPlaces(stats: StatRoom[]): { columns: PerSize<number>; spans: ResponsiveColumnSpan[] } {
+    const count = stats.length;
+    const most = (columns: number) => {
+        const held = Math.min(columns, count);
         return held > 2 && count % held === 1 ? held - 1 : held;
     };
-    return { default: 1, sm: columns(2), '2xl': columns(3), '4xl': columns(4) };
+    const weights = stats.map(({ isWide }) => (isWide ? 3 : 2));
+    const weighs = count < 4 && new Set(weights).size > 1;
+    const columns = gridColumns({
+        default: most(2),
+        '2xl': weighs ? weights.reduce((sum, weight) => sum + weight, 0) : most(3),
+        '4xl': most(4),
+    });
+    const items = stats.map(({ isWide, isLong }, index) => ({
+        columnSpan: {
+            default: isWide || isLong ? ('full' as const) : 1,
+            ...(!isWide && { md: 1 }),
+            '2xl': weighs ? weights[index] : 1,
+            '4xl': 1,
+        },
+    }));
+    return { columns, spans: fillingSpans(columns, items, 1) };
 }
 
 // The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the

@@ -32,7 +32,6 @@ function draw(data: Chart, { groups = false, catalogUrl = english } = {}) {
         <ChartDrawing
             data={data}
             name="Posts"
-            legend="Posts legend"
             groups={groups}
             marks={['red', 'green', 'blue']}
             partial={(row) => isPartialBucket(data, row)}
@@ -56,7 +55,7 @@ describe('ChartDrawing', () => {
     it('writes its category labels short and its values in its number format', () => {
         const container = draw({ ...weekly, yAxis: { currency: 'USD' } });
         expect(labels(container).map(([text]) => text)).toEqual(['Nov 16', 'Nov 23', 'Nov 30']);
-        expect(container.textContent).toContain('$2.00');
+        expect(container.textContent).toContain('$3.00');
     });
 
     it('draws its first bucket at the inline start, on a right-to-left page too', () => {
@@ -99,22 +98,21 @@ describe('ChartDrawing', () => {
         expect(fills(draw({ ...sections, type: 'pie' }), '.recharts-pie-sector path')).toEqual(['red', 'green']);
     });
 
-    it('names its series in a legend in their order, without the parts still in progress', () => {
-        draw({ ...weekly, type: 'line', datasets: two });
-        expect(screen.getByRole('group', { name: 'Posts legend' }).textContent).toBe('NewsGuides');
-        cleanup();
-        draw(weekly);
-        expect(screen.queryByRole('group')).toBeNull();
-    });
-
     it('leaves a pie, whose values its table lists, out of the tab order', () => {
         const chart = draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
         expect(chart.querySelectorAll('[tabindex="0"]')).toHaveLength(0);
     });
 
-    it("lists a pie's slices in its legend", () => {
-        draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
-        expect(screen.getByRole('group', { name: 'Posts legend' }).textContent).toBe('ZebraAnt');
+    it("writes a slice's value beside it, unless the slice is too thin for it", () => {
+        const values = marks(
+            draw({
+                type: 'pie',
+                labels: ['News', 'Tips', 'Guides'],
+                datasets: [{ label: 'Posts', data: [60, 1, 39] }],
+            }),
+            'text',
+        );
+        expect(values.map((value) => value.textContent)).toEqual(['60', '39']);
     });
 
     it('steps through its categories by the keyboard, with each value once in its format', () => {

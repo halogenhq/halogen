@@ -2,7 +2,7 @@
 import { chartColor } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
@@ -144,7 +144,7 @@ describe('Widgets', () => {
         data['widget:posts'] = chart;
         render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }]} />);
         const hide = await screen.findByRole('button', { name: 'Hide Posts' });
-        expect(hide.closest('[data-slot="card-header"]')?.textContent).toBe('Posts');
+        expect(hide.closest('[data-halogen-card]')?.querySelector('h2')?.textContent).toBe('Posts');
         expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
         fireEvent.click(hide);
         expect(screen.queryByRole('application')).toBeNull();
@@ -159,6 +159,10 @@ describe('Widgets', () => {
     });
 });
 
+const figureOf = (label: string) =>
+    screen.getByText(label).closest('[data-halogen-stat]')!.querySelector<HTMLElement>('[role="definition"]')!;
+const shown = (label: string) => figureOf(label).textContent;
+
 describe('StatsOverviewWidget', () => {
     it('shows an amount of money in its currency, and a missing figure as a dash', () => {
         render(
@@ -171,10 +175,8 @@ describe('StatsOverviewWidget', () => {
                 }}
             />,
         );
-        expect(screen.getByText('Fees').nextSibling?.textContent).toBe(
-            new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0),
-        );
-        expect(screen.getByText('Highest fee').nextSibling?.textContent).toBe('—');
+        expect(shown('Fees')).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0));
+        expect(shown('Highest fee')).toBe('—');
     });
 
     it('formats the text of an exact decimal under its number format, and shows other text as it is', () => {
@@ -190,7 +192,6 @@ describe('StatsOverviewWidget', () => {
                 }}
             />,
         );
-        const shown = (label: string) => screen.getByText(label).nextSibling?.textContent;
         expect(shown('Revenue')).toBe('$19,523.00');
         expect(shown('Margin')).toBe('12,345,678,901,234,567.25');
         expect(shown('Bounce rate')).toBe('21%');
@@ -215,7 +216,7 @@ describe('StatsOverviewWidget', () => {
         );
         const size = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 });
         const took = new Intl.DurationFormat(undefined, { style: 'short' }).format({ minutes: 2, seconds: 5 });
-        expect(screen.getByText('Backups').nextSibling?.textContent).toBe(size.format(1.25));
+        expect(shown('Backups')).toBe(size.format(1.25));
         expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
     });
 
@@ -256,8 +257,8 @@ describe('StatsOverviewWidget', () => {
         const published = screen.getByRole('link', { name: 'Published' });
         expect(published.getAttribute('href')).toBe('/admin/posts?tab=published');
         const tile = published.closest('[data-halogen-stat]')!;
-        expect(tile.querySelector('[data-slot="card-description"] svg')).toBeTruthy();
-        expect(tile.querySelector('[data-slot="card-footer"]')?.textContent).toBe('+12% vs the previous 30 days');
+        expect(tile.querySelector('[role="term"] svg')).toBeTruthy();
+        expect(within(tile as HTMLElement).getByText('+12% vs the previous 30 days')).toBeTruthy();
         expect(screen.getByText('Pending comments').closest('a')).toBeNull();
         expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
     });
@@ -292,13 +293,12 @@ describe('StatsOverviewWidget', () => {
                 }}
             />,
         );
-        const value = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
-        expect(value('New subscribers').getAttribute('role')).toBe('definition');
-        expect(value('New subscribers').firstElementChild?.textContent).toBe('38');
-        expect(value('New subscribers').querySelector('svg')).not.toBeNull();
-        expect(value('Upcoming meetups').getAttribute('role')).toBe('definition');
-        expect(value('Upcoming meetups').firstElementChild?.textContent).toBe('3');
-        expect(value('Upcoming meetups').querySelector('svg')).toBeNull();
+        expect(figureOf('New subscribers').getAttribute('role')).toBe('definition');
+        expect(figureOf('New subscribers').firstElementChild?.textContent).toBe('38');
+        expect(figureOf('New subscribers').querySelector('svg')).not.toBeNull();
+        expect(figureOf('Upcoming meetups').getAttribute('role')).toBe('definition');
+        expect(figureOf('Upcoming meetups').firstElementChild?.textContent).toBe('3');
+        expect(figureOf('Upcoming meetups').querySelector('svg')).toBeNull();
     });
 
     it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
@@ -374,6 +374,18 @@ describe('StatsOverviewWidget', () => {
         expect(title.tagName).toBe('P');
         const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
         expect(state.querySelector('svg')).not.toBeNull();
+    });
+
+    it('shares one card among its figures, with its heading over them', () => {
+        const stats = [
+            { label: 'Fees', value: 3 },
+            { label: 'Highest fee', value: 2 },
+        ];
+        const { container } = render(<StatsOverviewWidget data={{ stats }} heading="Writer fees this month" />);
+        const [card, ...others] = container.querySelectorAll<HTMLElement>('[data-halogen-card]');
+        expect(others).toEqual([]);
+        expect(within(card).getByRole('heading', { name: 'Writer fees this month' })).toBeTruthy();
+        expect(card.querySelectorAll('[data-halogen-stat]')).toHaveLength(2);
     });
 
     it('draws nothing without figures and an empty state, so that its page keeps no gap for it', () => {

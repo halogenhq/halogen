@@ -21,7 +21,7 @@ An action is a button that does one job, such as cancelling an order. You define
 
 For example, this action cancels an order after your team confirms:
 
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/actions/index/admin/cancel_order.go#actions/index/write-an-action-2]{meta='title="admin/cancel_order.go"'}
 

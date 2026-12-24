@@ -4,6 +4,13 @@
  * scrolls on its own.
  */
 
+/* The page stays readable behind, since a confirmation often asks about what it shows. */
+[data-slot='dialog-backdrop'],
+[data-slot='alert-dialog-backdrop'] {
+    @apply bg-black/30 dark:bg-black/60;
+    backdrop-filter: none;
+}
+
 @utility responsive-dialog {
     &[data-presentation='dialog'] {
         @apply flex flex-col overflow-y-auto;

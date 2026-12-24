@@ -131,7 +131,8 @@ export function ListTable({
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const listBase = listUrl(panel.path, resource);
-    const narrow = useIsBelow('sm');
+    const phone = useIsBelow('sm');
+    const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
     const calendar = query.layout === 'calendar' ? resource.table.calendar : undefined;
     const cards = !!board || showsCards(resource, narrow);
@@ -365,6 +366,7 @@ export function ListTable({
             columns={shownColumns}
             linkColumn={linkColumns[0]}
             loading={loading}
+            isBrief={embedded?.isNarrow}
             groupLevel={embedded || resource.table.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : 'h2'}
             tableRef={elements.tableElement}
             bar={bar}
@@ -388,7 +390,7 @@ export function ListTable({
     const boardBody = board && boardColumns && rows.length > 0 && (
         <Suspense fallback={<CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />}>
             <DataTableBoard
-                isOnCard={!embedded}
+                isOnCard={!embedded || !!embedded.isOnCard}
                 resource={resource}
                 base={base}
                 board={board}
@@ -567,6 +569,8 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
+            isCard={!embedded || !!embedded.isCard || !!embedded.isOnCard}
+            isFlush={embedded?.isOnCard}
             narrow={narrow}
             headingLevel={embedded?.headingLevel}
             savedViews={views}

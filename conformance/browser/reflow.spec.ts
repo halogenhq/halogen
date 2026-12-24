@@ -590,7 +590,7 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     await page.goto('/admin/forge/subscribers');
     const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
     await expect(widget).toBeVisible();
-    const items = widget.getByRole('group', { name: 'Subscribers by status legend' }).locator(':scope > div > div');
+    const items = widget.getByRole('list', { name: 'Subscribers by status legend' }).getByRole('listitem');
     await expect(items.first()).toBeVisible();
     const card = (await widget.locator('[data-halogen-card]').boundingBox())!;
     const escaping: (string | null)[] = [];

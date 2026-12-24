@@ -37,7 +37,11 @@ type Props = {
     ref: Ref<HTMLDivElement>;
     resource: Resource;
     embedded: boolean;
+    // Whether the list lies on a card of its own.
+    isCard: boolean;
     // A phone's window, where the tabs that the page counts stand with their counts alone.
+    // On a card that another part draws.
+    isFlush?: boolean;
     narrow: boolean;
     headingLevel?: HeadingLevel;
     savedViews: SavedViews | null | undefined;
@@ -60,6 +64,8 @@ export function ListFrame({
     ref,
     resource,
     embedded,
+    isCard,
+    isFlush,
     narrow,
     headingLevel: Heading = 'h2',
     savedViews,
@@ -81,14 +87,14 @@ export function ListFrame({
     // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
     // a narrower one.
     const list = (
-        <div className={cn('flex min-w-0 flex-col', embedded && 'gap-4', sidebar && '@4xl/list:flex-row')}>
+        <div className={cn('flex min-w-0 flex-col', !isCard && 'gap-4', sidebar && '@4xl/list:flex-row')}>
             {sidebar && (
                 <aside
                     aria-label={t('table.filters.label')}
                     className={cn(
                         'hidden w-80 shrink-0 @4xl/list:block',
-                        !embedded && 'border-e p-4',
-                        sidebar.side === 'end' && cn('order-last', !embedded && 'border-s border-e-0'),
+                        isCard && 'border-e p-4',
+                        sidebar.side === 'end' && cn('order-last', isCard && 'border-s border-e-0'),
                     )}
                 >
                     {/* The padding holds the focus rings, which the scroll would cut. */}
@@ -97,18 +103,25 @@ export function ListFrame({
                     </div>
                 </aside>
             )}
-            <div className={cn('flex min-w-0 flex-1 flex-col', embedded && 'gap-4')}>{children}</div>
+            <div className={cn('flex min-w-0 flex-1 flex-col', !isCard && 'gap-4')}>{children}</div>
         </div>
     );
     // It cuts its corners without a scroll of its own, which would hold what sticks to the window.
     const onCard = (content: ReactNode) =>
-        embedded ? (
-            content
-        ) : (
+        isFlush ? (
+            <ListCardContext value>{content}</ListCardContext>
+        ) : isCard ? (
             <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
                 <ListCardContext value>{content}</ListCardContext>
             </Card>
+        ) : (
+            content
         );
+    const described = resource.table.description && (
+        <p className="text-sm text-muted-foreground">{resource.table.description}</p>
+    );
+    // An embedded card's heading is in it, on the line of its tabs where it has the room.
+    const headsCard = embedded && isCard;
     return (
         <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
             {savedViews && (
@@ -116,12 +129,10 @@ export function ListFrame({
                     <SavedViewLayout views={savedViews} url={url} onLayout={onLayout} />
                 </Suspense>
             )}
-            {(heading || resource.table.description) && (
+            {(heading || described) && !headsCard && (
                 <div className="flex flex-col gap-1">
                     {heading && <Heading className="text-base font-medium">{heading}</Heading>}
-                    {resource.table.description && (
-                        <p className="text-sm text-muted-foreground">{resource.table.description}</p>
-                    )}
+                    {described}
                 </div>
             )}
             {!embedded && <RenderHook hook="listRecordsTabsStart" />}
@@ -132,7 +143,7 @@ export function ListFrame({
                     <Tabs
                         value={tab}
                         onValueChange={(name) => name !== null && onTab(name)}
-                        className={cn(embedded ? 'gap-4' : 'gap-0')}
+                        className={isCard ? 'gap-0' : 'gap-4'}
                     >
                         {place &&
                             createPortal(
@@ -146,7 +157,19 @@ export function ListFrame({
                                 place,
                             )}
                         {!(narrow && place) && (
-                            <div className={cn('flex min-w-0 items-center gap-3', !embedded && 'border-b px-4')}>
+                            <div
+                                className={cn(
+                                    'flex min-w-0 items-center gap-x-6',
+                                    isCard && 'border-b px-4',
+                                    headsCard && 'flex-wrap @2xl/list:flex-nowrap',
+                                )}
+                            >
+                                {headsCard && (heading || described) && (
+                                    <div className="flex shrink-0 flex-col gap-0.5 pt-3 @max-2xl/list:basis-full @2xl/list:py-3">
+                                        {heading && <Heading className="text-base font-medium">{heading}</Heading>}
+                                        {described}
+                                    </div>
+                                )}
                                 <div className="min-w-0 flex-1">
                                     <Suspense
                                         fallback={
@@ -168,6 +191,12 @@ export function ListFrame({
                     </Tabs>
                 ) : (
                     <>
+                        {headsCard && (heading || described) && (
+                            <div className="flex flex-col gap-0.5 px-4 pt-3">
+                                {heading && <Heading className="text-base font-medium">{heading}</Heading>}
+                                {described}
+                            </div>
+                        )}
                         {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                         {list}
                     </>

@@ -19,6 +19,7 @@ type Props = Omit<ComponentProps<typeof DataTableGrid>, 'empty' | 'reordering'> 
     reordering: { base: string } | undefined;
     emptyState: ComponentProps<typeof DataTableEmpty>;
     groupLevel: HeadingLevel;
+    isBrief?: boolean;
 };
 
 // A list's records: as cards, or as the table's rows, with the empty state in their place.
@@ -31,6 +32,7 @@ export function ListRows({
     emptyState,
     reordering,
     groupLevel,
+    isBrief,
     ...grid
 }: Props) {
     const empty = (
@@ -48,6 +50,7 @@ export function ListRows({
                 linkColumn={linkColumn}
                 empty={empty}
                 groupLevel={groupLevel}
+                isBrief={isBrief}
             />
         );
     return (

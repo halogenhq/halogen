@@ -999,6 +999,7 @@
     "table.calendar.today": "Today",
     "table.calendar.all_day": "All day",
     "table.calendar.more": "+:count more",
+    "table.calendar.show_day": "Show :date: :titles",
     "table.calendar.empty": "Nothing here",
     "table.calendar.capped": "Showing :shown of :total. Narrow the filters to see the rest.",
     "table.calendar.instructions": "Press Space to pick it up, the arrow keys to move it, Shift and the arrow keys to change its end, and Space or Enter to drop it. Escape puts it back.",

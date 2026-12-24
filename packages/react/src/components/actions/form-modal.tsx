@@ -39,6 +39,7 @@ import { InfolistRenderer } from '@/components/infolist-renderer';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';
 import {
     DIALOG_BODY,
+    PHONE_FOOTER,
     ResponsiveDialog,
     ResponsiveDialogContent,
     SHEET_BODY,
@@ -184,7 +185,7 @@ export function FormModal(props: ModalProps) {
                 {content(
                     DIALOG_BODY,
                     (buttons) => (
-                        <DialogFooter>{buttons}</DialogFooter>
+                        <DialogFooter className={PHONE_FOOTER}>{buttons}</DialogFooter>
                     ),
                     narrow,
                 )}
@@ -202,7 +203,7 @@ type ActionFormProps = ModalProps & {
     onShown: () => void;
     className: string;
     footer: (buttons: ReactNode) => ReactNode;
-    // As a bottom sheet's footer stacks them, rather than in one row.
+    // As a bottom sheet's footer wraps them, rather than in one row.
     stacks: boolean;
     close: (open: boolean) => void;
     storeRef: Ref<FormStore>;
@@ -374,7 +375,6 @@ function ActionForm(props: ActionFormProps) {
         })),
     ];
     const primary = submitControl(wizard ? t('forms.wizard.next') : undefined);
-    // A bottom sheet's footer runs its column in reverse, so the action's own button stacks on top.
     const buttons = stacks ? (
         <>
             {cancel}

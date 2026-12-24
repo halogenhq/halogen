@@ -12,6 +12,7 @@ use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Schema\Width;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -46,7 +47,7 @@ final class TagResource extends Resource
         return Form::make([
             TextInput::make($tag->name)->required()->maxLength(255)->unique(),
             TextInput::make($tag->handle)->deriveFrom($tag->name, Derive::Lowercase)->prefix('#')->required()->maxLength(255)->alphaNum()->unique(),
-        ]);
+        ])->maxWidth(Width::Lg);
     }
 
     public function table(Columns $tag): Table

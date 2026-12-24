@@ -1,12 +1,14 @@
-import { isBuiltin, shownComponents, shownFields, type Form, type FormValues } from '@halogenhq/core';
-import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
+import { shownComponents, shownFields, type Form, type FormValues } from '@halogenhq/core';
+import { ControlPlaceholder } from '@/components/form/field-placeholder';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { Field } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
-// The row that the filters draw under the page header's title.
-export const FILTERS_ROW = 'flex min-w-0 flex-wrap items-end gap-x-4 gap-y-5';
+// The line that the filters draw beside the page header's title, or under it. Each label stands before its control, so
+// that the line is as high as a button, and a message under a control takes a line of its own.
+export const FILTERS_ROW =
+    'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 [&_[data-halogen-field]>[data-slot=field-label]]:shrink-0 [&_[data-slot=field-error]]:basis-full [&_[data-slot=field-set]>legend]:sr-only [&_[data-slot=field]]:w-auto [&_[data-slot=field]]:flex-row [&_[data-slot=field]]:flex-wrap [&_[data-slot=field]]:items-center [&_[data-slot=field]>*]:w-auto [&_[data-halogen-field=DateTimePicker]]:flex-row [&_[data-halogen-field=DateTimePicker]]:flex-wrap [&_[data-halogen-field=DateTimePicker]]:items-center [&_[data-slot=input-group]]:w-39 [&_[data-slot=select-trigger]]:w-40!';
 
 // An empty filter is left out of the query string, so that its default holds.
 export function applied(values: FormValues): FormValues {
@@ -17,7 +19,7 @@ export function applied(values: FormValues): FormValues {
     );
 }
 
-// Each filter's label over its control's place, then the buttons' places, so that the widgets under the row stay where
+// Each filter's label before its control's place, then the buttons' places, so that the widgets under the row stay where
 // they are as the filters take it.
 export function DashboardFiltersLoading({ filters, values }: { filters: Form; values: FormValues }) {
     const t = useTranslator();
@@ -30,22 +32,16 @@ export function DashboardFiltersLoading({ filters, values }: { filters: Form; va
             className={FILTERS_ROW}
         >
             <div className={FILTERS_ROW}>
-                {shownComponents(filters.components, 'create').map((component) =>
-                    isBuiltin(component) && component.component === 'DateRangePicker' ? (
-                        <div key={component.label} className="max-w-full min-w-56">
-                            <RangeFieldPlaceholder component={component} />
-                        </div>
-                    ) : (
-                        shownFields([component])
-                            .filter((field) => field.component !== 'Hidden')
-                            .map((field) => (
-                                <Field key={field.name} className="w-auto max-w-full min-w-56">
-                                    <span className="flex min-h-5 items-center text-sm font-medium">{field.label}</span>
-                                    <ControlPlaceholder />
-                                </Field>
-                            ))
-                    ),
-                )}
+                {shownFields(shownComponents(filters.components, 'create'))
+                    .filter((field) => field.component !== 'Hidden')
+                    .map((field) => (
+                        <Field key={field.name}>
+                            <span className="text-sm font-medium">{field.label}</span>
+                            <div className="w-40">
+                                <ControlPlaceholder />
+                            </div>
+                        </Field>
+                    ))}
             </div>
             <div className="flex flex-none gap-2">
                 {buttons.map((label) => (

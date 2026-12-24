@@ -10,10 +10,9 @@ import {
     modalText,
     optimistically,
 } from '@/components/actions/action-modal-header';
-import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
@@ -21,20 +20,18 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
 
-// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It
-// stays a centred card on a phone, where a form's modal is a sheet: UI SDK's alert dialog never presents as one.
+// The focus starts on Cancel for a danger action, so that Enter never deletes what the user hasn't read yet.
 export function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
     const locale = useFormattingLocale();
     const [processing, setProcessing] = useState(false);
-    const heading = useRef<HTMLHeadingElement>(null);
+    const cancel = useRef<HTMLButtonElement>(null);
     const headingId = useId();
     const typedId = useId();
     const submit = useRef<HTMLButtonElement>(null);
@@ -64,14 +61,13 @@ export function ConfirmationModal(props: ModalProps) {
             }}
         >
             <AlertDialogContent
-                data-halogen-modal=""
-                className={cn('modal', modalWidth(action.modalWidth, 'md'))}
-                initialFocus={() => (danger ? heading.current : submit.current)}
+                className={modalWidth(action.modalWidth, 'md')}
+                initialFocus={() => (danger ? cancel.current : submit.current)}
                 finalFocus={finalFocus}
                 {...(!text.description && { 'aria-describedby': headingId })}
             >
                 <AlertDialogHeader className={alignment.header}>
-                    <AlertDialogTitle ref={heading} id={headingId} tabIndex={-1} className="leading-snug outline-none">
+                    <AlertDialogTitle id={headingId} className="leading-snug">
                         <ModalIcon action={action} />
                         {text.heading}
                     </AlertDialogTitle>
@@ -106,7 +102,9 @@ export function ConfirmationModal(props: ModalProps) {
                     </form>
                 )}
                 <AlertDialogFooter className={alignment.footer}>
-                    <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel ref={cancel} disabled={processing}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
                         className={action.color ? colorClass(action.color, 'solid') : undefined}
