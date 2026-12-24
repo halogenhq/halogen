@@ -1,0 +1,17 @@
+<script lang="ts">
+    import Icon from '@/components/icon.svelte';
+    import { InputGroupText } from '@/components/ui/input-group';
+    import { hasPrefix, hasSuffix, type Choice } from './choice';
+
+    // Inside the control's box, as a text input's are. They aren't part of the select's value.
+    let { choice, side }: { choice: Choice; side: 'prefix' | 'suffix' } = $props();
+    const icon = $derived(side === 'prefix' ? choice.affixes?.prefixIcon : choice.affixes?.suffixIcon);
+</script>
+
+{#if side === 'prefix' ? hasPrefix(choice) : hasSuffix(choice)}
+    <InputGroupText class="shrink-0">
+        {#if side === 'prefix'}{choice.affixes?.prefix}{/if}
+        {#if icon}<Icon name={icon} aria-hidden="true" />{/if}
+        {#if side === 'suffix'}{choice.affixes?.suffix}{/if}
+    </InputGroupText>
+{/if}
