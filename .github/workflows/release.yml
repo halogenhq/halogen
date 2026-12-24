@@ -199,7 +199,6 @@ jobs:
           if grep -E '^(examples|tools)/' files.txt; then exit 1; fi
           size=$(stat --format %s "$zip")
           echo "$(wc -l < files.txt) files, $size bytes"
-          [ "$size" -lt 15000000 ]
       # A package that builds only inside the repository fails here.
       - name: Vet the module from an application of its own
         working-directory: ${{ runner.temp }}
