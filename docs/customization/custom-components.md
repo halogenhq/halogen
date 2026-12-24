@@ -372,9 +372,9 @@ Usually a field edits one column of its record. If the value is in a table of yo
 
 ::include[../../go/examples/shop/admin/plugins/reorder_points.go#extending/build-a-plugin/reorder-points]{meta='title="admin/plugins/reorder_points.go"'}
 
-::include[../../php/examples/shop/app/Plugins/ReorderPoints.php#extending/build-a-plugin/reorder-points]{meta='title="app/Plugins/ReorderPoints.php"'}
+::include[../../php/examples/shop/app/Admin/Plugins/ReorderPoints.php#extending/build-a-plugin/reorder-points]{meta='title="app/Admin/Plugins/ReorderPoints.php"'}
 
-:rust[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:go[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:php[The table needs a migration of its own, with the ID of the product as its key.]
+:rust[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:go[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:php[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own, with the ID of the product as its key.]
 
 :php[`cast` says what the value is, as the `casts` of a model do.]
 

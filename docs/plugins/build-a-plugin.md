@@ -82,7 +82,7 @@ Every plugin has these parts:
 
 ## Adding the content [#registration]
 
-The finished plugin adds a notice, a page to download the list and its own JavaScript. :go[It already counts with `lowOnStock` and lists a second component. Both belong to a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]
+The finished plugin adds a notice, a page to download the list and its own JavaScript. :go[It already counts with `lowOnStock` and lists a second component. Both belong to a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]:php[It already counts with `lowOnStock` and lists a second component. Both belong to a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]
 
 ::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/3]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -169,7 +169,7 @@ These are the methods that plugins use most:
 | [Content on existing pages](../customization/render-hooks.md) | `render_hook`, `render_hook_with` | `RenderHooks` | `renderHooks` |
 | [JavaScript and CSS](../customization/custom-components.md#registering-the-component) | `asset_module`, `stylesheet` | `AssetModules`, `Stylesheet` | `assetModules`, `stylesheet` |
 | [Widgets](#adding-a-widget) on the dashboard | `widget`, `widget_with` | `Widgets` | `widgets` |
-| [Columns, filters and actions](../resources/listing-records.md#extend-several-lists) on many lists | `resources_with` | `ResourcesFunc` | |
+| [Columns, filters and actions](../resources/listing-records.md#extend-several-lists) on many lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` |
 | [Routes](../panels/index.md#adding-your-own-routes) | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` | `routes`, `authenticatedRoutes` |
 | [Permissions](../users/authorization.md#answering-before-the-policies) and [second factors](../users/multi-factor-authentication.md#writing-your-own-factor) | `authorize_with`, `multi_factor_authentication_provider` | `AuthorizeFunc`, `MultiFactorAuthenticationProvider` | |
 
@@ -187,21 +187,23 @@ The panel calls `register` as soon as you pass the plugin to `plugins`, in the o
 
 ### Adding to the lists of the panel
 
-A plugin may add a column, a filter or an action to resources that it didn't write. Use :rust[`resources_with`]:go[`ResourcesFunc`], and choose the resources by their slug. This one marks the products that sold out:
+A plugin may add a column, a filter or an action to resources that it didn't write. Use :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`], and choose the resources by their slug. This one marks the products that sold out:
 
 ::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/resources-with]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/build-a-plugin/lists/stock_alerts.go#extending/build-a-plugin/resources-with]{meta='title="admin/plugins/stock_alerts.go"'}
 
-Halogen calls the function once for each resource when the application starts, after every plugin has added its own. The user must still be allowed to open the list.
+::include[../../php/examples/shop/docs/app/Plugins/Lists/StockAlerts.php#extending/build-a-plugin/resources-with]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
+
+:rust[Halogen calls the function once for each resource when the application starts, after every plugin has added its own.]:go[Halogen calls the function once for each resource when the application starts, after every plugin has added its own.]:php[Halogen calls the function for each resource whenever a page needs its columns or actions, so don't run queries in it.] The user must still be allowed to open the list.
 
 The second argument has six methods. [Extending several resources](../resources/listing-records.md#extend-several-lists) shows each of them:
 
-| To add | Rust | Go |
-|---|---|---|
-| A column or a filter | `add_column`, `add_filter` | `AddColumn`, `AddFilter` |
-| A button on each row or above a record | `add_record_action`, `add_record_header_action` | `AddRecordAction`, `AddRecordHeaderAction` |
-| A button above the list or for the selection | `add_header_action`, `add_bulk_action` | `AddHeaderAction`, `AddBulkAction` |
+| To add | Rust | Go | PHP |
+|---|---|---|---|
+| A column or a filter | `add_column`, `add_filter` | `AddColumn`, `AddFilter` | `addColumns`, `addFilters` |
+| A button on each row or above a record | `add_record_action`, `add_record_header_action` | `AddRecordAction`, `AddRecordHeaderAction` | `addRecordActions`, `addRecordHeaderActions` |
+| A button above the list or for the selection | `add_header_action`, `add_bulk_action` | `AddHeaderAction`, `AddBulkAction` | `addHeaderActions`, `addBulkActions` |
 
 Names must be unique on each list, so start yours with the name of the plugin if another one may use the same word.
 
@@ -447,11 +449,27 @@ Your team may want a different limit for some products. The plugin can't add a c
 
 ::include[../../go/examples/shop/database/migrations/stock_alert_reorder_points.go#extending/build-a-plugin/reorder-points-table]{meta='title="database/migrations/stock_alert_reorder_points.go"'}
 
+::include[../../php/examples/shop/database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.php#extending/build-a-plugin/reorder-points-table]{meta='title="database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.php"'}
+
 :go[Add the migration to `All` in `database/migrations/migrations.go`. ]Then create the table:
 
+:::rust
 ```shell
 laravel migrate
 ```
+:::
+
+:::go
+```shell
+laravel migrate
+```
+:::
+
+:::php
+```shell
+php artisan migrate
+```
+:::
 
 A related value loads and saves that number with the product. [Custom Components](../customization/custom-components.md#storing-a-value-in-another-table) shows its code and the form field. The field has a component of its own, `StockAlertsReorderPoint`. Register it in the JavaScript file, and list it in the plugin's asset module:
 
@@ -459,11 +477,27 @@ A related value loads and saves that number with the product. [Custom Components
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#extending/build-a-plugin/reorder-component]{meta='title="admin/plugins/stock_alerts.go"'}
 
+::include[../../php/examples/shop/app/Admin/Plugins/StockAlerts.php#extending/build-a-plugin/reorder-component]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
+
+:::php
+The test of a plugin needs a JSON Schema for every component, also for one without settings:
+
+```json {title="resources/js/halogen/stock-alerts-reorder-point.schema.json"}
+{
+  "title": "StockAlertsReorderPointProps",
+  "type": "object",
+  "additionalProperties": false
+}
+```
+:::
+
 The count then uses the limit of the product, or the setting if the product has none:
 
 ::include[../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#extending/build-a-plugin/reorder-low-on-stock]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#extending/build-a-plugin/reorder-low-on-stock]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/app/Admin/Plugins/StockAlerts.php#extending/build-a-plugin/reorder-low-on-stock]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
 ## Adding a widget
 
@@ -609,6 +643,10 @@ If your plugin lists the background jobs of the application, leave [imports](../
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `action.Changed` and `action.NewChange`, which take a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 :::
 
+:::php
+If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `$this->changed(ActionChange::make(..))`, which takes a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
+:::
+
 If an action calls another service, :rust[use `without_database_transactions` on its definition]:go[use `WithoutDatabaseTransactions` on its definition]:php[leave the call to a queued job that starts after the action]. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin [#test-the-plugin]
@@ -662,7 +700,7 @@ These help you write one:
 | Place | `Placement`, with `cluster` and `navigation_group` | `Placement`, with `Cluster` and `NavigationGroup` | Methods of your own | Let the panel place your pages. |
 | Group | `Placement::sidebar_group` | `Placement.SidebarGroup` | `Cluster::of`, with `navigationGroup` | Put other links in the same group. |
 | Other plugins | `AnyPanel::has_plugin`, in `boot` | `HasPlugin`, `PluginIDs` | `Panel::hasPlugin` | Check for a plugin that yours builds on. |
-| Lists | `resources_with` | `ResourcesFunc` | | Add columns, filters and actions to other resources. |
+| Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
 | Records | `AnyPanel::records` | `Records` | `Resource::scopedQuery` | Read records as the user. |

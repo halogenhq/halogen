@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Admin\Plugins\ReorderPoints;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
-use App\Plugins\ReorderPoints;
 use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;

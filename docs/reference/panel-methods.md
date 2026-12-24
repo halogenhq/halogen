@@ -160,7 +160,7 @@ These methods cover a user's own account and what they may do:
 | [Second factor](../users/multi-factor-authentication.md) | `multi_factor_authentication` | `MultiFactorAuthentication` | `multiFactorAuthentication` | Ask for a code after the password. |
 | [Your own factor](../users/multi-factor-authentication.md#adding-the-factor-to-your-panel) | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | `multiFactorAuthentication` | Add another kind of second factor. |
 | [Impersonation](../users/impersonation.md) | `impersonation` | `Impersonation` | `impersonation` | Let an admin act as a colleague. |
-| [Guests](../users/authorization.md#guest-access) | `guest_access` | `GuestAccess` |  | Open pages to people who haven't logged in. |
+| [Guests](../users/authorization.md#guest-access) | `guest_access` | `GuestAccess` | `guestAccess` | Open pages to people who haven't logged in. |
 | [Before the policies](../users/authorization.md#answering-before-the-policies) | `authorize_with` | `AuthorizeFunc` | `authorizeUsing` | Answer a permission check yourself. |
 
 ## Security

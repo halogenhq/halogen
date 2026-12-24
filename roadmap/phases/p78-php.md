@@ -288,7 +288,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** See the notes below. | `php/src/{Stores,Tenancy,I18n}/**` | done |
 | T78.40 | **PH9's pages.** Two sections wait in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
-| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done but for server rendering |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/e2e.yml` | done but for what the notes leave to other tasks |
 | T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for server rendering (T78.42) |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
@@ -874,7 +874,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`load()` answers by the record's key,** as `TextColumn::loaded()` takes it, so a column, an entry and a field share one method. `TextEntry::loaded()`, `CustomEntry::loaded()` and `CustomColumn::loaded()` came with it. An entry reads no field of the form, so it takes a `visibleFor()` of its own.
 - **Inside a check,** a `ValidationException` places an error, at `tags.2` for an item. The user comes from `Auth`, and the locale from the application.
 - **A panel without pages** boots with components that no asset module lists, since it draws none.
-- **Shop's reorder point** is `App\Plugins\ReorderPoints` with the small plugin `ProductReorderPoints`, until T78.47 writes the Stock alerts plugin whole.
+- **Shop's reorder point** is `ReorderPoints` of the Stock alerts plugin, which counts by it as Rust Shop and Go Shop do.
 - **A closure that reads the user** takes them as its last argument, as `canMoveUsing()`, `searchUsing()`, `optionsUsing()` of a filter and `authorizeUsing()` do. Laravel's container would give the user of the default guard. A guest has none, so the panel answers for them: no result, no option, no move.
 - **The name of a check** is `Policy::method` in snake case, from the policy's class without its namespace. An ability of `Gate::define()` is `Gate::view_panel`. An optional method, such as `export`, has a name where the policy has it.
 - **`authorizeUsing()`** runs in `Http\Answers`, so that the pages, the API, MCP and the jobs all ask it. It grants nothing that no policy and no gate has, and `readOnlyFor()` and a required second factor leave it out. `Gate::before()` would run for the whole application.
@@ -907,7 +907,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
 - **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
 - **A colleague's API token** is an encrypted attribute, which the log masks.
-- **Left for their tasks:** a list's heading and server rendering (T78.42), and the rows of the official plugins (T78.45).
+- **Left for their tasks:** server rendering (T78.42) and the rows of the official plugins (T78.45).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
@@ -926,8 +926,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for its task:** the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
 
 **T78.47 notes**
-- **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`. Two sections of `plugins/build-a-plugin` wait for T78.42: `resourcesUsing()` and a value in another table.
-- **Shop** has Stock alerts in its panel, the plugin that Rust Shop and Go Shop have, without the products' own limits (T78.42).
+- **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`.
+- **Shop** has Stock alerts in its panel, the plugin that Rust Shop and Go Shop have.
 - **Fakes:** `FakeGlobalSearchProvider`, `FakeTranslations` and `FakeIdentityProvider`. The container gives the first two in the place of the class that the panel names.
 - **`compatibility.yml`** is in each package that the generators write. Its PHP job waits while `composer.json` has `repositories` or requires a branch.
 - **For T78.53:** the plugin directory's `compatibility.yml@v2` takes `rust` and `go` alone. It has to take `php` before the first release with PHP, since each package's job starts once the package requires that release.

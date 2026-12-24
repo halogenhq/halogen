@@ -78,7 +78,7 @@ These options choose its words, its address and its place in the menu:
 | [No menu item](../resources/labels-and-urls.md#hiding-an-item) | `navigation = false` | `WithoutNavigation` | `hasNavigation` | Leave the resource out of the menu. |
 | [Cluster](../resources/labels-and-urls.md#sharing-a-url-prefix) | `cluster` | `Cluster` | `cluster` | Group the resource with other pages. |
 | [Record name](../resources/labels-and-urls.md#name-individual-records) | `record_title_attribute`, `record_title()` | `RecordTitleAttribute`, `RecordTitleFunc` | `recordTitle`, `recordTitleUsing` | Name each record by a column, or in your code. |
-| [Headings](../resources/labels-and-urls.md#changing-page-headings) | `page_heading()`, `record_heading()` | `PageHeadingFunc`, `RecordHeadingFunc` |  | Change the title at the top of a page. |
+| [Headings](../resources/labels-and-urls.md#changing-page-headings) | `page_heading()`, `record_heading()` | `PageHeadingFunc`, `RecordHeadingFunc` | `pageHeading`, `recordHeading` | Change the title at the top of a page. |
 | [Related records](../resources/record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page of a record. |
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configuration`, `configured_table()` | `Clone` | A class that extends it | Register the resource again with other settings. |
 
@@ -166,7 +166,7 @@ Two people may edit the same record. These options decide [what happens then](..
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Version](../resources/editing-records.md#counting-saves) | `version` | `Version` | `version` | Count the saves in a column, to notice every conflict. |
-| [No check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) | `without_version_check` | `WithoutVersionCheck` |  | Let the last save win. |
+| [No check](../resources/editing-records.md#allowing-one-save-to-overwrite-another) | `without_version_check` | `WithoutVersionCheck` | `hasVersionCheck` | Let the last save win. |
 | [No history](../resources/activity-log.md#leaving-a-resource-out) | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave the resource out of the activity log. |
 | [Restore](../resources/activity-log.md#restoring-an-earlier-value) | `restorable` | `Restorable` | `isRestorable` | Bring back an earlier value from the log. |
 
