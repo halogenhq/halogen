@@ -42,14 +42,14 @@ function Shell({ title, description, children }: Props) {
             >
                 <div className="flex w-full items-center justify-between gap-2">
                     {panel.brandLogo ? (
-                        <BrandLogo panel={panel} />
+                        <BrandLogo panel={panel} className="min-w-0 object-contain object-left rtl:object-right" />
                     ) : (
-                        <div className="flex items-center gap-2.5 text-sm font-semibold">
+                        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold wrap-anywhere">
                             <BrandMonogram panel={panel} />
                             {panel.brandName}
                         </div>
                     )}
-                    <EnvironmentBadge />
+                    <EnvironmentBadge className="shrink-0" />
                 </div>
                 <Card
                     data-halogen-card=""

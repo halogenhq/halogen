@@ -23,7 +23,7 @@ export function AuthLinkButton({ className, ...props }: ComponentProps<typeof Bu
 export const AUTH_LINKS = 'flex flex-col items-center gap-2 pointer-coarse:gap-5';
 
 // A choice named by the host or its provider wraps a name longer than the card.
-export const WRAPS = 'h-auto py-1.5 whitespace-normal';
+export const WRAPS = 'h-auto py-1.5 text-center whitespace-normal';
 
 // The words of a separator cover its rule with the surface they are on: the card's, or the page's on a phone.
 export const ON_CARD = 'my-0 sm:*:data-[slot=field-separator-content]:bg-card';
