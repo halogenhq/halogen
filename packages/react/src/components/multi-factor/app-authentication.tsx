@@ -97,7 +97,7 @@ function RecoveryCodesRemaining({ count, canRegenerate }: { count: number; canRe
     const remaining = t('auth.multi_factor.recovery_codes.remaining', { count });
     if (count > LOW_RECOVERY_CODES) return <p className="text-sm text-muted-foreground">{remaining}</p>;
     return (
-        <p className="flex items-start gap-1.5 text-sm text-warning">
+        <p className="flex items-start gap-1.5 text-sm text-warning-text">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
                 {remaining}. {canRegenerate && t('auth.multi_factor.recovery_codes.running_low')}

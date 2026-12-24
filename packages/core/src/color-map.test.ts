@@ -69,7 +69,7 @@ describe('the colour map', () => {
     it("gives a chart's series its colour's mark, or else the palette's next in turn", () => {
         expect(chartColor('success', 3)).toBe('var(--success)');
         expect(chartColor('primary', 0)).toBe('var(--chart-1)');
-        expect(chartColor('warning', 0)).toBe('var(--warning)');
+        expect(chartColor('warning', 0)).toBe('var(--chart-3)');
         expect(chartColor(null, 1)).toBe(CHART_PALETTE[1]);
         expect(chartColor(undefined, CHART_PALETTE.length)).toBe(CHART_PALETTE[0]);
     });

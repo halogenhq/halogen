@@ -1,10 +1,11 @@
 // Package palette derives the shades of a color that a panel's tokens need
 // from one brand color (DS-02): each slot keeps the brand's hue and its
-// chroma up to the slot's limit, softer for the dark theme's solid, starts at the lightness of the default theme's own slot and moves
-// away from what it sits on until it reaches WCAG 2.x contrast against the
-// theme's surfaces. csscolorparser reads the brand color and converts it to
-// and from Oklch; this package holds only Halogen's policy, as the Rust
-// implementation's palette does.
+// chroma up to the slot's limit, softer for the dark theme's solid, starts at
+// the lightness of the default theme's own slot and moves away from what it
+// sits on until it reaches WCAG 2.x contrast against the theme's surfaces.
+// csscolorparser reads the brand color and converts it to and from Oklch; this
+// package holds only Halogen's policy, as the Rust implementation's palette
+// does.
 package palette
 
 import (
@@ -24,7 +25,7 @@ func (c rgb) String() string {
 // The two texts on a solid: white, and the near-black of the default theme.
 var (
 	white    = rgb{255, 255, 255}
-	darkText = rgb{0x17, 0x17, 0x17}
+	darkText = rgb{0x15, 0x17, 0x13}
 )
 
 // The hue is in radians.
@@ -104,7 +105,7 @@ type paletteTheme struct {
 }
 
 var lightTheme = paletteTheme{
-	surfaces:    [4]rgb{white, {0xf5, 0xf5, 0xf5}, white, {0xfa, 0xfa, 0xfa}},
+	surfaces:    [4]rgb{{0xfa, 0xfa, 0xf9}, {0xf5, 0xf5, 0xf3}, white, {0xf0, 0xf0, 0xed}},
 	solid:       func(l float64) float64 { return min(max(l, 0.45), 0.8) },
 	solidChroma: 1,
 	tint:        0.1,
@@ -114,7 +115,7 @@ var lightTheme = paletteTheme{
 }
 
 var darkTheme = paletteTheme{
-	surfaces:    [4]rgb{{0x0a, 0x0a, 0x0a}, {0x26, 0x26, 0x26}, {0x17, 0x17, 0x17}, {0x17, 0x17, 0x17}},
+	surfaces:    [4]rgb{{0x10, 0x11, 0x0f}, {0x29, 0x2a, 0x25}, {0x1b, 0x1c, 0x19}, {0x08, 0x09, 0x07}},
 	isDark:      true,
 	solid:       func(l float64) float64 { return min(max(l+0.06, 0.5), 0.85) },
 	solidChroma: 0.85,
@@ -125,7 +126,7 @@ var darkTheme = paletteTheme{
 }
 
 type shades struct {
-	solid, foreground, text, onText, ring, chart rgb
+	solid, foreground, text, ring, chart rgb
 }
 
 // Palette is a color's shades in the light and the dark theme.
@@ -154,7 +155,7 @@ func deriveShades(brand oklch, theme paletteTheme) shades {
 	_, ring := fit(shade(theme.ring), theme.isDark, theme.surfaces[:], 3, 0)
 	_, chart := fit(shade(theme.chart), theme.isDark, theme.surfaces[:], 3, 0)
 
-	return shades{solid: solid, foreground: foreground, text: text, onText: textOn(text), ring: ring, chart: chart}
+	return shades{solid: solid, foreground: foreground, text: text, ring: ring, chart: chart}
 }
 
 func textOn(solid rgb) rgb {
@@ -216,21 +217,17 @@ func Of(color string) (Palette, bool) {
 }
 
 // Declarations returns the tokens of the color named name in light or dark
-// mode, as CSS declarations: the primary color's fill, text, focus ring and
-// chart mark, a registered color's fill and text, and the one shade that
-// reads as text for the others, whose tokens the components draw text in.
+// mode, as CSS declarations: its fill, the text on it and its text on a
+// surface, with the primary color's focus ring and chart mark. The danger
+// color has one token, which the components draw text in, so it takes the
+// shade that reads.
 func (p Palette) Declarations(name string, dark bool) []string {
 	shades := p.light
 	if dark {
 		shades = p.dark
 	}
-	switch name {
-	case "gray":
-		return []string{"--gray:" + shades.text.String()}
-	case "danger":
+	if name == "danger" {
 		return []string{"--destructive:" + shades.text.String()}
-	case "success", "warning", "info":
-		return []string{"--" + name + ":" + shades.text.String(), "--" + name + "-foreground:" + shades.onText.String()}
 	}
 	tokens := []string{
 		"--" + name + ":" + shades.solid.String(),

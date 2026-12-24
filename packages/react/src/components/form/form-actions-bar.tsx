@@ -73,7 +73,7 @@ export function FormStatus({ saving, failure, errors, isDirty, saved, onRetry, o
         if (!saved) return null;
         return (
             <>
-                <CircleCheckIcon aria-hidden="true" className="text-success" />
+                <CircleCheckIcon aria-hidden="true" className="text-success-text" />
                 {t('resources.form.autosaved')}
             </>
         );

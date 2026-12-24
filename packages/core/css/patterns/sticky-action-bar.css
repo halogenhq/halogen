@@ -4,7 +4,8 @@
  * core's `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, it takes the page's
  * colour under a hairline, from one side of its frame to the other. While one is on the page, the document scrolls a
  * focused control clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
- * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions.
+ * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions. A
+ * phone's bar of the page's actions (`data-page-actions-bar`) is as high and does the same.
  */
 
 @utility sticky-action-bar {
@@ -39,7 +40,7 @@
     --toast-offset-bottom: --spacing(4);
 }
 
-:root:has([data-sticky-action-bar]) {
+:root:has([data-sticky-action-bar], [data-page-actions-bar]) {
     --sticky-offset-bottom: calc(4.25rem + env(safe-area-inset-bottom));
     --toast-offset-bottom: calc(var(--sticky-offset-bottom) + --spacing(4));
 }

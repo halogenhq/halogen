@@ -18,12 +18,12 @@ final readonly class Palette
     private const array WHITE = [255, 255, 255];
 
     // The near-black text that a light solid takes instead of white.
-    private const array DARK_TEXT = [0x17, 0x17, 0x17];
+    private const array DARK_TEXT = [0x15, 0x17, 0x13];
 
     // The background, muted, card and sidebar of core's `css/tokens.css`. A `tint` is how opaque a color draws under its
     // own text. A solid shifts the color's lightness, and stays between two.
     private const array LIGHT = [
-        'surfaces' => [self::WHITE, [0xF5, 0xF5, 0xF5], self::WHITE, [0xFA, 0xFA, 0xFA]],
+        'surfaces' => [[0xFA, 0xFA, 0xF9], [0xF5, 0xF5, 0xF3], self::WHITE, [0xF0, 0xF0, 0xED]],
         'isDark' => false,
         'solid' => [0.0, 0.45, 0.8],
         'solidChroma' => 1.0,
@@ -34,7 +34,7 @@ final readonly class Palette
     ];
 
     private const array DARK = [
-        'surfaces' => [[0x0A, 0x0A, 0x0A], [0x26, 0x26, 0x26], [0x17, 0x17, 0x17], [0x17, 0x17, 0x17]],
+        'surfaces' => [[0x10, 0x11, 0x0F], [0x29, 0x2A, 0x25], [0x1B, 0x1C, 0x19], [0x08, 0x09, 0x07]],
         'isDark' => true,
         'solid' => [0.06, 0.5, 0.85],
         'solidChroma' => 0.85,
@@ -45,7 +45,7 @@ final readonly class Palette
     ];
 
     /**
-     * @param  array<string, string>  $light  In hex: the solid with its `foreground`, the `text` with what sits `onText`, the `ring` and the `chart`.
+     * @param  array<string, string>  $light  In hex: the solid with its `foreground`, the `text`, the `ring` and the `chart`.
      * @param  array<string, string>  $dark
      */
     private function __construct(public array $light, public array $dark) {}
@@ -63,11 +63,9 @@ final readonly class Palette
     {
         $shades = $isDark ? $this->dark : $this->light;
 
-        // The components draw the text of the others in the color itself, so they take the one shade that reads.
+        // The components draw text in the danger color itself, so it takes the one shade that reads.
         return match ($name) {
-            'gray' => ["--gray:{$shades['text']}"],
             'danger' => ["--destructive:{$shades['text']}"],
-            'success', 'warning', 'info' => ["--{$name}:{$shades['text']}", "--{$name}-foreground:{$shades['onText']}"],
             default => [
                 "--{$name}:{$shades['solid']}",
                 "--{$name}-foreground:{$shades['foreground']}",
@@ -95,7 +93,7 @@ final readonly class Palette
         $ring = self::fit($shade(...$mode['ring']), $mode['isDark'], $mode['surfaces'], 3);
         $chart = self::fit($shade(...$mode['chart']), $mode['isDark'], $mode['surfaces'], 3);
 
-        return array_map(fn (array $rgb): string => sprintf('#%02x%02x%02x', ...$rgb), ['solid' => $solid, 'foreground' => $foreground, 'text' => $text, 'onText' => self::textOn($text), 'ring' => $ring, 'chart' => $chart]);
+        return array_map(fn (array $rgb): string => sprintf('#%02x%02x%02x', ...$rgb), ['solid' => $solid, 'foreground' => $foreground, 'text' => $text, 'ring' => $ring, 'chart' => $chart]);
     }
 
     /**

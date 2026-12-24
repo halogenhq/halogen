@@ -43,12 +43,13 @@ const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
     },
 };
 
-// The CSS colour of a chart's mark, at 3:1 or more on a card. A chart's primary is its first series' tone.
+// The CSS colour of a chart's mark, at 3:1 or more on a card. A chart's primary is its first series' tone, and its
+// warning the palette's amber, since the warning's own fill is too light for a mark.
 const CHART: Record<BuiltinColor, string> = {
     primary: 'var(--chart-1)',
     gray: 'var(--gray)',
     success: 'var(--success)',
-    warning: 'var(--warning)',
+    warning: 'var(--chart-3)',
     danger: 'var(--destructive)',
     info: 'var(--info)',
 };
