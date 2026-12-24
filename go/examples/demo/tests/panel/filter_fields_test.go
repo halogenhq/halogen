@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -55,13 +56,17 @@ func TestAFilterLeavesOutTheFieldsThatItsUserMayNotSee(t *testing.T) {
 		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)).Filters(paid) }).
 		API(func(*models.Post) *api.Access { return api.NewReadAccess() })
 	options := bootstrap.Options()
-	options.Packages = append(options.Packages, halogen.NewPanel("feed", policies.ViewPanel).
+	panel := halogen.NewPanel("feed", policies.ViewPanel).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).
 		DatabaseNotifications(admin.Notifications).
 		Resources(posts).
-		API(api.New()))
+		API(api.New())
+	options.Packages = append(options.Packages, panel)
 	client := tests.NewOf(t, options)
+	if !slices.ContainsFunc(panel.Abilities(client.Context()), func(ability halogen.PanelAbility) bool { return ability.Name == "PostPolicy::view_fee" }) {
+		t.Error("the panel's abilities leave out the filter's")
+	}
 	post, err := model.Query[models.Post]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
