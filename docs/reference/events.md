@@ -140,6 +140,7 @@ Every write event says where the change was made and who made it. The other fiel
 | `action` | `string` | The action's name, such as `mark-as-shipped`. |
 | `changes` | `array` | The new values of the attributes that changed, by name. |
 | `changed` | `array` | On `PageSaved`, the names of the fields that changed. |
+| `actionChanges` | `array` | What a record or bulk action reported itself, on `ActionRan` and `BulkActionRan`. |
 | `batch` | `string` | On `BulkActionRan`, an ID that every record of one run shares. |
 
 `PageSaved` and `PageActionRan` have a page in place of a resource and a record. `ResourceActionRan` has no record, and `RecordDeleted` has no changes.

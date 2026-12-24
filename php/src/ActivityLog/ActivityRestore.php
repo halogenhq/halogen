@@ -76,7 +76,7 @@ final readonly class ActivityRestore
      */
     public function values(ActivityLogEntry $entry, ?array $asked): array
     {
-        $shown = $this->projection->changes($entry->changes);
+        $shown = array_values(array_filter($this->projection->changes($entry->changes), fn (ActivityChange $change): bool => $change->component !== Absent::Property || $change->masked === true));
         $old = array_combine(array_map(fn (ActivityChange $change): string => $change->field, $shown), array_map(fn (ActivityChange $change): mixed => $change->old, $shown));
         $names = array_values(array_unique(array_filter($asked ?? array_keys($old), is_string(...))));
         $refusals = [];

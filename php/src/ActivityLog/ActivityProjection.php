@@ -36,11 +36,13 @@ final readonly class ActivityProjection
 
     /**
      * @param  list<Change>  $changes
-     * @return list<ActivityChange>
+     * @return list<ActivityChange> Those of the fields, then what an action reported, each under the label that it gave.
      */
     public function changes(array $changes): array
     {
-        $kept = array_combine(array_column($changes, 'field'), $changes);
+        $reported = array_filter($changes, fn (array $change): bool => isset($change['label']));
+        $written = array_diff_key($changes, $reported);
+        $kept = array_combine(array_column($written, 'field'), $written);
         $shown = [];
         foreach ($this->fields as $name => $field) {
             $change = $kept[$name] ?? null;
@@ -57,6 +59,10 @@ final readonly class ActivityProjection
                 component: $isMasked ? Absent::Property : $this->form->draw([$field])[0] ?? Absent::Property,
                 masked: $isMasked ? true : Absent::Property,
             );
+        }
+
+        foreach ($reported as $change) {
+            $shown[] = new ActivityChange($change['field'], $change['label'], $change['new'], $change['old'], masked: isset($change['masked']) ? true : Absent::Property);
         }
 
         return $shown;

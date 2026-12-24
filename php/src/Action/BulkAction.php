@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class BulkAction extends HasDefinition
 {
+    use ReportsChanges;
+
     /** The method of the model's policy that says who may run the action. */
     abstract public function ability(): string;
 
