@@ -68,6 +68,21 @@ const board: ListScene = {
     },
 };
 
+// A week whose event runs from nine to ten.
+const calendar: ListScene = {
+    resource: {
+        ...posts,
+        table: { ...posts.table, calendar: { start: 'starts_at', end: 'ends_at', defaultView: 'week' } },
+    },
+    records: [{ ...records[0], starts_at: '2026-12-30T09:00:00Z', ends_at: '2026-12-30T10:00:00Z' }],
+    props: { query: { layout: 'calendar', calendar: 'week', date: '2026-12-30' } },
+};
+
+async function event(title: string): Promise<HTMLElement> {
+    const [text] = await find({ text: title });
+    return text.closest<HTMLElement>('a, [role="button"]')!;
+}
+
 async function selectRow(title: string) {
     fireEvent.click(within(await row(title)).getByRole('checkbox'));
 }
@@ -219,6 +234,43 @@ export function runList({ mount }: ListOptions): void {
 
                 fireEvent.keyDown(cards[1], { key: ' ', code: 'Space' });
                 await waitFor(() => expect(isChecked(controls(cards[1])[0]), 'Space selects the card').toBe(true));
+                await scene.audit();
+            });
+        });
+
+        describe('its calendar', () => {
+            it('draws an event wherever the arrows move it, back on Escape, and writes where the user drops it', async () => {
+                await scene.show(calendar);
+                const starts = (time: string) =>
+                    waitFor(async () => expect((await event('Rust in production')).textContent).toContain(time));
+                // The calendar prevents the default of each key that it takes, once it listens for it.
+                const press = (key: string) =>
+                    waitFor(() => expect(fireEvent.keyDown(document.activeElement!, { key }), key).toBe(false));
+                const grab = async () => {
+                    (await event('Rust in production')).focus();
+                    await press(' ');
+                };
+                await starts('9:00');
+                await grab();
+                await press('ArrowDown');
+                await starts('9:15');
+                await press('ArrowDown');
+                await starts('9:30');
+                await press('Escape');
+                await starts('9:00');
+                expect(visits, 'Escape writes nothing').toEqual([]);
+
+                await grab();
+                await press('ArrowDown');
+                await starts('9:15');
+                await press('Enter');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [write] = visits;
+                expect([write.method, write.path]).toEqual(['patch', '/admin/posts/1/columns/starts_at']);
+                expect(write.data).toMatchObject({
+                    value: '2026-12-30T09:15:00.000Z',
+                    end: '2026-12-30T10:15:00.000Z',
+                });
                 await scene.audit();
             });
         });
