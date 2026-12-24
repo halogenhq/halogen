@@ -24,10 +24,15 @@ describe('useIsBelow', () => {
         expect(screen.getAllByText('wide')).toHaveLength(2);
     });
 
-    it('answers the window as it is when a component mounts', async () => {
-        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    it('answers the window as it is from the first render once the page has hydrated', () => {
         show('sm');
-        expect(await screen.findByText('phone')).toBeTruthy();
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const drawn: boolean[] = [];
+        render(() => {
+            const isBelow = useIsBelow('sm');
+            return () => void drawn.push(isBelow.value);
+        });
+        expect(drawn).toEqual([true]);
     });
 
     it("answers once the theme's stylesheet loads, which WebKit can run the bundle before", async () => {

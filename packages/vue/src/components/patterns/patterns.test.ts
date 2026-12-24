@@ -320,6 +320,30 @@ describe('the dialogs', () => {
         expect(isWindowBottomCovered()).toBe(false);
     });
 
+    it('tell the parent that holds a responsive dialog open that the user closes it', async () => {
+        const open = ref(true);
+        draw(
+            `<ResponsiveDialog v-model:open="open"><ResponsiveDialogContent>
+                <DialogTitle>Schedule</DialogTitle>
+            </ResponsiveDialogContent></ResponsiveDialog>`,
+            parts,
+            () => ({ open }),
+        );
+        await screen.findByRole('dialog');
+        await userEvent.click(button('Close'));
+        expect(open.value).toBe(false);
+        open.value = true;
+        await screen.findByRole('dialog');
+        await userEvent.keyboard('{Escape}');
+        expect(open.value).toBe(false);
+    });
+
+    it('mount open on a phone as a sheet', async () => {
+        windowWidth(390);
+        responsive({ value: true });
+        expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
+    });
+
     it("close with a button in the panel's language, which a dialog may leave out", async () => {
         const change = vi.fn();
         const showClose = ref(true);
