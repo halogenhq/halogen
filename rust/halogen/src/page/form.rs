@@ -5,6 +5,7 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
+use crate::form::item_passwords::{ItemPasswords, leave_item_passwords_out};
 use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_urls, item_form_fields};
 use crate::resource::{ErasedRecord, RecordOptions};
 use crate::schema::props::FileUrls;
@@ -75,12 +76,17 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
         }
     }
     let mut entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes, access)?;
+    leave_item_passwords_out(form.fields(), &mut entries.values);
+    let passwords = ItemPasswords::of(form.fields())?.map(|passwords| (passwords, attributes.clone()));
     let fields: Vec<&str> = form.fields().map(|field| field.name()).collect();
     let shown = attributes
         .into_iter()
         .filter(|(name, _)| fields.contains(&name.as_str()))
         .collect();
     let mut record = object(form.format_states(Value::Object(shown))?)?;
+    if let Some((passwords, stored)) = &passwords {
+        passwords.hide(&mut record, stored);
+    }
     record.extend(entries.values);
     access.unseen().leave_out_of(&mut record);
     access.unseen().leave_out_of_urls(&mut entries.urls);

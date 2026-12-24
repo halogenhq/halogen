@@ -1704,7 +1704,7 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 	if err != nil {
 		return nil, err
 	}
-	attributes, err := r.editAttributes(record)
+	attributes, err := r.editAttributes(ctx, record)
 	if err != nil {
 		return nil, err
 	}
@@ -1730,6 +1730,9 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 		return nil, err
 	}
 	if err := r.addJoinRowItems(ctx, attributes, record); err != nil {
+		return nil, err
+	}
+	if err := r.hideItemPasswords(ctx, joinedInputs(r.resolved.inputs), attributes, record); err != nil {
 		return nil, err
 	}
 	access.Hide(attributes)
@@ -1761,7 +1764,7 @@ func (r *resource) fill(ctx context.Context, record any, attributes schema.Resou
 	if values.Err != nil {
 		return nil, nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
 	}
-	attributes, err := r.editAttributes(filled)
+	attributes, err := r.shownAttributes(ctx, filled, record)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1798,8 +1801,13 @@ func (r *resource) addTitle(ctx context.Context, attributes schema.ResourceRecor
 }
 
 // editAttributes are the values of record that its form shows, without its passwords, which no read returns.
-func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
-	attributes, err := r.formAttributes(record)
+func (r *resource) editAttributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
+	return r.shownAttributes(ctx, record, record)
+}
+
+// shownAttributes are the editAttributes of filled, what MutateBeforeFill leaves of stored.
+func (r *resource) shownAttributes(ctx context.Context, filled, stored any) (schema.ResourceRecord, error) {
+	attributes, err := r.formAttributes(filled)
 	if err != nil {
 		return nil, err
 	}
@@ -1810,7 +1818,7 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 		}
 	}
 
-	return attributes, nil
+	return attributes, r.hideItemPasswords(ctx, r.resolved.inputs, attributes, stored)
 }
 
 // formAttributes are the values of record that its form writes, its passwords too, which its version covers.

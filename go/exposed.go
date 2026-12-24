@@ -113,7 +113,7 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	if e.exposure().KeptOut == nil {
 		return values, nil
 	}
-	own, err := e.resource.editAttributes(record)
+	own, err := e.resource.editAttributes(ctx, record)
 	if err != nil {
 		return nil, err
 	}

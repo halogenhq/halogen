@@ -19,6 +19,7 @@ use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
+use crate::form::item_passwords::ItemPasswords;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::translatable::Translating;
@@ -128,8 +129,24 @@ impl<'f> EditForm<'f> {
                     values.insert("version".to_owned(), version);
                 }
             }
+            if let Value::Object(values) = &mut values {
+                self.hide_item_passwords(record, values).await?;
+            }
             Ok(values)
         })
+    }
+
+    // Leaves the passwords in the lists of `shown`, the values of `record`, out, once its version covers them.
+    async fn hide_item_passwords(
+        &self,
+        record: &ErasedRecord<'_>,
+        shown: &mut Map<String, Value>,
+    ) -> laravel::Result<()> {
+        if let Some(passwords) = ItemPasswords::of(self.form.fields())? {
+            let stored = record_object(self.record, self.stored_values(record).await?)?;
+            passwords.hide(shown, &stored);
+        }
+        Ok(())
     }
 
     /// The values that plugins' fields keep in rows of their own for `record`, by field, but those of the fields
@@ -919,6 +936,7 @@ async fn conflict(
     };
     let mut theirs = record_object(edit.record, theirs)?;
     // The form takes these values, so they are what the edit page fills it with.
+    edit.hide_item_passwords(record, &mut theirs).await?;
     engine.fill_form(record, &mut theirs).await?;
     let related = edit.related_access(writer, Some(record)).await?;
     related.unseen().leave_out_of(&mut theirs);

@@ -83,6 +83,9 @@ type Form struct {
 	// Rules, when set, gives a field's rules over the record, beside its
 	// own and in place of those that the context gives.
 	Rules func(field bind.Input) ([]validation.Rule, error)
+	// Lost are the rules of the lists whose items leave out a password that
+	// the save would lose, by column.
+	Lost map[string]validation.Rule
 	// Whole makes a create write a field that Values leaves out too.
 	Whole bool
 	// Formless is whether no form sent Values, so that nobody filled an
@@ -403,6 +406,10 @@ func (f Form) rules(ctx context.Context, field bind.Input, required bool) ([]val
 	more, err := over(field)
 	if err != nil {
 		return nil, err
+	}
+
+	if lost := f.Lost[field.Field.Column]; lost != nil {
+		more = append(slices.Clone(more), lost)
 	}
 
 	return slices.Concat(field.RulesOn(f.Operation, required), more), nil

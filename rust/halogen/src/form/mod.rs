@@ -7,6 +7,7 @@ pub(crate) mod field;
 pub(crate) mod fields;
 mod form_data;
 pub(crate) mod input;
+pub(crate) mod item_passwords;
 pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
