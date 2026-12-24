@@ -9,7 +9,7 @@ use super::writer::Writer;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
-use crate::form::spec::FormSpec;
+use crate::form::passwords::Passwords;
 use crate::form::word;
 use crate::macro_support::dispatch_write;
 use crate::model_database::is_referenced;
@@ -92,18 +92,18 @@ pub struct Deleting<'a> {
     pub model: &'a ModelFacts,
     /// The resource's writes.
     pub writes: &'a WriteFacts,
-    /// The resource's form.
-    pub form: &'a FormSpec,
+    /// The passwords of the resource's form.
+    pub passwords: &'a Passwords,
 }
 
 impl<'a> Deleting<'a> {
-    pub(super) fn of(engine: &'a dyn ResourceEngine) -> laravel::Result<Self> {
+    pub(super) fn of(engine: &'a dyn ResourceEngine, passwords: &'a Passwords) -> laravel::Result<Self> {
         let edit = engine.edit_form();
         Ok(Self {
             slug: engine.slug(),
             model: engine.query()?.model(),
             writes: edit.writes,
-            form: edit.form,
+            passwords,
         })
     }
 }
@@ -115,7 +115,7 @@ pub async fn delete(deleting: Deleting<'_>, writer: &dyn Writer, hooks: &mut dyn
         slug,
         model,
         writes,
-        form,
+        passwords,
     } = deleting;
     let files = match hooks.record() {
         Some(record) => writer.record_files(None, model, &record).await?,
@@ -123,7 +123,7 @@ pub async fn delete(deleting: Deleting<'_>, writer: &dyn Writer, hooks: &mut dyn
     };
     let reported = |record: &ErasedRecord<'_>| {
         Ok((
-            changes(model, writes, form, Some(record), None)?,
+            changes(model, writes, passwords, Some(record), None)?,
             model.record().key_of(record)?,
         ))
     };
@@ -197,7 +197,7 @@ pub async fn restore(
         slug,
         model,
         writes,
-        form,
+        passwords,
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
@@ -209,7 +209,7 @@ pub async fn restore(
         key: model.record().key_of(&restored)?,
         actor,
         origin,
-        changes: changes(model, writes, form, Some(&before), Some(&restored))?,
+        changes: changes(model, writes, passwords, Some(&before), Some(&restored))?,
     })
     .await
 }
@@ -225,11 +225,11 @@ pub async fn force_delete(
         slug,
         model,
         writes,
-        form,
+        passwords,
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let files = writer.record_files(None, model, &record).await?;
-    let changes = changes(model, writes, form, Some(&record), None)?;
+    let changes = changes(model, writes, passwords, Some(&record), None)?;
     let key = model.record().key_of(&record)?;
     in_use(
         Trace::new(slug, "force-delete")
@@ -314,7 +314,8 @@ pub fn restore_key<'a>(
         }
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
         let title = title_of(engine, &record)?;
-        restore(Deleting::of(engine)?, written_by, record).await?;
+        let passwords = Passwords::of_form(engine.edit_form().form);
+        restore(Deleting::of(engine, &passwords)?, written_by, record).await?;
         Ok(title)
     })
 }
