@@ -96,14 +96,14 @@ const PENDING_CONTROLS = {
 };
 
 // Takes the width of the control that it stands for, by which the table decides how much room its titles get.
-// A choice shows its label, with the room of the control's arrow at its end.
+// A choice shows its label, with the room of its swatch before it and of the control's arrow at its end.
 function PendingControl({ column, value, record, editable }: ColumnCellProps<EditableColumn> & { editable: boolean }) {
     if (column.component !== 'SelectColumn') return <Skeleton className={PENDING_CONTROLS[column.component]} />;
     const label = column.relationship
         ? cellState(record, column.name)?.label
         : column.options?.find((option) => option.value === String(value))?.label;
     return (
-        <span className={cn('block truncate', editable && 'pe-8')}>
+        <span className={cn('block truncate', cellState(record, column.name)?.color && 'ps-3.5', editable && 'pe-8')}>
             {label ?? (isBlank(value) ? (column.placeholder ?? '—') : String(value))}
         </span>
     );

@@ -319,8 +319,12 @@ function Placed({
             {(under || description) && (
                 <div className="clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                     {lead && (
-                        // Its control's target reaches past the line, which stays as high as its text.
-                        <div data-column={lead.name} className="-my-3 flex max-w-1/2 min-w-0 shrink-0 text-foreground">
+                        // Its control's target reaches past the line, which stays as high as its text, and its padding
+                        // is the gap after it.
+                        <div
+                            data-column={lead.name}
+                            className="-my-3 flex max-w-1/2 min-w-0 shrink-0 text-foreground has-[button]:-me-2"
+                        >
                             <span className="sr-only">{lead.label}: </span>
                             {cardCell(lead, record, { truncate: true })}
                         </div>
@@ -339,7 +343,7 @@ function Placed({
                 </div>
             )}
             {/* On the first line of the facts, which the action shares however many they take. */}
-            <div className="flex min-w-0 items-baseline gap-3 empty:hidden">
+            <div className="flex min-w-0 items-baseline gap-3 pt-1 empty:hidden">
                 {(badge || facts.length > 0) && (
                     // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
@@ -382,7 +386,7 @@ function Placed({
                     </dl>
                 )}
                 {rows.hasPrimaryAction && (
-                    <div className="-my-1 -me-2.5 ms-auto shrink-0 empty:hidden">{rows.actions(state, 'primary')}</div>
+                    <div className="-my-2 -me-2.5 ms-auto shrink-0 empty:hidden">{rows.actions(state, 'primary')}</div>
                 )}
             </div>
         </>
