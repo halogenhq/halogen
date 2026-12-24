@@ -108,7 +108,8 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" size="icon" className="rounded-full" />}
+                        // On a coarse pointer the button is wider than the avatar, which ends where the page does.
+                        render={<Button variant="ghost" size="icon" className="rounded-full pointer-coarse:-me-1.5" />}
                     >
                         <UserAvatar user={auth.user} />
                         {/* Named as the sidebar's menu is, by the user's name and email address. */}

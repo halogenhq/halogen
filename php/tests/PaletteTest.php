@@ -10,8 +10,8 @@ it('derives the shades of a color for light and dark mode', function (string $co
 
     expect(array_values($palette->light ?? []))->toBe($light)->and(array_values($palette->dark ?? []))->toBe($dark);
 })->with([
-    ['#3654d5', ['#3654d5', '#ffffff', '#324fcf', '#ffffff', '#4364df', '#3e5ed8'], ['#4c6cd9', '#ffffff', '#aec4ff', '#171717', '#7798fb', '#668af9']],
-    ['#1447e6', ['#1447e6', '#ffffff', '#2452cf', '#ffffff', '#3767de', '#3261d8'], ['#3164e7', '#ffffff', '#a2c1ff', '#171717', '#6f9bfb', '#5d8cf9']],
+    ['#3654d5', ['#3654d5', '#ffffff', '#304ccc', '#4364df', '#3e5ed8'], ['#4c6cd9', '#ffffff', '#b2c8ff', '#7798fb', '#668af9']],
+    ['#1447e6', ['#1447e6', '#ffffff', '#214fcc', '#3767de', '#3261d8'], ['#3164e7', '#ffffff', '#aac6ff', '#6f9bfb', '#5d8cf9']],
 ]);
 
 it('reads a color in each way that CSS writes one', function (string $color) {

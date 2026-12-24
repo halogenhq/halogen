@@ -51,6 +51,7 @@ function renderLayout(
     user: typeof member | null = null,
     props: Record<string, unknown> = {},
     breadcrumbs: BreadcrumbItem[] = [{ title: 'Categories', href: '/admin/categories' }, { title: 'Edit' }],
+    actions?: ReactNode,
 ) {
     const page = {
         url,
@@ -72,7 +73,7 @@ function renderLayout(
     } as unknown as ReturnType<typeof usePage>;
     vi.mocked(usePage).mockReturnValue(page);
     const view = render(
-        <AppLayout title="Categories" breadcrumbs={breadcrumbs}>
+        <AppLayout title="Categories" breadcrumbs={breadcrumbs} actions={actions}>
             <p>Content</p>
         </AppLayout>,
     );
@@ -410,6 +411,17 @@ describe("the page's name in the top bar", () => {
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
         report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
         expect(inBar()).toBeNull();
+    });
+
+    it("moves the page's actions to a phone's bar with it, and back", () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        renderLayout('/admin/categories', {}, null, {}, [], <button>New category</button>);
+        const action = () => screen.getByRole('button', { name: 'New category' });
+        expect(action().closest('[data-halogen-page-header]')).toBeTruthy();
+        report(above);
+        expect(action().closest('[data-page-actions-bar]')).toBeTruthy();
+        report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
+        expect(action().closest('[data-halogen-page-header]')).toBeTruthy();
     });
 
     it('stays out beside the open sidebar, whose item names the page', () => {
