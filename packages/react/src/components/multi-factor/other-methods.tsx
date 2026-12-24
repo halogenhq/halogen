@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { FingerprintIcon, MailIcon, SmartphoneIcon, type LucideIcon } from 'lucide-react';
-import { ON_CARD } from '@/components/auth-link';
+import { ON_CARD, WRAPS } from '@/components/auth-link';
 import { Button } from '@/components/patterns/button';
 import { FieldSeparator } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
@@ -27,6 +27,7 @@ export function OtherMethods({ url, providers, onChoose }: Props) {
                         <Button
                             key={id}
                             variant="outline"
+                            className={WRAPS}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: id })}`} replace />}
                             onClick={onChoose}
                         >

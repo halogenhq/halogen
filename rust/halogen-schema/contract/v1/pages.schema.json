@@ -2205,7 +2205,7 @@
             "description": "Why a visit failed, as the error page tells it.",
             "properties": {
                 "message": {
-                    "description": "The error's message, which a `403` and a `410` show, since the policy or the panel writes it for\nthe user.",
+                    "description": "The error's message, which a `402`, a `403` and a `410` show, since the policy or the panel writes it for\nthe user.",
                     "type": "string"
                 },
                 "status": {

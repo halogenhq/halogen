@@ -4,10 +4,10 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
 import { OtherMethods } from '@/components/multi-factor/other-methods';
-import { AuthLink, AuthLinkButton } from '@/components/auth-link';
+import { AUTH_LINKS, AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -41,7 +41,7 @@ export default function ConfirmPassword({
     const others = providers.filter((candidate) => candidate.id !== provider?.id);
 
     return (
-        <div className="flex flex-col gap-6">
+        <>
             {!provider && !hasPassword ? (
                 <Button
                     className="w-full"
@@ -52,7 +52,7 @@ export default function ConfirmPassword({
             ) : !recovery && provider?.input.type === 'passkey' ? (
                 <PasskeyConfirmation url={url} provider={provider.id} options={passkeyOptions} />
             ) : (
-                <Form action={url} method="post" resetOnError onSuccess={() => router.flushAll()}>
+                <Form action={url} method="post" noValidate resetOnError onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
                         <FieldGroup>
                             {recovery ? (
@@ -92,7 +92,7 @@ export default function ConfirmPassword({
                 </Form>
             )}
             {((!recovery && resendUrl) || hasRecovery) && (
-                <div className="flex flex-col items-center gap-2">
+                <div className={AUTH_LINKS}>
                     {!recovery && resendUrl && (
                         <AuthLinkButton
                             onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
@@ -113,7 +113,7 @@ export default function ConfirmPassword({
             )}
             <OtherMethods url={url} providers={others} onChoose={() => setRecovery(false)} />
             <AuthLink href={cancelUrl}>{t('actions.cancel')}</AuthLink>
-        </div>
+        </>
     );
 }
 
@@ -150,9 +150,9 @@ function PasskeyConfirmation({ url, provider, options }: { url: string; provider
                     {t('auth.multi_factor.challenge.use_passkey')}
                 </SubmitButton>
             ) : (
-                <p className="text-center text-sm text-muted-foreground">
+                <FieldDescription className="text-center">
                     {t('auth.multi_factor.passkey.unsupported')}
-                </p>
+                </FieldDescription>
             )}
             <FieldError>{error}</FieldError>
         </FieldGroup>
