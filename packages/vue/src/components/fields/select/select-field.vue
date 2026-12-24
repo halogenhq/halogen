@@ -4,7 +4,7 @@ import { codeName, codeOptions } from '@halogenhq/core/codes';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { computed } from 'vue';
 import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
-import type { ControlEmits, ControlProps } from '@/components/fields/props';
+import type { ControlEmits, ControlProps, FieldValue } from '@/components/fields/props';
 import { toKey, toKeys, toList, type Choice } from '@/components/fields/select-parts';
 import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
@@ -25,7 +25,7 @@ const {
     disabled,
     path,
     optionsUrl,
-    parentValue,
+    parentValue = undefined,
     parentLabel,
     recordKey,
 } = defineProps<
@@ -39,7 +39,7 @@ const {
         // Names the records that the value starts with, which the edit page preloads.
         optionLabel?: OptionLabels[string];
         // The value that a dependent select's options depend on, or the list of those that its `optionsFrom` names.
-        parentValue?: FormDataConvertible;
+        parentValue?: FieldValue;
         // The first of those fields' label.
         parentLabel?: string;
         // Goes with the searches of a relationship select that ignores the record being edited.

@@ -34,6 +34,9 @@ if (typeof window !== 'undefined') {
     Element.prototype.scrollIntoView = function () {};
     Element.prototype.checkVisibility = () => true;
     Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    // jsdom's ranges have no geometry either, which ProseMirror measures to scroll the selection into view.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
     document.elementFromPoint = () => null;
     document.elementsFromPoint = () => [];
     globalThis.ResizeObserver ??= class {

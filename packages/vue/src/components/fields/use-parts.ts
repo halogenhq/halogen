@@ -4,7 +4,7 @@ import { computed, shallowRef, watch } from 'vue';
 // Wrapped buttons have different padding and borders. Retry the joined layout when the field changes width, since a font
 // or a different set of labels can invalidate the previous measurement. Parted, the buttons then take balanced rows,
 // measured as they wrap, so that none is left alone on the last.
-export function useParts(group: () => HTMLElement | undefined, joins: () => boolean) {
+export function useParts(group: () => HTMLElement | null, joins: () => boolean) {
     const parts = shallowRef<{ columns: number | null } | null>(null);
     watch(
         [group, joins, parts],

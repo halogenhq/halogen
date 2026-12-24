@@ -16,6 +16,7 @@ import { useParts } from '@/components/fields/use-parts';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 
 const { component, value, id, error, disabled } = defineProps<ControlProps<ToggleButtons>>();
@@ -43,7 +44,7 @@ const layout = computed(() =>
 );
 const group = useTemplateRef<ComponentPublicInstance>('group');
 const parts = useParts(
-    () => group.value?.$el as HTMLElement | undefined,
+    () => elementOf(group.value),
     () => !!component.grouped && !layout.value,
 );
 const joined = computed(() => !!component.grouped && !layout.value && !parts.value);

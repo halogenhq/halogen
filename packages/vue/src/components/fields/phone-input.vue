@@ -9,6 +9,7 @@ import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { useTypedText } from '@/components/fields/use-typed-text';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { elementOf } from '@/lib/element-of';
 
 // The input keeps what the user types as it is, so that the caret never jumps, and groups the digits once they leave it.
 const { component, value } = defineProps<ControlProps<PhoneInput>>();
@@ -58,7 +59,7 @@ function move(next: string) {
                     :country="country"
                     :with-calling-code="component.format === 'national'"
                     :locked="disabled || !!component.readOnly"
-                    :anchor="group?.$el"
+                    :anchor="elementOf(group) ?? undefined"
                     @change="move"
                 />
             </InputGroupAddon>

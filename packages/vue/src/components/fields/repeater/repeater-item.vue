@@ -5,6 +5,7 @@ import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { elementOf } from '@/lib/element-of';
 import { useOpenOnInvalid } from '@/lib/use-open-on-invalid';
 
 const { collapsible, collapsed, invalid } = defineProps<{
@@ -38,7 +39,7 @@ watch(
     },
 );
 useOpenOnInvalid(
-    () => root.value?.$el as HTMLElement | undefined,
+    () => elementOf(root.value),
     () => {
         if (expanded.value) return false;
         return (open.value = true);

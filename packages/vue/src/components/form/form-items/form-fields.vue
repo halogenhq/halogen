@@ -2,6 +2,7 @@
 import { useTemplateRef } from 'vue';
 import { GridLayout } from '@/components/fields/grid';
 import type { FormContext } from '@/components/form/form-field';
+import { elementOf } from '@/lib/element-of';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { useFormSelector } from '@/lib/use-form-store';
 import FormCards from './form-cards.vue';
@@ -23,7 +24,7 @@ const focused = useFormSelector(store, (form) => form.fields.find((field) => fie
 
 const line = useTemplateRef('line');
 const grid = useTemplateRef('grid');
-useFocusFirstError(() => line.value ?? (grid.value?.$el as HTMLElement | undefined) ?? null, submitting, failed);
+useFocusFirstError(() => line.value ?? elementOf(grid.value), submitting, failed);
 useAutofocus(() => (context.operation === 'view' ? undefined : (autofocus ?? focused.value)));
 </script>
 

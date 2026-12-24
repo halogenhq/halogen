@@ -8,6 +8,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { body } from '@/lib/body';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 
 // The link tool opens one popover from the toolbar, a dropdown, the overflow menu or a floating toolbar alike. It holds
@@ -41,7 +42,7 @@ defineExpose({ open });
     <Popover :controller="controller" :container="body">
         <PopoverContent
             :aria-label="t('forms.fields.editor.link')"
-            :initial-focus="() => address?.$el"
+            :initial-focus="() => elementOf(address)"
             :final-focus="anchor"
             align="start"
         >

@@ -15,6 +15,7 @@ import Icon from '@/components/icon.vue';
 import { Button } from '@/components/patterns/button';
 import { Section as SectionPattern } from '@/components/patterns/section';
 import StatusBadge from '@/components/patterns/status-badge.vue';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { useBrowserState } from '@/lib/use-hydrated';
 import { useOpenOnInvalid } from '@/lib/use-open-on-invalid';
@@ -65,7 +66,7 @@ function toggle(next: boolean) {
 
 const root = useTemplateRef<ComponentPublicInstance>('root');
 useOpenOnInvalid(
-    () => root.value?.$el as HTMLElement | undefined,
+    () => elementOf(root.value),
     () => {
         if (!component.collapsible || open.value) return false;
         return (open.value = true);

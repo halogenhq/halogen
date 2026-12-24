@@ -17,6 +17,7 @@ import { useAttachments } from '@/components/fields/use-attachments';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { markdownEdit, type Edit } from './edit';
 import MarkdownPreview from './markdown-preview.vue';
@@ -39,7 +40,7 @@ const locked = computed(() => disabled || !!component.readOnly);
 const tab = ref('write');
 const box = useTemplateRef<ComponentPublicInstance>('box');
 const picker = useTemplateRef('picker');
-const textarea = () => box.value?.$el as HTMLTextAreaElement | undefined;
+const textarea = () => elementOf(box.value) as HTMLTextAreaElement | null;
 const write = (next: string) => emit('change', component.nullable && next === '' ? null : next);
 const { attach, uploading, failure } = useAttachments(
     () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),

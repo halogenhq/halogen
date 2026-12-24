@@ -5,6 +5,7 @@ import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
 import PopupSearch from '@/components/patterns/popup-search.vue';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { InputGroupButton, InputGroupText } from '@/components/ui/input-group';
+import { elementOf } from '@/lib/element-of';
 import { useLanguage, useTranslator } from '@/lib/i18n';
 import { useIsBelow } from '@/lib/use-breakpoint';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
@@ -70,7 +71,7 @@ const NONE = '—';
         :presentation="sheet ? 'sheet' : 'popover'"
         @value-change="(next: string | null) => next && next !== country && emit('change', next)"
         @open-change="(open: boolean) => open && (query = '')"
-        @open-change-complete="(open: boolean) => open || (button?.$el as HTMLElement | undefined)?.focus()"
+        @open-change-complete="(open: boolean) => open || elementOf(button)?.focus()"
     >
         <ComboboxTrigger ref="button" :aria-label="label">
             <template #render="{ props, children }">
