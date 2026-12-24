@@ -82,7 +82,9 @@
         </div>
     {/if}
     <!-- The facts flow as text around the action's float, so that only their first line makes room for it. Right under
-             the title, its target starts where the menu's ends. -->
+             the title, its target starts where the menu's ends. The gap keeps the tooltip of one line 24 px clear of a control on
+             the next, and a link is 24 px high, as the row's controls can be right under it, on a line that stays as high as
+             its text. A space between the two would keep `empty:` from matching, and one between the facts would part them. -->
     <div
         class={cn(
             'flow-root min-w-0 text-sm empty:hidden',
@@ -97,10 +99,7 @@
             <div class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                 <ActionsCell place="primary" />
             </div>
-        {/if}
-        <!-- The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as the
-                 row's controls can be right under it, on a line that stays as high as its text. -->
-        {#if places.badge || facts.length > 0}
+        {/if}{#if places.badge || facts.length > 0}
             <dl class="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
                 <!-- First, so that the badges of a list's cards line up. -->
                 {#if places.badge}
@@ -110,8 +109,7 @@
                             <CardCell column={places.badge} {record} />
                         </dd>
                     </div>
-                {/if}
-                {#each facts as column (column.name)}
+                {/if}{#each facts as column (column.name)}
                     <div class={cn(FACT, WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline')}>
                         <!-- An avatar or a swatch marks what the value is, as the label would. -->
                         <dt class={cn('shrink-0 text-muted-foreground', showsMark(column, record) && 'sr-only')}>
