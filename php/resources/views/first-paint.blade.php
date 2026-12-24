@@ -67,10 +67,10 @@
 @elseif ($paint->kind === 'auth')
     <div data-halogen-shell="auth" aria-hidden="true">
         <div class="card">
-            <div class="bar" style="height: 2rem; width: 60%; align-self: center"></div>
-            <div class="bar" style="height: 2.25rem"></div>
-            <div class="bar" style="height: 2.25rem"></div>
-            <div class="bar" style="height: 2.25rem"></div>
+            <div class="bar" style="height: 2rem; width: 60%"></div>
+            <div class="bar" style="height: 2.5rem"></div>
+            <div class="bar" style="height: 2.5rem"></div>
+            <div class="bar" style="height: 2.5rem"></div>
         </div>
     </div>
 @endif

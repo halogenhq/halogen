@@ -38,13 +38,17 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
                 onBlur={onBlur}
                 aria-invalid={!!error}
                 aria-describedby={ariaDescribedBy}
-                className="w-fit"
+                className="w-full"
             >
-                <InputOTPGroup>
-                    {Array.from({ length }, (_, index) => (
-                        <InputOTPSlot key={index} index={index} aria-invalid={!!error || undefined} />
-                    ))}
-                </InputOTPGroup>
+                {Array.from({ length }, (_, index) => (
+                    <InputOTPGroup key={index} className="max-w-14 min-w-0 flex-1">
+                        <InputOTPSlot
+                            index={index}
+                            aria-invalid={!!error || undefined}
+                            className="h-12 w-full text-xl font-medium pointer-coarse:h-13"
+                        />
+                    </InputOTPGroup>
+                ))}
             </InputOTP>
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>

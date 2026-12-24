@@ -81,6 +81,7 @@ export type FormContext = {
     nested?: boolean;
     // Each label of fields fused into one control is for screen readers alone.
     fused?: boolean;
+    labelLinks?: Record<string, ReactNode>;
     // In a grid of their own `columns`, one column each.
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };

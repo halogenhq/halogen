@@ -99,6 +99,8 @@ type Props = {
     fillsPage?: boolean;
     // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
     autofocus?: string;
+    // A link at the end of a field's label line, by the field's name. It follows the field in the tab order.
+    labelLinks?: Record<string, ReactNode>;
     // One row that wraps instead of the form's grid, each field as wide as its control, as a page header's filters.
     row?: boolean;
 };
@@ -130,6 +132,7 @@ export function FormRenderer({
     tableOfContents,
     fillsPage,
     autofocus,
+    labelLinks,
     row = false,
 }: Props) {
     const components = useFormSelector(store, (form) => form.components);
@@ -149,8 +152,8 @@ export function FormRenderer({
         files,
     });
     const context = useMemo<FormContext>(
-        () => ({ ...given, store, operation, renderItems }),
-        [given, store, operation],
+        () => ({ ...given, store, operation, labelLinks, renderItems }),
+        [given, store, operation, labelLinks],
     );
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, submitting, failed);
@@ -342,15 +345,17 @@ function FieldBox({
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
     const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
+    const link = context.labelLinks?.[component.name];
     return (
         <div
             hidden={state.hidden}
             data-halogen-field={component.component}
             data-halogen-state={error ? 'invalid' : 'valid'}
-            className={cn('min-w-0', inlineLabel(component, context), place.className)}
+            className={cn('min-w-0', link != null && 'relative', inlineLabel(component, context), place.className)}
             style={place.style}
         >
             {children}
+            {link != null && <span className="absolute end-0 top-0 flex h-5 items-center">{link}</span>}
             {suggested && (
                 <Suspense fallback={null}>
                     <FieldSuggestion

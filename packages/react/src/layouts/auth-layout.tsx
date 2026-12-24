@@ -13,7 +13,8 @@ import type { LayoutProps } from '@/types';
 
 type Props = LayoutProps & { children: ReactNode };
 
-// The card starts at one height on every page and grows down, so that its title stays from step to step.
+// The card starts at one height on every page and grows down, so that its title stays from step to step. On a phone it
+// has no edge.
 export default function AuthLayout(props: Props) {
     return (
         <PanelProvider>
@@ -28,7 +29,8 @@ function Shell({ title, description, children }: Props) {
     return (
         <main
             data-halogen-density={panel.density}
-            className="flex min-h-svh flex-col items-center gap-6 bg-background p-4 pt-[16svh] md:p-6 md:pt-[16svh]"
+            data-account-page=""
+            className="flex min-h-svh flex-col items-center gap-6 bg-background px-5 pt-12 pb-6 sm:bg-sidebar sm:px-6 sm:pt-[13svh]"
         >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
@@ -49,10 +51,14 @@ function Shell({ title, description, children }: Props) {
                     )}
                     <EnvironmentBadge />
                 </div>
-                <Card data-halogen-card="" data-halogen-auth-card="" className="w-full">
-                    <CardHeader>
+                <Card
+                    data-halogen-card=""
+                    data-halogen-auth-card=""
+                    className="w-full overflow-visible [--card-spacing:0px] max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0 sm:[--card-spacing:--spacing(6)]"
+                >
+                    <CardHeader className="max-sm:mt-4 max-sm:mb-6">
                         <CardTitle>
-                            <h1>{title}</h1>
+                            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
                         </CardTitle>
                         {description && <CardDescription>{description}</CardDescription>}
                     </CardHeader>
