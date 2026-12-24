@@ -204,7 +204,7 @@ Before it restores anything, Halogen checks that the user may update the record:
 
 The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes.:rust[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]:go[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]
 
-Hidden values, such as a password, can't come back. Halogen never keeps their old value.
+Hidden values, such as a password, can't come back. Halogen never keeps their old value.:php[ This covers the password fields of the form and what your model lists in `$hidden`. If the action changed nothing else, the toast has no **Undo** button.]
 
 :::rust
 If you turn off version checks with `without_version_check`, undo may overwrite a change someone made after the action.
