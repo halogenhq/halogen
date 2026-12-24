@@ -1575,6 +1575,19 @@ describe('what a list lines up', () => {
         expect(title.classList).toContain('first:ps-(--cell-padding)');
     });
 
+    it('starts a centred column under a group where its icons do in a tight table', () => {
+        const table = {
+            columns: [{ ...column('status', 'Status'), alignment: 'center' }, column('title', 'Title')],
+            columnGroups: [{ label: 'About', columns: ['status', 'title'] }],
+        } as unknown as Partial<Resource['table']>;
+        const status = within(renderTable(undefined, table)).getByRole('columnheader', { name: 'Status' });
+        const starts = [...status.classList].filter((name) => /^(first:)?in-data-tight:ps-/.test(name));
+        expect(starts.map((name) => name.replace('first:', ''))).toEqual([
+            'in-data-tight:ps-1.75',
+            'in-data-tight:ps-1.75',
+        ]);
+    });
+
     it('takes no room for a toolbar whose filters all stand beside the list', async () => {
         const toolbarOf = async (table: object) => {
             cleanup();

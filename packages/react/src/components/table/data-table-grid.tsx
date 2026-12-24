@@ -85,6 +85,13 @@ const ALIGNMENTS: Record<Alignment, string> = {
     end: 'in-data-tight:ps-0.5 in-data-tight:pe-1.75 text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
 
+// The start of a name that is the first of the header's second row, but not of its table: its cells' own.
+const UNDER_GROUP: Record<Alignment, string> = {
+    start: 'first:ps-(--cell-padding)',
+    center: 'first:ps-(--cell-padding) first:in-data-tight:ps-1.75',
+    end: 'first:ps-(--cell-padding) first:in-data-tight:ps-0.5',
+};
+
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
 // There a column of icons or numbers, which its heading alone keeps wide, takes the room of its heading's button on one
 // side, 7 px, and 2 px on the other.
@@ -335,11 +342,10 @@ export function DataTableGrid({
                     grouped && 'h-8',
                     rowSpan && 'align-bottom',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
-                    // The first of the header's second row, but not of its table, whose cells keep their own padding.
                     grouped &&
                         !rowSpan &&
                         (reordering || header.column.id !== pinnedOrder[0]?.id) &&
-                        'first:ps-(--cell-padding)',
+                        UNDER_GROUP[column?.alignment ?? 'start'],
                     column?.wrapHeader && 'whitespace-normal',
                     pinnedClassName(header.column, 'z-4', ''),
                 )}
