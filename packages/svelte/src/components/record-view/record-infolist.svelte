@@ -3,7 +3,7 @@
     import { chunks } from '@/lib/page-chunks';
 
     // Only an infolist with translatable entries shows it.
-    const InfolistLocaleSwitcher = lazyPart(chunks.localeSwitcher, 'InfolistLocaleSwitcher');
+    const InfolistLocaleSwitcher = lazyPart(chunks.infolistLocaleSwitcher, 'InfolistLocaleSwitcher');
 </script>
 
 <script lang="ts">

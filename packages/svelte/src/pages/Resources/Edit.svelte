@@ -45,7 +45,7 @@
 <script lang="ts">
     import FileProps from '@/components/files/file-props.svelte';
     import { FORM_FILES } from '@/components/files/file-refresh';
-    import ResourceForm from '@/components/form/resource-form.svelte';
+    import { ResourceForm } from '@/components/form/resource-form';
     import RecordManagers from '@/components/record/record-managers.svelte';
     import { RenderHook } from '@/components/render-hook';
     import SubNavigation from '@/components/sub-navigation.svelte';
