@@ -40,7 +40,7 @@ it('writes an action of a record', function () {
 
             public function handle(Model $record, Input $input): ActionResult
             {
-                return ActionResult::success('Done.');
+                return ActionResult::success('Done');
             }
         }
 
@@ -85,7 +85,7 @@ it("writes an action of a page's header", function () {
 
             public function handle(Input $input): ActionResult
             {
-                return ActionResult::success('Done.');
+                return ActionResult::success('Done');
             }
         }
 

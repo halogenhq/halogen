@@ -121,7 +121,7 @@ it('creates and updates records through the form, and tells of the rows that fai
 
     $rows = failed($editor);
     expect(array_column($rows, 0))->toBe(['order no.', 'F-2', 'F-9', 'F-4'])
-        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', '', 'No record matches "Nobody else" in the Packed by column.'])
+        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
         ->and(end($rows[2]))->toBe('It left the depot.')
         ->and(end($rows[3]))->toContain('email');
     assertDatabaseCount('halogen_import_rows', 0);
@@ -156,7 +156,7 @@ it('follows the mapping that the user chose', function () {
     [, $editor] = depot();
     import("Email,Contact,Ref\nx@example.com,a@example.com,F-1\n", ['mapping' => ['reference' => 'Ref', 'email' => 'Contact', 'note' => '']]);
     expect(Order::query()->sole()->email)->toBe('a@example.com')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
-    import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['email' => 'Email']])->assertSessionHasErrors(['mapping.reference' => 'Choose the file\'s column for Reference.']);
+    import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['email' => 'Email']])->assertSessionHasErrors(['mapping.reference' => 'Choose the file\'s column for Reference']);
     import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['reference' => 'Gone']])->assertSessionHasErrors('mapping.reference');
 });
 
@@ -183,14 +183,14 @@ it('refuses a file before it queues anything', function (string|array $file, str
     import(contents($file))->assertSessionHasErrors(['file' => $error]);
     expect(Order::query()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([
-    'a program' => ["MZ\x90\x00\x03\x00", "The file isn't a CSV file or an Excel workbook that can be read."],
-    'a broken workbook' => ["PK\x03\x04nothing", "The file isn't a CSV file or an Excel workbook that can be read."],
-    'an open quote' => ["Reference,Email\n\"F-1,a@example.com", "The file isn't a CSV file or an Excel workbook that can be read."],
-    'a header alone' => ["Reference,Email\n", 'The file has no rows to import.'],
-    'too many rows' => ["Reference,Email\n".str_repeat("F,a@example.com\n", 7), 'The file has more than 6 rows, the most that an import holds.'],
-    'too many columns' => [str_repeat('a,', 201)."\nb", 'A row of the file has more than 200 columns.'],
-    'a long cell' => ["Reference,Email\nF-1,".str_repeat('a', 33_000), 'A cell in row 2 of the file is too long.'],
-    'too many rows of a workbook' => [[['Reference', 'Email'], ...array_fill(0, 7, ['F', 'a@example.com'])], 'The file has more than 6 rows, the most that an import holds.'],
+    'a program' => ["MZ\x90\x00\x03\x00", "Couldn't read this file. Choose a CSV or Excel file."],
+    'a broken workbook' => ["PK\x03\x04nothing", "Couldn't read this file. Choose a CSV or Excel file."],
+    'an open quote' => ["Reference,Email\n\"F-1,a@example.com", "Couldn't read this file. Choose a CSV or Excel file."],
+    'a header alone' => ["Reference,Email\n", 'The file is empty. Choose another one.'],
+    'too many rows' => ["Reference,Email\n".str_repeat("F,a@example.com\n", 7), 'The file has over 6 rows. Split it and import each part.'],
+    'too many columns' => [str_repeat('a,', 201)."\nb", 'The file has over 200 columns. Remove some.'],
+    'a long cell' => ["Reference,Email\nF-1,".str_repeat('a', 33_000), 'A cell in row 2 is too long. Shorten it.'],
+    'too many rows of a workbook' => [[['Reference', 'Email'], ...array_fill(0, 7, ['F', 'a@example.com'])], 'The file has over 6 rows. Split it and import each part.'],
 ]);
 
 it('counts what a workbook unpacks to', function () {
@@ -201,8 +201,8 @@ it('counts what a workbook unpacks to', function () {
     $archive->open($path, ZipArchive::OVERWRITE);
     $archive->addFromString('xl/workbook.xml', str_repeat(' ', 1_000_000));
     $archive->close();
-    import((string) file_get_contents($path))->assertSessionHasErrors(['file' => 'The workbook unpacks to more than 1 MB, the most that an import reads.']);
-    import(str_repeat('a', 20_001))->assertSessionHasErrors(['file' => 'The file is larger than 1 MB, the most that an import reads.']);
+    import((string) file_get_contents($path))->assertSessionHasErrors(['file' => 'The file is larger than 1 MB once opened. Split it.']);
+    import(str_repeat('a', 20_001))->assertSessionHasErrors(['file' => 'The file is over 1 MB. Split it and import each part.']);
 });
 
 it('refuses options, no file and too many tries', function () {
@@ -331,7 +331,7 @@ it('takes one import of a user into a list at a time, and drops one that its use
     [$publication, $editor] = depot();
     config(['queue.default' => 'database']);
     import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com");
-    import("Reference,Email\nF-8,h@example.com")->assertSessionHasErrors(['file' => 'Your last import here is still running. Import this file once it has finished.']);
+    import("Reference,Email\nF-8,h@example.com")->assertSessionHasErrors(['file' => 'Your last import is still running. Wait for it to finish.']);
     expect(DB::table('job_batches')->count())->toBe(1);
     // Another user's is beside it.
     $other = Editor::query()->create(['name' => 'Eve', 'email' => 'eve@example.com', 'password' => 'secret-password', 'role' => 'admin']);

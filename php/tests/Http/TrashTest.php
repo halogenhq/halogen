@@ -226,7 +226,7 @@ it('takes a bulk delete back in one step', function () {
     assert(is_string($url));
 
     from('/academy/forge/courses')->post($url)->assertRedirect('/academy/forge/courses');
-    expect(toasted())->toBe(['status' => 'success', 'title' => 'Undone.'])->and(coursesOf())->toBe(['One', 'Two']);
+    expect(toasted())->toBe(['status' => 'success', 'title' => 'Undone'])->and(coursesOf())->toBe(['One', 'Two']);
     from('/academy/forge/courses')->post($url)->assertNotFound();
 });
 
@@ -254,7 +254,7 @@ it('keeps what changed since the run', function () {
     $two->refresh()->update(['title' => 'Two, again']);
 
     from('/academy/forge/courses')->post($url);
-    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Undone.', 'body' => '1 course changed since and was kept.'])
+    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Undone', 'body' => '1 course changed since and was kept.'])
         ->and([$one->refresh()->stage, $two->refresh()->stage])->toBe(['draft', 'open']);
 });
 
@@ -265,7 +265,7 @@ it('asks the policy again before it undoes', function () {
     become('proofreader');
 
     from('/academy/forge/courses')->post($url);
-    expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'Nothing undone.', 'body' => 'You may no longer change 1 course, so it was kept.'])
+    expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'Nothing undone', 'body' => 'You may no longer change 1 course, so it was kept.'])
         ->and($course->refresh()->stage)->toBe('open');
 });
 

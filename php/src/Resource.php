@@ -721,7 +721,7 @@ abstract class Resource
 
     /**
      * Where a create leads. A page that the user may not open gives way to the edit page, the View page, then the list, and
-     * "Create & create another" returns to the create page. Null goes where the panel says.
+     * "Create and add another" returns to the create page. Null goes where the panel says.
      *
      * @param  TModel  $record
      */
