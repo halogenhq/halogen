@@ -2,7 +2,7 @@ import { router } from '@inertiajs/core';
 import type { Notification } from './contract.gen';
 import { followMember } from './member-signal';
 import { toastPanelPath, toastTranslator } from './toast';
-import { isWriting } from './writes';
+import { afterWrites, isWriting } from './writes';
 
 // A write, and a reload that the page sends by itself, get a `401` once the session has ended. While a form on the page
 // holds values that aren't saved, the page stays, and a toast leads to the login in a new tab. The login renews the
@@ -32,15 +32,26 @@ export function holdUnsavedForm(): () => void {
 export function followSession(shown: SessionToasts): () => void {
     if (stopFollowing) return stopFollowing;
     toasts = shown;
+    let answers = 0;
     const stops = [
         ...followMember(),
         router.on('httpException', ({ detail: { response } }) => {
             // Inertia's own page is the application's answer to a user who is logged in.
             if (response.status !== 401 || response.headers['x-inertia']) return;
-            endSession(isWriting());
+            if (!isWriting()) {
+                endSession(false);
+                return false;
+            }
+            // A reload that read the session as a write replaced it gets one too, such as beside the end of an
+            // impersonation. The write's own answer tells whether the user is logged in.
+            const before = answers;
+            void afterWrites().then(() => {
+                if (answers === before) endSession();
+            });
             return false;
         }),
         router.on('success', () => {
+            answers++;
             if (!ended) return;
             ended = false;
             toasts?.dismiss(TOAST);

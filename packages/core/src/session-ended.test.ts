@@ -61,7 +61,7 @@ describe('an ended session', () => {
         );
     });
 
-    it('is told once by the polls, and again by what the user does', () => {
+    it('is told once by the polls, and again by what the user does', async () => {
         forms.push(holdUnsavedForm());
         refuse();
         refuse();
@@ -70,10 +70,27 @@ describe('an ended session', () => {
         write('start');
         refuse();
         write('finish');
+        await Promise.resolve();
         expect(show).toHaveBeenCalledTimes(2);
         endSession();
         expect(show).toHaveBeenCalledTimes(3);
         expect(new Set(show.mock.calls.map(([toast]) => (toast as { id: string }).id)).size).toBe(1);
+    });
+
+    it('waits for the write in flight, whose page shows that the user is logged in', async () => {
+        write('start');
+        expect(refuse().defaultPrevented).toBe(true);
+        fire('success', {});
+        write('finish');
+        await Promise.resolve();
+        expect(visit).not.toHaveBeenCalled();
+
+        write('start');
+        refuse();
+        expect(visit).not.toHaveBeenCalled();
+        write('finish');
+        await Promise.resolve();
+        expect(visit).toHaveBeenCalledOnce();
     });
 
     it('is over once a visit goes through, whose toast goes', () => {
