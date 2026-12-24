@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A long key or value in a key-value entry wraps, a select''s cut choice ends in an ellipsis, and the selected tab isn''t under the fade of a row that scrolls.'
+time: 2026-12-24T17:15:00.000000+07:00
