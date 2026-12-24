@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`rectangle-vertical`,size:24,node:[[`rect`,{width:`14`,height:`20`,x:`5`,y:`2`,rx:`2`,key:`1uq1d7`}]]};e(t);export{t as __iconData};

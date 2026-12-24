@@ -1,0 +1,11 @@
+<script setup lang="ts">
+import type { CustomEntryProps } from '@halogenhq/core';
+import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
+
+// The value of the `{{ name }}` entry, which the panel shows under the entry's label.
+defineProps<CustomEntryProps<{{ name }}Props, {{ name }}Value>>();
+</script>
+
+<template>
+    <p class="text-sm">{{ value ?? '' }}</p>
+</template>

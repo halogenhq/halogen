@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`square-text-align-bottom-right`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M9 13h8`,key:`198xsu`}],[`path`,{d:`M13 17h4`,key:`39g6sv`}]]};e(t);export{t as __iconData};

@@ -1,0 +1,1 @@
+import{l as e}from"./panel-w443SNM1.js";import{G as t}from"./vue-CuBI7xnz.js";import{S as n,x as r}from"./base-CR1Wc3MH.js";function i(i){let a=r(),o=n();return t(()=>e(i(),{locale:a.value,timeZone:o.value}))}export{i as t};

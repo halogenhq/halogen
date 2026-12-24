@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`circle-chevrons-left`,size:24,node:[[`path`,{d:`m10 9-3 3 3 3`,key:`1oro0q`}],[`path`,{d:`m16 9-3 3 3 3`,key:`1p0und`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};e(t);export{t as __iconData};

@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`check-line`,size:24,node:[[`path`,{d:`M20 4 9 15`,key:`tzh5zw`}],[`path`,{d:`M21 19H3`,key:`12649v`}],[`path`,{d:`m9 15-5-5`,key:`d5i1ca`}]]};e(t);export{t as __iconData};

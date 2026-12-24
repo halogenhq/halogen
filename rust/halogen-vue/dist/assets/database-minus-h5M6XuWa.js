@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`database-minus`,size:24,node:[[`path`,{d:`M21 15V5`,key:`1lbg5w`}],[`path`,{d:`M22 19h-6`,key:`vcuq98`}],[`path`,{d:`M3 12a9 3 0 0 0 18 0`,key:`115u2b`}],[`path`,{d:`M3 5v14a9 3 0 0 0 10.318 2.968`,key:`14hrgi`}],[`ellipse`,{cx:`12`,cy:`5`,rx:`9`,ry:`3`,key:`msslwz`}]]};e(t);export{t as __iconData};

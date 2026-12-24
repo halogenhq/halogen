@@ -1,0 +1,58 @@
+{
+  "_map-link-DkDblBe1.js": {
+    "file": "map-link-DkDblBe1.js",
+    "name": "map-link"
+  },
+  "_place-link-DmtFEB55.js": {
+    "file": "place-link-DmtFEB55.js",
+    "name": "place-link",
+    "imports": [
+      "_map-link-DkDblBe1.js"
+    ]
+  },
+  "resources/vue/components/location-column.vue": {
+    "file": "location-column-Dz4fWCgT.js",
+    "name": "location-column",
+    "src": "resources/vue/components/location-column.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_map-link-DkDblBe1.js"
+    ]
+  },
+  "resources/vue/components/location-entry.vue": {
+    "file": "location-entry-SYoSQzeZ.js",
+    "name": "location-entry",
+    "src": "resources/vue/components/location-entry.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_place-link-DmtFEB55.js"
+    ]
+  },
+  "resources/vue/components/map-picker.vue": {
+    "file": "map-picker-D4I-FI9k.js",
+    "name": "map-picker",
+    "src": "resources/vue/components/map-picker.vue",
+    "isDynamicEntry": true
+  },
+  "resources/vue/components/next-meetup.vue": {
+    "file": "next-meetup-Ckw_GkYR.js",
+    "name": "next-meetup",
+    "src": "resources/vue/components/next-meetup.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_place-link-DmtFEB55.js"
+    ]
+  },
+  "resources/vue/halogen-extensions.ts": {
+    "file": "extensions.js",
+    "name": "halogen-extensions",
+    "src": "resources/vue/halogen-extensions.ts",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/vue/components/map-picker.vue",
+      "resources/vue/components/location-column.vue",
+      "resources/vue/components/location-entry.vue",
+      "resources/vue/components/next-meetup.vue"
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`circle-letter-i`,size:24,node:[[`path`,{d:`M12 16V8`,key:`1sbj14`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};e(t);export{t as __iconData};

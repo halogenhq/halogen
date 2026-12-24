@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`wifi-zero`,size:24,node:[[`path`,{d:`M12 20h.01`,key:`zekei9`}]]};e(t);export{t as __iconData};

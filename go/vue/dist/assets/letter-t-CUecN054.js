@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`letter-t`,size:24,node:[[`path`,{d:`M12 20V4`,key:`1c7xpo`}],[`path`,{d:`M5 4h14`,key:`12vcz2`}]]};e(t);export{t as __iconData};

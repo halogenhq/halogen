@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`chevrons-down-up-offset`,size:24,node:[[`path`,{d:`m11 17 5-5 5 5`,key:`h4rkkc`}],[`path`,{d:`m3 7 5 5 5-5`,key:`11jc5r`}]]};e(t);export{t as __iconData};

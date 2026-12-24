@@ -1,0 +1,1 @@
+import{t as e}from"./vue-CuBI7xnz.js";var t={name:`chevrons-from-axis-vertical`,size:24,node:[[`path`,{d:`M12 2v20`,key:`t6zp3m`}],[`path`,{d:`m17 8 4 4-4 4`,key:`1wwaou`}],[`path`,{d:`m7 8-4 4 4 4`,key:`o5hrat`}]]};e(t);export{t as __iconData};
