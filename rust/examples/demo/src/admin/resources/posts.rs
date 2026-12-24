@@ -778,11 +778,13 @@ impl halogen::ResourceHooks for PostResource {
                     }),
                 QueryFilter::new("review")
                     .label("Waiting for review")
-                    // Only verified staff review, found by name or email, as the post's form offers them.
+                    // Only verified staff review, found by name or email, as the post's form offers them. Moderators
+                    // have no staff list to choose from.
                     .schema(|form: Form<ReviewWait>| {
                         form.columns(Responsive::new(2)).components((
                             Select::relationship(ReviewWait::reviewer_id, User::name)
                                 .label("Reviewer")
+                                .visible_for(ability!(UserPolicy::view_any))
                                 .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                                 .searchable_columns([User::name, User::email])
                                 .column_span(1),

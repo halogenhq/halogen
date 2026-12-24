@@ -320,6 +320,11 @@ impl FieldAccess {
         self.is_hidden(field) || self.is_read_only(field)
     }
 
+    /// Whether a policy keeps the user from a part of the form.
+    pub(crate) fn is_restricted(&self) -> bool {
+        !(self.hidden.is_empty() && self.read_only.is_empty() && self.denied.is_empty() && self.items.is_empty())
+    }
+
     /// What the user may do with the fields of the items of the list `items`, such as `speakers`, or
     /// of a builder's blocks of one type, as `sections.sponsor`: anything, when no policy of theirs
     /// denies the user.

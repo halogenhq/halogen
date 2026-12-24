@@ -108,6 +108,8 @@ final readonly class ListTables
                 }
             } elseif ($filter instanceof FormFilter) {
                 $fields = array_values(array_filter($filter->form()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null)));
+                // A copy, since the form's own field is every user's.
+                $fields = array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : (clone $field)->lock(), $fields);
                 $input = $filter->inputClass();
                 $filter = $filter->shownAs($this->access->form($resource, $fields, null), /** @return array<string, mixed>|null */
                     function (array $asked) use ($resource, $fields, $input): ?array {

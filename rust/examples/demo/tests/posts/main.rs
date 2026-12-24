@@ -18,6 +18,7 @@ mod discussions;
 mod editable_cells;
 mod export;
 mod fields;
+mod filter_fields;
 mod form;
 mod grants;
 mod import;

@@ -425,6 +425,8 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewFormQueryFilter("review", func(i *ReviewWait) *form.Form {
 			return form.New(
 				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, "name").Label("Reviewer").
+					// Moderators have no staff list to choose from.
+					VisibleFor(policies.ViewAnyStaff).
 					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 						return query.WhereNotNull("email_verified_at")
 					}).

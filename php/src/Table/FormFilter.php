@@ -92,7 +92,7 @@ final class FormFilter extends FieldsFilter
 
     public function read(array $asked): ?array
     {
-        $names = array_map(fn (Field $field): string => $field->name(), $this->shownFields());
+        $names = array_map(fn (Field $field): string => $field->name(), array_filter($this->shownFields(), fn (Field $field): bool => ! $field->isLocked));
         $known = array_intersect_key($asked, array_flip($names));
 
         return $known === [] || $this->values($known) === null ? null : $known;
