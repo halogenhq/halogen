@@ -160,7 +160,8 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
     await expect(sheet.getByText('Select the row')).toBeVisible();
 
     await page.goto('/admin/forge/posts');
-    await rows(page).first().focus();
+    await page.waitForLoadState('networkidle');
+    await records(page.getByRole('table', { name: 'Posts' })).first().focus();
     await page.keyboard.press('Enter');
     await expect(page, 'Enter opens the focused row').toHaveURL(/\/posts\/\d+\/edit/);
 });
