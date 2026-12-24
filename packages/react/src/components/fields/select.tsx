@@ -4,7 +4,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
 import {
     Affixes,
     Chips,
@@ -77,6 +77,8 @@ export type Choice = {
     waiting?: boolean;
     invalid: boolean;
     describedBy?: string;
+    // The label that its control draws, in a row of filters.
+    labelInside?: string;
     onBlur?: () => void;
     messages: Messages;
     // When the field sets one.
@@ -111,6 +113,10 @@ export function SelectField(props: Props) {
         : (dependent?.options ?? codes?.preferred ?? component.options ?? []);
     const optionGroups = codes ? [{ label: '', options: codes.others }] : (component.optionGroups ?? []);
     const options = [...ungrouped, ...optionGroups.flatMap((group) => group.options)];
+    // Chips take the start of their box, and a prefix the place before it.
+    const hasAffixes = !!(component.prefix || component.prefixIcon || component.suffix || component.suffixIcon);
+    const hasChips = !!multiple && (remote || !!searchable || !!component.reorderable);
+    const labelInside = useLabelInside(component) && !hasAffixes && !hasChips;
     const choice: Choice = {
         name,
         id,
@@ -144,6 +150,7 @@ export function SelectField(props: Props) {
         waiting: searchesNothing && !disabled && !!parentLabel,
         invalid: !!error,
         describedBy: ariaDescribedBy,
+        labelInside: labelInside ? component.label : undefined,
         onBlur,
         messages: {
             loading: t('forms.fields.select.searching'),
@@ -187,7 +194,7 @@ export function SelectField(props: Props) {
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+            {!labelInside && <FieldHeading component={component} id={id} />}
             <Affixes component={component}>
                 {remote && multiple ? (
                     <RelationshipMultiple

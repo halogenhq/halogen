@@ -14,7 +14,7 @@ import { stepBy, stepFromKey } from '@ui-sdk/core/number';
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input';
 import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { Field, FieldError } from '@/components/ui/field';
@@ -58,6 +58,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
     const width = fieldWidth(component);
+    const labelInside = useLabelInside(component);
 
     const input = {
         id,
@@ -148,10 +149,18 @@ export function TextInputField(props: FieldProps<TextInput>) {
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
-            {prefixText || suffixText || prefixIcon || suffixIcon || revealable || copies || hasActions ? (
+            {!labelInside && <FieldHeading component={component} id={id} />}
+            {labelInside ||
+            prefixText ||
+            suffixText ||
+            prefixIcon ||
+            suffixIcon ||
+            revealable ||
+            copies ||
+            hasActions ? (
                 group(
                     <>
+                        {labelInside && <InsideLabel label={component.label} id={id} />}
                         {(prefixText || prefixIcon) && (
                             <InputGroupAddon align="inline-start">
                                 {prefixText && <InputGroupText>{prefixText}</InputGroupText>}

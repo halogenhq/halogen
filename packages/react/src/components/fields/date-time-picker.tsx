@@ -19,7 +19,7 @@ import {
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { TimeBox } from '@/components/fields/time-box';
 import { Icon } from '@/components/icon';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
@@ -42,17 +42,19 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     const [parts, change] = usePickerParts(component, value, onChange, zone);
     const offset = zoneNote(component, parts, zone, useFormattingLocale());
     const zoneId = offset ? `${id}-time-zone` : undefined;
+    const labelInside = useLabelInside(component);
     const describedBy = [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+            {!labelInside && <FieldHeading component={component} id={id} />}
             {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
             <div className="flex flex-wrap items-center gap-2">
                 <CalendarPicker
                     component={component}
                     id={id}
                     label={component.label}
+                    labelInside={labelInside}
                     value={parts.date}
                     onChange={(date) => change({ ...parts, date })}
                     onBlur={onBlur}
@@ -119,6 +121,7 @@ type CalendarPickerProps = {
     component: DateTimePicker;
     id: string;
     label: string;
+    labelInside: boolean;
     value: string | null;
     onChange: (date: string | null) => void;
     onBlur?: () => void;
@@ -129,7 +132,7 @@ type CalendarPickerProps = {
 };
 
 function CalendarPicker(props: CalendarPickerProps) {
-    const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
+    const { component, id, label, labelInside, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
     const t = useTranslator();
     const locale = useFormattingLocale();
     const { prefixIcon, suffixIcon } = component;
@@ -145,6 +148,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             readOnly={component.readOnly ?? undefined}
         >
             <InputGroup className="max-w-(--input-width)" style={inputWidth(component)}>
+                {labelInside && <InsideLabel label={label} id={id} />}
                 <DateInput
                     id={id}
                     required={component.required}
