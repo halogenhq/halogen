@@ -18,7 +18,11 @@
         "directory": "packages/svelte"
     },
     "type": "module",
+    "exports": {
+        "./app.css": "./src/css/app.css"
+    },
     "scripts": {
+        "build": "vite build && vite build --config vite.ssr.config.ts",
         "types:check": "svelte-check --fail-on-warnings --tsconfig ./tsconfig.json",
         "lint": "oxlint --deny-warnings && eslint",
         "format": "oxfmt",
@@ -31,6 +35,7 @@
         "@halogenhq/core": "0.6.0",
         "@lucide/svelte": "1.89.0",
         "@shadcn-svelte/primitives": "^0.0.1",
+        "@tiptap/core": "^3.35.2",
         "@ui-sdk/core": "0.1.0-beta.25",
         "@ui-sdk/svelte": "0.1.0-beta.25",
         "class-variance-authority": "^0.7.1",
@@ -69,6 +74,7 @@
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.3",
         "vite": "^8.4.4",
+        "vite-plugin-compression2": "^2.5.4",
         "vitest": "^5.1.2"
     },
     "peerDependencies": {

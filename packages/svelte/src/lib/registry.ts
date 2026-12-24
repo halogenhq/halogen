@@ -3,9 +3,10 @@ import { registeredComponent, type Loader } from '@halogenhq/core/registry';
 import type { Component } from 'svelte';
 import type { LayoutProps } from '@/types';
 
-// Like Halogen's own pages, it may pass the panel's layout its title, breadcrumbs and header actions through its
-// `layout`. The header actions that the server gives the page follow its own.
-export type CustomPage<P = unknown> = Component<CustomPageProps<P>> & {
+// The module of a host's page. Like Halogen's own pages, it may pass the panel's layout its title, breadcrumbs and header
+// actions through the `layout` that it exports. The header actions that the server gives the page follow its own.
+export type CustomPage<P = unknown> = {
+    default: Component<CustomPageProps<P>>;
     layout?: (props: CustomPageProps<P> & SharedProps) => LayoutProps;
 };
 

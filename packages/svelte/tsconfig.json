@@ -18,5 +18,14 @@
         },
         "types": ["vite/client", "svelte"]
     },
-    "include": ["src", "preview", "lucide.config.ts", "vite.preview.config.ts", "vitest.config.ts", "vitest.setup.ts"]
+    "include": [
+        "src",
+        "preview",
+        "lucide.config.ts",
+        "vite.config.ts",
+        "vite.preview.config.ts",
+        "vite.ssr.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+    ]
 }
