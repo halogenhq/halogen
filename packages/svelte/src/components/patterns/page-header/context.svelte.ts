@@ -1,4 +1,4 @@
-import { getContext, untrack } from 'svelte';
+import { getContext, tick, untrack } from 'svelte';
 import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
@@ -17,10 +17,11 @@ export class Dock {
         return this.#holds > 0;
     }
 
-    // Marks the actions as docked until it is called back.
+    // Marks the actions as docked until it is called back, which waits for the actions that move to hold it from their next
+    // place. Otherwise the layout would move them back, and never settle.
     hold() {
         untrack(() => (this.#holds += 1));
-        return () => void (this.#holds -= 1);
+        return () => void tick().then(() => (this.#holds -= 1));
     }
 }
 

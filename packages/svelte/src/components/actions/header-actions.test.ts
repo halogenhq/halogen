@@ -27,7 +27,7 @@ import {
     type PrimaryChoice,
 } from '@/components/actions/header-actions';
 import FormActionsBar from '@/components/form/form-actions-bar.svelte';
-import { PageActionsRegion, PageDockProvider, PageHeader } from '@/components/patterns/page-header';
+import { PageActionsRegion, PageDockProvider, PageHeader, useIsDocked } from '@/components/patterns/page-header';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
 import { english } from '@/test/catalog';
@@ -356,6 +356,18 @@ describe("A page header's actions (U8)", () => {
             expect(docked).toBeGreaterThan(0);
             await act(() => (shown.current = [archive]));
             expect(bars()).toHaveLength(0);
+        });
+
+        it('stays docked while the actions move to another place', async () => {
+            const Page = component(() => {
+                const docked = useIsDocked();
+                const actions = () => header([publish, archive], 'edit');
+                return () => (docked.current ? actions() : part('section', null, actions));
+            });
+            await render(() => part(PageDockProvider, null, () => [part(Page), part(PageActionsRegion)]));
+            await tick();
+            expect(row().closest('[data-page-actions-bar]')).toBeTruthy();
+            expect(document.querySelector('section')).toBeNull();
         });
 
         it('keeps the actions by the title when none is the main one', async () => {
