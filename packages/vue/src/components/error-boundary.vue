@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resetFailedParts } from '@halogenhq/core';
 import { onErrorCaptured, shallowRef, watch } from 'vue';
 
 // Keeps what a part throws as it draws in the part's place, where the user may try it again.
@@ -14,9 +15,15 @@ defineSlots<{
 }>();
 
 const failure = shallowRef<{ error: unknown }>();
-const retry = () => (failure.value = undefined);
+const retry = () => {
+    resetFailedParts();
+    failure.value = undefined;
+};
 
-watch(() => resetKey, retry);
+watch(
+    () => resetKey,
+    () => (failure.value = undefined),
+);
 
 // Vue passes on what an event's listener throws too, which leaves the part drawn: 5 and 6 are its codes in a build.
 const FROM_LISTENER = /event handler$|#runtime-[56]$/;
