@@ -43,6 +43,8 @@ function onClick(event: MouseEvent) {
     <Button
         data-slot="message-scroller-button"
         :data-direction="direction"
+        :data-variant="variant"
+        :data-size="size"
         :data-active="active ? 'true' : 'false'"
         :variant="variant"
         :size="size"
