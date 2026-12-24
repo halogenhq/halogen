@@ -1,3 +1,4 @@
+import { colorClass } from '@halogenhq/core';
 import type { ComponentProps } from 'react';
 import { Button, type ButtonProps } from '@/components/patterns/button';
 import {
@@ -19,9 +20,18 @@ export function AlertDialogContent({ className, ...props }: ComponentProps<typeo
     return <RegistryAlertDialogContent data-halogen-modal="" className={cn(PHONE_SHEET, className)} {...props} />;
 }
 
-// An alert dialog's two answers as the panel's buttons. They sit apart from `Button`, whose pages load no dialog.
-export function AlertDialogAction(props: ButtonProps) {
-    return <Button data-slot="alert-dialog-action" {...props} />;
+// An alert dialog's two answers as the panel's buttons. They sit apart from `Button`, whose pages load no dialog. One
+// that destroys is filled, as a danger action's is, since it's the dialog's one answer.
+export function AlertDialogAction({ variant, className, ...props }: ButtonProps) {
+    const destroys = variant === 'destructive';
+    return (
+        <Button
+            data-slot="alert-dialog-action"
+            variant={destroys ? undefined : variant}
+            className={cn(destroys && colorClass('danger', 'solid'), className)}
+            {...props}
+        />
+    );
 }
 
 export function AlertDialogCancel(props: Omit<ComponentProps<typeof RegistryAlertDialogCancel>, 'variant' | 'size'>) {
