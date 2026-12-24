@@ -154,108 +154,113 @@ function Shell({
         />
     );
     return (
-        <SidebarProvider
-            data-halogen-layout=""
-            data-halogen-density={panel.density}
-            data-without-topbar={panel.withoutTopbar ? '' : undefined}
-            defaultOpen={!panel.sidebar?.isCollapsed}
-            style={
-                {
-                    ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
-                    ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
-                } as CSSProperties
-            }
-        >
-            <SidePanelProvider>
-                <Head title={pageTitle} />
-                <RenderHook hook="headEnd" />
-                <a
-                    href={`#${CONTENT_ID}`}
-                    onClick={(event) => {
-                        // Focused directly, so that the URL keeps no hash.
-                        event.preventDefault();
-                        heading.current?.focus();
-                    }}
-                    className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-toast focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-label focus:shadow-md focus:ring-2 focus:ring-ring"
-                >
-                    {t('layout.skip_to_content')}
-                </a>
-                {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-                {/*
+        <>
+            <SidebarProvider
+                data-halogen-layout=""
+                data-halogen-density={panel.density}
+                data-without-topbar={panel.withoutTopbar ? '' : undefined}
+                defaultOpen={!panel.sidebar?.isCollapsed}
+                style={
+                    {
+                        ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
+                        ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
+                    } as CSSProperties
+                }
+            >
+                <SidePanelProvider>
+                    <Head title={pageTitle} />
+                    <RenderHook hook="headEnd" />
+                    <a
+                        href={`#${CONTENT_ID}`}
+                        onClick={(event) => {
+                            // Focused directly, so that the URL keeps no hash.
+                            event.preventDefault();
+                            heading.current?.focus();
+                        }}
+                        className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-toast focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-label focus:shadow-md focus:ring-2 focus:ring-ring"
+                    >
+                        {t('layout.skip_to_content')}
+                    </a>
+                    {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
+                    {/*
                 The page is a sheet in the room that the docked sidebar leaves, however wide its content would be. Its
                 corners cut the top bar and the action bar, which stick to the window.
             */}
-                <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
-                    {!panel.withoutTopbar && (
-                        <AppSidebarHeader
-                            title={title}
-                            breadcrumbs={crumbs}
-                            tabs={tabs}
-                            place={place}
-                            onSearch={search}
-                        />
-                    )}
-                    <ImpersonationBanner />
-                    <NetworkStatus />
-                    <ActionProgress />
-                    <SidePanelDock>
-                        <PageContent
-                            className={cn(
-                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
-                                width ? MAX_WIDTHS[width] : 'max-w-content',
-                            )}
-                            aria-busy={slowVisit || undefined}
-                        >
-                            {slowVisit && <PageSkeleton />}
-                            <div hidden={slowVisit} className="contents">
-                                <RenderHook hook="contentBefore" />
-                                {renderHooksOn(page).some(needsHeadingProps) ? (
-                                    <WhenShown
-                                        prop="renderHookProps"
-                                        eager
-                                        fallback={
-                                            <Skeleton
-                                                id={CONTENT_ID}
-                                                ref={headingRef}
-                                                tabIndex={-1}
-                                                aria-busy="true"
-                                                className="h-20 w-full"
-                                            />
-                                        }
-                                    >
-                                        {header}
-                                    </WhenShown>
-                                ) : (
-                                    header
+                    <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
+                        {!panel.withoutTopbar && (
+                            <AppSidebarHeader
+                                title={title}
+                                breadcrumbs={crumbs}
+                                tabs={tabs}
+                                place={place}
+                                onSearch={search}
+                            />
+                        )}
+                        <ImpersonationBanner />
+                        <NetworkStatus />
+                        <ActionProgress />
+                        <SidePanelDock>
+                            <PageContent
+                                className={cn(
+                                    '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
+                                    width ? MAX_WIDTHS[width] : 'max-w-content',
                                 )}
-                                <ErrorBoundary resetKey={pageKey} fallback={(retry) => <PageFailed retry={retry} />}>
-                                    {children}
-                                </ErrorBoundary>
-                                <RenderHook hook="contentAfter" />
-                            </div>
-                        </PageContent>
-                    </SidePanelDock>
-                </SidebarInset>
-                <EnvironmentLine />
-                <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
-                <AssistantOwner />
-                {palette.loaded && (
-                    <Suspense>
-                        <CommandPalette
-                            open={palette.open}
-                            onOpenChange={openPalette}
-                            onShowShortcuts={() => openSheet(true)}
-                        />
-                    </Suspense>
-                )}
-                {sheet.loaded && (
-                    <Suspense>
-                        <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
-                    </Suspense>
-                )}
-                <RenderHook hook="bodyEnd" />
-            </SidePanelProvider>
-        </SidebarProvider>
+                                aria-busy={slowVisit || undefined}
+                            >
+                                {slowVisit && <PageSkeleton />}
+                                <div hidden={slowVisit} className="contents">
+                                    <RenderHook hook="contentBefore" />
+                                    {renderHooksOn(page).some(needsHeadingProps) ? (
+                                        <WhenShown
+                                            prop="renderHookProps"
+                                            eager
+                                            fallback={
+                                                <Skeleton
+                                                    id={CONTENT_ID}
+                                                    ref={headingRef}
+                                                    tabIndex={-1}
+                                                    aria-busy="true"
+                                                    className="h-20 w-full"
+                                                />
+                                            }
+                                        >
+                                            {header}
+                                        </WhenShown>
+                                    ) : (
+                                        header
+                                    )}
+                                    <ErrorBoundary
+                                        resetKey={pageKey}
+                                        fallback={(retry) => <PageFailed retry={retry} />}
+                                    >
+                                        {children}
+                                    </ErrorBoundary>
+                                    <RenderHook hook="contentAfter" />
+                                </div>
+                            </PageContent>
+                        </SidePanelDock>
+                    </SidebarInset>
+                    <EnvironmentLine />
+                    <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
+                    <AssistantOwner />
+                    {palette.loaded && (
+                        <Suspense>
+                            <CommandPalette
+                                open={palette.open}
+                                onOpenChange={openPalette}
+                                onShowShortcuts={() => openSheet(true)}
+                            />
+                        </Suspense>
+                    )}
+                    {sheet.loaded && (
+                        <Suspense>
+                            <ShortcutSheet open={sheet.open} onOpenChange={openSheet} />
+                        </Suspense>
+                    )}
+                </SidePanelProvider>
+            </SidebarProvider>
+            <RenderHook hook="bodyEnd" />
+        </>
     );
 }
 

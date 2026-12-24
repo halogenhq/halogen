@@ -67,6 +67,12 @@ describe('RenderHook', () => {
         expect(screen.queryByText('On lists')).toBeNull();
     });
 
+    it('keeps a component off the heading beside it, and takes no room while it draws nothing', async () => {
+        const { container } = render(<RenderHook hook="pageHeaderHeadingAfter" />);
+        await screen.findByText('On the edit page of posts');
+        expect([...container.children].map((child) => child.className)).toEqual(['has-[>:not(:empty)]:mt-2']);
+    });
+
     it("waits for the module of a component that the page's modules didn't load, then draws it", async () => {
         let arrive = () => {};
         const loading = new Promise<void>((done) => (arrive = done));

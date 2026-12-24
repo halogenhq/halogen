@@ -23,7 +23,7 @@ export function RenderHook(props: Props) {
 // `renderHookProps`, which the page asks for once the component scrolls into view.
 function PlacedHook({ hook, recordKey }: Props) {
     const { renderHookProps } = usePage<{ renderHookProps?: Record<string, unknown> | null }>().props;
-    return useRenderHook(hook).map((item, index) => {
+    const items = useRenderHook(hook).map((item, index) => {
         const key = `${item.component}-${index}`;
         if (item.propsKey == null)
             return <HookComponent key={key} name={item.component} props={item.props} recordKey={recordKey} />;
@@ -34,7 +34,23 @@ function PlacedHook({ hook, recordKey }: Props) {
             </WhenVisible>
         );
     });
+    const apart = APART[hook];
+    return apart
+        ? items.map((item) => (
+              <div key={item.key} className={apart}>
+                  {item}
+              </div>
+          ))
+        : items;
 }
+
+// The places whose neighbours leave no gap. A component that draws nothing takes no room.
+const APART: Partial<Record<Hook, string>> = {
+    pageHeaderHeadingBefore: 'has-[>:not(:empty)]:mb-2',
+    pageHeaderHeadingAfter: 'has-[>:not(:empty)]:mt-2',
+    subNavigationBefore: 'has-[>:not(:empty)]:mb-2',
+    subNavigationAfter: 'has-[>:not(:empty)]:mt-2',
+};
 
 // `recordKey` is the row's, in a hook of each row of a table.
 const HookComponent = memo(function HookComponent({ name, props, recordKey }: RenderHookProps & { name: string }) {

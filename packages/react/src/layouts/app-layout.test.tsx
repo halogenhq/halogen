@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { BreadcrumbItem, NavigationGroup, Panel } from '@halogenhq/core';
+import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -103,6 +104,16 @@ describe("a page's own props", () => {
         );
         expect(screen.getByText('List')).toBeTruthy();
         for (const row of document.querySelectorAll('.page-header-row')) expect(row.nextElementSibling).toBeNull();
+    });
+});
+
+describe("the body's end", () => {
+    it("draws a hook's components after the shell, whose row they would narrow", async () => {
+        registerHalogenComponent('BodyEndNotice', () => Promise.resolve({ default: () => <p>After the shell</p> }));
+        renderLayout('/admin/posts', {
+            renderHooks: [{ hook: 'bodyEnd', component: 'BodyEndNotice', props: null }],
+        });
+        expect((await screen.findByText('After the shell')).closest('[data-halogen-layout]')).toBeNull();
     });
 });
 
