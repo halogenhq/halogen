@@ -13,6 +13,7 @@ import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal
 import {
     awaitingLazyStates,
     LAZY,
+    countsBandChart,
     LIST_PROPS,
     withAskedLazyStates,
     withLazyStates,
@@ -27,9 +28,11 @@ import { CreateLink } from '@/components/create-link';
 import { DataTable } from '@/components/table/data-table';
 import { DataTableLoading } from '@/components/table/data-table-loading';
 import { RenderHook } from '@/components/render-hook';
+import { CountsSlotContext } from '@/components/table/late-props';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/patterns/button';
+import { useSlot } from '@/hooks/use-slot';
 import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -41,6 +44,7 @@ import type { PageLayout } from '@/types';
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
 // A simple resource's create and edit modal.
+const ListBand = lazyExport(() => import('@/components/widgets/list-band'), 'ListBand');
 const RecordModal = lazyExport(chunks.recordModal, 'RecordModal');
 
 // The props that a lazily loaded table's page receives after it paints.
@@ -96,6 +100,9 @@ export default function Index({
                 : undefined,
         [simple, url, schema],
     );
+    const counts = useSlot();
+    const band = countsBandChart(schema.table, headerWidgets);
+    const above = useMemo(() => headerWidgets.filter((widget) => widget !== band), [headerWidgets, band]);
     const saved = [...LIST_PROPS, ...widgetProps];
     const table = records && can && query && (
         <RecordsTable
@@ -128,16 +135,23 @@ export default function Index({
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-3 sm:gap-5">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
-                <Widgets widgets={headerWidgets} aboveList />
+                <Widgets widgets={above} aboveList />
+                {band && (
+                    <Suspense>
+                        <ListBand widget={band} counts={counts} />
+                    </Suspense>
+                )}
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
-                {schema.table.lazyLoaded ? (
-                    <Deferred data={TABLE_PROPS} fallback={<DataTableLoading resource={resource} />}>
-                        {table}
-                    </Deferred>
-                ) : (
-                    table
-                )}
+                <CountsSlotContext value={band ? counts : null}>
+                    {schema.table.lazyLoaded ? (
+                        <Deferred data={TABLE_PROPS} fallback={<DataTableLoading resource={resource} />}>
+                            {table}
+                        </Deferred>
+                    ) : (
+                        table
+                    )}
+                </CountsSlotContext>
                 <RenderHook hook="listRecordsTableAfter" />
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />

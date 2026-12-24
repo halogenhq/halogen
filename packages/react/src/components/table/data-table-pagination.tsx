@@ -11,11 +11,13 @@ import {
     type PageChange as PaginationChanges,
 } from '@halogenhq/core/table';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
+import { CardFooter } from '@/components/ui/card';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ListCardContext } from '@/components/table/list-frame';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -42,6 +44,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                 ? t('table.pagination.all')
                 : String(size),
     }));
+    const isOnCard = use(ListCardContext);
     const root = useRef<HTMLDivElement>(null);
     const turning = useRef(false);
     const turn = (changes: PaginationChanges) => {
@@ -84,8 +87,8 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
     // Four buttons leave a phone no room for the words of two.
     const turnLabel = cn(table.extremePaginationLinks && '@max-md:sr-only');
 
-    return (
-        <div ref={root} className="@container">
+    const footer = (
+        <div ref={root} className="@container min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap">
                 <span className="hidden min-w-0 truncate text-muted-foreground @xl:block">
                     {paginationSummary(records, resource, t, capped)}
@@ -141,7 +144,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                 )}
                                 <PaginationItem>
                                     <Button
-                                        variant="outline"
+                                        variant="ghost"
                                         disabled={!previous}
                                         onClick={() => previous && turn(previous)}
                                     >
@@ -164,7 +167,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     </PaginationItem>
                                 )}
                                 <PaginationItem>
-                                    <Button variant="outline" disabled={!next} onClick={() => next && turn(next)}>
+                                    <Button variant="ghost" disabled={!next} onClick={() => next && turn(next)}>
                                         <span className={turnLabel}>{t('table.pagination.next')}</span>
                                         <ChevronRightIcon data-icon="inline-end" className="rtl:rotate-180" />
                                     </Button>
@@ -194,6 +197,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
             </div>
         </div>
     );
+    return isOnCard ? <CardFooter className="px-4 py-2.5">{footer}</CardFooter> : footer;
 }
 
 // The first and last links are the previous and next pages, which have their own buttons.
@@ -205,7 +209,7 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
             <PaginationItem key={page ?? `gap-${index}`} className="hidden @5xl:block">
                 {page ? (
                     <Button
-                        variant={link.active ? 'secondary' : 'ghost'}
+                        variant={link.active ? 'outline' : 'ghost'}
                         className={cn('min-w-8', !link.active && 'text-muted-foreground')}
                         aria-label={t('table.pagination.go_to_page', { page })}
                         aria-current={link.active ? 'page' : undefined}

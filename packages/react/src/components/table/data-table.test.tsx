@@ -2014,7 +2014,7 @@ describe('a table too narrow for its actions’ words', () => {
         // The box scrolls while a row spells an action out.
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-            return this.querySelector('[data-halogen-button=link]') ? needed : 700;
+            return this.querySelector('[data-record-row] [data-halogen-button=outline]') ? needed : 700;
         });
         renderTable(
             undefined,
@@ -2079,7 +2079,7 @@ describe('a table too narrow for its actions’ words', () => {
         const resize = (box: number, needed: number) => {
             vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box);
             vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-                return this.querySelector('[data-halogen-button=link]') ? needed : box;
+                return this.querySelector('[data-record-row] [data-halogen-button=outline]') ? needed : box;
             });
             act(() => resized.forEach((callback) => callback()));
         };

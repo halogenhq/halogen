@@ -33,7 +33,7 @@ import {
 } from '@/components/table/data-table-props';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
-import { levelUnder, ListFrame } from '@/components/table/list-frame';
+import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
 import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
@@ -344,6 +344,7 @@ export function ListTable({
                 layout={layout}
                 onApply={session.open}
                 onLayout={setLayout}
+                variant={!narrow && hasTabs ? 'ghost' : 'outline'}
                 className={cn(narrow && 'w-full justify-start')}
             />
         </Suspense>
@@ -385,6 +386,7 @@ export function ListTable({
     const boardBody = board && boardColumns && rows.length > 0 && (
         <Suspense fallback={<CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />}>
             <DataTableBoard
+                isOnCard={!embedded}
                 resource={resource}
                 base={base}
                 board={board}
@@ -452,65 +454,67 @@ export function ListTable({
     const locales = embedded ? undefined : resource.table.locales;
     const listBody = (
         <>
-            {locales && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
-                    <ContentLocaleSwitcher
-                        locales={locales.available}
-                        value={query.locale ?? locales.active}
-                        onChange={session.showLocale}
+            <ListCardBand>
+                {locales && (
+                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
+                        <ContentLocaleSwitcher
+                            locales={locales.available}
+                            value={query.locale ?? locales.active}
+                            onChange={session.showLocale}
+                        />
+                    </Suspense>
+                )}
+                {toolbar && (
+                    <ListToolbar
+                        resource={resource}
+                        base={listBase}
+                        embedded={embedded}
+                        infinite={infinite}
+                        scrolledOn={infinite && records.data.length > records.per_page}
+                        narrow={narrow}
+                        selection={selection}
+                        records={records}
+                        query={query}
+                        runner={listRunner}
+                        toolbarStates={toolbarStates}
+                        bulkActions={bulkActions}
+                        bar={bar}
+                        onClear={() => clearSelection(true)}
+                        onDeselected={() => focusList()}
+                        reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
+                        filters={listed.props}
+                        beside={beside}
+                        shownColumns={shownColumns}
+                        layout={layout}
+                        onLayout={setLayout}
+                        measure={elements.widthOf}
+                        title={title}
+                        onSort={session.sort}
+                        onGroup={session.group}
+                        onListLayout={session.showLayout}
+                        viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
+                        searched={searched}
+                        onSearch={session.search}
                     />
-                </Suspense>
-            )}
-            {toolbar && (
-                <ListToolbar
-                    resource={resource}
-                    base={listBase}
-                    embedded={embedded}
-                    infinite={infinite}
-                    scrolledOn={infinite && records.data.length > records.per_page}
-                    narrow={narrow}
-                    selection={selection}
-                    records={records}
-                    query={query}
-                    runner={listRunner}
-                    toolbarStates={toolbarStates}
-                    bulkActions={bulkActions}
-                    bar={bar}
-                    onClear={() => clearSelection(true)}
-                    onDeselected={() => focusList()}
-                    reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
-                    filters={listed.props}
-                    beside={beside}
-                    shownColumns={shownColumns}
-                    layout={layout}
-                    onLayout={setLayout}
-                    measure={elements.widthOf}
-                    title={title}
-                    onSort={session.sort}
-                    onGroup={session.group}
-                    onListLayout={session.showLayout}
-                    viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
-                    searched={searched}
-                    onSearch={session.search}
-                />
-            )}
+                )}
 
-            {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
+                {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
-            {toolbar && filtered && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
-                    <FilterIndicators
-                        filters={resource.table.filters}
-                        values={filters}
-                        labels={labels}
-                        indicators={filterIndicators ?? undefined}
-                        promoted={promotedFilters(resource.table)}
-                        optionsUrl={listBase}
-                        onChange={session.changeFilter}
-                        onReset={session.reset}
-                    />
-                </Suspense>
-            )}
+                {toolbar && filtered && (
+                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
+                        <FilterIndicators
+                            filters={resource.table.filters}
+                            values={filters}
+                            labels={labels}
+                            indicators={filterIndicators ?? undefined}
+                            promoted={promotedFilters(resource.table)}
+                            optionsUrl={listBase}
+                            onChange={session.changeFilter}
+                            onReset={session.reset}
+                        />
+                    </Suspense>
+                )}
+            </ListCardBand>
 
             <FileProps value={fileProps}>
                 <RecordsContext value={records}>
@@ -529,9 +533,11 @@ export function ListTable({
             </FileProps>
 
             {searchCapped && (
-                <p role="status" className="text-sm text-muted-foreground">
-                    {t('table.search_capped')}
-                </p>
+                <ListCardBand>
+                    <p role="status" className="text-sm text-muted-foreground">
+                        {t('table.search_capped')}
+                    </p>
+                </ListCardBand>
             )}
 
             {!embedded?.withoutPagination && !infinite && !board && !calendar && (
@@ -550,7 +556,7 @@ export function ListTable({
                 />
             )}
 
-            {beside && filtersLayout === 'belowContent' && listed.inline}
+            {beside && filtersLayout === 'belowContent' && <ListCardBand>{listed.inline}</ListCardBand>}
         </>
     );
     return (
@@ -558,6 +564,7 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
+            narrow={narrow}
             headingLevel={embedded?.headingLevel}
             savedViews={views}
             url={url}

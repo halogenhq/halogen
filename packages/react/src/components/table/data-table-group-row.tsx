@@ -47,11 +47,20 @@ export function DataTableGroupRow({ columns, summary, ...group }: HeadingProps &
     );
 }
 
-export function DataTableGroupHeading({ summary, level: Heading, ...group }: HeadingProps & { level: HeadingLevel }) {
+type GroupHeadingProps = HeadingProps & {
+    level: HeadingLevel;
+    // From edge to edge of the list's card, between ruled records.
+    isBand?: boolean;
+};
+
+export function DataTableGroupHeading({ summary, level: Heading, isBand, ...group }: GroupHeadingProps) {
     return (
         <div
             data-group-row=""
-            className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md bg-muted px-3 py-1 text-sm"
+            className={cn(
+                'flex flex-wrap items-center gap-x-3 gap-y-0.5 bg-muted py-1 text-sm',
+                isBand ? 'min-h-10 border-b px-4' : 'min-h-8 rounded-md px-3',
+            )}
         >
             <Heading className="min-w-0">
                 <GroupTitle {...group} />

@@ -10,7 +10,7 @@ import { useTranslator } from '@/lib/i18n';
 type Props = {
     tabs: TableTab[];
     active: string | undefined;
-    // By name, for the tabs that show a badge, once the server counted them.
+    // By name, for the tabs that show a badge, once the server counted them, unless the page says them elsewhere.
     counts?: Record<string, number>;
     countLimit?: number | null;
     // What the tabs are of, such as "Posts".
@@ -31,7 +31,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="h-auto max-w-full justify-start overflow-x-auto px-0 pb-[5px]"
+            className="h-12! max-w-full justify-start gap-4 overflow-x-auto p-0 py-[5px]"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];

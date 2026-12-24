@@ -7,7 +7,9 @@ import {
     BarChart,
     BarStack,
     CartesianGrid,
+    ComposedChart,
     Dot,
+    LabelList,
     Line,
     LineChart,
     Pie,
@@ -48,6 +50,8 @@ type Props = {
     format: ChartFormats;
     // The widget says which bucket is still in progress, so that this chunk shares no module with the chart's.
     partial: (row: number) => boolean;
+    // Whether the bars say their totals above them, in place of an axis of values and a legend (`saysTotals`).
+    withTotals?: boolean;
 };
 
 // The registry's chart of each of the schema's types.
@@ -95,6 +99,7 @@ type Item = TooltipContentProps['payload'][number];
 
 const pointOf = (item: Item) => item.payload as Row;
 const seriesKey = (index: number) => `series${index}`;
+const TOTAL = 'total';
 const progressKey = (index: number) => `progress${index}`;
 
 function seriesConfig(data: ChartData): ChartConfig {
@@ -164,7 +169,7 @@ function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. The bucket still in progress has a figure that isn't final: its bar is paler, and the
 // line that leads to it dashed, to a hollow dot, over no fill.
-function Cartesian({ data, name, legend, groups, marks, format, partial }: Props) {
+function Cartesian({ data, name, legend, groups, marks, format, partial, withTotals = false }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
     const bars = data.type === 'bar';
@@ -178,9 +183,10 @@ function Cartesian({ data, name, legend, groups, marks, format, partial }: Props
         if (groups) values.fill = marks[row];
         if (bars && partial(row)) values.fillOpacity = 0.45;
         for (const [index, dataset] of data.datasets.entries()) {
-            if (!splits || row < last) values[seriesKey(index)] = dataset.data?.[row];
+            if (!splits || row < last) values[seriesKey(index)] = dataset.data?.[row] ?? (withTotals ? 0 : undefined);
             if (splits && row >= last - 1) values[progressKey(index)] = dataset.data?.[row];
         }
+        if (withTotals) values[TOTAL] = data.datasets.reduce((sum, dataset) => sum + (dataset.data?.[row] ?? 0), 0);
         return values;
     });
     const title = ({ row }: Row) => {
@@ -212,8 +218,13 @@ function Cartesian({ data, name, legend, groups, marks, format, partial }: Props
     const side = rtl ? 'right' : 'left';
     const frame = (
         <>
-            <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
-            {horizontal ? (
+            {!withTotals && <CartesianGrid vertical={horizontal} horizontal={!horizontal} />}
+            {withTotals ? (
+                <>
+                    <XAxis {...category} reversed={rtl} minTickGap={8} axisLine={{ stroke: 'var(--border)' }} />
+                    <YAxis {...values} orientation={side} hide />
+                </>
+            ) : horizontal ? (
                 <>
                     <XAxis {...values} reversed={rtl} />
                     <YAxis {...category} orientation={side} width="auto" minTickGap={2} />
@@ -231,17 +242,58 @@ function Cartesian({ data, name, legend, groups, marks, format, partial }: Props
                         {...props}
                         // Both parts of a line hold the point where they meet.
                         payload={payload.filter(
-                            (item) => !String(item.dataKey).startsWith('progress') || pointOf(item).row === last,
+                            (item) =>
+                                item.dataKey !== TOTAL &&
+                                (!String(item.dataKey).startsWith('progress') || pointOf(item).row === last),
                         )}
                         title={title}
                         value={(item) => format.value(item.value)}
                     />
                 )}
             />
-            {data.datasets.length > 1 && <Legend label={legend} />}
+            {data.datasets.length > 1 && !withTotals && <Legend label={legend} />}
         </>
     );
     const chart = { ...LTR, data: rows, 'aria-label': name, margin: marginOf(rtl) };
+    if (withTotals) {
+        return (
+            <Container config={seriesConfig(data)}>
+                <ComposedChart {...chart} margin={{ top: 20 }}>
+                    {frame}
+                    {data.datasets.map((_, index) => (
+                        <Bar
+                            key={index}
+                            dataKey={seriesKey(index)}
+                            stackId="totals"
+                            fill={marks[index]}
+                            stroke="var(--card)"
+                            strokeWidth={2}
+                            radius={4}
+                            maxBarSize={56}
+                            isAnimationActive={false}
+                        />
+                    ))}
+                    {/* The totals stand on a line that isn't drawn, as a bar of none has no label. */}
+                    <Line
+                        dataKey={TOTAL}
+                        stroke="none"
+                        dot={false}
+                        activeDot={false}
+                        tooltipType="none"
+                        legendType="none"
+                        isAnimationActive={false}
+                    >
+                        <LabelList
+                            position="top"
+                            offset={6}
+                            formatter={(value: unknown) => format.value(value)}
+                            className="fill-foreground text-xs font-medium"
+                        />
+                    </Line>
+                </ComposedChart>
+            </Container>
+        );
+    }
     if (bars) {
         const drawn = data.datasets.map((_, index) => (
             <Bar

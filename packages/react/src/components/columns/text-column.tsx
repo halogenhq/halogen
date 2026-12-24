@@ -101,6 +101,8 @@ export function TextColumnCell({
     const hidden = column.limitList ? items.length - column.limitList : 0;
     const descriptionValue = own?.description ?? (column.description ? record[column.description] : undefined);
     const icon = own?.icon ?? column.icon;
+    // A badge holds the icon of its one value.
+    const badgeIcon = column.badge && items.length === 1 ? icon : undefined;
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
             ? formatDate(state, {
@@ -116,6 +118,7 @@ export function TextColumnCell({
         ...column,
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
+        badgeIcon,
     };
     const clamp = column.lineClamp ? lines(column.lineClamp) : undefined;
     const type = cn(
@@ -221,7 +224,7 @@ export function TextColumnCell({
                 <span
                     data-cell-description=""
                     className={cn(
-                        'text-xs font-normal text-muted-foreground',
+                        'text-[0.8125rem]/4.5 font-normal text-muted-foreground',
                         truncate ? 'truncate' : CELL_DESCRIPTION,
                     )}
                 >
@@ -238,7 +241,7 @@ export function TextColumnCell({
 
     return (
         <span className={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
-            {icon ? (
+            {icon && !badgeIcon ? (
                 // The text sets the value's baseline, which the icon before it would set at its bottom edge.
                 <span className={cn('inline-flex items-baseline gap-1.5', truncate && 'min-w-0')}>
                     <Icon name={icon} className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
@@ -311,6 +314,8 @@ export type TextFormat = Pick<
     codes?: string[];
     // Whether a link or a button holds the value, where a phone number can't be a link of its own.
     linked?: boolean;
+    // The icon of the badge's value, which the badge holds.
+    badgeIcon?: TextColumn['icon'];
 };
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
@@ -329,9 +334,18 @@ export function TextItem({ format, item, last }: ItemProps) {
             {format.suffix}
         </>
     );
-    if (format.badge) return <StatusBadge color={tone ?? 'gray'}>{content}</StatusBadge>;
+    if (format.badge)
+        return (
+            <StatusBadge
+                color={tone ?? 'gray'}
+                icon={format.badgeIcon && <Icon name={format.badgeIcon} aria-hidden data-icon="inline-start" />}
+            >
+                {content}
+            </StatusBadge>
+        );
+    const isZero = !!format.numeric && Number(item) === 0;
     return (
-        <span className={tone && colorClass(tone, 'text')}>
+        <span className={tone ? colorClass(tone, 'text') : isZero ? 'text-muted-foreground' : undefined}>
             {content}
             {!last && ', '}
         </span>

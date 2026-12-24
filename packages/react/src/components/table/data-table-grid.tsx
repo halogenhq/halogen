@@ -38,6 +38,7 @@ import {
     SortIcon,
     type RowState,
 } from '@/components/table/data-table-cells';
+import { ListCardContext } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
@@ -73,7 +74,7 @@ export const SKELETON_ROWS = 5;
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it: `SELECT_WIDTH` in
 // every density, where the pinned column after it starts.
-const SELECT_CELL = 'w-[2.5rem] min-w-[2.5rem] ps-(--cell-padding)';
+const SELECT_CELL = 'w-[2.5rem] min-w-[2.5rem] ps-(--select-padding,var(--cell-padding))';
 
 // `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
 // or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
@@ -101,10 +102,13 @@ const ROW_LINES =
 
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
+// The names' surface, a step from the rows'. A pinned one is opaque, so a dark one draws its tint over the card's own.
+const HEAD_SURFACE = 'bg-muted dark:bg-card dark:bg-linear-to-r dark:from-muted/50 dark:to-muted/50';
+
 // Above the rows' pinned cells (z-2), which are above the links' coarse targets (z-1) that scroll under them, and its own
 // pinned cells above the cells that scroll under them.
 const HEADER =
-    'relative z-3 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-card [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
+    'relative z-3 [&_th]:translate-y-(--table-head-offset) [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
 // The selection's bar, over the columns' names but not the checkbox before them, and above the header's own layers.
 const COVER =
@@ -173,6 +177,7 @@ export function DataTableGrid({
     const t = useTranslator();
     const rows = use(RowsContext)!;
     const instructions = useId();
+    const isOnCard = use(ListCardContext);
     // Carries the density and the shadows of the columns that scroll.
     const frame = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
@@ -262,6 +267,9 @@ export function DataTableGrid({
         ) : (
             control()
         );
+    const grouped = (resource.table.columnGroups ?? []).some((group) =>
+        group.columns.some((name) => columns.some((column) => column.id === name)),
+    );
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
         const direction = header.column.getIsSorted();
@@ -317,10 +325,12 @@ export function DataTableGrid({
                 className={cn(
                     CELL,
                     'text-muted-foreground',
+                    HEAD_SURFACE,
+                    grouped && 'h-8',
                     rowSpan && 'align-bottom',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
                     column?.wrapHeader && 'whitespace-normal',
-                    pinnedClassName(header.column, 'z-4', 'bg-card'),
+                    pinnedClassName(header.column, 'z-4', ''),
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
@@ -361,7 +371,6 @@ export function DataTableGrid({
         if (group && last?.group === group) last.columns += 1;
         else groupSpans.push({ header, group, columns: 1 });
     }
-    const grouped = groupSpans.some((span) => span.group);
 
     // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
     const recordRows = (
@@ -423,14 +432,21 @@ export function DataTableGrid({
             <div
                 ref={frame}
                 data-halogen-density={layout.density}
-                className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
+                className={cn(
+                    'group/table @container relative isolate overflow-hidden bg-card',
+                    isOnCard ? 'border-t [--select-padding:1rem]' : 'rounded-xl border',
+                )}
             >
                 {!startEdge && <ScrollShadow side="start" />}
                 {!endEdge && <ScrollShadow side="end" />}
                 {bar && (
                     <div
                         ref={cover}
-                        className={cn('flex border-b bg-card px-3 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
+                        className={cn(
+                            'flex border-b px-3 has-[>:empty]:hidden',
+                            HEAD_SURFACE,
+                            headless ? 'h-10' : COVER,
+                        )}
                     >
                         <div ref={bar.ref} className="flex min-w-0 flex-1" />
                     </div>
@@ -459,7 +475,8 @@ export function DataTableGrid({
                                             scope="colgroup"
                                             className={cn(
                                                 CELL,
-                                                'h-8 text-muted-foreground',
+                                                'h-7 text-xs text-muted-foreground',
+                                                HEAD_SURFACE,
                                                 ALIGNMENTS[span.group.alignment ?? 'center'],
                                                 span.group.wrapHeader && 'whitespace-normal',
                                             )}
@@ -520,7 +537,7 @@ export function DataTableGrid({
 
 // A name that spans the header's two rows stands in the height of the second.
 function NameRow({ spans, children }: { spans: boolean; children: ReactNode }) {
-    return spans ? <div className="min-h-10 content-center">{children}</div> : children;
+    return spans ? <div className="min-h-8 content-center">{children}</div> : children;
 }
 
 function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {

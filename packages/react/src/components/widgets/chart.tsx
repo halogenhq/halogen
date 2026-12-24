@@ -66,11 +66,13 @@ type Props = {
     size?: ChartSize;
     // One series over the groups of a column, rather than over time, colours each group's bar, as a pie its slices.
     colorsGroups?: boolean;
+    // Whether the values show under the drawing, for a place that has the toggle, and its legend, on a line of its own.
+    withData?: boolean;
 };
 
 // Its table of values is assistive technology's way to what the drawing shows, and the keyboard's to a chart that has no
 // categories to step through.
-export function ChartWidget({ data, heading, size = 'regular', colorsGroups = false }: Props) {
+export function ChartWidget({ data, heading, size = 'regular', colorsGroups = false, withData }: Props) {
     const t = useTranslator();
     if (isChartEmpty(data)) {
         return data.emptyState ? (
@@ -79,9 +81,31 @@ export function ChartWidget({ data, heading, size = 'regular', colorsGroups = fa
             <EmptyState size="compact" title={t('widgets.empty')} titleAs="p" />
         );
     }
+    // Many rows scroll here, rather than stretch the widgets beside the chart.
+    const values = (
+        <ScrollArea
+            role="group"
+            aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
+            className="flex max-h-64 flex-col"
+        >
+            {data.type === 'scatter' || data.type === 'bubble' ? (
+                <PointsTable data={data} caption={heading} />
+            ) : (
+                <DataTable data={data} caption={heading} />
+            )}
+        </ScrollArea>
+    );
+    const figure = <Figure data={data} heading={heading} size={size} colorsGroups={colorsGroups} />;
+    if (withData !== undefined)
+        return (
+            <div className="flex flex-col gap-3">
+                {figure}
+                {withData && values}
+            </div>
+        );
     return (
         <div className="flex flex-col gap-3">
-            <Figure data={data} heading={heading} size={size} colorsGroups={colorsGroups} />
+            {figure}
             <Collapsible className="flex flex-col gap-2">
                 <CollapsibleTrigger
                     render={<Button variant="ghost" className="group/data -ms-2.5 self-start text-muted-foreground" />}
@@ -93,22 +117,35 @@ export function ChartWidget({ data, heading, size = 'regular', colorsGroups = fa
                     />
                     {t('widgets.chart.data')}
                 </CollapsibleTrigger>
-                <CollapsibleContent>
-                    {/* Many rows scroll here, rather than stretch the widgets beside the chart. */}
-                    <ScrollArea
-                        role="group"
-                        aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
-                        className="flex max-h-64 flex-col"
-                    >
-                        {data.type === 'scatter' || data.type === 'bubble' ? (
-                            <PointsTable data={data} caption={heading} />
-                        ) : (
-                            <DataTable data={data} caption={heading} />
-                        )}
-                    </ScrollArea>
-                </CollapsibleContent>
+                <CollapsibleContent>{values}</CollapsibleContent>
             </Collapsible>
         </div>
+    );
+}
+
+// Upright bars that stand on one base line say their totals, so they need no axis of values, and a legend beside their
+// title leaves the drawing its height.
+export function saysTotals(data: Chart): boolean {
+    return data.type === 'bar' && !data.horizontal && (data.datasets.length === 1 || Boolean(data.stacked));
+}
+
+// The legend of a chart that says its totals, for the line of its title.
+export function ChartKey({ data, heading }: { data: Chart; heading?: string | null }) {
+    const t = useTranslator();
+    if (data.datasets.length < 2 || !saysTotals(data)) return null;
+    const { marks } = chartMarks(data, false);
+    return (
+        <ul
+            aria-label={t('widgets.chart.legend', { heading: heading || t('widgets.chart.unnamed') })}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        >
+            {data.datasets.map((dataset, index) => (
+                <li key={index} className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: marks[index] }} />
+                    {dataset.label}
+                </li>
+            ))}
+        </ul>
     );
 }
 
@@ -168,7 +205,12 @@ function box(data: Chart, size: ChartSize): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
-function Figure({ data, heading, size, colorsGroups }: Required<Omit<Props, 'heading'>> & Pick<Props, 'heading'>) {
+function Figure({
+    data,
+    heading,
+    size,
+    colorsGroups,
+}: Required<Omit<Props, 'heading' | 'withData'>> & Pick<Props, 'heading'>) {
     const t = useTranslator();
     const format = useFormats(data);
     const { groups, marks } = useMemo(() => chartMarks(data, colorsGroups), [data, colorsGroups]);
@@ -185,6 +227,7 @@ function Figure({ data, heading, size, colorsGroups }: Required<Omit<Props, 'hea
                     marks={marks}
                     format={format}
                     partial={partial}
+                    withTotals={size === 'band' && saysTotals(data)}
                 />
             </BrowserSuspense>
         </div>

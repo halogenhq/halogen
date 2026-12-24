@@ -106,11 +106,13 @@ type RowProps = Props & {
     slots: RowSlots;
     // The slots that any row of the page fills, which every row keeps room for, so that they line up.
     reserved: { primary: boolean; menu: boolean };
+    // One slot alone, for a card that holds them apart.
+    only?: 'primary' | 'menu';
 };
 
 // A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
 export function RowActions(props: RowProps) {
-    const { view, slots, reserved, inline } = props;
+    const { view, slots, reserved, inline, only } = props;
     const shown = recordActionRun(props, useTranslator());
     const title = recordTitle(props.resource, props.record);
     const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record), title };
@@ -128,10 +130,16 @@ export function RowActions(props: RowProps) {
     };
     return (
         <div className="flex items-center justify-end gap-1">
-            {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
-            {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
+            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(outlined(item), 0, drawn))}
+            {only !== 'primary' && slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
     );
+}
+
+// A row's one button is neutral, so that a page of them stays quieter than its titles. The action's color fills the
+// button that confirms it.
+function outlined(item: ActionItem): ActionItem {
+    return 'group' in item || item.view ? item : { ...item, view: 'button', color: undefined, outlined: true };
 }
 
 type Drawn = ActionRun & {

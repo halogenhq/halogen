@@ -5,9 +5,10 @@ import { Fragment, use, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { SummariesContext } from '@/components/table/late-props';
-import type { HeadingLevel } from '@/components/table/list-frame';
+import { ListCardContext, type HeadingLevel } from '@/components/table/list-frame';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
@@ -61,8 +62,12 @@ export function ListCards({
 }: Props) {
     const t = useTranslator();
     const summaries = use(SummariesContext);
+    const isOnCard = use(ListCardContext);
+    // One record to a line needs no boxes on the list's card, which rules part.
+    const isLines = isOnCard && !resource.table.contentGrid && !resource.table.columnsLayout?.length;
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
-    if (isEmpty) return loading ? placeholder : <div className="rounded-md border">{empty}</div>;
+    if (isEmpty)
+        return loading ? placeholder : <div className={isOnCard ? 'border-t' : 'rounded-md border'}>{empty}</div>;
     const summarized = columns.filter((column) => summarizers(column).length > 0);
     const summed = (group: RecordGroup) =>
         summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0;
@@ -85,13 +90,14 @@ export function ListCards({
                 />
             </Suspense>
         ) : null;
-    return (
+    const records = (
         <Suspense fallback={placeholder}>
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && (
                         <DataTableGroupHeading
                             level={groupLevel}
+                            isBand={isLines}
                             summary={headingSummary(run.group)}
                             {...groupProps(run.group)}
                         />
@@ -110,6 +116,7 @@ export function ListCards({
                             linkColumn={linkColumn}
                             selectable={selectable}
                             loading={loading}
+                            isLines={isLines}
                         />
                     )}
                     {run.group && groupSummaries(run.group)}
@@ -122,11 +129,13 @@ export function ListCards({
             )}
         </Suspense>
     );
+    if (!isOnCard) return records;
+    return <div className={cn('flex flex-col border-t', !isLines && 'gap-4 p-4')}>{records}</div>;
 }
 
 export function CardsLoading({ label }: { label: string }) {
     return (
-        <div role="status" className="flex flex-col gap-3">
+        <div role="status" className={cn('flex flex-col gap-3', use(ListCardContext) && 'border-t p-4')}>
             <span className="sr-only">{label}</span>
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
                 <Skeleton key={index} className="h-24 rounded-lg" />

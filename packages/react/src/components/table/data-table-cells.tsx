@@ -80,8 +80,9 @@ export type RowsContextValue = {
     title: string | undefined;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     withoutLinks: boolean;
-    // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
-    actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to, `primary` and `menu` where a card holds them apart, and
+    // `folded` in a table too narrow for their words.
+    actions: (row: RowState, place?: 'inline' | 'primary' | 'menu' | 'folded') => ReactNode;
     // What the host's render hooks put beside a row's actions, for a place that holds the actions in a menu.
     hooks: (row: RowState) => ReactNode;
     // Whether any row shows the action that stands beside the menu.

@@ -105,9 +105,7 @@ export const Widgets = memo(function Widgets({
 });
 
 // Open as the user last left it in this browser. Until then, a phone starts folded.
-function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode }) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
+export function useFold() {
     const phone = useIsBelow('sm');
     const remembered = useRememberedKey('header-widgets');
     const [chosen, setChosen] = useBrowserState<string | null>(
@@ -115,14 +113,21 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
         () => (remembered ? readJson(remembered, 'text') : null),
     );
     const shown = chosen ? chosen === 'open' : !phone;
-    const id = useId();
-    const headings = widgets.flatMap((widget) => widget.heading ?? []);
-    const named = { headings: new Intl.ListFormat(locale).format(headings) };
     const toggle = () => {
         const next = shown ? 'collapsed' : 'open';
         setChosen(next);
         if (remembered) writeJson(remembered, next, 'text');
     };
+    return { shown, toggle };
+}
+
+function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode }) {
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const { shown, toggle } = useFold();
+    const id = useId();
+    const headings = widgets.flatMap((widget) => widget.heading ?? []);
+    const named = { headings: new Intl.ListFormat(locale).format(headings) };
     return (
         <div className="flex flex-col gap-2">
             <Button
@@ -240,12 +245,12 @@ function HeaderControls({
     );
 }
 
-function Poll({ prop, interval }: { prop: string; interval: number }) {
+export function Poll({ prop, interval }: { prop: string; interval: number }) {
     usePolling(interval, () => ({ only: [prop] }), true);
     return null;
 }
 
-function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?: ChartSize }) {
+export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?: ChartSize }) {
     const t = useTranslator();
     const label = trim(t('widgets.loading', { heading: widget.heading ?? '' }));
     // A widget that sets its placeholder's height holds that much room, as tall as what it shows once loaded.
@@ -261,7 +266,7 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
         return (
             <div role="status" aria-label={label} className="flex flex-col gap-3">
                 <Skeleton style={{ blockSize: `${CHART_HEIGHT[chartSize]}px` }} />
-                <Skeleton className="h-8 w-32" />
+                {chartSize !== 'band' && <Skeleton className="h-8 w-32" />}
             </div>
         );
     }
@@ -291,7 +296,7 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
 }
 
 // A table's card has no heading but the table's own, which didn't come.
-function Failed({ prop, heading }: { prop: string; heading?: string | null }) {
+export function Failed({ prop, heading }: { prop: string; heading?: string | null }) {
     const t = useTranslator();
     return (
         <div className="flex flex-col gap-4">

@@ -1,16 +1,23 @@
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
-import { use, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { createContext, use, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
-import { TabCountsContext } from '@/components/table/late-props';
+import { CountsSlotContext, TabCountsContext } from '@/components/table/late-props';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { useSlot } from '@/hooks/use-slot';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
 // A list's tabs load with the first list that has them.
 const DataTableTabs = lazyExport(() => import('@/components/table/data-table-tabs'), 'DataTableTabs');
+// A page whose chart stands beside the tabs' counts loads them with it.
+const TabCounts = lazyExport(() => import('@/components/table/tab-counts'), 'TabCounts');
+const CountedPhoneTabs = lazyExport(() => import('@/components/table/tab-counts'), 'CountedPhoneTabs');
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
 const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
 
@@ -22,15 +29,21 @@ export function levelUnder(level: HeadingLevel): HeadingLevel {
     return LEVELS[LEVELS.indexOf(level) + 1] ?? 'h6';
 }
 
+// Whether the list lies on a card of its own, whose edges and padding its parts keep to. A table that another page embeds
+// lies on that page's.
+export const ListCardContext = createContext(false);
+
 type Props = {
     ref: Ref<HTMLDivElement>;
     resource: Resource;
     embedded: boolean;
+    // A phone's window, where the tabs that the page counts stand with their counts alone.
+    narrow: boolean;
     headingLevel?: HeadingLevel;
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
-    // The saved views' menu, at the start of the tabs' row.
+    // The saved views' menu, at the end of the tabs' row.
     viewsMenu?: ReactNode;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
     tab: string | undefined;
@@ -47,6 +60,7 @@ export function ListFrame({
     ref,
     resource,
     embedded,
+    narrow,
     headingLevel: Heading = 'h2',
     savedViews,
     url,
@@ -61,27 +75,40 @@ export function ListFrame({
     const t = useTranslator();
     const heading = resource.table.heading;
     const tabs = resource.table.tabs ?? [];
+    const none = useSlot();
+    const place = useSnapshot(use(CountsSlotContext) ?? none, (element) => element);
+    const counted = { tabs, countLimit: resource.table.countLimit, label: resource.navigationLabel };
     // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
     // a narrower one.
     const list = (
-        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && '@4xl/list:flex-row @4xl/list:items-start')}>
+        <div className={cn('flex min-w-0 flex-col', embedded && 'gap-4', sidebar && '@4xl/list:flex-row')}>
             {sidebar && (
                 <aside
                     aria-label={t('table.filters.label')}
                     className={cn(
-                        'sticky top-[calc(var(--sticky-offset)+--spacing(3))] hidden w-80 shrink-0 @4xl/list:block',
-                        sidebar.side === 'end' && 'order-last',
+                        'hidden w-80 shrink-0 @4xl/list:block',
+                        !embedded && 'border-e p-4',
+                        sidebar.side === 'end' && cn('order-last', !embedded && 'border-s border-e-0'),
                     )}
                 >
                     {/* The padding holds the focus rings, which the scroll would cut. */}
-                    <div className="-m-1 max-h-[calc(100dvh-var(--sticky-offset)-var(--sticky-offset-bottom)-(--spacing(4)))] overflow-y-auto p-1">
+                    <div className="sticky top-[calc(var(--sticky-offset)+--spacing(3))] -m-1 max-h-[calc(100dvh-var(--sticky-offset)-var(--sticky-offset-bottom)-(--spacing(4)))] overflow-y-auto p-1">
                         {sidebar.content}
                     </div>
                 </aside>
             )}
-            <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
+            <div className={cn('flex min-w-0 flex-1 flex-col', embedded && 'gap-4')}>{children}</div>
         </div>
     );
+    // It cuts its corners without a scroll of its own, which would hold what sticks to the window.
+    const onCard = (content: ReactNode) =>
+        embedded ? (
+            content
+        ) : (
+            <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
+                <ListCardContext value>{content}</ListCardContext>
+            </Card>
+        );
     return (
         <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
             {savedViews && (
@@ -98,46 +125,69 @@ export function ListFrame({
                 </div>
             )}
             {!embedded && <RenderHook hook="listRecordsTabsStart" />}
-            {tabs.length > 0 && tab !== undefined ? (
-                // The tabs' list loads beside the panel, never
-                // around it, so that the list stays mounted as it does.
-                <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                        {viewsMenu}
-                        <div className="min-w-0 flex-1">
-                            <Suspense
-                                fallback={
-                                    <Skeleton
-                                        aria-hidden="true"
-                                        className="h-8 w-64 max-w-full pointer-coarse:h-12.75"
-                                    />
-                                }
-                            >
-                                <CountedTabs
-                                    tabs={tabs}
-                                    active={tab}
-                                    countLimit={resource.table.countLimit}
-                                    label={resource.navigationLabel}
-                                />
-                            </Suspense>
-                        </div>
-                    </div>
-                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
-                    <TabsContent value={tab} className="flex flex-col">
+            {onCard(
+                tabs.length > 0 && tab !== undefined ? (
+                    // The tabs' list loads beside the panel, never
+                    // around it, so that the list stays mounted as it does.
+                    <Tabs
+                        value={tab}
+                        onValueChange={(name) => name !== null && onTab(name)}
+                        className={cn(embedded ? 'gap-4' : 'gap-0')}
+                    >
+                        {place &&
+                            createPortal(
+                                <Suspense fallback={null}>
+                                    {narrow ? (
+                                        <CountedPhoneTabs {...counted} />
+                                    ) : (
+                                        <TabCounts {...counted} active={tab} onTab={onTab} />
+                                    )}
+                                </Suspense>,
+                                place,
+                            )}
+                        {!(narrow && place) && (
+                            <div className={cn('flex min-w-0 items-center gap-3', !embedded && 'border-b px-4')}>
+                                <div className="min-w-0 flex-1">
+                                    <Suspense
+                                        fallback={
+                                            <div className="flex h-12 items-center">
+                                                <Skeleton aria-hidden="true" className="h-6 w-64 max-w-full" />
+                                            </div>
+                                        }
+                                    >
+                                        <CountedTabs {...counted} active={tab} withoutCounts={!!place} />
+                                    </Suspense>
+                                </div>
+                                {viewsMenu}
+                            </div>
+                        )}
+                        {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                        <TabsContent value={tab} className="flex flex-col">
+                            {list}
+                        </TabsContent>
+                    </Tabs>
+                ) : (
+                    <>
+                        {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                         {list}
-                    </TabsContent>
-                </Tabs>
-            ) : (
-                <>
-                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
-                    {list}
-                </>
+                    </>
+                ),
             )}
             {modals}
         </div>
     );
 }
 
-function CountedTabs(props: Omit<ComponentProps<typeof DataTableTabs>, 'counts'>) {
-    return <DataTableTabs {...props} counts={use(TabCountsContext) ?? undefined} />;
+function CountedTabs({
+    withoutCounts,
+    ...props
+}: Omit<ComponentProps<typeof DataTableTabs>, 'counts'> & { withoutCounts: boolean }) {
+    const counts = use(TabCountsContext);
+    return <DataTableTabs {...props} counts={withoutCounts ? undefined : (counts ?? undefined)} />;
+}
+
+// A band of the list's card: its toolbar, or what stands between that and the rows. One that shows nothing takes no room.
+export function ListCardBand({ children }: { children: ReactNode }) {
+    if (!use(ListCardContext)) return children;
+    return <div className="flex min-w-0 flex-col gap-3 px-4 py-3 not-has-[>*:not(.hidden)]:hidden">{children}</div>;
 }

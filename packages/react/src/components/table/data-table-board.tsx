@@ -44,6 +44,8 @@ const parts = createParts(boardPrimitive, { column: 'div', item: 'div', handle: 
 type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };
 
 type Props = {
+    // On the list's card, whose edge the columns keep clear of.
+    isOnCard?: boolean;
     resource: Resource;
     // The resource's address, which a reorder writes under.
     base: string;
@@ -65,6 +67,7 @@ type Props = {
 
 // A list's records in columns by the value of one of theirs, whose cards the user moves between them.
 export function DataTableBoard({
+    isOnCard = false,
     resource,
     base,
     board,
@@ -269,7 +272,10 @@ export function DataTableBoard({
     return (
         <WithSnapshot source={rows.selection} select={isSelecting}>
             {(selecting) => (
-                <div data-selecting={selecting ? '' : undefined} className="group/board flex flex-col gap-2">
+                <div
+                    data-selecting={selecting ? '' : undefined}
+                    className={cn('group/board flex min-w-0 flex-col gap-2', isOnCard && 'border-t p-4')}
+                >
                     {tree}
                 </div>
             )}

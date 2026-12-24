@@ -1,5 +1,6 @@
 import type { Selection } from '@halogenhq/core/table';
-import type { ReactNode } from 'react';
+import { use, type ReactNode } from 'react';
+import { ListCardContext } from '@/components/table/list-frame';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import type { Slot } from '@/hooks/use-slot';
 import { cn } from '@/lib/cn';
@@ -20,6 +21,7 @@ type Props = {
 // record is selected too, so that selecting one moves no card.
 export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Props) {
     const t = useTranslator();
+    const isBand = use(ListCardContext) && !below;
     return (
         <WithSnapshot source={selection} select={isSelecting}>
             {(selected) => {
@@ -29,11 +31,15 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
                         data-list-selection={selecting && sticky && !below ? '' : undefined}
                         className={cn(
                             'flex h-9 min-w-0 items-center gap-2',
+                            isBand && 'h-11 border-t bg-muted px-4 dark:bg-muted/50',
                             !selectPage && !selecting && 'hidden',
-                            selecting && sticky && !below && 'sticky top-(--sticky-offset) z-10 bg-background',
+                            selecting &&
+                                sticky &&
+                                !below &&
+                                cn('sticky top-(--sticky-offset) z-10', isBand ? 'dark:bg-muted' : 'bg-background'),
                             selecting &&
                                 below &&
-                                'sticky bottom-(--toast-offset-bottom) z-10 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
+                                'sticky bottom-(--toast-offset-bottom) z-10 mx-4 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
                         )}
                     >
                         {selectPage && (

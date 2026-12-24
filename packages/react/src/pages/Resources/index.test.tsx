@@ -37,15 +37,14 @@ const props = (simple: boolean) =>
     }) as unknown as LayoutArgs & SharedProps;
 
 describe('Index', () => {
-    // P72 audits 3 and 14: the New button is as high as the header's other controls, and its label needs no icon.
     it.each([false, true])(
-        'ends the header with a New button one control high, without an icon (simple: %s)',
+        "ends the header with a New button as high as the header's other controls, with its icon (simple: %s)",
         (simple) => {
             const [, layout] = Index.layout(props(simple));
             render(<>{layout.actions}</>);
             const create = screen.getByRole('link', { name: 'New post' });
-            expect(create.className.split(' ')).toContain('h-8');
-            expect(create.querySelector('svg')).toBeNull();
+            expect(create.className.split(' ')).toContain('h-9');
+            expect(create.querySelector('svg')).not.toBeNull();
         },
     );
 

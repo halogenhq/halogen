@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/patterns/button';
+import { Button, type ButtonVariant } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -40,6 +40,7 @@ type Props = {
     layout: TableLayout;
     onApply: (url: string) => void;
     onLayout: (layout: TableLayout) => void;
+    variant?: ButtonVariant;
     className?: string;
 };
 
@@ -56,7 +57,17 @@ export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 
 }
 
 // A change waits for a write or a visit in flight, which it would interrupt.
-export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLayout, className }: Props) {
+export function SavedViewsMenu({
+    views,
+    shown,
+    url,
+    base,
+    layout,
+    onApply,
+    onLayout,
+    variant = 'outline',
+    className,
+}: Props) {
     const t = useTranslator();
     const visiting = useIsVisiting();
     const [naming, setNaming] = useState<Naming>();
@@ -84,7 +95,12 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="outline" className={cn('min-w-0', className)} />}
+                    render={
+                        <Button
+                            variant={variant}
+                            className={cn('min-w-0', variant === 'ghost' && '-me-2.5', className)}
+                        />
+                    }
                     aria-label={
                         selected &&
                         [t('table.views.trigger', { name: selected.name }), isEdited && t('table.views.edited')]
@@ -99,7 +115,7 @@ export function SavedViewsMenu({ views, shown, url, base, layout, onApply, onLay
                     )}
                     <ChevronDownIcon aria-hidden="true" className="ms-auto text-muted-foreground" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuContent align={variant === 'ghost' ? 'end' : 'start'} className="w-72">
                     {groups.length === 0 && (
                         <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('table.views.empty')}</p>
                     )}

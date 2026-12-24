@@ -272,6 +272,7 @@ const NavGroupMenu = memo(function NavGroupMenu({ group, path, links }: GroupPro
                     <DropdownMenu>
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
+                            variant={items.some((item) => item.active) ? 'outline' : 'default'}
                             className="relative"
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
                             render={<DropdownMenuTrigger />}
@@ -342,6 +343,7 @@ const NavItem = memo(
             <SidebarMenuItem data-halogen-navigation-item="" data-halogen-state={item.active ? 'active' : 'inactive'}>
                 <SidebarMenuButton
                     isActive={item.active || (collapsed && item.childActive)}
+                    variant={item.active || (collapsed && item.childActive) ? 'outline' : 'default'}
                     tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
                     className={cn('relative', badge && 'pe-8')}
                     render={linkElement(path, item, badge)}

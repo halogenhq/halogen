@@ -78,23 +78,25 @@ type Props = Omit<CardProps, 'state'> & {
     cards: RowState[];
     grid?: ResponsiveCount | null;
     loading: boolean;
+    // Lines of the list's own card, which rules part, rather than a box each.
+    isLines?: boolean;
 };
 
 export function cardCell(column: Column, record: ResourceRecord, truncate?: boolean) {
     return <DataCell column={column} value={record[column.name]} truncate={truncate} card />;
 }
 
-export function DataTableCards({ label, cards, grid, loading, ...card }: Props) {
+export function DataTableCards({ label, cards, grid, loading, isLines = false, ...card }: Props) {
     return (
         <GridLayout
             columns={gridColumns(grid ?? ONE_COLUMN)}
             role="list"
             aria-label={label}
             aria-busy={loading}
-            className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-100')}
+            className={cn(isLines ? 'gap-0' : 'gap-2', loading && 'opacity-60 transition-opacity duration-100')}
         >
             {cards.map((state) => (
-                <RecordCard key={state.key} state={state} {...card} />
+                <RecordCard key={state.key} state={state} isLine={isLines} {...card} />
             ))}
         </GridLayout>
     );
@@ -146,14 +148,18 @@ export function CardBox({
     );
 }
 
+const LINE =
+    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
+
 // As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
 // and its checkbox alone.
 export const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn, selectable }: CardProps) {
+    function RecordCard({ state, columns, layout, linkColumn, selectable, isLine }: CardProps & { isLine: boolean }) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
-        const image = layout?.length ? undefined : cardImage(columns, linkColumn);
+        const laidOut = layout?.length ? layout : undefined;
+        const image = laidOut ? undefined : cardImage(columns, linkColumn);
         const checkbox = state.canSelect ? (
             <SelectRowCheckbox />
         ) : (
@@ -171,26 +177,31 @@ export const RecordCard = memo(
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
                     actions too. */}
                 <ItemContent className="block min-w-0 space-y-1.5">
-                    <div className="float-end ms-2 -mt-0.5 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
                         {rows.expands && rows.expandToggle(state, true)}
-                        {rows.actions(state, 'inline')}
+                        {rows.actions(state, laidOut ? 'inline' : 'menu')}
                     </div>
-                    {layout?.length ? (
-                        layout.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
+                    {laidOut ? (
+                        laidOut.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
                     ) : (
-                        <Placed columns={columns} linkColumn={linkColumn} record={record} />
+                        <Placed columns={columns} linkColumn={linkColumn} state={state} />
                     )}
                 </ItemContent>
                 {rows.expansion(state)}
             </>
         );
-        return <CardBox state={state}>{content}</CardBox>;
+        return (
+            <CardBox state={state} className={cn(isLine && LINE)}>
+                {content}
+            </CardBox>
+        );
     },
     (previous, next) =>
         previous.columns === next.columns &&
         previous.layout === next.layout &&
         previous.linkColumn === next.linkColumn &&
         previous.selectable === next.selectable &&
+        previous.isLine === next.isLine &&
         sameRow(previous.state, next.state),
 );
 
@@ -271,13 +282,16 @@ export function placesOf(
 function Placed({
     columns,
     linkColumn,
-    record,
+    state,
 }: {
     columns: Column[];
     linkColumn: string | undefined;
-    record: ResourceRecord;
+    state: RowState;
 }) {
-    const { title, badge, description, meta } = placesOf(columns, linkColumn, use(RowsContext)!.linkColumns, record);
+    const rows = use(RowsContext)!;
+    const { record } = state;
+    const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+    const facts = badge || meta.length > 0;
     return (
         <>
             {title && (
@@ -286,7 +300,7 @@ function Placed({
                 // the actions, but for an icon's row.
                 <div
                     data-column={title.name}
-                    className="leading-snug font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:clear-end [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-2 [&_span:has(>svg)]:flex [&_span:not([data-cell-description],:has(>svg))]:inline"
+                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:clear-end [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-1 [&_[data-cell-description]]:text-sm [&_span:has(>svg)]:flex [&_span:not([data-cell-description],:has(>svg))]:inline"
                 >
                     {cardCell(title, record)}
                 </div>
@@ -297,37 +311,40 @@ function Placed({
                     {cardCell(description, record, true)}
                 </div>
             )}
-            {(badge || meta.length > 0) && (
-                // On the values' first lines, which a value of two lines would leave if its label were centred on it.
-                // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
-                // the row's controls can be right under it, on a line that stays as high as its text.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
-                    {/* First, so that the badges of a list's cards line up. */}
-                    {badge && (
-                        <div className="flex min-w-0">
-                            <dt className="sr-only">{badge.label}</dt>
-                            <dd data-column={badge.name} className="flex min-w-0">
-                                {cardCell(badge, record)}
-                            </dd>
-                        </div>
-                    )}
-                    {meta.map((column) => (
-                        <div
-                            key={column.name}
-                            className={cn(
-                                'flex max-w-full min-w-0 gap-1',
-                                WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
-                            )}
-                        >
-                            <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
-                            {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
-                            <dd data-column={column.name} className="flex min-w-0">
-                                {cardCell(column, record, true)}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
+            <div className="flex min-w-0 items-center gap-3 empty:hidden">
+                {facts && (
+                    // On the values' first lines, which a value of two lines would leave if its label were centred on it.
+                    // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
+                    // the row's controls can be right under it, on a line that stays as high as its text.
+                    <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
+                        {/* First, so that the badges of a list's cards line up. */}
+                        {badge && (
+                            <div className="flex min-w-0">
+                                <dt className="sr-only">{badge.label}</dt>
+                                <dd data-column={badge.name} className="flex min-w-0">
+                                    {cardCell(badge, record)}
+                                </dd>
+                            </div>
+                        )}
+                        {meta.map((column) => (
+                            <div
+                                key={column.name}
+                                className={cn(
+                                    'flex max-w-full min-w-0 gap-1',
+                                    WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
+                                )}
+                            >
+                                <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
+                                {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
+                                <dd data-column={column.name} className="flex min-w-0">
+                                    {cardCell(column, record, true)}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+                {rows.hasPrimaryAction && <div className="ms-auto shrink-0">{rows.actions(state, 'primary')}</div>}
+            </div>
         </>
     );
 }

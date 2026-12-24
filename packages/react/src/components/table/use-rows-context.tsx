@@ -246,9 +246,10 @@ export function useRowsContext({
                         slots={isFolded ? folded : slots}
                         reserved={{ primary: hasPrimary, menu: isFolded ? hasFoldedMenu : hasMenu }}
                         inline={place === 'inline'}
+                        only={place === 'primary' || place === 'menu' ? place : undefined}
                     />
                 ));
-                if (!hasRowHooks) return actions;
+                if (!hasRowHooks || place === 'primary') return actions;
                 return (
                     <div className="flex items-center justify-end gap-1">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
