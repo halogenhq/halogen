@@ -123,7 +123,9 @@ describe('DataTableBoard', () => {
         renderBoard([]);
         fireEvent.click(await screen.findByRole('button', { name: 'Open actions for Rust in production' }));
         expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Move to' }));
+        const move = screen.getByRole('menuitem', { name: 'Move to' });
+        expect(move.closest('[role=group]')).not.toBeNull();
+        fireEvent.click(move);
         const present = await screen.findByRole('menuitemradio', { name: 'Draft', checked: true });
         expect(within(present.parentElement!).getAllByRole('menuitemradio')).toHaveLength(2);
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ready' }));

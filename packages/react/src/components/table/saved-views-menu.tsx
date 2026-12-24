@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
@@ -111,9 +112,7 @@ export function SavedViewsMenu({
                     <ChevronDownIcon aria-hidden="true" className="ms-auto text-muted-foreground" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align={variant === 'ghost' ? 'end' : 'start'} className="w-72">
-                    {groups.length === 0 && (
-                        <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('table.views.empty')}</p>
-                    )}
+                    {groups.length === 0 && <EmptyState size="compact" titleAs="p" title={t('table.views.empty')} />}
                     {groups.map((group) => (
                         <DropdownMenuGroup key={group.name}>
                             <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
