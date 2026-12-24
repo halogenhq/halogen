@@ -1,19 +1,17 @@
 package samples
 
 import (
-	"os"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
-	"shop/docs/users-and-access/registration/email-verification/bootstrap"
+	"shop/docs/users-and-access/registration/email-verification/admin"
+	"shop/tests"
 )
 
-func TestTheApplicationStarts(t *testing.T) {
-	env := map[string]string{"APP_ENV": "testing"}
-	if os.Getenv("DATABASE_URL") == "" {
-		env["DATABASE_URL"] = "sqlite::memory:"
-	}
-	laraveltest.New(t, bootstrap.Options(), laraveltest.Env(env), laraveltest.RefreshDatabase, laraveltest.SeedOnce("database")).
-		Get("/admin/login").AssertOK()
+func TestThePanelWithEmailVerificationStarts(t *testing.T) {
+	tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Packages[len(o.Packages)-1] = admin.Panel()
+	})).Get("/admin/login").AssertOK()
 }

@@ -7,11 +7,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
-	"go.laravel.com/routing"
-	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -25,7 +22,6 @@ type address struct {
 	Email string `json:"email"`
 }
 
-// The mail's links open the application's own route.
 func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Client) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -42,12 +38,7 @@ func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Cl
 			return nil, nil
 		})
 	panel := halogen.NewPanel("admin", readers).Renderer(renderer).EmailVerification().Profile(profile)
-	client := laraveltest.New(t, laravel.Options{
-		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
-			route.Get("/email/verify/{id}/{hash}", func(*web.Request) *web.Response { return web.Text("verified") }).Name("verification.verify")
-		}},
-		Packages: []laravel.Package{panel},
-	})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return mailtest.New(client), func(who *reader) *webtest.Client {
 		acting[who.ID] = who
@@ -98,7 +89,7 @@ func TestThePromptSendsTwoLinksAMinute(t *testing.T) {
 	if len(links) != 2 {
 		t.Fatalf("%d links are queued", len(links))
 	}
-	if !strings.Contains(links[0].Mailable.URL, "/email/verify/1/") {
+	if !strings.Contains(links[0].Mailable.URL, "/admin/verify-email/verify?") {
 		t.Errorf("the link is %s", links[0].Mailable.URL)
 	}
 

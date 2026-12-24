@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/react"
 
 	team "shop/docs/users-and-access/registration/admin"
-	verification "shop/docs/users-and-access/registration/email-verification/routes"
 	rules "shop/docs/users-and-access/registration/rules"
 	"shop/policies"
 	"shop/tests"
@@ -21,7 +20,6 @@ import (
 // their address.
 func start(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Routes.Web = verification.Web
 		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			Registration(rules.RegisterPage()).
@@ -36,7 +34,6 @@ func TestASignUpNamesEveryFieldToFix(t *testing.T) {
 
 func TestTheSignUpKeepsToWorkAddressesInLowerCase(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Routes.Web = verification.Web
 		o.Packages[len(o.Packages)-1] = team.Panel()
 	}))
 	signUp := func(email string) map[string]any {
