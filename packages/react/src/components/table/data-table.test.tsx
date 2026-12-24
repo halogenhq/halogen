@@ -1598,7 +1598,7 @@ describe('what a list lines up', () => {
         expect(inside.closest<HTMLElement>('.group\\/toolbar')!.className).toMatch(/hidden @xl\/list:grid/);
     });
 
-    it("keeps a card's avatar and its list as boxes, and its other text as lines", async () => {
+    it("keeps a card's avatar, its list and its images as boxes, and its other text as lines", async () => {
         onPhone();
         const tags = { ...column('title', 'Title'), card: 'title', avatar: true };
         renderTable(undefined, { columns: [tags] } as Partial<Resource['table']>);
@@ -1612,6 +1612,15 @@ describe('what a list lines up', () => {
         expect(inline).not.toContain(avatar.parentElement);
         expect(inline).not.toContain(avatar.firstElementChild);
         expect(inline.length).toBeGreaterThan(0);
+
+        cleanup();
+        const covers = { ...column('covers', 'Covers'), component: 'ImageColumn', stacked: true, card: 'title' };
+        renderTable(undefined, { columns: [covers] } as Partial<Resource['table']>, {
+            records: { ...records, data: [{ ...data[0], covers: ['/a.png', '/b.png'] }] } as unknown as Records,
+        });
+        const images = (await screen.findByRole('list', { name: 'Posts' })).querySelector('[data-cell-values]')!;
+        expect(images.querySelectorAll('img')).toHaveLength(2);
+        expect(images.matches(selector)).toBe(false);
     });
 
     it("keeps a card's checkbox on the middle of a control that starts the card", async () => {
