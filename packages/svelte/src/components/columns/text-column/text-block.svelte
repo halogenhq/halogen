@@ -90,16 +90,14 @@
             >
                 {#if fallback}
                     <span class="inline-flex max-w-full items-center gap-1.5">
-                        {@render content()}
-                        <FallbackLocale locale={fallback} />
+                        {@render content()}<FallbackLocale locale={fallback} />
                     </span>
                 {:else}
                     {@render content()}
                 {/if}
             </ValueTip>
         </CellLink>
-    </Peek>
-    {#if description}
+    </Peek>{#if description}
         <span
             data-cell-description=""
             class={cn(
@@ -109,8 +107,7 @@
         >
             {description}
         </span>
-    {/if}
-    {#if hidden > 0 && column.expandableLimitedList}
+    {/if}{#if hidden > 0 && column.expandableLimitedList}
         <!-- Without the button's own padding and border, its words start where the list's do. -->
         <Button
             variant="link"
