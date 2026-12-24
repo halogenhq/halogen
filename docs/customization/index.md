@@ -130,5 +130,5 @@ Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files.
 :::
 
 :::go
-`Register` serves the files. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.
+`Register` serves the files, with the `Serve` method of `RendererBundle`. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.
 :::
