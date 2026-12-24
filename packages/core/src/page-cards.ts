@@ -31,6 +31,14 @@ export function pageCards(components: Component[], operation: Operation): PageCa
     }));
 }
 
+// The width of a card that doesn't fill the page. A form's own `maxWidth` lifts it.
+export const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
+
+// What stands under the cards ends where the widest does.
+export function cardsWidth(components: Component[], operation: Operation): string | undefined {
+    return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
+}
+
 // Cards beside each other, or a section's title beside its fields, share the page's width.
 function holdsAside(components: Component[], operation: Operation): boolean {
     return shownComponents(components, operation).some((component) => {

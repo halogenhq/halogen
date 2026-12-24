@@ -203,6 +203,11 @@
             "types": "./dist/form-session.d.ts",
             "import": "./dist/form-session.js"
         },
+        "./form-layout": {
+            "@halogenhq/source": "./src/form-layout.ts",
+            "types": "./dist/form-layout.d.ts",
+            "import": "./dist/form-layout.js"
+        },
         "./content-locales": {
             "@halogenhq/source": "./src/content-locales.ts",
             "types": "./dist/content-locales.d.ts",
