@@ -61,9 +61,7 @@
     });
 
     // A list's filter reads its value from the query string, as text.
-    const placed = $derived<[number, number] | null>(
-        lat === null || lng === null ? null : [Number(lat), Number(lng)],
-    );
+    const placed = $derived<[number, number] | null>(lat === null || lng === null ? null : [Number(lat), Number(lng)]);
     let container: HTMLDivElement;
     let view = $state.raw<{ map: LeafletMap; marker: CircleMarker }>();
 
