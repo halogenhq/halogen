@@ -63,6 +63,9 @@ function run(action: Action, runUrl: string, event: MouseEvent) {
     else send();
 }
 
+// `Link` runs its own click before one that it is given, which then couldn't prevent the visit.
+const beforeVisit = ({ onClick, ...props }: Record<string, unknown>) => ({ ...props, onClickCapture: onClick });
+
 const linkOf = (action: Action, url: string) =>
     action.openUrlInNewTab ? 'new-tab' : panelPath !== undefined && isPanelUrl(url, panelPath) ? 'visit' : 'page';
 </script>
@@ -87,7 +90,7 @@ const linkOf = (action: Action, url: string) =>
                 >
                     <component :is="children" />
                 </a>
-                <Link v-else-if="linkOf(action, action.url) === 'visit'" v-bind="props" :href="action.url">
+                <Link v-else-if="linkOf(action, action.url) === 'visit'" v-bind="beforeVisit(props)" :href="action.url">
                     <component :is="children" />
                 </Link>
                 <a v-else v-bind="props" :href="action.url"><component :is="children" /></a>
