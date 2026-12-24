@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Rich editor: the table''s toolbar sits over the table instead of its rows, a toolbar too narrow for a group keeps them all in its menu, and a collapsible section shows one arrow.'
+time: 2026-12-24T19:12:00.000000+07:00

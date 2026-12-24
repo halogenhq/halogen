@@ -139,7 +139,7 @@
     }
 
     & [data-type='details'] summary {
-        @apply font-medium;
+        @apply list-none font-medium;
     }
 
     & [data-type='detailsContent'][hidden] {

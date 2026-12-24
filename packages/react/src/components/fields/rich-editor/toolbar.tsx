@@ -131,6 +131,7 @@ export function RichEditorToolbar({
 function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: number): number {
     const [visible, setVisible] = useState(count);
     const widths = useRef<number[]>([]);
+    const menu = useRef(0);
 
     useLayoutEffect(() => {
         const element = toolbar.current;
@@ -149,8 +150,10 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
                 setVisible(count);
                 return;
             }
-            const tool = element.querySelector('button')?.getBoundingClientRect().width ?? 0;
-            let used = tool + 4;
+            // A group that is hidden has no button to go by, so the last width that was seen stands.
+            const more = element.querySelector(':scope > :not([data-group]) button') ?? element.querySelector('button');
+            menu.current = more?.getBoundingClientRect().width || menu.current;
+            let used = menu.current + 6;
             let fits = 0;
             while (fits < count && used + sizes[fits] <= room) used += sizes[fits++];
             setVisible(fits);
@@ -237,15 +240,23 @@ function ToolbarDropdown({ group }: { group: ToolbarButtonGroup }) {
 }
 
 // That the selection is in, or that it selects, such as an image.
-function floatingNode(editor: Editor, nodes: string[]): string | undefined {
+function floatingNode(editor: Editor, nodes: string[]): { name: string; at: number } | undefined {
     const { selection } = editor.state;
-    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name)) return selection.node.type.name;
+    if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name))
+        return { name: selection.node.type.name, at: selection.from };
     const { $from } = selection;
     for (let depth = $from.depth; depth > 0; depth--) {
-        const name = $from.node(depth).type.name;
-        if (nodes.includes(name)) return name;
+        const { name } = $from.node(depth).type;
+        if (nodes.includes(name)) return { name, at: $from.before(depth) };
     }
     return undefined;
+}
+
+// A table's toolbar sits over the whole table, whose rows it would cover beside the cell that holds the cursor.
+function floatingAnchor(editor: Editor, nodes: string[]) {
+    const node = floatingNode(editor, nodes);
+    const element = node?.name === 'table' ? editor.view.nodeDOM(node.at) : null;
+    return element instanceof Element ? element : null;
 }
 
 // A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
@@ -274,7 +285,8 @@ export function FloatingToolbars({
             editor={editor}
             pluginKey={`halogenFloatingToolbar-${node}`}
             appendTo={() => container.current ?? document.body}
-            shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes) === node}
+            shouldShow={({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node}
+            getReferencedVirtualElement={() => floatingAnchor(editor, nodes)}
             options={{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container.current) }}
             className="z-20"
         >
