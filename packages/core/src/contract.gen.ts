@@ -4486,6 +4486,14 @@ export type ResourcesIndexProps = SharedProps & {
      */
     canCreate: boolean;
     /**
+     * The values of the filters with a form that the query sets, by filter name, with the labels of
+     * the records that they choose. A value that the form's rules refuse has none.
+     * Absent for a table without such a filter.
+     */
+    filterForms?: {
+        [k: string]: FilterForm;
+    };
+    /**
      * What the custom filters that the query sets keep, by filter name, as their `indicators`
      * say: none for a filter without them, whose chip shows its label.
      */
@@ -6101,6 +6109,14 @@ export interface RelationManagerTable {
      * What the user may do to each record of the page.
      */
     can: RecordAbilities;
+    /**
+     * The values of the filters with a form that the query sets, by filter name, with the labels of
+     * the records that they choose. A value that the form's rules refuse has none.
+     * Absent for a table without such a filter.
+     */
+    filterForms?: {
+        [k: string]: FilterForm;
+    };
     /**
      * The groups of the page's records, in order, when the query groups them.
      */
@@ -13953,6 +13969,25 @@ export interface OpenFilter {
      */
     promoted?: boolean;
     [k: string]: unknown;
+}
+/**
+ * What a filter's form holds for the value that the query gives it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FilterForm".
+ */
+export interface FilterForm {
+    /**
+     * The labels of the records that the form's relationship selects hold, by field.
+     */
+    optionLabels: OptionLabels;
+    /**
+     * The values as the form's fields write them, by field: a number for a number field, whose
+     * text the query string carries. A field that the query leaves out has none.
+     */
+    values: {
+        [k: string]: unknown;
+    };
 }
 /**
  * A chip above a list that says what a custom filter keeps, which the filter's `indicators` give

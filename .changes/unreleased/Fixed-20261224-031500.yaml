@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Rust and Go:** a custom field in a filter''s form gets the value that its type declares. The list sends what the server decoded in `filterForms`, and the text of the address stays in `query`.'
+time: 2026-12-24T03:15:00.000000+07:00

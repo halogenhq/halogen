@@ -14,10 +14,10 @@ final class Snippets
 {
     public static function keys(): Panel
     {
-        // #region panels/command-palette/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/command-palette/1
             ->resources([OrderResource::class])
             ->globalSearchKeyBindings(KeyBinding::make(Key::K)->primary(), KeyBinding::make(Key::Slash))
             ->globalSearchDebounce(300);
@@ -26,10 +26,10 @@ final class Snippets
 
     public static function off(): Panel
     {
-        // #region panels/command-palette/without-search
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/command-palette/without-search
             ->withoutGlobalSearch();
         // #endregion panels/command-palette/without-search
     }

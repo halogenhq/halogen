@@ -21,6 +21,8 @@ The assistant is the one your team sees. It answers questions about your records
 
 ::include[../../go/examples/shop/docs/integrations/assistant/admin/turn_on.go#integrations/assistant/turn-on]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Integrations/Assistant/Snippets.php#integrations/assistant/turn-on]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 You also need a table for the conversations and a key from an AI provider. The [assistant page](assistant.md) explains both.
 
 ## Choosing what you need [#three-doors]

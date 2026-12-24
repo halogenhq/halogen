@@ -16,10 +16,10 @@ final class Snippets
 {
     public static function routes(): Panel
     {
-        // #region panels/index/authenticated-routes
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/authenticated-routes
             ->authenticatedRoutes(fn (Router $router) => $router->get(
                 'pending-orders',
                 fn (): string => (string) Order::query()->where('status', OrderStatus::Pending)->count(),
@@ -29,10 +29,10 @@ final class Snippets
 
     public static function boot(): Panel
     {
-        // #region panels/index/on-boot
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/on-boot
             ->onBoot(function (PanelInfo $panel): void {
                 RedirectIfAuthenticated::redirectUsing(fn (): string => url($panel->path));
             });

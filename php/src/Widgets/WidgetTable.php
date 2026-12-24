@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Schema\CalendarView;
 use Halogen\Table\Sort;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -53,6 +54,9 @@ final class WidgetTable
 
     /** @internal */
     public private(set) bool $hasRecordActions = false;
+
+    /** @internal */
+    public private(set) bool $isCalendar = false;
 
     /**
      * @internal
@@ -158,6 +162,19 @@ final class WidgetTable
     {
         $filters = $this->opens['filter'] ?? [];
         $this->opens['filter'] = [...(is_array($filters) ? $filters : []), $filter instanceof Column ? $filter->name() : $filter => ListUrl::text($value)];
+
+        return $this;
+    }
+
+    /**
+     * @internal
+     *
+     * @return $this
+     */
+    public function onCalendar(?CalendarView $view): self
+    {
+        $this->isCalendar = true;
+        $this->opens['calendar'] = $view?->value;
 
         return $this;
     }

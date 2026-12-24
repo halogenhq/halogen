@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Halogen\Action\ActionChange;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
@@ -33,7 +34,7 @@ use Illuminate\Support\Str;
  *
  * @internal
  *
- * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true}
+ * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true, label?: string}
  */
 #[Scoped]
 final readonly class ActivityRecorder
@@ -62,14 +63,15 @@ final readonly class ActivityRecorder
      * @param  Model|null  $after  Null for a deleted one.
      * @param  string|null  $batch  What the records of one run share.
      * @param  array<string, RelatedChange>  $related  What changed of the values that another table holds.
+     * @param  list<ActionChange>  $reported  What the action said that it changed.
      */
-    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = []): void
+    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = [], array $reported = []): void
     {
         $record = $after ?? $before;
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related)], $batch, $restoredFrom);
+        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...self::ofReported($reported)], $batch, $restoredFrom);
     }
 
     /**
@@ -152,11 +154,10 @@ final readonly class ActivityRecorder
     public function changes(Resource $resource, ?Model $before, ?Model $after): array
     {
         $fields = [...self::own($resource)->resolveForm()->fields, ...($resource instanceof ManagedResource ? $resource->resolveForm()->fields : [])];
-        $links = [...Links::of($fields), ...RelatedItems::of($fields)];
         $changes = $names = $lists = [];
         foreach ($fields as $field) {
             $name = $field->name();
-            if ($field->isInput() || $field->related !== null || $field instanceof FileUpload || isset($links[$name]) || isset($names[$name])) {
+            if (isset($names[$name]) || $field->related !== null || self::leavesOut($fields, $field)) {
                 continue;
             }
             if ($field instanceof ListField) {
@@ -186,16 +187,35 @@ final readonly class ActivityRecorder
     }
 
     /**
+     * Whether the record holds no value of the field's own: an input, a file or the links to other records.
+     *
+     * @param  list<Field>  $fields  Those of its form.
+     */
+    public static function leavesOut(array $fields, Field $field): bool
+    {
+        return $field->isInput() || $field instanceof FileUpload || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
+    }
+
+    /**
      * @param  array<string, RelatedChange>  $changes
      * @return list<Change>
      */
-    private static function ofRelated(array $changes): array
+    public static function ofRelated(array $changes): array
     {
         return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
     }
 
+    /**
+     * @param  list<ActionChange>  $changes
+     * @return list<Change>
+     */
+    private static function ofReported(array $changes): array
+    {
+        return array_map(fn (ActionChange $change): array => [...($change->isSecret ? self::masked($change->name) : ['field' => $change->name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)]), 'label' => $change->label], $changes);
+    }
+
     /** The items of a list without what the form never shows of them, such as a password. */
-    private static function withoutSecrets(?ListField $list, mixed $value): mixed
+    public static function withoutSecrets(?ListField $list, mixed $value): mixed
     {
         if ($list === null || ! is_array($value)) {
             return $value;

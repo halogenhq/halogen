@@ -1,7 +1,6 @@
 //! The samples of docs/customization/render-hooks.md.
 
 pub mod register_hook_module {
-    //#region extending/render-hooks/2
     use halogen::{AssetModule, CustomElements, Panel, RenderHook};
     use halogen_react::React;
 
@@ -12,6 +11,7 @@ pub mod register_hook_module {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/render-hooks/2
             .render_hook::<LoginHelp>(
                 RenderHook::LoginFormAfter,
                 LoginHelpProps {
@@ -22,12 +22,11 @@ pub mod register_hook_module {
                 AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["LoginHelp"]),
             )
+        //#endregion extending/render-hooks/2
     }
-    //#endregion extending/render-hooks/2
 }
 
 pub mod limit_pages_resource {
-    //#region extending/render-hooks/3
     use halogen::schema::PageComponent;
     use halogen::{AssetModule, CustomElements, Panel, RenderHook};
     use halogen_react::React;
@@ -40,6 +39,7 @@ pub mod limit_pages_resource {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/render-hooks/3
             .resource::<ProductResource>()
             .render_hook_with::<PriceNote>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props(PriceNoteProps {
@@ -52,12 +52,11 @@ pub mod limit_pages_resource {
                 AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["PriceNote"]),
             )
+        //#endregion extending/render-hooks/3
     }
-    //#endregion extending/render-hooks/3
 }
 
 pub mod load_props_user {
-    //#region extending/render-hooks/4
     use halogen::{AssetModule, CustomElements, HookPage, Panel, RenderHook};
     use halogen_react::React;
 
@@ -68,6 +67,7 @@ pub mod load_props_user {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/render-hooks/4
             .render_hook_with::<OrdersToShip>(RenderHook::TopbarEnd, |hook| {
                 hook.props_with(|_user: User, _page: HookPage| async move {
                     let open = [OrderStatus::Pending, OrderStatus::Processing];
@@ -82,12 +82,11 @@ pub mod load_props_user {
                 AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["OrdersToShip"]),
             )
+        //#endregion extending/render-hooks/4
     }
-    //#endregion extending/render-hooks/4
 }
 
 pub mod read_pages_record {
-    //#region extending/render-hooks/5
     use halogen::schema::PageComponent;
     use halogen::{AssetModule, CustomElements, HookPage, Panel, RenderHook};
     use halogen_react::React;
@@ -101,6 +100,7 @@ pub mod read_pages_record {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/render-hooks/5
             .resource::<ProductResource>()
             .render_hook_with::<ProductSales>(
                 RenderHook::PageHeaderHeadingAfter,
@@ -126,6 +126,6 @@ pub mod read_pages_record {
                 AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["ProductSales"]),
             )
+        //#endregion extending/render-hooks/5
     }
-    //#endregion extending/render-hooks/5
 }

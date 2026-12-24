@@ -29,6 +29,7 @@ pub use crate::export::spec::{Export, ExportRequest, ExportSpec};
 pub use crate::form::fields::relation::RelatedKeys;
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::json_schema::of as member_json_schema;
+pub use crate::form::passwords::Passwords;
 pub use crate::form::spec::FormSpec;
 pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
@@ -685,8 +686,12 @@ fn query_text(value: Value) -> String {
 
 /// `query` with the custom filters' values that their forms' rules accept, which every read of the
 /// list validates before it filters by them.
-pub(crate) async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
-    query.filters = table.validate_filters(query.filters).await?;
+pub(crate) async fn validate_filters(
+    table: &TableSpec,
+    mut query: TableQuery,
+    viewer: &dyn Viewer,
+) -> laravel::Result<TableQuery> {
+    query.filters = table.validate_filters(query.filters, viewer).await?;
     Ok(query)
 }
 

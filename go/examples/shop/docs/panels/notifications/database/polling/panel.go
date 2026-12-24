@@ -1,7 +1,6 @@
 // Package admin holds the panel for docs/panels/notifications.md.
 package admin
 
-//#region panels/notifications/database-10
 import (
 	"time"
 
@@ -17,8 +16,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/notifications/database-10
 		DatabaseNotifications(Notifications).
 		DatabaseNotificationsPollingInterval(time.Minute)
+	//#endregion panels/notifications/database-10
 }
-
-//#endregion panels/notifications/database-10

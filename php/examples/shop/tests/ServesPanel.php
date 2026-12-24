@@ -6,7 +6,7 @@ namespace Tests;
 
 use App\Admin\ProductTranslations;
 use App\Enums\Role;
-use App\Plugins\ProductReorderPoints;
+use Halogen\AssetModule;
 use Halogen\Http\PanelRoutes;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -30,8 +30,13 @@ final class ServesPanel
             // The shop translates its products, which a sample's panel leaves to the page on languages.
             $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(ProductTranslations::class);
         }
-        if ($panel->definition()->renderer !== null && ! $panel->hasPlugin('reorder-points')) {
-            $panel->plugins([ProductReorderPoints::make()]);
+        if ($panel->definition()->renderer !== null && ! $panel->hasPlugin('stock-alerts')) {
+            // The field of the products' reorder points, which Stock alerts brings, without its notice.
+            $panel->assetModules([
+                AssetModule::embedded('reorder-points', resource_path('halogen/stock-alerts'), 'stock-alerts.js')
+                    ->schema(1)
+                    ->components(['StockAlertsReorderPoint']),
+            ]);
         }
         $provider = new class(app(), $panel) extends PanelProvider
         {

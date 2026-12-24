@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+// #region getting-started/tutorial-orders/view-page-4
 use App\Models\OrderItem;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -17,6 +18,11 @@ use Halogen\Table\TextColumn;
 final class OrderItemResource extends Resource
 {
     protected string $model = OrderItem::class;
+
+    public function hasNavigation(): bool
+    {
+        return false;
+    }
 
     public function form(Columns $item): Form
     {
@@ -38,3 +44,4 @@ final class OrderItemResource extends Resource
         ]);
     }
 }
+// #endregion getting-started/tutorial-orders/view-page-4

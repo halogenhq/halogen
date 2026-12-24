@@ -15,6 +15,7 @@ use Halogen\RecordPage;
 use Halogen\Relations\RelationManagers;
 use Halogen\Table\Column;
 use Halogen\Table\EditableColumn;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
@@ -166,9 +167,14 @@ trait AssertsTenantIsolation
                 if ($filter instanceof SelectFilter && $filter->offeredRecords()?->model === $other::class) {
                     $places["filters/{$filter->name}"] = [];
                 }
+                foreach ($filter instanceof FormFilter ? $filter->form()->fields : [] as $field) {
+                    if ($field instanceof ChoosesRecords && $field->relatedRecords()?->model === $other::class) {
+                        $places["filters/{$filter->name}/fields/{$field->name()}"] = [];
+                    }
+                }
             }
             foreach ($resource->resolveTable()->columns as $column) {
-                if ($column instanceof SelectColumn && $column->choosesRecords() && isset($places["fields/{$column->name()}"])) {
+                if ($column instanceof SelectColumn && $column->relation() !== null && isset($places["fields/{$column->name()}"])) {
                     $places["columns/{$column->name()}"] = [];
                 }
             }

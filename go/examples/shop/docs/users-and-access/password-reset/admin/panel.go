@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/password-reset.md.
 package admin
 
-//#region users-and-access/password-reset/password-reset
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -14,7 +13,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/password-reset/password-reset
 		PasswordReset()
+	//#endregion users-and-access/password-reset/password-reset
 }
-
-//#endregion users-and-access/password-reset/password-reset

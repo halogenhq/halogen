@@ -3,13 +3,18 @@ use std::fmt;
 use std::sync::Arc;
 
 use laravel::db::Condition;
+use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::PanelUser;
 use crate::entries::PeekSpec;
+use crate::form::input::check_relationships;
+use crate::form::options::{form_option_labels, has_option_labels, related_resources};
+use crate::form::{Field, FormSpec, item_fields};
 use crate::macro_support::{table_for, untrashed_condition};
 use crate::resource::{BoxFuture, ErasedRecord, RecordOptions, UserTable};
 use crate::schema;
+use crate::schema::props::OptionLabels;
 use crate::table::TableSpec;
 use crate::table::columns::select_column::label_related_cells;
 
@@ -68,6 +73,12 @@ pub trait Viewer: Send + Sync {
     /// The first related records that `options` finds, through the related model's resource in the panel: none
     /// for a guest, and for a user whom it doesn't allow to `view_any`.
     fn related_options<'a>(&'a self, options: &'a RecordOptions) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+
+    /// Whether the relationship fields of `form` offer them the records that `values` hold. A guest is offered none.
+    fn may_choose<'a>(&'a self, form: &'a FormSpec, values: &'a Map<String, Value>) -> BoxFuture<'a, bool>;
+
+    /// What `form`, a filter's, shows them of `values`, with the labels of the records that they hold.
+    fn filter_form<'a>(&'a self, form: &'a FormSpec, values: Map<String, Value>) -> BoxFuture<'a, schema::FilterForm>;
 
     /// For each of `keys`, JSON values of the key of the model `model`, the URL of the page of its
     /// record that they may open, through the model's resource in the panel. None for a guest.
@@ -132,6 +143,55 @@ impl<U: PanelUser> Viewer for Option<&U> {
                 return Ok(Vec::new());
             }
             Ok(related.reads().record_options(user, options).await?.into_items())
+        })
+    }
+
+    fn may_choose<'a>(&'a self, form: &'a FormSpec, values: &'a Map<String, Value>) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let is_chosen = |field: &Field, values: &Map<String, Value>| {
+                field.record_options().next().is_some()
+                    && values.get(field.name()).is_some_and(|value| !value.is_null())
+            };
+            let items = item_fields(form.fields(), values);
+            if !form.fields().any(|field| is_chosen(field, values))
+                && !items.iter().any(|item| is_chosen(item.field, item.values))
+            {
+                return Ok(true);
+            }
+            let Some(user) = *self else {
+                return Ok(false);
+            };
+            let panel = crate::panel::current::<U>().await?;
+            let related = related_resources(&panel, form);
+            match check_relationships(form, user, values, &related, None, None, None).await {
+                Ok(()) => Ok(true),
+                Err(error) if error.downcast_ref::<InvalidInput>().is_some() => Ok(false),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    fn filter_form<'a>(
+        &'a self,
+        form: &'a FormSpec,
+        mut values: Map<String, Value>,
+    ) -> BoxFuture<'a, schema::FilterForm> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                form.guest_access().await?.unseen().leave_out_of(&mut values);
+                return Ok(schema::FilterForm {
+                    values,
+                    option_labels: OptionLabels::default(),
+                });
+            };
+            form.access(user).await?.unseen().leave_out_of(&mut values);
+            let option_labels = if has_option_labels(form) {
+                let panel = crate::panel::current::<U>().await?;
+                form_option_labels(Some(&panel), user, form, &values).await?
+            } else {
+                OptionLabels::default()
+            };
+            Ok(schema::FilterForm { values, option_labels })
         })
     }
 

@@ -70,27 +70,27 @@ In production, serve the panel over HTTPS. Browsers only allow the encryption th
 ## Installing Halogen [#add-the-dependencies-and-command-provider]
 
 :::rust
-Add Halogen and its React renderer, which draws the panel in the browser:
+Add Halogen and a renderer, the crate that draws the panel in the browser:
 
 ```sh
-cargo add halogen@0.6 halogen-react@0.6
+cargo add halogen@0.6 halogen-{renderer}@0.6
 ```
 
-Next, register the provider that adds Halogen's commands. Its type, `React`, is the renderer that the installer gives your panel. Keep your other providers beside it:
+Next, register the provider that adds Halogen's commands. Its type is the renderer that the installer gives your panel. Keep your other providers beside it:
 :::
 
 :::go
-Add the module, which also holds the React renderer that draws the panel in the browser:
+Add the module:
 
 ```sh
 go get halogenhq.dev/halogen@v0.6.0
 ```
 
-Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer:
+Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package that draws the panel in the browser:
 
 ```sh
 go mod tidy
-laravel halogen:install --renderer halogenhq.dev/halogen/react
+laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 The installer writes `admin/panel.go` and a test, `admin/panel_test.go`. It doesn't overwrite files that already exist.
@@ -101,16 +101,18 @@ Add `admin.Panel()` to `Packages` to make the panel available. This is how it lo
 :::
 
 :::php
-Halogen for Laravel PHP isn't released, so you install its development version from the `main` branch:
+Add Halogen with Composer:
 
 ```sh
 composer require halogen/halogen:dev-main
 ```
 
-The package also holds the React renderer, which draws the panel in the browser. Pass its class to the installer:
+`dev-main` follows the `main` branch, so commit your `composer.lock` to keep the version you tested.
+
+Then run the installer. Its `--renderer` option names the class that draws the panel in the browser:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React'
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`. It doesn't overwrite files that already exist.
@@ -150,7 +152,7 @@ If the `gh` tool is signed in, the installer may ask you to star the repository.
 
 ### Installing optional features
 
-Some features keep their data in your database. :rust[Pass their flags to the installer, and it writes the migrations they need:]:go[Pass their flags to the installer, and it writes the migrations they need:]:php[Pass `--notifications` to the installer for a [bell](../panels/notifications.md) that keeps each user's messages:]
+Some features keep their data in your database. :rust[Pass their flags to the installer, and it writes the migrations they need:]:go[Pass their flags to the installer, and it writes the migrations they need:]:php[Pass their flags to the installer, and it writes the migrations they need:]
 
 :::rust
 ```sh
@@ -166,10 +168,10 @@ laravel halogen:install --notifications --saved-views
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React' --notifications
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}' --notifications --saved-views
 ```
 
-It writes the migration of the `notifications` table, so run `php artisan migrate`. The installer never changes a panel that you already have. Add `databaseNotifications` to that one yourself.
+Then run `php artisan migrate`. The installer never changes a panel that you already have. In that case, also turn the feature on in your provider, as its page shows.
 :::
 
 :::rust
@@ -209,6 +211,21 @@ You may run the installer again at any time to add another feature.
 | `--imports` | [Imports](../resources/importing.md) that run in the background. |
 | `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
 | `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
+| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+:::
+
+:::php
+You may run the installer again at any time to add another feature.
+
+| Flag | Adds |
+|---|---|
+| `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
+| `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
+| `--discussions` | Messages that your team writes on a record, with the bell that announces them. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
+| `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
+| `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. It needs the `laravel/ai` package. |
 | `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
 :::
 
@@ -324,19 +341,19 @@ It names each problem and what to change. [Health Checks](../production/health-c
 :::
 
 :::php
-The installer's test checks your panel against your database and names each problem that it finds:
+Halogen comes with a command that checks your panel, your database and your settings:
 
 ```sh
-php artisan test --filter=AdminPanelTest
+php artisan halogen:doctor
 ```
 
-With `APP_DEBUG=true`, Halogen also checks the panel on each request.
+It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 :::
 
-- **The application doesn't start.** :rust[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).]:go[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).]:php[Read the message, which says what to change in your provider or resource. For example, two resources may have the same address.]
+- :rust[**The application doesn't start.**]:go[**The application doesn't start.**]:php[**The panel shows an error.**] :rust[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:go[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]:php[While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.rust.md).]
 - **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
-- **Search fails on PostgreSQL.** Install the `unaccent` extension, :rust[as [Databases](../reference/databases.md) shows.]:go[as [Databases](../reference/databases.md) shows.]:php[with `CREATE EXTENSION unaccent`.]
+- **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
 - :rust[**Your own theme or script looks out of date.** Build it again after you change its source.]:go[**Your own theme or script looks out of date.** Build it again after you change its source.]:php[**A resource doesn't show in the sidebar.** Check that the `viewAny` method of its policy lets the user in. The policy that Halogen generates refuses everyone.]
 
 :::rust

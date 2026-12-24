@@ -134,11 +134,15 @@ class OrderResource extends Resource
                     NumberConstraint::make($order->total),
                 ]),
             ])
+            // #region getting-started/tutorial-actions/3
             ->recordActions([
                 MarkAsShipped::class,
                 ActionGroup::make([ViewAction::make(), EditAction::make(), DeleteAction::make()]),
             ])
+            // #endregion getting-started/tutorial-actions/3
+            // #region getting-started/tutorial-actions/5
             ->toolbarActions([MarkSelectedAsShipped::class, DeleteBulkAction::make()])
+            // #endregion getting-started/tutorial-actions/5
             ->defaultSort($order->placed_at, SortDirection::Descending);
     }
 

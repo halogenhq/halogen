@@ -20,6 +20,7 @@ use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Assistant\Assistant;
 use Halogen\Authorization\PolicyAbility;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
@@ -133,7 +134,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, admitsGuests?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -158,6 +159,10 @@ final class Panel
     private ?Api $api = null;
 
     private ?Mcp $mcp = null;
+
+    private ?Assistant $assistant = null;
+
+    private bool $keepsScreens = false;
 
     private ?OAuthServer $oauth = null;
 
@@ -489,7 +494,10 @@ final class Panel
         return $this;
     }
 
-    /** Emails a link to a user who forgot their password. The users' model is Laravel's `CanResetPassword`. */
+    /**
+     * Emails a link to a user who forgot their password. A reset ends their access tokens and connected clients in every
+     * panel, and a change on the profile keeps them. The users' model is Laravel's `CanResetPassword`.
+     */
     public function passwordReset(): self
     {
         return $this->passwordResetPages(RequestPasswordReset::class, ResetPassword::class);
@@ -568,6 +576,18 @@ final class Panel
     {
         $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['impersonates'] = true;
+
+        return $this;
+    }
+
+    /**
+     * Opens the lists and the View pages to people without an account, for each resource whose policy takes a `?User` in
+     * `viewAny()` and `view()`. Everything else asks them to log in.
+     */
+    public function guestAccess(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['admitsGuests'] = true;
 
         return $this;
     }
@@ -918,8 +938,8 @@ final class Panel
     }
 
     /**
-     * Adds routes for those whom the panel lets in, under the tenant's path in a panel with tenants. They come before the
-     * panel's own, so `posts/calendar` is theirs rather than a post's page.
+     * Adds routes for those whom the panel lets in, directly under the panel's path, without the tenant in a panel that has
+     * them. They come before the panel's own, so `posts/calendar` is theirs rather than a post's page.
      *
      *     ->authenticatedRoutes(fn (Router $router) => $router->get('broken-links.csv', BrokenLinks::class)->name('broken-links'))
      *
@@ -1229,6 +1249,30 @@ final class Panel
     }
 
     /**
+     * Gives the panel's users an assistant, which reads and writes what the resources' `ai()` opens as each of them, and asks
+     * before it writes. It runs on `laravel/ai`.
+     */
+    public function assistant(Assistant $assistant): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->assistant = $assistant;
+
+        return $this;
+    }
+
+    /**
+     * Lets the users save the screens that the assistant shows them, and open them from the sidebar. Its tables are the
+     * assistant's.
+     */
+    public function screens(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->keepsScreens = true;
+
+        return $this;
+    }
+
+    /**
      * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
      * of the panel what the app may do as them. Its tables are `php artisan halogen:install --ai`'s.
      */
@@ -1521,6 +1565,8 @@ final class Panel
             tenancy: $this->tenancy,
             languages: $this->languages,
             programs: $programs,
+            assistant: $this->assistant,
+            keepsScreens: $this->keepsScreens,
             hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
@@ -1551,6 +1597,8 @@ final class Panel
             'navigationItems()' => $this->navigationItems !== [],
             'userMenuItems()' => $this->userMenu !== [],
             'oauth()' => $this->oauth !== null,
+            'assistant()' => $this->assistant !== null,
+            'screens()' => $this->keepsScreens,
             'broadcasting()' => $this->isBroadcasting,
             'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
         ]));

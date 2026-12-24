@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Widgets;
 
+// #region getting-started/tutorial-actions/dashboard-3
 // #region widgets/charts/1
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -41,3 +42,4 @@ final class RevenuePerWeek extends ChartWidget
     }
 }
 // #endregion widgets/charts/1
+// #endregion getting-started/tutorial-actions/dashboard-3

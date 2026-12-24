@@ -45,6 +45,19 @@ final readonly class AbilityNames
     }
 
     /**
+     * Whether the policy's method answers for a guest, as Laravel's gate reads it from the type of the user.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public function takesGuest(string $ability, string $model): bool
+    {
+        $method = $this->method($ability, $model);
+        $user = $method !== null && method_exists(...$method) ? (new ReflectionMethod(...$method))->getParameters()[0] ?? null : null;
+
+        return $user !== null && ($user->hasType() && $user->allowsNull() || $user->isDefaultValueAvailable() && $user->getDefaultValue() === null);
+    }
+
+    /**
      * What decides it, which two abilities of one name may differ in.
      *
      * @param  class-string|array{}  $subject

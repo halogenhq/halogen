@@ -231,12 +231,16 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	part.Get("/{record}/actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).action))).Name("actions.fields.options")
 	// A record page's options have the shape of those of a modal that opens on no record, so they share a route. With a
 	// fixed segment it would be as specific as a nested resource's /{parent}/{child}/fields/{field}/options.
-	modal := handle((*resourcePages).recordLessModalOptions)
+	// Those of a filter's form take that shape too.
+	modal, filterForm := handle((*resourcePages).recordLessModalOptions), handle((*resourcePages).filterFieldOptions)
 	part.Where("fields", routing.In("fields")).Where("options", routing.In("options")).
 		Get("/{record}/{page}/{fields}/{field}/{options}", func(r *web.Request) *web.Response {
 			switch r.PathValue("record") {
 			case "actions", "bulk-actions":
 				return modal(r)
+			case "filters":
+				r.SetPathValue("filter", r.PathValue("page"))
+				return filterForm(r)
 			}
 			return pages.recordOptions(r)
 		}).Name("fields.page-options")
@@ -272,6 +276,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
 		part.Get("/actions/{action}/fields/{field}/table", handle((*resourcePages).relationLinkTable)).Name("links.table")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
+		part.Get("/filters/{filter}/fields/{field}/options", handle((*resourcePages).relationFilterFieldOptions)).Name("filters.fields.options")
 		part.Get("/fields/{field}/table", handle((*resourcePages).relationFieldTable)).Name("fields.table")
 		p.relationTransferRoutes(route, pages)
 	})

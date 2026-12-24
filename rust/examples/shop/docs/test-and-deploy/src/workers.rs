@@ -28,7 +28,6 @@ pub mod choose_disk_each_kind {
 }
 
 pub mod keep_files_disk_private {
-    //#region test-and-deploy/workers/files-3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -38,13 +37,13 @@ pub mod keep_files_disk_private {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region test-and-deploy/workers/files-3
             .files_disk("local")
+        //#endregion test-and-deploy/workers/files-3
     }
-    //#endregion test-and-deploy/workers/files-3
 }
 
 pub mod limit_users_upload {
-    //#region test-and-deploy/workers/files-5
     use halogen::Panel;
     use halogen_react::React;
 
@@ -54,13 +53,13 @@ pub mod limit_users_upload {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region test-and-deploy/workers/files-5
             .max_pending_upload_bytes(200 * 1024 * 1024)
+        //#endregion test-and-deploy/workers/files-5
     }
-    //#endregion test-and-deploy/workers/files-5
 }
 
 pub mod keep_export_files_long {
-    //#region test-and-deploy/workers/files-6
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -71,7 +70,8 @@ pub mod keep_export_files_long {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region test-and-deploy/workers/files-6
             .exports_retention(30.days())
+        //#endregion test-and-deploy/workers/files-6
     }
-    //#endregion test-and-deploy/workers/files-6
 }

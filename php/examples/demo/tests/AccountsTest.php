@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
 use App\Notifications\Invitation;
@@ -43,6 +44,24 @@ it('leads a writer through the magazine\'s login page to their drafts', function
     assertAuthenticatedAs($bao);
     $drafts = get('/write/forge/drafts')->assertOk();
     expect($drafts->inertiaProps('panel.locale'))->toBe('vi')->and($drafts->inertiaProps('records.total'))->toBe($bao->posts()->where('published', false)->whereRelation('publication', 'slug', 'forge')->count());
+});
+
+it('leaves the portal for the magazine\'s login page, which Inertia can\'t draw', function () {
+    $version = get('/write/register')->assertOk()->inertiaPage()['version'];
+
+    get('/write', ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : ''])->assertStatus(409)->assertHeader('X-Inertia-Location', url('/login'));
+});
+
+it('shows a writer the meetups, which keep their time and open no page', function () {
+    actingAs(persona(Role::Contributor));
+    $meetup = Meetup::query()->whereNull('cancelled_at')->firstOrFail();
+    $meetup->forceFill(['starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHours(2)])->save();
+
+    $page = get('/write/forge/meetups?layout=calendar')->assertOk();
+    expect(data_get($page->inertiaProps('records'), 'data.*.id'))->toContain($meetup->id)
+        ->and($page->inertiaProps('resource.table.calendar.withoutMoves'))->toBeTrue()
+        ->and($page->inertiaProps('canCreate'))->toBeFalse();
+    patchJson("/write/forge/meetups/{$meetup->id}/columns/starts_at", ['value' => '2031-03-10T11:00:00Z'])->assertNotFound();
 });
 
 it('keeps the editors out of the portal', function () {

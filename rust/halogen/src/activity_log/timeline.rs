@@ -14,6 +14,7 @@ use super::restore::{self, Restorer};
 use super::store::{ActivityRecord, StoredActivity, UserActivity};
 use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
+use crate::form::passwords::Passwords;
 use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::i18n::{self, ACTIVITY_EVENT};
@@ -231,6 +232,8 @@ pub(crate) struct Narrowing {
     actions: BTreeMap<String, RunLabel>,
     // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
+    // The fields whose passwords an entry of an earlier release may hold.
+    passwords: Passwords,
     // The panel's content locales, a translatable field's change showing for each.
     locales: Vec<schema::ContentLocale>,
 }
@@ -315,6 +318,7 @@ impl Narrowing {
         .chain(form_action_labels(resource.schema().form_actions()))
         .collect();
         let mut unseen = Unseen::of(panel, resource, user).await?;
+        let mut passwords = Passwords::of(resource.schema().form_fields().iter().copied());
         // A field that one of the record's pages hides from the viewer stays out, whichever shows it.
         let mut page_fields: Vec<(String, Arc<FieldAccess>, Shown)> = Vec::new();
         for page in resource.navigation().sub_navigation() {
@@ -323,6 +327,7 @@ impl Narrowing {
             };
             let (shown, page_access) = page.form().schema_for(user).await?;
             unseen.add(Unseen::between(&page.form().to_schema(), &shown)?);
+            passwords.add(Passwords::of(page.form().fields()));
             let page_access = Arc::new(page_access);
             let mut own = Vec::new();
             for component in &shown.components {
@@ -343,6 +348,7 @@ impl Narrowing {
             unseen,
             actions,
             page_fields,
+            passwords,
             locales: content_locales(),
         })
     }
@@ -362,6 +368,7 @@ impl Narrowing {
             fields,
             unseen: Unseen::between(&form.to_schema(), &shown)?,
             access: Arc::new(access),
+            passwords: Passwords::of(form.fields()),
             ..Self::of_actions(title, actions)
         })
     }
@@ -375,12 +382,14 @@ impl Narrowing {
             access: Arc::default(),
             actions: actions.into_iter().collect(),
             page_fields: Vec::new(),
+            passwords: Passwords::default(),
             locales: content_locales(),
         }
     }
 
     // `opened` names the pages of the record that the viewer may open, whose own fields show.
     pub(crate) fn changes(&self, changes: &[FieldChange], opened: &[String]) -> Vec<schema::ActivityChange> {
+        let changes = &self.passwords.mask(changes.to_vec());
         let pages = self
             .page_fields
             .iter()
@@ -449,16 +458,21 @@ impl Narrowing {
         let value = |record: &Value, name: &str| record.get(name).cloned().unwrap_or_default();
         fields
             .iter()
-            .map(|field| schema::ActivityChange {
-                field: format!("{}.{}", layout.name, field.name),
-                label: format!("{}: {}", layout.label, field.label),
-                old: value(&old, &field.name),
-                new: value(&new, &field.name),
-                masked: false,
-                component: Some(field.component.clone()),
-                restorable: false,
+            .map(|field| {
+                let (old, new) = (value(&old, &field.name), value(&new, &field.name));
+                let masked = old == MASKED || new == MASKED;
+                let shown = |value| if masked { Value::Null } else { value };
+                schema::ActivityChange {
+                    field: format!("{}.{}", layout.name, field.name),
+                    label: format!("{}: {}", layout.label, field.label),
+                    old: shown(old),
+                    new: shown(new),
+                    masked,
+                    component: (!masked).then(|| field.component.clone()),
+                    restorable: false,
+                }
             })
-            .filter(|change| change.old != change.new)
+            .filter(|change| change.masked || change.old != change.new)
             .collect()
     }
 
@@ -726,6 +740,7 @@ mod tests {
             unseen: Unseen::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            passwords: Passwords::default(),
             locales: Vec::new(),
         }
     }
@@ -810,6 +825,10 @@ mod tests {
             ("venue.name", "Venue: Name")
         );
         assert_eq!((&name.old, &name.new), (&json!("Hall"), &json!("Barn")));
+        let secret = |name: &str| json!({ "name": name, "city": MASKED });
+        let changes = narrowing.changes(&[change("venue", secret("Hall"), secret("Hall"))], &[]);
+        assert_eq!((changes.len(), changes[0].field.as_str()), (1, "venue.city"));
+        assert!(changes[0].masked && changes[0].new.is_null() && changes[0].component.is_none());
         let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))], &[]);
         assert_eq!(created.len(), 2);
         assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
@@ -905,6 +924,7 @@ mod tests {
             unseen: Unseen::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            passwords: Passwords::default(),
             locales: Vec::new(),
         };
         let changes = narrowing.changes(

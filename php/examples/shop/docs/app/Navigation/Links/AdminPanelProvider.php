@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Navigation\Links;
 
-// #region panels/navigation/2
 use App\Admin\CustomerResource;
 use App\Admin\OrderResource;
 use App\Models\Order;
@@ -21,6 +20,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/navigation/2
             ->resources([OrderResource::class, CustomerResource::class])
             ->navigationItems([
                 NavigationItem::make('New order')
@@ -34,6 +34,6 @@ final class AdminPanelProvider extends PanelProvider
                     ->openUrlInNewTab()
                     ->icon(Icon::ExternalLink),
             ]);
+        // #endregion panels/navigation/2
     }
 }
-// #endregion panels/navigation/2

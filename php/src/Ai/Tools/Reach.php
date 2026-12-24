@@ -7,6 +7,7 @@ namespace Halogen\Ai\Tools;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
+use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Ai\Server;
@@ -16,6 +17,7 @@ use Halogen\Http\ActionSchema;
 use Halogen\Http\NestedResources;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\InsufficientScope;
@@ -38,8 +40,13 @@ final class Reach
     /** @var array<string, Exposed>|null By slug. */
     private ?array $resources = null;
 
+    /** @var list<class-string<ResourceAction<*, *>>> */
+    public readonly array $panelActions;
+
+    /** @param list<class-string<ResourceAction<*, *>>>|null $panelActions Those that the caller opens, or null for the MCP server's. */
     public function __construct(
         public readonly Program $program,
+        PanelDefinition $panel,
         private readonly PanelResources $registered,
         private readonly NestedResources $nested,
         private readonly ResourceAccess $access,
@@ -49,7 +56,16 @@ final class Reach
         private readonly ActionSchema $schema,
         private readonly Palette $palette,
         private readonly Subscription $subscription,
-    ) {}
+        ?array $panelActions = null,
+    ) {
+        $this->panelActions = $panelActions ?? $panel->programs->actionsOf(Server::Mcp);
+    }
+
+    /** @return array<string, array{PageResource, BoundAction}> */
+    public function openedOfPanel(): array
+    {
+        return $this->actions->openedOfPanel($this->panelActions);
+    }
 
     /** @return array<string, Exposed> Those that open anything to AI clients, by slug. */
     public function resources(): array
@@ -177,7 +193,7 @@ final class Reach
     public function panelActions(): array
     {
         return $this->program->grant->covers(AiScope::Actions, null) ? array_filter(
-            $this->actions->openedOfPanel(Server::Mcp),
+            $this->openedOfPanel(),
             fn (array $opened): bool => $this->access->shares($opened[0]) && $this->access->answers($opened[0], $opened[1], null)->allowed(),
         ) : [];
     }
@@ -190,6 +206,12 @@ final class Reach
     public function confirms(Resource $resource, BoundAction $action): bool
     {
         return self::destroys($action) || $this->schema->one($resource, $action)->requiresConfirmation;
+    }
+
+    /** @param \Halogen\Resource<*> $resource */
+    public function labelOf(Resource $resource, BoundAction $action): string
+    {
+        return $this->schema->one($resource, $action)->label;
     }
 
     public static function destroys(BoundAction $action): bool

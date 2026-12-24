@@ -38,7 +38,7 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | An accepted program | `tests/compiles/` of both crates | `cargo test -p halogen-macros --test compiles` |
 | A macro's own error | Unit tests in `rust/halogen-macros/src/` | `cargo test -p halogen-macros --lib` |
 | A panel that The Forge has no place for | `rust/halogen/tests/`, Go's `_test.go` beside the package | `cargo test -p halogen --test <file>`, `go test .` |
-| A renderer | `runCorpus`, `runElements`, the crate's `conforms` | `npm test --workspace @halogenhq/react -- corpus`, `cargo test -p halogen-react --test conforms`, `go test ./react` |
+| A renderer | `runCorpus`, `runElements`, each backend's assertion | `npm test --workspace @halogenhq/react -- corpus`, `cargo test -p halogen-react --test conforms`, `go test ./react`, `vendor/bin/pest react/tests` |
 | The magazine's behaviour | `tests/<area>` of each Forge | `cargo test -p halogen-demo --test posts`, `go test ./tests/posts` in the Go Forge |
 | The docs' pages and samples | Shop, its docs crates and Go Shop's `docs/` | [references/samples-and-previews.md](references/samples-and-previews.md) |
 | What only a browser shows | `conformance/browser/` | [references/browser.md](references/browser.md) |
@@ -60,7 +60,7 @@ Before a push, run the format, the lint and the types of what you changed, as `A
 | `go-lint` | `gofmt -l go`, `go generate ./schema` in `go/` with no change, then in `go/`, Go Shop, the Go Forge and its Redirects: `go mod tidy -diff` and govulncheck. golangci-lint runs on all but Shop, whose lint runs in `go-test`, after the tests whose build it reads |
 | `go-test` | Three legs. The module's: `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on SQLite. Shop's: `go test ./...` on SQLite, and its golangci-lint. PostgreSQL 19's: the Go Forge, its Redirects and Shop's `./tests/smoke` |
 | `docs` | lychee offline with `lychee.toml`, and `npm run test:docs`, each language's rendering of the pages against its Shop |
-| `e2e` | The browser suite and its trace against both Forges, when the pull request carries the `e2e` label |
+| `e2e` | The browser suite and its trace against every Forge, when the pull request carries the `e2e` label |
 | `full` | `full.yml`, each night on `main`, on a push to a release branch and for a dispatch with `full` |
 
 `rust-lint`, `rust-test`, `go-lint` and `go-test` call `rust.yml` and `go.yml`, which hold each language's jobs, with the round `lint` or `test`. Read those files for the exact flags. GitHub shows a leg as `rust-test / test (the crates)`, and the jobs of the other rounds as skipped. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that `rust.yml` pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
@@ -71,7 +71,7 @@ The other workflows:
 - **`first install`**, in `rust.yml` and `go.yml`: `.github/actions/first-install` runs the `sh` blocks of the pages "Installation" and "Quickstart" in order, in the application that the page makes or in one from `laravel new`. `follow.sh` holds the edits that the pages ask for in prose, each after the command before it, so a page that changes a command with an edit after it changes the script too. It opens the panel signed in, is refused a product without its price and creates one. The `commit` leg installs the checkout, then builds and tests the other generators' output. The `released` leg installs the latest release with the pages of its `release/X.Y` branch, and a release branch leaves it out. After a night, `ci.yml`'s `first-install-issue` opens, updates or closes the one issue about it.
 - **`laravel.yml`**, each Monday and by hand, with the round `laravel`: both implementations' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port.
 - **`bench.yml`**, each Monday and by hand, with the round `bench`: each implementation's bench on PostgreSQL, with the same cases and rows. It is a report: the job's summary has each case's numbers and plans, the cases that plan without an index they count on, and where a case costs more than in the previous report of its language, by the thresholds of `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`. Only a failed request fails the run. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
-- **`e2e.yml`** runs the browser suite for `ci.yml` and `full.yml`, in Playwright's Linux image on arm64.
+- **`e2e.yml`** runs the browser suite for `ci.yml` and `full.yml`, in Playwright's Linux image on arm64, or for PHP on the runner itself.
 - **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
 - **`build.yml`**, each night and by hand: builds CI's copies from `main` and commits them there as Halogen Bot when their sources changed.
 
@@ -128,7 +128,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `ip`, the address that it comes from, `json`, `form` or a raw `body`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects`, `passkey` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same. `passkey`, `create` or `get`, has the case's one fake device answer the WebAuthn options of the step before, and puts its credential in the JSON body's `credential`.
-- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, and `{"$contains": [..]}` a list that holds an item for each of its own. `{"$capture": "token"}` keeps a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body, where `"{token}"` alone is the value itself. A `null` header is absent, and everything else matches exactly.
+- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, and `{"$contains": [..]}` a list that holds an item for each of its own. `{"$capture": "token"}` keeps a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body, where `"{token}"` alone is the value itself. `resetLink` keeps the URL of the case's last password reset email in the same way. A `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust`, `go` or `php`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
@@ -152,7 +152,7 @@ The assistant's run, its providers and The Forge's script each have neutral data
 
 A file of `conformance/assistant/streams/`, in the format of its `case.schema.json`, gives a run's `events`, the `chunks` that a backend writes of them as the AI SDK's UI message stream, and the `message` that core's reader builds of the chunks.
 
-- **Rust** writes the chunks in `assistant::transcript`'s tests, and **Go** in `TestARunWritesTheChunksAndKeepsTheMessageOfEachStreamCase`.
+- **Rust** writes the chunks in `assistant::transcript`'s tests, **Go** in `TestARunWritesTheChunksAndKeepsTheMessageOfEachStreamCase` and **PHP** in `tests/Assistant/TranscriptTest.php`.
 - **Core** reads them in `assistant-stream.test.ts`, whole, and again after losing the stream at each chunk and following it from its `start`.
 - **The contract's suite** checks every chunk against `MessageChunk` and every message against the contract.
 
@@ -162,7 +162,7 @@ A change to what a run streams starts with its case. A chunk that the wire lacks
 
 A directory of `conformance/assistant/providers/` holds one wire's cases: `anthropic` for the Messages API, `openai` for the Responses API and `openai-compatible` for Chat Completions. A case builds the provider from `provider`'s settings, gives it `request`, and expects it to send `sends` once for each of `answers`, which the implementation's HTTP fake gives in order. The provider then gives `events`, and fails with `error` when the case has one.
 
-- **Rust** runs them in `assistant::providers`' tests, and **Go** in `TestEachWireAnswersItsCases` of `go/assistant`.
+- **Rust** runs them in `assistant::providers`' tests, **Go** in `TestEachWireAnswersItsCases` of `go/assistant` and **PHP** in `tests/Assistant/ProviderTest.php`.
 - **`limits.json`** holds the attempts, the idle time and the largest event that both implementations' constants must equal. An answer's event takes `padding` to pass the last.
 - **A key** never shows in an error, a log or `Debug`: each wire's `key-hidden.json` holds it.
 
@@ -172,7 +172,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 `conformance/assistant/script.json` is The Forge's scripted provider: for each question, its steps' calls and words, where `{n/pointer}` reads the `n`-th call's output, `*` takes each item of a list, and `$each` maps a list to an object. `script.schema.json` describes it, and the contract's suite validates it and each `show-screen` input in it. Its words are English, which each Forge translates through its lang files.
 
-- The Go Forge embeds a copy in `admin/script.json`, which `npm run copies:check` compares.
+- The Go Forge embeds a copy in `admin/script.json` and the PHP Forge reads one in `resources/assistant/script.json`, which `npm run copies:check` compares.
 - The HTTP cases of `assistant/`, the browser's `closing()` and each scripted provider's unit tests read it. A change to a question's words, or to the questions, changes the cases that list them in the same commit.
 
 ## The development server
@@ -189,7 +189,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 ## Renderers
 
-- `halogen::testing::assert_renderer_conforms::<R>()` and `halogentest.AssertRendererConforms(t, renderer)` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
+- `halogen::testing::assert_renderer_conforms::<R>()`, `halogentest.AssertRendererConforms(t, renderer)` and `assertRendererConforms($renderer)` of `InteractsWithPanels` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
 - `runCorpus` and `runElements` of `@halogenhq/conformance` mount every scene with the renderer's own components. `packages/react/src/corpus.test.tsx` binds them through `preview/scene.tsx`. A console error, an axe violation, a missing CSS hook or a broken grid fails.
 - `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `full.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
@@ -290,6 +290,7 @@ A test replaces the provider with a script, so it sends no request and needs no 
 
 - **Rust.** `app.fake_assistant().script([..])` takes a `Reply` for each step: `text`, `call`, `calls`, `step`, `failure`, with `usage` and `held`. `app.halogen().tenant(&forge).assistant(&user)` holds one conversation through the panel's routes: `share_record`, `share_list`, `share_selection` and `share_form` attach context, `send`, `approve`, `decline`, `stop` and `follow` read each stream to its end, and the answer asserts `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed` and `assert_nothing_proposed`. The fake's `assert_sent` and `assert_not_prompted(text)` read what reached the provider. `app.halogen().tenant(&forge).resolve_screen(&user, json!({..})).await` resolves a screen for one viewer with no conversation, and asserts `assert_resolved()` or `assert_fault(path, message)`.
 - **Go.** The same, in Go's spelling. `halogentest.FakeAssistant(t, client).Script(..)` takes `TextReply`, `CallReply`, `CallsReply`, `StepReply` and `FailureReply`, with `Usage` and `Held`, and asserts `AssertSent` and `AssertNotPrompted(text)`. `halogentest.NewAssistant(t, client, "/admin/forge", user)` shares with `ShareRecord`, `ShareList`, `ShareSelection` and `ShareForm`, then `Send`, `Approve`, `Decline`, `Stop` and `Follow`, and its answer asserts `AssertStatus`, `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed` and `AssertNothingProposed`. `halogentest.ResolveScreen(t, ctx, panel, tenant, user, screen)` is Rust's `resolve_screen`, with `AssertResolved`, `AssertFault` and `AssertScreen`.
+- **PHP.** `$this->fakeAssistant(..)` takes `Reply::text`, `call`, `andCall` and `failure`, with `usage` and `during`, and asserts `assertPrompted` and `assertNotPrompted`. `$this->panel('admin', $forge)->assistant()` is the conversation of the user who is logged in, in PHP's spelling of the same methods.
 - **A model that obeys an attacker.** A guard's test scripts the call that a hostile record asks for, and asserts the proposal and the rows that stay, as `tests/assistant/approvals.rs` does with a comment that orders a delete.
 - **What reaches the provider.** A field that `fn ai` keeps out is asserted with `assert_not_prompted`, over a tool's result, a shared record and a shared form.
 

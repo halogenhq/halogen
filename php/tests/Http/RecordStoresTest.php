@@ -20,6 +20,7 @@ use Halogen\Table\SourceQuery;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
+use Halogen\Testing\Reply;
 use Halogen\Testing\StoreFixtures;
 use Halogen\Tests\Fixtures\Kiosk\Flyer;
 use Halogen\Tests\Fixtures\Kiosk\FlyerResource;
@@ -35,6 +36,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\ExpectationFailedException;
 
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 
 uses(KioskTestCase::class);
@@ -290,6 +292,41 @@ it('answers the programs that read and write a store', function () {
     expect(FlyerStore::$calls)->toContain('update gala r1')->and(array_keys(FlyerStore::$flyers))->toBe(['hidden', 'expo']);
     $listed = mcp($token, 'tools/call', ['name' => 'list-records', 'arguments' => ['resource' => 'flyers']], path: '/kiosk/mcp')->assertOk();
     expect($listed->json('result.structuredContent.records.*.key'))->toBe(['expo']);
+});
+
+it('asks before the assistant writes to a store, and shows its records on a screen', function () {
+    /** @var KioskTestCase $this */
+    FlyerStore::print('gala', ['copies' => 300]);
+    FlyerStore::print('hidden', ['title' => 'Secret']);
+    $this->flyers();
+    $gala = ['resource' => 'flyers', 'key' => 'gala'];
+    $fake = $this->fakeAssistant(
+        Reply::call('get-record', $gala),
+        Reply::call('update-record', fn (array $read): array => [...$gala, 'values' => ['title' => 'Summer gala'], 'version' => $read['version']]),
+        Reply::text('Renamed.'),
+        Reply::call('show-screen', ['title' => 'Flyers', 'parts' => [['type' => 'table', 'resource' => 'flyers'], ['type' => 'record', ...$gala]]]),
+        Reply::text('Shown.'),
+        Reply::call('show-screen', ['title' => 'Copies', 'parts' => [
+            ['type' => 'stats', 'stats' => [['label' => 'Copies', 'resource' => 'flyers', 'aggregate' => 'sum', 'column' => 'copies']]],
+            ['type' => 'chart', 'chart' => 'bar', 'resource' => 'flyers', 'aggregate' => 'count', 'by' => 'copies'],
+        ]]),
+        Reply::text('It can\'t be added up.'),
+    );
+    $chat = $this->panel('kiosk')->assistant();
+
+    $asked = $chat->send('Rename the gala')->assertProposed('update-record');
+    expect(FlyerStore::$flyers['gala']['title'])->toBe('Gala');
+    $chat->approve($asked)->assertToolCalled('update-record');
+    expect(FlyerStore::$flyers['gala']['title'])->toBe('Summer gala')->and(FlyerStore::$calls)->toContain('update gala r1');
+
+    $shown = $chat->send('Show them')->assertToolCalled('show-screen')->called('tool-output-available', 'show-screen');
+    $url = data_get($shown, '0.output.screen.url');
+    assert(is_string($url));
+    getJson("{$url}/0")->assertOk()->assertJsonPath('table.records.data.*.name', ['gala']);
+    getJson("{$url}/1")->assertOk()->assertJsonPath('record.record.title', 'Summer gala');
+
+    $chat->send('Add them up')->assertToolError('show-screen', '');
+    $fake->assertPrompted('These records can\'t be aggregated.')->assertNotPrompted('Secret');
 });
 
 it('leaves out the pages that the resource has none of', function () {

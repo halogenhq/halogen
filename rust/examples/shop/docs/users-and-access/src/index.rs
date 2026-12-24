@@ -4,7 +4,6 @@ pub mod configure_account_area {
     mod pages {
         pub use crate::profile::write_profile_page::ProfilePage;
     }
-    //#region users-and-access/index/1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -14,10 +13,11 @@ pub mod configure_account_area {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/index/1
             .password_reset()
             .profile::<pages::ProfilePage>()
+        //#endregion users-and-access/index/1
     }
-    //#endregion users-and-access/index/1
 }
 
 pub mod declare_admission_ability {

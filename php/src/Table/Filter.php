@@ -19,7 +19,14 @@ abstract class Filter
     /** The filter's name in the query string, `filter[name]`. */
     public private(set) string $name;
 
-    public private(set) string $label;
+    public string $label {
+        get => $this->given ?? ($this->column === null ? Words::text((new Name($this->declared))->label()) : Words::column($this->declared));
+    }
+
+    private ?string $given = null;
+
+    // Another name in the URL leaves the label as it is.
+    private readonly string $declared;
 
     private bool $isAlwaysVisible = false;
 
@@ -30,7 +37,7 @@ abstract class Filter
     final protected function __construct(public readonly ModelColumn|RelatedColumn|null $column, string $name = '')
     {
         $this->name = $column instanceof RelatedColumn ? $column->relation() : $column?->name() ?? $name;
-        $this->label = $column === null ? Words::text((new Name($this->name))->label()) : Words::column($this->name);
+        $this->declared = $this->name;
     }
 
     /** @return list<ValueKind> */
@@ -61,7 +68,7 @@ abstract class Filter
 
     public function label(string $label): static
     {
-        $this->label = $label;
+        $this->given = $label;
 
         return $this;
     }

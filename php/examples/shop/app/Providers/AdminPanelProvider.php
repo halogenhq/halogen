@@ -14,7 +14,6 @@ use App\Admin\Plugins\StockAlerts;
 use App\Admin\ProductResource;
 use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
-use App\Plugins\ProductReorderPoints;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -45,7 +44,7 @@ final class AdminPanelProvider extends PanelProvider
                 TagResource::class,
             ])
             ->pages([ShopDashboard::class])
-            ->plugins([ProductReorderPoints::make(), StockAlerts::make()]);
+            ->plugins([StockAlerts::make()]);
     }
 }
 // #endregion panels/index/1

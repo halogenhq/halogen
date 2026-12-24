@@ -68,7 +68,7 @@ Here is a small form with a text field and a select:
 
 Halogen turns this into a **schema**: a JSON description that says there is a text field with a limit of 32 characters, and a select with a search box. The values travel separately, so the browser can keep the schema and load only the next record.
 
-The **renderer** draws the schema. Halogen comes with one built on React, :rust[and your binary contains it, so your server needs no Node.]:go[and your binary contains it, so your server needs no Node.]:php[and the package contains it, so your server needs no Node.] The schema is the same for every language that Halogen supports, and the [reference](../shared/schema.md) describes it.
+The **renderer** draws the schema. :rust[Your binary contains its files]:go[Your binary contains its files]:php[The package contains its files], so your server needs no Node. The schema is the same for every language that Halogen supports, and the [reference](../shared/schema.md) describes it.
 
 :::rust
 When the built-in fields aren't enough, you may add [your own component](../customization/custom-components.md). You may also change the [colors](../customization/themes.md) or the [words](../panels/languages.md). The panel comes in English and Vietnamese.
@@ -138,7 +138,7 @@ PHP itself doesn't check the type of a column. If you put a toggle on the produc
 
 Some mistakes only show when the whole panel is put together, such as two resources with the same address. :rust[Halogen looks for these at boot.]:go[Halogen looks for these at boot.]:php[Halogen looks for these when the panel starts.] :rust[It also checks that a create form can't leave one of its required fields empty, and that every link between resources leads somewhere.]:go[It also checks that a create form can't leave one of its required fields empty, and that every link between resources leads somewhere.]:php[It also checks that every link between resources leads somewhere.]
 
-:rust[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.md) lists them. A test runs the same check, so you find out before you deploy:]:go[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.md) lists them. A test runs the same check, so you find out before you deploy:]:php[While `APP_DEBUG` is on, a panel with a problem shows an error that says what to change. In production, the check is off. The test that the installer writes runs it, so you find out before you deploy:]
+:rust[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.rust.md) lists them. A test runs the same check, so you find out before you deploy:]:go[If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](../reference/error-messages.rust.md) lists them. A test runs the same check, so you find out before you deploy:]:php[While `APP_DEBUG` is on, a panel with a problem shows an error that says what to change. In production, the check is off. The test that the installer writes runs it, so you find out before you deploy:]
 
 ::include[../../rust/examples/shop/tests/panel_boots.rs#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_boots.rs"'}
 

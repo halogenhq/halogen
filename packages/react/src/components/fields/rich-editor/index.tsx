@@ -289,11 +289,9 @@ function EditorField({
                 const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
                 // The image shows from this page's preview, which no other browser of a shared document could open.
                 previews.set(token, URL.createObjectURL(file));
-                editor
-                    .chain()
-                    .focus()
-                    .insertContent({ type: 'image', attrs: { alt: file.name, id: token } })
-                    .run();
+                const image = { type: 'image', attrs: { alt: file.name, id: token } };
+                editor.chain().focus().insertContentAt(editor.state.selection.to, image).run();
+                leaveImage(editor);
             } catch (failure) {
                 setFailure(uploadError(failure) ?? t('forms.fields.file_upload.failed'));
             } finally {
@@ -423,6 +421,12 @@ function EditorField({
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
+}
+
+// An inserted image stays selected, and what the user types or inserts next would replace it.
+function leaveImage(editor: Editor) {
+    const { doc, selection } = editor.state;
+    if (doc.resolve(selection.to).nodeAfter?.isTextblock) editor.commands.setTextSelection(selection.to + 1);
 }
 
 type Settings = {

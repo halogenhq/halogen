@@ -6,16 +6,19 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Accounts\ResetPasswordLink;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
@@ -23,6 +26,7 @@ use Inertia\Inertia;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * One run of a conformance case, with a browser of its own for each persona.
@@ -31,9 +35,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class HttpCase
 {
-    // The parts of the format whose phases are ahead.
-    private const array UNSUPPORTED = ['stream'];
-
     private const int REDIRECTS = 10;
 
     private readonly FakeAuthenticator $authenticator;
@@ -49,6 +50,8 @@ final class HttpCase
     private ?string $renderer = null;
 
     private readonly CaseMatcher $matcher;
+
+    private ?string $resetLink = null;
 
     /**
      * @param  Closure(string): Authenticatable  $persona
@@ -75,6 +78,12 @@ final class HttpCase
         $sessions->extend('halogen-case', fn () => $handler);
         config(['session.driver' => 'halogen-case']);
 
+        Event::listen(NotificationSending::class, function (NotificationSending $sending): void {
+            if ($sending->notification instanceof ResetPasswordLink) {
+                $this->resetLink = $sending->notification->url;
+            }
+        });
+
         /** @var list<stdClass> $steps */
         $steps = $this->case->steps;
         foreach ($steps as $at => $step) {
@@ -82,21 +91,13 @@ final class HttpCase
             $request = $step->request;
             /** @var stdClass $expected */
             $expected = $step->response;
-            $problems = $this->unsupported($request, $expected) ?? $this->check($request, $this->expected($expected), $this->send($request));
+            $problems = $this->check($request, $this->expected($expected), $this->send($request));
             if ($problems !== []) {
                 return "The case {$this->name}, step ".($at + 1).":\n  ".implode("\n  ", $problems);
             }
         }
 
         return null;
-    }
-
-    /** @return ?list<string> */
-    private function unsupported(stdClass $request, stdClass $expected): ?array
-    {
-        $found = array_filter(self::UNSUPPORTED, fn (string $part): bool => isset($request->{$part}) || isset($expected->{$part}));
-
-        return $found === [] ? null : ["the runner doesn't know ".implode(' and ', $found)];
     }
 
     private function expected(stdClass $response): stdClass
@@ -226,6 +227,7 @@ final class HttpCase
         } finally {
             $this->app->detectEnvironment(fn (): string => $environment);
         }
+        $response = self::read($response);
         foreach ($response->headers->getCookies() as $cookie) {
             if ($cookie->isCleared()) {
                 unset($this->cookies[$persona][$cookie->getName()]);
@@ -235,6 +237,30 @@ final class HttpCase
         }
 
         return $response;
+    }
+
+    // A stream runs as it is sent. Symfony adds a charset to its type, which has no other.
+    private static function read(Response $response): Response
+    {
+        if (! $response instanceof StreamedResponse || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream')) {
+            return $response;
+        }
+        $body = '';
+        ob_start(function (string $sent) use (&$body): string {
+            $body .= $sent;
+
+            return '';
+        });
+        try {
+            $response->sendContent();
+        } finally {
+            ob_end_clean();
+        }
+        $read = new Response($body, $response->getStatusCode());
+        $read->headers = clone $response->headers;
+        $read->headers->set('Content-Type', 'text/event-stream');
+
+        return $read;
     }
 
     /** @param (Closure(): void)|null $login */
@@ -295,11 +321,20 @@ final class HttpCase
                 $problems[] = "the redirect is to {$location}, not {$redirect}";
             }
         }
+        if (isset($expected->stream)) {
+            preg_match_all('/^data: ({.*)$/m', $body, $events);
+            $problems = [...$problems, ...$this->matcher->problems($expected->stream, array_map(json_decode(...), $events[1]), 'stream')];
+        }
         if (isset($expected->json)) {
             $json = json_decode($body);
             $problems = [...$problems, ...(json_last_error() === JSON_ERROR_NONE
                 ? $this->matcher->problems($expected->json, $json, 'json')
                 : ["the body isn't JSON: {$body}"])];
+        }
+        if (isset($expected->resetLink)) {
+            $problems = [...$problems, ...($this->resetLink === null
+                ? ['no password reset email was queued']
+                : $this->matcher->problems($expected->resetLink, $this->resetLink, 'resetLink'))];
         }
         if (preg_match('#/vendor/halogen-([^/"]+)/app\.js#', $body, $found) === 1) {
             $this->renderer = $found[1];

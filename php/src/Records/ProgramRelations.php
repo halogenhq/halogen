@@ -105,14 +105,40 @@ final readonly class ProgramRelations
      */
     public function link(ManagedResource $managed, array $keys, array $input): void
     {
+        [$link, $values] = $this->linking($managed, $keys, $input);
+        Invalid::under('input', fn () => $this->links->link($managed, $link, $values), [RecordsSelect::NAME => 'keys']);
+    }
+
+    /**
+     * Asks all that a link does, and links nothing.
+     *
+     * @param  list<string>  $keys
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException Under `keys` and `input`.
+     */
+    public function checkLink(ManagedResource $managed, array $keys, array $input): void
+    {
+        $this->linking($managed, $keys, $input);
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array<string, mixed>  $input
+     * @return array{BoundAction, array<string, mixed>}
+     */
+    private function linking(ManagedResource $managed, array $keys, array $input): array
+    {
         self::checkCount($managed, $keys);
         $link = $this->first($managed, self::links(...));
         $this->access->authorizeAction($managed, $link, null);
-        Invalid::under('input', function () use ($managed, $link, $keys, $input): void {
+
+        return [$link, Invalid::under('input', function () use ($managed, $link, $keys, $input): array {
             $names = array_map(fn (Field $field): string => $field->name(), $this->form->fields($managed, $link));
             ProgramRecords::refuseUnknown($input, array_values(array_diff($names, [RecordsSelect::NAME])), '');
-            $this->links->link($managed, $link, $this->form->values($managed, $link, [...$input, RecordsSelect::NAME => $keys]));
-        }, [RecordsSelect::NAME => 'keys']);
+
+            return $this->form->values($managed, $link, [...$input, RecordsSelect::NAME => $keys]);
+        }, [RecordsSelect::NAME => 'keys'])];
     }
 
     /**

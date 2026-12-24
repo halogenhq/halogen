@@ -1,7 +1,6 @@
 // Package admin holds the examples for docs/production/security.md.
 package admin
 
-//#region production/security/report-to
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -14,7 +13,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region production/security/report-to
 		ContentSecurityPolicyReportTo("https://reports.example.com/csp")
+	//#endregion production/security/report-to
 }
-
-//#endregion production/security/report-to

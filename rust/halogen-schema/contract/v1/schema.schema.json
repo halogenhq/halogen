@@ -5104,6 +5104,26 @@
             ],
             "type": "object"
         },
+        "FilterForm": {
+            "additionalProperties": false,
+            "description": "What a filter's form holds for the value that the query gives it.",
+            "properties": {
+                "optionLabels": {
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the records that the form's relationship selects hold, by field."
+                },
+                "values": {
+                    "additionalProperties": true,
+                    "description": "The values as the form's fields write them, by field: a number for a number field, whose\ntext the query string carries. A field that the query leaves out has none.",
+                    "type": "object"
+                }
+            },
+            "required": [
+                "values",
+                "optionLabels"
+            ],
+            "type": "object"
+        },
         "FilterIndicator": {
             "description": "A chip above a list that says what a custom filter keeps, which the filter's `indicators` give\nfor its value.",
             "properties": {

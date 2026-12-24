@@ -101,12 +101,63 @@
     },
     {
         "source": "conformance/assistant/script.json",
-        "targets": { "go": "go/examples/demo/admin/script.json" },
+        "targets": {
+            "go": "go/examples/demo/admin/script.json",
+            "php": "php/examples/demo/resources/assistant/script.json"
+        },
         "writer": "author"
     },
     {
         "source": "rust/halogen/src/console/stubs/plugin",
         "targets": { "go": "go/console/stubs/plugin", "php": "php/stubs/plugin" },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.column.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.column.js.stub",
+            "php": "php/stubs/element.column.js.stub"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.entry.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.entry.js.stub",
+            "php": "php/stubs/element.entry.js.stub"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.field.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.field.js.stub",
+            "php": "php/stubs/element.field.js.stub"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.hook.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.hook.js.stub",
+            "php": "php/stubs/element.hook.js.stub"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.page.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.page.js.stub",
+            "php": "php/stubs/element.page.js.stub"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "rust/halogen/src/console/stubs/element.widget.js.stub",
+        "targets": {
+            "go": "go/console/stubs/element.widget.js.stub",
+            "php": "php/stubs/element.widget.js.stub"
+        },
         "writer": "author"
     },
     {

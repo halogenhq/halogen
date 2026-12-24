@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Layout;
 
-// #region panels/branding/layout-1
 use Halogen\Navigation\Sidebar;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -19,9 +18,10 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/layout-1
             ->maxContentWidth(Width::SixXl)
             ->simplePageMaxContentWidth(Width::Md)
             ->sidebar(Sidebar::make()->width('18rem')->breakpoint(ScreenSize::Md));
+        // #endregion panels/branding/layout-1
     }
 }
-// #endregion panels/branding/layout-1

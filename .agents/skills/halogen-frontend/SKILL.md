@@ -31,7 +31,7 @@ One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, 
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
-- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into both backends, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
+- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
 
 ## The framework boundary
 
@@ -330,22 +330,13 @@ CI gates no size: a page's JavaScript and The Forge's trace are measurements, ne
 
 ## The copies
 
-Edit the source. CI commits these files so a backend can serve a panel without Node. `scripts/copies.json` lists them, with the copies that you commit yourself.
+Each backend embeds its own copy of the bundle, the catalogs, the stubs, the icons' drawings and the docs, so it serves a panel without Node. `scripts/copies.json` lists every copy with its source, its target in each language and who commits it. Edit the source.
 
-| Source | Copies |
-|---|---|
-| `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
-| `packages/react/dist/ssr` | `rust/halogen-react/ssr`, `go/react/ssr/dist` |
-| `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
-| `packages/core/lang/en.json`, `packages/core/lang/vi.json` | `rust/halogen/resources/lang/`, `go/internal/lang/` |
-| `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
-| `rust/examples/demo/resources/lang` | `go/examples/demo/resources/lang` |
-| The demo's theme and asset module | `rust/examples/demo/public/build` |
-| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`, `php/resources/dev-mcp/docs.json` |
+- **CI's.** Halogen Bot commits them from `.github/workflows/build.yml`, each night and by hand. Leave them out of a pull request. CI and the demo's deploy build their own.
+- **Yours,** such as the contract's and the generators' shared stubs. `node scripts/copies.mjs copy <source>` writes them, in the commit that changes the source.
+- `npm run copies` builds and writes CI's, `npm run copies:check` compares every copy with its source, and `npm run copies:restore` puts the committed ones back.
 
-Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
-
-Use `npm run copies` to build the files, `npm run copies:check` to compare them and `npm run copies:restore` to restore the committed output. The contract, `conformance/dev-mcp/server.json` and the plugin repository stubs have copies you commit with their sources, which `node scripts/copies.mjs copy <source>` writes. Leave build output to Halogen Bot, which commits it from `.github/workflows/build.yml` each night and by hand. CI and the demo's deploy build their own copies.
+Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to the other Forges. Keep application labels out of core's keys.
 
 ## Checks
 

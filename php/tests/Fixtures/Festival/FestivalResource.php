@@ -29,7 +29,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Festival> */
-final class FestivalResource extends Resource
+class FestivalResource extends Resource
 {
     /** @var list<string> What the repeater's hooks saw. */
     public static array $log = [];

@@ -58,6 +58,9 @@ final class AccountProblems
         if ($accounts->impersonates && $lacks(HasImpersonation::class)) {
             $problems[] = "impersonation(): {$user} doesn't implement ".HasImpersonation::class.', which says who may act as whom.';
         }
+        if ($accounts->admitsGuests && $panel->tenant !== null) {
+            $problems[] = "guestAccess(): the [{$panel->id}] panel has tenants, and a guest belongs to no tenant.";
+        }
         if ($accounts->socialProviders !== []) {
             $problems = [...$problems, ...self::social($accounts->socialProviders)];
             if ($lacks(HasSocialLogin::class)) {

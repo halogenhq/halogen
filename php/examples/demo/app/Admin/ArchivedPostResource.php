@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use Halogen\Action\Page;
 use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Imports\Importer;
 use Halogen\Schema\Icon;
+use Halogen\Schema\PageHeading;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -43,6 +45,11 @@ final class ArchivedPostResource extends PostResource
     public function import(Columns $post): ?Importer
     {
         return null;
+    }
+
+    public function pageHeading(Page $page): ?PageHeading
+    {
+        return $page === Page::Index ? new PageHeading(subheading: __('Posts published more than 90 days ago, for corrections and search updates.')) : null;
     }
 
     public function query(Builder $query): Builder

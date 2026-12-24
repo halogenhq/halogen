@@ -92,6 +92,27 @@ describe('RichEditorField', () => {
         expect(end).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps every image attached, at once and one after the other', async () => {
+        let uploads = 0;
+        const request = vi.fn(async () => ({ status: 200, data: `{"token":"tok${++uploads}"}`, headers: {} }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        URL.createObjectURL = vi.fn(() => 'blob:preview');
+        const { onChange } = controlled(null, (props) => (
+            <RichEditorField component={body} target={{ resource: 'posts' }} {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        const image = (name: string) => new File(['png'], name, { type: 'image/png' });
+        const tokens = () => String(onChange.mock.lastCall?.[0]).match(/tok\d/g);
+        fireEvent.change(input, { target: { files: [image('a.png'), image('b.png')] } });
+        await waitFor(() => expect(tokens()).toEqual(['tok1', 'tok2']));
+        fireEvent.change(input, { target: { files: [image('c.png')] } });
+        await waitFor(() => expect(tokens()).toEqual(['tok1', 'tok2', 'tok3']));
+        fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
+        expect(onChange.mock.lastCall?.[0]).toMatch(/^(<img[^>]*>){3}<hr>/);
+    });
+
     const article = {
         ...body,
         toolbarButtons: [

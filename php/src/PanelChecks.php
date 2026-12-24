@@ -8,12 +8,14 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
+use Halogen\Assistant\AssistantProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
+use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
@@ -22,6 +24,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\TenancyProblems;
 use Halogen\Transfers\TransferProblems;
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,7 +43,7 @@ final readonly class PanelChecks
         private UserNotifications $notifications,
         private ActivityProblems $activity,
         private RelationManagers $managers,
-        private ResourceActions $actions,
+        private Gate $gate,
     ) {}
 
     /**
@@ -53,10 +56,13 @@ final readonly class PanelChecks
     public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): Declarations
     {
         $modules = new AssetModules($panel);
+        // A request under debug checks the panel too, and its user may see fewer actions than the code places.
+        $actions = new ResourceActions($this->container, ResourceAccess::open($this->gate));
         $checked = [...$resources, ...AccountResource::of($panel, $this->container)];
         $problems = [
             ...AccountProblems::of($panel),
-            ...ProgramProblems::of($panel, $resources, $this->managers, $this->actions),
+            ...ProgramProblems::of($panel, $resources, $this->managers, $actions),
+            ...AssistantProblems::of($panel, $resources, $actions),
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
@@ -86,6 +92,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
+        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
     }
 }

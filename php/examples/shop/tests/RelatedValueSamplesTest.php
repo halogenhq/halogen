@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use App\Admin\CategoryResource;
+use App\Admin\Plugins\ReorderPoints;
 use App\Admin\TagResource;
 use App\Enums\Role;
 use App\Models\Product;
 use App\Models\Tag;
-use App\Plugins\ReorderPoints;
 use Docs\RelatedValues\Options\ProductResource as ChosenTags;
 use Docs\RelatedValues\ProductResource;
 use Docs\RelatedValues\ReorderedProductResource;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\RelationManagers;
 
+// #region getting-started/tutorial-orders/view-page-5
 use App\Models\Order;
 use App\Models\OrderItem;
 use Halogen\Eloquent\Columns;
@@ -47,3 +48,4 @@ final class OrderItems extends RelationManager
         ]);
     }
 }
+// #endregion getting-started/tutorial-orders/view-page-5

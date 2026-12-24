@@ -556,7 +556,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         engine,
         write_facts,
         record_writes,
-        change_items(resource),
+        change_items(declaration),
         database(),
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),

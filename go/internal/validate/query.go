@@ -62,7 +62,7 @@ func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, targe
 			continue
 		}
 		own := field.RulesOn(schema.OperationCreate, false)
-		rule, err := chosenRule(ctx, field)
+		rule, err := ChosenRule(ctx, field)
 		if err != nil {
 			return nil, nil, err
 		}

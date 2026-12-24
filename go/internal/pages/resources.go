@@ -67,6 +67,7 @@ type ResourcesIndex struct {
 	BulkActions         *inertia.Prop                       `json:"bulkActions,omitzero"`
 	Can                 *inertia.Prop                       `json:"can,omitzero"`
 	CanCreate           *inertia.Prop                       `json:"canCreate,omitzero"`
+	FilterForms         *inertia.Prop                       `json:"filterForms,omitzero"`
 	FilterIndicators    *inertia.Prop                       `json:"filterIndicators,omitzero"`
 	Filters             *inertia.Prop                       `json:"filters,omitzero"`
 	FooterWidgets       []schema.Widget                     `json:"footerWidgets"`

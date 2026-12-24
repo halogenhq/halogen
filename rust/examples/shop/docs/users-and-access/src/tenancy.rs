@@ -59,7 +59,6 @@ pub mod define_tenant_membership {
 }
 
 pub mod register_tenant_model {
-    //#region users-and-access/tenancy/set-up-2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -69,13 +68,13 @@ pub mod register_tenant_model {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenancy/set-up-2
             .tenant::<Store>()
+        //#endregion users-and-access/tenancy/set-up-2
     }
-    //#endregion users-and-access/tenancy/set-up-2
 }
 
 pub mod choose_url_key {
-    //#region users-and-access/tenancy/set-up-3
     use halogen::Panel;
     use halogen_react::React;
 
@@ -85,11 +84,12 @@ pub mod choose_url_key {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenancy/set-up-3
             .tenant::<Store>()
             .tenant_slug_attribute(Store::slug)
             .tenant_route_prefix("store")
+        //#endregion users-and-access/tenancy/set-up-3
     }
-    //#endregion users-and-access/tenancy/set-up-3
 }
 
 pub mod choose_default_store {

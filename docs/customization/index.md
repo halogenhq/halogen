@@ -4,6 +4,7 @@ description: Choose how to change the look of a panel, add your own content to i
 type: explanation
 related:
   - customization/custom-components
+  - customization/panel-controls
   - customization/themes
   - plugins/index
   - panels/custom-pages
@@ -47,8 +48,8 @@ If no field, column or filter fits your data, you may write a [custom component]
 
 There are two ways to write one:
 
-- A React component uses the panel's own components and Tailwind classes. Choose this for your own application.
-- A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in a panel that isn't drawn with React, so choose it for a plugin that you want to share.
+- A component for your panel's renderer uses [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
+- A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in every panel, whichever renderer draws it, so choose it for a plugin that you want to share.
 
 ## Sharing your changes
 
@@ -62,9 +63,9 @@ Commands such as `make:halogen-resource` write files from templates. If you chan
 
 Your components run in the browser, so a user can read everything they receive. Load the data and check permissions on the server, and send only what the user may see. For example, a notice about low stock receives a number that the server counted. The browser only decides how to draw it.
 
-## Replacing React [#renderer-integration]
+## Writing your own renderer [#renderer-integration]
 
-A renderer is the package that draws the panel in the browser. Halogen has one, which uses React. If you want to draw the whole panel with another framework, you may write your own. This is a large task, because it has to draw every page and component that Halogen has.
+A renderer is the package that draws the panel in the browser, and your panel names the one it uses. If you want to draw the whole panel in your own way, or with another framework, you may write one. This is a large task, because it has to draw every page and component that Halogen has.
 
 :::rust
 Implement `Renderer` in a crate of its own, which embeds the files that your frontend builds:
@@ -106,7 +107,7 @@ These values describe your package:
 | Files | `ASSETS`, `DIST` | `Assets` | `directory` | The built files:rust[, and their directory during development]. |
 | Shared code | `SHARED_MODULES` | `SharedModules` | `sharedModules` | The packages that components share with the panel, each with its file. |
 | Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | `pages`, `extension` | The directory and the file extension of your pages, so the panel can load the first one early. |
-| Templates | `STUBS` | `Stubs` | `stubs` | The :rust[six]:go[six]:php[five] [templates](../reference/commands.md#generators) that commands write components from. |
+| Templates | `STUBS` | `Stubs` | `stubs` | The six [templates](../reference/commands.md#generators) that commands write components from. |
 
 A component must run on the same copy of a package as the panel. :rust[`SHARED_MODULES`]:go[`SharedModules`]:php[`sharedModules`] lists the packages of your framework. Halogen adds four packages of its own to that list, and your bundle must have a file for each:
 
@@ -126,9 +127,9 @@ Use it in a panel with `.renderer::<Svelte>()`. Then test it using `assert_rende
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-2]{meta='title="tests/conforms.rs"'}
 
 :::php
-Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files.
+Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files. Then test it using `assertRendererConforms(Svelte::class)` of `InteractsWithPanels`, which fails if a file, page or template is missing.
 :::
 
 :::go
-`Register` serves the files. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.
+`Register` serves the files, with the `Serve` method of `RendererBundle`. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.
 :::

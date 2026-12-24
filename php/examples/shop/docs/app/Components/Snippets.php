@@ -12,22 +12,34 @@ final class Snippets
 {
     public static function one(): Panel
     {
-        // #region extending/custom-components/7
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/custom-components/7
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->components(['StockStepper']),
             ]);
         // #endregion extending/custom-components/7
     }
 
-    public static function both(): Panel
+    public static function elements(): Panel
     {
-        // #region extending/asset-modules/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/custom-elements/5
+            ->assetModules([
+                AssetModule::make('/halogen/elements.js')->components(['StockStepper']),
+            ]);
+        // #endregion extending/custom-elements/5
+    }
+
+    public static function both(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            // #region extending/asset-modules/1
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')
                     ->components(['StockStepper', 'StockLevel', 'StockLevelEntry'])
@@ -39,10 +51,10 @@ final class Snippets
 
     public static function styled(): Panel
     {
-        // #region extending/asset-modules/stylesheet
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region extending/asset-modules/stylesheet
             ->stylesheet('/css/print.css');
         // #endregion extending/asset-modules/stylesheet
     }

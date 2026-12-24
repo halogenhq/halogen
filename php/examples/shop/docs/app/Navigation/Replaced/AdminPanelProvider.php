@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Navigation\Replaced;
 
-// #region panels/navigation/5
 use App\Admin\CategoryResource;
 use App\Admin\ProductResource;
 use App\Admin\TagResource;
@@ -20,10 +19,11 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/navigation/5
             ->resources([ProductResource::class, CategoryResource::class, TagResource::class])
             ->navigationItems([
                 NavigationItem::for(CategoryResource::class)->parentItem(ProductResource::class),
             ]);
+        // #endregion panels/navigation/5
     }
 }
-// #endregion panels/navigation/5

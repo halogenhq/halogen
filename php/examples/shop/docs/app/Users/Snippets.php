@@ -22,10 +22,10 @@ final class Snippets
 {
     public static function accounts(): Panel
     {
-        // #region users-and-access/index/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/index/1
             ->passwordReset()
             ->profile(ProfilePage::class);
         // #endregion users-and-access/index/1
@@ -33,50 +33,50 @@ final class Snippets
 
     public static function hidden(): Panel
     {
-        // #region users-and-access/login/without-revealable-passwords
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/without-revealable-passwords
             ->withoutRevealablePasswords();
         // #endregion users-and-access/login/without-revealable-passwords
     }
 
     public static function timebox(): Panel
     {
-        // #region users-and-access/login/2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/2
             ->timebox(800);
         // #endregion users-and-access/login/2
     }
 
     public static function username(): Panel
     {
-        // #region users-and-access/login/login-field
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/login-field
             ->loginField('username');
         // #endregion users-and-access/login/login-field
     }
 
     public static function socialLogin(): Panel
     {
-        // #region users-and-access/social-login/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/social-login/1
             ->socialLogin([SocialProvider::make('github'), SocialProvider::make('google')]);
         // #endregion users-and-access/social-login/1
     }
 
     public static function socialButtons(): Panel
     {
-        // #region users-and-access/social-login/4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/social-login/4
             ->socialLogin([
                 SocialProvider::make('google')->label('Shop account')->icon(Icon::KeyRound),
                 SocialProvider::make('gitlab')->label('GitLab')->scopes(['read_api']),
@@ -86,10 +86,10 @@ final class Snippets
 
     public static function emailChange(): Panel
     {
-        // #region users-and-access/profile/3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/3
             ->profile(ProfilePage::class)
             ->emailChangeVerification();
         // #endregion users-and-access/profile/3
@@ -97,10 +97,10 @@ final class Snippets
 
     public static function impersonation(): Panel
     {
-        // #region users-and-access/impersonation/panel
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/impersonation/panel
             ->impersonation()
             ->resources([TeamResource::class]);
         // #endregion users-and-access/impersonation/panel
@@ -108,50 +108,50 @@ final class Snippets
 
     public static function ownLoginForm(): Panel
     {
-        // #region users-and-access/login/customize-auth-pages-2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/customize-auth-pages-2
             ->login(TeamLogin::class);
         // #endregion users-and-access/login/customize-auth-pages-2
     }
 
     public static function ownLoginPage(): Panel
     {
-        // #region users-and-access/login/without-login
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/login/without-login
             ->withoutLogin();
         // #endregion users-and-access/login/without-login
     }
 
     public static function passwordReset(): Panel
     {
-        // #region users-and-access/password-reset/password-reset
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/password-reset/password-reset
             ->passwordReset();
         // #endregion users-and-access/password-reset/password-reset
     }
 
     public static function passwordResetPages(): Panel
     {
-        // #region users-and-access/password-reset/password-reset-pages
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/password-reset/password-reset-pages
             ->passwordResetPages(ForgotPassword::class, NewPassword::class);
         // #endregion users-and-access/password-reset/password-reset-pages
     }
 
     public static function registration(): Panel
     {
-        // #region users-and-access/registration/3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/registration/3
             ->registration(RegisterPage::class)
             ->emailVerification();
         // #endregion users-and-access/registration/3
@@ -159,40 +159,40 @@ final class Snippets
 
     public static function emailVerification(): Panel
     {
-        // #region users-and-access/registration/email-verification-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/registration/email-verification-1
             ->emailVerification();
         // #endregion users-and-access/registration/email-verification-1
     }
 
     public static function profile(): Panel
     {
-        // #region users-and-access/profile/profile
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/profile
             ->profile(ProfilePage::class);
         // #endregion users-and-access/profile/profile
     }
 
     public static function passwordConfirmation(): Panel
     {
-        // #region users-and-access/profile/password-confirmation-2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/password-confirmation-2
             ->passwordConfirmation(seconds: 15 * 60);
         // #endregion users-and-access/profile/password-confirmation-2
     }
 
     public static function accountDeletion(): Panel
     {
-        // #region users-and-access/profile/account-deletion
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/account-deletion
             ->profile(ProfilePage::class)
             ->accountDeletion();
         // #endregion users-and-access/profile/account-deletion
@@ -200,10 +200,10 @@ final class Snippets
 
     public static function accountDeletionFor(): Panel
     {
-        // #region users-and-access/profile/delete-account-panel
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/delete-account-panel
             ->profile(ProfilePage::class)
             ->accountDeletionFor('deleteOwnAccount');
         // #endregion users-and-access/profile/delete-account-panel
@@ -211,10 +211,10 @@ final class Snippets
 
     public static function handOver(): Panel
     {
-        // #region users-and-access/profile/hand-over-orders
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/profile/hand-over-orders
             ->profile(ProfilePage::class)
             ->accountDeletion()
             ->onAccountDeletion(function (User $user): void {

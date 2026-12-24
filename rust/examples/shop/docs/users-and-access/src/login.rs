@@ -1,7 +1,6 @@
 //! The samples of docs/users/login.md.
 
 pub mod limit_failed_logins {
-    //#region users-and-access/login/1
     use halogen::Panel;
     use halogen_react::React;
     use laravel::rate_limit::Limit;
@@ -12,13 +11,13 @@ pub mod limit_failed_logins {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/login/1
             .login_rate_limit(Limit::per_minute(10))
+        //#endregion users-and-access/login/1
     }
-    //#endregion users-and-access/login/1
 }
 
 pub mod make_every_attempt_take {
-    //#region users-and-access/login/2
     use halogen::Panel;
     use halogen_react::React;
     use laravel::time::ToSpan;
@@ -29,9 +28,10 @@ pub mod make_every_attempt_take {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/login/2
             .timebox(800.milliseconds())
+        //#endregion users-and-access/login/2
     }
-    //#endregion users-and-access/login/2
 }
 
 pub mod lay_out_login_form {
@@ -62,7 +62,6 @@ pub mod lay_out_login_form {
 
 pub mod lay_out_login_form_2 {
     use super::lay_out_login_form as login;
-    //#region users-and-access/login/customize-auth-pages-2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -72,9 +71,10 @@ pub mod lay_out_login_form_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/login/customize-auth-pages-2
             .login::<login::TeamLogin>()
+        //#endregion users-and-access/login/customize-auth-pages-2
     }
-    //#endregion users-and-access/login/customize-auth-pages-2
 }
 
 pub mod arrange_supplied_fields {
@@ -177,7 +177,6 @@ pub mod collect_extra_input {
 }
 
 pub mod hide_reveal_button {
-    //#region users-and-access/login/without-revealable-passwords
     use halogen::Panel;
     use halogen_react::React;
 
@@ -187,9 +186,10 @@ pub mod hide_reveal_button {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/login/without-revealable-passwords
             .without_revealable_passwords()
+        //#endregion users-and-access/login/without-revealable-passwords
     }
-    //#endregion users-and-access/login/without-revealable-passwords
 }
 
 pub mod log_in_by_username {
@@ -217,7 +217,6 @@ pub mod log_in_by_username {
 }
 
 pub mod use_own_login_page {
-    //#region users-and-access/login/without-login
     use halogen::Panel;
     use halogen_react::React;
 
@@ -227,9 +226,10 @@ pub mod use_own_login_page {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/login/without-login
             .without_login()
+        //#endregion users-and-access/login/without-login
     }
-    //#endregion users-and-access/login/without-login
 }
 
 pub mod record_own_login {

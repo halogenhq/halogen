@@ -148,6 +148,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/filters/query-filter-toggle", preview!(table: Product, ProductPolicy, tables_filters::filters::query_filter::toggle::table)),
         ("tables/filters/query-filter-4", preview!(table: Order, OrderPolicy, tables_filters::filters::query_filter::default::table)),
         ("tables/filters/query-filter-5", preview!(table: Product, ProductPolicy, tables_filters::filters::query_filter::schema::table)),
+        ("tables/filters/form-relationship", preview!(table: Order, OrderPolicy, tables_filters::filters::query_filter::related::table)),
         ("tables/filters/indicators", preview!(table: Product, ProductPolicy, tables_filters::filters::query_filter::schema::chips)),
         ("tables/filters/indicator-removable", preview!(table: Product, ProductPolicy, tables_filters::filters::query_filter::schema::whole_filter)),
         ("tables/filters/filter-layout-1", preview!(table: Order, OrderPolicy, tables_filters::filters::filter_layout::keep_filters_behind_filters::table)),

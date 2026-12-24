@@ -3,6 +3,7 @@ import {
     type CustomFilterProps,
     type ResponsiveCount,
     type Filter,
+    type FilterForm,
     type FiltersFormSection,
     type FiltersLayout,
     type FilterValue,
@@ -60,6 +61,8 @@ export type FiltersProps = {
     // The `filter[..]` values that the list applied, by filter name.
     values: Record<string, FilterValue>;
     labels: FilterLabels;
+    // What the applied filters' forms hold, by filter name.
+    forms?: Record<string, FilterForm>;
     // A relationship filter searches its options under it.
     optionsUrl: string;
     onApply: (values: Record<string, FilterValue>) => void;
@@ -98,7 +101,18 @@ type FormProps = FiltersProps & {
     ref?: Ref<HTMLFormElement>;
 };
 
-export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied, body, ref }: FormProps) {
+export function FiltersForm({
+    table,
+    values,
+    labels,
+    forms,
+    optionsUrl,
+    onApply,
+    deferred,
+    onApplied,
+    body,
+    ref,
+}: FormProps) {
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
     const [added, setAdded] = useState<string[]>([]);
@@ -140,6 +154,8 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
             key={filter.name}
             filter={filter}
             value={draft[filter.name]}
+            applied={values[filter.name]}
+            form={forms?.[filter.name]}
             onChange={(value) => change(filter, value)}
             labels={labels[filter.name] ?? {}}
             optionsUrl={optionsUrl}

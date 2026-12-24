@@ -90,7 +90,6 @@ pub mod show_list_records {
 }
 
 pub mod panel_on_the_server {
-    //#region test-and-deploy/performance/server-rendering-panel
     use halogen::Panel;
     use halogen_react::React;
 
@@ -100,7 +99,8 @@ pub mod panel_on_the_server {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region test-and-deploy/performance/server-rendering-panel
             .ssr()
+        //#endregion test-and-deploy/performance/server-rendering-panel
     }
-    //#endregion test-and-deploy/performance/server-rendering-panel
 }

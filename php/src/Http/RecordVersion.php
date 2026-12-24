@@ -19,8 +19,27 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class RecordVersion
 {
+    /**
+     * None for a resource whose last save wins.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public static function of(Resource $resource, Model $record): int|string|null
+    {
+        return $resource->hasVersionCheck() ? self::current($resource, $record) : null;
+    }
+
+    /**
+     * @param  string|null  $seen  The one that a request carries.
+     * @param  Resource<*>  $resource
+     */
+    public static function isStale(Resource $resource, Model $record, ?string $seen): bool
+    {
+        return $seen !== null && $resource->hasVersionCheck() && ! hash_equals((string) self::current($resource, $record), $seen);
+    }
+
     /** @param Resource<*> $resource */
-    public static function of(Resource $resource, Model $record): int|string
+    public static function current(Resource $resource, Model $record): int|string
     {
         $store = $resource->recordStore();
         if ($store instanceof VersionsRecords) {

@@ -12,19 +12,57 @@ related:
 
 ## Introduction
 
-Halogen adds commands that write the first version of your resources, pages and widgets. Others check your panels or clean up old files. You may run them with the `laravel` tool in your application's directory:
+Halogen adds commands that write the first version of your resources, pages and widgets. Others check your panels or clean up old files. :rust[You may run them with the `laravel` tool in your application's directory:]:go[You may run them with the `laravel` tool in your application's directory:]:php[You run them with Artisan in your application's directory:]
 
+:::rust
 ```sh
 laravel make:halogen-resource Product --generate
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-resource Product --generate
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-resource Product
+```
+:::
 
 To see every option of a command, put `help` before its name:
 
+:::rust
 ```sh
 laravel help make:halogen-resource
 ```
+:::
 
+:::go
+```sh
+laravel help make:halogen-resource
+```
+:::
+
+:::php
+```sh
+php artisan help make:halogen-resource
+```
+:::
+
+:::rust
 On a production server, run the same commands with your application's binary, as in `./shop halogen:doctor`.
+:::
+
+:::go
+On a production server, run the same commands with your application's binary, as in `./shop halogen:doctor`.
+:::
+
+:::php
+The commands come with the package, so there is nothing to register. If you leave out a name, the command asks for it.
+:::
 
 :::rust
 Before you have a panel, the commands come with `HalogenServiceProvider`. [Add it to your providers](../getting-started/installation.md) before you install Halogen. Once your application has a panel, the panel brings the same commands.
@@ -58,14 +96,25 @@ cargo add --dev halogen --features contract-checks
 
 :::go
 ```sh
-laravel halogen:install --renderer halogenhq.dev/halogen/react
+laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. You need `--renderer` only the first time.
 :::
 
-The command keeps the files you already have. You may run it again with any of these flags to add a feature:
+:::php
+```sh
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
+```
 
+It writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
+
+The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
+:::
+
+:rust[The command keeps the files you already have. You may run it again with any of these flags to add a feature:]:go[The command keeps the files you already have. You may run it again with any of these flags to add a feature:]:php[You may add any of these flags. On a panel that you already have, the command adds the migrations and leaves the method in your panel to you:]
+
+:::rust
 | Flag | Adds |
 |---|---|
 | `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
@@ -73,10 +122,38 @@ The command keeps the files you already have. You may run it again with any of t
 | `--activity-log` | The [activity log](../resources/activity-log.md). |
 | `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
 | `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
-| `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which :rust[the command adds if you have none]:go[you add with the line that the command prints]. |
-| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md):go[, with the [MCP server](../ai-and-api/mcp-server.md)]. |
+| `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which the command adds if you have none. |
+| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
 | `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
 | `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+:::
+
+:::go
+| Flag | Adds |
+|---|---|
+| `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
+| `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--activity-log` | The [activity log](../resources/activity-log.md). |
+| `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
+| `--imports` | A table that remembers which rows an [import](../resources/importing.md) has written. An import also needs the workflow tables, which you add with the line that the command prints. |
+| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md), with the [MCP server](../ai-and-api/mcp-server.md). |
+| `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. |
+| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+:::
+
+:::php
+| Flag | Adds |
+|---|---|
+| `--notifications` | The [bell](../panels/notifications.md#database) that keeps each user's messages. |
+| `--saved-views` | [Saved views](../tables/tabs-and-saved-views.md#saved-views) of a list. |
+| `--activity-log` | The [activity log](../resources/activity-log.md). |
+| `--discussions` | [Comments](../panels/collaboration.md#discussions) on a record or a page, with the bell. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md#collaborative-editing). |
+| `--ai` | [Access tokens](../ai-and-api/access-tokens.md) and the tables for [connecting AI apps](../ai-and-api/oauth.md). |
+| `--assistant` | The [assistant's](../ai-and-api/assistant.md) conversations and saved screens. It needs the `laravel/ai` package. |
+| `--agents` | A skill for your [coding agent](../getting-started/ai-coding-agents.md). The command also prints how to connect the agent to the [development server](#halogenmcp). |
+:::
 
 Follow the steps it prints, then run your migrations. The [installation guide](../getting-started/installation.md) goes through them one by one.
 
@@ -88,19 +165,61 @@ While you develop and test, the first panel lets in every user who is signed in:
 
 This command creates a user who can log in. It asks for whatever you leave out:
 
+:::rust
 ```sh
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
+:::
 
+:::go
+```sh
+laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-user --name="Olivia Martin" --email=admin@example.com --verified
+```
+:::
+
+:::rust
 | Option | Does |
 |---|---|
 | `--name` | Set the name. The command asks for it only if your user model has a `name`. |
 | `--email` | Set the email address. |
 | `--password` | Set the password without a prompt. It then stays in your shell's history. |
-| `--verified` | Mark the email address as verified. :rust[The command has this option only if your user model has]:go[It fails unless your user model has] an `email_verified_at` column. |
+| `--verified` | Mark the email address as verified. The command has this option only if your user model has an `email_verified_at` column. |
 | `--role` and others | Set a column that holds one of your enums, such as `role`. The command asks for it if you leave it out. |
 | `--is-admin` and others | Turn on a boolean column whose name starts with `is_`. |
 | `--force` | Create the user even if no panel lets them in. |
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--name` | Set the name. The command asks for it only if your user model has a `name`. |
+| `--email` | Set the email address. |
+| `--password` | Set the password without a prompt. It then stays in your shell's history. |
+| `--verified` | Mark the email address as verified. It fails unless your user model has an `email_verified_at` column. |
+| `--role` and others | Set a column that holds one of your enums, such as `role`. The command asks for it if you leave it out. |
+| `--is-admin` and others | Turn on a boolean column whose name starts with `is_`. |
+| `--force` | Create the user even if no panel lets them in. |
+:::
+
+:::php
+| Option | Does |
+|---|---|
+| `--name` | Set the name. |
+| `--email` | Set the email address. |
+| `--password` | Set the password without a prompt. It then stays in your shell's history. |
+| `--verified` | Mark the email address as verified. |
+| `--set` | Set another column, as in `--set=role=admin`. You may repeat it. |
+| `--panel` | Create a user of this panel, in the model of its guard. |
+| `--force` | Create the user even if no panel lets them in. |
+
+The command also asks for each column that your model casts to an enum, and for booleans such as `is_admin`.
+:::
 
 Before it keeps the user, the command asks your panels' [access rules](../users/index.md) whether one of them lets the user in. If none does, it creates nothing and tells you so. You would otherwise have an account that can't log in.
 
@@ -133,24 +252,63 @@ A command that needs no model, such as the one for a cluster, refuses the first 
 Each command prints the line that registers what it wrote, such as `.Resources(Products())`. Add it to your panel or resource.
 :::
 
+:::php
+| Option | Does |
+|---|---|
+| `--panel` | Choose the panel, by its ID. The default is `admin`. |
+| `--force`, `-f` | Replace a file that exists. Without it, the command stops. |
+
+The classes go to a directory named after the panel, such as `app/Admin`. Each command prints the line that registers what it wrote. Add it to your panel or resource.
+:::
+
 ### make:halogen-resource
 
-This command writes a [resource](../resources/index.md) for a model, with its :rust[policy and test]:go[access rules and test]:
+This command writes a [resource](../resources/index.md) for a model, with its :rust[policy and test]:go[access rules and test]:php[policy]:
 
+:::rust
 ```sh
 laravel make:halogen-resource Product --generate --view
 ```
+:::
 
+:::go
+```sh
+laravel make:halogen-resource Product --generate --view
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-resource Product
+```
+:::
+
+:::rust
 | Option | Does |
 |---|---|
 | `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
-| `--all` | Write a resource for every model that has none. Leave out the model:rust[, `--path`] and the title column. |
+| `--all` | Write a resource for every model that has none. Leave out the model, `--path` and the title column. |
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
+| `--record-title-attribute` | Name each record by this column, such as `sku`. |
+| `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
+| `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
+| `--all` | Write a resource for every model that has none. Leave out the model and the title column. |
+:::
+
+:::php
+The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too.
+:::
 
 :::warning
-The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.
+:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[The policy it writes refuses everyone. [Say who may do what](../users/policies.md) before you open the resource.]
 :::
 
 ### make:halogen-relation-manager
@@ -173,32 +331,68 @@ laravel make:halogen-relation-manager Customer Orders --generate
 It works with `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 :::
 
+:::php
+```sh
+php artisan make:halogen-relation-manager Customer orders
+```
+
+It reads the table of the related model and fills in the fields, the columns and the filters.
+:::
+
 Halogen fills in the owner's key when a record is saved, so the form doesn't need a field for it.
 
 ### make:halogen-exporter
 
-This command adds an [export](../resources/exporting.md) of the table's columns, as a CSV file:
+This command adds an [export](../resources/exporting.md) of the table's columns:rust[, as a CSV file]:go[, as a CSV file]:php[ to a resource, as a CSV file]:
 
+:::rust
 ```sh
 laravel make:halogen-exporter Order --generate
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-exporter Order --generate
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-exporter Order --generate
+```
+:::
 
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Export the model's own columns too. |
-| `--xlsx` | Write an Excel workbook in the queue, :rust[instead of]:go[beside] the CSV file. |
+| :rust[`--generate`, `-G`]:go[`--generate`, `-G`]:php[`--generate`] | Export the model's own columns too. |
+| `--xlsx` | Write an Excel workbook in the queue, :rust[instead of]:go[beside]:php[beside] the CSV file.:php[ It needs OpenSpout [5.16.1 or later](../resources/exporting.md).] |
 
 ### make:halogen-importer
 
 This command adds an [import](../resources/importing.md). The rows are saved through your resource's form, so the form needs a field for each column you import:
 
+:::rust
 ```sh
 laravel make:halogen-importer Customer
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-importer Customer
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-importer Customer
+```
+:::
 
 ### make:halogen-action [#makehalogen-action]
 
-This command writes an [action](../actions/index.md) and its test:
+This command writes an [action](../actions/index.md):rust[ and its test]:go[ and its test]:
 
 :::rust
 ```sh
@@ -212,22 +406,42 @@ laravel make:halogen-action MarkAsShipped --model Order
 ```
 :::
 
+:::php
+```sh
+php artisan make:halogen-action MarkAsShipped --model=Order --test
+```
+:::
+
 | Option | Does |
 |---|---|
-| :rust[`--resource`]:go[`--model`] | Choose the :rust[resource]:go[model] whose records it runs on. |
+| :rust[`--resource`]:go[`--model`]:php[`--model`, `-m`] | Choose the :rust[resource]:go[model]:php[model] whose records it runs on. |
 | `--bulk` | Run it on the [selected records](../actions/bulk-actions.md). |
-| `--page` | Write an action for the header of a page, such as `--page Reports`. Leave out :rust[`--resource`]:go[`--model`] and `--bulk`. |
+| `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out :rust[`--resource`]:go[`--model`]:php[`--model`] and `--bulk`. |
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
 
-The command prints where to add the action.
+:php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
 
 ### make:halogen-page
 
 This command writes a [page of your own](../panels/custom-pages.md):
 
+:::rust
 ```sh
 laravel make:halogen-page StoreSettings --form
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-page StoreSettings --form
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-page StoreSettings --form
+```
+:::
 
 | Option | Writes |
 |---|---|
@@ -240,7 +454,19 @@ laravel make:halogen-page StoreSettings --form
 | `--tenant-registration` | A page to [open a new store](../users/tenant-domains-and-billing.md#register-a-store). |
 | `--tenant-profile` | A page to edit the current store. |
 
-The two store pages read the model from the page's name. To name it yourself, add `--model`. :rust[If you have more than one panel, choose one with `--panel`, as in `--panel Wholesale`.]
+:::rust
+The two store pages read the model from the page's name. To name it yourself, add `--model`. If you have more than one panel, choose one with `--panel`, as in `--panel Wholesale`.
+:::
+
+:::go
+The two store pages read the model from the page's name. To name it yourself, add `--model`.
+:::
+
+:::php
+The two store pages use the tenant of your panel. If the panel has none yet, name the model with `--model`.
+
+To write another dashboard, run `php artisan make:halogen-dashboard Sales`. Add `--home` to make it the first page of the panel.
+:::
 
 ### make:halogen-widget
 
@@ -273,9 +499,23 @@ laravel make:halogen-widget RecentOrders --table --model Order
 | `--model` | Use the records of this model. |
 :::
 
+:::php
+```sh
+php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
+```
+
+| Option | Does |
+|---|---|
+| `--stats` | Write a row of figures. This is the default. |
+| `--chart` | Write a chart. |
+| `--table` | List the records of the resource that you name with `--resource`. |
+| `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
+| `--model` | Count the records of this model, for figures and charts. |
+:::
+
 ### make:halogen-panel
 
-This command writes [another panel](../panels/index.md#multiple-panels):
+:rust[This command writes [another panel](../panels/index.md#multiple-panels):]:go[This command writes [another panel](../panels/index.md#multiple-panels):]:php[Halogen for Laravel PHP has no such command. The installer writes [another panel](../panels/index.md#multiple-panels) when you give it a name:]
 
 :::rust
 ```sh
@@ -287,28 +527,65 @@ It writes `src/wholesale/mod.rs` and adds the panel to `src/app.rs`.
 
 :::go
 ```sh
-laravel make:halogen-panel Wholesale --renderer halogenhq.dev/halogen/react
+laravel make:halogen-panel Wholesale --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 It writes `wholesale/panel.go` and its test.
+:::
+
+:::php
+```sh
+php artisan halogen:install wholesale --renderer='Halogen\{Renderer}\{Renderer}'
+```
+
+It writes `app/Providers/WholesalePanelProvider.php` and its test.
 :::
 
 ### make:halogen-cluster
 
 This command writes a [cluster](../panels/navigation.md#clusters), which groups pages under one item of the menu:
 
+:::rust
 ```sh
 laravel make:halogen-cluster Catalog
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-cluster Catalog
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-cluster Catalog
+```
+:::
 
 ### make:halogen-component
 
 This command writes a [component of your own](../customization/custom-components.md), with its code for the server and the browser:
 
+:::rust
 ```sh
 laravel make:halogen-component StockGauge --column
 ```
+:::
 
+:::go
+```sh
+laravel make:halogen-component StockGauge --column
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-component StockGauge --column
+```
+:::
+
+:::rust
 | Option | Writes |
 |---|---|
 | No option | A form field. |
@@ -317,16 +594,52 @@ laravel make:halogen-component StockGauge --column
 | `--element` | A [custom element](../customization/custom-elements.md), which needs no build step. |
 | `--widget` | A widget. It needs `--element`. |
 | `--hook` | A [render hook](../customization/render-hooks.md). It needs `--element`. |
+:::
+
+:::go
+| Option | Writes |
+|---|---|
+| No option | A form field. |
+| `--column` | A table column. |
+| `--entry` | An entry of an infolist. |
+| `--element` | A [custom element](../customization/custom-elements.md), which needs no build step. |
+| `--widget` | A widget. It needs `--element`. |
+| `--hook` | A [render hook](../customization/render-hooks.md). It needs `--element`. |
+:::
+
+:::php
+| Option | Writes |
+|---|---|
+| No option | A form field. |
+| `--column` | A table column. |
+| `--entry` | An entry of an infolist. |
+| `--element` | A [custom element](../customization/custom-elements.md), which needs no build step. |
+| `--hook` | A [render hook](../customization/render-hooks.md). It needs `--element`. |
+:::
 
 ### make:halogen-theme
 
 This command writes `resources/css/halogen/theme.css`, the start of [a theme](../customization/themes.md#compiling-your-own-stylesheet):
 
+:::rust
 ```sh
 laravel make:halogen-theme
 ```
+:::
 
-To write a theme that you can share, give it a name and add :rust[`--crate`]:go[`--module`]:
+:::go
+```sh
+laravel make:halogen-theme
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-theme
+```
+:::
+
+To write a theme that you can share, give it a name and add :rust[`--crate`]:go[`--module`]:php[`--package`]:
 
 :::rust
 ```sh
@@ -337,6 +650,12 @@ laravel make:halogen-theme Soft --crate --vendor acme
 :::go
 ```sh
 laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/halogen-soft-theme
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-theme Soft --package --vendor=acme
 ```
 :::
 
@@ -356,21 +675,41 @@ laravel make:halogen-icon-set Phosphor --vendor acme --repository https://github
 ```
 :::
 
+:::php
+```sh
+php artisan make:halogen-icon-set Phosphor --vendor=acme
+```
+:::
+
 Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
 
 ### make:halogen-plugin
 
 This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
 
+:::rust
 ```sh
 laravel make:halogen-plugin StockAlerts --element
 ```
+:::
+
+:::go
+```sh
+laravel make:halogen-plugin StockAlerts --element
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-plugin StockAlerts --element
+```
+:::
 
 | Option | Does |
 |---|---|
 | `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
-| :rust[`--crate`]:go[`--module`] | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
-| `--migration` | Add a table of its own. It needs :rust[`--crate`]:go[`--module`]. |
+| :rust[`--crate`]:go[`--module`]:php[`--package`] | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
+| `--migration` | Add a table of its own. It needs :rust[`--crate`]:go[`--module`]:php[`--package`]. |
 
 ### Options of a package [#package-options]
 
@@ -378,7 +717,7 @@ A theme, an icon set or a plugin to share gets a directory of its own under `pac
 
 | Option | Does |
 |---|---|
-| `--vendor` | Put your name before the package's, as in `acme-halogen-soft-theme`. |
+| `--vendor` | Put your name before the package's, as in :rust[`acme-halogen-soft-theme`]:go[`acme-halogen-soft-theme`]:php[`acme/halogen-soft-theme`]. |
 | `--repository` | Give the address of its repository.:go[ You need it, because the module's path comes from it.] |
 
 To use the package in your application, [install it](../plugins/index.md#install) like any other.
@@ -387,9 +726,23 @@ To use the package in your application, [install it](../plugins/index.md#install
 
 If you make the same change after every command, you may change the template it writes from. Copy the templates into your application first:
 
+:::rust
 ```sh
 laravel halogen:stubs
 ```
+:::
+
+:::go
+```sh
+laravel halogen:stubs
+```
+:::
+
+:::php
+```sh
+php artisan vendor:publish --tag=halogen-stubs
+```
+:::
 
 They go to `stubs/halogen`. Change the ones you want and delete the rest, since a command uses Halogen's own template when yours is missing. Running it again brings back missing files, but keeps the ones you changed. To replace those too, add `--force`.
 
@@ -399,6 +752,10 @@ For example, change `policy.rs.stub` to start each policy with your own rules. K
 
 :::go
 For example, change `resource.go.stub` to start each resource with your own access rules. Keep the words in double braces, such as `{{.Model}}`, which the command fills in.
+:::
+
+:::php
+For example, change `resource.stub` to start each resource with your own methods. Keep the words in double braces, such as `{{ model }}`, which the command fills in.
 :::
 
 The first part of a name tells you what the template is for:
@@ -423,7 +780,19 @@ The first part of a name tells you what the template is for:
 | `plugin.*`, `plugin/`, `theme.*`, `icon_set.*` | The commands for a plugin, a theme and an icon set |
 :::
 
-Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.
+:::php
+| Name | Written by |
+|---|---|
+| `panel-provider`, `panel-test`, `phpstan*` | `halogen:install` |
+| `resource`, `relation-manager` | The commands for a resource and a relation manager |
+| `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
+| `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
+| `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
+
+The policy of a resource comes from Laravel's own `make:policy`.
+:::
+
+Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`.]
 
 If you change `extensions.vite.config`, keep these words in double braces: `entry`, `out_dir`, `file_name`, `build_script`, `watch_script` and `external`. The build of [your components](../customization/custom-components.md#building-the-javascript) also needs a directory of its own, with a `manifest.json` in it. A plugin that you share keeps its frontend, with a build of its own, in `ui`.
 
@@ -431,15 +800,48 @@ If you change `extensions.vite.config`, keep these words in double braces: `entr
 
 The `halogen:doctor` command compares your panels with your database, and finds missing tables, columns and indexes:
 
+:::rust
 ```sh
 laravel halogen:doctor --strict
 ```
+:::
 
+:::go
+```sh
+laravel halogen:doctor --strict
+```
+:::
+
+:::php
+```sh
+php artisan halogen:doctor --strict
+```
+:::
+
+:::rust
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
 | `--advisories` | Also look for known security problems in your plugins. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--strict` | Exit with `1` when it finds something. |
+| `--advisories` | Also look for known security problems in your plugins. |
+| `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
+:::
+
+:::php
+| Option | Does |
+|---|---|
+| `--strict` | Exit with `1` when it finds something. |
+| `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
+
+It also looks at the panel's published assets, the queue and the settings of production. For known security problems in your packages, use `composer audit`.
+:::
 
 You may run it in a test, so that a mistake never reaches production:
 
@@ -447,10 +849,13 @@ You may run it in a test, so that a mistake never reaches production:
 
 ::include[../../go/examples/shop/docs/reference/commands/tests/doctor_test.go#reference/commands/17]{meta='title="tests/doctor_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/HealthTest.php#reference/commands/17]{meta='title="tests/Feature/DoctorTest.php"'}
+
 If the command can't read your database, it always fails. The page about [health checks](../production/health-checks.md#fixing-what-it-finds) explains each finding.
 
 ## Translating the panel [#halogenlang]
 
+:::rust
 The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
 
 ```sh
@@ -458,6 +863,21 @@ laravel halogen:lang es
 ```
 
 It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+:::
+
+:::go
+The `halogen:lang` command adds Halogen's messages to a language file of your application, so that you can translate the panel:
+
+```sh
+laravel halogen:lang es
+```
+
+It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+:::
+
+:::php
+You write the messages you want to translate in a JSON file, and pass its path to the panel's `translations` method. `halogen:doctor` lists the labels of your own that a language leaves in English.
+:::
 
 [Translating the panel](../panels/languages.md#translations) explains the file.
 
@@ -465,9 +885,23 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 
 The `halogen:prune` command deletes the files and rows that no panel needs any more, such as old exports and uploads that were never saved:
 
+:::rust
 ```sh
 laravel halogen:prune
 ```
+:::
+
+:::go
+```sh
+laravel halogen:prune
+```
+:::
+
+:::php
+```sh
+php artisan halogen:prune
+```
+:::
 
 :::rust
 Run it every hour from your schedule:
@@ -477,13 +911,30 @@ Run it every hour from your schedule:
 Each panel already runs it every hour, so your schedule needs only the commands for workflows:
 :::
 
+:::php
+Run it every hour from your schedule:
+:::
+
 ::include[../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/19]{meta='title="src/schedule.rs"'}
 
 ::include[../../go/examples/shop/bootstrap/schedule.go#reference/commands/19]{meta='title="bootstrap/schedule.go"'}
 
-If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+::include[../../php/examples/shop/docs/routes/prune.php#reference/commands/19]{meta='title="routes/console.php"'}
+
+:rust[If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run.]:go[If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run.]:php[It prints how much it deleted for each panel.] See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
 
 ## Running the panel in production
+
+:::php
+Two commands belong to a release:
+
+```sh
+php artisan halogen:cache
+php artisan halogen:clear
+```
+
+`halogen:cache` checks what each panel declares and caches the files that its pages read. `halogen:clear` removes that cache. You rarely run them yourself, because Laravel's `optimize` and `optimize:clear` run them too. If a panel has a mistake, `halogen:cache` fails with its message.
+:::
 
 ### halogen:ssr
 
@@ -497,6 +948,7 @@ It writes to `bootstrap/ssr` and keeps an `app.js` of your own. At least one pan
 
 ### Pausing the panel [#halogendown]
 
+:::rust
 The `halogen:down` command shows a maintenance page on every panel, and `halogen:up` brings them back:
 
 ```sh
@@ -510,20 +962,67 @@ laravel halogen:up
 | `--refresh` | Reload the page after this many seconds. |
 | `--with-secret` | Print an address that lets you in. |
 | `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
+:::
 
-Opening the address lets that browser through for 12 hours. Your servers need a cache they share, so that all of them see the change. See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
+:::go
+The `halogen:down` command shows a maintenance page on every panel, and `halogen:up` brings them back:
+
+```sh
+laravel halogen:down --retry=60 --refresh=15 --with-secret
+laravel halogen:up
+```
+
+| Option | Does |
+|---|---|
+| `--retry` | Tell clients to try again after this many seconds. |
+| `--refresh` | Reload the page after this many seconds. |
+| `--with-secret` | Print an address that lets you in. |
+| `--secret` | Choose the secret in that address, from letters, digits, `-` and `_`. |
+:::
+
+:::php
+The panel follows Laravel's own maintenance mode, so Halogen has no command for it. The `down` command shows a maintenance page on your whole application, and `up` brings it back:
+
+```sh
+php artisan down --retry=60 --refresh=15 --with-secret
+php artisan up
+```
+
+| Option | Does |
+|---|---|
+| `--retry` | Tell clients to try again after this many seconds. |
+| `--refresh` | Reload the page after this many seconds. |
+| `--with-secret` | Print an address that lets you in. |
+| `--secret` | Choose the secret in that address. |
+:::
+
+Opening the address lets that browser through for 12 hours. :rust[Your servers need a cache they share, so that all of them see the change.]:go[Your servers need a cache they share, so that all of them see the change.]:php[If you have several servers, set `APP_MAINTENANCE_DRIVER=cache` and `APP_MAINTENANCE_STORE` to a cache they share, so that all of them see the change.] See [releasing a version](../production/deployment.md#pausing-the-panel) for the other steps.
 
 ## Describing the API [#halogenopenapi]
 
 The `halogen:openapi` command writes a [description of your HTTP API](../ai-and-api/http-api.md#export-the-api-description), which many tools can read:
 
+:::rust
 ```sh
 laravel halogen:openapi --panel admin --output openapi.json
 ```
+:::
+
+:::go
+```sh
+laravel halogen:openapi --panel admin --output openapi.json
+```
+:::
+
+:::php
+```sh
+php artisan halogen:openapi --panel=admin --output=openapi.json
+```
+:::
 
 | Option | Does |
 |---|---|
-| `--panel` | Choose the panel, if several have an API. |
+| `--panel` | Choose the panel:rust[, if several have an API]:go[, if several have an API]:php[, which is `admin` by default]. |
 | `--output` | Write to this file instead of the terminal. |
 
 ## Helping a coding agent [#halogenmcp]
@@ -540,6 +1039,14 @@ LOG_CHANNEL=stderr cargo run --features halogen/dev-mcp -- halogen:mcp
 ```sh
 LOG_CHANNEL=stderr go run -tags halogen_dev_mcp . halogen:mcp
 ```
+:::
+
+:::php
+```sh
+LOG_CHANNEL=stderr php artisan halogen:mcp
+```
+
+It needs the `laravel/mcp` package in your development dependencies.
 :::
 
 It only works when `APP_ENV` is `local` or `testing`. The agent reads the command's output, so the log has to go to `stderr`.

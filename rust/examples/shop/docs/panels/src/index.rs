@@ -43,7 +43,6 @@ pub mod panel_declaration {
 }
 
 pub mod register_middleware {
-    //#region panels/index/middleware-2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -54,13 +53,13 @@ pub mod register_middleware {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/middleware-2
             .middleware(add_server_timing)
+        //#endregion panels/index/middleware-2
     }
-    //#endregion panels/index/middleware-2
 }
 
 pub mod choose_boundary {
-    //#region panels/index/middleware-3
     use halogen::Panel;
     use halogen_react::React;
     use laravel::http::middleware::CacheHeaders;
@@ -71,14 +70,14 @@ pub mod choose_boundary {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/middleware-3
             .middleware(CacheHeaders::new().private().no_cache())
             .auth_middleware(CacheHeaders::new().private().no_store())
+        //#endregion panels/index/middleware-3
     }
-    //#endregion panels/index/middleware-3
 }
 
 pub mod build_links_destination_panel {
-    //#region panels/index/multiple-panels-4
     use halogen::{Icon, NavigationItem, Panel, ResourcePage};
     use halogen_react::React;
 
@@ -91,6 +90,7 @@ pub mod build_links_destination_panel {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/multiple-panels-4
             .navigation_item(
                 NavigationItem::new("Packing table")
                     .url_with(|_user: &User| {
@@ -99,8 +99,8 @@ pub mod build_links_destination_panel {
                     .icon(Icon::Package)
                     .group(Department::Sales),
             )
+        //#endregion panels/index/multiple-panels-4
     }
-    //#endregion panels/index/multiple-panels-4
 }
 
 pub mod mount_panel_domain {
@@ -113,9 +113,9 @@ pub mod mount_panel_domain {
         const ID: &'static str = "warehouse";
     }
     pub fn panel() -> Panel<User, Warehouse> {
-        //#region panels/index/multiple-panels-5
         Panel::new(WarehousePolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/multiple-panels-5
             .id::<Warehouse>()
             .domain("warehouse.example.com")
             .path("/")
@@ -152,9 +152,9 @@ pub mod configure_shared_page_per {
         }
     }
     pub fn panel() -> Panel<User, Warehouse> {
-        //#region panels/index/multiple-panels-7
         Panel::new(WarehousePolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/multiple-panels-7
             .id::<Warehouse>()
             .path("/warehouse")
             .page_with::<ShippingRatesPage>(|page| {
@@ -190,7 +190,6 @@ pub mod use_active_panel_application {
 }
 
 pub mod choose_feedback_failed_status {
-    //#region panels/index/errors-1
     use halogen::Panel;
     use halogen_react::React;
     use laravel::http::StatusCode;
@@ -201,13 +200,14 @@ pub mod choose_feedback_failed_status {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/errors-1
             .error_notification(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "Too large to save",
                 "Each product photo must be under 8 MB. Resize it and try again.",
             )
+        //#endregion panels/index/errors-1
     }
-    //#endregion panels/index/errors-1
 }
 
 pub mod customize_failed_visits {
@@ -216,9 +216,9 @@ pub mod customize_failed_visits {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/errors-3
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/errors-3
             .translations(
                 "en",
                 r#"{
@@ -238,9 +238,9 @@ pub mod option_register {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/register
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/register
             .dashboard::<ShopDashboard>()
             .resource::<OrderResource>()
             .page::<SettingsPage>()
@@ -254,9 +254,9 @@ pub mod option_path {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/path
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/path
             .path("/staff")
         //#endregion panels/index/path
     }
@@ -268,9 +268,9 @@ pub mod option_home_url {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/home-url
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/home-url
             .home_url("https://shop.example.com")
         //#endregion panels/index/home-url
     }
@@ -282,9 +282,9 @@ pub mod option_on_boot {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/on-boot
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/on-boot
             .on_boot(|panel| {
                 Box::pin(async move {
                     println!("The panel is ready at {}", panel.path());
@@ -301,9 +301,9 @@ pub mod option_without_error_notifications {
     use halogen::Panel;
     use halogen_react::React;
     pub fn panel() -> Panel<User> {
-        //#region panels/index/without-error-notifications
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/index/without-error-notifications
             .without_error_notifications()
         //#endregion panels/index/without-error-notifications
     }

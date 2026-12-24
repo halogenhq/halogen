@@ -2,7 +2,6 @@
 // for docs/panels/navigation.md.
 package admin
 
-//#region panels/navigation/clusters-5
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -17,7 +16,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/navigation/clusters-5
 		SubNavigationPosition(schema.SubNavigationPositionTop)
+	//#endregion panels/navigation/clusters-5
 }
-
-//#endregion panels/navigation/clusters-5

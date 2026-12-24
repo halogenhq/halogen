@@ -9,11 +9,14 @@ use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
+use App\Admin\Assistant\Script;
+use App\Admin\Assistant\ScriptGateway;
 use App\Admin\CategoryResource;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
+use App\Admin\Dashboards\DashboardFilters;
 use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
@@ -24,11 +27,14 @@ use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
 use App\Admin\Pages\SettingsPage;
+use App\Admin\Pages\StaffLogin;
 use App\Admin\PostResource;
 use App\Admin\StaffResource;
 use App\Admin\SubscriberResource;
 use App\Admin\TagResource;
 use App\Admin\VenueResource;
+use App\Admin\Widgets\PostsPerWeek;
+use App\Admin\Widgets\WriterFees;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
@@ -40,6 +46,7 @@ use Halogen\ActivityLog\ActivityLog;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
+use Halogen\Assistant\Assistant;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
@@ -65,6 +72,8 @@ use Halogen\ThemeColor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Laravel\Ai\Ai;
+use Laravel\Ai\Contracts\Providers\TextProvider;
 use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
@@ -96,6 +105,7 @@ final class AdminPanelProvider extends PanelProvider
             ->icon(IconAlias::DashboardNavigationItem, Icon::Anvil)
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
             ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
+            ->login(StaffLogin::class)
             ->passwordReset()
             ->emailVerification()
             ->profile(ProfilePage::class)
@@ -145,6 +155,19 @@ final class AdminPanelProvider extends PanelProvider
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
             ->mcp(Mcp::make()->action(PurgeCache::class))
+            // Staff ask it about the newsroom in their own words, and approve each write that it proposes. Without a provider, the
+            // script answers its few questions, so local runs and CI need no key.
+            ->assistant(Assistant::make()
+                ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
+                ->suggestionsUsing(fn (User $user): array => Script::read()->suggestions($user->role))
+                ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
+                ->widget(PostsPerWeek::class)
+                // A screen shows the fees to the staff who may read them, as the dashboard does.
+                ->widget(WriterFees::make()->visibleFor('viewFee', Post::class), DashboardFilters::class)
+                ->shareScreensFor('share-screens')
+                ->dailyTokenBudget(50_000))
+            // A saved screen keeps its queries alone, which each viewer's own reads fill.
+            ->screens()
             ->databaseNotifications()
             ->savedViews()
             // A writer's abandoned drafts keep their photos for a day.
@@ -196,7 +219,15 @@ final class AdminPanelProvider extends PanelProvider
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => $resource instanceof RedirectResource ? $additions->addColumns([
                 TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
             ]) : null)
-            ->userMenuItems([MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)]])
+            ->userMenuItems([
+                MenuItem::make('Style guide')->url('/style-guide')->openUrlInNewTab()->icon(Icon::BookOpen)->visibleFor('view-style-guide'),
+                // Writers pitch and draft in the contributors' portal, which their session opens as it is.
+                MenuItem::make('Contributor portal')->url('/write')->icon(Icon::PenLine)->visibleFor('view-portal'),
+            ])
+            // Writers start their pitches over, apart from the links above.
+            ->userMenuItems([
+                MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)],
+            ])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             // The month grid and the map need utilities that no component of the renderer uses.

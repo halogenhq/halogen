@@ -30,7 +30,7 @@ func (e AccessTokenCreated) log(ctx context.Context) {
 }
 
 // AccessTokenRevoked is a personal access token that its user, or an
-// administrator, revoked.
+// administrator, revoked, or that a reset of the user's password ended.
 type AccessTokenRevoked struct {
 	Panel string
 	// Actor is the ID of the user who revoked the token.
@@ -68,7 +68,8 @@ type ClientAuthorized struct {
 }
 
 // ClientRevoked is an AI client whose access to a user's account the user, or
-// an administrator, revoked, and the client's tokens with it.
+// an administrator, revoked, or a reset of the user's password ended, and the
+// client's tokens with it.
 type ClientRevoked struct {
 	Panel string
 	// Actor is the ID of the user who revoked the access.

@@ -191,7 +191,7 @@ final readonly class ProgramRecords
 
     public function version(Exposed $at, Model $record): int|string|null
     {
-        return $at->isVersioned() ? RecordVersion::of($at->resource, $record) : null;
+        return RecordVersion::of($at->resource, $record);
     }
 
     /**
@@ -201,12 +201,72 @@ final readonly class ProgramRecords
      */
     public function create(Exposed $at, array $sent): Model
     {
+        [$at, $values] = $this->creating($at, $sent);
+
+        return $this->writer->create($at->resource, $values);
+    }
+
+    /**
+     * Asks all that a create does, and creates nothing.
+     *
+     * @param  array<string, mixed>  $sent
+     *
+     * @throws ValidationException
+     */
+    public function checkCreate(Exposed $at, array $sent): WritePreview
+    {
+        [$at, $values] = $this->creating($at, $sent);
+
+        return new WritePreview($at, null, $this->writer->preview($at->resource, null, $values), $values);
+    }
+
+    /**
+     * Checks some of a form's values as its save would, beside the others that the form holds. Nothing is saved.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  list<string>  $paths  Those that it answers for, such as `title` or `chapters.2.title`.
+     *
+     * @throws ValidationException
+     */
+    public function checkValues(Exposed $at, ?Model $record, array $values, array $paths): void
+    {
+        try {
+            $this->form->validate($values, $at->resource, $record);
+        } catch (ValidationException $invalid) {
+            /** @var array<string, list<string>> $errors */
+            $errors = $invalid->errors();
+            $own = array_filter($errors, fn (string $name): bool => array_any($paths, fn (string $path): bool => $name === $path || str_starts_with($name, "{$path}.")), ARRAY_FILTER_USE_KEY);
+            if ($own !== []) {
+                throw ValidationException::withMessages($own);
+            }
+        }
+    }
+
+    /**
+     * The form that a program writes the record with, once the user may.
+     *
+     * @return array{Exposed, array<string, Field>} With its fields, by name.
+     */
+    public function formOf(Exposed $at, ?Model $record): array
+    {
+        $this->gate->authorize($at, $record === null ? ProgramOperation::Create : ProgramOperation::Update, $record);
+        $this->access->authorizeSave($at->resource, $record);
+        $at = $at->saving($record);
+
+        return [$at, $this->writable($at, $record)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return array{Exposed, array<string, mixed>}
+     */
+    private function creating(Exposed $at, array $sent): array
+    {
         $this->gate->authorize($at, ProgramOperation::Create);
         $this->access->authorizeSave($at->resource, null);
         $at = $at->saving(null);
-        $sent = $this->written($at, null, $sent);
 
-        return $this->writer->create($at->resource, $this->form->validate($sent, $at->resource, null));
+        return [$at, $this->form->validate($this->written($at, null, $sent), $at->resource, null)];
     }
 
     /**
@@ -218,16 +278,44 @@ final readonly class ProgramRecords
      */
     public function update(Exposed $at, Model $record, array $sent, Closure $matches): Model
     {
-        $this->gate->authorize($at, ProgramOperation::Update, $record);
-        $this->access->authorizeSave($at->resource, $record);
-        $version = $this->matched($at, $record, $matches);
-        $at = $at->saving($record);
-        $sent = $this->written($at, $record, $sent);
+        [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
         try {
             return $this->writer->update($at->resource, $record, $version === null ? $sent : [...$sent, 'version' => $version]);
         } catch (StaleRecord) {
             throw new StaleVersion($at, $this->find($at, self::key($record)));
         }
+    }
+
+    /**
+     * Asks all that an update does, and writes nothing.
+     *
+     * @param  array<string, mixed>  $sent
+     * @param  Closure(int|string|null): bool  $matches
+     *
+     * @throws StaleVersion
+     * @throws ValidationException
+     */
+    public function checkUpdate(Exposed $at, Model $record, array $sent, Closure $matches): WritePreview
+    {
+        [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
+        $values = $this->form->validate($sent, $at->resource, $record);
+
+        return new WritePreview($at, $record, $this->writer->preview($at->resource, $record, $values), $values, $version);
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @param  Closure(int|string|null): bool  $matches
+     * @return array{Exposed, array<string, mixed>, int|string|null}
+     */
+    private function updating(Exposed $at, Model $record, array $sent, Closure $matches): array
+    {
+        $this->gate->authorize($at, ProgramOperation::Update, $record);
+        $this->access->authorizeSave($at->resource, $record);
+        $version = $this->matched($at, $record, $matches);
+        $at = $at->saving($record);
+
+        return [$at, $this->written($at, $record, $sent), $version];
     }
 
     /**
@@ -428,7 +516,7 @@ final readonly class ProgramRecords
     {
         $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => ! $field instanceof FileUpload || $field->storage()->isPublic()));
         if ($at->access->withheld === []) {
-            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, ['version' => true]);
+            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, $at->isVersioned() ? ['version' => true] : []);
 
             // An item's file that isn't public has no URL here, and its path is nobody's business.
             return FormTree::map($fields, $values, fn (FieldAt $file): array => $file->field instanceof FileUpload && ! $file->field->storage()->isPublic() ? [$file->field->name() => null] : []);

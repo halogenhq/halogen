@@ -237,6 +237,7 @@ fn checked() -> Vec<Checked> {
         FileUpload,
         Filter,
         FilterBase,
+        FilterForm,
         FilterIndicator,
         FiltersFormGrid,
         FiltersFormSection,

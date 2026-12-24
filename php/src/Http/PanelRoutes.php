@@ -21,13 +21,16 @@ use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\ActivityController;
 use Halogen\Http\Controllers\ActivityRestoreController;
 use Halogen\Http\Controllers\AiClientController;
+use Halogen\Http\Controllers\AnswerController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
+use Halogen\Http\Controllers\CalledScreenController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
 use Halogen\Http\Controllers\CollaborationController;
 use Halogen\Http\Controllers\ConfirmPasswordController;
+use Halogen\Http\Controllers\ConversationController;
 use Halogen\Http\Controllers\CspReportController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
@@ -64,6 +67,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SavedViewController;
+use Halogen\Http\Controllers\ScreenController;
 use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Controllers\SocialLoginController;
 use Halogen\Http\Controllers\TenantBillingController;
@@ -361,6 +365,7 @@ final readonly class PanelRoutes
 
     private function inside(Router $router, PanelDefinition $panel): void
     {
+        $this->added($router, $panel->extensions->authenticatedRoutes);
         if ($panel->programs->oauth !== null) {
             $router->middleware([RefuseOtherHosts::class, RefuseImpersonator::class])->group(function (Router $router): void {
                 $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
@@ -409,7 +414,6 @@ final readonly class PanelRoutes
 
     private function pages(Router $router, PanelDefinition $panel): void
     {
-        $this->added($router, $panel->extensions->authenticatedRoutes);
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
         }
@@ -451,6 +455,12 @@ final readonly class PanelRoutes
         if ($panel->activityLog?->ability !== null) {
             $router->get('activity', ActivityController::class)->name('activity.index');
         }
+        if ($panel->assistant !== null) {
+            $this->assistant($router);
+        }
+        if ($panel->keepsScreens) {
+            $this->screens($router);
+        }
         if ($panel->isBroadcasting) {
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
         }
@@ -466,6 +476,36 @@ final readonly class PanelRoutes
         }
         // A page that the panel lacks is a 404 in its own shell.
         $router->fallback(fn () => abort(404))->name('missing');
+    }
+
+    private function assistant(Router $router): void
+    {
+        $router->prefix('assistant/conversations')->name('assistant.')->where(['conversation' => self::ULID, 'call' => 'call-[0-9]{1,9}-[0-9]{1,4}'])->group(function (Router $router): void {
+            $router->get('', [ConversationController::class, 'index'])->name('conversations.index');
+            $router->post('', [AnswerController::class, 'store'])->name('conversations.store');
+            $router->get('{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
+            $router->patch('{conversation}', [ConversationController::class, 'update'])->name('conversations.update');
+            $router->delete('{conversation}', [ConversationController::class, 'destroy'])->name('conversations.destroy');
+            $router->post('{conversation}/messages', [AnswerController::class, 'store'])->name('messages.store');
+            $router->post('{conversation}/approvals', [AnswerController::class, 'approve'])->name('approvals.store');
+            $router->get('{conversation}/run', [AnswerController::class, 'show'])->name('run.show');
+            $router->delete('{conversation}/run', [AnswerController::class, 'destroy'])->name('run.destroy');
+            $router->get('{conversation}/calls/{call}', [ConversationController::class, 'call'])->name('calls.show');
+            $router->get('{conversation}/calls/{call}/screen', [CalledScreenController::class, 'show'])->name('calls.screen');
+            $router->get('{conversation}/calls/{call}/screen/{part}', [CalledScreenController::class, 'part'])->whereNumber('part')->name('calls.screen.part');
+        });
+    }
+
+    private function screens(Router $router): void
+    {
+        $router->prefix('screens')->name('screens.')->where(['screen' => self::ULID])->group(function (Router $router): void {
+            $router->get('', [ScreenController::class, 'index'])->name('index');
+            $router->post('', [ScreenController::class, 'store'])->name('store');
+            $router->get('{screen}', [ScreenController::class, 'show'])->name('show');
+            $router->patch('{screen}', [ScreenController::class, 'update'])->name('update');
+            $router->delete('{screen}', [ScreenController::class, 'destroy'])->name('destroy');
+            $router->get('{screen}/{part}', [ScreenController::class, 'part'])->whereNumber('part')->name('part');
+        });
     }
 
     private function uploads(Router $router, PanelDefinition $panel, string $name): void
@@ -511,6 +551,7 @@ final readonly class PanelRoutes
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             // An import writes the resource's records, whichever list it opens from.
             ...self::exports($router, "{$slug}/"),
         ];
@@ -572,6 +613,7 @@ final readonly class PanelRoutes
             'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
             'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get("{$slug}/filters/{filter}/fields/{field}/options", [OptionsController::class, 'filterField']),
             'undo' => $router->post("{$slug}/undo/{token}", [UndoController::class, 'store']),
             'undo.forget' => $router->delete("{$slug}/undo/{token}", [UndoController::class, 'destroy']),
             'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
@@ -764,6 +806,7 @@ final readonly class PanelRoutes
             'block-form.store' => $router->post('fields/{field}/blocks/{block}', [EditorController::class, 'preview']),
             'block-preview' => $router->post('fields/{field}/blocks/{block}/preview', [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get('filters/{filter}/options', [OptionsController::class, 'filter']),
+            'filter-field-options' => $router->get('filters/{filter}/fields/{field}/options', [OptionsController::class, 'filterField']),
             'bulk-action' => $router->post('bulk-actions/{action}', BulkActionController::class)->middleware($live),
             'bulk-action.form-state' => $router->post('bulk-actions/{action}/form-state', [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get('bulk-actions/{action}/fields/{field}/options', [ActionController::class, 'bulkOptions']),

@@ -113,6 +113,24 @@ final readonly class RecordWriter
     }
 
     /**
+     * The record as a save of the values would leave it, past what the resource makes of them. Nothing is saved.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     */
+    public function preview(Resource $resource, ?Model $found, array $attributes): Model
+    {
+        $record = $found === null ? new ($resource->model()) : clone $found;
+        $attributes = $found === null ? $resource->mutateBeforeCreate($attributes) : $resource->mutateBeforeSave($record, $attributes);
+        [$columns, , $lists] = $this->split($resource, $attributes);
+        if ($found === null) {
+            $this->items->authorizeNew($resource, [...$columns, ...$lists]);
+        }
+
+        return $record->forceFill(Translations::current()->write($record, $resource->resolveForm()->fields, $columns));
+    }
+
+    /**
      * Creates a record from what another holds of the create form, which validates it as it would the user's.
      *
      * @param  \Halogen\Resource<Model>  $resource
@@ -299,7 +317,7 @@ final readonly class RecordWriter
             $record = $this->lock($resource, $found);
             $this->access->authorizeSave($resource, $record);
             $before = $this->log->snapshot($resource, $record);
-            if (! hash_equals((string) RecordVersion::of($resource, $record), (string) $undo->version)) {
+            if (RecordVersion::isStale($resource, $record, $undo->version)) {
                 throw $this->conflict($resource, $record);
             }
             // As the database held them, past the model's casts.
@@ -334,7 +352,7 @@ final readonly class RecordWriter
         }
         $stored = $record->getRawOriginal();
         try {
-            StoredRecord::save($store, $record);
+            StoredRecord::save($store, $record, $resource->hasVersionCheck());
         } catch (StaleSave $stale) {
             throw $this->conflict($resource, StoredRecord::of($stale->current));
         }
@@ -599,12 +617,9 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     private function refuseStale(Resource $resource, Model $record, mixed $sent): void
     {
-        $current = RecordVersion::of($resource, $record);
-        if ($sent === null || is_scalar($sent) && hash_equals((string) $current, (string) $sent)) {
-            return;
+        if ($sent !== null && RecordVersion::isStale($resource, $record, is_scalar($sent) ? (string) $sent : '')) {
+            throw $this->conflict($resource, $record);
         }
-
-        throw $this->conflict($resource, $record);
     }
 
     /**
@@ -629,7 +644,7 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     private function conflict(Resource $resource, Model $record): StaleRecord
     {
-        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::of($resource, $record)));
+        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::current($resource, $record)));
     }
 
     /**

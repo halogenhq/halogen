@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Environment;
 
-// #region panels/branding/environment
 use Halogen\EnvironmentIndicator;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -18,11 +17,12 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/environment
             ->environmentIndicatorUsing(fn (string $environment): ?EnvironmentIndicator => match ($environment) {
                 'local' => null,
                 'production' => EnvironmentIndicator::make('Live')->color(Color::Danger),
                 default => EnvironmentIndicator::of($environment),
             });
+        // #endregion panels/branding/environment
     }
 }
-// #endregion panels/branding/environment

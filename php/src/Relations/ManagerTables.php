@@ -111,6 +111,7 @@ final readonly class ManagerTables
             'records' => $list->records(),
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
+            ...(($forms = $list->filterForms()) === null ? [] : ['filterForms' => $forms]),
             'query' => $list->query(),
             'can' => $list->can(),
             'recordActions' => $list->actions(),

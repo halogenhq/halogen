@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Form\Field;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
@@ -28,14 +29,16 @@ final class UndoLog
     public function add(Resource $resource, Model $record, array $stored): void
     {
         $resource = $resource instanceof ManagedResource ? $resource->related : $resource;
-        $kept = [$record->getKeyName(), (string) $record->getUpdatedAtColumn(), $resource->resolveVersion()?->name(), ...$record->getHidden()];
+        $passwords = array_map(fn (Field $field): string => $field->name(), array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $field->isWriteOnly()));
+        $kept = [$record->getKeyName(), (string) $record->getUpdatedAtColumn(), $resource->resolveVersion()?->name(), ...$record->getHidden(), ...$passwords];
         $previous = array_filter(array_diff_key($stored, array_flip(array_filter($kept))), fn (mixed $value, string $name): bool => array_key_exists($name, $record->getRawOriginal())
             && $record->getRawOriginal($name) !== $value, ARRAY_FILTER_USE_BOTH);
         // The database may write a value in another way than the model holds it.
         $written = $previous === [] ? null : $resource->reachedQuery()->whereKey($record->getKey())->first();
         // One that a cache can't hold, such as a binary column, has no undo.
         if ($written !== null && json_encode($previous) !== false) {
-            $this->undos[] = new Undo(RecordKey::of($written->getKey()), $previous, (string) RecordVersion::of($resource, $written));
+            $version = RecordVersion::of($resource, $written);
+            $this->undos[] = new Undo(RecordKey::of($written->getKey()), $previous, $version === null ? null : (string) $version);
         }
     }
 

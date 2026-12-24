@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/login.md.
 package admin
 
-//#region users-and-access/login/1
 import (
 	"go.laravel.com/rate"
 
@@ -16,7 +15,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/login/1
 		LoginRateLimit(rate.PerMinute(10))
+	//#endregion users-and-access/login/1
 }
-
-//#endregion users-and-access/login/1

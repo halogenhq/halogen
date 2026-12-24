@@ -10,6 +10,7 @@ use Halogen\Action\InputClass;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Http\Answers;
+use Halogen\Http\ListTables;
 use Halogen\Http\ResourceAccess;
 use Halogen\I18n\Timezone;
 use Halogen\Page as FormPage;
@@ -46,6 +47,7 @@ final readonly class WidgetProps
         private PanelResources $resources,
         private CurrentTenant $tenant,
         private LivePages $live,
+        private ListTables $tables,
     ) {}
 
     /**
@@ -93,7 +95,7 @@ final readonly class WidgetProps
         foreach ($widgets as $placed) {
             $widget = $placed->widget();
 
-            if (! $this->isVisible($placed, $widget, $context, $model)) {
+            if (! $this->isVisible($placed, $widget, $context->subject, $model)) {
                 continue;
             }
 
@@ -106,6 +108,33 @@ final readonly class WidgetProps
         }
 
         return [$schemas, $props];
+    }
+
+    /**
+     * @template TFilters of Input
+     *
+     * @param  Placement<TFilters>  $placed
+     */
+    public function isOpen(Placement $placed): bool
+    {
+        return $this->isVisible($placed, $placed->widget(), null, null);
+    }
+
+    /**
+     * One apart from a page, or null for a user whom it leaves out.
+     *
+     * @template TFilters of Input
+     *
+     * @param  Placement<TFilters>  $placed
+     * @param  TFilters  $filters
+     * @return array{Schema, Closure(Request): mixed}|null With what reads its data.
+     */
+    public function alone(Placement $placed, Input $filters): ?array
+    {
+        [$widget, $context] = [$placed->widget(), new Context($filters)];
+        $context = $context->picking(self::filter($widget, null), null);
+
+        return $this->isVisible($placed, $widget, $context->subject, null) ? [self::schema($placed, $widget, $context), fn (Request $request): mixed => $this->data($request, $placed, $widget, $context)] : null;
     }
 
     /**
@@ -124,22 +153,21 @@ final readonly class WidgetProps
      *
      * @param  Placement<TFilters>  $placed
      * @param  Widget<TFilters>  $widget
-     * @param  Context<TFilters>  $context
      * @param  class-string<Model>|null  $model
      */
-    private function isVisible(Placement $placed, Widget $widget, Context $context, ?string $model): bool
+    private function isVisible(Placement $placed, Widget $widget, ?Model $subject, ?string $model): bool
     {
-        if ($placed->ability !== null && ! $this->answers->inspect($placed->ability, $placed->abilityModel ?? $context->subject ?? $model ?? [])->allowed()) {
+        if ($placed->ability !== null && ! $this->answers->inspect($placed->ability, $placed->abilityModel ?? $subject ?? $model ?? [])->allowed()) {
             return false;
         }
 
-        if (! $widget instanceof TableWidget) {
+        if (! $widget instanceof ResourceWidget) {
             return true;
         }
 
         $resource = $this->resources->all()[$widget->resource()] ?? null;
 
-        return $resource !== null && $this->access->shares($resource);
+        return $resource !== null && $this->access->shares($resource) && (! $widget instanceof CalendarWidget || $this->tables->of($resource)->calendar !== null);
     }
 
     /**

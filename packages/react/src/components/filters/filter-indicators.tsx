@@ -1,4 +1,4 @@
-import type { Filter, FilterIndicator, FilterValue } from '@halogenhq/core';
+import type { Filter, FilterForm, FilterIndicator, FilterValue } from '@halogenhq/core';
 import {
     formFilterRecord,
     indicatorOf,
@@ -19,6 +19,8 @@ type Props = {
     filters: Filter[];
     values: Record<string, FilterValue>;
     labels: FilterLabels;
+    // What the filters' forms hold, by filter name.
+    forms?: Record<string, FilterForm>;
     // The chips that the server gives a custom filter's input, by filter name.
     indicators?: Record<string, FilterIndicator[]>;
     // The filters that say so beside the search already, where the list has room for them.
@@ -34,6 +36,7 @@ export function FilterIndicators({
     filters,
     values,
     labels,
+    forms,
     indicators = {},
     promoted = [],
     optionsUrl,
@@ -91,6 +94,7 @@ export function FilterIndicators({
                         onChange(filter.name, value);
                     }}
                     labels={labels[filter.name] ?? {}}
+                    form={forms?.[filter.name]}
                     optionsUrl={optionsUrl}
                     label={chip.label}
                     defaultOpen={opened?.added}

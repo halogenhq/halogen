@@ -1195,6 +1195,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 self.parts.modal_forms()
             }
 
+            fn filter_forms(&self) -> ::std::vec::Vec<(&str, &::halogen::macro_support::FormSpec)> {
+                self.parts.table.filter_forms()
+            }
+
             fn link_actions(&self) -> ::std::vec::Vec<&'static str> {
                 ::halogen::macro_support::link_actions(
                     self.header_actions.contains(::halogen::relation_manager::ManagerAction::Attach),
@@ -1484,6 +1488,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::core::option::Option::None => ::halogen::macro_support::changes(
                     model_facts(),
                     write_facts(),
+                    passwords(),
                     ::core::option::Option::Some(before),
                     ::core::option::Option::Some(record),
                 ),

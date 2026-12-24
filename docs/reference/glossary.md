@@ -54,7 +54,7 @@ These words name your data and the ways to list it:
 
 | Word | Meaning |
 |---|---|
-| Model | A type in your code that stands for a table in the database. |
+| Model | A :rust[type]:go[type]:php[class] in your code that stands for a table in the database. |
 | Record | One row of that table, such as one product. |
 | Attribute | One value of a record, as the browser receives it. |
 | Record store | Your own code that reads and saves records, in place of a model. |
@@ -84,7 +84,7 @@ These words name the parts of a form and what decides how they behave:
 | Input | The values a modal, a filter or an export asks for. |
 | Form data | The values of a sent form, which your own code may read or change. |
 | Password field | A field that never shows what is saved. If it stays empty, the saved value stays too. |
-| Secret | A text that reads `[redacted]` when your code prints it. Turned into JSON, it keeps its real value, so you still have to store it safely. |
+| Secret | A value that nobody may read, such as a password or a key. :rust[It reads `[redacted]` when your code prints it. Turned into JSON, it keeps its real value, so you still have to store it safely.]:go[It reads `[redacted]` when your code prints it. Turned into JSON, it keeps its real value, so you still have to store it safely.]:php[Your hooks receive it as plain text, so store it hashed or encrypted.] |
 | Live field | A field that asks the server for changes to the form as the user types. |
 | Infolist | The view page of a record, which you read but can't edit. |
 | Entry | One value in an infolist. |
@@ -98,8 +98,8 @@ These words name the parts of a form and what decides how they behave:
 | Callback | A function of yours that Halogen calls on the server. |
 | Hook | A callback that runs at a certain moment, such as before a save. |
 | Ability | One question about a user, such as "may they delete this order?" |
-| Policy | The type that answers these questions for a resource. |
-| Boot check | A check that runs when the application starts. |
+| Policy | The :rust[type]:go[type]:php[class] that answers these questions for a resource. |
+| Boot check | A check of the whole panel that runs :rust[when the application starts]:go[when the application starts]:php[in its test, in `halogen:cache` and while `APP_DEBUG` is on]. |
 
 ## Actions and saving
 

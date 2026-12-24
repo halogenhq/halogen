@@ -12,6 +12,7 @@ use Halogen\Ai\Grant;
 use Halogen\Ai\IdentityProvider;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
+use Halogen\Assistant\Assistant;
 use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
@@ -22,10 +23,10 @@ final class Snippets
 {
     public static function api(): Panel
     {
-        // #region integrations/http-api/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/http-api/1
             ->accessTokens()
             ->api(Api::make());
         // #endregion integrations/http-api/1
@@ -45,10 +46,10 @@ final class Snippets
 
     public static function mcp(): Panel
     {
-        // #region integrations/mcp-server/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/mcp-server/1
             ->accessTokens()
             ->mcp(Mcp::make());
         // #endregion integrations/mcp-server/1
@@ -70,10 +71,10 @@ final class Snippets
 
     public static function tokens(): Panel
     {
-        // #region integrations/access/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/access/1
             ->accessTokens()
             ->maxTokenLifetime(30)
             ->mcp(Mcp::make());
@@ -112,10 +113,10 @@ final class Snippets
 
     public static function oauth(): Panel
     {
-        // #region integrations/oauth/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region integrations/oauth/1
             ->oauth(OAuthServer::make())
             ->mcp(Mcp::make())
             ->api(Api::make());
@@ -142,6 +143,7 @@ final class Snippets
         // #region integrations/resource-access/panel-action
         return $panel
             ->userMenuItems([MenuItem::action(CancelUnpaidOrders::class)])
+            ->assistant(Assistant::make()->action(CancelUnpaidOrders::class))
             ->mcp(Mcp::make()->action(CancelUnpaidOrders::class))
             ->api(Api::make()->action(CancelUnpaidOrders::class));
         // #endregion integrations/resource-access/panel-action

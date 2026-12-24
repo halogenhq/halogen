@@ -50,7 +50,7 @@ final class Shown
 
     public function loadWith(string $section): void
     {
-        $this->lazy ??= $section;
+        $this->lazy = $section;
     }
 
     public function hideOn(Operation ...$operations): void

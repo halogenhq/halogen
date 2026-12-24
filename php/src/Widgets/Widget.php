@@ -10,8 +10,8 @@ use Halogen\Support\Name;
 use Illuminate\Http\Request;
 
 /**
- * A part of a dashboard, or of a resource's page. Extend `StatsOverviewWidget`, `ChartWidget`, `TableWidget` or
- * `CustomWidget`.
+ * A part of a dashboard, or of a resource's page. Extend `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
+ * `CalendarWidget` or `CustomWidget`.
  *
  * @template-contravariant TFilters of Input = Input
  */

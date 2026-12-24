@@ -2,11 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ActionChange;
+use Halogen\Action\NoInput;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityProblems;
+use Halogen\Events\ActionRan;
+use Halogen\Events\BulkActionRan;
 use Halogen\Panel;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Ledger\License;
 use Halogen\Tests\Fixtures\Ledger\PostResource;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\LedgerTestCase;
@@ -14,6 +19,7 @@ use Halogen\Tests\MigratedTables;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
@@ -153,6 +159,34 @@ it('logs a run by its action, with one batch for the records that it took', func
         ->and(data_get($rows, 'records.data.2.entry.kind'))->toBe('action');
 });
 
+it('logs what an action reported beyond the record\'s columns, under its label', function () {
+    $ran = [];
+    Event::listen(function (ActionRan|BulkActionRan $event) use (&$ran): void {
+        $ran[] = array_map(fn (ActionChange $change): array => [$change->name, $change->old, $change->new], $event->actionChanges);
+    });
+    [$one, $two, $three] = [article(), article(['title' => 'Failing']), article(['title' => 'Go in production'])];
+    actingAs(user('admin'));
+    post("/ledger/posts/{$one->id}/actions/license")->assertSessionHasNoErrors();
+    post('/ledger/posts/bulk-actions/license-selected', ['keys' => [(string) $one->id, (string) $two->id, (string) $three->id]]);
+
+    expect($ran)->toBe([[['title', null, 'Thanh Ha'], ['licence_key', null, null]], [['rights_holder', null, 'Licensed']], [['rights_holder', null, 'Go in production']]])
+        ->and(Str::contains((string) json_encode(logged()), ['old-key', 'new-key']))->toBeFalse();
+
+    $entries = entriesOf("posts/{$one->id}");
+    expect($entries)->toHaveCount(2)
+        ->and($entries[0]['changes'])->toEqual([['field' => 'rights_holder', 'label' => 'Rights holder', 'old' => null, 'new' => 'Licensed']])
+        ->and(data_get($entries[1], 'changes.0'))->toMatchArray(['label' => 'Title', 'new' => 'Licensed', 'restorable' => true])
+        ->and(array_slice((array) $entries[1]['changes'], 1))->toEqual([
+            ['field' => 'title', 'label' => 'Rights holder', 'old' => null, 'new' => 'Thanh Ha'],
+            ['field' => 'licence_key', 'label' => 'Licence key', 'old' => null, 'new' => null, 'masked' => true],
+        ]);
+
+    $restore = "/ledger/posts/{$one->id}/activity/".logged()[0]->id.'/restore';
+    postJson($restore, ['fields' => ['licence_key'], 'version' => getJson($restore)->assertOk()->json('version')])->assertUnprocessable();
+    expect(data_get(getJson($restore)->json(), 'changes.*.new'))->toBe(['Rust in production']);
+    expect(fn () => (new License)->handle($one, new NoInput))->toThrow(LogicException::class, 'nothing runs on one record here');
+});
+
 it('leaves no entry of a write that fails, or of what isn\'t logged', function () {
     $post = article();
     actingAs(user('admin'));
@@ -205,7 +239,8 @@ it('pages the timeline and the Activity page without a gap', function () {
         ->and(timeline("posts/{$post->id}", ['activity' => $next])->json('props.activity.data.0.event'))->toBe('run-109')
         ->and(timeline("posts/{$post->id}", ['activity' => base64_encode('{"id":"1 or 1","_pointsToNextItems":true}')])->json('props.activity.data.0.event'))->toBe('run-129');
 
-    expect(data_get(activity(['page' => 5]), 'records.data.0.event'))->toBe('run-29')
+    expect(data_get(activity(), 'resource.navigationLabel'))->toBe('Activity')
+        ->and(data_get(activity(['page' => 5]), 'records.data.0.event'))->toBe('run-29')
         ->and(data_get(activity(['page' => 5]), 'records.next_page_url'))->toContain('page=6')
         ->and(data_get(activity(['page' => 6]), 'records.next_page_url'))->toBeNull()
         ->and(data_get(activity(['page' => 9]), 'records.data'))->toBe([])

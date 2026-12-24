@@ -17,6 +17,7 @@ import {
   includeTarget,
   isInclude,
   isRendered,
+  isRendererSample,
   isSeparator,
   knownMissing,
   languageOf,
@@ -26,6 +27,8 @@ import {
   pages,
   read,
   render,
+  renderers,
+  rendererSample,
   repository,
   source,
   sourceLine,
@@ -186,14 +189,17 @@ function regions(text) {
 }
 
 const isSampleName = (name) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name ?? "");
-// Whether the page at `file` has text or a sample of `language`.
+// Whether the page at `file` has text or a sample of `language`, or none of any language, as a page that they all share.
 const isWritten = (file, language) => {
   const { body, includes } = written.find((page) => page.file === file);
+  const names = (slug) => body.includes(`:::${slug}\n`) || body.includes(`:${slug}[`);
+  const isShared =
+    !variantOf(file) && !slugs.some(names) && !includes.some((include) => languageOfFile(include.file));
   return (
+    isShared ||
     variantOf(file) === language ||
     includes.some((include) => languageOfFile(include.file) === language) ||
-    body.includes(`:::${language}\n`) ||
-    body.includes(`:${language}[`)
+    names(language)
   );
 };
 // Each language's guide to a release, which holds the changes that its own hosts make.
@@ -417,7 +423,8 @@ test("the language blocks and spans are well formed", () => {
   assert.deepEqual(problems, []);
 });
 
-const META_KEYS = ["title", "preview"];
+const META_KEYS = ["title", "preview", "tab", "tab-group"];
+const packages = join(repository, "packages");
 
 // A Rust sample's region and each Go upgrade guide's: the IDs that the other Shops' regions take.
 function samples() {
@@ -450,6 +457,8 @@ test("each include names a region of its language’s Shop", () => {
     for (const [page, { file, includes }] of renderings.get(language)) {
       for (const include of includes) {
         const where = () => from(file, include.line, language);
+        // The test of the renderers' samples checks these.
+        if (include.file.startsWith(`${packages}${sep}`)) continue;
         const sample = languageOfFile(include.file);
         const home = sample ? [shop[sample]] : Object.values(shop);
         if (!isFile(include.file) || !home.some((dir) => include.file.startsWith(`${dir}${sep}`))) {
@@ -537,6 +546,36 @@ const libraries = [
     .map((crate) => join(shop.rust, "docs", crate, "src"))
     .filter(isDir),
 ];
+
+test("every renderer has each sample of the pages", () => {
+  const problems = [];
+  const included = new Set();
+  for (const { file, includes } of written) {
+    for (const { path, region, line } of includes) {
+      if (/\/packages\//.test(path) && !isRendererSample(path))
+        problems.push(`${at(file, line)}: write \`{renderer}\` for the renderer in \`${path}\``);
+      if (!isRendererSample(path)) continue;
+      if (!path.endsWith(".{ext}")) problems.push(`${at(file, line)}: end \`${path}\` with \`.{ext}\``);
+      for (const { slug, title } of renderers) {
+        const sample = rendererSample(path, file, slug);
+        const found = sample && resolve(dirname(file), sample);
+        if (!found) {
+          problems.push(`${at(file, line)}: ${title} has no ${path.replace(/^.*\/samples\//, "")}`);
+        } else if (region && !regions(readFileSync(found, "utf8")).has(region)) {
+          problems.push(`${at(file, line)}: ${at(found)} has no region \`${region}\``);
+        }
+        included.add(found);
+      }
+    }
+  }
+  for (const { slug } of renderers) {
+    for (const file of files(join(packages, slug, "samples"), "").filter(isFile)) {
+      if (!included.has(file)) problems.push(`${at(file)}: no page includes this sample`);
+    }
+  }
+  assert.ok(renderers.length > 0);
+  assert.deepEqual(problems, []);
+});
 
 test("every test sample is in a test target", () => {
   const problems = [];
@@ -784,6 +823,60 @@ test("a page renders each language’s blocks, spans, includes and links", () =>
       sourceLine(page, "go", file, 9),
     ],
     [7, 14, 16],
+  );
+});
+
+test("a sample of the renderers is a tab for each, and plain for one", () => {
+  const file = join(docs, "widgets", "index.md");
+  const page = [
+    "::include[../../packages/{renderer}/samples/widgets/index/halogen-extensions.{ext}]{meta='title=\"halogen-extensions.{ext}\"'}",
+    "",
+    ":::php",
+    "```sh",
+    "php artisan halogen:install --renderer='Halogen\\{Renderer}\\{Renderer}'",
+    "```",
+    ":::",
+    "",
+    '```css {title="theme.css"}',
+    "@import '@halogenhq/{renderer}/app.css';",
+    "```",
+    "",
+  ].join("\n");
+  const [react] = renderers;
+  const vue = { slug: "vue", title: "Vue" };
+  assert.deepEqual(react, { slug: "react", title: "React" });
+  assert.equal(
+    render(page, "php", file, [], [react]),
+    [
+      "::include[../../packages/react/samples/widgets/index/halogen-extensions.ts]{meta='title=\"halogen-extensions.ts\"'}",
+      "",
+      "```sh",
+      "php artisan halogen:install --renderer='Halogen\\React\\React'",
+      "```",
+      "",
+      '```css {title="theme.css"}',
+      "@import '@halogenhq/react/app.css';",
+      "```",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(
+    render(page, "go", file, [], [react, vue]),
+    [
+      '::include[../../packages/react/samples/widgets/index/halogen-extensions.ts]{meta=\'title="halogen-extensions.ts" tab="React" tab-group="renderer"\'}',
+      "",
+      // The package of Vue has no such sample, which the test of the samples names.
+      '::include[../../packages/vue/samples/widgets/index/halogen-extensions.{ext}]{meta=\'title="halogen-extensions.{ext}" tab="Vue" tab-group="renderer"\'}',
+      "",
+      '```css title="theme.css" tab="React" tab-group="renderer"',
+      "@import '@halogenhq/react/app.css';",
+      "```",
+      "",
+      '```css title="theme.css" tab="Vue" tab-group="renderer"',
+      "@import '@halogenhq/vue/app.css';",
+      "```",
+      "",
+    ].join("\n"),
   );
 });
 

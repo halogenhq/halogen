@@ -139,7 +139,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 ## AI and MCP
 
-- **The assistant (P56)** runs on `laravel/ai` 1.x. It streams the AI SDK's UI message stream through `usingVercelDataProtocol()`, the protocol of `conformance/assistant/streams`. Its provider cases replay through `Http::fake()`, since the SDK sends through Laravel's `Http`. As in Rust on Laravel's SDK, `sends` is read only for whether a request goes out. It is stable from its first release, since D53 lets only Go's provider layer ship experimental.
+- **The assistant (P56)** runs on `laravel/ai` 1.x. It streams the AI SDK's UI message stream, the protocol of `conformance/assistant/streams`, through a writer of its own: the package's `usingVercelDataProtocol()` writes another set of chunks. Its provider cases replay through `Http::fake()`, since the SDK sends through Laravel's `Http`. As in Rust on Laravel's SDK, `sends` is read only for whether a request goes out. It is stable from its first release, since D53 lets only Go's provider layer ship experimental.
 - **The panel's MCP server (P55)** runs on `laravel/mcp` with `Mcp::web` on the panel's middleware and P54's credentials, not `Mcp::oauthRoutes()`, whose single `mcp:use` scope can't carry Halogen's.
 - **The development server (P57)** is `halogen:mcp` on `Mcp::local`, with the tools of `conformance/dev-mcp/server.json`.
 - **The skill** ships for Boost in `resources/boost/skills/halogen-development/SKILL.md`, with Boost's guidelines in `resources/boost/guidelines/core.blade.php`. `halogen:install --agents` writes it for a host without Boost.
@@ -253,7 +253,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
-| T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | done but for what the notes leave to other tasks |
+| T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` | done but for what the notes leave to other tasks |
 | T78.8 | **The first pages and Shop.** PHP in the pages whose features PHP has; `docs/known-missing.json` with every other page and section; PHP Shop with its resources, regions and tests; `php` in `scripts/docs-pages.mjs` and its test. The select's page says that Debian's and Ubuntu's PHP need `tzdata-legacy` for a time zone's former name. | `docs/**`'s PHP text, `php/examples/shop/**` (created), `scripts/docs-pages*.mjs` | done |
 | T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | done but for what the notes leave to other tasks |
@@ -286,19 +286,19 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.37 | **Accounts (P51),** with Socialite. See the notes below. | `php/src/Accounts/**` | done |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** See the notes below. | `php/src/{Stores,Tenancy,I18n}/**` | done |
-| T78.40 | **PH9's pages.** Two sections wait in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
+| T78.40 | **PH9's pages.** A panel's own domain waits in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
-| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | in part, see the notes |
-| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
-| T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done but for server rendering |
+| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/e2e.yml` | done but for what the notes leave to other tasks |
+| T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for server rendering (T78.42) |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text, `php/src/Testing/Fake*`, `php/stubs/package/compatibility.yml.stub`, `php/examples/shop/app/Admin/Plugins` | done, see the notes |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
-| T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
-| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | in progress |
+| T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/{Assistant,Screens}/**`, `php/examples/demo/app/Admin/Assistant` | done |
+| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
@@ -434,7 +434,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop's orders** have tabs, filters, an infolist, their items as a relation manager, and **Mark as shipped** on a row and on a selection. No case of `smoke/` is on its list of known gaps.
 - **Every sample runs.** `SamplesTest` and `ActionSamplesTest` compare those with a scene. The tests of each section boot the classes and run what the page says of them. `tests/Samples` holds the tests that the docs show.
 - **Faults that the samples found in the package,** each fixed with a test: an optimistic update that reads the record skipped the check of its version; an action's `name()` took any text; a list's bullets, an entry's icons per item and an amount's currency beside `numeric()`; a list field whose limits contradict each other; and the test kit's live fields and pages with a form.
-- **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them. The ones whose builder no wave named yet are at T78.44.
+- **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them.
 - **For the tasks that own them:** a repeated link between two records, and an owner with one related record, which a relation manager doesn't take.
 
 **T78.24 notes**
@@ -443,6 +443,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** has a dashboard as its home page, with its three widgets in `app/Admin`.
 - **Small faults fixed in the package,** each with a test: `withoutTrim()` on tags; a date format, a time zone, a top bar and a page's option form that the boot check let through; `ColorColumn::searchable()`; a typed `formatUsing()` on an export column; and the read-only address of a password reset.
 - **Moved to T78.28,** since T78.23 builds the plugin API and no setter of PHP's changes the look yet: `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance` and `plugins/index`.
+
+**T78.44 notes**
+- **The tutorial** ran word by word in an empty Laravel application, with its tests, `halogen:doctor` and the pages in Chromium. Its samples are Shop's own files.
+- **`coming-from-filament` and `filament-map`** name what Filament 5.12 has. The two panels ran in one application, at `/admin` and `/office`: routes, assets, logins, Livewire beside Inertia, saves in each and `optimize`.
+- **OpenSpout:** `suggest` names `^5.16.1`, the first release without GHSA-84qc-g7hh-cwgg, and Filament 5 needs 4.x. Halogen installs beside either. The boot check refuses an `Xlsx` export over an older one, an import refuses its workbooks and takes CSV, and the doctor says why. No setting turns this off.
+- **Pages with one file per language:** `getting-started/beside-laravel-php` and `reference/error-messages`, whose PHP text shares little with the others. The reference pages have no generator in any language.
+- **Moved to T78.42:** `production/performance`'s server rendering, which PHP lacks.
 
 **T78.32, T78.36 and T78.44 notes**
 - **Done:** soft deletes, undo, lenses, nested resources, record pages, record navigation, the redirect after a create, a create page left out, a link that fills in a form, two lists of one model, `createRecord()` and `onInputs()`, queued actions, a stopped import's **Try again**, realtime, live messages, and the test kit's sections on each.
@@ -461,7 +468,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** runs every sample. `SamplesTest` compares each with its frozen scene, `ListLayoutsTest` serves the whole resources, and `docs/database/samples` holds the migrations of a trigram index, a full-text index and a stored vector, for PostgreSQL alone.
 - **PHP's own rules, which the pages state:** a full-text search on SQLite works like the default mode, and on PostgreSQL its columns may hold no `null` without `searchVector()`; `searchEngine()` takes a function that returns keys, as Scout does; and a column that loads a page of values also loads in a relation manager and a table widget.
 - **Faults that the samples found in the package:** a reorderable board that `only()` narrows passed the boot check; a grid of cards and of filters with one count took it at every width; an icon column refused a collection of enum cases in PHPStan; and a column with a search box of its own alone was named in the list's placeholder.
-- **Left to T78.42,** since PHP lacks them: a calendar widget, headings of a resource's pages, a save without the version check, guests, and the test kit's helpers for saved views.
 
 **T78.36 notes**
 - **Pages:** global search, the command palette, the activity log, multi-factor authentication with passkeys, render hooks, routes, the code that runs at boot and a panel's stylesheet, with the test kit's sections on each. Shop runs every sample, and `web-auth/webauthn-lib` is in its `require-dev` for the passkeys.
@@ -470,7 +476,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`createRecord()` in the log:** the record that it saved is logged as created, and one that it found isn't logged.
 - **Faults that the samples found in the package,** each fixed with a test: `ActivityLogEntry::changed()` always answered `false`, and the log's migration couldn't be published.
 - **In The Forge:** the API tokens in Staff → Security, a password that saves on its own, the warning of a guessed password at either login, the demo's reset and the tree of a section's parents.
-- **Waiting:** a change that an action reports to the log is T78.45's.
+- **A change that an action reports:** `$this->changed(ActionChange::make(..))` in an `Action` or a `BulkAction`.
 
 **T78.23 notes**
 - **A plugin** implements `Halogen\Plugin`: `id()`, `schema()` and `register(Panel $panel)`. `plugins()` registers each as it is called, so its links follow those that the panel added before it. Its migrations, config, catalogs, commands and listeners come from its service provider, which Laravel discovers.
@@ -547,7 +553,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes a test with `--test`, where Rust's always does, and takes no `--test` beside `--page`.
-- **Waits for a use:** `withoutDatabaseTransactions()`.
+- **Every write runs in a transaction,** without the option that Rust and Go have for it. A slow call to another service belongs in a queued job that starts after the commit.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
 - **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
@@ -575,6 +581,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A default sort on several columns** is `defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])`.
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
+- **A filter's form may choose a related record** (T25.6): `Select::relationship()` in a `FormFilter` searches at the filter's own address, and the list sends what its fields decode in `filterForms` (T34.9). The boot check refuses an upload, a list, a password, `afterStateUpdated()` and an option's form or table there.
 - **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
 - **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones.
 - **Run by hand on PostgreSQL and MariaDB.**
@@ -685,7 +692,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done, exports and imports:** CSV and workbooks, streamed or queued, on a list and on a relation manager; dialogs with options; `make:halogen-exporter` and `make:halogen-importer`, which add the method to the resource.
 - **Accounts** run on Laravel PHP's guards, password broker, `MustVerifyEmail` and events. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
 - **A reset asked for** answers the same for an unknown address, a refused user and one mailed a minute ago, within a timebox of 500 ms. A registration does tell that an address is taken, at two tries a minute.
-- **A password update** rotates the remember token and ends the user's other sessions. The host's own `web` routes end them only with Laravel's `AuthenticateSession`.
+- **A password update** rotates the remember token and ends the user's other sessions. A reset also ends their access tokens and connected clients in every panel (D48). The host's own `web` routes end them only with Laravel's `AuthenticateSession`.
 - **Reset links** take their host from the request, so a host sets `TrustHosts`.
 - **An email change** asks for the current password where the form declares it, as The Forge's profile does.
 - **Workbooks** read and write through `openspout/openspout` 5, which a host requires itself. `composer.json` suggests it.
@@ -722,7 +729,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A resource that extends another** and inherits its search isn't searched, since its records would come twice.
 - **A plugin** adds stylesheets, routes, render hooks, boot hooks and search providers. The factors, the passkeys, the log and who reads it are the application's alone.
 - **The second factor,** and its set-up where a role requires one, stand before every page, upload, channel and route of the panel, and before each queued job.
-- **Left for their tasks:** an action that names what it changed (T78.45); and a write's origin (T78.49 to T78.51).
+- **Left for their tasks:** a write's origin (T78.49 to T78.51).
 
 **T78.25 notes**
 - **CI:** SQLite and PostgreSQL 19 on a pull request. The full round adds PostgreSQL 15, MySQL 8.4 and 9.7, and MariaDB 10.11 and 12.3, each with the package's suite, The Forge's and Shop's HTTP cases.
@@ -823,7 +830,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **While impersonating,** no confirmation, account deletion or second factor of the other user passes for the admin.
 - **An invitation** is the application's own, as in Rust and Go. The admin's form gives the role and the tenant, and the mail leads to the password reset, whose broker token works once and carries neither.
 - **In The Forge:** Invite staff, the GitHub login, the profile's changed address, and Impersonate in a staff row.
-- **Left for their tasks:** the Permissions plugin's Access page (T78.45), and the reference pages' rows (T78.44).
+- **Left for its task:** the Permissions plugin's Access page (T78.45).
 
 **T78.38 notes**
 - **Yjs is Halogen's own,** in `src/Collaboration/Yjs`: it merges updates, writes a difference, reads a state vector and rewrites an image's attributes. P61's spec has the evidence.
@@ -835,7 +842,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The router keeps a controller for its route,** so a controller of records reads the record from the request.
 - **In The Forge:** the threads of posts and issues, and an article that two people write.
 - **Docs:** the page on collaboration, `collaborative()`, the policy's two abilities, and the tests of comments and drafts.
-- **Left for its task:** the reference pages' rows (T78.44).
 
 **T78.39 notes**
 - **Tenants:** the panel takes a column for the slug, a prefix or a domain, the menu's items and opt-outs, a page that registers a tenant, one that edits it, and billing. `make:halogen-page` writes the two pages.
@@ -869,14 +875,19 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`load()` answers by the record's key,** as `TextColumn::loaded()` takes it, so a column, an entry and a field share one method. `TextEntry::loaded()`, `CustomEntry::loaded()` and `CustomColumn::loaded()` came with it. An entry reads no field of the form, so it takes a `visibleFor()` of its own.
 - **Inside a check,** a `ValidationException` places an error, at `tags.2` for an item. The user comes from `Auth`, and the locale from the application.
 - **A panel without pages** boots with components that no asset module lists, since it draws none.
-- **Shop's reorder point** is `App\Plugins\ReorderPoints` with the small plugin `ProductReorderPoints`, until T78.47 writes the Stock alerts plugin whole.
+- **Shop's reorder point** is `ReorderPoints` of the Stock alerts plugin, which counts by it as Rust Shop and Go Shop do.
 - **A closure that reads the user** takes them as its last argument, as `canMoveUsing()`, `searchUsing()`, `optionsUsing()` of a filter and `authorizeUsing()` do. Laravel's container would give the user of the default guard. A guest has none, so the panel answers for them: no result, no option, no move.
 - **The name of a check** is `Policy::method` in snake case, from the policy's class without its namespace. An ability of `Gate::define()` is `Gate::view_panel`. An optional method, such as `export`, has a name where the policy has it.
 - **`authorizeUsing()`** runs in `Http\Answers`, so that the pages, the API, MCP and the jobs all ask it. It grants nothing that no policy and no gate has, and `readOnlyFor()` and a required second factor leave it out. `Gate::before()` would run for the whole application.
 - **`PanelAbilities`** lists the checks with `Authorization\AbilityList`, which walks what the panel declares.
 - **Impersonation** asks `canImpersonate()` of the user, which has no name to grant.
 - **`resourcesUsing()`** adds the columns, filters and actions that a table takes, so PHP has no classes such as `PanelColumn`. The closure runs with `table()`, since labels are in the user's language. An action whose `$model` is `Model::class` runs on every resource, and its `model()` says which.
-- **Left in this task:** what the T78.32 notes list.
+- **`guestAccess()`** opens four routes, which `Http\GuestAccess` names: a list, a View page, its card and an opened row. The policy's method has to take a `?User`, which is read before the record, so a guest can't tell whether one is there. Every other route sends them to the login, or answers 401 to a program and to a reload that a page sends by itself.
+- **A guest's page** has no action, saved view, widget, tab, activity or discussion, and follows no channel. Whatever the policy says, a guest creates and changes nothing. A lens, a nested resource, a page and a resource with a store stay closed.
+- **`hasVersionCheck()`** returns false for a resource whose last save wins. A resource without pages has the check only where `version()` names a column. An action's `requiresVersion()` asks nothing of its records, and a field may be named `version`.
+- **`pageHeading()` and `recordHeading()`** answer a `Schema\PageHeading`, or null for the defaults. A lens keeps its own.
+- **`CalendarWidget`** names a resource, as `TableWidget` does, and both extend `ResourceWidget`. A user who may not see the calendar's date column doesn't have the widget. Rust and Go answer an error there.
+- **The test kit's saved views:** `saveView()`, `updateView()` and `deleteView()` on a resource, `savedView()`, `savedViews()` and `assertSavedViewMissing()` on its list.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
@@ -886,15 +897,18 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`assertThemeConforms`** runs the rules and the contrast pairs that Rust and Go run, from copies of core's `theme-contract.json` and `contrast.json`.
 - **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
 - **In The Forge:** both assertions, over the house theme and the Redirects plugin.
-- **For the task that owns it:** the commands' reference (T78.44).
 
 **T78.43 notes**
-- **A run takes** `HALOGEN_LANGUAGE=php` and `BASE_URL`, with The Forge under `php -S` and four workers. `playwright.config.ts` can't start the server itself: its `PATH` has no PHP, and `serve` takes other options.
-- **PHP's time limit** of 30 seconds a request ends a slow page on a busy machine, and the scenario sees a dialog that never opens. The server runs with `max_execution_time=300`.
-- **The setup project passes:** every role logs in, the admin with a recovery code and the editor with the app's code.
-- **Waits for T78.42:** both scenarios of `login-first-paint.spec.ts`, since the root view paints no shell and no plain login form.
-- **Waits for T78.51:** the assistant's scenarios.
-- **To run on an idle machine:** the accessibility scenarios, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
+- **Placed:** the website, with its posts, its readers' comments and the house style; the desks' last actions, which are Send test, Schedule a meetup, Upload slides, Download fee statement and Rebuild the search index; and the demo's login, which starts filled in.
+- **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. The `e2e` label runs it in CI.
+- **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
+- **`Section::key()`** names a lazy section whose heading is translated, as a tab's `key()` does. PHP's heading reaches the section in the reader's language, and the key goes in the page's requests.
+- **`roles.spec.ts`** and the Operations half of `reflow.spec.ts` don't run until T78.45 brings the Permissions and Operations plugins (`missing` and `hasOperations` in `forge.ts`).
+- **`server-rendering.spec.ts`** doesn't run until T78.42 decides on server rendering. That row of the map stays empty, and so does the spans', which PHP's panel doesn't write.
+- **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
+- **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
+- **A colleague's API token** is an encrypted attribute, which the log masks.
+- **Left for their tasks:** server rendering (T78.42) and the rows of the official plugins (T78.45).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
@@ -910,11 +924,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Policy methods** (`Http\PolicyMethods`, which the doctor reads too) are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
 - **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
 - **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
-- **Left for their tasks:** the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+- **What a case lacks** goes in `php/examples/demo/tests/dev-mcp-known-missing.json`, which is empty. A case that gains it fails until its entry goes.
 
 **T78.47 notes**
-- **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`. Two sections of `plugins/build-a-plugin` wait for T78.42: `resourcesUsing()` and a value in another table.
-- **Shop** has Stock alerts in its panel, the plugin that Rust Shop and Go Shop have, without the products' own limits (T78.42).
+- **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`.
+- **Shop** has Stock alerts in its panel, the plugin that Rust Shop and Go Shop have.
 - **Fakes:** `FakeGlobalSearchProvider`, `FakeTranslations` and `FakeIdentityProvider`. The container gives the first two in the place of the class that the panel names.
 - **`compatibility.yml`** is in each package that the generators write. Its PHP job waits while `composer.json` has `repositories` or requires a branch.
 - **For T78.53:** the plugin directory's `compatibility.yml@v2` takes `rust` and `go` alone. It has to take `php` before the first release with PHP, since each package's job starts once the package requires that release.
@@ -967,12 +981,24 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.
 - **The provider cases** of `conformance/assistant/providers` replay through `Http::fake()`, and the stream cases pass.
+- **What the package gives:** the providers of `config/ai.php`, the messages, the gateways of the three wires, one step at a time, and `useTextGateway()`, where the test kit and a host's own model answer. Its agents, their loop, their approvals and their conversation store stay out: a proposal here freezes the records and the versions that the user saw, and a conversation belongs to a panel and a tenant.
+- **`Assistant::provider()`** names a provider of `config/ai.php`, and `providerUsing()` takes one for each user. Without a name or a key the assistant is off, and the doctor says why. Another driver of the package's fails the boot.
+- **A call runs through the MCP server's `Toolbox`,** under the same exposure, policies and tenant, with no grant between. A write waits for its approval as a frozen call, asks everything again as it runs, and claims its answer once.
+- **A run stays in its request,** as P56 decided: it goes on once the reader leaves, writes its row as it streams, and another page follows the row. No queue runs it.
+- **A user's share of the server:** three runs and five followers at once, each a lock of the cache, and messages counted before they are let through. The budget is one for the panels whose guards share a user provider. It takes a bounded overshoot, a step for each run, over a reservation, since no provider says beforehand what a step costs.
+- **An approval holds its row** and compares the steps with those that it read, so that it answers the proposals that the user saw.
+- **The card** names a secret inside a list's item by its place, and how many related records a save deletes or detaches.
+- **The conversations** keep `{panel}/{tenant}` and the user beside their text, which is encrypted. `halogen:prune` deletes them after `retention()`.
+- **A screen keeps queries alone.** `ScreenReader` reads each part as its viewer through the tools' gates and the list's own query, and a part that they may not read is a notice.
+- **An undo's toast** stays until it's closed after a delete or a run on one record, and for the usual time after a bulk run, as in the shared cases.
+- **In The Forge:** the script and the administrators' shared screen of the quarter. `AI_PROVIDER` names a provider in the script's place, with no script behind a busy one, which only the public demo needs.
+- **Left:** the sidebar's order waits for the plugins (T78.45).
 
 **T78.52 notes**
 - **Done:** the HTTP API, the MCP server, access tokens, OAuth and what AI can do, the sections on testing the server and the API, and those of actions, panels and policies that waited for them.
 - **`panel()->mcp($token)`** in the test kit is an AI client: it lists the tools, runs one and answers the server's question. The API needs no helper beside Laravel's own HTTP tests.
 - **`Grant::with()`** joins grants, for scopes that cover different resources.
-- **Left:** the assistant and its screens, with the introduction of the section and of its tests, once T78.51 has landed.
+- **The assistant's pages** name the gates in place of a rule, and `config/ai.php` in place of the environment's `AI_PROVIDER`.
 
 **T78.53 notes**
 - **The release check** (Packaging and release, above) runs on each push to a release branch.

@@ -2,6 +2,7 @@
 
 namespace Tests\Samples;
 
+// #region getting-started/tutorial-ship/tests-1
 // #region test-and-deploy/set-up-tests/smoke-tests-3
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,3 +19,4 @@ class AdminPanelTest extends TestCase
     }
 }
 // #endregion test-and-deploy/set-up-tests/smoke-tests-3
+// #endregion getting-started/tutorial-ship/tests-1

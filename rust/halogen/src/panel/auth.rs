@@ -146,8 +146,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `LOGIN_FIELD` isn't `email`.
     ///
     /// The email is laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run,
-    /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes, and
-    /// a reset logs the user out of their other sessions.
+    /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes. A
+    /// reset logs the user out of their other sessions, and ends their access tokens and connected
+    /// clients in every panel of their user type, each with its own event. A change of the password on
+    /// the profile keeps both.
     pub fn password_reset(self) -> Self
     where
         for<'a> &'a U: Into<Address>,

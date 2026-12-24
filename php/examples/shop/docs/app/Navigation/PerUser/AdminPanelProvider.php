@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Navigation\PerUser;
 
-// #region panels/navigation/6
 use App\Admin\CategoryResource;
 use App\Admin\CustomerResource;
 use App\Admin\OrderResource;
@@ -26,6 +25,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/navigation/6
             ->resources([
                 OrderResource::class,
                 CustomerResource::class,
@@ -49,6 +49,6 @@ final class AdminPanelProvider extends PanelProvider
                         NavigationItem::for(CategoryResource::class),
                     ]);
             });
+        // #endregion panels/navigation/6
     }
 }
-// #endregion panels/navigation/6

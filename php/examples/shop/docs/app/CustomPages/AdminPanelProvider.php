@@ -14,10 +14,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region panels/pages/asset-module
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/pages/asset-module
             ->pages([ScanToShipPage::class])
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->pages(['ScanToShip']),

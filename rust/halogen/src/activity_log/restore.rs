@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::store::{StoredActivity, key_text};
 use super::timeline::{self, Narrowing};
 use crate::events::{FieldChange, MASKED};
+use crate::form::passwords::Passwords;
 use crate::form::{Field, FieldStates, Operation, format_states};
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
@@ -176,7 +177,7 @@ impl Restorer {
 
 // What the log keeps of `field`'s value, when it keeps none that a restore can write back.
 fn kept(field: &Field, changed: &[(&'static str, bool)]) -> Option<Refusal> {
-    if field.is_password() || field.is_current_password() {
+    if field.is_current_password() || Passwords::are_recorded_in(field) {
         return Some(Refusal::Secret);
     }
     match changed.iter().find(|(name, _)| *name == field.name()) {

@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/tenant-pages/6
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,9 +12,9 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/6
 		Tenant[models.Store]().
 		TenantRegistration(RegisterStorePage()).
 		TenantProfile(EditStoreProfilePage())
+	//#endregion users-and-access/tenant-pages/6
 }
-
-//#endregion users-and-access/tenant-pages/6

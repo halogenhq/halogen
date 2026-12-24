@@ -271,6 +271,7 @@ type labeledParts struct {
 	owner   string
 	actions []bind.ActionItem
 	inputs  []bind.Input
+	filters []bind.Filter
 	links   []bind.RelatedLink
 	peeks   []bind.RelatedPeek
 }
@@ -281,7 +282,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		if resource == nil {
 			return
 		}
-		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.resolved.list.RelatedLinks, peeks: resource.peeks()}
+		part := labeledParts{owner: owner, inputs: resource.formInputs(), filters: resource.resolved.list.Filters, links: resource.resolved.list.RelatedLinks, peeks: resource.peeks()}
 		for place := range places {
 			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
@@ -299,7 +300,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		add(owner, resource)
 		// Its actions and its form are the resource's, which are checked there.
 		for _, list := range resource.resolved.lensLists {
-			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.resolved.list.RelatedLinks, peeks: list.resolved.list.RelatedPeeks})
+			parts = append(parts, labeledParts{owner: list.lensOwner(owner), filters: list.resolved.list.Filters, links: list.resolved.list.RelatedLinks, peeks: list.resolved.list.RelatedPeeks})
 		}
 		for _, entry := range resource.relationManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
@@ -349,6 +350,11 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 		}
 		for _, field := range unrelatedSelects(part.inputs, p.hasResourceOf) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
+		}
+		for _, filter := range part.filters {
+			for _, field := range unrelatedSelects(filter.Inputs, p.hasResourceOf) {
+				problems = append(problems, fmt.Errorf("halogen: %s: its %s filter's %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers", part.owner, filter.Name, field.Field.Column, field.Related))
+			}
 		}
 		problems = append(problems, p.linkProblems(part.owner, part.links)...)
 		problems = append(problems, p.peekProblems(part.owner, part.peeks)...)

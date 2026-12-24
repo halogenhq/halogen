@@ -221,14 +221,11 @@ npm install --save-dev @halogenhq/conformance @halogenhq/core @inertiajs/core vi
 npm test
 ```
 
-For a React component, they build it:
+For a component of the panel's renderer, they build it:
 
-```shell
-cd ui
-npm install --save-dev @halogenhq/react @vitejs/plugin-react vite
-```
+::include[../../packages/{renderer}/samples/plugins/publish-a-plugin/install.{ext}]
 
-Then copy the result into the :rust[crate]:go[module]:php[PHP package]. For a React component, this command builds it first:
+Then copy the result into the :rust[crate]:go[module]:php[PHP package]. If the plugin has a component to build, this command builds it first:
 
 ```shell
 npm run build

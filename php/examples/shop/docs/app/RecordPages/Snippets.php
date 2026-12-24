@@ -12,10 +12,10 @@ final class Snippets
 {
     public static function top(): Panel
     {
-        // #region resources/record-pages/5
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/record-pages/5
             ->subNavigationPosition(SubNavigationPosition::Top);
         // #endregion resources/record-pages/5
     }

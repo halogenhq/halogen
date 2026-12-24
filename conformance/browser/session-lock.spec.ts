@@ -9,7 +9,9 @@ import { expect, logInThroughForm, test } from './support';
 const isPoll = (request: Request) =>
     request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === 'unreadDatabaseNotificationsCount';
 
-test('a logout while the bell polls stays logged out', async ({ browser }) => {
+test('a logout while the bell polls stays logged out', async ({ browser, errors }) => {
+    // What the pages still load as the admin logs out is refused.
+    errors.allow(/status of 401/);
     const context = await browser.newContext();
     // The page's clock, which the test moves on, so that the poll comes when it says rather than after 30 seconds.
     await context.clock.install();

@@ -126,6 +126,8 @@ Halogen compares the record before and after a run, so clients can see what chan
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/changes]{meta='title="admin/move_product.go"'}
 
+::include[../../php/examples/shop/docs/app/Results/Data/MoveProduct.php#actions/results-and-undo/changes]{meta='title="app/Admin/Actions/MoveProduct.php"'}
+
 Pass four values to :rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`]: a name for your code, a label for people, the value before and the value after. The values may be anything that can be written as JSON. Add :rust[`secret`]:go[`Secret`]:php[`secret`] to the change to hide both values. This only works while an action runs on one record, and returns an error anywhere else.
 
 ## Showing the change right away [#optimistic]
@@ -202,7 +204,7 @@ Before it restores anything, Halogen checks that the user may update the record:
 
 The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes.:rust[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]:go[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]
 
-Hidden values, such as a password, can't come back. Halogen never keeps their old value.
+Hidden values, such as a password, can't come back. Halogen never keeps their old value.:php[ This covers the password fields of the form and what your model lists in `$hidden`. If the action changed nothing else, the toast has no **Undo** button.]
 
 :::rust
 If you turn off version checks with `without_version_check`, undo may overwrite a change someone made after the action.
@@ -254,7 +256,7 @@ List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] a
 | File | `downloads`, `download` | `Downloads`, `action.Download` | `downloads`, `download` | Send a file. |
 | Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | `runUrl`, `close` | Run an action from a toast. |
 | Data | `data` | `Data` | | Add values for scripts and assistants. |
-| Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | | Report a change Halogen can't see. |
+| Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | `changed`, `ActionChange::make`, `secret` | Report a change Halogen can't see. |
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | `optimistic`, `optimisticUsing` | Change the row before the server answers. |
 | Columns to change | `RowPatch::new`, `set` | `action.NewRowPatch`, `Set` | `RowPatch::make`, `set` | List the values the row shows. |
 | Version check | `requires_version` | `RequiresVersion` | `requiresVersion` | Stop if the record changed since the user saw it. |

@@ -19,8 +19,8 @@ Before you move to another minor release, follow its [upgrade guide](upgrade/ind
 Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 
 - **A board and a calendar.** A list may show its records as cards in columns, on a [board](../tables/board.md), or by date, on a [calendar](../tables/calendar.md). Users drag a record to change it.
-- **Deleting an account.** Users may delete their own account from their [profile](../users/profile.md), with :rust[`account_deletion`]:go[`AccountDeletion`].
-- **Logging in with a passkey.** :rust[`passkey_login`]:go[`PasskeyLogin`] adds a button and the browser's own suggestions to the [login page](../users/login.md).
+- **Deleting an account.** Users may delete their own account from their [profile](../users/profile.md), with :rust[`account_deletion`]:go[`AccountDeletion`]:php[`accountDeletion`].
+- **Logging in with a passkey.** :rust[`passkey_login`]:go[`PasskeyLogin`]:php[`passkeyLogin`] adds a button and the browser's own suggestions to the [login page](../users/login.md).
 - **Restoring a value.** Users may bring back an earlier value from the [activity log](../resources/activity-log.md) of a record.
 - **The next and the previous record.** Users may walk through a list from the Edit and View pages, with `J` and `K`.
 - **Peeks.** A [related record](../tables/relationship-columns.md) may show its details in a card, without leaving the list.
@@ -30,8 +30,8 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 - **Laravel's language files.** The texts of your panel are translated in the `lang` directory of your application. Read [Languages](../panels/languages.md).
 - **Emails in the reader's language.** The panel writes its own emails in the language that the reader chose.
 - **More relationships.** [Relation managers](../resources/managing-relationships.md) work with has-many-through and polymorphic relationships.
-- **Cleaning up files.** When a record is deleted for good, its [uploaded files](../forms/file-upload.md) are deleted too. A file that another record still uses stays, and so do the files of a field with :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`].
-- **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
+- **Cleaning up files.** When a record is deleted for good, its [uploaded files](../forms/file-upload.md) are deleted too. A file that another record still uses stays, and so do the files of a field with :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`].
+- **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`]:php[`environmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
 
 Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
 

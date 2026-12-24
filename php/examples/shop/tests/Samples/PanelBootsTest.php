@@ -3,6 +3,7 @@
 namespace Tests\Samples;
 
 // #region getting-started/how-it-works/type-safety-8
+// #region reference/boot-errors/2
 use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,4 +18,5 @@ class PanelBootsTest extends TestCase
         $this->assertPanelBoots('admin');
     }
 }
+// #endregion reference/boot-errors/2
 // #endregion getting-started/how-it-works/type-safety-8

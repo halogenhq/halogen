@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Admin\Assistant\Script;
 use App\Enums\CommentStatus;
 use App\Enums\Role;
 use App\Enums\Stage;
@@ -17,6 +18,7 @@ use App\Models\User;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\Status;
 use Halogen\SavedViews\SavedView;
+use Halogen\Screens\StoredScreen;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -221,6 +223,16 @@ final class NewsroomSeeder extends Seeder
             'name' => "This week's tutorials",
             'state' => ['query' => "group=stage&filter%5Bcategory%5D={$tutorials}"],
             'shared' => true,
+        ]);
+        // Linh's screen of the quarter's publishing, which the assistant showed her.
+        $title = 'Publishing this quarter';
+        StoredScreen::query()->create([
+            'user_id' => $this->member('test@example.com')->id,
+            'panel' => $panel,
+            'title' => $title,
+            'screen' => Script::read()->screen($title),
+            'shared' => true,
+            'pinned' => true,
         ]);
     }
 

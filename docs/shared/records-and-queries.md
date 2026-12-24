@@ -163,6 +163,19 @@ A builder accepts up to 100 rules, five levels deep.
 
 Every key is there, except for `locale`, which only appears in a list with translations. `page` and `perPage` are `null` when the URL doesn't ask for them. Read the page on screen and its size from the paginator instead. If the URL names no tab, `tab` is the default one, or the first. It is `null` in a list without tabs. A filter may also be called `tab`, and it has nothing to do with the tabs.
 
+Every value in `filters` is text, as in the URL. If a filter has a form, fill the form from the prop `filterForms`. For each filter it holds the values with the types of their fields:
+
+```json
+{
+  "orders_of": {
+    "values": { "customer_id": 42, "min_total": "100" },
+    "optionLabels": { "customer_id": "Ethan Carter" }
+  }
+}
+```
+
+`optionLabels` holds the labels of the chosen records. A filter that isn't set, or whose value the server refused, isn't there. A table without a filter that has a form doesn't send the prop.
+
 ## Links to actions
 
 A link may open the page with the modal of an action. Name the action in `action`, and the record in `record`:

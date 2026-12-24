@@ -49,6 +49,14 @@ final class CurrentTenant
         return $definition->tenantUrl($tenant);
     }
 
+    /** @internal What a row names a panel by, with the tenant's key after it, so that a user has their own in each tenant. */
+    public function placeIn(string $panel): string
+    {
+        $key = $this->get()?->getKey();
+
+        return is_scalar($key) ? "{$panel}/{$key}" : $panel;
+    }
+
     /**
      * Runs code for a tenant, such as in a command, where a resource's `scopedQuery()` reaches the tenant's records:
      *

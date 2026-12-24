@@ -1,0 +1,151 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The form of a list's filter chooses a related record as a page's form does. The posts' \"Waiting for review\" searches the staff at the filter's own address, of whom only the verified may review. A moderator, who has no staff list, is refused, and so is a field or a filter that the list doesn't have. The page sends back what the form's fields decode, a number as a number, with the title of the record chosen, and a record that the select doesn't offer filters nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/reviewer_id/options",
+                "query": { "search": "linh" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "1", "label": "Linh Tran" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/reviewer_id/options",
+                "query": { "search": "linh", "page": "1" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": [{ "value": "1", "label": "Linh Tran" }],
+                    "current_page": 1,
+                    "total": 1,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/reviewer_id/options",
+                "query": { "search": "hai" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/reviewer_id/options",
+                "persona": "moderator",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/days/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/review/fields/title/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/filters/nothing/fields/reviewer_id/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "filterForms": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[review][reviewer_id]": "1", "filter[review][days]": "40" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 39, "$etc": true },
+                            { "id": 31, "$etc": true },
+                            { "id": 23, "$etc": true },
+                            { "id": 15, "$etc": true },
+                            { "id": 7, "$etc": true }
+                        ],
+                        "total": 5,
+                        "$etc": true
+                    },
+                    "filterForms": {
+                        "review": {
+                            "values": { "reviewer_id": 1, "days": 40 },
+                            "optionLabels": { "reviewer_id": "Linh Tran" }
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[review][days]": "40" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 5, "$etc": true },
+                    "filterForms": { "review": { "values": { "days": 40 }, "optionLabels": {} } },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[review][reviewer_id]": "7" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 60, "$etc": true }, "filterForms": {}, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "moderator",
+                "query": { "filter[review][reviewer_id]": "1" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "filterForms": {}, "$etc": true }
+            }
+        }
+    ]
+}

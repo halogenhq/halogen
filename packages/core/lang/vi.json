@@ -257,6 +257,7 @@
     "auth.password_reset.reset.action": "Đặt lại mật khẩu",
     "auth.password_reset.reset.invalid": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
     "auth.password_reset.reset.done": "Mật khẩu đã được đặt lại. Bạn có thể đăng nhập bằng mật khẩu mới.",
+    "auth.password_reset.reset.access_ended": "Mã truy cập cá nhân và ứng dụng đã kết nối của bạn không còn hoạt động. Hãy tạo hoặc kết nối lại những gì bạn vẫn cần.",
     "auth.password_reset.expired.title": "Liên kết đã hết hạn",
     "auth.password_reset.expired.description": "Mỗi liên kết đặt lại mật khẩu chỉ dùng được một lần, trong một giờ. Hãy yêu cầu liên kết mới.",
     "auth.password_reset.expired.action": "Yêu cầu liên kết mới",

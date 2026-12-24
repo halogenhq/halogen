@@ -17,6 +17,7 @@ use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SourceResource;
 use Halogen\Resource;
+use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,7 @@ use Illuminate\Http\Request;
 use LogicException;
 
 /**
- * The records of a table widget.
+ * The records of a table widget or of a calendar widget.
  *
  * @internal
  */
@@ -56,7 +57,7 @@ final readonly class WidgetTables
         }
 
         $table = $shown->columns === null ? $table : $table->only($shown->columns);
-        $asked = ListQuery::read($request, $table, $namespace, $shown->opens);
+        $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();
         $list = new RecordList(
             $resource,
@@ -72,7 +73,22 @@ final readonly class WidgetTables
             $shown->isPaginated ? null : $shown->limit,
         );
 
-        return $this->shown($resource, $table, $list, $rows, $shown->isPaginated);
+        return $this->shown($resource, $shown->isCalendar ? $table->asCalendar() : $table->asRows(), $list, $rows, $shown->isPaginated);
+    }
+
+    /**
+     * A page of the table as rows without actions, whose state the query string keeps by itself.
+     *
+     * @param  \Halogen\Resource<Model>  $resource  One whose list the user may open.
+     * @param  array<string, mixed>  $opens  As the query string has it.
+     * @return array<string, mixed>
+     */
+    public function ofScreen(Resource $resource, ListTable $table, array $opens, Request $request): array
+    {
+        $none = BoundActions::none();
+        $list = new RecordList($resource, $table, ListQuery::read($request, $table, opens: $opens), $this->access, $this->values, $this->states, $none, $none);
+
+        return $this->shown($resource, $table, $list, $none, $table->declared->pagination !== Pagination::None);
     }
 
     /** @return array<string, mixed> */
@@ -96,7 +112,6 @@ final readonly class WidgetTables
         return [
             'resource' => $this->schema->inWidget($resource, $table, $rows),
             'records' => $list->records(),
-            ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
             'query' => $list->query(),
             'can' => $resource instanceof SourceResource ? new Map : $list->can(),

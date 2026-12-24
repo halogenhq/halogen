@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::props::OptionLabels;
 use crate::{Form, Responsive, SelectOption, components};
 
 /// A table filter, read from `filter[name]=value`. `component` names the renderer, for example
@@ -330,6 +331,17 @@ impl QueryOperator {
             Self::IsFilled => "is_filled",
         }
     }
+}
+
+/// What a filter's form holds for the value that the query gives it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterForm {
+    /// The values as the form's fields write them, by field: a number for a number field, whose text
+    /// the query string carries. A field that the query leaves out has none.
+    pub values: Map<String, Value>,
+    /// The labels of the records that the form's relationship selects hold, by field.
+    pub option_labels: OptionLabels,
 }
 
 /// A chip above a list that says what a custom filter keeps, which the filter's `indicators` give

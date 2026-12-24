@@ -11,13 +11,11 @@ import (
 	"shop/policies"
 )
 
-//#region panels/index/middleware-2
-
 // Panel times every request of the panel, its login page's among them.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/index/middleware-2
 		Middleware(metrics.Timing{})
+	//#endregion panels/index/middleware-2
 }
-
-//#endregion panels/index/middleware-2

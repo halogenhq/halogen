@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Navigation\Groups;
 
-// #region panels/navigation/1
 use App\Admin\CategoryResource;
 use App\Admin\CustomerResource;
 use App\Admin\OrderResource;
@@ -23,6 +22,7 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/navigation/1
             ->navigationGroups([
                 NavigationGroup::make('Sales')->icon(Icon::ShoppingCart),
                 NavigationGroup::make('Catalog')->icon(Icon::Store)->collapsible(),
@@ -34,6 +34,6 @@ final class AdminPanelProvider extends PanelProvider
                 CategoryResource::class,
                 TagResource::class,
             ]);
+        // #endregion panels/navigation/1
     }
 }
-// #endregion panels/navigation/1

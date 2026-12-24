@@ -12,6 +12,7 @@ use Halogen\Tests\Fixtures\Kiosk\FlyerStore;
 use Halogen\Tests\Fixtures\Kiosk\KioskPanelProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\AiServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
 
 /** A panel whose records another service keeps. */
@@ -39,7 +40,7 @@ abstract class KioskTestCase extends PanelTestCase
 
     protected function getPackageProviders($app): array
     {
-        return [...parent::getPackageProviders($app), McpServiceProvider::class, KioskPanelProvider::class];
+        return [...parent::getPackageProviders($app), AiServiceProvider::class, McpServiceProvider::class, KioskPanelProvider::class];
     }
 
     /** The flyers, as a user of the role sees them. */

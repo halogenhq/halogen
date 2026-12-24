@@ -14,6 +14,7 @@ use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\Blocks\MeetupCard;
 use App\Admin\Filters\ReadingTime;
+use App\Admin\Filters\ReviewWait;
 use App\Admin\Pages\SeoPreviewPage;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
@@ -85,6 +86,7 @@ use Halogen\Schema\FontFamily;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PageHeading;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\Status;
@@ -132,6 +134,11 @@ class PostResource extends Resource
 
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
+
+    public function pageHeading(Page $page): ?PageHeading
+    {
+        return $page === Page::Index ? new PageHeading(subheading: __('Every post of the title, from pitch to publication.')) : null;
+    }
 
     /** Writers reach their own posts alone. */
     public function query(Builder $query): Builder
@@ -242,7 +249,7 @@ class PostResource extends Resource
                         Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
                     ]),
                     Grid::make()->schema([
-                        Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+                        Select::relationship($post->category->name)->label(__('Category'))->nullable()->editableFor('filePosts'),
                         Select::make($post->subcategory_id)
                             ->label(__('Subcategory'))
                             ->nullable()
@@ -251,6 +258,7 @@ class PostResource extends Resource
                     ]),
                     Select::relationship($post->reviewer->name)
                         ->label(__('Reviewer'))
+                        ->nullable()
                         ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
                         ->searchableColumns($reviewer->name, $reviewer->email)
                         ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
@@ -411,7 +419,7 @@ class PostResource extends Resource
                 TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
                 TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
             ]),
-            Section::make(__('Dates, words and comments'))->lazy()->collapsible()->schema([
+            Section::make(__('Dates, words and comments'))->lazy()->key('dates-words-and-comments')->collapsible()->schema([
                 TextEntry::make($post->created_at)->label(__('Created'))->since(),
                 TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
                 TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
@@ -429,6 +437,8 @@ class PostResource extends Resource
 
     public function table(Columns $post): Table
     {
+        $reviewer = new Columns(User::class);
+
         return Table::make([
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
@@ -488,6 +498,21 @@ class PostResource extends Resource
                     ...($asked->min === null ? [] : [Indicator::make(__('Reads in :minutes min or more', ['minutes' => $asked->min]))->removing($minutes->min)]),
                     ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
                 ]),
+            // Only verified staff review, found by name or email, as the post's form offers them.
+            FormFilter::make('review', ReviewWait::class, fn (Columns $wait): array => [
+                Grid::make()->columnSpanFull()->schema([
+                    Select::relationship($post->reviewer->name)
+                        ->label(__('Reviewer'))
+                        ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                        ->searchableColumns($reviewer->name, $reviewer->email),
+                    TextInput::make($wait->days)->label(__('For at least'))->integer()->minValue(1)->maxValue(365)->suffix(__('days')),
+                ]),
+            ])
+                ->label(__('Waiting for review'))
+                ->queryUsing(fn (Builder $query, ReviewWait $wait) => $query
+                    ->where('stage', Stage::InReview)
+                    ->when($wait->reviewer_id, fn (Builder $query, int $reviewer) => $query->where('reviewer_id', $reviewer))
+                    ->when($wait->days, fn (Builder $query, int $days) => $query->where('submitted_at', '<=', now()->subDays($days)))),
         ])->tabs([
             Tab::make('all')->label(__('All'))->icon(Icon::List)->badgeCount(),
             Tab::make('needs_review')
@@ -519,10 +544,12 @@ class PostResource extends Resource
             // The six choices in a row where the modal has the room, and the fields that need more of it below.
             ->filtersFormSchema([
                 FiltersGrid::make(['published', 'cover', 'stage', 'user', 'category', 'mine'])->columns(['default' => 1, 'sm' => 2, '3xl' => 3, '6xl' => 6]),
-                FiltersGrid::make(['submitted_at', 'has_comments', 'reading_time'])->columns(['default' => 1, '3xl' => 3]),
+                FiltersGrid::make(['submitted_at', 'has_comments', 'reading_time', 'review'])->columns(['default' => 1, '3xl' => 2]),
             ])
             // A board member reads the list, and nothing on it writes.
             ->readOnlyFor('readOnly')
+            // "Copy category to selected" reads the selection from a row, for whom no bulk action takes.
+            ->selectable()
             ->filtersFormWidth(Width::FourXl)
             ->recordActions([
                 Publish::class,

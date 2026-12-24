@@ -1,7 +1,6 @@
 // Package passkeylogin holds the samples for docs/users/multi-factor-authentication.md.
 package passkeylogin
 
-//#region users-and-access/mfa/passkey-login
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
@@ -17,10 +16,10 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/mfa/passkey-login
 		Profile(admin.ProfilePage()).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			Passkeys(accounts.NewPasskeyAuthentication())).
 		PasskeyLogin()
+	//#endregion users-and-access/mfa/passkey-login
 }
-
-//#endregion users-and-access/mfa/passkey-login

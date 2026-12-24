@@ -19,6 +19,7 @@ use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
 use super::json_schema::{any, nullable};
 use super::layouts::hide_within;
+use super::passwords::is_write_only_within;
 use super::related::Offer;
 use super::rules::{FieldRules, SchemaError};
 use super::state::StateHook;
@@ -92,6 +93,7 @@ pub struct Field {
     fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
+    holds_secret: bool,
     current_password: bool,
     format: Vec<StateFn>,
     dehydrate: Vec<StateFn>,
@@ -184,6 +186,7 @@ impl Field {
             fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
+            holds_secret: false,
             current_password: false,
             format: Vec::new(),
             dehydrate: Vec::new(),
@@ -538,9 +541,16 @@ impl Field {
     pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
         self.value_json_schema = Some(json_schema);
         // A value that no read returns, as a `Secret`'s, is a password whichever field holds it.
-        if json_schema().get("writeOnly") == Some(&Value::Bool(true)) {
+        let schema = json_schema();
+        if schema.get("writeOnly") == Some(&Value::Bool(true)) {
             self.password = true;
         }
+        self.holds_secret = schema.as_object().is_some_and(is_write_only_within);
+    }
+
+    /// Whether the value is or holds a [`Secret`](super::Secret), with a field of its own or without one.
+    pub(crate) fn holds_secret(&self) -> bool {
+        self.holds_secret
     }
 
     /// Whether the field is a password, whose value no page receives.

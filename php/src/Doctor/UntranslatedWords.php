@@ -7,6 +7,7 @@ namespace Halogen\Doctor;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Cluster;
+use Halogen\Form\Hidden;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
 use Halogen\Http\ResourceActions;
@@ -119,7 +120,9 @@ final readonly class UntranslatedWords
         $resource->modelLabel();
         $resource->pluralModelLabel();
         foreach ($resource->resolveForm()->fields as $field) {
-            $field->resolvedLabel();
+            if (! $field instanceof Hidden) {
+                $field->resolvedLabel();
+            }
         }
         $table = $resource->resolveTable();
         foreach ($table->columns as $column) {

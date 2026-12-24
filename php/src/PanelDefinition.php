@@ -10,6 +10,7 @@ use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Ai\ProgramSettings;
 use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\Look;
+use Halogen\Assistant\Assistant;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -96,6 +97,8 @@ final readonly class PanelDefinition
         public TenantSettings $tenancy,
         public LanguageSettings $languages,
         public ProgramSettings $programs,
+        public ?Assistant $assistant,
+        public bool $keepsScreens,
         public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,
@@ -204,10 +207,17 @@ final readonly class PanelDefinition
     /** @return class-string|null Null where the guard's provider names none. */
     public function userModel(): ?string
     {
-        $provider = config("auth.guards.{$this->guard}.provider");
-        $model = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
+        $model = config("auth.providers.{$this->userProvider()}.model");
 
         return is_string($model) && class_exists($model) ? $model : null;
+    }
+
+    /** The provider of `config/auth.php` that the users come from, which panels with other guards may share. */
+    public function userProvider(): string
+    {
+        $provider = config("auth.guards.{$this->guard}.provider");
+
+        return is_string($provider) ? $provider : $this->guard;
     }
 
     /** Where a guest logs in. A panel without a login page leaves it to the application's, which the panel's own URL leads to. */

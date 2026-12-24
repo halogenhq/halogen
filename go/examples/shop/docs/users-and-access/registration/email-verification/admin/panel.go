@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/registration.md.
 package admin
 
-//#region users-and-access/registration/email-verification-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -14,8 +13,8 @@ import (
 // verified their address on its prompt.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		//#region users-and-access/registration/email-verification-1
 		PasswordReset().
 		EmailVerification()
+	//#endregion users-and-access/registration/email-verification-1
 }
-
-//#endregion users-and-access/registration/email-verification-1

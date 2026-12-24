@@ -24,7 +24,7 @@ A panel is the admin area of your application. It has an address, a login page a
 
 ::include[../../php/examples/shop/docs/app/Panels/Smallest/AdminPanelProvider.php#panels/configuration/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Halogen comes with a renderer built on React, and your server delivers it without Node.
+A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Your server delivers its files, so you don't need Node.
 
 :rust[To make the panel available, register it with your application:]:go[To make the panel available, register it with your application:]
 
@@ -165,13 +165,13 @@ laravel make:halogen-panel Warehouse
 
 :::go
 ```bash
-laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/react
+laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/{renderer}
 ```
 :::
 
 :::php
 ```bash
-php artisan halogen:install warehouse --renderer='Halogen\React\React'
+php artisan halogen:install warehouse --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 :::
 
@@ -329,7 +329,7 @@ You may add routes under the panel's address using :rust[`authenticated_routes`]
 
 Halogen checks that the user may open the panel, and nothing else. If your route reads a record, check in the handler that the user may see it.
 
-For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. :rust[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:go[In a panel with tenants, they stay directly under the panel's address, without the tenant.]:php[In a panel with tenants, those of `authenticatedRoutes` are under the tenant's address, and Halogen checks that the user belongs to it. Those of `routes` stay directly under the panel's address.]
+For a route that anyone may call, such as a status page, use :rust[`routes`]:go[`Routes`]:php[`routes`] in the same way. Your routes come before the resources, so avoid paths that a resource already uses. In a panel with tenants, they stay directly under the panel's address, without the tenant.
 
 If a form validates against your route while the user types, add :rust[`.precognitive()`]:go[`.Precognitive()`]:php[Laravel's `HandlePrecognitiveRequests` middleware] to the route.
 

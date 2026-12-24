@@ -169,7 +169,7 @@ If you call the action from your own client, send the version back exactly as yo
 ### Allowing one save to overwrite another
 
 :::warning
-With :rust[`without_version_check`]:go[`WithoutVersionCheck`], an older form may overwrite another person's changes. Only use this setting if the last save should win.
+:rust[With `without_version_check`]:go[With `WithoutVersionCheck`]:php[When `hasVersionCheck` returns `false`], an older form may overwrite another person's changes. Only use this setting if the last save should win.
 :::
 
 Remove the counter setting before turning off the check:
@@ -177,6 +177,8 @@ Remove the counter setting before turning off the check:
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/editing-records/unchecked]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/customers.go#resources/editing-records/unchecked]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Focused/CustomerResource.php#resources/editing-records/unchecked]{meta='title="app/Admin/CustomerResource.php"'}
 
 ### Testing a conflict
 
@@ -202,5 +204,5 @@ These methods control the Edit page and its saves.
 | Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | `editPageRedirect`, `resourceEditPageRedirect` | Choose a page for this resource or the panel. |
 | Confirmation | `saved_notification` | `SavedNotificationFunc` | `savedNotification` | Change or omit the notification. |
 | Automatic saves | `autosave` | `Autosave` | | Set how long to wait after a change. |
-| Conflicts | `version`, `without_version_check` | `Version`, `WithoutVersionCheck` | `version` | Use a counter or turn off version checks. |
+| Conflicts | `version`, `without_version_check` | `Version`, `WithoutVersionCheck` | `version`, `hasVersionCheck` | Use a counter or turn off version checks. |
 | Action | `requires_version` | `RequiresVersion` | `requiresVersion` | Check the version the user saw. |

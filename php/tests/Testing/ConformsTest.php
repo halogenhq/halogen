@@ -18,7 +18,9 @@ use Halogen\Table\CustomColumn;
 use Halogen\Table\CustomFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Testing\RendererConformance;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Admin\Unbuilt;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Plugins\LinkResource;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
@@ -83,6 +85,24 @@ it("checks the props that a table gives a plugin's components", function (array 
     'a filter' => [['a.example', 5, 'c.example'], 'table(): CustomFilter [near]'],
     'an empty state' => [['a.example', 'b.example', 5], 'table()'],
 ])->after(fn () => LinkResource::$table = null);
+
+it('says what a renderer breaks of the contract', function () {
+    expect(fn () => WorkshopTestCase::assertRendererConforms(PlainRenderer::class))->toThrow(AssertionFailedError::class, implode("\n- ", [
+        'The renderer ['.PlainRenderer::class."] doesn't conform:",
+        'its manifest has no entry [runtime/halogen-core.js], of [@halogenhq/core].',
+    ]));
+    $plain = new RendererConformance(new PlainRenderer)->problems();
+    expect($plain)->toContain('its manifest has no entry [src/pages/Dashboard.js], of the page [Halogen/Dashboard].');
+    expect($plain)->not->toContain('its manifest has no entry [src/pages/Auth/Login.js], of the page [Halogen/Auth/Login].');
+    expect(new RendererConformance(new Unbuilt)->problems())->toContain(
+        'its ID [un built] is no plain name, which its vendor directory needs.',
+        'its bundle has no [app.js].',
+        'its bundle has no [runtime/tiptap-core.js].',
+        "it was built for schema version 0, and this Halogen's is 1.",
+        'it has no [component.field.js.stub].',
+        'it has no [theme.css.stub].',
+    );
+});
 
 it('says what a theme breaks over the stylesheet of the renderer', function () {
     $theme = Theme::make('broken', contract: 3, directory: dirname(__DIR__).'/Fixtures/Plugins/broken-theme');

@@ -11,6 +11,7 @@ pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
 pub(crate) mod options;
+pub(crate) mod passwords;
 pub(crate) mod related;
 mod rules;
 mod secret;

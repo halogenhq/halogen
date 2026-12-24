@@ -13,7 +13,6 @@ pub mod layer_theme_crate {
             const ASSETS: Embedded = laravel::embed!("../../public");
         }
     }
-    //#region extending/themes/2
     use halogen::{Colors, Panel};
     use halogen_react::React;
 
@@ -23,14 +22,14 @@ pub mod layer_theme_crate {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/themes/2
             .theme_preset::<acme_halogen_soft_theme::Soft>()
             .colors(Colors::new().primary("#1447e6"))
+        //#endregion extending/themes/2
     }
-    //#endregion extending/themes/2
 }
 
 pub mod compile_custom_theme {
-    //#region extending/themes/4
     use halogen::Panel;
     use halogen_react::React;
 
@@ -40,9 +39,10 @@ pub mod compile_custom_theme {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/themes/4
             .theme("/build/halogen/theme.css")
+        //#endregion extending/themes/4
     }
-    //#endregion extending/themes/4
 }
 
 pub mod write_theme_crate {

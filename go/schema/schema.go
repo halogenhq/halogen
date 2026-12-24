@@ -789,6 +789,15 @@ type FieldSlot struct {
 	Text *string `json:"text,omitzero"`
 }
 
+// FilterForm is what a filter's form holds for the value that the query gives it.
+type FilterForm struct {
+	// OptionLabels is the labels of the records that the form's relationship selects hold, by field.
+	OptionLabels OptionLabels `json:"optionLabels"`
+	// Values is the values as the form's fields write them, by field: a number for a number field,
+	// whose text the query string carries. A field that the query leaves out has none.
+	Values map[string]jsontext.Value `json:"values"`
+}
+
 // FilterIndicator is a chip above a list that says what a custom filter keeps, which the filter's
 // `indicators` give for its value.
 type FilterIndicator struct {

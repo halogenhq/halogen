@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\Role;
+use App\Models\Post;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 final class UserPolicy
 {
@@ -54,6 +56,16 @@ final class UserPolicy
             $user->isAdmin() => Response::allow(),
             default => Response::deny(__('Only admins reset multi-factor authentication.')),
         };
+    }
+
+    public function viewFees(User $user): bool
+    {
+        return Gate::forUser($user)->allows('viewFee', Post::class);
+    }
+
+    public function downloadFeeStatement(User $user, User $member): Response
+    {
+        return $this->viewFees($user) ? Response::allow() : Response::deny(__('Only admins see what the magazine pays.'));
     }
 
     public function changeRole(User $user, User $member): bool

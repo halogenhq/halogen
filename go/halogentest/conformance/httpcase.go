@@ -19,8 +19,10 @@ import (
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/webtest"
 	"halogenhq.dev/halogen/internal/authenticator"
 	"halogenhq.dev/halogen/internal/contract"
@@ -245,6 +247,10 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	last, renderer, captured := &contract.Page{}, "", map[string]any{}
 	device := passkeyDevice{appURL: config.From(client.Context()).App.URL}
 	var answered jsontext.Value
+	var emails *mailtest.Fake
+	if slices.ContainsFunc(c.c.Steps, func(step step) bool { return step.Response.ResetLink != nil }) {
+		emails = mailtest.New(client)
+	}
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -277,6 +283,13 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			return fmt.Errorf("%s: %w", at, err)
 		}
 		problems, shown := expected.check(&step.Request, response, captured)
+		if expected.ResetLink != nil {
+			if sent := emails.Queued[auth.ResetPasswordEmail](); len(sent) > 0 {
+				capture(expected.ResetLink, sent[len(sent)-1].Mailable.URL, captured)
+			} else {
+				problems = append(problems, "no password reset email was queued")
+			}
+		}
 		if len(problems) > 0 {
 			return fmt.Errorf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
 		}
@@ -545,6 +558,8 @@ type expected struct {
 	Errors    jsontext.Value `json:"errors,omitzero"`
 	JSON      jsontext.Value `json:"json,omitzero"`
 	Stream    jsontext.Value `json:"stream,omitzero"`
+	// ResetLink keeps the URL of the case's last password reset email.
+	ResetLink map[string]any `json:"resetLink,omitzero"`
 	Rust      *accepted      `json:"rust,omitzero"`
 	Go        *accepted      `json:"go,omitzero"`
 	PHP       *accepted      `json:"php,omitzero"`

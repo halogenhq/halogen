@@ -36,6 +36,7 @@ use Halogen\Http\RecordNeighbours;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RecordViews;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\RelatedRecords;
@@ -62,7 +63,6 @@ use Halogen\Schema\PageHeading;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordNavigation;
-use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\SavedViews;
@@ -70,10 +70,12 @@ use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Widgets\Context;
+use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -160,12 +162,13 @@ final readonly class ResourceController
             'resource' => fn (): OnceProp => $this->resource(null, $table),
             ...($asks('subNavigation', 'subNavigationBadges', ...self::HEADER) ? $this->aboveList($toolbar) : []),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            ...($asks(...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
-            ...$this->heading(),
+            ...($asks(...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
+            ...($asks('heading') ? $this->heading(Page::Index) : []),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
             ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
             'groups' => $ofRows($list->groups(...)),
+            ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FormFilter) ? ['filterForms' => $read($list->filterForms(...))] : []),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
             'query' => $read($list->query(...)),
@@ -189,6 +192,9 @@ final readonly class ResourceController
     /** @return array<string, mixed> The tabs over the list and what runs on no record. */
     private function aboveList(BoundActions $toolbar): array
     {
+        if ($this->access->isGuest()) {
+            return self::withoutActions();
+        }
         // A nested list is a page of its parent.
         [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
         $tabs = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
@@ -199,11 +205,16 @@ final readonly class ResourceController
     }
 
     /** @return array{heading?: PageHeading} */
-    private function heading(): array
+    private function heading(Page $page, ?Model $record = null): array
     {
-        $label = $this->resource->lens()?->shownLabel();
+        $label = $page === Page::Index ? $this->resource->lens()?->shownLabel() : null;
+        $heading = match (true) {
+            $label !== null => new PageHeading(breadcrumb: $label, title: $label),
+            $record !== null => $this->resource->recordHeading($page, $record),
+            default => $this->resource->pageHeading($page),
+        };
 
-        return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
+        return $heading === null ? [] : ['heading' => $heading];
     }
 
     public function create(Request $request): InertiaResponse
@@ -220,6 +231,7 @@ final readonly class ResourceController
             ...$tabs,
             ...$header,
             ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...$this->heading(Page::Create),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
@@ -255,34 +267,13 @@ final readonly class ResourceController
     }
 
     /** What a View page shows, for a modal over the list. */
-    public function recordView(string $record): JsonResponse
+    public function recordView(string $record, RecordViews $views): JsonResponse
     {
         abort_unless($this->resource->hasViewPage(), 404);
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
-        $infolist = $this->resource->resolveInfolist();
-        if ($infolist !== null) {
-            $viewed = $this->entries->infolist($this->resource, $infolist, $found);
-            $lazy = array_map(fn (string $section): EntryStates => $this->entries->section($this->resource, $infolist, $found, $section), array_combine($viewed->lazy, $viewed->lazy));
 
-            return response()->json(new RecordView(
-                entryUrls: $viewed->states->urls,
-                record: $this->values->viewed($this->resource, $found, $viewed->states),
-                resource: $this->schema->of($this->resource, $this->access->form($this->resource, [], $found), $this->tables->of($this->resource), viewed: $viewed),
-                lazyEntries: $lazy === [] ? Absent::Property : new Map($lazy),
-            ))->header('Cache-Control', 'no-store');
-        }
-        $fields = $this->form->fields($this->resource, $found);
-        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $found, Operation::View);
-        $values = $this->values->form($this->resource, $found, $fields, $states->values->entries);
-
-        return response()->json(new RecordView(
-            ...$this->files->ofForm($this->resource, $found, $fields, $values->attributes),
-            entryUrls: $states->urls,
-            record: $values,
-            resource: $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, $found), $this->tables->of($this->resource)),
-            optionLabels: $this->form->optionLabels($fields, $found),
-        ))->header('Cache-Control', 'no-store');
+        return response()->json($views->of($this->resource, $found))->header('Cache-Control', 'no-store');
     }
 
     public function edit(Request $request, string $record): InertiaResponse
@@ -360,6 +351,23 @@ final readonly class ResourceController
             lockedForm: $shown->isLocked ? $this->resource->resolveForm()->toSchema($shown) : Absent::Property,
             record: $values,
         );
+    }
+
+    /** @return array<string, mixed> The header of a page that a guest reads. */
+    private static function withoutActions(): array
+    {
+        return ['headerActions' => [], 'actionStates' => new Map];
+    }
+
+    /**
+     * A widget may read what no policy of the page's decides on, so a guest has none.
+     *
+     * @param  Context<NoFilters>  $context
+     * @return array<string, mixed>
+     */
+    private function widgetsOf(Request $request, Context $context): array
+    {
+        return $this->access->isGuest() ? ['headerWidgets' => [], 'footerWidgets' => []] : $this->widgets->ofResource($request, $this->resource, $context);
     }
 
     private function find(string $key): Model
@@ -471,7 +479,7 @@ final readonly class ResourceController
     private function pageProps(Request $request, Model $record, Page $page, array $shown): array
     {
         $around = self::asks($request, $page, 'subNavigation', 'subNavigationBadges', 'relationManagers', 'relationManagersCombined', 'relationManagerBadges', 'relationManager:*', ...self::HEADER)
-            ? [...$this->headerProps($page, $record), ...$this->tabs($record, $page), ...$this->managers->props($request, $this->resource, $record, $page)]
+            ? ($this->access->isGuest() ? [...self::withoutActions(), 'relationManagers' => []] : [...$this->headerProps($page, $record), ...$this->tabs($record, $page), ...$this->managers->props($request, $this->resource, $record, $page)])
             : [];
         $drawn = $shown['iconNodes'] ?? null;
         $icons = [
@@ -483,8 +491,9 @@ final readonly class ResourceController
             ...$shown,
             ...$around,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
-            ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
-            ...(self::asks($request, $page, 'discussion') ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
+            ...(self::asks($request, $page, 'heading') ? $this->heading($page, $record) : []),
+            ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
+            ...(self::asks($request, $page, 'discussion') && ! $this->access->isGuest() ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
             ...$this->neighbours($request, $record, $page),
         ];
     }

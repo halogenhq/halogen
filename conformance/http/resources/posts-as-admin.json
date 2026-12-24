@@ -337,6 +337,11 @@
                                     "name": "reading_time",
                                     "component": "QueryFilter",
                                     "$etc": true
+                                },
+                                {
+                                    "name": "review",
+                                    "component": "QueryFilter",
+                                    "$etc": true
                                 }
                             ],
                             "recordActions": [

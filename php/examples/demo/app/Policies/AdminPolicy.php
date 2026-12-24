@@ -46,6 +46,12 @@ final class AdminPolicy
         return $user->role === Role::Admin || $user->role === Role::Viewer;
     }
 
+    /** The house style, which writers and their editors follow. */
+    public function viewStyleGuide(User $user): bool
+    {
+        return $user->role === Role::Editor || $user->role === Role::Author || $user->role === Role::Contributor;
+    }
+
     public function viewSettings(User $user): Response
     {
         return $user->role->canEdit() || $user->role === Role::Viewer || $user->role === Role::Author
@@ -56,6 +62,12 @@ final class AdminPolicy
     public function updateSettings(User $user): Response
     {
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings.'));
+    }
+
+    /** The editors and the admins share a saved screen with the newsroom. */
+    public function shareScreens(User $user): bool
+    {
+        return $user->role->canEdit();
     }
 
     public function inviteStaff(User $user): Response

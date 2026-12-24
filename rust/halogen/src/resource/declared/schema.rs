@@ -352,6 +352,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.table().loads_filter_options()
     }
 
+    fn filter_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.table().filter_forms()
+    }
+
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,

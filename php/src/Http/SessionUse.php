@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\AnswerController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\CollaborationController;
+use Halogen\Http\Controllers\ConversationController;
 use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\MultiFactorAuthenticationController;
 use Halogen\Http\Controllers\UploadController;
@@ -23,7 +25,7 @@ final class SessionUse
     private const string SAVES = 'X-Halogen-Save-Session';
 
     // They answer the page's own code, and leave the toast of a save to its page.
-    private const array READERS = [BroadcastingController::class, CollaborationController::class, DiscussionController::class, UploadController::class];
+    private const array READERS = [AnswerController::class, BroadcastingController::class, CollaborationController::class, ConversationController::class, DiscussionController::class, UploadController::class];
 
     /** Whether the panel drops what the request writes to its session. */
     public static function isReadOnly(Request $request): bool

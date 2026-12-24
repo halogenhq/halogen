@@ -56,6 +56,7 @@ use Halogen\Entries\TextEntry;
 use Halogen\Export\ExportColumn;
 use Halogen\Export\Exporter;
 use Halogen\Export\Format;
+use Halogen\Export\Xlsx;
 use Halogen\Files\FileStorage;
 use Halogen\Files\HoldsFiles;
 use Halogen\Files\TakesUploads;
@@ -103,6 +104,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Stores\DeletesRecords;
 use Halogen\Stores\StoreProblems;
 use Halogen\Support\DrawnByHost;
+use Halogen\Support\OpenSpout;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -122,9 +124,10 @@ use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Transfers\TransferProblems;
+use Halogen\Widgets\CalendarWidget;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\RelatedTrend;
-use Halogen\Widgets\TableWidget;
+use Halogen\Widgets\ResourceWidget;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -754,6 +757,9 @@ final class Declarations
             return;
         }
         $at = self::at($resource)."::version(): [{$column->name()}]";
+        if (! $resource->hasVersionCheck()) {
+            $this->problems[] = "{$at} counts the saves, which hasVersionCheck() doesn't check. Remove one of them.";
+        }
         if ($column->model() !== $resource->model()) {
             $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
 
@@ -831,6 +837,9 @@ final class Declarations
         )), [Operation::Create, Operation::Edit]));
         foreach (array_unique($written) as $name) {
             $this->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
+        }
+        if ($isPage && $resource->hasVersionCheck() && ! $resource instanceof ResourceWithoutPages && ! $resource instanceof PageResource && array_any($form->fields, fn (Field $field): bool => $this->isNamed($field) && $field->name() === 'version')) {
+            $this->problems[] = "{$at}: a save carries the version of its record in [version]. Name the field otherwise, or return false from hasVersionCheck().";
         }
         foreach ($isItem ? [] : array_filter($form->fields, fn (Field $field): bool => $field->isDistinct) as $field) {
             $this->problems[] = "{$at}: [{$field->name()}] is `distinct()` among the items of a list, and it's in none.";
@@ -1309,7 +1318,7 @@ final class Declarations
         $written = [];
         foreach ($table->columns as $column) {
             if ($column instanceof EditableColumn && $column->column instanceof ModelColumn) {
-                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->choosesRecords()];
+                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->relation() !== null];
             }
         }
         if ($table->board !== null) {
@@ -1415,6 +1424,10 @@ final class Declarations
             if ($format->label() === null && ! in_array($format->id(), ['csv', 'xlsx'], true)) {
                 $this->problems[] = "{$at}: the format [{$format->id()}] has no label().";
             }
+        }
+        $workbooks = app(OpenSpout::class)->problem();
+        if ($workbooks !== null && array_any($exporter->formats, fn (Format $format): bool => $format instanceof Xlsx)) {
+            $this->problems[] = "{$at}: {$workbooks}";
         }
         foreach (self::twice(array_map(fn (ExportColumn $column): string => $column->name(), $exporter->columns)) as $name) {
             $this->problems[] = "{$at}: two columns are [{$name}].";
@@ -1994,8 +2007,12 @@ final class Declarations
         foreach ($form->fields as $field) {
             $of = "{$at}: ".self::kindOf($field)." [{$field->name()}]";
             $this->input($resource, $of, $filter->inputClass(), $form->fields, $field);
-            if ($field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
+            if ($field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
+            }
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
+                $this->problems[] = "{$of} opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));
@@ -2294,9 +2311,12 @@ final class Declarations
                 }
             }
             $shown = $widget->widget();
-            $nested = $shown instanceof TableWidget ? $this->resources[$shown->resource()] ?? null : null;
+            $nested = $shown instanceof ResourceWidget ? $this->resources[$shown->resource()] ?? null : null;
             if ($nested?->parentResource() !== null) {
                 $this->problems[] = "{$onIt} shows the table of ".$nested::class.', whose records have their pages under a parent record. Show another resource\'s.';
+            }
+            if ($shown instanceof CalendarWidget && $nested !== null && $nested->resolveTable()->calendar === null) {
+                $this->problems[] = "{$onIt} shows the calendar of ".$nested::class.', whose table has none. Give it one with `calendar()`.';
             }
             if ($widget->ability !== null) {
                 $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ($isOfRecord || ! in_array(HeaderPage::Index, $widget->pages, true)));

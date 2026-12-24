@@ -33,7 +33,6 @@ pub mod bind_field_column {
 }
 
 pub mod register_asset_module {
-    //#region extending/custom-components/7
     use halogen::{AssetModule, Panel};
     use halogen_react::React;
 
@@ -43,12 +42,13 @@ pub mod register_asset_module {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region extending/custom-components/7
             .asset_module(
                 AssetModule::new(React, "/build/halogen-extensions/extensions.js")
                     .components(["StockStepper"]),
             )
+        //#endregion extending/custom-components/7
     }
-    //#endregion extending/custom-components/7
 }
 
 pub mod add_column_2 {

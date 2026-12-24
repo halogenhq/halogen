@@ -12,12 +12,11 @@ import (
 	"shop/models"
 )
 
-//#region resources/activity-log/4
-
 // Panel lists Activity third under Sales, for the admins who may open it.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region resources/activity-log/4
 		ActivityLog(ActivityLog).
 		ActivityLogPage(policies.ViewActivity).
 		NavigationItems(
@@ -30,6 +29,5 @@ func Panel() *halogen.Panel[models.User] {
 				Sort(3).
 				VisibleFor(policies.ViewActivity),
 		)
+	//#endregion resources/activity-log/4
 }
-
-//#endregion resources/activity-log/4

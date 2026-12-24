@@ -102,7 +102,6 @@ pub mod generated_resource {
 }
 
 pub mod register_open_resource {
-    //#region resources/index/create-a-resource-4
     use halogen::Panel;
     use halogen_react::React;
 
@@ -113,7 +112,8 @@ pub mod register_open_resource {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region resources/index/create-a-resource-4
             .resource::<CustomerResource>()
+        //#endregion resources/index/create-a-resource-4
     }
-    //#endregion resources/index/create-a-resource-4
 }

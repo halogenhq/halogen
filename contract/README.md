@@ -145,6 +145,12 @@ The run is authorized first and the query is checked next, before any record is 
 
 A page’s `query` prop leaves out the filters that its list doesn’t read, so a renderer builds the run from it. A filter whose options a host’s search finds is the exception: only a run looks its options up. The renderer sends `filter[]=` when the prop has no filter, and the prop’s `layout`, `calendar` and `date`.
 
+### Fill a filter’s form
+
+The `query` prop keeps the text of the address. For each filter with a form that the query sets, `filterForms` holds what its fields decode: a number as a number, and an object that a field of the host’s own reads. It leaves out a field without a value and one that the user doesn’t see, and `optionLabels` holds the titles of the records chosen. The prop is absent for a table without such a filter, `{}` when none is set, and has no entry for a value that the filter refuses.
+
+A select in the form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`, where `{list}` is a resource’s list, a lens or a relation manager. It reads the query and answers as a form’s own option search does, under the same policy, scope and limits. A record that it doesn’t offer refuses the filter’s value.
+
 ## Carry a list to its records
 
 A link from a list to a record’s Edit or View page carries the list’s query under one key, and the page’s previous and next records follow that list.

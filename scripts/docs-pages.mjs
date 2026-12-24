@@ -1,9 +1,10 @@
 // The docs' pages in each language. A page, `docs/<section>/<page>.md`, is written once and rendered for each language:
 // a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, and
 // `<page>.<language>.md` is one language's whole page. A page or a section that `docs/known-missing.json` lists for a
-// language isn't in that language's docs. `docs/shared` names no language. `writing-halogen-docs` describes
+// language isn't in that language's docs. An include of `packages/{renderer}/samples` and a fence that names
+// `{renderer}` show once for each renderer, as tabs. `docs/shared` names no language. `writing-halogen-docs` describes
 // the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev read the pages through this module.
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
 import { remarkHeading } from 'fumadocs-core/mdx-plugins/remark-heading';
@@ -20,6 +21,13 @@ export const languages = [
     { slug: 'go', extensions: ['.go'], shop: 'go/examples/shop', isReleased: true },
     { slug: 'php', extensions: ['.php'], shop: 'php/examples/shop', isReleased: false },
 ];
+
+// The renderers that npm has: each public package of `packages/` with the stubs of the generators, by its folder.
+const packages = join(repository, 'packages');
+export const renderers = readdirSync(packages)
+    .filter((slug) => existsSync(join(packages, slug, 'stubs')))
+    .filter((slug) => !JSON.parse(readFileSync(join(packages, slug, 'package.json'), 'utf8')).private)
+    .map((slug) => ({ slug, title: capitalize(slug) }));
 
 // What a language doesn't render yet, `{ language, page, task }`: a page, or with `section` one heading of it by its ID.
 export const knownMissing = JSON.parse(readFileSync(join(docs, 'known-missing.json'), 'utf8')).missing;
@@ -47,6 +55,20 @@ export function includeTarget(node) {
         : { specifier, path: specifier.slice(0, hash), region: specifier.slice(hash + 1) };
 }
 
+// Whether an include names a sample that each renderer has its own file of.
+export function isRendererSample(path) {
+    return path.includes('/{renderer}/samples/');
+}
+
+// The path of the sample that `path`, an include's on the page at `file`, names for `renderer`: its file has the same
+// name in every renderer's package, with the renderer's own extension. Undefined when the package has none.
+export function rendererSample(path, file, renderer) {
+    const [dir, stem] = [dirname(path), basename(path, '.{ext}')].map((part) => part.replace('{renderer}', renderer));
+    const folder = resolve(dirname(file), dir);
+    const sample = existsSync(folder) && readdirSync(folder).find((name) => basename(name, extname(name)) === stem);
+    return sample ? `${dir}/${sample}` : undefined;
+}
+
 export function isInclude(node) {
     return node.type === 'leafDirective' && node.name === 'include';
 }
@@ -70,11 +92,12 @@ const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 
 // `markdown`, the page at `file`, as `language` reads it: its blocks and spans without their markers and
 // no other language's, its includes of this language's files and of files that every language shows, and its links to
-// another language's page turned to this language's. Another language's include of a region that has a preview gives
-// this language's include of that region the same preview, once, after the last file of the region. A section that `missing` lists for this language goes, and a
-// link to it or to a page that waits keeps its text alone.
-export function render(markdown, language, file, missing = knownMissing) {
-    const { matter, body, edits } = plan(markdown, language, file, missing);
+// another language's page turned to this language's. A sample of the renderers becomes a tab for each of `shown`.
+// Another language's include of a region that has a preview gives this language's include of that region the same
+// preview, once, after the last file of the region. A section that `missing` lists for this language goes, and a link
+// to it or to a page that waits keeps its text alone.
+export function render(markdown, language, file, missing = knownMissing, shown = renderers) {
+    const { matter, body, edits } = plan(markdown, language, file, missing, shown);
     let out = body;
     for (const { start, end, text } of edits.toReversed()) out = out.slice(0, start) + text + out.slice(end);
     return matter + out;
@@ -101,7 +124,7 @@ export function sourceLine(markdown, language, file, line) {
 }
 
 // The edits that make a language's rendering of `markdown`, in order.
-function plan(markdown, language, file, missing = knownMissing) {
+function plan(markdown, language, file, missing = knownMissing, shown = renderers) {
     const matter = FRONT_MATTER.exec(markdown)?.[0] ?? '';
     const body = markdown.slice(matter.length);
     const tree = parse(body);
@@ -150,10 +173,16 @@ function plan(markdown, language, file, missing = knownMissing) {
                 edits.push({ start, end: start + node.url.length, text: url });
             }
         }
+        if (node.type === 'code' && RENDERER.test(node.value)) {
+            edits.push(span(node, node, fences(body, node, shown)));
+            return;
+        }
         if (!isInclude(node)) return;
         const target = includeTarget(node);
         const sample = languageOfFile(target.path);
-        if (sample !== undefined && sample !== language) {
+        if (isRendererSample(target.path)) {
+            edits.push(span(node, node, samples(node, target, file, shown)));
+        } else if (sample !== undefined && sample !== language) {
             edits.push(lines.remove(node));
         } else if (previews.has(target.region) && last.get(target.region) === node && !PREVIEW.test(node.attributes?.meta ?? '')) {
             const meta = [node.attributes?.meta, previews.get(target.region)].filter(Boolean).join(' ');
@@ -163,6 +192,41 @@ function plan(markdown, language, file, missing = knownMissing) {
     });
 
     return { matter, body, edits: edits.sort((a, b) => a.start - b.start) };
+}
+
+const RENDERER = /\{[rR]enderer\}/;
+
+function capitalize(slug) {
+    return slug[0].toUpperCase() + slug.slice(1);
+}
+
+// What the site reads as one tab of the renderers. One renderer has no tab, since there is nothing to choose.
+function tab(meta, { title }, shown) {
+    const choice = shown.length > 1 ? `tab="${title}" tab-group="renderer"` : undefined;
+    return [meta, choice].filter(Boolean).join(' ');
+}
+
+// An include of each renderer's file of a sample. `{ext}` stays where a package has no such file, which the tests name.
+function samples(node, { path, region }, file, shown) {
+    const written = shown.map((renderer) => {
+        const sample = rendererSample(path, file, renderer.slug) ?? path.replace('{renderer}', renderer.slug);
+        const meta = tab(node.attributes?.meta?.replaceAll('.{ext}', extname(sample)), renderer, shown);
+        const { meta: _, ...attributes } = node.attributes ?? {};
+        return include(region ? `${sample}#${region}` : sample, meta ? { ...attributes, meta } : attributes);
+    });
+    return written.join('\n\n');
+}
+
+// A fence for each renderer, with its name in place of `{renderer}` and `{Renderer}`.
+function fences(markdown, node, shown) {
+    const text = markdown.slice(node.position.start.offset, node.position.end.offset);
+    const written = shown.map((renderer) => {
+        const named = text.replaceAll('{renderer}', renderer.slug).replaceAll('{Renderer}', renderer.title);
+        if (shown.length === 1) return named;
+        const meta = tab(node.meta?.replace(/^\{(.*)\}$/, '$1'), renderer, shown);
+        return named.replace(/^(`+\w*).*/, `$1 ${meta}`);
+    });
+    return written.join('\n\n');
 }
 
 // The page of `docs/<section>` at `file`, as `forms/index`, or undefined for any other file.
@@ -255,7 +319,7 @@ function include(specifier, attributes) {
     const written = Object.entries(attributes).map(([key, value]) =>
         value.includes('"') ? `${key}='${value}'` : `${key}="${value}"`,
     );
-    return `::include[${specifier}]{${written.join(' ')}}`;
+    return `::include[${specifier}]${written.length ? `{${written.join(' ')}}` : ''}`;
 }
 
 // The lines of a body, for the edits that take a block's lines away. A blank line stays between the blocks around

@@ -64,6 +64,7 @@ By default, the panel doesn't start with a public disk, since anyone with the ad
 
 ## Logging in with another service
 
+:::rust
 Each service of a [social login](../users/social-login.md) needs an ID and a secret:
 
 | Service | Variables |
@@ -73,10 +74,34 @@ Each service of a [social login](../users/social-login.md) needs an ID and a sec
 | Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
 
 Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organization. The default is `common`, which accepts any account.
+:::
+
+:::go
+Each service of a [social login](../users/social-login.md) needs an ID and a secret:
+
+| Service | Variables |
+|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
+
+Microsoft also reads `MICROSOFT_TENANT`, which limits the login to one organization. The default is `common`, which accepts any account.
+:::
+
+:::php
+Each service of a [social login](../users/social-login.md) needs an entry in `config/services.php`, such as `github`:
+
+| Key | Holds |
+|---|---|
+| `client_id` | The ID that the service gave you. |
+| `client_secret` | The secret that goes with it. |
+| `redirect` | `null`. The panel builds the address itself. |
+:::
 
 ## Assistant
 
-The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, set the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead. Use :rust[`provider`]:go[`Provider`] for everyone, or :rust[`provider_with`]:go[`ProviderFunc`] to choose one for each user:
+::::rust
+The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, set the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead. Use `provider` for everyone, or `provider_with` to choose one for each user:
 
 | `AI_PROVIDER` | You also need | Default model |
 |---|---|---|
@@ -92,9 +117,40 @@ These variables change a provider's settings:
 | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` | Send requests to another address, such as a gateway. |
 | `OLLAMA_URL` | Gives the address of Ollama. The default is `http://localhost:11434/v1`. |
 | `OLLAMA_API_KEY` | Sends a key, if your Ollama server asks for one. |
+::::
+
+::::go
+The [assistant](../ai-and-api/assistant.md) reads its provider from `AI_PROVIDER`. If you leave it empty, set the provider [in your code](../ai-and-api/assistant.md#setting-the-provider-in-code) instead. Use `Provider` for everyone, or `ProviderFunc` to choose one for each user:
+
+| `AI_PROVIDER` | You also need | Default model |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY` | `gpt-6.2-sol` |
+| `ollama` | `OLLAMA_MODEL` | None |
+
+These variables change a provider's settings:
+
+| Variable | Does |
+|---|---|
+| `ANTHROPIC_MODEL`, `OPENAI_MODEL` | Choose another model. |
+| `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` | Send requests to another address, such as a gateway. |
+| `OLLAMA_URL` | Gives the address of Ollama. The default is `http://localhost:11434/v1`. |
+| `OLLAMA_API_KEY` | Sends a key, if your Ollama server asks for one. |
+::::
+
+::::php
+The [assistant](../ai-and-api/assistant.md) uses a provider of `config/ai.php`, from Laravel's AI SDK. You name it [in your code](../ai-and-api/assistant.md#providers) with `provider`, or with `providerUsing` to choose one for each user. These variables set the providers up:
+
+| Variable | Does |
+|---|---|
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Give the key of the provider. |
+| `ANTHROPIC_URL`, `OPENAI_URL` | Send requests to another address, such as a gateway. |
+| `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_API_KEY` | Give the address and the key of the `openai-compatible` provider. Name its model in your code. |
+::::
 
 ## AI apps for a whole company
 
+::::rust
 These variables let your company's identity provider [connect AI apps](../ai-and-api/oauth.md#enterprise) for its users:
 
 | Variable | Does |
@@ -103,6 +159,22 @@ These variables let your company's identity provider [connect AI apps](../ai-and
 | `HALOGEN_MCP_IDP_JWKS_URI` | Gives the HTTPS address of its public keys. You always need it with an issuer. |
 | `HALOGEN_MCP_IDP_ALGORITHMS` | Lists the signatures you accept, separated by commas. The default is `RS256,ES256`. |
 | `HALOGEN_MCP_IDP_TENANT` | Accepts one organization, if the provider serves several. It is compared with the `tenant` in the token. |
+::::
+
+::::go
+These variables let your company's identity provider [connect AI apps](../ai-and-api/oauth.md#enterprise) for its users:
+
+| Variable | Does |
+|---|---|
+| `HALOGEN_MCP_IDP_ISSUER` | Names the provider, and turns the feature on. It has to be the same as the `iss` in the provider's tokens. |
+| `HALOGEN_MCP_IDP_JWKS_URI` | Gives the HTTPS address of its public keys. You always need it with an issuer. |
+| `HALOGEN_MCP_IDP_ALGORITHMS` | Lists the signatures you accept, separated by commas. The default is `RS256,ES256`. |
+| `HALOGEN_MCP_IDP_TENANT` | Accepts one organization, if the provider serves several. It is compared with the `tenant` in the token. |
+::::
+
+::::php
+There are no variables for this. You name your company's identity provider in your code, with the `identityProvider` method, to [connect AI apps](../ai-and-api/oauth.md#enterprise) for its users.
+::::
 
 ## Settings of a plugin
 
@@ -188,7 +260,7 @@ The `halogentest` package checks each response in your tests without any setup. 
 :::php
 | Feature | Package |
 |---|---|
-| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout` |
+| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout`, 5.16.1 or later |
 | [Live updates](../panels/realtime.md) | `laravel/reverb` |
 | An application that [stays in memory](../production/performance.md#caching-the-panels-files) | `laravel/octane` |
 | Files in an S3 bucket | `league/flysystem-aws-s3-v3` |

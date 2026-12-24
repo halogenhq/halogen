@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
+use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\PanelResources;
@@ -192,6 +194,53 @@ final readonly class RelatedItems
     public function save(Model $record, Repeater $list, array $items): bool
     {
         return $list->isJoinTable ? $this->sync($record, $list, $items) : $this->write($record, $list, $items);
+    }
+
+    /**
+     * How many records a save with these items deletes and unlinks, those under them included.
+     *
+     * @param  Repeater<*>  $list
+     * @param  array<array-key, mixed>  $items
+     * @return array{deleted: array<class-string<Model>, int>, unlinked: array<class-string<Model>, int>}
+     */
+    public function dropped(Model $record, Repeater $list, array $items): array
+    {
+        $dropped = ['deleted' => [], 'unlinked' => []];
+        $form = $list->itemForms()[0];
+        $related = $list->isJoinTable ? $this->joinTable($record, $list) : null;
+        $left = [];
+        foreach ($this->rows($record, $list) as $row) {
+            $left[self::text($related === null ? $row->getKey() : $row->getAttribute($related->getRelatedKeyName()))] = $row;
+        }
+        $nested = array_filter(self::of($form->form->fields), fn (Repeater|RelatedRecord $under): bool => $under instanceof Repeater);
+        $kept = [];
+        foreach (array_filter($items, is_array(...)) as $item) {
+            $key = self::text($item[$related?->getRelatedKeyName() ?? (string) $form->key] ?? null);
+            if (isset($left[$key])) {
+                $kept[] = [$left[$key], array_filter(array_intersect_key($item, $nested), is_array(...))];
+                unset($left[$key]);
+            }
+        }
+        if ($related !== null) {
+            return $left === [] ? $dropped : ['deleted' => [], 'unlinked' => [$related->getRelated()::class => count($left)]];
+        }
+        $left = $list->keepsDeleted() ? [] : $left;
+        if ($left !== []) {
+            $dropped['deleted'][$this->resourceOf($list)->model()] = count($left);
+        }
+        // A deletion takes what is under the record, and unlinks nothing that outlives it.
+        $all = array_fill_keys(array_keys(array_filter($nested, fn (Repeater $under): bool => ! $under->isJoinTable)), []);
+        foreach ([...$kept, ...array_map(fn (Model $row): array => [$row, $all], array_values($left))] as [$row, $lists]) {
+            foreach ($lists as $name => $under) {
+                foreach ($this->dropped($row, $nested[$name], $under) as $how => $counts) {
+                    foreach ($counts as $model => $count) {
+                        $dropped[$how][$model] = ($dropped[$how][$model] ?? 0) + $count;
+                    }
+                }
+            }
+        }
+
+        return $dropped;
     }
 
     /**
@@ -381,7 +430,7 @@ final readonly class RelatedItems
     }
 
     /**
-     * The values of an event, without what the items' models hide.
+     * The values of an event, without the passwords of the form and what the items' models hide.
      *
      * @param  Repeater<*>|RelatedRecord  $list
      * @param  array<array-key, mixed>  $items
@@ -392,9 +441,14 @@ final readonly class RelatedItems
         return $list->map($items, function (array $values, ItemForm $form): array {
             $hidden = is_a($form->class, Model::class, true) ? (new ($form->class))->getHidden() : [];
             $values = array_diff_key($values, array_flip($hidden));
-            foreach (self::of($form->form->fields) as $name => $nested) {
-                if (is_array($values[$name] ?? null)) {
-                    $values[$name] = self::told($nested, $values[$name]);
+            foreach ($form->form->fields as $field) {
+                $name = $field->name();
+                if ($field->isWriteOnly()) {
+                    unset($values[$name]);
+                } elseif (is_array($values[$name] ?? null) && ($field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson())) {
+                    $values[$name] = self::told($field, $values[$name]);
+                } elseif ($field instanceof ListField && isset($values[$name])) {
+                    $values[$name] = ActivityRecorder::withoutSecrets($field, $values[$name]);
                 }
             }
 

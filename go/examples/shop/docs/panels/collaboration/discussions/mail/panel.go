@@ -11,15 +11,13 @@ import (
 	"shop/policies"
 )
 
-//#region panels/collaboration/discussions-6
-
 // Panel mails a mention too, once the queue delivers its notification.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/collaboration/discussions-6
 		DatabaseNotifications(discussed.Notifications).
 		Discussions(discussed.Discussions).
 		DiscussionMail(halogen.DiscussionReasonMention)
+	//#endregion panels/collaboration/discussions-6
 }
-
-//#endregion panels/collaboration/discussions-6

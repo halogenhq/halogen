@@ -2558,6 +2558,13 @@
                     "$ref": "./records.schema.json#/$defs/RecordAbilities",
                     "description": "What the user may do to each record of the page."
                 },
+                "filterForms": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/FilterForm"
+                    },
+                    "description": "The values of the filters with a form that the query sets, by filter name, with the labels of\nthe records that they choose. A value that the form's rules refuse has none.\nAbsent for a table without such a filter.",
+                    "type": "object"
+                },
                 "groups": {
                     "description": "The groups of the page's records, in order, when the query groups them.",
                     "items": {
@@ -2937,6 +2944,13 @@
                         "canCreate": {
                             "description": "Whether the user may create a record.",
                             "type": "boolean"
+                        },
+                        "filterForms": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/FilterForm"
+                            },
+                            "description": "The values of the filters with a form that the query sets, by filter name, with the labels of\nthe records that they choose. A value that the form's rules refuse has none.\nAbsent for a table without such a filter.",
+                            "type": "object"
                         },
                         "filterIndicators": {
                             "additionalProperties": {

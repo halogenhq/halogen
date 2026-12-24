@@ -43,7 +43,7 @@ final readonly class AccessTokenController
         ]);
         $grant = $offer->grant($sent['scopes'] ?? [], $sent['resources'] ?? [], $sent['tenants'] ?? []);
         $days = $offer->lifetime((int) $sent['expiresInDays']);
-        $confirmation->check($request);
+        $confirmation->check($request, ['new_token' => '1']);
         $created = $this->tokens->create($this->panel->id, $this->user(), trim($sent['name']), $grant, Date::now()->addDays($days));
 
         return new JsonResponse(new CreatedAccessToken($created->plainText, $account->token($created->token, $this->user()), $account->mcpUrl()), headers: ['Cache-Control' => 'no-store']);

@@ -52,6 +52,19 @@ final class Links
     }
 
     /**
+     * How many records a save with these keys unlinks.
+     *
+     * @param  array<array-key, mixed>  $keys
+     * @return array<class-string<Model>, int>
+     */
+    public static function dropped(Model $record, Link $link, array $keys): array
+    {
+        $dropped = count(array_diff(self::keys($record, $link), array_map(fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $keys)));
+
+        return $dropped === 0 ? [] : [self::relation($record, $link)->getRelated()::class => $dropped];
+    }
+
+    /**
      * Links the record to these keys alone.
      *
      * @param  list<string>  $keys

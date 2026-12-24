@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/tenant-pages/menu-action
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -15,8 +14,8 @@ import (
 func ActionPanel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/menu-action
 		Tenant[models.Store]().
 		TenantMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(RefreshStorefront{})))
+	//#endregion users-and-access/tenant-pages/menu-action
 }
-
-//#endregion users-and-access/tenant-pages/menu-action

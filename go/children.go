@@ -186,8 +186,9 @@ type childList struct {
 	input bind.Input
 	items []any
 	// What a belongs-to's record was, and whether its write before the record changed it.
-	old   jsontext.Value
-	wrote bool
+	old       jsontext.Value
+	passwords relatedPasswords
+	wrote     bool
 }
 
 // The items pair with the related records that parent holds, which a version check read and locked, so one that

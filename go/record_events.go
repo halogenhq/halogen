@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 
 type actionSnapshot struct {
 	id     any
+	inputs []bind.Input
 	before schema.ResourceRecord
 	fields []string
 	// What the action's run reports that it changed beyond the fields.
@@ -36,7 +38,7 @@ func (r *resource) activityFields() []string {
 }
 
 func snapshotOf(res *resource, record any) actionSnapshot {
-	s := actionSnapshot{reported: &bind.ActionChanges{}}
+	s := actionSnapshot{inputs: cmp.Or(res.activitySource, res).resolved.inputs, reported: &bind.ActionChanges{}}
 	s.id, s.err = res.recordKeyOf(record)
 	if s.err == nil {
 		s.fields = res.activityFields()
@@ -73,7 +75,7 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 			changes = append(changes, FieldChange{Field: name, Old: old, New: next})
 		}
 	}
-	return changes, nil
+	return recordedChanges(s.inputs, changes), nil
 }
 
 // reporting returns r, on which the action's run on the record reports what it changes beyond the fields.
@@ -86,14 +88,14 @@ func (s actionSnapshot) actionChanges() []ActionChange {
 	for _, reported := range s.reported.List() {
 		change := ActionChange{Name: reported.Name, Label: reported.Label, Old: reported.Old, New: reported.New}
 		if reported.Secret {
-			change.Old, change.New = maskedUnlessNull(change.Old), maskedUnlessNull(change.New)
+			change.Old, change.New = redactedValue(change.Old), redactedValue(change.New)
 		}
 		changes = append(changes, change)
 	}
 	return changes
 }
 
-func maskedUnlessNull(value jsontext.Value) jsontext.Value {
+func redactedValue(value jsontext.Value) jsontext.Value {
 	if string(value) == "null" {
 		return value
 	}

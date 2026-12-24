@@ -8,6 +8,8 @@ Upgrade from 0.6.0 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrad
 
 ### Security
 
+- A password field in a repeater's or a builder's item is masked wherever a write's changes are told: its events, the activity log with its pages and restores, and the assistant's card. A list in a JSON column reads `[redacted]` as a whole once an item takes a password, and related records do once a password of theirs changed. So does a password field over a column that the model serializes. Entries that an earlier release stored show masked too, but the table still holds their values: [Passwords in an older log](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#passwords-in-an-older-log).
+- Go: the value of a password field's column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as in Rust. A blank field still keeps the stored value.
 - A private image in a row's expansion and in an action's modal shows only to a user whom the policy lets `view` the record, as in an image column. It covers an `ImageEntry` and the images of a `TextEntry` with `file_attachments_disk` (`FileAttachmentsDisk`), inside a `RepeatableEntry` too.
 - Go: on the edit page, a `TextEntry` with `FileAttachmentsDisk` shows its private images only to a user whom `View` allows.
 - Go: a list that the HTTP API, the MCP server or the assistant reads answers `null` for a private image of a record that the user may not `View`, as in Rust. It answered the image's path.

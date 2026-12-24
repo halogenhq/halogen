@@ -43,8 +43,8 @@ If someone takes over an account, they often change its password or add a passke
 | Undid an email address change | Someone opens the link that the old address got. | |
 | Started acting as another user, Stopped acting as another user | An admin [acts as a colleague](../users/impersonation.md). The entry is the admin's. | The colleague's ID |
 | An account was deleted | A user deletes their own account. | The account's ID |
-| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
-| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
+| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. A password reset revokes them all. | The token's name, and its scopes or whose it was |
+| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. A password reset disconnects them all. | The client's name and ID, and its scopes or whose it was |
 
 No entry holds a password, a code, a token or another secret.
 
@@ -125,17 +125,19 @@ If a field is hidden from the reader, the timeline hides its changes too. Haloge
 
 ### Recording what an action changed [#record-an-actions-own-changes]
 
-The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:
+The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:php[`changed`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/actions/set_reorder_point.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
 
-:rust[`ActionChange::new`]:go[`action.NewChange`] takes a name, a label for the reader, and the values before and after. It only works while an action runs on a record. A bulk action reports the changes of each record in turn.
+::include[../../php/examples/shop/docs/app/ActivityLog/SetReorderPoint.php#resources/activity-log/reorder-point]{meta='title="app/Admin/Actions/SetReorderPoint.php"'}
+
+:rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`] takes a name, a label for the reader, and the values before and after. It only works while an action runs on a record. A bulk action reports the changes of each record in turn.
 
 ### Keeping a secret out of the log [#keep-a-secret-out]
 
-The log masks a column that the model leaves out of its JSON, and the value of a password field. The entry says that the value changed, without showing it. :rust[If another field on a page holds a secret, bind it to `Secret`.]:go[If another field on a page holds a secret, bind it to `form.Secret`.]:php[A column with an encrypted or a hashed cast is masked too.]
+The log masks a column that the model leaves out of its JSON, and the value of a password field. The entry says that the value changed, without showing it. :rust[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `Secret`.]:go[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `form.Secret`.]:php[A column with an encrypted or a hashed cast is masked too.]
 
 ::::rust
 Halogen can't tell whether a change you report is private. Mark it using `secret`:
@@ -158,8 +160,12 @@ Everyone who can read the timeline can read a reported value that isn't marked a
 ::::
 
 ::::php
+Halogen can't tell whether a change you report is private. Mark it using `secret`:
+
+::include[../../php/examples/shop/docs/app/ActivityLog/RotateKey.php#resources/activity-log/secret]{meta='title="app/Admin/Actions/RotateKey.php"'}
+
 :::warning
-If your code reads a secret from a column that isn't hidden, encrypted or hashed, the timeline shows its values. Add the column to the model's `#[Hidden]`.
+Everyone who can read the timeline can read a reported value that isn't marked as a secret. The same goes for a column that holds one. If the column isn't hidden, encrypted or hashed, add it to the model's `#[Hidden]`.
 :::
 ::::
 
@@ -297,6 +303,6 @@ These methods keep the log and decide who reads it.
 | Page link | `NavigationItem::activity` | `NewItem`, `VisibleFor` | `NavigationItem::make`, `visibleFor` | Link to the page from the sidebar. |
 | Page address | `ActivityUrl`, `actor`, `url`, `url_in` | `ActivityURL`, `ActivityURLIn` | `ActivityLog::url` | Link to the entries of some people. |
 | Restore | `restorable` | `Restorable` | `isRestorable` | Let your team put back earlier values. |
-| Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` |  | Report a value that an action wrote. |
-| Secret | `ActionChange::secret` | `Change.Secret` |  | Hide the values of a reported change. |
+| Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` | `changed`, `ActionChange::make` | Report a value that an action wrote. |
+| Secret | `ActionChange::secret` | `Change.Secret` | `ActionChange::secret` | Hide the values of a reported change. |
 | Own entry | `ActivityLogStore::record` | `Log.Record` | `ActivityLog::record` | Record work outside the panel. |

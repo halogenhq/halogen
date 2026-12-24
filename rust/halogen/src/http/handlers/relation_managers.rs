@@ -150,6 +150,8 @@ pub(super) struct ManagerPage {
     groups: Option<Vec<RecordGroup>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     summaries: Option<TableSummaries>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    filter_forms: Option<BTreeMap<String, schema::FilterForm>>,
     query: TableQuery,
 }
 
@@ -188,6 +190,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         record_versions,
         groups,
         page_summaries,
+        filter_forms,
         ..
     } = manager
         .reads()
@@ -236,6 +239,7 @@ pub(super) async fn manager_page<U: PanelUser>(
             page: page_summaries,
             all: Some(all),
         }),
+        filter_forms: (!manager.schema().filter_forms().is_empty()).then_some(filter_forms),
         query,
     })
 }

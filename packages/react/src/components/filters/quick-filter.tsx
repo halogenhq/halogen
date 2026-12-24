@@ -1,4 +1,4 @@
-import { sameJson, type Filter, type FilterValue } from '@halogenhq/core';
+import { sameJson, type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
 import { isListed } from '@halogenhq/core/filters';
 import { useEffect, useRef, useState } from 'react';
 import type { FilterPopup } from '@/components/filters/filter-select';
@@ -14,12 +14,13 @@ type Props = FilterPopup & {
     value: FilterValue | undefined;
     onChange: (value: FilterValue | undefined) => void;
     labels: Record<string, string>;
+    form?: FilterForm;
     optionsUrl: string;
 };
 
 // One filter behind a button of its own, which applies as it changes: a list of choices opens by itself, and any other
 // control in a popover, or in a bottom sheet on a phone.
-export function QuickFilter({ filter, value, onChange, labels, optionsUrl, ...popup }: Props) {
+export function QuickFilter({ filter, value, onChange, labels, form, optionsUrl, ...popup }: Props) {
     // What the list was last asked for, which its answer brings back.
     const [draft, setDraft] = useState(value);
     const [seen, setSeen] = useState(value);
@@ -27,7 +28,8 @@ export function QuickFilter({ filter, value, onChange, labels, optionsUrl, ...po
         setSeen(value);
         setDraft(value);
     }
-    if (!isListed(filter)) return <FilterPopover {...{ filter, value, onChange, labels, optionsUrl }} {...popup} />;
+    if (!isListed(filter))
+        return <FilterPopover {...{ filter, value, onChange, labels, form, optionsUrl }} {...popup} />;
     const control = {
         value: draft,
         onChange: (next: FilterValue | undefined) => {
@@ -50,6 +52,7 @@ function FilterPopover({
     value,
     onChange,
     labels,
+    form: held,
     optionsUrl,
     trigger,
     label,
@@ -90,6 +93,7 @@ function FilterPopover({
                     layout="dropdown"
                     values={value === undefined ? {} : { [filter.name]: value }}
                     labels={{ [filter.name]: labels }}
+                    forms={held && { [filter.name]: held }}
                     optionsUrl={optionsUrl}
                     onApply={(values) => onChange(values[filter.name])}
                     onReset={() => onChange(undefined)}

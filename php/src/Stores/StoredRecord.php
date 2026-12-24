@@ -89,15 +89,16 @@ final class StoredRecord
 
     /**
      * @param  RecordStore<Model>  $store
+     * @param  bool  $isChecked  Whether the store compares the version that the user edited.
      *
      * @throws StaleSave<Model>
      */
-    public static function save(RecordStore $store, Model $record): void
+    public static function save(RecordStore $store, Model $record, bool $isChecked = true): void
     {
         if (! $store instanceof UpdatesRecords) {
             throw self::unable($store, UpdatesRecords::class);
         }
-        $saved = $store->update((string) RecordKey::of($record->getOriginal($record->getKeyName())), $record, $store instanceof VersionsRecords ? self::version($store, $record) : null);
+        $saved = $store->update((string) RecordKey::of($record->getOriginal($record->getKeyName())), $record, $store instanceof VersionsRecords && $isChecked ? self::version($store, $record) : null);
         app(StoreConnection::class)->wrote();
         $record->setRawAttributes($saved->getAttributes(), sync: true);
     }

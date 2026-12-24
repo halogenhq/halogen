@@ -131,7 +131,7 @@ final readonly class ActivityReader
 
             return new ActivityPage(array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
                 $changes = $projection->changes($entry->changes);
-                $restorable = array_map(fn (ActivityChange $change): bool => $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
+                $restorable = array_map(fn (ActivityChange $change): bool => $change->component !== Absent::Property && $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
 
                 return $this->entry($entry, $projection, $users, $sizes, array_map(
                     fn (ActivityChange $change, bool $isRestorable): ActivityChange => $isRestorable
@@ -174,7 +174,7 @@ final readonly class ActivityReader
             label: $event === null ? $this->ran($entry->event, $projection->actions[$entry->event] ?? null) : Catalog::current()->message("activity.event.{$event->value}"),
             actor: $actor === null ? Absent::Property : $this->shared->user($actor),
             batchSize: $event === null && $entry->batch !== null ? $sizes[$entry->batch] ?? 1 : Absent::Property,
-            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client),
+            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client ?? Absent::Property, $origin->conversation ?? Absent::Property),
             recordKey: $entry->record_key ?? Absent::Property,
             recordUrl: $recordUrl ?? Absent::Property,
             resource: $entry->resource ?? Absent::Property,

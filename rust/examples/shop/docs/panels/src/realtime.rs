@@ -1,7 +1,6 @@
 //! The samples of docs/panels/realtime.md.
 
 pub mod connected_pages {
-    //#region panels/realtime/1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -11,9 +10,10 @@ pub mod connected_pages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/realtime/1
             .broadcasting()
+        //#endregion panels/realtime/1
     }
-    //#endregion panels/realtime/1
 }
 
 pub mod send_notification_open_tabs {
@@ -145,7 +145,6 @@ pub mod keep_navigation_counts_current {
 }
 
 pub mod see_who_has_record {
-    //#region panels/realtime/presence-1
     use halogen::{HasLabel, Panel};
     use halogen_react::React;
 
@@ -155,11 +154,12 @@ pub mod see_who_has_record {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region panels/realtime/presence-1
             .broadcasting()
             .user_name_with(|user: &User| {
                 format!("{} ({})", user.name, user.role.label())
             })
             .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
+        //#endregion panels/realtime/presence-1
     }
-    //#endregion panels/realtime/presence-1
 }

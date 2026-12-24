@@ -218,6 +218,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 }
                 #check_version_field
                 #child_checks
+                passwords();
                 problems.extend(::halogen::macro_support::related_problems(
                     ::core::stringify!(#resource),
                     &form,

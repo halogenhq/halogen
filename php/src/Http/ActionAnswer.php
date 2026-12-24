@@ -37,7 +37,7 @@ final readonly class ActionAnswer
         if ($url !== null && ! SafeUrl::isSafe($url)) {
             throw new LogicException("An action can't lead to [{$url}]: only to a relative URL, or one whose scheme is http, https, mailto or tel.");
         }
-        $toast = $undo === null ? $result?->notification : $this->undos->offer($resource, $result?->notification, $undo);
+        $toast = $undo === null ? $result?->notification : $this->undos->offer($resource, $result?->notification, $undo, isOfOne: $record !== null);
         if ($result?->undo !== null) {
             $toast = $this->undos->offerAction($resource, $toast, $result->undo, $record ?? throw new LogicException("{$result->undo} undoes a run on one record, and this one ran on none, or on many."));
         }

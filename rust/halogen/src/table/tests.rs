@@ -442,8 +442,25 @@ fn ready<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
+#[derive(Clone, serde::Serialize)]
 struct Viewer {
     is_admin: bool,
+}
+
+impl laravel::auth::Authenticatable for Viewer {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        1
+    }
+
+    fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
 }
 
 fn view_rating(viewer: &Viewer) -> bool {
@@ -594,7 +611,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
 }
 
 async fn unread(table: &TableSpec, query: &str) -> Vec<String> {
-    table.unread(&TableQuery::parse(query)).await.unwrap()
+    table.unread(&TableQuery::parse(query), &None::<&Viewer>).await.unwrap()
 }
 
 #[tokio::test]

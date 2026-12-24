@@ -7,10 +7,10 @@ import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useTranslator } from '@/lib/i18n';
 
-type Props = Pick<FiltersProps, 'values' | 'labels' | 'optionsUrl' | 'onApply'> & { filters: Filter[] };
+type Props = Pick<FiltersProps, 'values' | 'labels' | 'forms' | 'optionsUrl' | 'onApply'> & { filters: Filter[] };
 
 // Each applies as it changes, and says what it keeps in place of its chip.
-export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }: Props) {
+export function PromotedFilters({ filters, values, labels, forms, optionsUrl, onApply }: Props) {
     const t = useTranslator();
     const change = (name: string, value: FilterValue | undefined) => {
         const { [name]: _, ...rest } = values;
@@ -46,6 +46,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                     value={value}
                     onChange={(next) => change(filter.name, next)}
                     labels={labels[filter.name] ?? {}}
+                    form={forms?.[filter.name]}
                     optionsUrl={optionsUrl}
                     label={label}
                     trigger={

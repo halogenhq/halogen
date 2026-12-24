@@ -3,9 +3,17 @@
 declare(strict_types=1);
 
 return [
-    // On a public deployment, the command that puts the data back to the seed.
+    // The provider of `config/ai.php` that answers the newsroom's assistant in place of its script.
+    'assistant' => [
+        'provider' => env('AI_PROVIDER'),
+    ],
+    // A public deployment's alone.
     'demo' => [
+        // The command that puts the data back to the seed.
         'reset_command' => env('DEMO_RESET_COMMAND'),
+        // The account that the login page starts with, which its visitors share.
+        'login_email' => env('DEMO_LOGIN_EMAIL'),
+        'login_password' => env('DEMO_LOGIN_PASSWORD'),
     ],
     // The login page shows "Continue with GitHub" once both are set.
     'github' => [
