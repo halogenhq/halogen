@@ -6,7 +6,6 @@ export {
     toKeys,
     toList,
     type Choice,
-    type Group,
     type ListProps,
     type SingleProps,
 } from './choice';

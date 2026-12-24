@@ -17,6 +17,16 @@
         "url": "git+https://github.com/halogenhq/halogen.git",
         "directory": "packages/svelte"
     },
+    "files": [
+        "dist",
+        "!dist/panel",
+        "!dist/ssr",
+        "!dist/test",
+        "!dist/**/*.test.*",
+        "src",
+        "!src/test",
+        "!src/**/*.test.ts"
+    ],
     "type": "module",
     "exports": {
         ".": {

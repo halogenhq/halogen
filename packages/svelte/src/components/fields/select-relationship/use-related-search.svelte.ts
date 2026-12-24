@@ -12,7 +12,7 @@ export type Related = {
     table: TableTarget;
 };
 
-export type OptionFormTarget = {
+type OptionFormTarget = {
     url: string;
     // Follows each of the modal's URLs, as the type of a polymorphic relation's record select.
     query: string;
@@ -23,7 +23,7 @@ export type OptionFormTarget = {
     titleAttribute?: string;
 };
 
-export type TableTarget = { url: string; show: boolean; label: string };
+type TableTarget = { url: string; show: boolean; label: string };
 
 // The server filters the records, so the combobox keeps every one it gets. Its first load waits until it opens, or with
 // `preload` until it shows. The endpoint sends a page at a time with the total, and the next page loads as the list

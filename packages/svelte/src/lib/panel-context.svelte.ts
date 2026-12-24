@@ -54,9 +54,7 @@ export function providePanel(): Map<symbol, PanelContext> {
     return new Map([[PANEL_CONTEXT, panelContext()]]);
 }
 
-export function localeOf(
-    panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>,
-): Locale {
+function localeOf(panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>): Locale {
     const t = translator({ panel: { locale: panel.locale, catalogUrl: panel.catalogUrl } });
     return {
         t,

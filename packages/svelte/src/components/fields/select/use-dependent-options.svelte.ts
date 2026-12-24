@@ -7,7 +7,7 @@ import { getJson } from '@/lib/http.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
 // How long a dependent select waits for its parents' values to settle.
-export const DEBOUNCE_MS = 250;
+const DEBOUNCE_MS = 250;
 
 export type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
 

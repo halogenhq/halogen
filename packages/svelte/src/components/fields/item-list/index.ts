@@ -9,7 +9,6 @@ export {
     listAbilities,
     useItemKeys,
     useListEdits,
-    type ItemKeys,
     type ListAbilities,
     type ListEdits,
     type ListFieldProps,

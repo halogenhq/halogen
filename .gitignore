@@ -9,6 +9,7 @@ node_modules/
 /packages/conformance/dist/
 /packages/react/dist/
 /packages/react/preview/dist/
+/packages/svelte/.svelte-kit/
 /packages/svelte/dist/
 /packages/svelte/preview/dist/
 
