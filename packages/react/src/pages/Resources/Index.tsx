@@ -19,6 +19,7 @@ import {
     type LazyStateRows,
 } from '@halogenhq/core/table';
 import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
+import { PlusIcon } from 'lucide-react';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
@@ -125,7 +126,7 @@ export default function Index({
     );
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-4 sm:gap-6">
+            <div className="flex flex-col gap-3 sm:gap-5">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} aboveList />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -233,7 +234,12 @@ function modalAction(resource: Props['resource'], name: 'create' | 'edit') {
 
 function CreateInModal({ label }: { label: string }) {
     const { url } = usePage();
-    return <Button render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>{label}</Button>;
+    return (
+        <Button size="lg" render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>
+            <PlusIcon data-icon="inline-start" />
+            {label}
+        </Button>
+    );
 }
 
 type PageActionsProps = Pick<Props, 'resource' | 'headerActions' | 'actionStates' | 'canCreate' | 'simple'>;
@@ -260,7 +266,10 @@ const PageActions = memo(function PageActions({
                 (simple ? (
                     <CreateInModal label={label} />
                 ) : (
-                    <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>{label}</Button>
+                    <Button size="lg" render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
+                        <PlusIcon data-icon="inline-start" />
+                        {label}
+                    </Button>
                 ))
             }
         />
@@ -277,6 +286,7 @@ Index.layout = ({ resource, headerActions, actionStates, canCreate, simple, head
             {
                 title: resource.navigationLabel,
                 maxContentWidth: resource.maxContentWidth,
+                docksActions: true,
                 breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
                 actions: (
                     <PageActions

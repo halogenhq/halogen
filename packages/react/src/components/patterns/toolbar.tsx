@@ -42,8 +42,8 @@ type Props = {
     label?: string;
     // An action run from the menu returns the focus here.
     moreRef?: Ref<HTMLButtonElement>;
-    // The "More" button's, a small ghost one where the row's controls are, as in the selection bar.
-    size?: 'sm' | 'default';
+    // The "More" button's: a small ghost one where the row's controls are, as in the selection bar, and a page's own.
+    size?: 'sm' | 'default' | 'lg';
     // Keeps every item in the "More" menu, whatever the row's room.
     isFolded?: boolean;
     className?: string;
@@ -122,7 +122,7 @@ export function Toolbar({
                         render={
                             <Button
                                 variant={size === 'sm' ? 'ghost' : 'outline'}
-                                size={size === 'sm' ? 'icon-sm' : 'icon'}
+                                size={size === 'default' ? 'icon' : `icon-${size}`}
                             />
                         }
                         aria-label={t('actions.more')}

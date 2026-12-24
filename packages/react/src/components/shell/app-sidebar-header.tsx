@@ -77,7 +77,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
     return (
         <header
             data-halogen-topbar=""
-            className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background px-4 sm:px-6 pointer-coarse:gap-4 xl:px-8"
+            className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background px-4 sm:px-6 pointer-coarse:gap-4"
         >
             <RenderHook hook="topbarStart" />
             {toggle && <SidebarToggle className="-ms-1.5" />}

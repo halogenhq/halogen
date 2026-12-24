@@ -24,6 +24,8 @@ export type LayoutProps<Node = unknown> = {
     description?: string | Node;
     breadcrumbs?: BreadcrumbItem[];
     actions?: Node;
+    // Whether a phone keeps the actions in a bar at the bottom of its window rather than beside the title.
+    docksActions?: boolean;
     headerFilters?: Node;
     maxContentWidth?: Width | null;
 };

@@ -77,6 +77,7 @@ function Shell({
     description,
     breadcrumbs = [],
     actions,
+    docksActions = false,
     headerFilters,
     maxContentWidth,
     children,
@@ -151,7 +152,7 @@ function Shell({
             guardedActions
         );
     const isPhone = useIsBelow('sm');
-    const isActionsBarShown = isPhone && isHeadingPast && Boolean(pageActions);
+    const isActionsBarShown = isPhone && (docksActions || isHeadingPast) && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -162,8 +163,10 @@ function Shell({
             }
             title={headingText ?? title}
             description={description}
-            // Their room stays while the bar has them, so that the page doesn't move.
-            actions={isActionsBarShown ? <div className="h-8 pointer-coarse:h-11" /> : pageActions}
+            // The room of those that move to the bar as the page scrolls stays, so that the page doesn't move.
+            actions={
+                !isActionsBarShown ? pageActions : docksActions ? null : <div className="h-9 pointer-coarse:h-11" />
+            }
             filters={guarded(headerFilters)}
             beforeHeading={
                 <>
@@ -225,7 +228,7 @@ function Shell({
                     <SidePanelDock>
                         <PageContent
                             className={cn(
-                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 xl:p-8',
+                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
                                 width ? MAX_WIDTHS[width] : 'max-w-7xl',
                             )}
@@ -261,7 +264,7 @@ function Shell({
                         </PageContent>
                     </SidePanelDock>
                 </SidebarInset>
-                {isActionsBarShown && <PageActionsBar>{pageActions}</PageActionsBar>}
+                {isActionsBarShown && <PageActionsBar isDock={docksActions}>{pageActions}</PageActionsBar>}
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />
@@ -309,7 +312,7 @@ function PageSkeleton({ url }: { url: string }) {
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
         <>
-            {title && <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>}
+            {title && <h1 className="text-[1.75rem]/8.5 font-semibold tracking-tight sm:text-3xl">{title}</h1>}
             <div role="status" className="flex flex-col gap-6">
                 <span className="sr-only">{t('controls.pending')}</span>
                 {!title && <Skeleton aria-hidden className="h-8 w-48" />}

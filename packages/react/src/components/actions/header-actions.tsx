@@ -21,7 +21,7 @@ import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-me
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { recordActionRun } from '@/components/actions/record-actions';
-import { useFoldsActions } from '@/components/patterns/page-header';
+import { useFoldsActions, useIsPageHeader } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionLink } from '@/hooks/use-action-link';
@@ -112,13 +112,16 @@ export function HeaderActionBar({
 }: BarProps) {
     const t = useTranslator();
     const isFolded = useFoldsActions();
+    const isPage = useIsPageHeader();
+    const size = isPage ? 'lg' : 'md';
     const more = useRef<HTMLButtonElement>(null);
     const slots = headerSlots(items, (action) => !!states[action.name], choice);
     const trigger = (action: Action, style: Partial<Action>) => (
         <ActionTrigger
-            action={{ ...action, size: action.size ?? 'md', ...style }}
+            action={{ ...action, size: action.size ?? size, ...style }}
             state={states[action.name]}
             view="button"
+            withIcon={isPage}
             running={running === action.name}
             onRun={(element) => run(action, element)}
         />
@@ -138,7 +141,7 @@ export function HeaderActionBar({
                   key: groupKey(item),
                   control: (
                       <ActionGroupMenu
-                          group={{ ...item, size: item.size ?? 'md' }}
+                          group={{ ...item, size: item.size ?? size }}
                           states={states}
                           running={running}
                           onRun={run}
@@ -199,6 +202,7 @@ export function HeaderActionBar({
             menuEnd={menuEnd || undefined}
             label={label ?? t('layout.page_actions')}
             moreRef={more}
+            size={isPage ? 'lg' : 'default'}
             isFolded={isFolded}
             className={className}
         />

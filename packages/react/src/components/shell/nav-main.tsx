@@ -276,7 +276,6 @@ const NavGroupMenu = memo(function NavGroupMenu({ group, path, links }: GroupPro
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
                             render={<DropdownMenuTrigger />}
                         >
-                            {items.some((item) => item.active) && <CurrentMark />}
                             {group.icon && <Icon name={group.icon} />}
                             <span>{group.label}</span>
                         </SidebarMenuButton>
@@ -347,7 +346,6 @@ const NavItem = memo(
                     className={cn('relative', badge && 'pe-8')}
                     render={linkElement(path, item, badge)}
                 >
-                    {(item.active || (collapsed && item.childActive)) && <CurrentMark />}
                     <NavIcon link={item} />
                     <span>{item.label}</span>
                 </SidebarMenuButton>
@@ -360,7 +358,7 @@ const NavItem = memo(
                     </>
                 )}
                 {item.children.length > 0 && (
-                    <SidebarMenuSub>
+                    <SidebarMenuSub className="border-s-0">
                         {item.children.map((child) => (
                             <NavChild key={child.url} path={path} item={child} />
                         ))}
@@ -381,7 +379,6 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
                 className={cn('relative', badge && 'pe-8')}
                 render={linkElement(path, item, badge)}
             >
-                {item.active && <CurrentMark />}
                 <span>{item.label}</span>
             </SidebarMenuSubButton>
             {item.badge && (
@@ -392,11 +389,6 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
         </SidebarMenuSubItem>
     );
 }, sameItem);
-
-// The current item shows by more than its fill: a bar in the primary at its start.
-function CurrentMark() {
-    return <span aria-hidden="true" className="absolute inset-y-2 start-0 w-0.75 rounded-e-full bg-sidebar-primary" />;
-}
 
 // A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
 // own, so that the primary marks only what is current.
