@@ -8,6 +8,7 @@ import parser from 'vue-eslint-parser';
 // templates alone: their text and their class attributes, as oxlint lints a script's (D17). The rules that oxlint runs
 // stay off here.
 export default [
+    { ignores: ['**/*.{js,ts}'] },
     {
         files: ['src/**/*.vue'],
         languageOptions: { parser, parserOptions: { parser: typescript, sourceType: 'module' } },
