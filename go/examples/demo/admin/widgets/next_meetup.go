@@ -17,7 +17,7 @@ import (
 )
 
 // NextMeetupData is what the NextMeetup component receives, which
-// resources/js/halogen/next-meetup.schema.json describes: each member is
+// examples/forge/schemas/next-meetup.schema.json describes: each member is
 // null when no meetup is planned.
 type NextMeetupData struct {
 	Title *string `json:"title"`

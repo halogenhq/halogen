@@ -293,10 +293,10 @@ pub fn panel() -> Panel<User> {
         .profile::<profile::ProfilePage>()
         // The profile's section says why staff don't delete their own accounts.
         .account_deletion_for(ability!(AdminPolicy::delete_own_account))
-        // The demo's asset module, which Vite builds from `resources/js/halogen` with `vite.halogen.config.ts` into a
-        // directory of its own with its manifest, and the theme that Tailwind compiles from its components' utilities;
-        // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
-        // boot fails on a component that it leaves out.
+        // The renderer's asset module, which Vite builds from `examples/forge/frontend` into a directory of its own with
+        // its manifest, and the theme that Tailwind compiles from its components' utilities; the repository keeps both
+        // built. The module lists what its `halogen-extensions.ts` registers, and the boot fails on a component that it
+        // leaves out.
         .asset_module(renderer.asset_module().components([
             MapPicker::COMPONENT,
             LocationColumn::COMPONENT,

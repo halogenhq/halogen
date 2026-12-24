@@ -20,7 +20,7 @@ import (
 // The Rust Forge keeps the file beside its sources, and this one loads it from its build.
 func componentSchema(t *testing.T, name string) []byte {
 	t.Helper()
-	schema, err := os.ReadFile("../../../../../rust/examples/demo/resources/js/halogen/" + name + ".schema.json")
+	schema, err := os.ReadFile("../../../../../examples/forge/schemas/" + name + ".schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ use crate::admin::resources::MeetupResource;
 use crate::models::{Location, Meetup, User, Venue};
 
 /// What the `NextMeetup` component receives, which
-/// `resources/js/halogen/next-meetup.schema.json` describes.
+/// `examples/forge/schemas/next-meetup.schema.json` describes.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NextMeetupData {

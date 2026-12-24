@@ -5,7 +5,7 @@ import (
 )
 
 // MapPickerProps is what the MapPicker control receives besides its field's
-// props, which resources/js/halogen/map-picker.schema.json describes.
+// props, which examples/forge/schemas/map-picker.schema.json describes.
 type MapPickerProps struct {
 	// Center is the point that the picker starts from, and goes back to, as
 	// latitude and longitude.
@@ -42,7 +42,7 @@ func MapPickerAt(center [2]float64, zoom uint8) MapPickerProps {
 
 // LocationProps is what the LocationColumn and LocationEntry components
 // receive besides their own props, which
-// resources/js/halogen/location.schema.json describes.
+// examples/forge/schemas/location.schema.json describes.
 type LocationProps struct {
 	// Zoom is how close the map that the location links to is.
 	Zoom uint8 `json:"zoom"`

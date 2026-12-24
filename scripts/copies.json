@@ -92,10 +92,10 @@
         "build": "node scripts/docs.mjs"
     },
     {
-        "source": "rust/examples/demo/resources",
-        "targets": { "rust": "rust/examples/demo/public/build" },
+        "source": "examples/forge/frontend",
+        "targets": { "all": "examples/forge/frontend/dist" },
         "writer": "ci",
-        "build": "npm run build --workspace halogen-demo"
+        "build": "npm run build --workspace halogen-forge"
     },
     {
         "source": "contract/v1",

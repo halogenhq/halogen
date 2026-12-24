@@ -65,9 +65,6 @@ jobs:
             # What every language's Forge reads or serves.
             forge: &forge
               - 'examples/forge/**'
-              - 'rust/examples/demo/resources/**'
-              - 'rust/examples/demo/package.json'
-              - 'rust/examples/demo/vite.halogen.config.ts'
             copies:
               - *shared
               - 'conformance/browser/**'
@@ -178,15 +175,15 @@ jobs:
         name: Build a host's extensions on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what a host resolves
           npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte
-          mkdir "$RUNNER_TEMP/host"
-          cp -R rust/examples/demo/{package.json,vite.halogen.config.ts,resources} "$RUNNER_TEMP/host"
-          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte --pack-destination "$RUNNER_TEMP/host"
-          cd "$RUNNER_TEMP/host"
+          mkdir "$RUNNER_TEMP/forge"
+          cp -R examples/forge/{frontend,schemas} "$RUNNER_TEMP/forge"
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte --pack-destination "$RUNNER_TEMP/forge/frontend"
+          cd "$RUNNER_TEMP/forge/frontend"
           npm install ./halogenhq-*.tgz typescript@6 vue-tsc svelte-check @types/react @types/react-dom
-          npx tsc --noEmit --jsx react-jsx resources/js/halogen-extensions.ts
-          npx vue-tsc --noEmit resources/vue/halogen-extensions.ts
+          npx tsc --noEmit --jsx react-jsx react/halogen-extensions.ts
+          npx vue-tsc --noEmit vue/halogen-extensions.ts
           npx tsc --noEmit node_modules/@halogenhq/svelte/dist/index.d.ts
-          echo '{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "skipLibCheck": true }, "files": ["resources/svelte/halogen-extensions.ts"] }' > tsconfig.svelte.json
+          echo '{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "skipLibCheck": true }, "files": ["svelte/halogen-extensions.ts"] }' > tsconfig.svelte.json
           npx svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings
           node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
@@ -198,10 +195,10 @@ jobs:
               fi
             done
           }
-          imports public/build/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
-          imports public/build/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
-          imports public/build/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte svelte/internal/client
-          if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' public/build/{,vue/,svelte/}halogen-extensions; then
+          imports dist/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
+          imports dist/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
+          imports dist/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte svelte/internal/client
+          if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' dist/{,vue/,svelte/}halogen-extensions; then
             echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
           fi

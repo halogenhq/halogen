@@ -228,11 +228,10 @@ func Panel() *halogen.Panel[models.User] {
 		// The profile's section says why staff don't delete their own
 		// accounts.
 		AccountDeletionFor(policies.DeleteOwnAccount).
-		// The asset module that the Rust Forge's Vite config builds from
-		// resources/js/halogen, and the theme that Tailwind compiles from its
-		// components' utilities, which the repository keeps built. The module
-		// lists what it registers, and the boot fails on a component that it
-		// leaves out.
+		// The asset module that Vite builds from examples/forge/frontend, and
+		// the theme that Tailwind compiles from its components' utilities,
+		// which the repository keeps built. The module lists what it
+		// registers, and the boot fails on a component that it leaves out.
 		AssetModules(halogen.NewAssetModule(renderer.Renderer, renderer.Extensions).
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup")).
 		Theme(renderer.Theme).

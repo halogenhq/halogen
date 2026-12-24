@@ -13,7 +13,7 @@ changelog:
 versioning:
   policy: manual
 
-# Writes the version into every npm package under packages/, the internal dependencies on them (the demo's and its
+# Writes the version into every npm package under packages/, the internal dependencies on them (The Forge's and its
 # Redirects plugin's among them) and the lock file, then into the Cargo workspace's `workspace.package.version`, the
 # crates' requirements on each other and Cargo.lock (cargo-edit's `cargo set-version`). Craft's own bump writes only the
 # repository root's manifests, and the Cargo workspace is rust/.
@@ -27,7 +27,7 @@ preReleaseCommand: >-
   --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte
   && npm pkg set "devDependencies.@halogenhq/react=$CRAFT_NEW_VERSION"
   "devDependencies.@halogenhq/vue=$CRAFT_NEW_VERSION"
-  "devDependencies.@halogenhq/svelte=$CRAFT_NEW_VERSION" --workspace halogen-demo
+  "devDependencies.@halogenhq/svelte=$CRAFT_NEW_VERSION" --workspace halogen-forge
   && npm pkg set "devDependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
   "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-redirects
   && npm install --package-lock-only --ignore-scripts

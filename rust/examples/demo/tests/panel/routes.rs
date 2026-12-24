@@ -262,7 +262,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .expect("the module's manifest"),
     )
     .expect("a Vite manifest");
-    let picker = manifest["resources/js/halogen/components/map-picker.tsx"]["file"]
+    let picker = manifest["react/components/map-picker.tsx"]["file"]
         .as_str()
         .expect("the map picker's chunk");
     assert_ne!(picker, "map-picker.js", "the chunk's name holds its hash");

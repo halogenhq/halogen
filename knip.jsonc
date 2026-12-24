@@ -11,7 +11,6 @@
         "packages/svelte/src/components/ui/**": ["exports", "files", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
-        "rust/examples/demo/**/*.schema.d.ts": ["types"],
         "examples/forge/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
@@ -66,9 +65,9 @@
             "vite": { "config": ["vite.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
-        "rust/examples/demo": {
-            "project": ["resources/js/**/*.{ts,tsx}", "resources/{vue,svelte}/**/*.{ts,vue,svelte}"],
-            "vite": { "config": ["vite.halogen.config.ts", "resources/{vue,svelte}/vite.config.ts"] },
+        "examples/forge/frontend": {
+            "project": ["{react,vue,svelte}/**/*.{ts,tsx,vue,svelte}"],
+            "vite": { "config": ["{react,vue,svelte}/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
         // Each language's plugin embeds a copy of its module and its stylesheet from `dist`.
