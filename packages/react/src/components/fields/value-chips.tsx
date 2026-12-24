@@ -44,12 +44,12 @@ export function ValueChips({
                 key={key}
                 value={key}
                 showRemove={false}
-                className={cn(className, onReorder && 'ps-0')}
+                className={cn('max-w-full min-w-0', className, onReorder && 'ps-0')}
                 suppressHydrationWarning={suppressHydrationWarning}
                 render={onReorder ? <SortableItem value={key} /> : undefined}
             >
                 {onReorder && <SortableHandle value={key} label={name} instructions={instructions} size="xs" />}
-                {contentOf(key)}
+                <span className="min-w-0 truncate">{contentOf(key)}</span>
                 {onReorder && buttons && (
                     <>
                         <ItemButton

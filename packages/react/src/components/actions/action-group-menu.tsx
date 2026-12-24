@@ -209,7 +209,7 @@ function MenuContent({ group, ...props }: ComponentProps<typeof DropdownMenuCont
             {...position(group.dropdownPlacement)}
             // As wide as its longest label, rather than as its trigger, and aligned at the start, whatever the place it
             // opens from aligns, so its sections' labels line up with their items.
-            className="w-max! text-start"
+            className="w-max! max-w-(--available-width) text-start"
             style={group.maxHeight ? { maxHeight: `min(${group.maxHeight}px, var(--available-height))` } : undefined}
             {...props}
         />
