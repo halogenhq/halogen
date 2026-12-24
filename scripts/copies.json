@@ -72,18 +72,13 @@
         "writer": "ci"
     },
     {
-        "source": "rust/examples/demo/lang/vi.json",
-        "targets": { "go": "go/examples/demo/lang/vi.json", "php": "php/examples/demo/lang/vi.json" },
+        "source": "examples/forge/lang/vi.json",
+        "targets": { "go": "go/examples/demo/lang/vi.json" },
         "writer": "ci"
     },
     {
-        "source": "rust/examples/demo/resources/lang",
-        "targets": { "go": "go/examples/demo/resources/lang" },
-        "writer": "ci"
-    },
-    {
-        "source": "rust/examples/demo/resources/lang/overrides",
-        "targets": { "php": "php/examples/demo/resources/messages" },
+        "source": "examples/forge/lang/overrides",
+        "targets": { "go": "go/examples/demo/resources/lang/overrides" },
         "writer": "ci"
     },
     {

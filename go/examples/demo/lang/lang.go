@@ -1,5 +1,5 @@
-// Package lang embeds The Forge's translations, which CI copies from the Rust
-// Forge's lang.
+// Package lang embeds The Forge's translations, which CI copies from
+// examples/forge/lang.
 package lang
 
 import "embed"

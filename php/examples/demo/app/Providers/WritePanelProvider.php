@@ -54,8 +54,8 @@ final class WritePanelProvider extends PanelProvider
             // Browsers keep no copy of a logged-in user's pages.
             ->authMiddleware(['cache.headers:private;no_store'])
             ->timezone('Asia/Ho_Chi_Minh')
-            ->translations('en', resource_path('messages/en.json'))
-            ->translations('vi', resource_path('messages/vi.json'))
+            ->translations('en', base_path('../../../examples/forge/lang/overrides/en.json'))
+            ->translations('vi', base_path('../../../examples/forge/lang/overrides/vi.json'))
             ->resources([DraftResource::class, MeetupResource::class])
             ->accessTokens()
             ->mcp(Mcp::make())

@@ -65,7 +65,7 @@ jobs:
             # What every language's Forge reads or serves.
             forge: &forge
               - 'examples/forge/**'
-              - 'rust/examples/demo/{lang,plugins,resources,themes}/**'
+              - 'rust/examples/demo/{plugins,resources,themes}/**'
               - 'rust/examples/demo/package.json'
               - 'rust/examples/demo/vite.halogen.config.ts'
             copies:

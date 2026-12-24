@@ -253,8 +253,14 @@ pub fn panel() -> Panel<User> {
         // A notification to a staff member reads in their language, whoever sends it.
         .preferred_locale_with(|user: &User| Some(user.locale.clone()))
         // A tenant is a publication, in English as in Vietnamese.
-        .translations("en", include_str!("../../resources/lang/overrides/en.json"))
-        .translations("vi", include_str!("../../resources/lang/overrides/vi.json"))
+        .translations(
+            "en",
+            include_str!("../../../../../examples/forge/lang/overrides/en.json"),
+        )
+        .translations(
+            "vi",
+            include_str!("../../../../../examples/forge/lang/overrides/vi.json"),
+        )
         // The newsletter goes out in English and in Vietnamese, each reader's in the language they took.
         .content_locale("en", "English")
         .content_locale("vi", "Vietnamese")
