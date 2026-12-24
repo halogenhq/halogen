@@ -57,5 +57,6 @@ export default [
         files: ['src/components/ui/**/*.svelte'],
         rules: { 'better-tailwindcss/no-restricted-classes': 'off', '@intlify/svelte/no-raw-text': 'off' },
     },
+    { files: ['src/test/**'], rules: { '@intlify/svelte/no-raw-text': 'off' } },
     ...oxlint.buildFromOxlintConfigFile('./.oxlintrc.json'),
 ];
