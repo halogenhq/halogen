@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.0, with eight official plugins at 0.2.0 in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
+Halogen for Laravel Rust and Laravel Go is out, at 0.6.1, with eight official plugins at 0.2.0 in both languages. The panel's planned features are built. What is left is keeping up with Laravel, adding Laravel PHP, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -77,6 +77,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.5.0 | 0.4 | Laravel Go's first release, the assistant and the plugins | 2026-12-21 |
 | 0.5.1 | 0.4 | Security fixes, with six advisories | 2026-12-22 |
 | 0.6.0 | 0.5 | Boards, calendars and more, on Laravel's language files | 2026-12-23 |
+| 0.6.1 | 0.5 | Security fixes, with six advisories | 2026-12-24 |
 | 0.7.0 | 1.0 | Step 2 | |
 | 1.0.0 | 1.x | Step 3 | |
 
