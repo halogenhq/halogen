@@ -43,7 +43,7 @@ export function ListBand({ widget, counts }: { widget: Widget; counts: Slot }) {
                 {(phone || shown) && (
                     <div
                         ref={counts.ref}
-                        className="flex min-h-14 shrink-0 border-b @5xl/band:w-66 @5xl/band:border-e @5xl/band:border-b-0"
+                        className="flex min-h-18.25 shrink-0 border-b sm:min-h-14.25 @5xl/band:w-66 @5xl/band:border-e @5xl/band:border-b-0"
                     />
                 )}
                 <section
