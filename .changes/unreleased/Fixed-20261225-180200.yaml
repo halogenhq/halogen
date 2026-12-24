@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**Rust:** A login that Laravel''s own limit refuses gets its message under the login field, as one that the panel''s limit refuses does.'
+time: 2026-12-25T18:02:00.000000+07:00

@@ -11,7 +11,7 @@ use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
 use halogen::action::PanelAction;
 use halogen::events::{
-    AuthorizationDenied, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
+    AuthorizationDenied, Lockout, LoggedIn, LoginFailed, LoginFailure, PasswordConfirmationFailed, PasswordConfirmed,
     PasswordResetRequested,
 };
 use halogen::testing::assert_security_event;
@@ -275,6 +275,19 @@ async fn two_factor_challenge(
     Ok(Redirect::intended(show_two_factor_challenge, ()))
 }
 
+/// The application's own login page.
+#[laravel::input]
+#[validate(anyone)]
+struct Credentials {
+    username: String,
+    password: Password,
+}
+
+async fn application_login(auth: Auth<Member>, Json(form): Json<Credentials>) -> laravel::Result<Redirect> {
+    auth.attempt(&form.username, &form.password).await?;
+    Ok(Redirect::to("/"))
+}
+
 fn admin() -> Panel<Member> {
     Panel::new(Member::is_staff)
         .renderer::<Fixture>()
@@ -310,6 +323,7 @@ fn configure(admin: Panel<Member>) -> ApplicationBuilder {
         .with_routing(|routing, _| {
             routing.web(|route: &mut Router| {
                 route.get("/sso/callback", single_sign_on);
+                route.post("/login", application_login);
                 route.get("/two-factor-challenge", show_two_factor_challenge);
                 route.post("/two-factor-challenge", two_factor_challenge);
             });
@@ -636,6 +650,27 @@ async fn a_throttled_login_dispatches_laravels_event_alone(app: Application) {
     assert!(blocked[0].retry_after.as_secs() <= 12, "{:?}", blocked[0].retry_after);
     events.assert_not_dispatched::<laravel_events::AttemptingLogin>();
     events.assert_not_dispatched::<laravel_events::LoginFailed<Member>>();
+}
+
+#[laravel::test(app = create)]
+async fn failures_on_the_applications_login_page_lock_the_panels(app: Application) {
+    for _ in 0..5 {
+        app.post("/login")
+            .with_ip([10, 0, 8, 1])
+            .json(json!({ "username": "ada", "password": "wrong" }))
+            .await;
+    }
+    let events = event::fake();
+    let throttled = login(&app, "ada", "password").with_ip([10, 0, 8, 1]).await;
+    throttled.assert_unprocessable();
+    assert!(
+        throttled.json()["errors"]["username"][0]
+            .as_str()
+            .is_some_and(|message| message.starts_with("Too many login attempts."))
+    );
+    events.assert_dispatched_times::<Lockout>(1);
+    events.assert_dispatched_times::<laravel_events::LoginThrottled>(1);
+    events.assert_not_dispatched::<LoginFailed>();
 }
 
 #[laravel::test(app = create)]

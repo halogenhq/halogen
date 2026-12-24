@@ -100,13 +100,17 @@ impl Attempt<'_> {
         .await;
     }
 
-    pub(crate) async fn lock_out(&self, too_many: &TooManyAttempts) {
+    async fn record_lockout(&self) {
         dispatch_security(Lockout {
             panel: self.panel.to_owned(),
             login: self.login.to_owned(),
             ip: self.ip.to_string(),
         })
         .await;
+    }
+
+    pub(crate) async fn lock_out(&self, too_many: &TooManyAttempts) {
+        self.record_lockout().await;
         dispatch_reported(laravel_events::LoginThrottled {
             login: self.login.to_owned(),
             ip: self.ip,
@@ -175,9 +179,18 @@ pub(crate) async fn login<P: Login, I: PanelId>(
             attempt.begin(credentials.remember).await;
             let (refusal, denied, reason) = match P::authenticate(data, request).await {
                 Err(refusal) => (refusal, None, LoginFailure::LoginPage),
-                Ok(()) => match auth.validate(login, &credentials.password).await? {
-                    Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                    denied => {
+                Ok(()) => match auth.validate(login, &credentials.password).await {
+                    // Laravel's own limit, which failures on the application's login page count against too. It has
+                    // dispatched its event, and its message has the seconds.
+                    Err(error) => {
+                        let Some(refusal) = error.downcast_ref::<InvalidInput>().cloned() else {
+                            return Err(error);
+                        };
+                        attempt.record_lockout().await;
+                        return Err(refusal.into());
+                    }
+                    Ok(Some(user)) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+                    Ok(denied) => {
                         let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
                         let reason = LoginFailure::of(denied.as_ref());
                         (refusal.into(), denied, reason)

@@ -108,7 +108,7 @@ Use :rust[`login_rate_limit`]:go[`LoginRateLimit`]:php[`loginRateLimit`] to chan
 
 ::include[../../php/examples/shop/docs/app/Users/Login/AdminPanelProvider.php#users-and-access/login/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Over the limit, the form says how many seconds are left. Even the right password has to wait. A successful login clears the count of that login, but the network keeps its own.:rust[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.]:go[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.]
+Over the limit, the form says how many seconds are left. Even the right password has to wait. A successful login clears the count of that login, but the network keeps its own.:rust[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login. Failures on your application's own login page count for the login too, since Laravel limits them across the application.]:go[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.]
 
 A network is one IPv4 address, or one `/64` block of IPv6 addresses.
 
