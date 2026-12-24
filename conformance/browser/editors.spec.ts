@@ -31,7 +31,7 @@ test("the rich editor's mentions, link form, focus ring and sticky toolbar", asy
     expect(
         // Once the ring's transition ends.
         await editor.evaluate(async (element) => {
-            const frame = element.closest('[class*="focus-within:ring-3"]')!;
+            const frame = element.closest('[data-slot="input-group"]')!;
             await Promise.all(frame.getAnimations().map((animation) => animation.finished));
             return getComputedStyle(frame).boxShadow;
         }),
