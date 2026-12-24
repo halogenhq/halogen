@@ -554,7 +554,8 @@ impl halogen::ResourceHooks for PostResource {
                         TextEntry::new(Post::stage)
                             .badge()
                             .labels(Stage::options())
-                            .colors(Stage::colors()),
+                            .colors(Stage::colors())
+                            .icons(Stage::icons()),
                         // The lock or the globe beside Private or Public.
                         IconEntry::new(Post::visibility)
                             .icons(Visibility::icons())

@@ -544,6 +544,13 @@ func dateRangePicker(t testing.TB) []conformance.Parts {
 				Timezone("Asia/Ho_Chi_Minh").
 				MinutesStep(15))
 		}))},
+		{Form: new(formOf(t, func(p *meetup) *form.Form {
+			return form.New(form.NewDateRangePicker(&p.StartsAt, &p.EndsAt).
+				Label("When").
+				HiddenLabel().
+				Timezone("Asia/Ho_Chi_Minh").
+				MinutesStep(15))
+		}))},
 	}
 }
 

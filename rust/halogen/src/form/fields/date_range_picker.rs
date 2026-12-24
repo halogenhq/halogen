@@ -45,6 +45,7 @@ pub struct DateRangePicker<M, S, E> {
 
 struct DateRangePickerSpec {
     label: Option<Label>,
+    hidden_label: bool,
     helper_text: Option<Label>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -91,6 +92,7 @@ where
         end.field.rules_mut().add(RuleKind::AfterOrEqual, Rule::custom(rule));
         let mut range = DateRangePickerSpec {
             label: None,
+            hidden_label: false,
             helper_text: None,
             column_span: Responsive::default(),
             column_start: Responsive::default(),
@@ -124,6 +126,12 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// Sets the label of the range, which names its inputs together.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
+        self
+    }
+
+    /// Hides the label of the range from sight, where its ends say enough. Screen readers still read it out.
+    pub fn hidden_label(mut self) -> Self {
+        self.spec.hidden_label = true;
         self
     }
 
@@ -280,6 +288,7 @@ impl DateRangePickerSpec {
                 .label
                 .as_ref()
                 .map_or_else(|| self.start.field.label(), Label::text),
+            hidden_label: self.hidden_label,
             helper_text: self.helper_text.as_ref().map(Label::text),
             column_span: self.column_span,
             column_start: self.column_start,

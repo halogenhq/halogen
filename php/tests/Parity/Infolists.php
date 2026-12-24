@@ -78,7 +78,7 @@ final class Infolists
             'text-entry' => [
                 Infolist::make([
                     TextEntry::make($post->title)->copyable()->urlUsing(fn (Post $post): string => "/blog/{$post->slug}")->openUrlInNewTab(),
-                    TextEntry::make($post->status)->badge()->colors(['draft' => Color::Gray, 'published' => Color::Success])->labels(['published' => 'Live']),
+                    TextEntry::make($post->status)->badge()->colors(['draft' => Color::Gray, 'published' => Color::Success])->icons(['published' => Icon::Check])->labels(['published' => 'Live']),
                     TextEntry::make($post->excerpt)->limit(80)->lineClamp(2)->helperText('The first lines.')->tooltip('As feeds show it'),
                     TextEntry::make($post->keywords)->placeholder('None')->inlineLabel(),
                     TextEntry::make($post->slug)->icon(Icon::Link)->color(Color::Primary)->hiddenLabel(),

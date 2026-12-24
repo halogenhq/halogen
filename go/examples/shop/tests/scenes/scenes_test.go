@@ -569,6 +569,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/12":                                   orderInfolist(textentry.GreenPinInfolist),
 	"infolists/text-entry/13":                                   orderInfolist(textentry.PinAfterInfolist),
 	"infolists/text-entry/14":                                   orderInfolist(textentry.StatusInfolist),
+	"infolists/text-entry/badge-icon":                           orderInfolist(textentry.StatusIconInfolist),
 	"infolists/text-entry/15":                                   productInfolist(textentry.GreenNameInfolist),
 	"infolists/text-entry/16":                                   orderInfolist(textentry.PlacedDayInfolist),
 	"infolists/text-entry/17":                                   orderInfolist(textentry.ShippedInfolist),

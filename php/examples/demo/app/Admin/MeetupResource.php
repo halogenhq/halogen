@@ -173,6 +173,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         // Venues book their rooms by the quarter hour, and the registration closes on one too.
                         DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
                             ->label(__('When'))
+                            ->hiddenLabel()
                             ->startLabel(__('Starts at'))
                             ->endLabel(__('Ends at'))
                             ->required()

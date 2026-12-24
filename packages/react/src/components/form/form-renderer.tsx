@@ -34,7 +34,7 @@ import {
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
-import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
+import { pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
@@ -43,6 +43,7 @@ import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
+import { ZoneContext } from '@/components/fields/zone-context';
 import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
@@ -52,6 +53,7 @@ import {
     ListField,
     onPage,
     RangeField,
+    ZoneItem,
     type FormContext,
     type FormFiles,
     type ListComponent,
@@ -258,7 +260,16 @@ const Items = memo(function Items({
             style: style as CSSProperties,
         };
     };
-    return shownComponents(components, context.operation).map((component, index) => {
+    const zone = useMemo(
+        () => (row || wraps || context.operation === 'view' ? undefined : sharedZone(components, context.operation)),
+        [row, wraps, components, context.operation],
+    );
+    const zoneId = zone && `${context.idPrefix ?? ''}${zone.inputs[0].name}-time-zone`;
+    const shared = useMemo(
+        () => (zone ? { id: zoneId!, timezone: zone.inputs[0].timezone ?? null } : null),
+        [zone, zoneId],
+    );
+    const item = (component: Component, index: number) => {
         const place = placeOf(component);
         if (isCustomField(component)) {
             return <FieldItem key={component.name} component={component} place={place} context={context} />;
@@ -295,7 +306,24 @@ const Items = memo(function Items({
             default:
                 return <FieldItem key={component.name} component={component} place={place} context={context} />;
         }
+    };
+    const items = shownComponents(components, context.operation).flatMap((component, index) => {
+        const shown = item(component, index);
+        if (component !== zone?.after) return [shown];
+        const { className, style } = gridItem(columns, {}, fallback);
+        return [
+            shown,
+            <ZoneItem
+                key="time-zone"
+                id={zoneId!}
+                inputs={zone.inputs}
+                context={context}
+                className={cn('min-w-0', className)}
+                style={style as CSSProperties}
+            />,
+        ];
     });
+    return <ZoneContext value={shared}>{items}</ZoneContext>;
 });
 
 function isToggleRow(component: Component, fallback: ColumnSpan) {

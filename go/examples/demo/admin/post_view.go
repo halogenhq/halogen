@@ -57,7 +57,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		),
 		form.NewGroup().WithoutGrow().Schema(
 			form.NewSection("Publishing").ResponsiveColumns(from(schema.ContainerSizeLG, 2, 3)).ColumnOrder(always(-1)).Schema(
-				entries.NewTextEntry(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...),
+				entries.NewTextEntry(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...),
 				// The lock or the globe beside Private or Public.
 				entries.NewIconEntry(&p.Visibility).
 					EnumIcons(visibilities...).

@@ -45,7 +45,18 @@
                         "columns": { "default": 1 },
                         "components": [
                             { "component": "TextEntry", "name": "excerpt", "$etc": true },
-                            { "component": "TextEntry", "name": "stage", "badge": true, "$etc": true },
+                            {
+                                "component": "TextEntry",
+                                "name": "stage",
+                                "badge": true,
+                                "icons": [
+                                    { "value": "pitch", "icon": "lightbulb" },
+                                    { "value": "draft", "icon": "pencil-line" },
+                                    { "value": "in_review", "icon": "scan-eye" },
+                                    { "value": "ready", "icon": "circle-check" }
+                                ],
+                                "$etc": true
+                            },
                             { "component": "TextEntry", "name": "user__name", "suffixAction": "$absent", "$etc": true }
                         ]
                     },

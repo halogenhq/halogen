@@ -2,6 +2,7 @@ import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { CopyIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { forValue } from '@/components/columns/color';
 import { isBlank } from '@/components/columns/placeholder';
 import {
     FONT_FAMILIES,
@@ -48,9 +49,11 @@ export function TextEntryContent({
     if (!items.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
     const limited = component.limitList && !expanded ? items.slice(0, component.limitList) : items;
     const hidden = component.limitList ? items.length - component.limitList : 0;
+    const iconOf = (item: unknown) => forValue(component.icons, item)?.icon;
     const format = (item: unknown): TextFormat => ({
         ...component,
         linked,
+        badgeIcon: iconOf(item),
         format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : undefined),
     });
     const type = cn(
@@ -130,9 +133,11 @@ export function TextEntryContent({
             </Tooltip>
         );
     }
-    const icon = component.icon && (
+    const ownIcon = items.length === 1 ? iconOf(items[0]) : undefined;
+    const shownIcon = ownIcon ? !component.badge && ownIcon : component.icon;
+    const icon = shownIcon && (
         <Icon
-            name={component.icon}
+            name={shownIcon}
             className={cn(
                 'mt-0.5 size-4 shrink-0',
                 component.iconColor ? colorClass(component.iconColor, 'text') : 'text-muted-foreground',

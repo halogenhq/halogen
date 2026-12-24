@@ -89,6 +89,7 @@ func Meetups() *Resource[models.Meetup] {
 							// registration closes on one too.
 							form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
 								Label("When").
+								HiddenLabel().
 								StartLabel("Starts at").
 								EndLabel("Ends at").
 								Timezone(meetupZone).

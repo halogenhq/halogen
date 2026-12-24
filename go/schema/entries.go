@@ -51,6 +51,9 @@ type TextEntry struct {
 	IconColor Color `json:"iconColor,omitzero"`
 	// IconPosition is where the icon sits: before the value by default, or after it.
 	IconPosition IconPosition `json:"iconPosition,omitzero"`
+	// Icons is the icons of the values, which win over `icon`: in the value's badge, or before a single
+	// value shown as text.
+	Icons []ValueIcon `json:"icons,omitzero"`
 }
 
 // IconEntry is an entry that shows its value as an icon, as an [IconColumn] does: a check or a cross

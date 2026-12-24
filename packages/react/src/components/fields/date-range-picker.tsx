@@ -1,5 +1,5 @@
 import { errorId, type DateRangePicker, type DateTimePicker, type FieldProps } from '@halogenhq/core';
-import { zoneNote, type Parts } from '@halogenhq/core/date-time';
+import type { Parts } from '@halogenhq/core/date-time';
 import {
     createDatePickerController,
     DatePicker,
@@ -16,9 +16,10 @@ import {
     TimeControl,
     usePickerParts,
     usePickerZone,
+    useZoneNote,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { FieldHeading, LEGEND_ROW } from '@/components/fields/field-label';
+import { FieldHeading } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
@@ -46,8 +47,7 @@ export function DateRangePickerField({
     const [startParts, changeStart] = usePickerParts(start.component, start.value, start.onChange, zone);
     const [endParts, changeEnd] = usePickerParts(end.component, end.value, end.onChange, zone);
     const locale = useFormattingLocale();
-    const offset = zoneNote(start.component, startParts, zone, locale);
-    const zoneId = offset ? `${start.id}-time-zone` : undefined;
+    const { offset, zoneId } = useZoneNote(start.component, startParts, zone, start.id);
     const helperId = component.helperText ? `${start.id}-range-description` : undefined;
     const legendId = `${start.id}-range`;
     const range = startParts.date !== null && endParts.date !== null ? [startParts.date, endParts.date] : null;
@@ -71,12 +71,11 @@ export function DateRangePickerField({
             data-halogen-field="DateRangePicker"
             data-halogen-state={start.error || end.error ? 'invalid' : 'valid'}
             data-invalid={!!(start.error || end.error)}
-            className={cn('gap-2', offset && [LEGEND_ROW, 'gap-x-2 [&>:not(legend,span)]:basis-full'])}
+            className="gap-2"
         >
-            <FieldLegend id={legendId} variant="label">
+            <FieldLegend id={legendId} variant="label" className={cn(component.hiddenLabel && 'sr-only')}>
                 {component.label}
             </FieldLegend>
-            {offset && <ZoneNote id={zoneId!} offset={offset} />}
             <DatePicker
                 locale={locale}
                 mode="range"
@@ -163,6 +162,7 @@ export function DateRangePickerField({
                                             disabled={field.disabled}
                                         />
                                     )}
+                                    {isEnd && offset && <ZoneNote id={zoneId!} offset={offset} />}
                                 </div>
                                 <FieldError id={errorId(field.id)}>{error}</FieldError>
                             </div>

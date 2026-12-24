@@ -16,6 +16,7 @@ import {
     type CustomField,
     type CustomFieldProps,
     type DateRangePicker,
+    type DateTimePicker,
     type FieldBase,
     type FieldComponent,
     type FieldSnapshot,
@@ -33,7 +34,7 @@ import {
 import type { PerSize } from '@halogenhq/core/grid';
 import { fieldUpload } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
@@ -97,6 +98,7 @@ const TextareaField = lazyExport(chunks.Textarea, 'TextareaField');
 const SelectField = lazyExport(chunks.Select, 'SelectField');
 const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
 const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerField');
+const SharedZoneField = lazyExport(chunks.DateTimePicker, 'SharedZoneField');
 const DateRangePickerField = lazyExport(chunks.DateRangePicker, 'DateRangePickerField');
 const TimePickerField = lazyExport(chunks.TimePicker, 'TimePickerField');
 const CheckboxListField = lazyExport(chunks.CheckboxList, 'CheckboxListField');
@@ -128,6 +130,31 @@ export function RangeField({ component, context }: { component: DateRangePicker;
         <Suspense fallback={<RangeFieldPlaceholder component={component} />}>
             <DateRangePickerField component={component} start={startEnd} end={endEnd} />
         </Suspense>
+    );
+}
+
+// The one zone of several date and time inputs, which hides once all of them do.
+export function ZoneItem({
+    id,
+    inputs,
+    context: { store },
+    className,
+    style,
+}: {
+    id: string;
+    inputs: DateTimePicker[];
+    context: FormContext;
+    className?: string;
+    style?: CSSProperties;
+}) {
+    const values = useFormSelector(store, (form) => inputs.map(({ name }) => form.values[name]));
+    const hidden = useFormSelector(store, () => inputs.every(({ name }) => store.getField(name).state.hidden));
+    return (
+        <div hidden={hidden} className={className} style={style}>
+            <Suspense fallback={null}>
+                <SharedZoneField id={id} inputs={inputs} values={values} />
+            </Suspense>
+        </div>
     );
 }
 

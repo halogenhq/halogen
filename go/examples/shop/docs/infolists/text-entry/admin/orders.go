@@ -85,6 +85,21 @@ func StatusInfolist(o *models.Order) *entries.Infolist {
 
 //#endregion infolists/text-entry/14
 
+//#region infolists/text-entry/badge-icon
+
+// StatusIconInfolist shows the status as a badge with its icon.
+func StatusIconInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		entries.NewTextEntry(&o.Status).
+			Badge().
+			EnumLabels(models.OrderStatuses...).
+			EnumColors(models.OrderStatuses...).
+			EnumIcons(models.OrderStatuses...),
+	)
+}
+
+//#endregion infolists/text-entry/badge-icon
+
 //#region infolists/text-entry/16
 
 // PlacedDayInfolist shows the day the order was placed.

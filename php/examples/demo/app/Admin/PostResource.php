@@ -417,7 +417,7 @@ class PostResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     // Where the post stands comes first on a phone too.
                     Section::make(__('Publishing'))->columns(['default' => 2, 'lg' => 3])->columnOrder(-1)->schema([
-                        TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+                        TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->icons(Stage::icons()),
                         IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options())->size(IconSize::Sm),
                         IconEntry::boolean($post->published)->size(IconSize::Sm),
                         TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),

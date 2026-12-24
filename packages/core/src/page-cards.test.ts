@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { listCount, mainColumn, pageCards } from './page-cards';
+import { listCount, mainColumn, pageCards, sharedZone } from './page-cards';
 import type { Component, FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
@@ -98,5 +98,27 @@ describe('listCount', () => {
         expect(listCount([bare], {})).toBeUndefined();
         expect(listCount([list()], { comments: [{}] })).toBeUndefined();
         expect(listCount([bare, field('TextInput')], { comments: [{}] })).toBeUndefined();
+    });
+});
+
+describe('sharedZone', () => {
+    const picker = (name: string, props = {}) => field('DateTimePicker', { name, ...props });
+    const range = { component: 'DateRangePicker', label: 'When', children: [picker('starts_at'), picker('ends_at')] };
+    const names = (components: unknown[]) =>
+        sharedZone(components as Component[], 'edit')?.inputs.map((input) => input.name);
+
+    it('joins the inputs of several fields that pick in one zone, after the last of them', () => {
+        const closes = picker('closes_at');
+        expect(names([range, closes])).toEqual(['starts_at', 'ends_at', 'closes_at']);
+        expect(sharedZone([closes, field('TextInput'), range as Component], 'edit')?.after).toBe(range);
+    });
+
+    it('leaves a lone range, another zone and a date without one to themselves', () => {
+        expect(names([range])).toBeUndefined();
+        expect(names([picker('a'), picker('b', { timezone: 'UTC' })])).toBeUndefined();
+        expect(names([picker('a'), picker('b', { withoutTime: true }), picker('c', { withoutTimezone: true })])).toBe(
+            undefined,
+        );
+        expect(names([picker('a'), picker('b', { hiddenOn: ['edit'] })])).toBeUndefined();
     });
 });

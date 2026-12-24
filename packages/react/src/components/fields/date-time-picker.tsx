@@ -18,12 +18,13 @@ import {
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
 import { CalendarIcon } from 'lucide-react';
-import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
+import { use, useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { TimeBox } from '@/components/fields/time-box';
+import { ZoneContext } from '@/components/fields/zone-context';
 import { Icon } from '@/components/icon';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { Field, FieldError } from '@/components/ui/field';
+import { Field, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -40,8 +41,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const zone = usePickerZone(component);
     const [parts, change] = usePickerParts(component, value, onChange, zone);
-    const offset = zoneNote(component, parts, zone, useFormattingLocale());
-    const zoneId = offset ? `${id}-time-zone` : undefined;
+    const { offset, zoneId } = useZoneNote(component, parts, zone, id);
     const describedBy = [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
     return (
@@ -304,6 +304,44 @@ export function TimeControl(props: TimeControlProps) {
     );
 }
 
+// The zone beside an input, unless the input's grid says it once for several.
+export function useZoneNote(component: DateTimePicker, parts: Parts, zone: string, id: string) {
+    const shared = use(ZoneContext);
+    const offset = zoneNote(component, parts, zone, useFormattingLocale());
+    if (!offset) return { offset };
+    if (shared && shared.timezone === (component.timezone ?? null)) return { offset: null, zoneId: shared.id };
+    return { offset, zoneId: `${id}-time-zone` };
+}
+
+// The zone of `inputs`. Where their dates have different offsets in it, as across a clock change, each names its own.
+export function SharedZoneField({ id, inputs, values }: { id: string; inputs: DateTimePicker[]; values: unknown[] }) {
+    const t = useTranslator();
+    const zone = usePickerZone(inputs[0]);
+    const locale = useFormattingLocale();
+    const offsets = inputs.map((input, index) => {
+        const wire = typeof values[index] === 'string' ? values[index] : '';
+        return zoneNote(input, partsOf(wire, input, zone), zone, locale)?.offset ?? zone;
+    });
+    const lines =
+        new Set(offsets).size === 1
+            ? offsets.slice(0, 1)
+            : offsets.map((offset, index) => `${inputs[index].label}: ${offset}`);
+    return (
+        <div data-halogen-time-zone="" className="flex flex-col gap-2">
+            <FieldTitle className="min-h-5">{t('forms.fields.date.time_zone')}</FieldTitle>
+            <span
+                id={id}
+                title={zone}
+                className="flex min-h-8 flex-col justify-center text-sm text-muted-foreground tabular-nums"
+            >
+                {lines.map((line) => (
+                    <span key={line}>{line}</span>
+                ))}
+            </span>
+        </div>
+    );
+}
+
 export function ZoneNote({ id, offset }: { id: string; offset: { name: string; offset: string } }) {
     return (
         <span id={id} title={offset.name} className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
@@ -323,13 +361,12 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     const bound = (day: string, time: string) => (withoutTime ? day : `${day}T${time}`.slice(0, length));
     const [input, setInput] = useState(() => show(wire));
     const [shown, setShown] = useState(wire);
-    const offset = zoneNote(
+    const { offset, zoneId } = useZoneNote(
         component,
         { date: input.slice(0, 10) || null, time: input.slice(11) || null },
         zone,
-        useFormattingLocale(),
+        id,
     );
-    const zoneId = offset ? `${id}-time-zone` : undefined;
 
     // A value that the input didn't write, such as a reset one, replaces what it shows.
     if (shown !== wire) {

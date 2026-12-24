@@ -56,6 +56,22 @@ describe('FormRenderer', () => {
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
     });
 
+    it('names the zone of several fields once, after the last, and by field across a clock change', async () => {
+        const picker = (name: string, label: string) =>
+            ({ component: 'DateTimePicker', name, label, required: false, timezone: 'Europe/Berlin' }) as Component;
+        const store = renderForm({ opens_at: '2027-01-10T09:00:00Z', closes_at: '2027-01-20T09:00:00Z' }, [
+            picker('opens_at', 'Opens at'),
+            picker('closes_at', 'Closes at'),
+        ]);
+        const zone = await screen.findByTitle('Europe/Berlin');
+        expect(zone.textContent).toBe('GMT+1');
+        expect(screen.getByText('Time zone')).toBeTruthy();
+        for (const name of ['Opens at', 'Closes at'])
+            expect((await screen.findByRole('textbox', { name })).getAttribute('aria-describedby')).toContain(zone.id);
+        act(() => store.store.setValue('closes_at', '2027-07-20T09:00:00Z'));
+        expect([...zone.children].map((line) => line.textContent)).toEqual(['Opens at: GMT+1', 'Closes at: GMT+2']);
+    });
+
     it('is dirty once a value differs from the one it started with', () => {
         const store = renderForm({ title: 'Hello', published: false, published_at: null });
         expect(store.current.isDirty).toBe(false);

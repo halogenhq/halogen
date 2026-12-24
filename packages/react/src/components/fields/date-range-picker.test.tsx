@@ -141,12 +141,12 @@ describe('a date range', () => {
     const ends = { ...starts, name: 'ends_at', label: 'Ends at' };
 
     // Holds each end's value in state.
-    function Range({ errors = {} }: { errors?: { start?: string; end?: string } }) {
+    function Range({ errors = {}, hiddenLabel }: { errors?: { start?: string; end?: string }; hiddenLabel?: boolean }) {
         const [from, setFrom] = useState<FormDataConvertible>(null);
         const [to, setTo] = useState<FormDataConvertible>(null);
         return (
             <DateRangePickerField
-                component={{ label: 'When', children: [] } as never}
+                component={{ label: 'When', hiddenLabel, children: [] } as never}
                 start={{
                     component: starts,
                     value: from,
@@ -159,6 +159,12 @@ describe('a date range', () => {
             />
         );
     }
+
+    it('reads a hidden label out alone', () => {
+        render(<Range hiddenLabel />);
+        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
+        expect(screen.getByText('When').className).toContain('sr-only');
+    });
 
     it('says that the other end is empty once one end alone holds a date (UX-011)', () => {
         render(<Range />);
@@ -189,10 +195,10 @@ describe('a date range', () => {
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
     });
 
-    it("says the zone's offset once, on the range's own label's line, for both ends", () => {
+    it("says the zone's offset once, after its last end, for both ends", () => {
         render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
         const offset = screen.getByText('GMT+7');
-        expect(offset.previousElementSibling?.tagName).toBe('LEGEND');
+        expect(offset.closest('[data-halogen-field="DateTimePicker"]')?.textContent).toContain('Ends at');
         for (const name of ['Starts at', 'Ends at'])
             expect(screen.getByRole('textbox', { name }).getAttribute('aria-describedby')).toContain(offset.id);
     });

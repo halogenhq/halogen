@@ -179,6 +179,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         // Venues book their rooms by the quarter hour, and the registration closes on one too.
                         DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
                             .label("When")
+                            .hidden_label()
                             .start_label("Starts at")
                             .end_label("Ends at")
                             .timezone(TIMEZONE)
