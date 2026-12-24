@@ -393,7 +393,7 @@ function Placed({
     );
 }
 
-function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
+export function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
     return (
         <span data-column={column.name} className="flex min-w-0">
             <span className="sr-only">{column.label}: </span>
@@ -402,7 +402,7 @@ function DescriptionCell({ column, record }: { column: Column; record: ResourceR
     );
 }
 
-function hasSwatch(column: Column, record: ResourceRecord) {
+export function hasSwatch(column: Column, record: ResourceRecord) {
     return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
 }
 
