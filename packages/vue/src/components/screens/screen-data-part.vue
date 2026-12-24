@@ -12,7 +12,7 @@ import { Button } from '@/components/patterns/button';
 import PartSuspense from '@/components/suspense.vue';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
+import { StatsCard, StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import ScreenData from './screen-data.vue';
@@ -38,7 +38,7 @@ const Placeholder: FunctionalComponent = () =>
             'aria-label': trim(t('widgets.loading', { heading: part.heading ?? '' })),
             class: 'flex flex-col gap-2',
         },
-        [h(Skeleton, { class: 'h-6 w-1/3' }), h(Skeleton, { class: part.type === 'stats' ? 'h-20' : 'h-48' })],
+        [h(Skeleton, { class: 'h-6 w-1/3' }), h(Skeleton, { class: 'h-48' })],
     );
 // The part's data, or what stands in its place while it loads and once it failed.
 const Body: FunctionalComponent = () => {
@@ -78,10 +78,11 @@ const Body: FunctionalComponent = () => {
         <Body />
     </section>
     <section v-else-if="part.type === 'stats'" :aria-label="part.heading">
-        <Body v-if="state.data?.type === 'stats'" />
-        <StatsCard v-else :heading="part.heading" :heading-as="heading">
+        <Body v-if="state.data" />
+        <StatsCard v-else-if="state.failed" :heading="part.heading" :heading-as="heading">
             <div class="p-4"><Body /></div>
         </StatsCard>
+        <StatsLoading v-else :heading="part.heading" :heading-as="heading" />
     </section>
     <section v-else :aria-label="part.heading" class="h-full">
         <WidgetFrame :heading="part.heading" :heading-as="heading">

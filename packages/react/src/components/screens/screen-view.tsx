@@ -10,7 +10,7 @@ import { Button } from '@/components/patterns/button';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
-import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
+import { StatsCard, StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -124,7 +124,7 @@ function DataPart({ part, index, place }: PartProps) {
     const placeholder = (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
             <Skeleton className="h-6 w-1/3" />
-            <Skeleton className={part.type === 'stats' ? 'h-20' : 'h-48'} />
+            <Skeleton className="h-48" />
         </div>
     );
     let body: ReactNode = placeholder;
@@ -164,12 +164,14 @@ function DataPart({ part, index, place }: PartProps) {
     if (part.type === 'stats') {
         return (
             <section aria-label={part.heading}>
-                {data?.type === 'stats' ? (
+                {data ? (
                     body
-                ) : (
+                ) : failed ? (
                     <StatsCard heading={part.heading} headingAs={Heading}>
                         <div className="p-4">{body}</div>
                     </StatsCard>
+                ) : (
+                    <StatsLoading heading={part.heading} headingAs={Heading} />
                 )}
             </section>
         );

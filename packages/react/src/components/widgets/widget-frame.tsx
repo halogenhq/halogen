@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
+import { trim } from '@halogenhq/core';
+import type { ComponentProps, ReactNode } from 'react';
 import { SectionBody } from '@/components/patterns/section';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
 
 // A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
 export function WidgetFrame({
@@ -67,5 +70,17 @@ export function StatsCard({
             )}
             {children}
         </Card>
+    );
+}
+
+// As high as a row of figures with a line under each, since only the data says how many there are.
+export function StatsLoading({ heading, ...header }: Omit<ComponentProps<typeof StatsCard>, 'children'>) {
+    const t = useTranslator();
+    return (
+        <div role="status" aria-label={trim(t('widgets.loading', { heading: heading ?? '' }))} className="@container">
+            <StatsCard heading={heading} {...header}>
+                <Skeleton className="mx-3 mt-2.5 mb-3 h-20 @2xl:mx-4 @2xl:mt-3 @2xl:mb-4 @2xl:h-21" />
+            </StatsCard>
+        </div>
     );
 }

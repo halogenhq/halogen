@@ -6,7 +6,7 @@ import LinesLoading from './lines-loading.vue';
 import { showsTable } from './widget-prop';
 import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatsCard } from '@/components/widgets/widget-frame';
+import { StatsLoading } from '@/components/widgets/widget-frame';
 import { useTranslator } from '@/lib/i18n';
 
 const { widget, chartSize = 'regular' } = defineProps<{ widget: Widget; chartSize?: ChartSize }>();
@@ -24,12 +24,11 @@ const height = computed(
     <div v-if="height !== undefined" role="status" :aria-label="label">
         <Skeleton :style="{ blockSize: `${height}px` }" />
     </div>
-    <!-- A row of figures, or two on a phone, since only the data says how many there are. -->
-    <div v-else-if="widget.component === 'StatsOverviewWidget'" role="status" :aria-label="label" class="@container">
-        <StatsCard :heading="widget.heading" :description="widget.description">
-            <Skeleton class="m-4 h-21 rounded-md @max-2xl:h-34" />
-        </StatsCard>
-    </div>
+    <StatsLoading
+        v-else-if="widget.component === 'StatsOverviewWidget'"
+        :heading="widget.heading"
+        :description="widget.description"
+    />
     <SectionCard v-else-if="showsTable(widget)">
         <SectionBody><LinesLoading :label="label" :heading="widget.heading" /></SectionBody>
     </SectionCard>

@@ -22,7 +22,7 @@ import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
-import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
+import { StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePolling } from '@/hooks/use-polling';
@@ -282,15 +282,8 @@ export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; cha
             </div>
         );
     }
-    // A row of figures, or two on a phone, since only the data says how many there are.
     if (widget.component === 'StatsOverviewWidget') {
-        return (
-            <div role="status" aria-label={label} className="@container">
-                <StatsCard heading={widget.heading} description={widget.description}>
-                    <Skeleton className="m-4 h-21 rounded-md @max-2xl:h-34" />
-                </StatsCard>
-            </div>
-        );
+        return <StatsLoading heading={widget.heading} description={widget.description} />;
     }
     const lines = (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
