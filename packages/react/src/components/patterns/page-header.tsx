@@ -82,7 +82,14 @@ export function PageHeader({
                         {title}
                     </h1>
                     {actions && (
-                        <div className="flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end">
+                        // Level with a title of one line and its description, and there too beside a title that wraps, so
+                        // that the links to the next record keep their place.
+                        <div
+                            className={cn(
+                                'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
+                                description && 'sm:min-h-15',
+                            )}
+                        >
                             <InPageHeader value>{actions}</InPageHeader>
                         </div>
                     )}

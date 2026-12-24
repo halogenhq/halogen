@@ -5,7 +5,8 @@ import type { Locator, Page } from '@playwright/test';
 import { fill, translated, words } from './forge';
 import { audit, expect, staff, test, toast } from './support';
 
-const BOARD = '/admin/forge/posts?layout=board';
+// As many cards to a column as hold the seed's beside the drafts that other scenarios leave.
+const BOARD = '/admin/forge/posts?layout=board&per_page=50';
 
 const stage = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const card = (column: Locator, title: string) => column.getByRole('row', { name: title, exact: true });
@@ -122,7 +123,9 @@ test.describe('the desk', () => {
             await expect(card(to, title).getByRole('button', { name: `Open actions for ${title}` })).toBeFocused();
         }
 
-        await card(pitches, title).getByRole('checkbox').click();
+        // With more posts than the board's columns show, the bar offers them all.
+        await page.goto('/admin/forge/posts?layout=board&per_page=10');
+        await pitches.getByRole('row').first().getByRole('checkbox').click();
         const bar = page.getByRole('region', { name: /^Selected/ });
         await bar.getByRole('button', { name: /^Select the/ }).click();
         await expect(bar.getByRole('button', { name: /^Select all/ })).toBeVisible();
@@ -209,7 +212,7 @@ test.describe('the desk', () => {
     });
 
     test('loads more of a column as it scrolls', async ({ page }) => {
-        await page.goto(`${BOARD}&per_page=10`);
+        await page.goto('/admin/forge/posts?layout=board&per_page=10');
         const ready = stage(page, 'Ready');
         await expect(ready.getByRole('row')).toHaveCount(10);
         const all = await total(ready).innerText();

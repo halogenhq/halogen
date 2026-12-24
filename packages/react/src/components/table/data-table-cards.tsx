@@ -182,9 +182,9 @@ export const RecordCard = memo(
                     </ItemMedia>
                 )}
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
-                    actions too. */}
+                    actions too. A finger's targets reach past the buttons, so there the second line stays beside them. */}
                 <ItemContent className="block min-w-0 space-y-1.5">
-                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5">
                         {rows.expands && rows.expandToggle(state, true)}
                         {rows.actions(state, laidOut ? 'inline' : 'menu')}
                     </div>
@@ -317,7 +317,13 @@ function Placed({
                 </div>
             )}
             {(under || description) && (
-                <div className="clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                // The room around it keeps a lead's target clear of the title's and the facts' own.
+                <div
+                    className={cn(
+                        'clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
+                        lead && 'pointer-coarse:py-1.5',
+                    )}
+                >
                     {lead && (
                         // Its control's target reaches past the line, which stays as high as its text, and its padding
                         // is the gap after it.
@@ -342,8 +348,14 @@ function Placed({
                     <DescriptionCell column={description} record={record} />
                 </div>
             )}
-            {/* On the first line of the facts, which the action shares however many they take. */}
-            <div className="flex min-w-0 items-baseline gap-3 pt-1 empty:hidden">
+            {/* On the first line of the facts, which the action shares however many they take. Right under the title, its
+                target starts where the menu's ends. */}
+            <div
+                className={cn(
+                    'flex min-w-0 items-baseline gap-3 pt-1 empty:hidden',
+                    rows.hasPrimaryAction && !under && !description && 'clear-end pointer-coarse:pt-4',
+                )}
+            >
                 {(badge || facts.length > 0) && (
                     // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
@@ -363,8 +375,6 @@ function Placed({
                                 key={column.name}
                                 className={cn(
                                     'flex max-w-full min-w-0 gap-1',
-                                    // Its control's target reaches past a line that stays near its text's height.
-                                    column.component === 'SelectColumn' && '-my-2',
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >
