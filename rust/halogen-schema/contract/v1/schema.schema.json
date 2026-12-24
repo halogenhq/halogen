@@ -4294,7 +4294,7 @@
             "additionalProperties": false
         },
         "Expr": {
-            "description": "A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and\n`disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the\nserver evaluates it again on the submitted values.\n\nThe values are the ones the form submits, so a field that submits nothing, because it is hidden\nor disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree\nwith the cases in `fixtures/expr-cases.json`.",
+            "description": "A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and\n`disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the\nserver evaluates it again on the submitted values.\n\nThe values are the ones the form submits, so a field that submits nothing, because it is hidden\nor disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree\nwith the cases in `conformance/vectors/expr-cases.json`.",
             "oneOf": [
                 {
                     "description": "The value is `true`.",

@@ -86,7 +86,7 @@ A handler, a boot check or a test helper asks for the one that it needs, as `res
 
 A declared resource is a `DeclaredResource` (`rust/halogen/src/resource/declared/`): the `ResourceParts` that the declaration built, and the `TypedResource` that the macro writes, which reads the model. The capabilities are implemented once, over every declared resource, under `resource/declared/`.
 
-A method joins the trait of its concern in three places: `capabilities.rs`, the trait's impl under `resource/declared/`, and `rust/halogen/src/store/resource.rs`, which implements the same traits for a store. `resource/additions.rs` then hands it to the resource that it wraps. A separate concern is a trait with its accessor in `ResourceCapabilities`, which `delegated` in `rust/halogen-macros/src/resource/resource_impl.rs` forwards, exported from `resource/mod.rs` and `macro_support`.
+A method joins the trait of its concern in two places: `capabilities.rs` and the trait's impl under `resource/declared/`. What it reads of a model or a store joins `TypedResource`, which the macro writes for a model and `rust/halogen/src/store/typed.rs` implements for a store. `resource/additions.rs` then hands it to the resource that it wraps. A separate concern is a trait with its accessor in `ResourceCapabilities`, which `delegated` in `rust/halogen-macros/src/resource/resource_impl.rs` forwards, exported from `resource/mod.rs` and `macro_support`.
 
 A name that generated code alone calls is exported from `macro_support`, never from a public module. `ResourceIdentity` takes a method only when a host or a plugin asks for it.
 

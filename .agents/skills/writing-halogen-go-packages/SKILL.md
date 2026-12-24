@@ -270,7 +270,7 @@ Pages, programs, queued jobs and download links call `pg.run`. Put the target in
 | `pg.run(r, run.onRecord(key, record))` | One record. Read the current row again and compare a supplied version under lock for `RequiresVersion`.                                                                                  |
 | `pg.run(r, run.onKeys(keys))`          | A selection. A collection handler receives the records together. Otherwise `Atomic` selects one transaction for the batch and `runEach` handles records independently.                   |
 
-Store the modal's files before running the handler and settle them with its outcome. Return the action result or per-record outcomes in `runAnswer`. The HTTP API's `unlinkAll` calls `runEach` directly so a refusal to detach or dissociate one record leaves the others eligible.
+Store the modal's files before running the handler and settle them with its outcome. Return the action result or per-record outcomes in `runAnswer`. The HTTP API's `unlinkEach` calls `runEach` directly so a refusal to detach or dissociate one record leaves the others eligible.
 
 For an all-matching selection, start `matchingKeys` with the scoped list query. Allow for excluded keys and read one extra to detect overflow. Check `MaxSelectableRecords` and the queue's separate `maxQueuedRecords` limit. Use explicit keys for a store.
 

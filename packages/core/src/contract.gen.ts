@@ -10710,7 +10710,7 @@ export type ExportFormat = string;
  *
  * The values are the ones the form submits, so a field that submits nothing, because it is hidden
  * or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
- * with the cases in `fixtures/expr-cases.json`.
+ * with the cases in `conformance/vectors/expr-cases.json`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Expr".
