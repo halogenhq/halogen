@@ -400,6 +400,19 @@ func (HideSelected) Handle(ctx context.Context, post *models.Post, _ *models.Use
 	return model.Save(ctx, post)
 }
 
+// CountStamps runs on no record.
+type CountStamps struct{}
+
+func (CountStamps) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Count the stamps")
+}
+
+func (CountStamps) Authorize(context.Context, *models.User) error { return nil }
+
+func (CountStamps) Handle(context.Context, *models.User, struct{}) (*action.Result, error) {
+	return action.None().Data(3), nil
+}
+
 // stamping is a panel whose API lists every post and shows its staff only the published ones.
 func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.Post) {
 	t.Helper()
@@ -415,9 +428,10 @@ func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.P
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Slug))
 		}).
+		IndexHeaderActions(action.NewResourceAction(CountStamps{})).
 		ToolbarActions(action.NewBulkAction(StampSelected{}), action.NewBulkAction(StampLater{}), action.NewBulkAction(HideSelected{})).
 		API(func(*models.Post) *api.Access {
-			return api.NewReadAccess().BulkAction[StampSelected]().BulkAction[StampLater]().BulkAction[HideSelected]()
+			return api.NewReadAccess().Action[CountStamps]().BulkAction[StampSelected]().BulkAction[StampLater]().BulkAction[HideSelected]()
 		})
 	options := bootstrap.Options()
 	options.Packages = append(options.Packages, halogen.NewPanel("stamps", policies.ViewPanel).
@@ -445,6 +459,16 @@ func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.P
 type stamped struct {
 	Status  string                 `json:"status"`
 	Records []schema.RecordOutcome `json:"records"`
+}
+
+func TestAnActionOnNoRecordTakesAnEmptySelection(t *testing.T) {
+	scripts, _, _ := stamping(t)
+	for _, body := range []map[string]any{{}, {"selection": map[string]any{}}, {"selection": map[string]any{"keys": []string{}}, "script": "sweep"}} {
+		ran := scripts.Request(http.MethodPost, "/posts/actions/count-stamps", body).AssertOK().JSON[schema.ActionRunResult]()
+		if string(ran.Data) != "3" || len(ran.Records) != 0 {
+			t.Errorf("%v answers %+v", body, ran)
+		}
+	}
 }
 
 func TestABulkRunNamesOnlyTheRecordsThatItsUserMayView(t *testing.T) {

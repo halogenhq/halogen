@@ -1,0 +1,255 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "What the body of an action's call selects. The approval of comments runs on a selection, so a script that leaves it out, or names its keys beside it, hears so, while an empty selection runs on nothing. A member that the action doesn't know changes nothing. Sending an issue runs on one record, whose key the script leaves out.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Morning scripts",
+                    "scopes": ["read", "actions"],
+                    "resources": ["comments", "issues"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "scripts"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {}
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "keys": ["1"]
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "selection": null
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "selection": {
+                        "keys": []
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": []
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "selection": {}
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": []
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "selection": {
+                        "keys": ["1"]
+                    },
+                    "input": {
+                        "reason": "A regular reader"
+                    },
+                    "script": "hourly-sweep"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": [
+                        {
+                            "key": "1",
+                            "outcome": "succeeded",
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/issues/actions/send-issue",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {}
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection/keys"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/issues/actions/send-issue",
+                "headers": {
+                    "authorization": "Bearer {scripts}"
+                },
+                "json": {
+                    "selection": {
+                        "keys": []
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/problem+json"
+                },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        {
+                            "detail": "$any",
+                            "pointer": "/selection/keys"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

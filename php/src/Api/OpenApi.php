@@ -172,7 +172,7 @@ final readonly class OpenApi
                     'description' => 'The record to run on, or none for an action of the resource as a whole.',
                 ],
                 'input' => [...JsonSchemas::ofFields($action->fields), 'description' => 'The action\'s input, as its modal takes it.'],
-            ])), [
+            ], $action->kind === ActionKind::Bulk ? ['selection'] : [])), [
                 200 => self::json('The outcome of each record, and the action\'s data.', self::ref('ActionRunResult')),
                 202 => [
                     ...self::json('The run is queued: its status is at `Location`, which `run` repeats.', self::ref('AcceptedRun')),

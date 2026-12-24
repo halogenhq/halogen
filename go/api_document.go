@@ -373,14 +373,18 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 	}
 	operation := d.operation("actions."+name, "Run `"+name+"`")
 	refusals := d.overVersion(operation, ifMatchRun, 401, 403, 404, 406, 409, 422, 423, 429)
-	operation["requestBody"] = requestBody(map[string]any{
+	body := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"selection": selection,
 			"input":     map[string]any{"type": "object", "description": "The action's input, as its modal takes it."},
 		},
 		"additionalProperties": false,
-	})
+	}
+	if bulk {
+		body["required"] = []string{"selection"}
+	}
+	operation["requestBody"] = requestBody(body)
 	operation["responses"] = responses(map[int]any{
 		200: jsonResponse("The outcome of each record, and the action's data.", componentRef("ActionRunResult"), false),
 		202: acceptedResponse(),

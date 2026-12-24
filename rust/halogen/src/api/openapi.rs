@@ -459,14 +459,18 @@ impl Described<'_> {
                 "additionalProperties": false,
             })
         };
-        operation.request_body = Some(request_body(json!({
+        let mut body = json!({
             "type": "object",
             "properties": {
                 "selection": selection,
                 "input": { "type": "object", "description": "The action's input, as its modal takes it." },
             },
             "additionalProperties": false,
-        })));
+        });
+        if is_bulk {
+            body["required"] = json!(["selection"]);
+        }
+        operation.request_body = Some(request_body(body));
         let refusals = self.over_version(&mut operation, IF_MATCH_RUN, &[401, 403, 404, 406, 409, 422, 423, 429]);
         operation.responses = Some(responses(
             [

@@ -92,6 +92,9 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 	if err != nil {
 		return nil, err
 	}
+	if sent := body["selection"]; bulk && (len(sent) == 0 || sent.Kind() == 'n') {
+		return nil, invalidAt("selection", "This action runs on a selection of records: send their `keys`, or `all`.")
+	}
 	run, err := runOn(bulk, selected)
 	if err != nil {
 		return nil, err

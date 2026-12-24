@@ -71,17 +71,6 @@ final readonly class ApiCall
     }
 
     /**
-     * @param  array<string, mixed>  $body
-     * @param  list<string>  $parts
-     *
-     * @throws ValidationException
-     */
-    public static function refuseOthers(array $body, array $parts): void
-    {
-        ProgramRecords::refuseUnknown($body, $parts, '');
-    }
-
-    /**
      * Answers with a record that was read or written. One that the program may not read back leaves the body out.
      *
      * @param  array<string, mixed>|null  $attributes
