@@ -46,7 +46,7 @@ async fn the_panel_shows_the_magazines_branding(app: Application) {
         .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
         .equals("panel.brandLogoHeight", "2rem");
     // The staff's panel keeps Halogen's own accent.
-    assert!(!login.text().contains(":root{--primary:"), "{}", login.text());
+    assert!(!login.text().contains(":root{--primary-"), "{}", login.text());
 }
 
 #[laravel::test]
@@ -56,14 +56,14 @@ async fn the_portals_accent_overrides_the_tokens_of_its_stylesheet(app: Applicat
     let (stylesheet, favicon, colors) = (
         html.find("/build/halogen/theme.css").unwrap(),
         html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
-        html.find(":root{--primary:#").unwrap(),
+        html.find(":root{--primary-").unwrap(),
     );
     assert!(stylesheet < favicon && favicon < colors, "{html}");
     assert!(
         html[..colors].ends_with(r#"">"#) && html[..colors].rfind("<style nonce=\"") > Some(favicon),
         "{html}"
     );
-    assert!(html[colors..].contains(".dark{--primary:#"), "{html}");
+    assert!(html[colors..].contains(".dark{--primary-"), "{html}");
 }
 
 #[laravel::test]

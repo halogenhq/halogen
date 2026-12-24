@@ -8,6 +8,7 @@ const statuses: Record<number, { title: MessageKey; description: MessageKey }> =
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
     404: { title: 'errors.not_found', description: 'errors.descriptions.not_found' },
     410: { title: 'errors.gone', description: 'errors.descriptions.gone' },
+    419: { title: 'errors.gone', description: 'errors.expired' },
     423: { title: 'errors.locked', description: 'errors.descriptions.locked' },
     405: { title: 'errors.method_not_allowed', description: 'errors.descriptions.method_not_allowed' },
     413: { title: 'errors.content_too_large', description: 'errors.descriptions.content_too_large' },
@@ -27,11 +28,11 @@ export function describeError(t: Translator, status: number): { title: string; d
 // What both implementations' frameworks answer a denial that gives no reason with, which the catalog words for the user.
 const UNEXPLAINED_DENIAL = 'This action is unauthorized.';
 
-// A `403` says the policy's message and a `410` what expired, each written for the user; any other status, and a denial
-// without a reason of its own, says the catalog's.
+// A `402` says which tenant isn't subscribed, a `403` the policy's message and a `410` what expired, each written for the
+// user; any other status, and a denial without a reason of its own, says the catalog's.
 export function errorDescription(t: Translator, { status, message }: PageError): string {
     const explained = !!message && !(status === 403 && message === UNEXPLAINED_DENIAL);
-    return (status === 403 || status === 410) && explained ? message : describeError(t, status).description;
+    return [402, 403, 410].includes(status) && explained ? message : describeError(t, status).description;
 }
 
 // The errors of the fields that a request sends under `name`, by the fields' own names, as an export's options'.

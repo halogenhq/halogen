@@ -8,7 +8,7 @@ import { useTranslator } from '@/lib/i18n';
 // A wrong code leaves the dialog open, and the page's props then show the new state of each factor.
 export const VISIT = { preserveScroll: true, preserveState: true } as const;
 
-// The icon stays beside the name at every width, and the buttons go under the text on a phone.
+// The icon stays beside the name at every width, and the buttons go under the text in a narrow card.
 export function Factor(props: {
     icon: ReactNode;
     title: string;
@@ -23,9 +23,9 @@ export function Factor(props: {
             <span className="mt-0.5 text-muted-foreground" aria-hidden>
                 {props.icon}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-3 @lg:flex-row @lg:items-start">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-sm font-medium">{props.title}</span>
                         {props.isEnabled !== undefined && (
                             <StatusBadge color={props.isEnabled ? 'success' : 'gray'}>

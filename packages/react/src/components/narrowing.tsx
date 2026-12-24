@@ -23,7 +23,7 @@ type Props = {
 // What a credential covers: all of it, or those that the user picks.
 export function Narrowing({ id, legend, all, some, options, chosen, onChosen, disabled, error, className }: Props) {
     return (
-        <FieldSet data-invalid={!!error}>
+        <FieldSet data-invalid={!!error} className="pointer-coarse:has-[>[data-slot=radio-group]]:gap-6">
             <FieldLegend variant="label" id={id}>
                 {legend}
             </FieldLegend>
@@ -32,13 +32,14 @@ export function Narrowing({ id, legend, all, some, options, chosen, onChosen, di
                 onValueChange={(value) => onChosen(value === 'chosen' ? [] : null)}
                 aria-labelledby={id}
                 disabled={disabled}
+                className="pointer-coarse:gap-6"
             >
                 <RadioChoice id={`${id}-all`} value="all" label={all} />
                 <RadioChoice id={`${id}-chosen`} value="chosen" label={some} />
             </RadioGroup>
             {chosen && (
                 <div
-                    className={cn('flex flex-col gap-2 ps-6', className)}
+                    className={cn('flex flex-col gap-2 ps-6 pointer-coarse:gap-6', className)}
                     role="group"
                     aria-labelledby={`${id}-chosen`}
                 >

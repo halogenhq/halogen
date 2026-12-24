@@ -18,7 +18,8 @@ import { usePanel } from '@/lib/panel-context';
 const BASE = 'multi-factor-authentication';
 
 // Every change leads a user who hasn't confirmed it's them recently to the confirm page first, which returns here. A code
-// only proves that an app or a mailbox works, as it's turned on. The set-up page draws it `flat`, inside its own card.
+// only proves that an app or a mailbox works, as it's turned on. The set-up page draws it `flat`, inside its own card, whose
+// heading says the same as the section's.
 export function MultiFactorAuthentication({
     state,
     variant,
@@ -38,11 +39,13 @@ export function MultiFactorAuthentication({
             id={sectionId(t('auth.multi_factor.title'))}
             variant={variant}
             aside={aside}
-            title={t('auth.multi_factor.title')}
+            title={variant === 'flat' ? undefined : t('auth.multi_factor.title')}
             description={
-                state.isRequired
-                    ? `${t('auth.multi_factor.description')} ${t('auth.multi_factor.is_required')}`
-                    : t('auth.multi_factor.description')
+                variant === 'flat'
+                    ? undefined
+                    : state.isRequired
+                      ? `${t('auth.multi_factor.description')} ${t('auth.multi_factor.is_required')}`
+                      : t('auth.multi_factor.description')
             }
         >
             <div className="-mx-(--card-spacing) flex flex-col divide-y">
