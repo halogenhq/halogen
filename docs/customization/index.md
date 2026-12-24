@@ -106,7 +106,7 @@ These values describe your package:
 | Files | `ASSETS`, `DIST` | `Assets` | `directory` | The built files:rust[, and their directory during development]. |
 | Shared code | `SHARED_MODULES` | `SharedModules` | `sharedModules` | The packages that components share with the panel, each with its file. |
 | Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | `pages`, `extension` | The directory and the file extension of your pages, so the panel can load the first one early. |
-| Templates | `STUBS` | `Stubs` | `stubs` | The :rust[six]:go[six]:php[five] [templates](../reference/commands.md#generators) that commands write components from. |
+| Templates | `STUBS` | `Stubs` | `stubs` | The six [templates](../reference/commands.md#generators) that commands write components from. |
 
 A component must run on the same copy of a package as the panel. :rust[`SHARED_MODULES`]:go[`SharedModules`]:php[`sharedModules`] lists the packages of your framework. Halogen adds four packages of its own to that list, and your bundle must have a file for each:
 
@@ -126,7 +126,7 @@ Use it in a panel with `.renderer::<Svelte>()`. Then test it using `assert_rende
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-2]{meta='title="tests/conforms.rs"'}
 
 :::php
-Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files.
+Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files. Then test it using `assertRendererConforms(Svelte::class)` of `InteractsWithPanels`, which fails if a file, page or template is missing.
 :::
 
 :::go
