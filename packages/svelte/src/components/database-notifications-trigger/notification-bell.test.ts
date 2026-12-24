@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/core';
-import type { Page, ReloadOptions } from '@inertiajs/core';
+import type { ReloadOptions } from '@inertiajs/core';
 import { screen, waitFor } from '@testing-library/svelte';
 import { announce } from '@ui-sdk/core';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ vi.mock(import('@ui-sdk/core'), async (original) => ({ ...(await original()), an
 
 afterEach(() => vi.restoreAllMocks());
 
-const answer = (count: number) => ({ props: { unreadDatabaseNotificationsCount: count } }) as unknown as Page;
+const answer = (count: number) => ({ props: { unreadDatabaseNotificationsCount: count } }) as never;
 
 it('reads out a rise that a poll finds, once its page has shown', async () => {
     const poll = vi.spyOn(router, 'poll');
