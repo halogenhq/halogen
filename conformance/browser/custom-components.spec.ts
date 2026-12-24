@@ -64,10 +64,13 @@ test("the host's field, column, entry and theme", async ({ page, renderer, run }
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
     // style follows it, then the stylesheet of the one plugin that the dashboard shows, Redirects, whose notice is in the
-    // admin's sidebar. Tags and Media library don't show on it, so their stylesheets stay out.
-    const stylesheets = await page.evaluate(() =>
-        [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
-    );
+    // admin's sidebar. Tags and Media library don't show on it, so their stylesheets stay out. A chart's chunk may bring
+    // a stylesheet of its own.
+    const stylesheets = (
+        await page.evaluate(() =>
+            [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
+        )
+    ).filter((path) => !path.startsWith(`/vendor/halogen-${renderer}/assets/`));
     expect(
         stylesheets,
         "Halogen's fonts, the theme in place of Halogen's stylesheet, the house style, then the plugin's",

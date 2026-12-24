@@ -9,6 +9,8 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 	reactssr "halogenhq.dev/halogen/react/ssr"
+	"halogenhq.dev/halogen/svelte"
+	sveltessr "halogenhq.dev/halogen/svelte/ssr"
 	"halogenhq.dev/halogen/vue"
 	vuessr "halogenhq.dev/halogen/vue/ssr"
 )
@@ -37,7 +39,9 @@ func Chosen() Choice {
 		return Choice{react.New(), reactssr.Module(), "/build/halogen-extensions/extensions.js", "/build/halogen/theme.css"}
 	case vue.ID:
 		return Choice{vue.New(), vuessr.Module(), "/build/vue/halogen-extensions/extensions.js", "/build/vue/halogen/theme.css"}
+	case svelte.ID:
+		return Choice{svelte.New(), sveltessr.Module(), "/build/svelte/halogen-extensions/extensions.js", "/build/svelte/halogen/theme.css"}
 	default:
-		panic("FORGE_RENDERER is " + name + ": use react or vue")
+		panic("FORGE_RENDERER is " + name + ": use react, vue or svelte")
 	}
 }

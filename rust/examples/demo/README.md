@@ -2,7 +2,7 @@
 
 [The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. Follow a pitch through review and publication, moderate its comments or plan a meetup. The [coverage map](#coverage-map) connects each feature to the work it does and the tests in each language.
 
-This directory runs on [Laravel Rust](https://laravel.com/rust). React draws its panels, and `FORGE_RENDERER=vue` draws them with Vue. The [Go Forge](../../../go/examples/demo/README.md) and the [PHP Forge](../../../php/examples/demo/README.md) share the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
+This directory runs on [Laravel Rust](https://laravel.com/rust). React draws its panels, and `FORGE_RENDERER` picks another renderer, `vue` or `svelte`. The [Go Forge](../../../go/examples/demo/README.md) and the [PHP Forge](../../../php/examples/demo/README.md) share the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
 
 ## The domain
 
@@ -94,7 +94,7 @@ Run `npm run build` in this directory to produce the files the panels load from 
 
 - `resources/css/halogen/theme.css` imports the renderer stylesheet and compiles the application's utilities into `halogen/theme.css`.
 - `resources/js/halogen-extensions.ts` builds the module in `halogen-extensions/`. It registers the map picker, location column and entry and the next meetup.
-- `resources/vue` holds the same stylesheet and components for Vue, built into `vue/`.
+- `resources/vue` and `resources/svelte` hold the same stylesheet and components for Vue and Svelte, built into `vue/` and `svelte/`.
 
 CI commits `public/build` with the repository's other copies, which [`scripts/copies.json`](../../../scripts/copies.json) lists.
 

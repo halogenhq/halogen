@@ -69,7 +69,7 @@ In production, serve the panel over HTTPS. Browsers only allow the encryption th
 
 ## Choosing a renderer
 
-A renderer is the package that draws your panel in the browser. Halogen has one for React and one for Vue. Both draw the same panel, so your team won't see a difference.
+A renderer is the package that draws your panel in the browser. Halogen has one for React, one for Vue and one for Svelte. All three draw the same panel, so your team won't see a difference.
 
 The choice matters when you write [components](../customization/custom-components.md) or [pages](../panels/custom-pages.md#custom-pages) of your own, because you write them in the renderer's framework. Choose the one that you already know. If you don't plan to write any, choose the one you like.
 
@@ -80,6 +80,7 @@ This table shows how your panel names each one:
 |---|---|---|
 | React | `halogen-react` | `.renderer::<React>()` |
 | Vue | `halogen-vue` | `.renderer::<Vue>()` |
+| Svelte | `halogen-svelte` | `.renderer::<Svelte>()` |
 :::
 
 :::go
@@ -87,6 +88,7 @@ This table shows how your panel names each one:
 |---|---|---|
 | React | `halogenhq.dev/halogen/react` | `.Renderer(react.New())` |
 | Vue | `halogenhq.dev/halogen/vue` | `.Renderer(vue.New())` |
+| Svelte | `halogenhq.dev/halogen/svelte` | `.Renderer(svelte.New())` |
 :::
 
 :::php
@@ -94,6 +96,7 @@ This table shows how your panel names each one:
 |---|---|---|
 | React | `Halogen\React\React` | `->renderer(React::class)` |
 | Vue | `Halogen\Vue\Vue` | `->renderer(Vue::class)` |
+| Svelte | `Halogen\Svelte\Svelte` | `->renderer(Svelte::class)` |
 :::
 
 The installer writes this line for you. In these docs, a sample that shows a whole panel uses React, so keep your own line when you copy one.
@@ -109,7 +112,7 @@ Add Halogen and the crate of your renderer:
 cargo add halogen@0.6 halogen-{renderer}@0.6
 ```
 
-Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React` or `halogen_vue::Vue`. The installer writes the same one into your panel. Keep your other providers beside it:
+Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
 :::
 
 :::go

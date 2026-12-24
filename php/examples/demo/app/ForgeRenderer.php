@@ -6,6 +6,7 @@ namespace App;
 
 use Halogen\React\React;
 use Halogen\Renderer;
+use Halogen\Svelte\Svelte;
 use Halogen\Vue\Vue;
 
 /** What draws the panels: React, or the renderer that `FORGE_RENDERER` names, on which the browser suite runs the same Forge. */
@@ -13,6 +14,7 @@ enum ForgeRenderer: string
 {
     case React = 'react';
     case Vue = 'vue';
+    case Svelte = 'svelte';
 
     public static function chosen(): self
     {
@@ -25,6 +27,7 @@ enum ForgeRenderer: string
         return match ($this) {
             self::React => React::class,
             self::Vue => Vue::class,
+            self::Svelte => Svelte::class,
         };
     }
 

@@ -8,6 +8,7 @@
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
         "packages/vue/src/components/ui/**": ["exports", "types", "duplicates"],
+        "packages/svelte/src/components/ui/**": ["exports", "files", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
@@ -50,10 +51,23 @@
             "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
+        // The entries are listed as React's are. The import map gives `src/index.ts` to a host's modules.
+        "packages/svelte": {
+            "entry": [
+                "cn.config.mjs",
+                "src/app.ts",
+                "src/index.ts",
+                "src/lib/browser-only.ts",
+                "src/test/server-render.mjs",
+                "src/**/*.test-d.ts",
+                "samples/**/*.{ts,svelte}"
+            ],
+            "vite": { "config": ["vite.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
+        },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
-            "project": ["resources/js/**/*.{ts,tsx}", "resources/vue/**/*.{ts,vue}"],
-            "vite": { "config": ["vite.halogen.config.ts", "resources/vue/vite.config.ts"] },
+            "project": ["resources/js/**/*.{ts,tsx}", "resources/{vue,svelte}/**/*.{ts,vue,svelte}"],
+            "vite": { "config": ["vite.halogen.config.ts", "resources/{vue,svelte}/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
         // The plugin's crate embeds its module and its stylesheet from `dist`.

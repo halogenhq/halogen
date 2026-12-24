@@ -2311,6 +2311,7 @@ dependencies = [
  "halogen-react",
  "halogen-redirects",
  "halogen-settings",
+ "halogen-svelte",
  "halogen-tags",
  "halogen-translatable",
  "halogen-vue",
@@ -2712,6 +2713,14 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
+]
+
+[[package]]
+name = "halogen-svelte"
+version = "0.6.0"
+dependencies = [
+ "halogen",
+ "laravel-rust",
 ]
 
 [[package]]

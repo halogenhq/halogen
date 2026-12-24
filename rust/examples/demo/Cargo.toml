@@ -46,6 +46,7 @@ halogen-react = { path = "../../halogen-react", features = ["ssr"] }
 halogen-settings = "0.2.0"
 # The Tags plugin's release, on this repository's Halogen through the workspace's `[patch]`.
 halogen-tags = "0.2.0"
+halogen-svelte = { path = "../../halogen-svelte", features = ["ssr"] }
 halogen-vue = { path = "../../halogen-vue", features = ["ssr"] }
 # The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
 halogen-redirects = { path = "plugins/redirects" }

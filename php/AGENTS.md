@@ -61,7 +61,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | The Forge and Shop | The same Pint, PHPStan and Pest in `examples/demo` and `examples/shop`, each after its own `composer install` |
 | After a change to the contract's icons | `composer icons` |
 
-`tests/Http`, `react/tests` and `vue/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.
+`tests/Http`, `react/tests`, `vue/tests` and `svelte/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.
 
 Before a push, run Pint, PHPStan and the tests of what you changed.
 

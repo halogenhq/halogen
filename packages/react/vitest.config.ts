@@ -31,6 +31,8 @@ export default defineConfig({
         include: ['src/**/*.test.{ts,tsx}'],
         setupFiles: ['vitest.setup.ts'],
         environment: 'node',
+        // Past the setup's `asyncUtilTimeout`, so that a query that waits for a chunk fails by its own message.
+        testTimeout: 15_000,
         provide: { breakpoints },
     },
 });

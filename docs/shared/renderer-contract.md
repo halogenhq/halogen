@@ -35,7 +35,7 @@ If your renderer also [draws on the server](#render-on-the-server), build that s
 
 ### Page files
 
-Keep the source of each page in one folder, under the name of its component. If the folder is `src/pages`, the page `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx` in React and `Index.vue` in Vue. You tell the server the folder and the ending. It then finds the page in the manifest and lets the browser load it early.
+Keep the source of each page in one folder, under the name of its component. If the folder is `src/pages`, the page `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx` in React, `Index.vue` in Vue and `Index.svelte` in Svelte. You tell the server the folder and the ending. It then finds the page in the manifest and lets the browser load it early.
 
 ### Compressed files
 
@@ -89,6 +89,7 @@ Add the packages of your framework to the list, with the ones that its compiler 
 |---|---|
 | React | `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` |
 | Vue | `vue`, `@inertiajs/vue3`, `@halogenhq/vue` |
+| Svelte | `svelte` and its own modules, such as `svelte/store` and `svelte/internal/client`, `@inertiajs/svelte`, `@halogenhq/svelte` |
 
 Nothing else is shared, so a component imports the panel's controls from the renderer's package and not from the library behind them.
 

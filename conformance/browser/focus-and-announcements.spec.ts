@@ -305,7 +305,7 @@ test('the assistant takes the focus from its shortcut, closes from it, and reads
     await page.keyboard.press('Enter');
     await expect(card).toHaveCount(0);
     const declined = new RegExp(`^${en['assistant.proposal.declined'].replace(':proposal', '')}`);
-    const line = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+    const line = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
     await expect.poll(line).toMatch(declined);
     await expect(panel.getByRole('button', { name: en['assistant.stop'], exact: true })).toHaveCount(0);
     expect(await line(), 'the line keeps the focus as the run goes on').toMatch(declined);

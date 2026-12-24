@@ -30,6 +30,21 @@
         "writer": "ci"
     },
     {
+        "source": "packages/svelte/dist/panel",
+        "targets": { "rust": "rust/halogen-svelte/dist", "go": "go/svelte/dist", "php": "php/svelte/dist" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/svelte/dist/ssr",
+        "targets": { "rust": "rust/halogen-svelte/ssr", "go": "go/svelte/ssr/dist", "php": "php/svelte/ssr" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/svelte/stubs",
+        "targets": { "rust": "rust/halogen-svelte/stubs", "go": "go/svelte/stubs", "php": "php/svelte/stubs" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/core/lang/en.json",
         "targets": {
             "rust": "rust/halogen/resources/lang/en.json",

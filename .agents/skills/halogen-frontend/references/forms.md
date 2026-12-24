@@ -21,7 +21,7 @@ Four rules keep a keystroke to the fields that it reaches:
 - The first listener starts following the page's requests and events, and the last one stops them and every timer. A session that nobody follows sends and writes nothing.
 - What a snapshot computes goes through `keepLast`, which answers the last result while its arguments stay the same.
 
-`useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave, locales, address })` opens the session with the translator and the toast, passes the options to `setOptions` as they change, and follows it for the component's life. React takes the options as an object, on each render, and Vue as a function that returns them. `useFormSelector(store, select)` and `useFormField(store, name)` read it through `useSnapshot`. A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
+`useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave, locales, address })` opens the session with the translator and the toast, passes the options to `setOptions` as they change, and follows it for the component's life. React takes the options as an object, on each render, and Vue and Svelte as a function that returns them. `useFormSelector(store, select)` and `useFormField(store, name)` read it through `useSnapshot`. A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
 
 | Module | What it decides |
 |---|---|
