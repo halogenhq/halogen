@@ -74,8 +74,14 @@ function returnFocus(open: boolean) {
                     :placeholder="t('forms.fields.select.search')"
                 />
                 <ComboboxEmpty>{{ t('forms.fields.select.empty') }}</ComboboxEmpty>
-                <ComboboxList v-slot="{ item: key }">
-                    <ComboboxItem :key="key" :value="key" :label="labels[key]" :disabled="isDisabled(key)">
+                <ComboboxList v-slot="{ state }">
+                    <ComboboxItem
+                        v-for="key in state.items as string[]"
+                        :key="key"
+                        :value="key"
+                        :label="labels[key]"
+                        :disabled="isDisabled(key)"
+                    >
                         <span class="truncate">{{ labels[key] }}</span>
                     </ComboboxItem>
                 </ComboboxList>
