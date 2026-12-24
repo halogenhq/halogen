@@ -1,12 +1,13 @@
 import {
     failed,
     translator,
+    withoutRequiredMarks,
     type AuthRequestPasswordResetProps,
     type FormStore,
     type SharedProps,
 } from '@halogenhq/core';
 import { resetLayoutProps, setLayoutProps } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
@@ -21,7 +22,8 @@ type Props = AuthRequestPasswordResetProps;
 
 export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     const t = useTranslator();
-    const store = useFormStore({ components: form.components, operation: 'create' });
+    const components = useMemo(() => withoutRequiredMarks(form.components), [form.components]);
+    const store = useFormStore({ components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
     const [sentTo, setSentTo] = useState<string>();
     const send = (onSent?: () => void) =>

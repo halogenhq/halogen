@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Authorization\PanelAbilities;
+use Halogen\Authorization\PanelAbility;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CustomField;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
+use Halogen\PanelDefinition;
+use Halogen\Panels;
 use Halogen\Table\BooleanConstraint;
 use Halogen\Table\CustomFilter;
 use Halogen\Table\DateConstraint;
@@ -95,7 +99,35 @@ it('filters by the values of a form that its fields take', function () {
         ->and(bench('filter[spent][min]=0'))->toMatchArray(['filterIndicators' => []])
         // The field that the user may not see takes nothing.
         ->and(titlesOf('filter[spent][min]=30&filter[spent][code]=K-9'))->toBe(['Took 40'])
+        ->and(bench('filter[spent][code]=K-9')['filterForms'])->toBe([])
         ->and(data_get(bench(), 'resource.table.filters.0.form.components.*.name'))->toBe(['min', 'max']);
+});
+
+it("lists the abilities of a filter's fields among those that the panel checks", function () {
+    filtered(fn (Columns $repair): array => [
+        FormFilter::make('spent', Spent::class, fn (Columns $input): array => [TextInput::make($input->code)->visibleFor('lookOnly')])->queryUsing(fn (Builder $query, Spent $spent) => $query),
+    ]);
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('workshop'));
+
+    expect(array_map(fn (PanelAbility $one): string => $one->ability->name, app(PanelAbilities::class)->all()))->toContain('RepairPolicy::look_only');
+});
+
+it('takes nothing for a field that the user may see but not set', function () {
+    $asked = [];
+    filtered(function (Columns $repair) use (&$asked): array {
+        return [FormFilter::make('spent', Spent::class, fn (Columns $input): array => [
+            TextInput::make($input->min)->integer(), TextInput::make($input->code)->editableFor('seeCode'),
+        ])->queryUsing(function (Builder $query, Spent $spent) use (&$asked): void {
+            $asked[] = [$spent->min, $spent->code];
+        })];
+    });
+    repair(['title' => 'Kept', 'code' => 'K-9']);
+
+    expect(titlesOf('filter[spent][code]=X-1'))->toBe(['Kept'])
+        ->and($asked)->toBe([])
+        ->and(bench('filter[spent][code]=X-1')['filterForms'])->toBe([])
+        ->and(bench('filter[spent][min]=5&filter[spent][code]=X-1')['filterForms'])->toBe(['spent' => ['optionLabels' => [], 'values' => ['min' => 5]]])
+        ->and(array_unique($asked, SORT_REGULAR))->toBe([[5, null]]);
 });
 
 /** @param Closure(Select): Select $select */

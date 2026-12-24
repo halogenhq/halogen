@@ -137,6 +137,7 @@ type FormQueryFilter[I any] struct {
 	build func(i *I) *form.Form
 	// What the form's components change for each request, once the filter is bound.
 	formAdjustments []bind.Adjustment
+	fields          []bind.Input
 	query           *bind.Callback
 	scope           func(ctx context.Context, query rows.Rows, input *I) rows.Rows
 	indicators      func(ctx context.Context, input *I) []*Indicator
@@ -222,7 +223,7 @@ func (f *FormQueryFilter[I]) IndicatorsFunc(indicators func(ctx context.Context,
 
 func (f *FormQueryFilter[I]) adjustment() bind.TableAdjustment {
 	adjustment := f.filter.adjustment()
-	adjustment.Form = f.formAdjustments
+	adjustment.Form, adjustment.Fields = f.formAdjustments, f.fields
 
 	return adjustment
 }
@@ -237,7 +238,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	if err != nil {
 		problems = append(problems, fmt.Errorf("the %s filter's form: %w", f.name, err))
 	}
-	f.formAdjustments = bound.Adjustments
+	f.formAdjustments, f.fields = bound.Adjustments, bound.Inputs
 	shown := schema.QueryFilter{
 		FilterBase: f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label())),
 		Form:       &bound.Schema,
@@ -288,9 +289,17 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 	if value.Fields == nil {
 		return nil, nil, nil
 	}
-	sent := map[string]any{}
+	access, err := bind.ResolveAccess(ctx, inputs)
+	if err != nil {
+		return nil, nil, err
+	}
+	sent, isLocked := map[string]any{}, false
 	for _, input := range inputs {
 		text, ok := value.Fields[input.Field.Column]
+		if ok && access.IsLocked(input.Field.Column) {
+			isLocked = true
+			continue
+		}
 		if !ok {
 			continue
 		}
@@ -301,6 +310,10 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 		if decoded != nil {
 			sent[input.Field.Column] = decoded
 		}
+	}
+	// The user may set none of the fields that value holds.
+	if isLocked && len(sent) == 0 {
+		return nil, nil, nil
 	}
 	encoded, err := json.Marshal(sent)
 	if err != nil {

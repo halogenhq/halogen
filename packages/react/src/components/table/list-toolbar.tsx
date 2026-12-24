@@ -19,7 +19,15 @@ import {
     searchPlaceholder,
     type Selection,
 } from '@halogenhq/core/table';
-import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useState,
+    type ComponentProps,
+    type KeyboardEvent,
+    type ReactNode,
+    useRef,
+} from 'react';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { RenderHook } from '@/components/render-hook';
@@ -33,6 +41,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Slot } from '@/hooks/use-slot';
 import { cn } from '@/lib/cn';
+import { useInlineChips } from '@/hooks/use-inline-chips';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -85,6 +94,8 @@ type Props = {
     onListLayout: (layout: ListLayout | undefined) => void;
     // The saved views' menu, which a phone keeps under Display.
     viewsMenu?: ReactNode;
+    // The applied filters' chips, on the toolbar's own line where they fit, and on one under it otherwise.
+    chips?: ReactNode;
     // The searches that the inputs start from, which change only when something other than the inputs changes them.
     searched: Record<string, string>;
     onSearch: (searches: Record<string, string>) => void;
@@ -119,6 +130,7 @@ export function ListToolbar({
     onGroup,
     onListLayout,
     viewsMenu,
+    chips,
     searched,
     onSearch,
 }: Props) {
@@ -205,61 +217,84 @@ export function ListToolbar({
         !!viewsMenu ||
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
 
+    const toolbar = useRef<HTMLDivElement>(null);
+    const chipsPlace = useRef<HTMLDivElement>(null);
+    useInlineChips(toolbar, chipsPlace, !!chips);
+
     return (
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
-            <div className={cn('flex min-h-8 min-w-0 items-center gap-2', !showsControls && 'hidden')}>
-                {!narrow && viewsMenu}
-                <RenderHook hook="tableToolbarStart" />
-                {resource.table.searchable && (
-                    <ListSearch
-                        {...input(LIST_SEARCH)}
-                        placeholder={searchPlaceholder(resource.table, t, panel.locale)}
-                        onClear={clearSearch}
-                        hasShortcut={!embedded}
-                    />
+            <div
+                ref={toolbar}
+                className={cn(
+                    'group/toolbar grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 data-inline-chips:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]',
+                    !showsControls && 'hidden',
                 )}
-                {filters && promoted.length > 0 && (
-                    <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
-                            <PromotedFilters {...filters} filters={promoted} />
-                        </Suspense>
-                    </div>
-                )}
-                {filters && (
-                    <div
-                        className={cn(
-                            'flex flex-none',
-                            beside === '3xl' && '@3xl/list:hidden',
-                            beside === '4xl' && '@4xl/list:hidden',
-                        )}
-                    >
-                        <FiltersTrigger {...filters} sheet={narrow} />
-                    </div>
-                )}
-                {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-                {bar && (
-                    <Suspense>
-                        <DataTableBulkBar
-                            selection={selection}
-                            resource={resource}
-                            records={records}
-                            query={query}
-                            url={embedded?.url}
-                            runner={embedded?.runner ?? runner}
-                            states={toolbarStates}
-                            allowed={bulkActions}
-                            tableProp={embedded?.prop}
-                            bar={bar}
-                            offersPage={query.layout === 'board'}
-                            onClear={onClear}
-                            onDeselected={onDeselected}
+            >
+                <div className="flex min-h-8 min-w-0 items-center gap-2">
+                    <RenderHook hook="tableToolbarStart" />
+                    {resource.table.searchable && (
+                        <ListSearch
+                            {...input(LIST_SEARCH)}
+                            placeholder={searchPlaceholder(resource.table, t, panel.locale)}
+                            onClear={clearSearch}
+                            hasShortcut={!embedded}
                         />
-                    </Suspense>
+                    )}
+                    {filters && promoted.length > 0 && (
+                        <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
+                                <PromotedFilters {...filters} filters={promoted} />
+                            </Suspense>
+                        </div>
+                    )}
+                    {filters && (
+                        <div
+                            className={cn(
+                                'flex flex-none',
+                                beside === '3xl' && '@3xl/list:hidden',
+                                beside === '4xl' && '@4xl/list:hidden',
+                            )}
+                        >
+                            <FiltersTrigger {...filters} sheet={narrow} />
+                        </div>
+                    )}
+                    {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
+                    {bar && (
+                        <Suspense>
+                            <DataTableBulkBar
+                                selection={selection}
+                                resource={resource}
+                                records={records}
+                                query={query}
+                                url={embedded?.url}
+                                runner={embedded?.runner ?? runner}
+                                states={toolbarStates}
+                                allowed={bulkActions}
+                                tableProp={embedded?.prop}
+                                bar={bar}
+                                offersPage={query.layout === 'board'}
+                                onClear={onClear}
+                                onDeselected={onDeselected}
+                            />
+                        </Suspense>
+                    )}
+                    {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
+                    {embedded?.actions && (
+                        <div className="hidden min-w-0 flex-auto @xl/list:block">{embedded.actions}</div>
+                    )}
+                </div>
+                {chips && (
+                    <div
+                        ref={chipsPlace}
+                        className="min-w-0 not-group-data-inline-chips/toolbar:col-span-full not-group-data-inline-chips/toolbar:row-start-2"
+                    >
+                        <div className="w-fit max-w-full group-data-inline-chips/toolbar:w-max group-data-inline-chips/toolbar:max-w-none not-group-data-inline-chips/toolbar:*:mt-3">
+                            {chips}
+                        </div>
+                    </div>
                 )}
-                {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
-                {embedded?.actions && <div className="hidden min-w-0 flex-auto @xl/list:block">{embedded.actions}</div>}
-                <div className="ms-auto flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                     {live && panel.broadcasting && (
                         <Suspense>
                             <DataTableLive
@@ -283,6 +318,7 @@ export function ListToolbar({
                         </Suspense>
                     )}
                     {reorder && <ReorderToggle {...reorder} />}
+                    {!narrow && viewsMenu}
                     {hasLayouts && (
                         <div className="hidden @2xl/list:block">
                             <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-20" />}>

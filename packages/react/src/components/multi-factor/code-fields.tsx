@@ -14,6 +14,7 @@ export function CodeField({ length, error, disabled }: { length: number; error?:
         name: 'code',
         label: t('auth.multi_factor.code'),
         required: true,
+        withoutRequiredMark: true,
         length,
         submitOnCompletion: true,
         autofocus: true,

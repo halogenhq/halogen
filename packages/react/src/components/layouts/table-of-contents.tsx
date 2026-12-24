@@ -41,20 +41,20 @@ export function TableOfContents({
             aria-label={t('forms.table_of_contents')}
             data-section-links={shown ? '' : undefined}
             className={cn(
-                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-center overflow-x-auto bg-background px-1 text-sm',
+                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-stretch overflow-x-auto bg-background px-1 text-sm',
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
-            <ul className="flex gap-x-4">
+            <ul className="flex w-max min-w-full gap-x-6 shadow-[inset_0_-1px_var(--border)]">
                 {headings.map((heading) => (
-                    <li key={heading} className="shrink-0">
+                    <li key={heading} className="flex shrink-0">
                         <a
                             href={`#${sectionId(heading)}`}
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11',
-                                'aria-[current=location]:font-medium aria-[current=location]:text-foreground',
+                                'inline-flex items-center border-y-2 border-transparent font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                                'aria-[current=location]:border-b-foreground aria-[current=location]:text-foreground',
                             )}
                         >
                             {heading}

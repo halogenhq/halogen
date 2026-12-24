@@ -37,7 +37,7 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
     );
     const showsKey = hasShortcut && singleKeys;
     return (
-        <InputGroup className="min-w-0 flex-1 basis-40 @md/list:max-w-sm">
+        <InputGroup className="min-w-0 flex-1 basis-40 group-data-inline-chips/toolbar:w-70 group-data-inline-chips/toolbar:flex-initial group-data-inline-chips/toolbar:basis-auto @md/list:max-w-sm">
             <InputGroupInput
                 {...input}
                 ref={field}

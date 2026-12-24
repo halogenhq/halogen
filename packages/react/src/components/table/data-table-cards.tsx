@@ -74,6 +74,8 @@ type CardProps = {
     linkColumn: string | undefined;
     // Whether the cards take checkboxes, whose room a card that can't be selected keeps.
     selectable: boolean;
+    // A line of its title and its badge, as an answer lists what it found. Without a badge it keeps its facts.
+    isBrief?: boolean;
 };
 
 type Props = Omit<CardProps, 'state'> & {
@@ -161,7 +163,15 @@ const LINE =
 // As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
 // and its checkbox alone.
 export const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn, selectable, isLine }: CardProps & { isLine: boolean }) {
+    function RecordCard({
+        state,
+        columns,
+        layout,
+        linkColumn,
+        selectable,
+        isLine,
+        isBrief,
+    }: CardProps & { isLine: boolean }) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
@@ -182,16 +192,16 @@ export const RecordCard = memo(
                     </ItemMedia>
                 )}
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
-                    actions too. */}
+                    actions too. A finger's targets reach past the buttons, so there the second line stays beside them. */}
                 <ItemContent className="block min-w-0 space-y-1.5">
-                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5">
                         {rows.expands && rows.expandToggle(state, true)}
                         {rows.actions(state, laidOut ? 'inline' : 'menu')}
                     </div>
                     {laidOut ? (
                         laidOut.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
                     ) : (
-                        <Placed columns={columns} linkColumn={linkColumn} state={state} />
+                        <Placed columns={columns} linkColumn={linkColumn} state={state} isBrief={isBrief} />
                     )}
                 </ItemContent>
                 {rows.expansion(state)}
@@ -209,6 +219,7 @@ export const RecordCard = memo(
         previous.linkColumn === next.linkColumn &&
         previous.selectable === next.selectable &&
         previous.isLine === next.isLine &&
+        previous.isBrief === next.isBrief &&
         sameRow(previous.state, next.state),
 );
 
@@ -290,14 +301,29 @@ function Placed({
     columns,
     linkColumn,
     state,
+    isBrief,
 }: {
     columns: Column[];
     linkColumn: string | undefined;
     state: RowState;
+    isBrief?: boolean;
 }) {
     const rows = use(RowsContext)!;
     const { record } = state;
     const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+    if (isBrief && title && badge) {
+        return (
+            <div className="flex min-w-0 items-center gap-3">
+                <div data-column={title.name} className="min-w-0 flex-1 truncate font-medium">
+                    {cardCell(title, record, { withoutDescription: true, truncate: true })}
+                </div>
+                <div data-column={badge.name} className="flex shrink-0">
+                    <span className="sr-only">{badge.label}: </span>
+                    {cardCell(badge, record)}
+                </div>
+            </div>
+        );
+    }
     const under = title && cellDescription(title, record);
     // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line
     // it stays with the facts.
@@ -317,7 +343,13 @@ function Placed({
                 </div>
             )}
             {(under || description) && (
-                <div className="clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                // The room around it keeps a lead's target clear of the title's and the facts' own.
+                <div
+                    className={cn(
+                        'clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
+                        lead && 'pointer-coarse:py-1.5',
+                    )}
+                >
                     {lead && (
                         // Its control's target reaches past the line, which stays as high as its text, and its padding
                         // is the gap after it.
@@ -342,8 +374,14 @@ function Placed({
                     <DescriptionCell column={description} record={record} />
                 </div>
             )}
-            {/* On the first line of the facts, which the action shares however many they take. */}
-            <div className="flex min-w-0 items-baseline gap-3 pt-1 empty:hidden">
+            {/* On the first line of the facts, which the action shares however many they take. Right under the title, its
+                target starts where the menu's ends. */}
+            <div
+                className={cn(
+                    'flex min-w-0 items-baseline gap-3 pt-1 empty:hidden',
+                    rows.hasPrimaryAction && !under && !description && 'clear-end pointer-coarse:pt-4',
+                )}
+            >
                 {(badge || facts.length > 0) && (
                     // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
@@ -363,8 +401,6 @@ function Placed({
                                 key={column.name}
                                 className={cn(
                                     'flex max-w-full min-w-0 gap-1',
-                                    // Its control's target reaches past a line that stays near its text's height.
-                                    column.component === 'SelectColumn' && '-my-2',
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >
@@ -393,7 +429,7 @@ function Placed({
     );
 }
 
-function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
+export function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
     return (
         <span data-column={column.name} className="flex min-w-0">
             <span className="sr-only">{column.label}: </span>
@@ -402,7 +438,7 @@ function DescriptionCell({ column, record }: { column: Column; record: ResourceR
     );
 }
 
-function hasSwatch(column: Column, record: ResourceRecord) {
+export function hasSwatch(column: Column, record: ResourceRecord) {
     return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
 }
 

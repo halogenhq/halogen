@@ -1,3 +1,0 @@
-kind: Fixed
-body: The `--overlay` token sets the shade behind a dialog or a sheet, which was a fixed color. Its default is that color, black at 10%.
-time: 2026-12-23T03:30:02.000000+07:00

@@ -26,31 +26,24 @@ import {
     YAxis,
     ZAxis,
     type DotItemDotProps,
+    type PieLabelRenderProps,
     type TooltipContentProps,
     type BaseTickContentProps,
 } from 'recharts';
-import {
-    ChartContainer,
-    ChartLegend,
-    ChartLegendContent,
-    ChartTooltip,
-    ChartTooltipContent,
-    type ChartConfig,
-} from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import type { ChartFormats } from '@/components/widgets/chart';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
 type Props = {
     data: ChartData;
     name: string;
-    legend: string;
     // One series over the groups of a column colours each group's bar.
     groups: boolean;
     marks: string[];
     format: ChartFormats;
     // The widget says which bucket is still in progress, so that this chunk shares no module with the chart's.
     partial: (row: number) => boolean;
-    // Whether the bars say their totals above them, in place of an axis of values and a legend (`saysTotals`).
+    // Whether the bars say their totals above them, in place of an axis of values (`saysTotals`).
     withTotals?: boolean;
 };
 
@@ -131,20 +124,6 @@ function Tip({ active, payload, label, title, value, nameKey }: TipProps) {
     );
 }
 
-// In the order of the declaration, on as many lines as its card's width asks for.
-function Legend({ label, nameKey }: { label: string; nameKey?: string }) {
-    return (
-        <ChartLegend
-            itemSorter={null}
-            content={({ payload }) => (
-                <div role="group" aria-label={label}>
-                    <ChartLegendContent payload={payload} nameKey={nameKey} className="flex-wrap gap-y-1" />
-                </div>
-            )}
-        />
-    );
-}
-
 // Recharts 3.8 names a label's group otherwise than the registry's selector, which would colour it.
 const TICK = { fill: 'var(--muted-foreground)' };
 const LABEL = { [CHART_LABELS_HOOK]: '' };
@@ -169,7 +148,7 @@ function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. The bucket still in progress has a figure that isn't final: its bar is paler, and the
 // line that leads to it dashed, to a hollow dot, over no fill.
-function Cartesian({ data, name, legend, groups, marks, format, partial, withTotals = false }: Props) {
+function Cartesian({ data, name, groups, marks, format, partial, withTotals = false }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
     const bars = data.type === 'bar';
@@ -212,8 +191,8 @@ function Cartesian({ data, name, legend, groups, marks, format, partial, withTot
         type: 'number',
         tickFormatter: format.value,
         allowDecimals: false,
-        // Recharts fills its five ticks with whole numbers above the highest of a small count.
-        tickCount: Math.min(5, Math.max(2, Math.ceil(Math.max(...totals)) + 1)),
+        // Three lines are enough to read a value from. Recharts would fill them with whole numbers above a highest of one.
+        tickCount: Math.min(3, Math.max(2, Math.ceil(Math.max(...totals)) + 1)),
     } as const;
     const side = rtl ? 'right' : 'left';
     const frame = (
@@ -251,7 +230,6 @@ function Cartesian({ data, name, legend, groups, marks, format, partial, withTot
                     />
                 )}
             />
-            {data.datasets.length > 1 && !withTotals && <Legend label={legend} />}
         </>
     );
     const chart = { ...LTR, data: rows, 'aria-label': name, margin: marginOf(rtl) };
@@ -370,7 +348,7 @@ function Cartesian({ data, name, legend, groups, marks, format, partial, withTot
 }
 
 // The radar's rings and spokes, without the values along them.
-function Spokes({ data, name, legend, marks, format }: Props) {
+function Spokes({ data, name, marks, format }: Props) {
     const rows = data.labels.map((_, row): Row => ({
         row,
         ...Object.fromEntries(data.datasets.map((dataset, index) => [seriesKey(index), dataset.data?.[row]])),
@@ -405,7 +383,6 @@ function Spokes({ data, name, legend, marks, format }: Props) {
                         isAnimationActive={false}
                     />
                 ))}
-                {data.datasets.length > 1 && <Legend label={legend} />}
             </RadarChart>
         </Container>
     );
@@ -413,7 +390,7 @@ function Spokes({ data, name, legend, marks, format }: Props) {
 
 // A pie, a doughnut and a polar area draw their first dataset, a slice for each label. A polar area's slices are as wide
 // as each other and as long as their value.
-function Sliced({ data, name, legend, marks, format }: Props) {
+function Sliced({ data, name, marks, format }: Props) {
     const values = data.labels.map((_, row) => data.datasets[0]?.data?.[row] ?? 0);
     const largest = Math.max(...values, 0) || 1;
     const polar = data.type === 'polarArea';
@@ -440,20 +417,39 @@ function Sliced({ data, name, legend, marks, format }: Props) {
                     dataKey="value"
                     nameKey="slice"
                     rootTabIndex={-1}
-                    innerRadius={data.type === 'doughnut' ? '55%' : 0}
+                    innerRadius={data.type === 'doughnut' ? '60%' : 0}
                     startAngle={90}
                     endAngle={-270}
-                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 80}%` : '80%'}
+                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 88}%` : '88%'}
+                    stroke="var(--card)"
+                    strokeWidth={2}
+                    labelLine={false}
+                    // A thin slice's value would run into the next one's, and the table and the tooltip have it.
+                    label={(slice: PieLabelRenderProps) =>
+                        (slice.percent ?? 0) < 0.04 ? (
+                            // Recharts writes anything but an element as text.
+                            <g />
+                        ) : (
+                            <text
+                                x={slice.x}
+                                y={slice.y}
+                                textAnchor={slice.textAnchor}
+                                dominantBaseline="central"
+                                className="fill-foreground text-xs font-medium"
+                            >
+                                {format.value(values[slice.index ?? 0])}
+                            </text>
+                        )
+                    }
                     isAnimationActive={false}
                 />
-                <Legend label={legend} nameKey="slice" />
             </PieChart>
         </Container>
     );
 }
 
 // A scatter's and a bubble's points, a bubble's area as large as its size.
-function Points({ data, name, legend, marks, format }: Props) {
+function Points({ data, name, marks, format }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
     const bubble = data.type === 'bubble';
@@ -498,7 +494,6 @@ function Points({ data, name, legend, marks, format }: Props) {
                         isAnimationActive={false}
                     />
                 ))}
-                {data.datasets.length > 1 && <Legend label={legend} nameKey="value" />}
             </ScatterChart>
         </Container>
     );

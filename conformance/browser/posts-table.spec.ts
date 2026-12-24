@@ -181,7 +181,7 @@ test('the posts table', async ({ page, browser, run }) => {
         authorCells.length,
         "the select filter keeps An Pham's posts, fifteen of them seeded",
     ).toBeGreaterThanOrEqual(15);
-    for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toBe('An Pham');
+    for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toMatch(/(^|\n)An Pham$/);
 
     // A published post may be edited but not deleted, so its menu has no Delete item. Its row still has a checkbox,
     // since "Copy category to selected" files any post that the editor may edit.

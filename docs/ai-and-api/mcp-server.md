@@ -134,6 +134,8 @@ If a resource is missing, there are three possible reasons. You closed it to AI,
 
 `create-record` and `update-record` take only the fields to write in `values`. Your form's validation rules check them. If the form requires something an app can't send, such as a file, the app can't create a record. `describe-resources` then gives the reason in `create.unavailable`.
 
+If the items of a JSON list take a password, `get-record` leaves it out and gives each item a `_key`. The app sends the list back with the keys to keep the passwords.
+
 An update must include the `version` the app read. If someone changed the record in between, the app gets the error `stale`, and nothing is written. The error holds the current version, and the current values if the token may read them. For a delete, the version is optional. If a delete is `stale`, the app reads the record again to get its version.
 
 ### Running actions

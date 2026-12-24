@@ -22,11 +22,12 @@ function status(form: Partial<Status>) {
 }
 
 describe('FormStatus', () => {
-    it('shows the first that holds of saving, the errors, the unsaved changes and the autosave', () => {
+    it('shows the first that holds of saving, the errors with the unsaved changes, and the autosave', () => {
         const all = { errors: 2, isDirty: true, saved: true };
         expect(status({ ...all, saving: true, failure: 'offline' })).toBe('Saving…');
         expect(screen.queryByRole('alert'), 'a save in flight has not failed').toBeNull();
-        expect(status(all)).toBe('2 errors');
+        expect(status(all)).toBe('2 errorsUnsaved changes');
+        expect(status({ ...all, isDirty: false })).toBe('2 errors');
         expect(status({ ...all, errors: 0 })).toBe('Unsaved changes');
         expect(status({ saved: true })).toBe('Saved');
         expect(status({})).toBe('');
@@ -55,9 +56,7 @@ describe('FormStatus', () => {
 describe('FormActionsBar', () => {
     it('is the sticky action bar, under which the toasts rise, unless the resource opts out (B19)', () => {
         render(<FormActionsBar sticky>Save</FormActionsBar>);
-        const sticky = screen.getByText('Save');
-        expect(sticky.hasAttribute('data-sticky-action-bar')).toBe(true);
-        expect(sticky.className.split(' ')).toContain('sticky-action-bar');
+        expect(screen.getByText('Save').closest('[data-sticky-action-bar]')).toBeTruthy();
         cleanup();
         render(<FormActionsBar sticky={false}>Save</FormActionsBar>);
         expect(screen.getByText('Save').closest('[data-sticky-action-bar]')).toBeNull();

@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -7,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::callback::{Argument, QueryClosure};
 use super::filter::IntoFiltersFormParts;
+use super::filters::custom::FilterInput;
 use super::group::{Group, IntoGroups};
 use super::layout::{ColumnGroup, IntoLayoutComponents, part_specs};
 use super::sort::{Sort, SortDirection};
@@ -612,11 +614,22 @@ impl TableSpec {
     ///
     /// As [`for_user`](Self::for_user).
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<TableAccess> {
-        let mut hidden = Vec::new();
+        let (mut hidden, mut filters) = (Vec::new(), Vec::new());
         if !self.visibility_checked {
             for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {
                 if !column.column().is_visible_for(user).await? {
                     hidden.push(position);
+                }
+            }
+            for (position, filter) in self.filters.iter().enumerate() {
+                let Some(form) = filter.input().and_then(FilterInput::form) else {
+                    continue;
+                };
+                let access = form
+                    .access_of(user.map(|user| user as &(dyn Any + Send + Sync)))
+                    .await?;
+                if access.is_restricted() {
+                    filters.push((position, access));
                 }
             }
         }
@@ -641,6 +654,7 @@ impl TableSpec {
         };
         Ok(TableAccess {
             hidden,
+            filters,
             read_only,
             expansion,
         })
@@ -665,9 +679,14 @@ impl TableSpec {
         table.filters = self
             .filters
             .iter()
-            .map(|filter| {
-                filter
-                    .without_columns(&|name| table.is_withheld(name) || table.is_relation_withheld(name))
+            .enumerate()
+            .map(|(position, filter)| {
+                let fields = access.filters.iter().find(|(filter, _)| *filter == position);
+                fields
+                    .and_then(|(_, fields)| filter.for_fields(fields))
+                    .or_else(|| {
+                        filter.without_columns(&|name| table.is_withheld(name) || table.is_relation_withheld(name))
+                    })
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();

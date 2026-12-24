@@ -1,7 +1,8 @@
 import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
 import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { use, useId, type ComponentProps, type ReactNode } from 'react';
 import { IconValue } from '@/components/columns/icon-column';
+import { ListCardContext } from '@/components/table/list-frame';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -117,7 +118,10 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
         <section
             aria-label={heading}
             aria-busy={values ? undefined : true}
-            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm"
+            className={cn(
+                'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm',
+                use(ListCardContext) ? 'border-t px-4 py-3' : 'rounded-md border px-3 py-2',
+            )}
         >
             {headingShown && (
                 <span aria-hidden="true" className="text-muted-foreground">

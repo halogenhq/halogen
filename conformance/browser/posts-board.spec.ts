@@ -6,6 +6,9 @@ import { fill, translated, words } from './forge';
 import { audit, expect, staff, test, toast } from './support';
 
 const BOARD = '/admin/forge/posts?layout=board';
+// The seed's posts of one headline, apart from the drafts that other scenarios leave above them.
+const HEADLINE = 'search=The case for';
+const CASES = `${BOARD}&${HEADLINE}`;
 
 const stage = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const card = (column: Locator, title: string) => column.getByRole('row', { name: title, exact: true });
@@ -25,7 +28,7 @@ const answered = (page: Page) =>
 
 // Up to the release, 120 px down the column that it enters.
 async function carry(page: Page, from: Locator, to: Locator) {
-    await to.getByRole('row').first().scrollIntoViewIfNeeded();
+    await to.getByRole('heading').scrollIntoViewIfNeeded();
     await from.scrollIntoViewIfNeeded();
     const [start, end] = [await from.boundingBox(), await to.boundingBox()];
     await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
@@ -56,8 +59,7 @@ test.describe('the desk', () => {
     test('opens the board from the toolbar, drags a pitch to Draft and back, and finds it there after a reload', async ({
         page,
     }) => {
-        // Room for the dragged card below the drafts that other tests leave.
-        await page.goto('/admin/forge/posts?per_page=50');
+        await page.goto(`/admin/forge/posts?${HEADLINE}`);
         await page.getByRole('button', { name: 'Board', exact: true }).click();
         await expect(page).toHaveURL(/layout=board/);
 
@@ -88,7 +90,7 @@ test.describe('the desk', () => {
     });
 
     test('stays on the board as a card drops with its title under the pointer', async ({ page }) => {
-        await page.goto(BOARD);
+        await page.goto(CASES);
         const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
         const title = 'The case for TypeScript 6';
         for (const [from, to] of [
@@ -105,7 +107,7 @@ test.describe('the desk', () => {
     });
 
     test("moves a card from its menu, and selects the board's cards from one of them", async ({ page }) => {
-        await page.goto(BOARD);
+        await page.goto(CASES);
         const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
         const title = 'The case for TypeScript 6';
         for (const [from, to, name] of [
@@ -122,7 +124,9 @@ test.describe('the desk', () => {
             await expect(card(to, title).getByRole('button', { name: `Open actions for ${title}` })).toBeFocused();
         }
 
-        await card(pitches, title).getByRole('checkbox').click();
+        // With more posts than the board's columns show, the bar offers them all.
+        await page.goto(`${BOARD}&per_page=10`);
+        await pitches.getByRole('row').first().getByRole('checkbox').click();
         const bar = page.getByRole('region', { name: /^Selected/ });
         await bar.getByRole('button', { name: /^Select the/ }).click();
         await expect(bar.getByRole('button', { name: /^Select all/ })).toBeVisible();
@@ -179,7 +183,9 @@ test.describe('the desk', () => {
     });
 
     test('leaves out the columns that the filter of its value leaves out', async ({ page }) => {
-        await page.goto(`${BOARD}&filter[stage][]=draft`);
+        // Its subject's drafts, whose next one takes the moved one's place.
+        const subject = `${BOARD}&search=zero-downtime`;
+        await page.goto(`${subject}&filter[stage][]=draft`);
         await expect(stage(page, 'Draft')).toBeVisible();
         await expect(stage(page, 'Pitch')).toBeHidden();
 
@@ -201,7 +207,7 @@ test.describe('the desk', () => {
             await expect(card(stage(page, 'Draft'), title)).toBeHidden();
             await expect(drafts.nth(place)).toBeFocused();
         } finally {
-            await page.goto(BOARD);
+            await page.goto(subject);
             await expect(stage(page, 'Draft')).toBeVisible();
             if (await card(stage(page, 'In review'), title).isVisible()) await moveTo('In review', 'Draft');
         }
@@ -225,7 +231,7 @@ test.describe('a contributor', () => {
     test('moves their draft from the keyboard, and reads why it goes back from Ready', async ({ page, errors }) => {
         errors.allow(/status of 403/);
         const said = words('vi');
-        await page.goto(BOARD);
+        await page.goto(CASES);
         const drafts = stage(page, translated('vi', 'Draft'));
         const ready = stage(page, translated('vi', 'Ready'));
         const title = 'The case for zero-downtime deploys';
@@ -264,7 +270,7 @@ test.describe('a phone', () => {
     test.use({ storageState: staff('admin'), hasTouch: true, viewport: { width: 390, height: 844 } });
 
     test('moves a card from a sheet, where the columns take the place of the actions', async ({ page }) => {
-        await page.goto(BOARD);
+        await page.goto(CASES);
         const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
         const title = 'The case for TypeScript 6';
         for (const [from, to, name] of [
@@ -285,7 +291,7 @@ test.describe('a phone', () => {
 
     test('scrolls to the last column as a finger holds a card at the edge', async ({ page, browserName }) => {
         test.skip(browserName !== 'chromium', "Only Chromium's protocol sends a finger's drag.");
-        await page.goto(BOARD);
+        await page.goto(CASES);
         const grip = stage(page, 'Pitch')
             .getByRole('button', { name: /^Move / })
             .first();

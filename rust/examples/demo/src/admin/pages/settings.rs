@@ -64,16 +64,22 @@ impl halogen::Page for SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
-            Section::new("Publication").aside().inline_label().schema((
-                TextInput::new(Settings::site_name).required().max_length(100),
-                TextInput::new(Settings::tagline).max_length(255),
-                TextInput::new(Settings::contact_email)
-                    .email()
-                    .required()
-                    .helper_text("Also the sender of the magazine's emails")
-                    .hint_action::<SendTestEmail>(),
-                Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
-            )),
+            Section::new("Publication")
+                .aside()
+                .columns(2)
+                .schema((
+                    TextInput::new(Settings::site_name).required().max_length(100),
+                    TextInput::new(Settings::tagline).max_length(255),
+                    TextInput::new(Settings::contact_email)
+                        .email()
+                        .required()
+                        .helper_text("Also the sender of the magazine's emails")
+                        .hint_action::<SendTestEmail>()
+                        .column_span_full(),
+                    Toggle::new(Settings::comments_enabled_by_default)
+                        .label("Open new posts for comments")
+                        .column_span_full(),
+                )),
             Section::new("Search engines")
                 .description("Helps search engines show the magazine")
                 .aside()
@@ -187,6 +193,7 @@ impl FormAction<Settings> for SendTestEmail {
         definition
             .label("Send a test email")
             .past_label("Sent a test email")
+            .icon(Icon::Send)
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
                 Notification::new(lang::get!("Five test emails an hour"))

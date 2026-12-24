@@ -1,0 +1,3 @@
+kind: Added
+body: '`@halogenhq/react` exports the parts of `Empty`, `Item` and `Progress`, and `Spinner`, `CardFooter` and `AlertAction`. `StatusBadge` takes `solid`, which fills it.'
+time: 2026-12-24T17:06:00.000000+07:00

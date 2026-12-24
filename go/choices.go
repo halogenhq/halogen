@@ -52,7 +52,7 @@ func (r *resource) withHeldItems(ctx context.Context, record any) context.Contex
 	if record == nil {
 		return ctx
 	}
-	attributes := sync.OnceValues(func() (schema.ResourceRecord, error) { return r.editAttributes(record) })
+	attributes := sync.OnceValues(func() (schema.ResourceRecord, error) { return r.formAttributes(record) })
 
 	return context.WithValue(ctx, heldItemsKey{}, func(path string) ([]string, error) {
 		held, err := attributes()

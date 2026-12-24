@@ -10,7 +10,7 @@ import { Button } from '@/components/patterns/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
-import { WidgetFrame } from '@/components/widgets/widget-frame';
+import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -18,11 +18,11 @@ import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 
 const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
+const ChartTools = lazyExport(chunks.chart, 'ChartTools');
 const ScreenTable = lazyExport(chunks.screenTable, 'ScreenTable');
 const RecordView = lazyExport(() => import('@/components/record-view'), 'RecordView');
 
-// From the container's `2xl` up, a half takes three of six tracks, and a third two from `4xl`, so that a screen in the
-// side panel stacks its parts and the same screen on a page sets them side by side.
+// From the container's `2xl` up, a half takes three of six tracks, and a third two from `4xl`.
 const WIDTHS = {
     full: 'col-span-full',
     half: 'col-span-full @2xl:col-span-3',
@@ -33,8 +33,24 @@ const WIDTHS = {
 type Place = 'page' | 'answer';
 
 // A screen's parts in the order that it gives them, each with the data that its own URL answers. A part that names
-// something gone or closed to the viewer comes as a notice, in its place.
+// something gone or closed to the viewer comes as a notice, in its place. An answer stacks them on its card, and a table's
+// rows are the card's own lines.
 export function ScreenView({ view, place }: { view: View; place: Place }) {
+    if (place === 'answer') {
+        return view.parts.map((part, index) => (
+            <div
+                key={index}
+                className={cn(
+                    'min-w-0',
+                    // A table's records start with a rule of their own.
+                    (part.type !== 'table' || part.heading) && 'border-t',
+                    part.type !== 'table' && 'px-4 py-3',
+                )}
+            >
+                <Part part={part} index={index} place={place} />
+            </div>
+        ));
+    }
     return (
         <div className="@container">
             <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
@@ -102,6 +118,7 @@ function DataPart({ part, index, place }: PartProps) {
     const t = useTranslator();
     const Heading = place === 'page' ? 'h2' : 'h5';
     const [params, setParams] = useState<ListParams>();
+    const [withData, setWithData] = useState(false);
     const { data, loading, failed, retry } = usePartData(part, params);
     const label = trim(t('widgets.loading', { heading: part.heading ?? '' }));
     const placeholder = (
@@ -130,22 +147,50 @@ function DataPart({ part, index, place }: PartProps) {
                 visit={setParams}
                 fallback={placeholder}
                 place={place}
+                withData={withData}
             />
         );
     }
-    // A table is framed as a table, under its own heading, and figures are a row of cards of their own.
-    if (part.type === 'table') return <section aria-label={part.heading}>{body}</section>;
+    // A table is framed as a table, under its own heading, and figures share a card, whose header has theirs.
+    if (part.type === 'table') {
+        return (
+            <section aria-label={part.heading} className={cn(place === 'answer' && !data && 'px-4 py-3')}>
+                {body}
+            </section>
+        );
+    }
     if (part.type === 'stats') {
         return (
-            <section aria-label={part.heading} className="flex flex-col gap-3">
-                {part.heading && <Heading className="text-base font-medium">{part.heading}</Heading>}
-                {body}
+            <section aria-label={part.heading}>
+                {data?.type === 'stats' ? (
+                    body
+                ) : (
+                    <StatsCard heading={part.heading} headingAs={Heading}>
+                        <div className="p-4">{body}</div>
+                    </StatsCard>
+                )}
             </section>
         );
     }
     return (
         <section aria-label={part.heading} className="h-full">
-            <WidgetFrame heading={part.heading} headingAs={Heading}>
+            <WidgetFrame
+                heading={part.heading}
+                headingAs={Heading}
+                tools={
+                    data?.type === 'chart' && (
+                        <Suspense fallback={null}>
+                            <ChartTools
+                                data={data.chart}
+                                heading={part.heading}
+                                withData={withData}
+                                onWithData={setWithData}
+                                colorsGroups
+                            />
+                        </Suspense>
+                    )
+                }
+            >
                 {body}
             </WidgetFrame>
         </section>
@@ -160,6 +205,7 @@ function Data({
     visit,
     fallback,
     place,
+    withData,
 }: {
     part: ScreenPartView;
     data: ScreenPartData;
@@ -168,14 +214,21 @@ function Data({
     visit: (params: ListParams) => void;
     fallback: ReactNode;
     place: Place;
+    withData: boolean;
 }) {
     switch (data.type) {
         case 'stats':
-            return <StatsOverviewWidget data={data.stats} />;
+            return (
+                <StatsOverviewWidget
+                    data={data.stats}
+                    heading={part.heading}
+                    headingAs={place === 'page' ? 'h2' : 'h5'}
+                />
+            );
         case 'chart':
             return (
                 <Suspense fallback={fallback}>
-                    <ChartWidget data={data.chart} heading={part.heading} colorsGroups />
+                    <ChartWidget data={data.chart} heading={part.heading} withData={withData} colorsGroups />
                 </Suspense>
             );
         case 'table':

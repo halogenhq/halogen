@@ -18,6 +18,7 @@ import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { FormCard } from '@/components/patterns/form-card';
 import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
@@ -492,6 +493,22 @@ describe('Section', () => {
         expect(screen.getByLabelText('Publish at')).toBeTruthy();
     });
 
+    it("sets an aside's title on the page beside its card, and in a card that holds it already", () => {
+        const section = (
+            <Section title="Account" aside footer={<button type="button">Save</button>}>
+                <input aria-label="Name" />
+            </Section>
+        );
+        const cardOf = (element: HTMLElement) => element.closest('[data-halogen-card]');
+        const { rerender } = render(section);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBeNull();
+        expect(cardOf(screen.getByLabelText('Name'))).not.toBeNull();
+        expect(cardOf(screen.getByRole('button', { name: 'Save' }))).toBe(cardOf(screen.getByLabelText('Name')));
+        rerender(<FormCard footer={null}>{section}</FormCard>);
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).not.toBeNull();
+        expect(cardOf(screen.getByRole('heading', { name: 'Account' }))).toBe(cardOf(screen.getByLabelText('Name')));
+    });
+
     it('takes another role, such as a landmark, under the same name', () => {
         render(
             <Section role="region" title="AI access">
@@ -552,8 +569,7 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        const bar = screen.getByRole('button', { name: 'Save' }).parentElement!;
+        const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
         expect(bar.className.split(' ')).toContain('sticky-action-bar');
-        expect(bar.hasAttribute('data-sticky-action-bar')).toBe(true);
     });
 });

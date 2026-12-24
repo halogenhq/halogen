@@ -240,23 +240,14 @@ describe('sticky layers', () => {
         ).toContain('4.25rem');
     });
 
-    it("draws the action bar's hairline and colour only while it sticks, from side to side of its frame", async () => {
+    it('covers what scrolls behind the action bar only while it sticks', async () => {
         const built = await stylesheet(['sticky-action-bar', 'sticky-action-bar-frame']);
         const bar = declarations(built, '.sticky-action-bar');
         expect(bar.get('position')).toBe('sticky');
         expect(bar.has('background-color')).toBe(false);
-        expect(bar.has('border-top-color')).toBe(false);
         const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
-        expect(stuck.get('border-top-color')).toBe('var(--border)');
         expect(stuck.get('background-color')).toBe('var(--background)');
-        expect(stuck.get('inset-inline')).toBe(
-            'calc(var(--sticky-action-bar-bleed-start, 100vw) * -1) calc(var(--sticky-action-bar-bleed-end, 100vw) * -1)',
-        );
         const frame = declarations(built, '.sticky-action-bar-frame');
         expect(frame.get('overflow-x')).toBe('clip');
-        const besideColumn = "[data-halogen-sub-navigation='start'] [data-sticky-action-bar]";
-        expect(
-            declarations(built, besideColumn, '@media (width >= 64rem)').get('--sticky-action-bar-bleed-start'),
-        ).toBe('1rem');
     });
 });

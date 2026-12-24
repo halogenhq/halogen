@@ -863,7 +863,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 }
 
 func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
-	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 ||
+	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Fields) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 ||
 		len(adjustment.ConstraintOptions) > 0 || len(adjustment.Options) > 0 || len(adjustment.Labels) > 0 ||
 		len(adjustment.Summaries) > 0 || adjustment.HostProps != nil {
 		table.Adjustments = append(table.Adjustments, adjustment)

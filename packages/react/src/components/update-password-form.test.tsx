@@ -7,8 +7,8 @@ afterEach(cleanup);
 
 it('groups its fields under its title', () => {
     render(<UpdatePasswordForm />);
-    const section = screen.getByRole('group', { name: 'Update password' });
+    const section = screen.getByRole('group', { name: 'Save' });
     expect(section.hasAttribute('data-halogen-section')).toBe(true);
     expect(section.querySelectorAll('input[type="password"]')).toHaveLength(3);
-    expect(screen.getByRole('heading', { level: 2, name: 'Update password' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Save' })).toBeTruthy();
 });

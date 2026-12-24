@@ -240,7 +240,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | Attribute | Part | Value | States |
 |---|---|---|---|
 | `data-halogen-section` | A section of a form, an infolist or a dialog | | `expanded`, `collapsed` |
-| `data-halogen-card` | A card around fields, entries, a widget, a stat or a page for guests | | |
+| `data-halogen-card` | A card around fields, entries, a widget, a row of stats or a page for guests | | |
 | `data-halogen-tabs` | A row of tabs | | |
 | `data-halogen-tab` | One tab | Its name | `active`, `inactive` |
 | `data-halogen-form` | The grid of a form | | |
@@ -251,7 +251,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | `data-halogen-table-cell` | A cell of that row | The name of the column. Empty for checkboxes and buttons. | |
 | `data-halogen-empty-state` | The message of a list without records or a widget without values | | |
 | `data-halogen-widget` | A widget with its heading | Its name | |
-| `data-halogen-stat` | One stat | | |
+| `data-halogen-stat` | One stat of the row | | |
 | `data-halogen-chart-labels` | The names or dates under a chart | | |
 
 ### Buttons and messages

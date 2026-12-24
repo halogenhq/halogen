@@ -3,7 +3,7 @@
  * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as
  * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
  * its content; a field's label beside its control; and the controls of a table repeater's cells, which fill the cell that
- * their column sizes, whatever width their kind takes elsewhere.
+ * their column sizes, whatever width their kind takes elsewhere; and a toggle that is a row of its card.
  */
 
 @utility alpha-track {
@@ -90,6 +90,25 @@
         & > [role='group'][data-orientation='horizontal'] {
             @apply col-span-2 col-start-2;
         }
+    }
+}
+
+/*
+ * A toggle of a settings card: its label first and the switch at the row's end, parted from what shows over it by a
+ * rule from one side of the card to the other. The grid's gap gives the room over the rule, which two such rows take
+ * back a part of, as they have no helper text between them.
+ */
+@utility toggle-row {
+    & > [data-slot='field'][data-orientation='horizontal'] {
+        @apply flex-row-reverse;
+    }
+
+    :where(:not([hidden])) ~ & {
+        @apply -mx-(--card-spacing) border-t px-(--card-spacing) pt-4;
+    }
+
+    .toggle-row:where(:not([hidden])) + & {
+        @apply -mt-2;
     }
 }
 

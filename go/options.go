@@ -155,7 +155,7 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	if err != nil {
 		return nil, err
 	}
-	attributes, err := r.editAttributes(record)
+	attributes, err := r.editAttributes(ctx, record)
 	if err != nil {
 		return nil, err
 	}

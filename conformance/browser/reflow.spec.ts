@@ -555,11 +555,19 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     for (const { name, side } of await targets(comment.locator('[data-column="post__title"] button')))
         soft(side, `${name} on a card`).toBeGreaterThanOrEqual(44);
 
-    // The card's corner, under its text.
+    await page.goto('/admin/forge/website/settings');
+    for (const { name, side } of await targets(page.getByRole('button', { name: 'Send a test email' })))
+        soft(side, `${name} beside a label`).toBeGreaterThanOrEqual(43);
+    await page.goto('/admin/forge/profile');
+    for (const { side } of await targets(page.getByRole('button', { name: 'Show password' })))
+        soft(side, 'the button that shows a password').toBeGreaterThanOrEqual(43);
+
+    // The card's corner, under its checkbox.
     await page.goto('/admin/forge/posts');
+    await soft(page.getByRole('main').locator('[data-page-actions-bar]'), "the main region holds the page's bar").toBeVisible();
     const card = cards(page, 'Posts').first();
     const box = (await card.boundingBox())!;
-    await card.tap({ position: { x: box.width - 30, y: box.height - 5 } });
+    await card.tap({ position: { x: 20, y: box.height - 5 } });
     await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
     await context.close();
 });
@@ -590,7 +598,7 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     await page.goto('/admin/forge/subscribers');
     const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
     await expect(widget).toBeVisible();
-    const items = widget.getByRole('group', { name: 'Subscribers by status legend' }).locator(':scope > div > div');
+    const items = widget.getByRole('list', { name: 'Subscribers by status legend' }).getByRole('listitem');
     await expect(items.first()).toBeVisible();
     const card = (await widget.locator('[data-halogen-card]').boundingBox())!;
     const escaping: (string | null)[] = [];
@@ -793,9 +801,9 @@ test.describe("the panel's details hold", () => {
                     return Math.round(frame.getBoundingClientRect().right - clear.getBoundingClientRect().right);
                 });
             await expect.poll(() => clearOffset('Subcategory'), 'the subcategory shows its clear').not.toBeNull();
-            expect(await clearOffset('Subcategory'), "the clear sits where a select's clear sits").toBe(
-                await clearOffset('Category'),
-            );
+            const [clear, other] = [await clearOffset('Subcategory'), await clearOffset('Category')];
+            // The compact density's sizes are fractions of a pixel.
+            expect(Math.abs(clear! - other!), "the clear sits where a select's clear sits").toBeLessThanOrEqual(1);
 
             // A number field is as wide as its kind, not as its column.
             const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
@@ -833,7 +841,14 @@ test.describe("the panel's details hold", () => {
                     if (await control.isVisible()) sized[await control.innerText()] = await frameHeight(control);
                 }
                 expect(short(sized), "the form's fields and buttons reach 44 px").toEqual([]);
-            } else expect(sizes(sized), `the form's fields share one height: ${JSON.stringify(sized)}`).toBe(1);
+            } else {
+                // The compact density's sizes are fractions of a pixel.
+                const heights = Object.values(sized);
+                expect(
+                    Math.max(...heights) - Math.min(...heights),
+                    `the form's fields share one height: ${JSON.stringify(sized)}`,
+                ).toBeLessThanOrEqual(1);
+            }
 
             // Every tab list on the record's pages draws line tabs, whose line nothing clips.
             for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
@@ -1030,11 +1045,11 @@ test.describe("the panel's details hold", () => {
     }
 
     // The title gives way first, then the gaps, and under that the table scrolls with the actions at its end.
-    test("a row's main action stays outside its menu at every width of a table", async ({ page }) => {
+    test("a row's main action stays outside its menu, and its title readable, at every width of a table", async ({ page }) => {
         await signIn(page, 'admin');
         for (const width of [1440, 1300, 1024]) {
             await page.setViewportSize({ width, height: 900 });
-            await page.goto('/admin/forge/posts');
+            await page.goto('/admin/forge/posts?per_page=50');
             await page.waitForLoadState('networkidle');
             const table = page.getByRole('table', { name: 'Posts', exact: true });
             const row = records(table).filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
@@ -1045,6 +1060,10 @@ test.describe("the panel's details hold", () => {
                 table.evaluate((element) => element.parentElement!.getBoundingClientRect().toJSON() as DOMRect),
             ]);
             expect(button!.x + button!.width, `it is in the table's view at ${width} px`).toBeLessThanOrEqual(box.right);
+            // The dates of published posts are the widest values, and a title still shows about 35 characters.
+            await expect(records(table).filter({ hasText: /\d{4}, \d/ }).first(), `a date at ${width} px`).toBeAttached();
+            const title = await row.locator('[data-title-measure]').evaluate((cell) => cell.getBoundingClientRect().width);
+            expect(title, `the title at ${width} px`).toBeGreaterThanOrEqual(width < 1300 ? 250 : 270);
             await row.getByRole('button', { name: /^Open actions for / }).click();
             await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
             await expect(page.getByRole('menuitem', { name: 'Publish', exact: true })).toHaveCount(0);
@@ -1057,7 +1076,7 @@ test.describe("the panel's details hold", () => {
         browser,
     }) => {
         const page = await open(browser, DETAILS[2]);
-        await page.goto('/admin/forge/posts');
+        await page.goto('/admin/forge/posts?search=The case for');
         await page.waitForLoadState('networkidle');
         const card = cards(page, 'Posts')
             .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })

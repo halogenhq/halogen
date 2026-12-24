@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
@@ -627,7 +628,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if data != nil {
-		record, err := pg.recordOf(data, access)
+		record, err := pg.recordOf(r, data, access)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -691,7 +692,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	return pages.Render(props, widgets)
 }
 
-func (pg *schemaPage) recordOf(data any, access bind.Access) (schema.ResourceRecord, error) {
+func (pg *schemaPage) recordOf(ctx context.Context, data any, access bind.Access) (schema.ResourceRecord, error) {
 	all, err := wire.Record(data)
 	if err != nil {
 		return nil, err
@@ -716,6 +717,15 @@ func (pg *schemaPage) recordOf(data any, access bind.Access) (schema.ResourceRec
 			delete(record, input.Field.Column)
 		} else {
 			record[input.Field.Column] = formatted
+		}
+	}
+	passwords, err := itemPasswordsOf(ctx, pg.inputs)
+	if err != nil {
+		return nil, err
+	}
+	if passwords != nil {
+		if err := passwords.hide(record, all); err != nil {
+			return nil, err
 		}
 	}
 	access.Hide(record)
@@ -745,6 +755,9 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, access bind.Acc
 	// An entry shows no Secret, with a field or without one.
 	for _, name := range secretNames(reflect.TypeOf(data)) {
 		delete(states.Values, name)
+	}
+	if err := hideEntryPasswords(pg.inputs, shown, states.Values); err != nil {
+		return err
 	}
 	access.HideEntries(states)
 	maps.Copy(record, states.Values)
@@ -805,7 +818,17 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	checked, err := validate.Check(r, validate.Form{Inputs: pg.inputs, Operation: operation, Values: values, Stored: stored, Asked: asked})
+	passwords, err := itemPasswordsOf(r, pg.inputs)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var lost map[string]validation.Rule
+	if passwords != nil && data != nil {
+		if values, lost, err = passwords.keep(values, stored); err != nil {
+			return web.Fail(err)
+		}
+	}
+	checked, err := validate.Check(r, validate.Form{Inputs: pg.inputs, Operation: operation, Values: values, Stored: stored, Lost: lost, Asked: asked})
 	if err == nil {
 		err = checked.Into(input)
 	}
@@ -917,7 +940,7 @@ func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) 
 	if err != nil {
 		return nil, err
 	}
-	theirs, err := pg.recordOf(data, access)
+	theirs, err := pg.recordOf(r, data, access)
 	if err != nil {
 		return nil, err
 	}

@@ -4,8 +4,17 @@ import { useState } from 'react';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import { useHeldSidePanel } from '@/components/patterns/side-panel';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
@@ -56,7 +65,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
 
     if (shown) {
         return (
-            <section aria-label={view.title}>
+            <section aria-label={view.title} className="p-px">
                 <Card size="sm">
                     <CardHeader>
                         <CardTitle>
@@ -69,24 +78,26 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
     }
 
     return (
-        <section aria-label={view.title}>
-            <Card size="sm">
-                <CardHeader>
-                    <CardTitle>
+        <section aria-label={view.title} className="p-px">
+            <Card size="sm" className="gap-0 py-0">
+                <CardHeader className="px-4 py-2">
+                    <CardTitle className="self-center">
                         <h4>{view.title}</h4>
                     </CardTitle>
+                    {view.url && (
+                        <CardAction className={cn('-me-1.5 self-center', !view.description && 'row-span-1')}>
+                            <Button variant="ghost" size="sm" render={<Link href={view.url} />}>
+                                {t('assistant.screen.open')}
+                            </Button>
+                        </CardAction>
+                    )}
                     {view.description && <CardDescription>{view.description}</CardDescription>}
                 </CardHeader>
-                <CardContent className="min-w-0">
+                <CardContent className="min-w-0 px-0">
                     <ScreenView view={view} place="answer" />
                 </CardContent>
-                <CardFooter className="flex-wrap gap-2">
-                    {view.url && (
-                        <Button variant="outline" size="sm" render={<Link href={view.url} />}>
-                            {t('assistant.screen.open')}
-                        </Button>
-                    )}
-                    {screensUrl && (
+                {screensUrl && (
+                    <CardFooter className="flex-wrap gap-2 px-4">
                         <Button
                             variant="outline"
                             size="sm"
@@ -96,20 +107,25 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                         >
                             {t(state === 'saved' ? 'screens.saved' : 'screens.save')}
                         </Button>
-                    )}
-                    {screensUrl && replaces && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={state !== 'idle'}
-                            onClick={() =>
-                                router.patch(replaces.url, { source }, { ...writing('replaced'), preserveScroll: true })
-                            }
-                        >
-                            {t('screens.replace', { title: replaces.title })}
-                        </Button>
-                    )}
-                </CardFooter>
+
+                        {replaces && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={state !== 'idle'}
+                                onClick={() =>
+                                    router.patch(
+                                        replaces.url,
+                                        { source },
+                                        { ...writing('replaced'), preserveScroll: true },
+                                    )
+                                }
+                            >
+                                {t('screens.replace', { title: replaces.title })}
+                            </Button>
+                        )}
+                    </CardFooter>
+                )}
             </Card>
         </section>
     );

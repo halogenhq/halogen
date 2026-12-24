@@ -1392,7 +1392,7 @@ describe('the toolbar', () => {
 
     // U1: the search and the toolbar's buttons share one row, and the Display button holds the rest.
     it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
-        const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!;
+        const row = () => document.querySelector<HTMLElement>('div.min-h-8.items-center.gap-2')!.parentElement!;
         await act(async () => {
             renderTable();
             await vi.dynamicImportSettled();
@@ -1414,7 +1414,7 @@ describe('the toolbar', () => {
             groups: [{ name: 'status', label: 'Status' }],
         } as Partial<Resource['table']>);
         const search = screen.getByRole('textbox', { name: t('table.search') });
-        const row = search.parentElement?.parentElement;
+        const row = search.parentElement?.parentElement?.parentElement;
         const display = screen.getByRole('button', { name: t('table.display') });
         expect(display.parentElement?.parentElement).toBe(row);
         expect(row?.className).not.toContain('wrap');
@@ -2070,13 +2070,12 @@ describe('a table too narrow for its columns', () => {
     const box = () => screen.getByRole('table').parentElement!;
     const measure = () => box().style.getPropertyValue('--title-measure');
     const isTight = () => screen.getByRole('table').hasAttribute('data-tight');
-    // Its titles take 300 px and may give up 100, and the gaps 80.
+    // Its titles take 300 px and may give up 28, and the gaps 80.
     const renderIn = (width: number, needed: number) => {
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
         vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-            const given = this.style?.getPropertyValue('--title-measure') ?? '';
-            const title = given === '' ? 300 : Math.max(200, Number(/([\d.]+)px/.exec(given)?.[1] ?? 0));
+            const title = Number.parseFloat(this.style?.getPropertyValue('--title-measure') || '300');
             return needed - (300 - title) - (this.querySelector('table[data-tight]') ? 80 : 0);
         });
     };
@@ -2107,17 +2106,16 @@ describe('a table too narrow for its columns', () => {
         expect(isTight()).toBe(false);
     });
 
-    it('takes from the titles first, then from the gaps, and then scrolls', () => {
+    it('takes from the gaps first, then from the titles down to a readable width, and then scrolls', () => {
         renderNarrow(1126, 1180);
-        expect(measure()).toContain('246px');
-        expect(isTight()).toBe(false);
-        cleanup();
-        renderNarrow(1010, 1180);
-        expect(measure()).not.toContain('px');
+        expect(measure()).toBe('');
         expect(isTight()).toBe(true);
+        cleanup();
+        renderNarrow(1090, 1180);
+        expect(measure()).toBe('290px');
         cleanup();
         renderNarrow(710, 1180);
-        expect(isTight()).toBe(true);
+        expect(measure()).toBe('272px');
         expect(box().scrollWidth).toBeGreaterThan(box().clientWidth);
         const cell = screen.getAllByRole('button', { name: 'Publish' })[0]!.closest('td')!;
         expect(cell.dataset.pinned).toBe('end');
@@ -2143,10 +2141,12 @@ describe('a table too narrow for its columns', () => {
         };
         renderNarrow(1180, 1180);
         resize(1180, 1200);
-        expect(measure()).toBe('');
-        resize(1170, 1200);
-        expect(measure()).toContain('270px');
+        expect(isTight()).toBe(false);
+        resize(1110, 1200);
+        expect(isTight()).toBe(true);
+        expect(measure()).toBe('290px');
         resize(1200, 1200);
+        expect(isTight()).toBe(false);
         expect(measure()).toBe('');
     });
 });

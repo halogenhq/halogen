@@ -318,7 +318,7 @@ func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Re
 		if err != nil {
 			return nil, err
 		}
-		if theirs, err = rp.recordOf(data, access); err != nil {
+		if theirs, err = rp.recordOf(r, data, access); err != nil {
 			return nil, err
 		}
 	}

@@ -11,6 +11,7 @@ import { AssistantButton, AssistantOwner, reachAssistant } from '@/components/as
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
+import { StateLine } from '@/components/assistant/state-line';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 function composer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
-    const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+    const handlers = { onSend: vi.fn(), onStop: vi.fn() };
     render(<Composer status={undefined} reading={false} {...handlers} {...props} />);
     return { ...handlers, box: screen.getByRole('textbox', { name: 'Message' }) };
 }
@@ -127,14 +128,14 @@ describe('the composer', () => {
     });
 
     it('keeps its state line in the accessibility tree while it is empty, so that a state that comes is read', () => {
-        composer();
+        render(<StateLine status={undefined} working={false} onRetry={() => {}} />);
         const line = screen.getByRole('status');
         expect(line.textContent).toBe('');
         expect(line.classList).not.toContain('empty:hidden');
     });
 
     it('keeps the focus on its button as Stop turns into Send at the end of the answer', () => {
-        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        const handlers = { onSend: vi.fn(), onStop: vi.fn() };
         const { rerender } = render(<Composer status="running" reading {...handlers} />);
         const stop = screen.getByRole('button', { name: 'Stop' });
         stop.focus();
@@ -150,13 +151,20 @@ describe('the composer', () => {
         const working = composer({ reading: true, status: 'running' });
         fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
         expect(working.onStop).toHaveBeenCalledOnce();
-        expect(screen.getByRole('status').textContent).toBe('');
         cleanup();
 
-        composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
+        const line = { working: false, onRetry: vi.fn() };
+        const { rerender } = render(<StateLine {...line} status="running" working />);
+        expect(screen.getByRole('status').textContent).toBe('');
+        const failure = { message: 'You have sent 10 messages in a minute.', retryAfter: 42 };
+        rerender(<StateLine {...line} status={undefined} failure={failure} />);
         expect(screen.getByRole('status').textContent).toBe(
             'You have sent 10 messages in a minute. Try again in 42 seconds',
         );
+        expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+        rerender(<StateLine {...line} status="failed" />);
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(line.onRetry).toHaveBeenCalledOnce();
     });
 
     it('sends nothing past the length that the server takes, and says by how much', () => {
@@ -181,7 +189,7 @@ describe('the composer', () => {
     });
 
     it('leaves Escape to the dialog that it lies in over the page, which closes', () => {
-        const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+        const handlers = { onSend: vi.fn(), onStop: vi.fn() };
         render(
             <div role="dialog" aria-label="Assistant">
                 <Composer status={undefined} reading={false} {...handlers} />
@@ -961,8 +969,8 @@ const noop = () => {};
 
 describe('each state of the assistant', () => {
     it.each<[string, () => ReactNode]>([
-        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
-        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
+        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} />],
+        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} />],
         [
             'waiting for an answer',
             () => (
@@ -971,7 +979,8 @@ describe('each state of the assistant', () => {
                         calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
                         onAnswer={noop}
                     />
-                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                    <StateLine status="awaitingApproval" working={false} onRetry={noop} />
+                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} />
                 </>
             ),
         ],
@@ -984,19 +993,18 @@ describe('each state of the assistant', () => {
             () => (
                 <>
                     <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
-                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                    <StateLine status="failed" working={false} onRetry={noop} />
+                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} />
                 </>
             ),
         ],
         [
             'over the limit',
             () => (
-                <Composer
+                <StateLine
                     status={undefined}
-                    reading={false}
+                    working={false}
                     failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
-                    onSend={noop}
-                    onStop={noop}
                     onRetry={noop}
                 />
             ),

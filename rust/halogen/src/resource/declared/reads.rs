@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
+use crate::form::item_passwords::leave_item_passwords_out;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{
     find_key, peek_links, record_links, related_options, tree_node, viewable_records,
@@ -20,6 +21,15 @@ use crate::resource::{
 use crate::schema::props::{ColumnSummaries, RecordNavigation};
 use crate::schema::{self, Operation};
 use crate::{PanelUser, Resource};
+
+impl<U: PanelUser> DeclaredResource<'_, U> {
+    // An entry may show a list of the form's, whose items' passwords no page receives.
+    fn hide_item_passwords(&self, record: &mut Value) {
+        if let Value::Object(values) = record {
+            leave_item_passwords_out(self.parts.form.fields(), values);
+        }
+    }
+}
 
 impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
@@ -102,6 +112,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, Seen<PageReader>> {
         Box::pin(async move {
             let mut record = self.typed.view_record(self, user, key, related).await?;
+            self.hide_item_passwords(&mut record.record);
             if let Some(user) = user {
                 self.add_to_record_header(user, &mut record).await?;
             }
@@ -147,6 +158,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Seen<PageReader>> {
         Box::pin(async move {
             let mut record = self.typed.edit_record(self, user, key).await?;
+            self.hide_item_passwords(&mut record.record);
             self.add_to_record_header(user, &mut record).await?;
             let access = match record.locked_form {
                 Some(_) => None,
@@ -163,11 +175,21 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         section: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::EntryStates> {
-        self.typed.lazy_entries(self, user, key, section, related)
+        Box::pin(async move {
+            let mut states = self.typed.lazy_entries(self, user, key, section, related).await?;
+            leave_item_passwords_out(self.parts.form.fields(), &mut states.values);
+            Ok(states)
+        })
     }
 
     fn expansion<'a>(&'a self, user: Option<&'a U>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>> {
-        expansion(self.engine(user), key)
+        Box::pin(async move {
+            let mut states = expansion(self.engine(user), key).await?;
+            if let Some(states) = &mut states {
+                leave_item_passwords_out(self.parts.form.fields(), &mut states.values);
+            }
+            Ok(states)
+        })
     }
 
     fn record_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {

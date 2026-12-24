@@ -1,13 +1,15 @@
 import type { ConversationMessage } from '@halogenhq/core';
 import { answerText } from '@halogenhq/core/markdown';
 import { announce } from '@ui-sdk/core';
-import { ArrowRightIcon } from 'lucide-react';
+import { ArrowRightIcon, SquarePenIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, type ReactNode, type RefCallback } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
+import { StateLine } from '@/components/assistant/state-line';
 import { useConversation } from '@/components/assistant/use-conversation';
 import { Button } from '@/components/patterns/button';
 import { Spinner } from '@/components/patterns/spinner';
+import { NameTip } from '@/components/patterns/tip';
 import {
     MessageScroller,
     MessageScrollerContent,
@@ -27,7 +29,7 @@ type Props = {
 
 // A conversation with the assistant, in the side panel. The newest text stays in view while the user is at the end, and
 // what the user sends or answers brings it back there. A run and its finished answer are announced once, never each
-// word, and the composer's state line says that a proposal waits, so the thread's own log says nothing. While the run
+// word, and the state line under the last message says that a proposal waits, so the thread's own log says nothing. While the run
 // works, a line at the answer's place says so, until the answer shows its own progress. New conversation sits in the
 // side panel's header, through `tools`. A button that sends, or that clears the conversation, leaves the page as it
 // acts, so the composer takes the focus.
@@ -58,22 +60,43 @@ function Conversation({ tools, composer: given }: Props) {
     );
     const focusComposer = () => box.current?.focus();
     const { scrollToEnd } = useMessageScroller();
+    const line = (
+        <StateLine
+            status={status}
+            working={working}
+            error={conversation.error}
+            waiting={conversation.waiting}
+            failure={conversation.failure}
+            onRetry={() => {
+                const text = [...messages].reverse().find((message) => message.role === 'user');
+                const part = text?.parts.find((each) => each.type === 'text');
+                focusComposer();
+                scrollToEnd();
+                if (part?.type === 'text') void session.send(part.text);
+            }}
+        />
+    );
 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
             {messages.length > 0 &&
                 tools(
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                            focusComposer();
-                            conversation.restart();
-                        }}
-                        disabled={reading}
+                    <NameTip
+                        name={t('assistant.new')}
+                        render={
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => {
+                                    focusComposer();
+                                    conversation.restart();
+                                }}
+                                disabled={reading}
+                            />
+                        }
                     >
-                        {t('assistant.new')}
-                    </Button>,
+                        <SquarePenIcon aria-hidden="true" />
+                    </NameTip>,
                 )}
             <div className="flex min-h-0 flex-1 flex-col">
                 {messages.length > 0 ? (
@@ -106,39 +129,33 @@ function Conversation({ tools, composer: given }: Props) {
                                         </Trace>
                                     </MessageScrollerItem>
                                 )}
+                                <MessageScrollerItem>{line}</MessageScrollerItem>
                             </MessageScrollerContent>
                         </MessageScrollerViewport>
                     </MessageScroller>
                 ) : (
-                    !conversation.opening && (
-                        <Start
-                            onAsk={(text) => {
-                                focusComposer();
-                                void session.send(text);
-                            }}
-                        />
-                    )
+                    <>
+                        {!conversation.opening && (
+                            <Start
+                                onAsk={(text) => {
+                                    focusComposer();
+                                    void session.send(text);
+                                }}
+                            />
+                        )}
+                        <div className="px-4">{line}</div>
+                    </>
                 )}
             </div>
             <Composer
                 ref={composer}
                 status={status}
                 reading={reading}
-                error={conversation.error}
-                waiting={conversation.waiting}
-                failure={conversation.failure}
                 onSend={(text, context) => {
                     scrollToEnd();
                     void session.send(text, context);
                 }}
                 onStop={() => void session.stop()}
-                onRetry={() => {
-                    const text = [...messages].reverse().find((message) => message.role === 'user');
-                    const part = text?.parts.find((each) => each.type === 'text');
-                    focusComposer();
-                    scrollToEnd();
-                    if (part?.type === 'text') void session.send(part.text);
-                }}
             />
         </div>
     );

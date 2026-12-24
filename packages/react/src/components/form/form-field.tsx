@@ -50,7 +50,14 @@ import { lazyExport } from '@/lib/lazy';
 
 // `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
 // the record's files, `downloadUrls` download them and `details` say what the viewer shows of them, by field path.
-export type FormFiles = { target: UploadTarget; urls?: FileUrls; downloadUrls?: FileUrls; details?: FileDetailsByPath };
+export type FormFiles = {
+    target: UploadTarget;
+    urls?: FileUrls;
+    downloadUrls?: FileUrls;
+    details?: FileDetailsByPath;
+    // Whom the form is about, whose initials an empty avatar shows.
+    person?: string;
+};
 
 // The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {
@@ -81,6 +88,7 @@ export type FormContext = {
     nested?: boolean;
     // Each label of fields fused into one control is for screen readers alone.
     fused?: boolean;
+    labelLinks?: Record<string, ReactNode>;
     // In a grid of their own `columns`, one column each.
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
@@ -383,6 +391,7 @@ function FileUploadControl({
             downloadUrls={files?.downloadUrls?.[path]}
             details={files?.details?.[path]}
             names={names}
+            person={files?.person}
             trackUpload={store.trackUpload}
         />
     );

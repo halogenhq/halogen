@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import { Icon } from '@/components/icon';
-import { mainAction, NotificationActions, NotificationLink } from '@/components/notification-actions';
+import { NotificationActions } from '@/components/notification-actions';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { NameTip, SharedTips, Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/patterns/button';
@@ -149,43 +149,24 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
         timeZone: useTimeZone(),
     });
 
-    const main = mainAction(notification.actions);
-    const others = notification.actions?.filter((action) => action !== main);
-
     return (
-        <li className={cn('flex gap-3 border-b px-4 py-3', !readAt && 'bg-muted/50')}>
+        <li className="flex gap-3 border-b px-4 pt-3 pb-2">
             <NotificationIcon notification={notification} />
             <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-baseline gap-3">
                     {/* A long word, such as a URL, breaks rather than widening the drawer, which fills a phone's screen. */}
-                    <p id={title} className="flex min-w-0 flex-1 items-baseline gap-2 text-sm font-medium">
+                    <p
+                        id={title}
+                        className={cn('min-w-0 flex-1 text-sm wrap-anywhere', readAt ? 'font-normal' : 'font-semibold')}
+                    >
+                        {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
+                        {notification.title}
                         {!readAt && (
                             <span
                                 aria-hidden="true"
-                                className="size-2 shrink-0 self-start rounded-full bg-primary mt-1.5"
+                                className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
                             />
                         )}
-                        <span className="min-w-0 wrap-anywhere">
-                            {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
-                            {main ? (
-                                <Tip
-                                    text={main.tooltip ?? main.label}
-                                    render={
-                                        <NotificationLink
-                                            action={main}
-                                            panelPath={panelPath}
-                                            onAction={onAction}
-                                            onClose={onClose}
-                                            className="relative inline-block rounded-sm text-start outline-none hit-area hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
-                                        />
-                                    }
-                                >
-                                    {notification.title}
-                                </Tip>
-                            ) : (
-                                notification.title
-                            )}
-                        </span>
                     </p>
                     {date && (
                         <Tip
@@ -196,34 +177,34 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                         </Tip>
                     )}
                 </div>
-                <div className="flex gap-2">
-                    <div className="min-w-0 flex-1">
-                        {notification.bodyHtml ? (
-                            // Rendered from Markdown and sanitized on the server.
-                            <div
-                                className="rich-content mt-0.5 wrap-anywhere text-muted-foreground"
-                                dangerouslySetInnerHTML={{ __html: notification.bodyHtml }}
+                {notification.bodyHtml ? (
+                    // Rendered from Markdown and sanitized on the server.
+                    <div
+                        className="rich-content wrap-anywhere text-muted-foreground"
+                        dangerouslySetInnerHTML={{ __html: notification.bodyHtml }}
+                    />
+                ) : (
+                    notification.body && (
+                        <p className="text-sm wrap-anywhere text-muted-foreground">{notification.body}</p>
+                    )
+                )}
+                <div className="mt-1 flex items-center gap-4">
+                    <div
+                        role="group"
+                        aria-labelledby={title}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1"
+                    >
+                        {notification.actions && (
+                            <NotificationActions
+                                actions={notification.actions}
+                                panelPath={panelPath}
+                                onAction={onAction}
+                                onClose={onClose}
                             />
-                        ) : (
-                            notification.body && (
-                                <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">
-                                    {notification.body}
-                                </p>
-                            )
-                        )}
-                        {others && (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
-                                <NotificationActions
-                                    actions={others}
-                                    panelPath={panelPath}
-                                    onAction={onAction}
-                                    onClose={onClose}
-                                />
-                            </div>
                         )}
                     </div>
                     {/* Each control names its notification, as the list repeats their labels. */}
-                    <div className="-me-1.5 flex shrink-0">
+                    <div className="-me-1.5 flex shrink-0 gap-1">
                         <Control
                             label={readAt ? t('notifications.mark_as_unread') : t('notifications.mark_as_read')}
                             describedBy={title}

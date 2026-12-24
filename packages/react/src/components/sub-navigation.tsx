@@ -55,12 +55,15 @@ export function SubNavigation({ items, children }: Props) {
                     className="flex-col"
                 >
                     <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
-                        {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
-                        <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
+                        <div ref={setRow} className={cn(!column && 'overflow-x-auto')}>
                             <TabsList
                                 variant="line"
                                 aria-label={label}
-                                className={cn(column ? 'w-full' : 'justify-start')}
+                                className={cn(
+                                    column
+                                        ? 'w-full'
+                                        : 'w-max min-w-full justify-start gap-6 p-0 shadow-[inset_0_-1px_var(--border)] group-data-horizontal/tabs:h-11',
+                                )}
                             >
                                 {items.map((item) => (
                                     <TabsTrigger
@@ -68,7 +71,7 @@ export function SubNavigation({ items, children }: Props) {
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
                                         render={<PanelLink href={keptList(item.url)} />}
-                                        className="flex-none group-data-vertical/tabs:min-h-8"
+                                        className="flex-none group-data-horizontal/tabs:h-full group-data-horizontal/tabs:px-0 group-data-horizontal/tabs:after:bottom-0 group-data-vertical/tabs:min-h-8"
                                     >
                                         {item.icon && <Icon name={item.icon} aria-hidden="true" />}
                                         {item.label}

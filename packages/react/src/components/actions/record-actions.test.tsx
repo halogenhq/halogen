@@ -430,8 +430,10 @@ describe('RecordActions', () => {
         });
         const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
         expect(dialog.textContent).toContain("This can't be undone");
-        // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
-        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
+        // So that Enter deletes nothing before the user reads what goes.
+        await waitFor(() =>
+            expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),
+        );
         const submit = within(dialog).getByRole('button', { name: 'Delete post' });
         expect(submit.className).toContain('bg-(--tone)');
         expect(submit.className).toContain('color-danger');
@@ -539,35 +541,25 @@ describe('RecordActions', () => {
         expect(dialog.querySelector('.section-card')).toBeNull();
     });
 
-    it("warns with an icon in a danger action's confirmation alone, drawn in its colour beside the heading (U16)", async () => {
-        vi.spyOn(router, 'post').mockImplementation(() => {});
-        renderActions([publish], { publish: {} });
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-        });
-        const confirmation = await screen.findByRole('alertdialog');
-        expect(confirmation.querySelector('[data-slot="alert-dialog-media"], svg[aria-hidden]')).toBeNull();
-        // The registry's filled band under the buttons gives way to the dialog's own surface.
-        expect(confirmation.classList).toContain('modal');
-        cleanup();
-
+    it("shows a confirmation's icon only when its action sets one, inline in the heading", async () => {
         renderActions([destroy], { delete: {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const warning = await screen.findByRole('alertdialog');
-        expect(warning.querySelector('[data-slot="alert-dialog-media"], .rounded-full')).toBeNull();
-        const heading = within(warning).getByRole('heading');
-        const icon = heading.querySelector('svg');
-        expect(icon?.getAttribute('aria-hidden')).toBe('true');
-        expect(icon?.getAttribute('class')).toContain('color-danger');
-        // Inline in the heading's first line, which a phone's centred header centres with its text (rather than a flex
-        // row whose icon stays at the start).
-        expect(icon?.getAttribute('class')?.split(' ')).toEqual(
-            expect.arrayContaining(['inline', 'align-text-bottom']),
-        );
-        expect(heading.className.split(' ')).not.toContain('flex');
-        expect(heading.className.split(' ')).toContain('leading-snug');
+        expect(
+            within(await screen.findByRole('alertdialog'))
+                .getByRole('heading')
+                .querySelector('svg'),
+        ).toBeNull();
+        cleanup();
+
+        renderActions([{ ...destroy, modalIcon: 'trash' }], { delete: {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        });
+        const heading = within(await screen.findByRole('alertdialog')).getByRole('heading');
+        await vi.waitFor(() => expect(heading.querySelector('svg')).not.toBeNull());
+        expect(heading.querySelector('svg')!.getAttribute('class')).toContain('color-danger');
     });
 
     it('asks before it drops a change that was made right before the modal closes', async () => {

@@ -31,14 +31,13 @@ function draw(notifications: DatabaseNotification[], count = 1) {
 beforeEach(() => void vi.clearAllMocks());
 afterEach(cleanup);
 
-it('links the title to the page that its actions open, and keeps the others as controls', () => {
+it("shows every action by its label, in a group that the notification's title names", () => {
     const file: Action = { ...link, name: 'file', label: 'Download', url: '/admin/file', openUrlInNewTab: true };
-    draw([stored([file, link])]);
-    const title = screen.getByRole('link', { name: 'Published', description: 'Open the post' });
-    expect(title.getAttribute('href')).toBe('/admin/posts/1');
-    expect(screen.getAllByRole('link').map((element) => element.textContent)).toEqual(['Published', 'Download']);
+    draw([stored([link, file])]);
+    const actions = within(screen.getByRole('group', { name: /Published/ })).getAllByRole('link');
+    expect(actions.map((element) => element.textContent)).toEqual(['Open the post', 'Download']);
     session.open.mockImplementation((_target, _action, event) => event.preventDefault());
-    fireEvent.click(title);
+    fireEvent.click(actions[0]);
     expect(session.open).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'n1' }),
         link,

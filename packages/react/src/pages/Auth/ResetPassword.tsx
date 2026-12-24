@@ -1,5 +1,6 @@
-import { translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
+import { translator, withoutRequiredMarks, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
+import { useMemo } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
@@ -28,8 +29,9 @@ function Expired({ url }: { url: string }) {
 
 function NewPassword({ form, url, token, email }: Props) {
     const t = useTranslator();
+    const components = useMemo(() => withoutRequiredMarks(form.components), [form.components]);
     const store = useFormStore({
-        components: form.components,
+        components,
         operation: 'create',
         record: { email },
     });

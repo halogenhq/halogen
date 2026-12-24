@@ -221,7 +221,7 @@ func (r *resource) relatedProblems() []error {
 }
 
 func (r *resource) conflict(ctx context.Context, record any, version schema.RecordVersion) error {
-	theirs, err := r.editAttributes(record)
+	theirs, err := r.editAttributes(ctx, record)
 	if err != nil {
 		return err
 	}
@@ -229,6 +229,9 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 		return err
 	}
 	if err := r.addJoinRow(ctx, theirs, record); err != nil {
+		return err
+	}
+	if err := r.hideItemPasswords(ctx, joinedInputs(r.resolved.inputs), theirs, record); err != nil {
 		return err
 	}
 	access, err := r.accessOn(ctx, pageReader, record)

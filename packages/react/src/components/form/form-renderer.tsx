@@ -99,6 +99,8 @@ type Props = {
     fillsPage?: boolean;
     // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
     autofocus?: string;
+    // A link at the end of a field's label line, by the field's name. It follows the field in the tab order.
+    labelLinks?: Record<string, ReactNode>;
     // One row that wraps instead of the form's grid, each field as wide as its control, as a page header's filters.
     row?: boolean;
 };
@@ -130,6 +132,7 @@ export function FormRenderer({
     tableOfContents,
     fillsPage,
     autofocus,
+    labelLinks,
     row = false,
 }: Props) {
     const components = useFormSelector(store, (form) => form.components);
@@ -149,15 +152,15 @@ export function FormRenderer({
         files,
     });
     const context = useMemo<FormContext>(
-        () => ({ ...given, store, operation, renderItems }),
-        [given, store, operation],
+        () => ({ ...given, store, operation, labelLinks, renderItems }),
+        [given, store, operation, labelLinks],
     );
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-6">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -230,6 +233,7 @@ const Items = memo(function Items({
     flex: row,
     wraps = false,
     className: held,
+    toggleRows = false,
 }: {
     components: Component[];
     columns: PerSize<number>;
@@ -238,16 +242,21 @@ const Items = memo(function Items({
     flex?: Flex;
     wraps?: boolean;
     className?: string;
+    // Draws a toggle that spans the grid as a row of the card, its control at the end.
+    toggleRows?: boolean;
 }) {
     const placeOf = (component: Component): Place => {
-        if (wraps) return { className: 'min-w-56 max-w-full' };
+        if (wraps) return { className: 'max-w-full' };
         if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
         const { className, style } = gridItem(
             columns,
             isBuiltin(component) ? placement(component) : component,
             fallback,
         );
-        return { className: cn(className, held), style: style as CSSProperties };
+        return {
+            className: cn(className, held, toggleRows && isToggleRow(component, fallback) && 'toggle-row'),
+            style: style as CSSProperties,
+        };
     };
     return shownComponents(components, context.operation).map((component, index) => {
         const place = placeOf(component);
@@ -288,6 +297,12 @@ const Items = memo(function Items({
         }
     });
 });
+
+function isToggleRow(component: Component, fallback: ColumnSpan) {
+    if (!isBuiltin(component) || component.component !== 'Toggle' || component.inline === false) return false;
+    const spans = Object.values(component.columnSpan ?? {});
+    return spans.length > 0 ? spans.every((span) => span === 'full') : fallback === 'full';
+}
 
 type ItemProps<C> = { component: C; place: Place; context: FormContext };
 
@@ -342,15 +357,17 @@ function FieldBox({
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
     const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
+    const link = context.labelLinks?.[component.name];
     return (
         <div
             hidden={state.hidden}
             data-halogen-field={component.component}
             data-halogen-state={error ? 'invalid' : 'valid'}
-            className={cn('min-w-0', inlineLabel(component, context), place.className)}
+            className={cn('min-w-0', link != null && 'relative', inlineLabel(component, context), place.className)}
             style={place.style}
         >
             {children}
+            {link != null && <span className="absolute end-0 top-0 flex h-5 items-center">{link}</span>}
             {suggested && (
                 <Suspense fallback={null}>
                     <FieldSuggestion
@@ -548,10 +565,12 @@ function LaidOut({
     components,
     columns: own,
     context,
+    toggleRows,
 }: {
     components: Component[];
     columns?: ResponsiveCount;
     context: FormContext;
+    toggleRows?: boolean;
 }) {
     const columns = useMemo(
         () => (own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns),
@@ -564,6 +583,7 @@ function LaidOut({
                 columns={columns}
                 fallback={columns === context.columns ? 'full' : 1}
                 context={context}
+                toggleRows={toggleRows}
             />
         </GridLayout>
     );
@@ -597,7 +617,12 @@ function FormSection({ component, context }: { component: SectionComponent; cont
             saving={saving}
             nested={context.nested}
         >
-            <LaidOut components={component.children} columns={component.columns} context={nested} />
+            <LaidOut
+                components={component.children}
+                columns={component.columns}
+                context={nested}
+                toggleRows={!!component.aside && operation !== 'view'}
+            />
         </section.SectionLayout>
     );
 }

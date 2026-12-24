@@ -268,6 +268,8 @@ The form checks its values like any other [form](../forms/validation.md). If one
 
 A filter only narrows the list, so its form can't upload a file or change a field with :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`].
 
+A field with :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] only appears to the users that its ability allows. For everyone else, the filter ignores its value, even in a link. See [who may see a field](../forms/fields.md#deciding-who-may-see-or-change-a-field).
+
 ### Choosing a record in the form
 
 Sometimes a filter needs a record and a few other values together. For example, your team may look for the large orders of one customer. Give the :rust[struct]:go[struct]:php[class] a value for the record's key:

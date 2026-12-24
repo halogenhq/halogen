@@ -31,7 +31,13 @@ import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indi
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
-import { PageActionsBar, PageHeader } from '@/components/patterns/page-header';
+import {
+    PageActionsBar,
+    PageActionsRegion,
+    PageDockProvider,
+    PageHeader,
+    useIsDocked,
+} from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
 import { SidebarInset } from '@/components/ui/sidebar';
@@ -63,7 +69,9 @@ type Props = LayoutProps & { children: ReactNode };
 export default function AppLayout(props: Props) {
     return (
         <PanelProvider>
-            <Shell {...props} />
+            <PageDockProvider>
+                <Shell {...props} />
+            </PageDockProvider>
         </PanelProvider>
     );
 }
@@ -152,7 +160,8 @@ function Shell({
             guardedActions
         );
     const isPhone = useIsBelow('sm');
-    const isActionsBarShown = isPhone && (docksActions || isHeadingPast) && Boolean(pageActions);
+    const isDocked = useIsDocked();
+    const isActionsBarShown = isPhone && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -263,8 +272,9 @@ function Shell({
                             </div>
                         </PageContent>
                     </SidePanelDock>
+                    {isActionsBarShown && <PageActionsBar isDock={docksActions}>{pageActions}</PageActionsBar>}
+                    <PageActionsRegion />
                 </SidebarInset>
-                {isActionsBarShown && <PageActionsBar isDock={docksActions}>{pageActions}</PageActionsBar>}
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />

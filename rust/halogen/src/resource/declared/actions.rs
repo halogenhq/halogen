@@ -10,6 +10,7 @@ use crate::action::actions::ActionsSpec;
 use crate::action::run::{RunInput, ran_on_record, ran_on_resource};
 use crate::action::{ActionResult, BulkCheck, Placement, QueuedRun, RecordLessAction};
 use crate::events::{FieldChange, RecordUpdated};
+use crate::form::item_passwords::leave_item_passwords_out;
 use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
     ActionRun, BulkOutcome, FormRecord, RowAnswers, Selected, Trace, run_action, run_bulk, run_related_action,
@@ -289,7 +290,11 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 record = record.without_private_files();
             }
             let attributes = self.parts.record.json(&record)?;
-            actions.modal(user, &record, &attributes, action, input).await
+            let mut modal = actions.modal(user, &record, &attributes, action, input).await?;
+            if let Some(content) = &mut modal.content {
+                leave_item_passwords_out(self.parts.form.fields(), &mut content.values);
+            }
+            Ok(modal)
         })
     }
 

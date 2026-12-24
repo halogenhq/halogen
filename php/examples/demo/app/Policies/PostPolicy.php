@@ -111,6 +111,12 @@ final class PostPolicy
         return Gate::forUser($user)->inspect('viewAny', Category::class);
     }
 
+    /** A moderator lists no staff, so the review desk's filter offers them no reviewer. */
+    public function seeReviewers(User $user): Response
+    {
+        return Gate::forUser($user)->inspect('viewAny', User::class);
+    }
+
     /** A board member only reads the posts. */
     public function readOnly(User $user): bool
     {

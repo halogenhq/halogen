@@ -2,7 +2,7 @@
 // its week and back, moves it and makes it longer from the keyboard, and selects a day to plan one. The meetup ends
 // each scenario where the seed put it.
 import type { Locator, Page } from '@playwright/test';
-import { audit, expect, staff, test } from './support';
+import { audit, expect, signIn, staff, test } from './support';
 
 const TITLE = 'WebAssembly beyond the browser';
 
@@ -135,4 +135,25 @@ test.describe('an organiser', () => {
         expect(await outline('Month')).toBe('solid');
         expect(await outline('Week')).toBe('none');
     });
+});
+
+test("a filter's chips stand on the toolbar's own line where they fit, before the views and the layouts", async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/meetups');
+    await page.waitForLoadState('networkidle');
+    const middle = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const search = page.getByRole('textbox', { name: 'Search', exact: true });
+    const reset = page.getByRole('main').getByRole('button', { name: 'Reset', exact: true });
+    const views = page.getByRole('main').getByRole('button', { name: 'Views', exact: true });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => Math.abs((await middle(reset)).y - (await middle(search)).y)).toBeLessThan(2);
+    expect((await middle(views)).x).toBeGreaterThan((await middle(reset)).x);
+
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect.poll(async () => (await middle(reset)).y - (await middle(search)).y).toBeGreaterThan(20);
+    await expect.poll(async () => Math.abs((await middle(views)).y - (await middle(search)).y)).toBeLessThan(2);
 });

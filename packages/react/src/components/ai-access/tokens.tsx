@@ -9,7 +9,7 @@ import {
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { CopyIcon, KeyRoundIcon } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { grantText, scopeText, VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -70,8 +70,8 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
 
     return (
         // A field set grows to its longest word, or to a name on one line, unless it is told not to.
-        <FieldSet className="min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <FieldSet className="min-w-0 gap-0 divide-y">
+            <div className="flex flex-wrap items-start justify-between gap-3 px-(--card-spacing) py-4">
                 <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
                     <FieldLegend variant="label" className="mb-0">
                         {t('ai.tokens.title')}
@@ -85,13 +85,13 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
                 )}
             </div>
             {state.tokens.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('ai.tokens.empty')}</p>
+                <p className="px-(--card-spacing) py-4 text-sm text-muted-foreground">{t('ai.tokens.empty')}</p>
             ) : (
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col divide-y">
                     {state.tokens.map((token) => (
                         <CredentialRow
                             key={token.id}
-                            icon={<KeyRoundIcon className="size-4" />}
+                            className="px-(--card-spacing) py-4"
                             title={token.name}
                             badge={token.isExpired ? t('ai.tokens.expired') : undefined}
                             lines={[

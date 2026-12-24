@@ -68,7 +68,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				// fields it describes.
 				form.NewSection("Publication").
 					Aside().
-					InlineLabel().
+					Columns(2).
 					Schema(
 						form.NewTextInput(&s.SiteName).Required().MaxLength(100),
 						form.NewTextInput(&s.Tagline).MaxLength(255),
@@ -76,8 +76,9 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 							Email().
 							Required().
 							HelperText("Also the sender of the magazine's emails").
-							HintAction(action.NewFormAction(SendTestEmail{})),
-						form.NewToggle(&s.CommentsEnabledByDefault).Label("Open new posts for comments"),
+							HintAction(action.NewFormAction(SendTestEmail{})).
+							ColumnSpanFull(),
+						form.NewToggle(&s.CommentsEnabledByDefault).Label("Open new posts for comments").ColumnSpanFull(),
 					),
 				form.NewSection("Search engines").
 					Description("Helps search engines show the magazine").
@@ -176,7 +177,7 @@ type SendTestEmail struct{}
 
 // Definition allows five emails an hour and says when the next one may go.
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
-	return d.Label("Send a test email").PastLabel("Sent a test email").RateLimit(rate.PerHour(5)).
+	return d.Label("Send a test email").PastLabel("Sent a test email").Icon(schema.IconSend).RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Five test emails an hour").
 				Body(i18n.LabelWith("Send the next one in :minutes minutes", "minutes", math.Ceil(wait.Minutes()))).

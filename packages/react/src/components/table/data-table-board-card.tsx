@@ -3,8 +3,18 @@ import { formatDate, formatDay } from '@halogenhq/core/formatted-date';
 import { memo, use, type ReactNode } from 'react';
 import { forValue } from '@/components/columns/color';
 import { isBlank } from '@/components/columns/placeholder';
+import { cellDescription } from '@/components/columns/text-column';
 import { Tip } from '@/components/patterns/tip';
-import { CardBox, cardCell, cardImage, CardImage, placesOf, WITHOUT_TEXT } from '@/components/table/data-table-cards';
+import {
+    CardBox,
+    cardCell,
+    cardImage,
+    CardImage,
+    DescriptionCell,
+    hasSwatch,
+    placesOf,
+    WITHOUT_TEXT,
+} from '@/components/table/data-table-cards';
 import { RowsContext, sameRow, SelectRowCheckbox, type RowState } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -29,7 +39,7 @@ const CHECKBOX =
     'absolute end-2.5 bottom-3 flex transition-opacity duration-100 pointer-coarse:hidden pointer-coarse:group-data-selecting/board:flex pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-selecting/board:opacity-100';
 
 const HANDLE =
-    'absolute end-1.5 bottom-2 z-1 flex rounded-md bg-card pointer-coarse:group-data-selecting/board:hidden pointer-fine:not-focus-within:pointer-events-none pointer-fine:not-focus-within:opacity-0';
+    'absolute end-1.5 bottom-2 z-1 flex rounded-md bg-card dark:bg-accent pointer-coarse:group-data-selecting/board:hidden pointer-fine:not-focus-within:pointer-events-none pointer-fine:not-focus-within:opacity-0';
 
 // A card as narrow as a board's column: its title with the menu at the end of the first line, then one line for each
 // of the description and the facts, 24 px apart.
@@ -38,9 +48,13 @@ export const BoardCard = memo(
         const rows = use(RowsContext)!;
         const { record } = state;
         const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+        // As on the cards of a phone, a swatch leads the line under the title.
+        const under = title && cellDescription(title, record);
+        const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
+        const facts = meta.filter((column) => column !== lead);
         const image = cardImage(columns, linkColumn);
         const hooks = rows.hooks(state);
-        const kinds = columns.filter((column) => column.card === 'meta').map(kindOf);
+        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(kindOf);
         const isLabelled = (column: Column) => {
             const kind = kindOf(column);
             return (
@@ -50,30 +64,53 @@ export const BoardCard = memo(
             );
         };
         return (
-            <CardBox state={state} isCell className="flex-col flex-nowrap items-stretch gap-1 bg-card">
+            <CardBox
+                state={state}
+                isCell
+                className="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card shadow-xs contrast-more:border-border dark:bg-accent"
+            >
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}
                     {title && (
                         <div
                             data-column={title.name}
-                            className="flex min-w-0 flex-1 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:mt-1 [&_[data-cell-description]]:truncate [&_[data-cell-description]]:leading-5"
+                            className="flex min-w-0 flex-1 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0"
                         >
-                            {cardCell(title, record)}
+                            {cardCell(title, record, { withoutDescription: true })}
                         </div>
                     )}
                     <div className="-my-0.5 ms-auto -me-1.5 flex shrink-0">{menu(state)}</div>
                 </div>
                 <div id={factsId} className="contents">
-                    {description && (
-                        <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
-                            <span className="sr-only">{description.label}: </span>
-                            {cardCell(description, record, { truncate: true })}
+                    {(under || description) && (
+                        <div className="flex min-w-0 items-center gap-2 text-[0.8125rem]/5 text-muted-foreground">
+                            {lead && (
+                                // Its control's target reaches past the line, which stays as high as its text.
+                                <div
+                                    data-column={lead.name}
+                                    className="-my-3 flex max-w-1/2 min-w-0 shrink-0 text-foreground has-[button]:-me-2"
+                                >
+                                    <span className="sr-only">{lead.label}: </span>
+                                    {cardCell(lead, record, { truncate: true })}
+                                </div>
+                            )}
+                            {under && (
+                                <span data-column={title.name} data-cell-description="" className="truncate">
+                                    {under}
+                                </span>
+                            )}
+                            {description && !under && <DescriptionCell column={description} record={record} />}
                         </div>
                     )}
-                    <div className="flex min-h-5 min-w-0 pe-6">
-                        {(badge || meta.length > 0) && (
-                            <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 [&_a]:-my-1 [&_a]:min-h-6">
-                                {[...(badge ? [badge] : []), ...meta].map((column) => (
+                    {description && under && (
+                        <div className="flex min-w-0 text-muted-foreground">
+                            <DescriptionCell column={description} record={record} />
+                        </div>
+                    )}
+                    <div className="mt-0.5 flex min-h-6 min-w-0 pointer-coarse:pe-6">
+                        {(badge || facts.length > 0) && (
+                            <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.8125rem]/5 [&_a]:-my-1 [&_a]:min-h-6">
+                                {[...(badge ? [badge] : []), ...facts].map((column) => (
                                     <Fact
                                         key={column.name}
                                         column={column}
@@ -130,6 +167,11 @@ function Fact({ column, record, labelled }: { column: Column; record: ResourceRe
         <div
             className={cn(
                 'flex max-w-full min-w-0 gap-1',
+                // A day of the panel's own format is short, so the days of a column line up at its end, where one moves for the
+                // checkbox.
+                day &&
+                    !labelled &&
+                    'ms-auto text-muted-foreground transition-transform duration-100 pointer-fine:group-focus-within/card:-translate-x-6 pointer-fine:group-hover/card:-translate-x-6 pointer-fine:group-data-selecting/board:-translate-x-6 pointer-fine:group-focus-within/card:rtl:translate-x-6 pointer-fine:group-hover/card:rtl:translate-x-6 pointer-fine:group-data-selecting/board:rtl:translate-x-6',
                 WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
             )}
         >
