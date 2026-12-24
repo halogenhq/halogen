@@ -270,10 +270,14 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 	if err != nil {
 		return nil, false, err
 	}
-	values := map[string]any{}
+	values, isLocked := map[string]any{}, false
 	for _, input := range inputs {
 		sent, ok := value.Fields[input.Field.Column]
-		if !ok || access.IsLocked(input.Field.Column) {
+		if ok && access.IsLocked(input.Field.Column) {
+			isLocked = true
+			continue
+		}
+		if !ok {
 			continue
 		}
 		decoded, ok := filterJSON(sent, input.WireType())
@@ -283,6 +287,10 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 		if decoded != nil {
 			values[input.Field.Column] = decoded
 		}
+	}
+	// The user may set none of the fields that value holds.
+	if isLocked && len(values) == 0 {
+		return nil, false, nil
 	}
 	encoded, err := json.Marshal(values)
 	if err != nil {

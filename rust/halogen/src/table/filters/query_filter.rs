@@ -188,15 +188,13 @@ impl FilterSpec for QueryFilterSpec {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let (applies, value) = match &self.input {
-            Some(input) => (value.fields().is_some() && input.decodes(value), input.read(value)),
-            None => (value.is_on(), Cow::Borrowed(value)),
+        let value = match &self.input {
+            Some(input) => input
+                .read(value)
+                .filter(|_| value.fields().is_some() && input.decodes(value))?,
+            None => value.is_on().then_some(Cow::Borrowed(value))?,
         };
-        if applies {
-            self.filter.queried(Argument::Value(value.into_owned()))
-        } else {
-            None
-        }
+        self.filter.queried(Argument::Value(value.into_owned()))
     }
 
     fn input(&self) -> Option<&FilterInput> {

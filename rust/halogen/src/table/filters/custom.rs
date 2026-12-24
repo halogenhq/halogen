@@ -102,16 +102,20 @@ impl FilterInput {
         }
     }
 
-    /// `value` without the fields that the user may not fill in.
-    pub(super) fn read<'a>(&self, value: &'a FilterValue) -> Cow<'a, FilterValue> {
+    /// `value` without the fields that the user may not fill in, or `None` when it holds no other.
+    pub(super) fn read<'a>(&self, value: &'a FilterValue) -> Option<Cow<'a, FilterValue>> {
         match value {
             FilterValue::Fields(fields) if fields.keys().any(|field| self.access.is_locked(field)) => {
                 let mut fields = fields.clone();
                 fields.retain(|field, _| !self.access.is_locked(field));
-                Cow::Owned(FilterValue::Fields(fields))
+                (!fields.is_empty()).then_some(Cow::Owned(FilterValue::Fields(fields)))
             }
-            value => Cow::Borrowed(value),
+            value => Some(Cow::Borrowed(value)),
         }
+    }
+
+    fn values_of(&self, value: &FilterValue) -> Option<Map<String, Value>> {
+        (self.values)(&*self.read(value)?)
     }
 
     pub(super) fn of<I: Input>() -> Self {
@@ -153,7 +157,7 @@ impl FilterInput {
     /// Whether `value`, the filter's value in the query string, is valid for the filter's input.
     pub(crate) fn is_valid<'a>(&'a self, value: &'a FilterValue) -> BoxFuture<'a, bool> {
         Box::pin(async move {
-            let Some(values) = (self.values)(&self.read(value)) else {
+            let Some(values) = self.values_of(value) else {
                 return Ok(false);
             };
             let Some(form) = &self.form else {
@@ -179,14 +183,15 @@ impl FilterInput {
 
     /// Whether `value` decodes as the filter's input.
     pub(super) fn decodes(&self, value: &FilterValue) -> bool {
-        (self.values)(&self.read(value)).is_some_and(self.accepts)
+        self.values_of(value).is_some_and(self.accepts)
     }
 
     /// The chips that say what `value`, a valid value, keeps.
     pub(crate) fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
-        self.indicators
-            .as_ref()
-            .map_or_else(Vec::new, |indicators| indicators(&self.read(value)))
+        match (&self.indicators, self.read(value)) {
+            (Some(indicators), Some(value)) => indicators(&value),
+            _ => Vec::new(),
+        }
     }
 
     /// The JSON Schema 2020-12 of the input: the form's fields, as its create form takes them, or else
