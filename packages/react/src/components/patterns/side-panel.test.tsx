@@ -94,6 +94,21 @@ describe('the side panel', () => {
         expect(screen.queryByText(/Notes counted/)).toBeNull();
     });
 
+    it.each([
+        ['a phone, whose page it hides', 390, true],
+        ['a tablet, whose page shows beside it', 800, false],
+    ])('is modal on %s', async (_, width, modal) => {
+        renderPage(width);
+        const opener = screen.getByRole('button', { name: 'Open Notes' });
+        opener.focus();
+        fireEvent.click(opener);
+        const panel = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(panel.getAttribute('aria-modal')).toBe(modal ? 'true' : null);
+        fireEvent.keyDown(panel, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notes' })).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(opener));
+    });
+
     it('closes from its header, giving the focus back to what opened it', async () => {
         renderPage(1440);
         const opener = screen.getByRole('button', { name: 'Open Notes' });

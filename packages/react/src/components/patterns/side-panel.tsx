@@ -58,10 +58,10 @@ const WIDTH = 448;
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it lies over the page, as a sheet at the end edge, or the whole window on a phone, without a backdrop, so
-// that it stays a non-modal dialog, and closes as the page behind it changes. It ends at the on-screen keyboard, which
-// would otherwise cover what the panel holds at its foot. The panel lives in the persistent layout, so a docked one
-// stays open from page to page while its owner does.
+// breakpoint it lies over the page without a backdrop, and closes as the page behind it changes: a non-modal sheet at
+// the end edge, or on a phone the whole window, which is modal, since its page is hidden. It ends at the on-screen
+// keyboard, which would otherwise cover what the panel holds at its foot. The panel lives in the persistent layout, so a
+// docked one stays open from page to page while its owner does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -182,11 +182,10 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 )}
             </div>
             {overPage && isOpen && (
-                <Sheet open modal={false} onOpenChange={(next) => !next && close()}>
+                <Sheet open modal={phone} closeOnOutsidePress={false} onOpenChange={(next) => !next && close()}>
                     {/*
                       The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal
-                      sheet leaves usable, so the sheet's content is UI SDK's, without one, as its non-modal dialog is
-                      documented.
+                      sheet leaves usable, so the sheet's content is UI SDK's, without one.
                     */}
                     <DialogContent
                         ref={setSheet}
