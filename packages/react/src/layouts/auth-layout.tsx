@@ -55,7 +55,7 @@ function Shell({ title, description, children }: Props) {
                         </CardTitle>
                         {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex flex-col gap-5">
                         <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
                             {children}
                         </ErrorBoundary>
