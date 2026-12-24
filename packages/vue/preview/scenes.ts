@@ -258,6 +258,42 @@ export const scenes: Record<string, Scene> = {
                 ),
             ),
         ),
+    'combobox-chips': (h) =>
+        h(
+            'div',
+            column,
+            h(
+                'Combobox',
+                { multiple: true, defaultValue: ['Draft', 'Published'] },
+                h(
+                    'ComboboxChips',
+                    null,
+                    h('ComboboxChip', { value: 'Draft' }, 'Draft'),
+                    h('ComboboxChip', { value: 'Published' }, 'Published'),
+                    h('ComboboxChipsInput', { 'aria-label': 'Statuses' }),
+                ),
+                h(
+                    'ComboboxContent',
+                    null,
+                    h(
+                        'ComboboxList',
+                        null,
+                        ...statuses.map((status) => h('ComboboxItem', { value: status, key: status }, status)),
+                    ),
+                ),
+            ),
+        ),
+    'command-dialog': (h) =>
+        h(
+            'CommandDialog',
+            { defaultOpen: true },
+            h(
+                'Command',
+                { label: 'Go to' },
+                h('CommandInput', { placeholder: 'Search' }),
+                h('CommandList', null, h('CommandItem', { value: 'posts' }, 'Posts')),
+            ),
+        ),
     command: (h) =>
         h(
             'div',
