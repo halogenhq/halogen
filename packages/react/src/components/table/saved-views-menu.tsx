@@ -278,7 +278,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                             <FieldError>{errors.name}</FieldError>
                         </Field>
                         {!renaming && (
-                            <Field orientation="horizontal">
+                            <Field orientation="horizontal" className="choice-row">
                                 <Checkbox
                                     id={`${id}-default`}
                                     checked={isDefault}
@@ -292,7 +292,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                             </Field>
                         )}
                         {!renaming && canShare && (
-                            <Field orientation="horizontal">
+                            <Field orientation="horizontal" className="choice-row">
                                 <Checkbox
                                     id={`${id}-shared`}
                                     checked={shared}

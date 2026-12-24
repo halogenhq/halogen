@@ -1,7 +1,8 @@
 import { errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 
 // Only an `accepted` checkbox is required in the browser: a required one may still be left unchecked, since `false` is
 // a value.
@@ -10,7 +11,12 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
     const { name, accepted } = component;
 
     return (
-        <Field orientation="horizontal" data-invalid={!!error} data-disabled={disabled || undefined}>
+        <Field
+            orientation="horizontal"
+            className={cn(!hasHelperText(component) && !hasHint(component) && !error && 'choice-row')}
+            data-invalid={!!error}
+            data-disabled={disabled || undefined}
+        >
             <CheckboxControl
                 id={id}
                 name={name}

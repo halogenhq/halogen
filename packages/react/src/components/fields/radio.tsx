@@ -5,6 +5,7 @@ import { ChoiceGrid } from '@/components/fields/grid';
 import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with no choice has.
@@ -32,7 +33,7 @@ export function RadioField(props: FieldProps<Radio>) {
             <Field
                 key={option.value}
                 orientation="horizontal"
-                className="w-auto"
+                className={cn('w-auto', !description && 'choice-row')}
                 data-disabled={unavailable || undefined}
             >
                 <RadioGroupItem

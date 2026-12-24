@@ -78,7 +78,12 @@ export function CheckboxListField(props: Props) {
                 const description = descriptions[option.value] ?? option.description;
                 const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked);
                 return (
-                    <Field key={option.value} orientation="horizontal" data-disabled={unavailable || undefined}>
+                    <Field
+                        key={option.value}
+                        orientation="horizontal"
+                        className={cn(!description && 'choice-row')}
+                        data-disabled={unavailable || undefined}
+                    >
                         <Checkbox
                             id={optionId}
                             checked={isChecked}

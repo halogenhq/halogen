@@ -142,7 +142,7 @@ export function ExportDialog({
                         <FieldLegend variant="label">{t('exports.dialog.columns')}</FieldLegend>
                         <div className="grid gap-3 sm:grid-cols-2">
                             {exporter.columns.map((column, index) => (
-                                <Field key={column.name} orientation="horizontal">
+                                <Field key={column.name} orientation="horizontal" className="choice-row">
                                     <Checkbox
                                         id={`${id}-column-${index}`}
                                         checked={columns.includes(column.name)}
@@ -171,7 +171,7 @@ export function ExportDialog({
                                 className="flex flex-wrap gap-x-6 gap-y-3"
                             >
                                 {exporter.formats.map((option) => (
-                                    <Field key={option} orientation="horizontal" className="w-auto">
+                                    <Field key={option} orientation="horizontal" className="choice-row w-auto">
                                         <RadioGroupItem id={`${id}-format-${option}`} value={option} />
                                         <FieldLabel htmlFor={`${id}-format-${option}`} className="font-normal">
                                             {exporter.formatLabels?.[option] ?? FORMATS[option] ?? option}
