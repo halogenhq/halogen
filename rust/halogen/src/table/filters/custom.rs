@@ -4,12 +4,16 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use schemars::Schema;
 use serde_json::{Map, Value, json};
 
+use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, InputField};
 use crate::custom::HostProps;
-use crate::form::{FieldAccess, Form, FormSpec, Operation, SchemaError};
+use crate::form::options::unserved_choice;
+use crate::form::state::{after_validation_problem, live_fields_problem};
+use crate::form::{FieldAccess, Form, FormSpec, Operation};
 use crate::i18n::Label;
 use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
+use crate::resource::engine::viewer::Viewer;
 use crate::schema::{self, Custom};
 use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter_modifiers};
@@ -117,16 +121,40 @@ impl FilterInput {
         }));
     }
 
-    pub(crate) fn form_problem(&self) -> Option<SchemaError> {
-        self.form.as_ref()?.check(&[]).err()
+    /// What keeps the form from collecting the value of `owner`, the filter.
+    pub(crate) fn form_problems(&self, owner: &str) -> Vec<String> {
+        let Some(form) = &self.form else {
+            return Vec::new();
+        };
+        let mut problems: Vec<String> = form
+            .check(&[])
+            .err()
+            .into_iter()
+            .map(|error| format!("{owner}: {error}"))
+            .collect();
+        for field in form.fields() {
+            let need = if field.is_file_upload() {
+                "a filter stores no file"
+            } else if let Some(need) = unserved_choice(field) {
+                need
+            } else {
+                continue;
+            };
+            problems.push(format!("{owner} can't have `{}`: {need}", field.name()));
+        }
+        problems.extend(live_fields_problem(form, owner));
+        problems.extend(after_validation_problem(form, owner));
+        problems.extend(form_actions_problem(form, owner));
+        problems
     }
 
     pub(super) fn form_schema(&self) -> Option<schema::Form> {
         self.form.as_ref().map(FormSpec::to_schema)
     }
 
-    /// Whether `value`, the filter's value in the query string, is valid for the filter's input.
-    pub(crate) fn is_valid<'a>(&'a self, value: &'a FilterValue) -> BoxFuture<'a, bool> {
+    /// Whether `value`, the filter's value in the query string, is valid for the filter's input, and holds only
+    /// related records that its form offers `viewer`.
+    pub(crate) fn is_valid<'a>(&'a self, value: &'a FilterValue, viewer: &'a dyn Viewer) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             let Some(values) = (self.values)(value) else {
                 return Ok(false);
@@ -145,11 +173,18 @@ impl FilterInput {
                 .validate_resolved(Operation::Create, &states, &mut values, &access, Rules::new(), unique)
                 .await
             {
-                Ok(()) => Ok((self.accepts)(values)),
+                Ok(()) => Ok(viewer.may_choose(form, &values).await? && (self.accepts)(values)),
                 Err(error) if error.downcast_ref::<InvalidInput>().is_some() => Ok(false),
                 Err(error) => Err(error),
             }
         })
+    }
+
+    /// What the form's fields hold for `value`, a valid value, by the types of the filter's input.
+    pub(crate) fn form_values(&self, value: &FilterValue) -> Map<String, Value> {
+        let mut values = (self.values)(value).unwrap_or_default();
+        values.retain(|_, value| !value.is_null());
+        values
     }
 
     /// Whether `value` decodes as the filter's input.

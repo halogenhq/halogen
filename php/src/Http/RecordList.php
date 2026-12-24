@@ -17,6 +17,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\BoardColumnRecords;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColumnSummary;
+use Halogen\Schema\FilterForm;
 use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
@@ -36,6 +37,7 @@ use Halogen\Table\Column;
 use Halogen\Table\EditableColumn;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
@@ -208,6 +210,24 @@ final class RecordList
     public function query(): TableQuery
     {
         return $this->asked->toSchema();
+    }
+
+    /** @return Map<FilterForm>|null What the filters' forms hold, or null for a table without such a filter. */
+    public function filterForms(): ?Map
+    {
+        $filters = array_filter($this->table->filters, fn (Filter $filter): bool => $filter instanceof FormFilter);
+        $forms = [];
+        foreach ($filters as $filter) {
+            $asked = $this->asked->fields[$filter->name] ?? null;
+            $input = $asked === null ? null : $filter->holds($asked);
+            if ($input !== null) {
+                $values = array_intersect_key(app(PageForm::class)->shown($filter->shownFields(), $input), $asked);
+                $values = array_filter($values, fn (mixed $value): bool => $value !== null);
+                $forms[$filter->name] = new FilterForm(app(RecordForm::class)->labels($filter->shownFields(), $values), new Map($values));
+            }
+        }
+
+        return $filters === [] ? null : new Map($forms);
     }
 
     /** @return Map<list<FilterIndicator>>|null What the filters keep in their own words, or null for a table without such filters. */

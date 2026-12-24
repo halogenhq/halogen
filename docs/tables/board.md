@@ -121,7 +121,7 @@ Your team may move a card in three ways:
 
 - Drag it to another column. On a touch screen, drag it by its handle.
 - Open the menu on the card and choose a column under **Move to**.
-- Press Tab until the card's handle has the focus. Space picks the card up, the arrow keys move it, Space puts it down and Escape returns it.
+- [Go to the card with the arrow keys](#using-the-keyboard) and press Tab until its handle has the focus. Space picks the card up, the arrow keys move it, Space puts it down and Escape returns it.
 
 A move saves the value like an [editable column](editable-columns.md#saving-a-change). This means that:
 
@@ -146,6 +146,23 @@ Return `true` or `false` if the user doesn't need a reason.
 :::
 
 Halogen asks this function after the policy. It also asks it when someone changes the status in a [select column](editable-columns.md#select-column), but not when they save the edit form. If the rule must hold there too, put it in the policy.
+
+## Using the keyboard
+
+Press Tab to enter the board. The focus lands on a card, and the arrow keys take it from there:
+
+| Keys | What happens |
+|---|---|
+| Up, Down | Moves to the card above or below. |
+| Left, Right | Moves to the nearest card of the next column that has any. |
+| `Home`, `End` | Moves to the first or last card of the column. |
+| `Enter` | Opens the record. |
+| Space, `X` | Selects the card, if the table has actions for selected records. |
+| Tab | Moves to the link, the menu and the handle of the card. |
+
+Tab skips the controls of the other cards. The [keyboard shortcuts](../actions/index.md#adding-a-keyboard-shortcut) of your actions run on the focused card too.
+
+A screen reader announces each column as a grid with its heading, and each card by the record's title and its facts.
 
 ## Selecting cards
 

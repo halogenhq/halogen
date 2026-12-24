@@ -43,8 +43,8 @@ If someone takes over an account, they often change its password or add a passke
 | Undid an email address change | Someone opens the link that the old address got. | |
 | Started acting as another user, Stopped acting as another user | An admin [acts as a colleague](../users/impersonation.md). The entry is the admin's. | The colleague's ID |
 | An account was deleted | A user deletes their own account. | The account's ID |
-| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
-| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
+| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. A password reset revokes them all. | The token's name, and its scopes or whose it was |
+| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. A password reset disconnects them all. | The client's name and ID, and its scopes or whose it was |
 
 No entry holds a password, a code, a token or another secret.
 

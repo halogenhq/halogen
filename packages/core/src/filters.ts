@@ -7,9 +7,11 @@ import type {
     BuiltinFilter,
     CustomFilter,
     Filter,
+    FilterForm,
     FilterValue,
     FiltersFormComponent,
     FiltersLayout,
+    OptionLabels,
     SelectFilter,
     Table,
 } from './contract.gen';
@@ -155,6 +157,27 @@ export function formFilterValue(values: Record<string, unknown>): FilterValue | 
 
 export function formFilterRecord(value: FilterValue | undefined): Record<string, FilterValue> {
     return isObject(value) ? value : {};
+}
+
+// What a filter's form starts with for `value`: each field as the server decoded it, in `form`, while its text is the one
+// that the list `applied`, and its text otherwise.
+export function formFilterState(
+    value: FilterValue | undefined,
+    applied: FilterValue | undefined,
+    form: FilterForm | undefined,
+): { record: Record<string, unknown>; optionLabels: OptionLabels } {
+    const texts = formFilterRecord(value);
+    const read = formFilterRecord(applied);
+    const isDecoded = (field: string) =>
+        form !== undefined && Object.hasOwn(form.values, field) && sameJson(texts[field], read[field]);
+    return {
+        record: Object.fromEntries(
+            Object.entries(texts).map(([field, text]) => [field, isDecoded(field) ? form?.values[field] : text]),
+        ),
+        optionLabels: Object.fromEntries(
+            Object.entries(form?.optionLabels ?? {}).filter(([path]) => isDecoded(path.split('.')[0])),
+        ),
+    };
 }
 
 // A form's fields aren't a list.

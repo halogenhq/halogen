@@ -47,6 +47,9 @@
                     "filterIndicators": {
                         "near": [{ "label": "Trong vòng 50 km quanh 21.0245, 105.8532", "removable": true }]
                     },
+                    "filterForms": {
+                        "near": { "values": { "km": 50, "place": { "lat": 21.0245, "lng": 105.8532 } }, "optionLabels": {} }
+                    },
                     "$etc": true
                 }
             }

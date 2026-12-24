@@ -97,6 +97,7 @@ These paths start at a resource, such as `orders`. A [lens](../resources/lenses.
 | `PATCH {key}/columns/{column}` | Saves one cell of the table. |
 | `POST reorderings` | Saves the order of the rows. |
 | `GET columns/{column}/options`, `GET filters/{filter}/options` | Finds options for a select in a cell or a filter. |
+| `GET filters/{filter}/fields/{field}/options` | Finds options for a select in the form of a filter. |
 | `POST saved-views`, `PATCH saved-views/{id}`, `DELETE saved-views/{id}` | Saves, changes or deletes a view of the list. |
 
 A view takes `name`, `query`, `layout`, `shared` and `isDefault`. The name is required when you save a view. When you change one, a key that you leave out stays as it is.

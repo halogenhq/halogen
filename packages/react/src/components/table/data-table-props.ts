@@ -2,6 +2,7 @@ import type {
     ActionItem,
     BoardColumnRecords,
     BulkActionNames,
+    FilterForm,
     FilterIndicator,
     RecordAbilities,
     RecordActionState,
@@ -70,6 +71,7 @@ export type DataTableProps = {
     groups?: RecordGroup[] | null;
     boardColumns?: BoardColumnRecords[] | null;
     summaries?: FooterSummaries | null;
+    filterForms?: Record<string, FilterForm> | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     // Arrives as a deferred prop.
     tabCounts?: Record<string, number> | null;

@@ -581,6 +581,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A default sort on several columns** is `defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])`.
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
+- **A filter's form may choose a related record** (T25.6): `Select::relationship()` in a `FormFilter` searches at the filter's own address, and the list sends what its fields decode in `filterForms` (T34.9). The boot check refuses an upload, a list, a password, `afterStateUpdated()` and an option's form or table there.
 - **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
 - **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones.
 - **Run by hand on PostgreSQL and MariaDB.**
@@ -691,7 +692,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done, exports and imports:** CSV and workbooks, streamed or queued, on a list and on a relation manager; dialogs with options; `make:halogen-exporter` and `make:halogen-importer`, which add the method to the resource.
 - **Accounts** run on Laravel PHP's guards, password broker, `MustVerifyEmail` and events. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
 - **A reset asked for** answers the same for an unknown address, a refused user and one mailed a minute ago, within a timebox of 500 ms. A registration does tell that an address is taken, at two tries a minute.
-- **A password update** rotates the remember token and ends the user's other sessions. The host's own `web` routes end them only with Laravel's `AuthenticateSession`.
+- **A password update** rotates the remember token and ends the user's other sessions. A reset also ends their access tokens and connected clients in every panel (D48). The host's own `web` routes end them only with Laravel's `AuthenticateSession`.
 - **Reset links** take their host from the request, so a host sets `TrustHosts`.
 - **An email change** asks for the current password where the form declares it, as The Forge's profile does.
 - **Workbooks** read and write through `openspout/openspout` 5, which a host requires itself. `composer.json` suggests it.

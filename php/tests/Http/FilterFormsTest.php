@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CustomField;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
@@ -21,6 +22,8 @@ use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextConstraint;
+use Halogen\Tests\Fixtures\Workshop\Booked;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Near;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
@@ -29,8 +32,10 @@ use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\getJson;
 
 uses(WorkshopTestCase::class);
 
@@ -91,6 +96,49 @@ it('filters by the values of a form that its fields take', function () {
         // The field that the user may not see takes nothing.
         ->and(titlesOf('filter[spent][min]=30&filter[spent][code]=K-9'))->toBe(['Took 40'])
         ->and(data_get(bench(), 'resource.table.filters.0.form.components.*.name'))->toBe(['min', 'max']);
+});
+
+/** @param Closure(Select): Select $select */
+function booked(Closure $select): void
+{
+    filtered(fn (Columns $repair): array => [FormFilter::make('booked', Booked::class, fn (Columns $input): array => [
+        $select(Select::relationship($repair->mechanic->name)),
+        TextInput::make($input->minutes)->integer(),
+        Select::make($input->code)->searchResultsUsing(fn (string $search): array => ['K-9' => $search])->optionLabelsUsing(fn (array $codes): array => array_combine($codes, $codes))->visibleFor('seeCode'),
+    ])->queryUsing(fn (Builder $query, Booked $booked) => $query->where('mechanic_id', $booked->mechanic_id))]);
+}
+
+it('gives the form the values that its fields decode, and the title of the record that it chooses', function () {
+    booked(fn (Select $select): Select => $select);
+    $ada = mechanic('Ada');
+    repair(['title' => 'Hers', 'mechanic_id' => $ada->id]);
+    repair(['title' => 'Nobody']);
+
+    expect(titlesOf("filter[booked][mechanic_id]={$ada->id}&filter[booked][minutes]=5"))->toBe(['Hers'])
+        ->and(bench("filter[booked][mechanic_id]={$ada->id}&filter[booked][minutes]=5")['filterForms'])
+        ->toBe(['booked' => ['optionLabels' => ['mechanic_id' => 'Ada'], 'values' => ['mechanic_id' => $ada->id, 'minutes' => 5]]])
+        ->and(bench('filter[booked][mechanic_id]=999')['filterForms'])->toBe([])
+        ->and(titlesOf('filter[booked][mechanic_id]=999'))->toHaveCount(2);
+});
+
+it("searches the records that a filter's form offers as the user types", function () {
+    booked(fn (Select $select): Select => $select);
+    $ada = mechanic('Ada');
+    mechanic('Lin');
+    $options = fn (string $path): TestResponse => getJson("/workshop/repairs/filters/{$path}");
+
+    $options('booked/fields/mechanic_id/options?search=ad')->assertOk()->assertExactJson([['value' => (string) $ada->id, 'label' => 'Ada']]);
+    $options('booked/fields/mechanic_id/options?page=1')->assertOk()->assertJsonPath('total', 2);
+    $options('booked/fields/minutes/options')->assertNotFound();
+    $options('booked/fields/nothing/options')->assertNotFound();
+    $options('nothing/fields/mechanic_id/options')->assertNotFound();
+    $options('booked/fields/code/options')->assertForbidden();
+});
+
+it('refuses a select that opens a modal in the form of a filter', function () {
+    booked(fn (Select $select): Select => $select->createOptionForm());
+
+    expect(startProblems([new RepairResource, new MechanicResource]))->toContain(RepairResource::class.'::table(): FormFilter [booked]: Select [mechanic_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().');
 });
 
 it('gives a component of the host the input that the query string writes', function () {

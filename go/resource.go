@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
@@ -1290,6 +1291,7 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 		if filter.Query != nil {
 			problems = append(problems, filter.Query.Check("its table's "+filter.Name+" filter", model, user))
 		}
+		problems = append(problems, filterFormProblems(filter, user)...)
 		if filter.LoadOptions != nil && filter.LoadOptionsUser != user {
 			problems = append(problems, fmt.Errorf("its table's %s filter's OptionsFunc takes a *%s, but the panel's user is *%s: write it over *%s", filter.Name, filter.LoadOptionsUser.Name(), user.Name(), user.Name()))
 		}
@@ -1315,6 +1317,26 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 	}
 
 	return problems
+}
+
+func filterFormProblems(filter bind.Filter, user reflect.Type) []error {
+	var problems []error
+	owner := "its table's " + filter.Name + " filter"
+	for _, input := range filter.Inputs {
+		switch {
+		case input.Unique:
+			problems = append(problems, fmt.Errorf("%s can't have the unique rule of %s, which needs a table", owner, input.Field.Column))
+		case input.StateUpdated != nil:
+			problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, input.Field.Column))
+		case upload.TakesUploads(input):
+			problems = append(problems, fmt.Errorf("%s can't upload files, as %s does", owner, input.Field.Column))
+		}
+	}
+	for _, problem := range narrowingProblems(filter.Inputs, user) {
+		problems = append(problems, fmt.Errorf("%s: %w", owner, problem))
+	}
+
+	return append(problems, bind.ModalProblems(filter.Inputs, owner)...)
 }
 
 // Labels returns the resource's slug and labels.
@@ -1522,6 +1544,10 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
+	forms, err := r.filterForms(req, list, query)
+	if err != nil {
+		return recordList{}, err
+	}
 	param := "page"
 	if r.resolved.list.Cursor {
 		param = "cursor"
@@ -1602,7 +1628,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		}
 	}
 
-	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, BoardColumns: boardColumns, Rows: items, FilterForms: forms, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagination.Page, counted *int64) (*pagination.Paginator[any], error) {
@@ -1641,6 +1667,43 @@ func (r *resource) filterIndicators(ctx context.Context, list *bind.Table, query
 	}
 
 	return indicators, nil
+}
+
+// The forms' values in query, or nil for a table without a filter with a form.
+func (r *resource) filterForms(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string]schema.FilterForm, error) {
+	if !hasFilterForms(list) {
+		return nil, nil
+	}
+	forms := map[string]schema.FilterForm{}
+	for _, filter := range list.Filters {
+		value, ok := query.Filters[filter.Name]
+		if !ok || filter.FormValues == nil {
+			continue
+		}
+		values, err := filter.FormValues(ctx, value)
+		if err != nil {
+			return nil, err
+		}
+		if values == nil {
+			continue
+		}
+		access, err := bind.ResolveAccess(ctx, filter.Inputs)
+		if err != nil {
+			return nil, err
+		}
+		access.Hide(values)
+		labels, err := formLabels(ctx, filter.Inputs, values)
+		if err != nil {
+			return nil, err
+		}
+		forms[filter.Name] = schema.FilterForm{Values: values, OptionLabels: labels}
+	}
+
+	return forms, nil
+}
+
+func hasFilterForms(list *bind.Table) bool {
+	return slices.ContainsFunc(list.Filters, func(filter bind.Filter) bool { return filter.FormValues != nil })
 }
 
 func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {

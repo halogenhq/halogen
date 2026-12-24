@@ -266,6 +266,30 @@ Then, :rust[build the form with the `schema` method and use its values in your q
 
 The form checks its values like any other [form](../forms/validation.md). If one of them isn't valid, the filter does nothing.
 
+A filter only narrows the list, so its form can't upload a file or change a field with :rust[`after_state_updated`]:go[`AfterStateUpdated`]:php[`afterStateUpdated`].
+
+### Choosing a record in the form
+
+Sometimes a filter needs a record and a few other values together. For example, your team may look for the large orders of one customer. Give the :rust[struct]:go[struct]:php[class] a value for the record's key:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/customer-orders]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/query-filter/related/orders.go#tables/filters/customer-orders]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Tables/Filters/CustomerOrders.php#tables/filters/customer-orders]{meta='title="app/Admin/Filters/CustomerOrders.php"'}
+
+Then add a [relationship select](../forms/relationship-select.md) to the form:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/form-relationship]{meta='title="src/admin/resources/orders.rs" preview="An Orders of a customer filter with a Customer select and a Total from input with a dollar sign."'}
+
+::include[../../go/examples/shop/docs/tables/filters/query-filter/related/orders.go#tables/filters/form-relationship]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/form-relationship]{meta='title="app/Admin/OrderResource.php"'}
+
+The select searches on the server as it does in any form. It offers the records that the customers' resource shows the user, and none if they can't open its list. If the URL names a record that the select doesn't offer, the filter does nothing.
+
+You may limit or label the records with the select's own methods, such as :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`option_label_with`]:go[`OptionLabelFunc`]:php[`optionLabelUsing`]. A select in a filter can't create a record or open a table to choose from.
+
 ### Describing the active filter
 
 By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`]:php[`indicatorsUsing`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:php[`Indicator::make`]:
@@ -473,6 +497,7 @@ These methods go on a filter:
 | Query | `query_with` | `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |
 | Form | `schema` | `NewFormQueryFilter` | `FormFilter::make` | Give a query filter several inputs. |
+| Record in a form | `Select::relationship` | `NewSelect`, `Relationship` | `Select::relationship` | Choose a related record beside the form's other inputs. |
 | Active labels | `indicators_with`, `Indicator::new` | `IndicatorsFunc`, `NewIndicator` | `indicatorsUsing`, `Indicator::make` | Describe the chosen values above the table. |
 | Removing a label | `removable`, `removing` | `Removable`, `Removing` | `removable`, `removing` | Add a button that clears the whole filter or one of its values. |
 

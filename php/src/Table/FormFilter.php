@@ -98,6 +98,19 @@ final class FormFilter extends FieldsFilter
         return $known === [] || $this->values($known) === null ? null : $known;
     }
 
+    /**
+     * What its fields hold for the value, or null for one that they refuse.
+     *
+     * @internal
+     *
+     * @param  array<mixed>  $value  What `read()` returned.
+     * @return TInput|null
+     */
+    public function holds(array $value): ?Input
+    {
+        return $this->input($value);
+    }
+
     public function problems(): array
     {
         return $this->query === null ? ['has no query to keep: call queryUsing()'] : [];

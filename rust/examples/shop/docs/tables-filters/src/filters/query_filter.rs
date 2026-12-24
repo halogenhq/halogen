@@ -139,3 +139,51 @@ pub mod schema {
         ))
     }
 }
+
+pub mod related {
+    use halogen::Input;
+    use halogen::form::{Form, Select, TextInput};
+    use halogen::table::{QueryFilter, Table, TextColumn};
+    use laravel::db::Builder;
+    use laravel::numeric::Decimal;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Customer, Order, User};
+
+    //#region tables/filters/customer-orders
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct CustomerOrders {
+        pub customer_id: Option<i64>,
+        pub min_total: Option<Decimal>,
+    }
+    //#endregion tables/filters/customer-orders
+
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((TextColumn::new(Order::number),)).filters((
+            //#region tables/filters/form-relationship
+            QueryFilter::new("orders_of")
+                .label("Orders of a customer")
+                .schema(|form: Form<CustomerOrders>| {
+                    form.columns(2).components((
+                        Select::relationship(CustomerOrders::customer_id, Customer::name)
+                            .label("Customer"),
+                        TextInput::new(CustomerOrders::min_total)
+                            .label("Total from")
+                            .prefix("$"),
+                    ))
+                })
+                .query_with(
+                    |query: Builder<Order>, _user: &User, orders: &CustomerOrders| {
+                        query
+                            .when_some(orders.customer_id, |query, customer| {
+                                query.filter(Order::customer_id.eq(customer))
+                            })
+                            .when_some(orders.min_total.clone(), |query, total| {
+                                query.filter(Order::total.ge(total))
+                            })
+                    },
+                ),
+            //#endregion tables/filters/form-relationship
+        ))
+    }
+}

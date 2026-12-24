@@ -12,7 +12,7 @@ use crate::action::{Input, PageActions};
 use crate::activity_log::timeline::RunLabel;
 use crate::cluster::ClusterInfo;
 use crate::form::options::{
-    FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources,
+    FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources, unserved_choice,
 };
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormSpec, Operation};
@@ -22,7 +22,7 @@ use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::{AbilityList, AnyPanel, Decider};
-use crate::resource::{BoxFuture, RecordOptions};
+use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 use crate::{PanelId, PolicyAbility};
@@ -221,17 +221,9 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             problems.push(format!("{name}'s filters: {error}"));
         }
         for field in self.filters.fields() {
-            let need = if field.is_unique() {
-                "a `unique` rule needs a table"
-            } else if field.relationship().is_some_and(|options| options.model().is_none()) {
-                "its related model is unknown, so no resource can serve its options"
-            } else if field.record_options().any(RecordOptions::opens_modals) {
-                "a dashboard serves no option form and no table to choose from: drop `create_option_form`, \
-                 `edit_option_form` and `table_select`"
-            } else {
-                continue;
-            };
-            problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
+            if let Some(need) = unserved_choice(field) {
+                problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
+            }
         }
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
         problems.extend(after_validation_problem(&self.filters, &format!("{name}'s filters")));

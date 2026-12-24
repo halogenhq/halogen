@@ -70,6 +70,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
@@ -167,6 +168,7 @@ final readonly class ResourceController
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
             ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
             'groups' => $ofRows($list->groups(...)),
+            ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FormFilter) ? ['filterForms' => $read($list->filterForms(...))] : []),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
             'query' => $read($list->query(...)),

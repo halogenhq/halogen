@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Rust and Go:** a filter''s form with a `unique` rule, an upload, a hook on a change or an option''s own form or table stops the boot, since no filter can serve it.'
+time: 2026-12-24T03:17:00.000000+07:00

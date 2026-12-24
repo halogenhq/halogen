@@ -10,6 +10,7 @@ export const RECORD_PROPS = [
     'bulkActions',
     'recordVersions',
     'recordIconNodes',
+    'filterForms',
     'filterIndicators',
     'searchCapped',
     'pageSummaries',

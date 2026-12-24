@@ -468,6 +468,11 @@ An AI client always acts as a user of the panel, never as a service account, thr
   - The authorization server is Halogen's, built on laravel-rust's public API; nothing upstream offers one (U37). It is written from the specifications, since no maintained Rust OAuth server library covers MCP's profile (oxide-auth's last release is 0.6.1, of 2024-06-02): OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 9728, RFC 8707 audiences, RFC 9207's `iss`, Client ID Metadata Documents with Dynamic Client Registration only as a fallback, and the consent screen in the panel. The MCP conformance suite's authorization-server scenarios run against it in CI.
   - The resource server answers its own challenges, which the public API allows; the request-guard hooks that would shape them are other contributors' open pull requests (U35).
 
+- **A password reset ends both, and an ordinary change keeps them** (2026-12-24), in every panel of the user's type, with one event for each and a sentence to the user:
+  - A reset is recovery: nobody proved the old password, and a token or a consent that an intruder made outlives the sessions that the reset ends. An ordinary change follows the current password. OWASP's Forgot Password cheat sheet says that a reset alone may not restore control of a compromised account, and RFC 9700 (4.14.2) lets a server revoke refresh tokens at a password change.
+  - Practice differs. Sanctum, Passport, GitHub and GitLab keep tokens on both, with a separate revocation, and Google ends those with Gmail's scopes. Halogen takes the safe side, since its user has no other step that ends everything.
+  - No setter. None of those offers its hosts the choice. A script that must outlive a colleague's password has a user of its own.
+
 The maintainer decided the two credentials on 2026-12-05, with enterprise-managed authorization among them, and on 2026-12-09 that the token store and the authorization server are Halogen's own for good (D38).
 
 ### D49: What an AI client may do

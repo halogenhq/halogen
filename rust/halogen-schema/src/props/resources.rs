@@ -7,9 +7,9 @@ use serde_json::{Map, Value};
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon, IconNodes,
-    Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity,
-    Widget,
+    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterForm, FilterIndicator, Form, Icon,
+    IconNodes, Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem,
+    TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -122,6 +122,10 @@ pub struct ResourcesIndexProps {
     /// should be refined.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub search_capped: bool,
+    /// The values of the filters with a form that the query sets, by filter name, with the labels of
+    /// the records that they choose. A value that the form's rules refuse has none. None for a table
+    /// without such a filter.
+    pub filter_forms: Option<BTreeMap<String, FilterForm>>,
     /// What the custom filters that the query sets keep, by filter name, as their `indicators`
     /// say: none for a filter without them, whose chip shows its label.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -628,6 +632,10 @@ pub struct RelationManagerTable {
     pub records: Value,
     /// What the user may do to each record of the page.
     pub can: RecordAbilities,
+    /// The values of the filters with a form that the query sets, by filter name, with the labels of
+    /// the records that they choose. A value that the form's rules refuse has none. None for a table
+    /// without such a filter.
+    pub filter_forms: Option<BTreeMap<String, FilterForm>>,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
     /// The drawings of the icons that the records' cells and record actions name, from the closures of

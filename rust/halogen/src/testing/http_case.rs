@@ -13,10 +13,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use laravel::Application;
-use laravel::auth::Authenticatable;
+use laravel::auth::{Authenticatable, ResetPasswordEmail};
 use laravel::db::{Decode, IntoExpr};
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::client::Attachment;
+use laravel::mail;
 use laravel::model::{Column, Model};
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
@@ -380,6 +381,12 @@ impl HttpCase {
         let mut captured = BTreeMap::new();
         let mut device = Device::default();
         let mut answered: Option<Value> = None;
+        let emails = self
+            .case
+            .steps
+            .iter()
+            .any(|step| step.response.reset_link.is_some())
+            .then(mail::fake);
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
@@ -402,10 +409,14 @@ impl HttpCase {
                 request = login(request, persona.to_owned()).await;
             }
             let response = request.await;
-            let (problems, page) = step
-                .response
-                .expected()
-                .check(app, &step.request, &response, &mut captured);
+            let expected = step.response.expected();
+            let (mut problems, page) = expected.check(app, &step.request, &response, &mut captured);
+            if let (Some(want), Some(emails)) = (&expected.reset_link, &emails) {
+                match emails.queued::<ResetPasswordEmail>().last() {
+                    Some(sent) => capture(want, &Value::String(sent.mailable().url.clone()), &mut captured),
+                    None => problems.push("no password reset email was queued".to_owned()),
+                }
+            }
             if !problems.is_empty() {
                 let mut message = format!("{at} ({}):", self.case.description);
                 for problem in problems {
@@ -685,6 +696,8 @@ struct Expected {
     json: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     stream: Option<Value>,
+    #[serde(rename = "resetLink", skip_serializing_if = "Option::is_none")]
+    reset_link: Option<Value>,
     #[serde(default, skip_serializing)]
     rust: Option<Accepted>,
     #[serde(default, skip_serializing)]

@@ -25,7 +25,7 @@ pub fn export<'a>(
         let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let (sheet, format) = action.choose(&table, &request, viewer).await?;
-        request.query = validate_filters(&table, request.query).await?;
+        request.query = validate_filters(&table, request.query, viewer).await?;
         let shown = sheet.names();
         let matching = exported(&*engine, &table, &request).await?;
         let rows = Trace::new(engine.slug(), "export").query(matching.count()).await?;
@@ -56,7 +56,7 @@ pub fn plan_export<'a>(engine: Box<dyn ResourceEngine + 'a>, export: QueuedExpor
         let (model, viewer) = (engine.query()?.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
         let mut request = export.request().clone();
-        request.query = validate_filters(&table, request.query).await?;
+        request.query = validate_filters(&table, request.query, viewer).await?;
         let trash = RelatedTrash::read(model, viewer).await?;
         let sort = Sort::of(model, &table, &request.query, trash)?;
         let matching = exported(&*engine, &table, &request).await?;
@@ -78,7 +78,7 @@ pub fn export_chunk<'a>(
         let sheet = export.sheet(action.sheet(&table, &export.request().options)?)?;
         let shown = sheet.names();
         let mut request = export.request().clone();
-        request.query = validate_filters(&table, request.query).await?;
+        request.query = validate_filters(&table, request.query, viewer).await?;
         let pages = Pages {
             model,
             matching: exported(&*engine, &table, &request).await?,

@@ -1,6 +1,5 @@
 use serde_json::Value;
 
-use super::filters::custom::FilterInput;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
 use super::{DEFAULT_FILTERS_COLUMNS, TableSpec};
@@ -163,8 +162,8 @@ impl TableSpec {
             ));
         }
         for filter in &self.filters {
-            if let Some(error) = filter.input().and_then(FilterInput::form_problem) {
-                problems.push(format!("{owner}'s `{}` filter: {error}", filter.filter().name()));
+            if let Some(input) = filter.input() {
+                problems.extend(input.form_problems(&format!("{owner}'s `{}` filter", filter.filter().name())));
             }
         }
         let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());

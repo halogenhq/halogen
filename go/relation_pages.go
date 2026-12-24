@@ -295,6 +295,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		Resource:      declared,
 		OptionLabels:  labels,
 		Records:       listing.Records,
+		FilterForms:   listing.FilterForms,
 		Can:           schema.RecordAbilities{},
 		RecordActions: schema.RecordActionStates{},
 		BulkActions:   schema.BulkActionNames{},
@@ -914,6 +915,19 @@ func invalidRecord(ctx context.Context) error {
 	invalid.Add(linkedField, messages.Message(ctx, "validation.record"))
 
 	return &web.InputError{Fields: invalid}
+}
+
+// The manager's table shows its filters on whichever page shows it.
+func (pg *resourcePages) relationFilterFieldOptions(r *web.Request) *web.Response {
+	mp, err := pg.bindManager(r, recordView)
+	if err != nil {
+		mp, err = pg.bindManager(r, recordEdit)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return mp.filterFieldOptions(r)
 }
 
 func (pg *resourcePages) relationFieldOptions(r *web.Request) *web.Response {

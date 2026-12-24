@@ -174,6 +174,22 @@ it('sizes a toast scene to its toasts again when their content changes size afte
     act(unmount);
 });
 
+it('is at rest only once its last button is pressed and what that opens shows', async () => {
+    watchResizes();
+    // jsdom has no layout to tell a hidden element by.
+    HTMLElement.prototype.checkVisibility ??= () => true;
+    const scene = scenes['../../../conformance/previews/tables/filters/select-filter-3.json'];
+    Object.assign(page, scenePage(scene));
+    vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
+    const { unmount } = await act(async () => render(<SceneView scene={scene} />));
+    const frame = { fonts: { status: 'loaded' }, getAnimations: () => [] } as unknown as Document;
+    let options: number | undefined;
+    void atRest(frame).then(() => (options = screen.queryAllByRole('option').length));
+    await vi.waitFor(() => expect(options).toBeDefined(), { timeout: 8000 });
+    expect(options).toBeGreaterThan(0);
+    act(unmount);
+}, 10_000);
+
 describe('atRest', () => {
     // `running` until its `end`, which an endless animation never reaches.
     function animation(endTime: number) {

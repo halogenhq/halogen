@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::{AssertsHalogenPages, ExportChoice, FormData, PassesMultiFactorChallenges, SubmitsHalogenForms, TestPanel};
 use crate::action::{DeleteAction, DeleteBulkAction};
+use crate::form::options::related_models;
 use crate::macro_support::{HasKey, StoredRecords};
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::key_segment;
@@ -500,16 +501,22 @@ where
             .filter(|resource| resource.identity().parent_model().is_none())
         {
             let relationships = resource.schema().relationships().into_iter();
-            let mut offers: Vec<(&str, &str, &str)> = relationships
+            let mut offers: Vec<(String, &str, &str)> = relationships
                 .filter(|(_, related)| *related == model)
-                .flat_map(|(name, _)| [("fields", name, ""), ("filters", name, "")])
+                .flat_map(|(name, _)| [("fields".to_owned(), name, ""), ("filters".to_owned(), name, "")])
                 .collect();
+            for (filter, form) in resource.schema().filter_forms() {
+                let related = related_models(form)
+                    .into_iter()
+                    .filter(|(_, related)| *related == model);
+                offers.extend(related.map(|(name, _)| (format!("filters/{filter}/fields"), name, "")));
+            }
             for field in resource.schema().form_fields() {
                 let types = field.morph().into_iter().flat_map(|morph| &morph.types);
                 offers.extend(
                     types
                         .filter(|(_, options)| options.model() == Some(model))
-                        .map(|(morph, _)| ("fields", field.name(), *morph)),
+                        .map(|(morph, _)| ("fields".to_owned(), field.name(), *morph)),
                 );
             }
             for (kind, name, morph) in offers {

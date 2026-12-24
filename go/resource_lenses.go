@@ -295,6 +295,7 @@ func (p *panel) lensRoutes(route *routing.Router, listed *resource) {
 			part, bulk := reading(route), pages.resolving((*resourcePages).bulkAction)
 			part.Post("/bulk-actions/{action}/"+formStateSegment, modalState(bulk)).Name("bulk-actions.form-state")
 			part.Get("/bulk-actions/{action}/fields/{field}/options", modalOptions(bulk)).Name("bulk-actions.fields.options")
+			part.Get("/filters/{filter}/fields/{field}/options", pages.resolving((*resourcePages).filterFieldOptions)).Name("filters.fields.options")
 			// A fixed segment would be as specific as /{record}/expansion.
 			route.Where("exports", routing.In(exportsRoute)).
 				Get("/{exports}/{file}", pages.transferHandler(false)((*resource).downloadExport)).Name(exportsRoute + ".show")
