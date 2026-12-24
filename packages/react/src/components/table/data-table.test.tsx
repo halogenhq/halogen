@@ -356,7 +356,9 @@ describe('cards', () => {
         expect(within(cards[0]).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
         // On the first line alone, so the lines under it take the card's width.
         expect(
-            within(cards[0]).getByRole('button', { name: /^Open actions for / }).closest('.float-end'),
+            within(cards[0])
+                .getByRole('button', { name: /^Open actions for / })
+                .closest('.float-end'),
         ).not.toBeNull();
     });
 

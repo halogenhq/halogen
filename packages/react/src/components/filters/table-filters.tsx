@@ -185,16 +185,16 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                     )}
                 >
                     {addable.length > 0 && (
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-7 w-28" />}>
+                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
                             <AddFilterMenu
                                 filters={addable}
                                 onAdd={(name) => setAdded([...added, name])}
-                                trigger={<Button type="button" variant="outline" size="sm" />}
+                                trigger={<Button type="button" variant="outline" />}
                             />
                         </Suspense>
                     )}
                     {deferred && (
-                        <Button type="submit" size="sm" className="ms-auto">
+                        <Button type="submit" className="ms-auto">
                             {t('table.filters.apply')}
                             {changes > 0 && (
                                 <StatusBadge>

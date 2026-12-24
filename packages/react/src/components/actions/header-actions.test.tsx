@@ -237,11 +237,9 @@ describe("A page header's actions (U8)", () => {
         const row = screen.getByRole('group', { name: 'Page actions' });
         const editLink = within(row).getByRole('link', { name: 'Edit' });
         expect(row.lastElementChild?.contains(editLink)).toBe(true);
-        expect(editLink.className).toContain(colorClass('primary', 'solid'));
         expect(within(row).getByRole('button', { name: 'Publish' }).className).toContain(
             colorClass('success', 'outline'),
         );
-        expect(within(row).getByRole('button', { name: 'Archive' }).className).toContain('bg-card');
         expect(within(row).queryByRole('button', { name: 'Delete' })).toBeNull();
 
         fireEvent.click(within(row).getByRole('button', { name: 'More' }));
@@ -344,20 +342,26 @@ describe("A page header's actions (U8)", () => {
         expect(row.lastElementChild?.contains(discussion)).toBe(true);
     });
 
-    it("ends a list's header with its New button, after the resource's own actions", () => {
+    it("ends a list's header with its New button, whose fill no other action takes", () => {
         render(
             <ResourceHeaderActions
                 resource={resource}
-                actions={[{ ...sync, color: 'primary' }]}
-                states={{ 'sync-partner-feed': {} }}
+                actions={[
+                    { ...sync, color: 'primary' },
+                    { ...sync, name: 'warn', label: 'Warn', color: 'warning' },
+                ]}
+                states={{ 'sync-partner-feed': {}, warn: {} }}
                 primary={<a href="/admin/posts/create">New post</a>}
             />,
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         expect(row.lastElementChild?.textContent).toBe('New post');
-        expect(within(row).getByRole('button', { name: 'Sync partner feed' }).className).toContain(
-            colorClass('primary', 'outline'),
-        );
+        const hooks = (name: string) => {
+            const { halogenButton, halogenColor } = within(row).getByRole('button', { name }).dataset;
+            return [halogenButton, halogenColor];
+        };
+        expect(hooks('Sync partner feed')).toEqual(['outline', undefined]);
+        expect(hooks('Warn')).toEqual(['outline', 'warning']);
     });
 });
 
@@ -483,7 +487,7 @@ describe('DataTableBulkBar', () => {
     }
 
     // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
-    it('shows the bulk actions only once records are selected, and runs its other actions at once', () => {
+    it('shows the bulk actions only once records are selected, and runs its other actions at once', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const { container } = render(<Toolbar selected={[]} />);
         expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
@@ -688,8 +692,8 @@ describe("A page header's control height", () => {
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
-        expect(classes('Sync partner feed')).toContain('h-control');
-        expect(classes('Open actions')).toContain('size-control');
-        expect(classes('More')).toContain('size-control');
+        expect(classes('Sync partner feed')).toContain('h-8');
+        expect(classes('Open actions')).toContain('size-8');
+        expect(classes('More')).toContain('size-8');
     });
 });

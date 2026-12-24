@@ -22,9 +22,7 @@ export function DisplayPopover({ sheet, className, ...display }: Props) {
     return (
         <Popover presentation={sheet ? 'sheet' : 'popover'}>
             <PopoverTrigger
-                render={
-                    <Button variant="outline" className={cn('@max-md/list:w-8 @max-md/list:px-0', className)} />
-                }
+                render={<Button variant="outline" className={cn('@max-md/list:w-8 @max-md/list:px-0', className)} />}
             >
                 <Settings2Icon aria-hidden="true" />
                 <span className="@max-md/list:sr-only">{t('table.display')}</span>

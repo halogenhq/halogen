@@ -25,7 +25,7 @@ import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Item, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -123,7 +123,7 @@ export function CardBox({
                     // The click only widens the target of the card's own link and checkbox, which take the keys.
                     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                     <Item
-                        variant={selected ? 'muted' : 'outline'}
+                        variant="outline"
                         render={<Box />}
                         role={isCell ? 'gridcell' : undefined}
                         data-record-row={isCell ? undefined : state.key}
@@ -132,7 +132,7 @@ export function CardBox({
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative min-w-0 bg-card has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
+                            '@container group/card relative min-w-0 bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
@@ -170,8 +170,8 @@ export const RecordCard = memo(
                 )}
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
                     actions too. */}
-                <ItemContent className="block min-w-0 space-y-1">
-                    <div className="float-end ms-2 -mt-0.5 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                <ItemContent className="block min-w-0 space-y-1.5">
+                    <div className="float-end ms-2 -mt-0.5 -mb-1 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
                         {rows.expands && rows.expandToggle(state, true)}
                         {rows.actions(state, 'inline')}
                     </div>
@@ -282,13 +282,14 @@ function Placed({
         <>
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
-                // rather than to their longest word.
-                <ItemTitle
+                // rather than to their longest word. They are blocks here, so that only the first line makes room for the
+                // actions, but for an icon's row.
+                <div
                     data-column={title.name}
-                    className="line-clamp-none flex w-auto max-w-full wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-2"
+                    className="leading-snug font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-2 [&_a>span:not(:has(>svg))]:inline [&_span:has(>svg)]:flex [&_span:has([data-cell-description]):not(:has(>svg))]:block"
                 >
                     {cardCell(title, record)}
-                </ItemTitle>
+                </div>
             )}
             {description && (
                 <div data-column={description.name} className="flex min-w-0 text-muted-foreground">

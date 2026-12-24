@@ -12,7 +12,7 @@ type Props = {
     selectPage: ReactNode;
     // Under the page's top bar as the list scrolls, but in a dialog, whose rows scroll under its own heading.
     sticky: boolean;
-    // Under a board, whose cards then stay in place as it shows, at the window's end.
+    // Under a board, whose cards then stay in place as it shows, at the window's end, over a phone's bar of page actions.
     below?: boolean;
 };
 
@@ -33,7 +33,7 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
                             selecting && sticky && !below && 'sticky top-(--sticky-offset) z-10 bg-background',
                             selecting &&
                                 below &&
-                                'sticky bottom-4 z-10 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
+                                'sticky bottom-(--toast-offset-bottom) z-10 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
                         )}
                     >
                         {selectPage && (

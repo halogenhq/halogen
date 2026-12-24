@@ -127,7 +127,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
         <div className="flex flex-col gap-2">
             <Button
                 variant="ghost"
-                className="-ms-2.5 max-w-full self-start text-muted-foreground"
+                className="-ms-2.5 max-w-full max-sm:-my-2 self-start text-muted-foreground"
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}

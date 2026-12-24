@@ -164,11 +164,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     </PaginationItem>
                                 )}
                                 <PaginationItem>
-                                    <Button
-                                        variant="outline"
-                                        disabled={!next}
-                                        onClick={() => next && turn(next)}
-                                    >
+                                    <Button variant="outline" disabled={!next} onClick={() => next && turn(next)}>
                                         <span className={turnLabel}>{t('table.pagination.next')}</span>
                                         <ChevronRightIcon data-icon="inline-end" className="rtl:rotate-180" />
                                     </Button>

@@ -423,17 +423,14 @@ export function DataTableGrid({
             <div
                 ref={frame}
                 data-halogen-density={layout.density}
-                className="group/table @container relative isolate overflow-hidden rounded-md border bg-card"
+                className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
             >
                 {!startEdge && <ScrollShadow side="start" />}
                 {!endEdge && <ScrollShadow side="end" />}
                 {bar && (
                     <div
                         ref={cover}
-                        className={cn(
-                            'flex border-b bg-card px-3 has-[>:empty]:hidden',
-                            headless ? 'h-10' : COVER,
-                        )}
+                        className={cn('flex border-b bg-card px-3 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
                     >
                         <div ref={bar.ref} className="flex min-w-0 flex-1" />
                     </div>
