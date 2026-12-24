@@ -28,7 +28,9 @@
     const collapsible = $derived(panel.current.sidebar?.collapsible ?? 'icon');
     // The registry gives a sidebar that never collapses no variant, which the frame beside it reads, and lets it scroll
     // away with the page.
-    const fixed = $derived(collapsible === 'none' && { 'data-variant': 'inset', class: 'peer sticky top-0 h-svh p-2' });
+    const fixed = $derived(
+        collapsible === 'none' ? { 'data-variant': 'inset', class: 'peer sticky top-0 h-svh p-2' } : {},
+    );
 </script>
 
 {#if shell.overPage}
