@@ -185,7 +185,7 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
                                 {item(message, Boolean(message.parentId))}
                                 {(replies.length > 0 || replyTo === message.id) && (
                                     <ol
-                                        className="mt-3 ms-11 flex flex-col gap-3 border-s ps-3"
+                                        className="mt-5 ms-11 flex flex-col gap-5"
                                         aria-label={t('discussions.replies', { count: replies.length })}
                                     >
                                         {replies.map((each) => (

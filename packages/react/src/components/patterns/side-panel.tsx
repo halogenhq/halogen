@@ -20,7 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
 import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
@@ -53,13 +53,13 @@ const SidePanelContext = createContext<Place | null>(null);
 const SidePanelHandle = lazyExport(() => import('@/components/patterns/side-panel-handle'), 'SidePanelHandle');
 
 // In pixels, until the user drags the panel to another width, which the browser keeps.
-const WIDTH = 448;
+const WIDTH = 384;
 
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it lies over the page without a backdrop, and closes as the page behind it changes: a non-modal sheet at
-// the end edge, or on a phone the whole window, which is modal, since its page is hidden. It ends at the on-screen
+// breakpoint it lies over the page, and closes as the page behind it changes: a non-modal sheet at
+// the end edge, or on a phone a modal one from the bottom, under the top bar's edge. It ends at the on-screen
 // keyboard, which would otherwise cover what the panel holds at its foot. The panel lives in the persistent layout, so a
 // docked one stays open from page to page while its owner does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
@@ -183,19 +183,30 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
             </div>
             {overPage && isOpen && (
                 <Sheet open modal={phone} closeOnOutsidePress={false} onOpenChange={(next) => !next && close()}>
-                    {/*
-                      The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal
-                      sheet leaves usable, so the sheet's content is UI SDK's, without one.
-                    */}
-                    <DialogContent
-                        ref={setSheet}
-                        initialFocus="[data-side-panel-title]"
-                        data-halogen-sheet=""
-                        style={{ '--side-panel-width': `${width}px` } as CSSProperties}
-                        className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-popover safe-area-pad text-sm text-popover-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
-                    >
-                        {content(true)}
-                    </DialogContent>
+                    {phone ? (
+                        <SheetContent
+                            side="bottom"
+                            showCloseButton={false}
+                            ref={setSheet}
+                            initialFocus="[data-side-panel-title]"
+                            data-halogen-sheet=""
+                            className="top-12 gap-0 rounded-t-xl safe-area-pad pt-0 data-[side=bottom]:bottom-(--keyboard-inset)"
+                        >
+                            {content(true)}
+                        </SheetContent>
+                    ) : (
+                        // The registry's SheetContent always draws a backdrop, which would cover the page that a
+                        // non-modal sheet leaves usable, so the sheet's content is UI SDK's, without one.
+                        <DialogContent
+                            ref={setSheet}
+                            initialFocus="[data-side-panel-title]"
+                            data-halogen-sheet=""
+                            style={{ '--side-panel-width': `${width}px` } as CSSProperties}
+                            className="fixed inset-y-0 end-0 bottom-(--keyboard-inset) flex w-(--side-panel-width) max-w-1/2 flex-col border-s bg-popover safe-area-pad ps-0 text-sm text-popover-foreground shadow-lg"
+                        >
+                            {content(true)}
+                        </DialogContent>
+                    )}
                 </Sheet>
             )}
         </>

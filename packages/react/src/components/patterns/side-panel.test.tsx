@@ -128,17 +128,17 @@ describe('the side panel', () => {
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const panel = await screen.findByRole('region', { name: 'Notes' });
-        expect(panel.style.width).toBe('448px');
+        expect(panel.style.width).toBe('384px');
         const handle = await screen.findByRole('separator', { name: 'Resize the panel' });
         expect(handle.getAttribute('aria-controls')).toBe(panel.id);
         handle.focus();
         fireEvent.keyDown(handle, { key: 'ArrowLeft' });
-        expect(panel.style.width).toBe('464px');
+        expect(panel.style.width).toBe('400px');
         cleanup();
 
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
-        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('400px');
     });
 
     it('closes over the page as a link visits a page or a write lands on another, and stays docked beside it', async () => {
@@ -224,11 +224,21 @@ describe('the side panel', () => {
         renderPage(768);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         const sheet = await screen.findByRole('dialog', { name: 'Notes' });
-        expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('448px');
-        expect(sheet.className).toContain('sm:w-(--side-panel-width)');
+        expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('384px');
+        expect(sheet.className).toContain('w-(--side-panel-width)');
         // UI SDK's dialog measures what the keyboard covers, which would hide the composer at the sheet's foot.
         expect(sheet.className).toContain('bottom-(--keyboard-inset)');
         expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
+        expect(document.querySelector('[data-slot="dialog-backdrop"]')).toBeNull();
+    });
+
+    it('comes up from the bottom of a phone over a backdrop, down to the on-screen keyboard', async () => {
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const sheet = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(sheet.dataset.side).toBe('bottom');
+        expect(sheet.className).toContain('data-[side=bottom]:bottom-(--keyboard-inset)');
+        expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
     });
 
     it('closes with the page whose owner leaves', async () => {
