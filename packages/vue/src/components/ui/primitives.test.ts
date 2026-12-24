@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import { settle } from '@ui-sdk/core/testing';
-import { fireEvent, screen, within } from '@testing-library/vue';
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick, ref } from 'vue';
+import { h, nextTick, ref, shallowRef, type Component } from 'vue';
+import { AttachmentTrigger } from '@/components/ui/attachment';
+import { BubbleContent } from '@/components/ui/bubble';
 import { Button } from '@/components/ui/button';
+import { ButtonGroupText } from '@/components/ui/button-group';
 import { Calendar } from '@/components/ui/calendar';
 import { CodeBlockCopyButton } from '@/components/ui/code-block';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { Item } from '@/components/ui/item';
+import { Marker } from '@/components/ui/marker';
 import { SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
@@ -282,8 +287,7 @@ describe('the rest', () => {
         await settle();
         expect(screen.getByText('Published')).toBeTruthy();
         await user.click(button('Close toast'));
-        await settle();
-        expect(screen.queryByText('Published')).toBeNull();
+        await waitFor(() => expect(screen.queryByText('Published')).toBeNull());
     });
 
     it('draws a button as the link of its render slot, with its classes and its children', () => {
@@ -302,6 +306,23 @@ describe('the rest', () => {
         const link = screen.getByRole('link', { name: 'Posts' });
         expect(link.dataset.slot).toBe('button');
         expect(link.classList).toContain('border-border');
+    });
+
+    it('draws the children of a render slot again with the component, their values tracked or not', async () => {
+        const draw = shallowRef('Posts');
+        const parts = [Button, Item, Marker, BubbleContent, AttachmentTrigger, ButtonGroupText];
+        render(() => () => {
+            const text = draw.value;
+            const slots = {
+                default: () => text,
+                render: ({ props, children }: { props: object; children: object }) => h('p', props, h(children)),
+            };
+            return parts.map((part) => h(part as Component, null, slots));
+        });
+        expect(screen.getAllByText('Posts')).toHaveLength(parts.length);
+        draw.value = 'Comments';
+        await nextTick();
+        expect(screen.getAllByText('Comments')).toHaveLength(parts.length);
     });
 
     it.each(Object.keys(scenes))('%s mounts without a warning', (name) => {

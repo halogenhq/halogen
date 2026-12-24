@@ -29,7 +29,8 @@ watch(
 const FROM_LISTENER = /event handler$|#runtime-[56]$/;
 
 onErrorCaptured((error, _, source) => {
-    if (FROM_LISTENER.test(source) || passes?.(error)) return;
+    // The server leaves a page that fails to the browser (`ssr.ts`), whose boundaries draw it.
+    if (import.meta.env.SSR || FROM_LISTENER.test(source) || passes?.(error)) return;
     console.error(error);
     failure.value = { error };
     return false;

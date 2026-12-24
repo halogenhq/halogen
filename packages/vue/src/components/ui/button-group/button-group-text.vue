@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAttrs, type FunctionalComponent, type HTMLAttributes } from 'vue';
 import { cn } from '@/lib/cn';
+import { useChildren } from '@/lib/use-children';
 
 defineOptions({ inheritAttrs: false });
 
@@ -16,7 +17,7 @@ const attrs = useAttrs();
 const classes =
     "flex items-center gap-2 rounded-lg border bg-muted px-2.5 text-sm font-medium [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4";
 const bound = () => ({ 'data-slot': 'button-group-text', ...attrs, class: cn(classes, className) });
-const children: FunctionalComponent = () => slots.default?.();
+const children = useChildren();
 </script>
 
 <template>

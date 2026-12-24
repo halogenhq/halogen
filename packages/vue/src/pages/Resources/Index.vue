@@ -4,7 +4,6 @@ import { actionsOf } from '@halogenhq/core/action-run';
 import { lazyPart } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
 
-const ListBand = lazyPart(chunks.listBand);
 // A simple resource's create and edit modal.
 const RecordModal = lazyPart(chunks.recordModal);
 
@@ -38,6 +37,7 @@ import SubNavigation from '@/components/sub-navigation.vue';
 import PartSuspense from '@/components/suspense.vue';
 import DataTableLoading from '@/components/table/data-table-loading.vue';
 import { COUNTS_PLACE } from '@/components/table/late-props';
+import ListBand from '@/components/widgets/list-band.vue';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout.vue';
 import { useRecordModalStart } from '@/lib/use-record-modal-start';
@@ -122,7 +122,8 @@ const List = () => {
         <div class="flex flex-col gap-3 sm:gap-5">
             <RenderHook hook="pageHeaderWidgetsBefore" />
             <Widgets :widgets="above" above-list />
-            <PartSuspense v-if="band"><ListBand :widget="band" /></PartSuspense>
+            <!-- Loaded with the page, so that the table under it keeps its place: only its chart arrives later. -->
+            <ListBand v-if="band" :widget="band" />
             <RenderHook hook="pageHeaderWidgetsAfter" />
             <RenderHook hook="listRecordsTableBefore" />
             <Deferred v-if="schema.table.lazyLoaded" :data="TABLE_PROPS">

@@ -20,7 +20,8 @@ declare module 'vitest' {
 }
 
 export default defineConfig({
-    plugins: [vue()],
+    // Without the templates' comments, as in production: a page that the tests hydrate comes from such a build.
+    plugins: [vue({ template: { compilerOptions: { comments: false } } })],
     resolve: {
         alias: [
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },

@@ -6,7 +6,7 @@ import { toKey } from '@/components/fields/select-parts';
 import { getJson } from '@/lib/http';
 
 // How long a dependent select waits for its parents' values to settle.
-export const DEBOUNCE_MS = 250;
+const DEBOUNCE_MS = 250;
 
 export type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
 

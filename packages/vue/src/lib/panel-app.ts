@@ -33,6 +33,8 @@ export const appOptions = {
         app.use(plugin);
         providePanel(app);
         if (el) app.mount(el);
+        // Vue logs what a part throws and draws a hole in its place. The server's render of the page fails instead.
+        else app.config.throwUnhandledErrorInProduction = true;
         return app;
     },
 };

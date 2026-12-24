@@ -19,8 +19,8 @@ import {
 } from './scale';
 
 // Where a series starts and ends over a row, which is the ends of its part of a stack. None where it has no figure.
-export type Span = { from: number; to: number };
-export type Series = {
+type Span = { from: number; to: number };
+type Series = {
     key: string;
     index: number;
     isProgress: boolean;

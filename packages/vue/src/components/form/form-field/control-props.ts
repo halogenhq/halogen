@@ -15,8 +15,6 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { hasHelperText, hasHint } from '@/components/fields/field-label';
 import type { FormContext } from './context';
 
-export type ControlBindings = ReturnType<typeof controlProps>;
-
 // What every control takes, with the listeners of its events.
 export function controlProps(
     component: FormField,

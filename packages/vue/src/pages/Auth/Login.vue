@@ -23,7 +23,7 @@ function hasRoomForLink(component: Component) {
 import { frameDraft, translator, withoutRequiredMarks, type AuthLoginProps, type SharedProps } from '@halogenhq/core';
 import { isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router } from '@inertiajs/vue3';
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onBeforeMount, onMounted, ref } from 'vue';
 import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import Icon from '@/components/icon.vue';
@@ -79,13 +79,17 @@ const focused = ref<string>();
 const submit = () => store.submit('post', url, { onSuccess: () => router.flushAll() });
 const remembers = () => store.getSnapshot().values.remember === true;
 
+// Before the fields mount, whose autofocus would take the focus from the plain form's field.
+onBeforeMount(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.closest(FRAME)) focused.value = active.name;
+});
+
 // As this form mounts, so that nothing typed while it renders is lost: the browser hands over no key before the render
 // that the new state starts is done.
 onMounted(() => {
     const plain = document.querySelector<HTMLFormElement>(FRAME);
     if (!plain) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLInputElement && plain.contains(active)) focused.value = active.name;
     const { fields } = store.getSnapshot();
     for (const [name, value] of Object.entries(frameDraft(new FormData(plain), panel.value.loginField))) {
         if (fields.some((field) => field.name === name)) store.setValue(name, value);

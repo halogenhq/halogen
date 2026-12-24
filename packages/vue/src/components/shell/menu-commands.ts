@@ -9,7 +9,7 @@ import { useAppearance } from '@/lib/use-appearance';
 import { useTenantMenu, useTenants } from '@/lib/use-tenant-menu';
 import { APPEARANCES, useUserMenu } from '@/lib/use-user-menu';
 
-export type MenuCommand = {
+type MenuCommand = {
     value: string;
     label: string;
     detail?: string;

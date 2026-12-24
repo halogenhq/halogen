@@ -57,11 +57,6 @@ export function useFoldsActions(): ComputedRef<boolean> {
     return computed(() => isPhone.value && isInHeader);
 }
 
-// Whether the header's actions have taken their place in a phone's bar, so that the layout moves none as it scrolls.
-export function useIsDocked(): ComputedRef<boolean> {
-    return inject(PAGE_DOCK, null)?.isDocked ?? computed(() => false);
-}
-
 // Where a phone's header puts its actions, for `DockedActions`: in the page's form's bar, or in a bar of their own when
 // one is the page's main action. Without either they stay beside the title.
 export function usePageDock(hasMain: MaybeRefOrGetter<boolean>): ComputedRef<DockPlace | undefined> {
