@@ -53,7 +53,7 @@ watch(
 
 // A list's filter reads its value from the query string, as text.
 const placed = () => (value ? ([Number(value.lat), Number(value.lng)] as [number, number]) : null);
-const container = useTemplateRef('map');
+const container = useTemplateRef('map-element');
 let map: LeafletMap | undefined;
 let marker: CircleMarker | undefined;
 let resize: ResizeObserver | undefined;
@@ -112,7 +112,7 @@ function useCenter() {
     <div class="@container flex flex-col gap-3" data-map-picker="">
         <!-- `isolate` keeps the map's panes under the form's sticky action bar. -->
         <div
-            ref="map"
+            ref="map-element"
             role="region"
             :aria-label="component.props.map"
             class="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
