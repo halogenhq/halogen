@@ -1,138 +1,156 @@
 // @vitest-environment jsdom
-import { type Chart } from '@halogenhq/core';
-import { router } from '@inertiajs/vue3';
-import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick, ref } from 'vue';
-import { ChartControls, ChartTools, ChartWidget } from '@/components/widgets/chart';
-import { page } from '@/test/page';
-import { render } from '@/test/render';
+import { type Chart } from "@halogenhq/core";
+import { router } from "@inertiajs/vue3";
+import { fireEvent, screen, waitFor, within } from "@testing-library/vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { h, nextTick, ref } from "vue";
+import { ChartControls, ChartTools, ChartWidget } from "@/components/widgets/chart";
+import { page } from "@/test/page";
+import { render } from "@/test/render";
 
 const { panel } = page.props;
 let unmount = () => {};
 const cleanup = () => unmount();
 
 beforeEach(() => {
-    page.props.panel = { ...panel!, locale: 'en-US', formattingLocale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' };
+  page.props.panel = {
+    ...panel!,
+    locale: "en-US",
+    formattingLocale: "en-US",
+    timezone: "Asia/Ho_Chi_Minh",
+  };
 });
 
 afterEach(() => {
-    page.props.panel = panel;
-    vi.restoreAllMocks();
+  page.props.panel = panel;
+  vi.restoreAllMocks();
 });
 
 const weekly: Chart = {
-    type: 'bar',
-    labels: ['2026-11-23', '2026-11-30'],
-    datasets: [{ label: 'Posts', data: [3, 5] }],
-    interval: 'week',
-    partial: true,
+  type: "bar",
+  labels: ["2026-11-23", "2026-11-30"],
+  datasets: [{ label: "Posts", data: [3, 5] }],
+  interval: "week",
+  partial: true,
 };
 
-function draw(data: Chart, heading: string | null = 'Posts') {
-    ({ unmount } = render(() => {
-        const withData = ref(false);
-        return () => [
-            h(ChartTools, {
-                data,
-                heading,
-                withData: withData.value,
-                'onUpdate:withData': (next: boolean) => (withData.value = next),
-            }),
-            h(ChartWidget, { data, heading, withData: withData.value }),
-        ];
-    }));
+function draw(data: Chart, heading: string | null = "Posts") {
+  ({ unmount } = render(() => {
+    const withData = ref(false);
+    return () => [
+      h(ChartTools, {
+        data,
+        heading,
+        withData: withData.value,
+        "onUpdate:withData": (next: boolean) => (withData.value = next),
+      }),
+      h(ChartWidget, { data, heading, withData: withData.value }),
+    ];
+  }));
 }
 
-const showData = () => fireEvent.click(screen.getByRole('button', { name: 'Show the data' }));
+const showData = () => fireEvent.click(screen.getByRole("button", { name: "Show the data" }));
 
 function legend() {
-    const list = within(screen.getByRole('list', { name: 'Posts legend' }));
-    return list.getAllByRole('listitem').map((item) => item.textContent.trim());
+  const list = within(screen.getByRole("list", { name: "Posts legend" }));
+  return list.getAllByRole("listitem").map((item) => item.textContent.trim());
 }
 
-function fire(name: 'start' | 'finish', method: string) {
-    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
-    return nextTick();
+function fire(name: "start" | "finish", method: string) {
+  document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
+  return nextTick();
 }
 
-describe('ChartWidget', () => {
-    it('names its drawing and its legend after the chart', async () => {
-        draw({ ...weekly, datasets: [...weekly.datasets, { label: 'Drafts', data: [1, 2] }] });
-        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
-        expect(legend()).toEqual(['Posts', 'Drafts']);
-    });
+describe("ChartWidget", () => {
+  it("names its drawing and its legend after the chart", async () => {
+    draw({ ...weekly, datasets: [...weekly.datasets, { label: "Drafts", data: [1, 2] }] });
+    expect(await screen.findByRole("application", { name: "Posts" })).toBeTruthy();
+    expect(legend()).toEqual(["Posts", "Drafts"]);
+  });
 
-    it("lists a pie's slices in its legend, and leaves one series without one", async () => {
-        draw({ type: 'pie', labels: ['Zebra', 'Ant'], datasets: [{ label: 'Posts', data: [3, 5] }] });
-        expect(legend()).toEqual(['Zebra', 'Ant']);
-        cleanup();
-        draw(weekly);
-        expect(screen.queryByRole('list')).toBeNull();
-    });
+  it("lists a pie's slices in its legend, and leaves one series without one", async () => {
+    draw({ type: "pie", labels: ["Zebra", "Ant"], datasets: [{ label: "Posts", data: [3, 5] }] });
+    expect(legend()).toEqual(["Zebra", "Ant"]);
+    cleanup();
+    draw(weekly);
+    expect(screen.queryByRole("list")).toBeNull();
+  });
 
-    it('lists its values with each bucket in full, and says that the last one is still in progress', async () => {
-        draw(weekly);
-        await showData();
-        const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);
-        expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
-    });
+  it("lists its values with each bucket in full, and says that the last one is still in progress", async () => {
+    draw(weekly);
+    await showData();
+    const rows = screen.getAllByRole("rowheader").map((header) => header.textContent);
+    expect(rows).toEqual(["Nov 23, 2026", "Nov 30, 2026 (so far)"]);
+  });
 
-    it('keeps its values folded, named after the chart once they show', async () => {
-        draw(weekly);
-        expect(screen.queryByRole('table')).toBeNull();
-        await showData();
-        expect(screen.getByRole('button', { name: 'Hide the data' }).getAttribute('aria-expanded')).toBe('true');
-        expect(within(screen.getByRole('group', { name: 'Data of Posts' })).getByRole('table')).toBeTruthy();
-    });
+  it("keeps its values folded, named after the chart once they show", async () => {
+    draw(weekly);
+    expect(screen.queryByRole("table")).toBeNull();
+    await showData();
+    expect(
+      screen.getByRole("button", { name: "Hide the data" }).getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(
+      within(screen.getByRole("group", { name: "Data of Posts" })).getByRole("table"),
+    ).toBeTruthy();
+  });
 
-    it('shows its empty state, with the link to where its data comes from', async () => {
-        draw({
-            ...weekly,
-            labels: [],
-            datasets: [],
-            emptyState: { heading: 'No posts yet', action: { label: 'Write a post', url: '/admin/posts/create' } },
-        });
-        expect(screen.getByText('No posts yet')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Write a post' }).getAttribute('href')).toBe('/admin/posts/create');
-        expect(screen.queryByRole('img')).toBeNull();
+  it("shows its empty state, with the link to where its data comes from", async () => {
+    draw({
+      ...weekly,
+      labels: [],
+      datasets: [],
+      emptyState: {
+        heading: "No posts yet",
+        action: { label: "Write a post", url: "/admin/posts/create" },
+      },
     });
+    expect(screen.getByText("No posts yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Write a post" }).getAttribute("href")).toBe(
+      "/admin/posts/create",
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+  });
 
-    it('holds the height that the chart takes', async () => {
-        const { container } = render(() => () => h(ChartWidget, { data: weekly, size: 'compact' }));
-        expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('160px');
+  it("holds the height that the chart takes", async () => {
+    const { container } = render(() => () => h(ChartWidget, { data: weekly, size: "compact" }));
+    expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe(
+      "160px",
+    );
+  });
+
+  it("reloads its own prop with the filter that the user picks, once the save in flight has finished", async () => {
+    const reload = vi.spyOn(router, "reload").mockImplementation(() => {});
+    const filter = {
+      value: "week",
+      options: [
+        { value: "week", label: "Last 12 weeks" },
+        { value: "year", label: "This year" },
+      ],
+    };
+    render(
+      () => () =>
+        h(ChartControls, {
+          data: { ...weekly, filter },
+          name: "posts-per-week",
+          prop: "widget:posts-per-week",
+          heading: "Posts",
+          open: true,
+        }),
+    );
+    await fire("start", "patch");
+    await fireEvent.keyDown(screen.getByRole("combobox", { name: "Filter Posts" }), {
+      key: "ArrowDown",
     });
+    await fireEvent.click(await screen.findByRole("option", { name: "This year" }));
+    await nextTick();
+    expect(reload).not.toHaveBeenCalled();
 
-    it('reloads its own prop with the filter that the user picks, once the save in flight has finished', async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        const filter = {
-            value: 'week',
-            options: [
-                { value: 'week', label: 'Last 12 weeks' },
-                { value: 'year', label: 'This year' },
-            ],
-        };
-        render(
-            () => () =>
-                h(ChartControls, {
-                    data: { ...weekly, filter },
-                    name: 'posts-per-week',
-                    prop: 'widget:posts-per-week',
-                    heading: 'Posts',
-                    open: true,
-                }),
-        );
-        await fire('start', 'patch');
-        await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), { key: 'ArrowDown' });
-        await fireEvent.click(await screen.findByRole('option', { name: 'This year' }));
-        await nextTick();
-        expect(reload).not.toHaveBeenCalled();
-
-        await fire('finish', 'patch');
-        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-        expect(reload.mock.calls[0][0]).toMatchObject({
-            only: ['widget:posts-per-week'],
-            data: { 'posts-per-week': { filter: 'year' } },
-        });
+    await fire("finish", "patch");
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(reload.mock.calls[0][0]).toMatchObject({
+      only: ["widget:posts-per-week"],
+      data: { "posts-per-week": { filter: "year" } },
     });
+  });
 });
