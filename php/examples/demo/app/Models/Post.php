@@ -28,6 +28,15 @@ final class Post extends Model
         });
     }
 
+    /** Whether the website shows the post to anyone: from its publication time through its last day. */
+    public function isPublic(): bool
+    {
+        return $this->published
+            && $this->visibility === Visibility::Public
+            && ($this->published_at === null || $this->published_at->isPast())
+            && ($this->expires_on === null || $this->expires_on->endOfDay()->isFuture());
+    }
+
     /** @return BelongsTo<Publication, $this> */
     public function publication(): BelongsTo
     {

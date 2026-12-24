@@ -935,8 +935,8 @@ final class Panel
     }
 
     /**
-     * Adds routes for those whom the panel lets in, under the tenant's path in a panel with tenants. They come before the
-     * panel's own, so `posts/calendar` is theirs rather than a post's page.
+     * Adds routes for those whom the panel lets in, directly under the panel's path, without the tenant in a panel that has
+     * them. They come before the panel's own, so `posts/calendar` is theirs rather than a post's page.
      *
      *     ->authenticatedRoutes(fn (Router $router) => $router->get('broken-links.csv', BrokenLinks::class)->name('broken-links'))
      *

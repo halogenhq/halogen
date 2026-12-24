@@ -27,6 +27,7 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('requires-multi-factor-authentication', [AdminPolicy::class, 'requiresMultiFactorAuthentication']);
         Gate::define('view-analytics', [AdminPolicy::class, 'viewAnalytics']);
         Gate::define('view-activity', [AdminPolicy::class, 'viewActivity']);
+        Gate::define('view-style-guide', [AdminPolicy::class, 'viewStyleGuide']);
         Gate::define('view-settings', [AdminPolicy::class, 'viewSettings']);
         Gate::define('update-settings', [AdminPolicy::class, 'updateSettings']);
         Gate::define('create-publication', [AdminPolicy::class, 'managePublications']);

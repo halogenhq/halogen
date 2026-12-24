@@ -6,8 +6,10 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\User;
+use Halogen\Ai\AccessToken;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 final class StaffSeeder extends Seeder
 {
@@ -34,5 +36,27 @@ final class StaffSeeder extends Seeder
             $joined = $this->at(-720 + $index * 30, 9);
             User::query()->create(['email_verified_at' => $joined, ...$member, 'password' => $password, 'created_at' => $joined]);
         }
+        $this->forgetToken($this->member('contributor@example.com'));
+    }
+
+    /**
+     * What a freelancer made for a script on his old laptop and forgot, which still writes his posts for ten days, until an admin
+     * revokes it from his Staff page.
+     */
+    private function forgetToken(User $writer): void
+    {
+        $made = $this->at(-80, 8);
+        AccessToken::query()->forceCreate([
+            'id' => Str::lower((string) Str::ulid($made)),
+            'panel' => 'admin',
+            'tokenable_type' => $writer->getMorphClass(),
+            'tokenable_id' => $writer->id,
+            'name' => 'Old laptop script',
+            'token' => '792817c2ec3a4359de8f47ce781aa6d992369476f0cdbc5901ae72380b09d4db',
+            'abilities' => ['read:posts', 'write:posts'],
+            'expires_at' => $this->at(10, 8),
+            'last_used_at' => $this->at(-61, 23, 40),
+            'created_at' => $made,
+        ]);
     }
 }

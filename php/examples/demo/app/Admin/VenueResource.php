@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\LocateOnMap;
+use App\Admin\Actions\ScheduleMeetup;
 use App\Admin\Components\Location;
 use App\Admin\Components\MapPicker;
 use App\Admin\RelationManagers\VenueMeetups;
@@ -201,6 +202,7 @@ final class VenueResource extends Resource
     public function viewHeaderActions(Columns $venue): array
     {
         return [
+            ScheduleMeetup::class,
             UrlAction::make('Meetups nearby')
                 ->label(__('Meetups nearby'))
                 ->icon(Icon::Radar)

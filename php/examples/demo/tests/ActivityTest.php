@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use App\Admin\Actions\PurgeCache;
+use App\Enums\IssueStatus;
 use App\Enums\Role;
 use App\Jobs\ReindexPost;
+use App\Models\Issue;
 use App\Models\Post;
 use App\Models\Tag;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -125,4 +128,26 @@ it('keeps who logged in and who was refused a page', function () {
     TestCase::assertActivityLogged('logged_in', by: $editor);
     get('/admin/forge/activity')->assertForbidden();
     TestCase::assertActivityLogged('authorization_denied', by: $editor);
+});
+
+it("logs that a colleague's API token changed, and never the token", function () {
+    actingAs(persona(Role::Admin));
+    $member = persona(Role::Author);
+    $member->forceFill(['api_token' => $before = Str::random(40)])->save();
+    from("/admin/forge/staff/{$member->id}/edit")->patch("/admin/forge/staff/{$member->id}", [...$member->only('name', 'email', 'bio', 'timezone'), 'categories' => [], 'api_token' => $after = Str::random(40)])->assertSessionHasNoErrors();
+    $entry = ActivityLogEntry::query()->where('resource', 'staff')->where('record_key', (string) $member->id)->latest('id')->firstOrFail();
+
+    expect($member->refresh()->api_token)->toBe($after)->and($member->getRawOriginal('api_token'))->not->toContain($after);
+    foreach ([$entry->getAttributes(), historyOf("/admin/forge/staff/{$member->id}")] as $kept) {
+        $json = json_encode($kept, JSON_THROW_ON_ERROR);
+        expect($json)->toContain('api_token');
+        expect($json)->not->toContain($before, $after);
+    }
+});
+
+it("tells which language of an issue's preheader changed", function () {
+    actingAs(persona(Role::Admin));
+    $issue = Issue::query()->where('publication_id', 1)->where('status', IssueStatus::Draft)->firstOrFail();
+    from("/admin/forge/issues/{$issue->id}/edit")->patch("/admin/forge/issues/{$issue->id}", ['preheader' => ['vi' => 'Tuần này ở The Forge']])->assertSessionHasNoErrors();
+    expect(data_get(historyOf("/admin/forge/issues/{$issue->id}")[0], 'changes.*.field'))->toBe(['preheader.vi']);
 });

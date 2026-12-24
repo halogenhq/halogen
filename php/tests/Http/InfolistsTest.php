@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Section;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +90,15 @@ it('shows the record actions of the entries and the sections with their states',
         ->and(data_get(shownIn($featured->inertiaProps('resource.infolist.components'), 'Publishing'), 'headerActions.0'))->not->toHaveKey('state')
         ->and($featured->inertiaProps('entryUrls'))->toBe([]);
 });
+
+it('names a lazy section by its key, whatever its heading says', function (Section $section) {
+    $entry = TextEntry::computed('count', fn (): int => 1);
+    Infolist::make([$section->schema([$entry])]);
+    expect($entry->shown->lazy)->toBe('dates');
+})->with([
+    fn () => Section::make('Ngày và bình luận')->lazy()->key('dates'),
+    fn () => Section::make('Ngày và bình luận')->key('dates')->lazy(),
+]);
 
 it('loads a lazy section once it is asked for, and with the record in a modal', function () {
     config(['inertia.testing.ensure_pages_exist' => false]);

@@ -18,6 +18,7 @@ import {
     signIn,
     test,
 } from './support';
+import { forge } from './forge';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -460,10 +461,9 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await signIn(page, 'admin');
-    for (const [start, tab, end] of [
-        ['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview'],
-        ['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule'],
-    ] as const) {
+    const rows = [['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview']];
+    if (forge.hasOperations) rows.push(['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule']);
+    for (const [start, tab, end] of rows) {
         await page.goto(start);
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
         await row.getByRole('tab', { name: tab }).tap();

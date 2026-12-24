@@ -51,6 +51,7 @@ use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
@@ -681,4 +682,13 @@ it("paints, logs in and logs in one language on a tenant's host", function () {
     $log = wire(propsOf(get('http://forge.press.test/desk/activity'), 'ActivityIndexProps'));
     expect(data_get($log, 'records.data.*.event'))->toBe(['updated', 'logged_in'])
         ->and(array_values((array) data_get($log, 'recordUrls')))->toBe(["/desk/issues/{$issue->id}", null]);
+});
+
+it('keeps the routes of whoever is logged in outside the tenant', function () {
+    tenantPanel(fn (Panel $panel) => $panel->authenticatedRoutes(fn (Router $router) => $router->get('reports.csv', fn (): string => 'a report')->name('reports')));
+
+    get('/desk/reports.csv')->assertRedirect('/desk/login');
+    actingAs(user('admin'));
+    get('/desk/reports.csv')->assertOk()->assertSee('a report');
+    expect(route('halogen.desk.reports'))->toEndWith('/desk/reports.csv');
 });

@@ -27,6 +27,7 @@ use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
 use App\Admin\Pages\SettingsPage;
+use App\Admin\Pages\StaffLogin;
 use App\Admin\PostResource;
 use App\Admin\StaffResource;
 use App\Admin\SubscriberResource;
@@ -101,6 +102,7 @@ final class AdminPanelProvider extends PanelProvider
             ->icon(IconAlias::DashboardNavigationItem, Icon::Anvil)
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
             ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
+            ->login(StaffLogin::class)
             ->passwordReset()
             ->emailVerification()
             ->profile(ProfilePage::class)
@@ -214,7 +216,15 @@ final class AdminPanelProvider extends PanelProvider
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => $resource instanceof RedirectResource ? $additions->addColumns([
                 TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
             ]) : null)
-            ->userMenuItems([MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)]])
+            ->userMenuItems([
+                MenuItem::make('Style guide')->url('/style-guide')->openUrlInNewTab()->icon(Icon::BookOpen)->visibleFor('view-style-guide'),
+                // Writers pitch and draft in the contributors' portal, which their session opens as it is.
+                MenuItem::make('Contributor portal')->url('/write')->icon(Icon::PenLine)->visibleFor('view-portal'),
+            ])
+            // Writers start their pitches over, apart from the links above.
+            ->userMenuItems([
+                MenuItem::action(ClearMyDrafts::class), ...config('services.demo.reset_command') === null ? [] : [MenuItem::action(ResetDemo::class)],
+            ])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             // The month grid and the map need utilities that no component of the renderer uses.

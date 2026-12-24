@@ -128,7 +128,7 @@ it("says under a post's heading which old links lead to it", function () {
 });
 
 it('counts the links that lead nowhere for the editors, who download them', function () {
-    get('/admin/forge/redirects/broken-links')->assertRedirect('/admin/login');
+    get('/admin/redirects/broken-links')->assertRedirect('/admin/login');
     $slug = Post::query()->where('publication_id', 1)->valueOrFail('slug');
     assert(is_string($slug));
     Redirect::query()->create(['from_path' => '/posts/alive', 'to_path' => "/posts/{$slug}"]);
@@ -137,17 +137,17 @@ it('counts the links that lead nowhere for the editors, who download them', func
     actingAs(persona(Role::Editor));
     expect(hooksOf('/admin/forge/website/check-link', 'Halogen/Pages/Show')->json('props.renderHookProps'))->toContain([
         'count' => 1,
-        'url' => 'http://localhost/admin/forge/redirects/broken-links',
+        'url' => 'http://localhost/admin/redirects/broken-links',
         'lead' => '1 chuyển hướng không dẫn đến đâu.',
         'download' => 'Tải danh sách về',
     ]);
-    $list = get('/admin/forge/redirects/broken-links')->assertOk()->assertDownload('broken-links.csv');
+    $list = get('/admin/redirects/broken-links')->assertOk()->assertDownload('broken-links.csv');
     expect($list->streamedContent())->toBe("from_path,to_path\n/posts/rust-weekly,/posts/rust-in-2027\n");
 });
 
 it("leaves the broken links to the editors' eyes", function () {
     actingAs(persona(Role::Viewer));
-    get('/admin/forge/redirects/broken-links')->assertForbidden();
+    get('/admin/redirects/broken-links')->assertForbidden();
     expect(hookedOn('/admin/forge/website/check-link'))->not->toContain('BrokenLinksNotice');
 });
 

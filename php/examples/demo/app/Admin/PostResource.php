@@ -245,7 +245,7 @@ class PostResource extends Resource
                         Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
                     ]),
                     Grid::make()->schema([
-                        Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+                        Select::relationship($post->category->name)->label(__('Category'))->nullable()->editableFor('filePosts'),
                         Select::make($post->subcategory_id)
                             ->label(__('Subcategory'))
                             ->nullable()
@@ -254,6 +254,7 @@ class PostResource extends Resource
                     ]),
                     Select::relationship($post->reviewer->name)
                         ->label(__('Reviewer'))
+                        ->nullable()
                         ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
                         ->searchableColumns($reviewer->name, $reviewer->email)
                         ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
@@ -414,7 +415,7 @@ class PostResource extends Resource
                 TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
                 TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
             ]),
-            Section::make(__('Dates, words and comments'))->lazy()->collapsible()->schema([
+            Section::make(__('Dates, words and comments'))->lazy()->key('dates-words-and-comments')->collapsible()->schema([
                 TextEntry::make($post->created_at)->label(__('Created'))->since(),
                 TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
                 TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
@@ -525,6 +526,8 @@ class PostResource extends Resource
             ])
             // A board member reads the list, and nothing on it writes.
             ->readOnlyFor('readOnly')
+            // "Copy category to selected" reads the selection from a row, for whom no bulk action takes.
+            ->selectable()
             ->filtersFormWidth(Width::FourXl)
             ->recordActions([
                 Publish::class,

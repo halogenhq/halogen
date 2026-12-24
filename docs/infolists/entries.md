@@ -287,7 +287,7 @@ A long page may hold values that few people read. The :rust[`lazy`]:go[`Lazy`]:p
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/17]{meta='title="app/Admin/ProductResource.php"'}
 
-While the entries load, the section shows gray bars in their place. If a lazy section holds another one, each loads by itself.
+While the entries load, the section shows gray bars in their place. If a lazy section holds another one, each loads by itself.:php[ If you translate the heading with `__()`, name the section yourself, as in `key('search-engines')`.]
 
 ## Using an entry in a form
 

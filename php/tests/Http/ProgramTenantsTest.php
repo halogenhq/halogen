@@ -320,9 +320,9 @@ it('confirms a password on the host of the page that asks', function () {
     expect(stripslashes(html_entity_decode((string) get("{$home}/profile")->getContent())))->toContain("\"confirmUrl\":\"{$home}/confirm-password\"");
     $asks()->assertStatus(303)->assertRedirect("{$home}/confirm-password");
     $page = get("{$home}/confirm-password")->assertOk();
-    expect($page->inertiaProps('url'))->toBe("{$home}/confirm-password")->and($page->inertiaProps('cancelUrl'))->toBe("{$home}/profile");
+    expect($page->inertiaProps('url'))->toBe("{$home}/confirm-password")->and($page->inertiaProps('cancelUrl'))->toBe("{$home}/profile?new_token=1");
     postJson("{$home}/confirm-password", ['password' => 'wrong'])->assertJsonValidationErrors(['password']);
-    post("{$home}/confirm-password", ['password' => 'secret-password'])->assertRedirect("{$home}/profile");
+    post("{$home}/confirm-password", ['password' => 'secret-password'])->assertRedirect("{$home}/profile?new_token=1");
     $asks()->assertOk();
 
     get('http://press.test/press/confirm-password')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('url', 'http://press.test/press/confirm-password'));

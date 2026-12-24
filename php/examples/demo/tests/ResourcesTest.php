@@ -286,14 +286,14 @@ it('files a post under its section, for verified staff to review', function () {
     getJson('/admin/forge/posts/fields/subcategory_id/options?'.http_build_query(['parent' => $news->id]))->assertForbidden();
 });
 
-it('shows a meetup and an issue on Hanoi time in the list and the form, and the rest in the zone of the reader', function (Role $role, string $zone) {
+it('lists when an issue goes out on Hanoi time, and the meetups in the zone of the reader', function (Role $role, string $zone) {
     actingAs(persona($role));
 
-    foreach (['meetups' => 'starts_at', 'issues' => 'send_at'] as $slug => $column) {
+    foreach (['meetups' => ['starts_at', null], 'issues' => ['send_at', 'Asia/Ho_Chi_Minh']] as $slug => [$column, $own]) {
         $page = (array) json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
         $columns = data_get($page, 'props.resource.table.columns');
         expect(data_get($page, 'props.panel.timezone'))->toBe($zone)
-            ->and(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column))->toHaveKey('timezone', 'Asia/Ho_Chi_Minh');
+            ->and(data_get(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column), 'timezone'))->toBe($own);
     }
 })->with([[Role::Editor, 'Asia/Ho_Chi_Minh'], [Role::Viewer, 'Europe/Berlin']]);
 

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -48,8 +49,12 @@ final readonly class GuestAccess
     /** A request that no page follows, or that a page sends by itself, keeps the page open. */
     public static function refuse(Request $request, string $login): Response
     {
-        return $request->expectsJson() || SessionUse::isReload($request)
-            ? response()->json(['message' => 'Unauthenticated.'], HttpResponse::HTTP_UNAUTHORIZED)
-            : redirect()->guest(route($login));
+        if ($request->expectsJson() || SessionUse::isReload($request)) {
+            return response()->json(['message' => 'Unauthenticated.'], HttpResponse::HTTP_UNAUTHORIZED);
+        }
+        $asked = redirect()->guest(route($login));
+
+        // The host's login page is none of the panel's, so the browser leaves the panel for it.
+        return $login === 'login' ? Inertia::location($asked) : $asked;
     }
 }

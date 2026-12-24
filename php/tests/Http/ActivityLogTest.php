@@ -239,7 +239,8 @@ it('pages the timeline and the Activity page without a gap', function () {
         ->and(timeline("posts/{$post->id}", ['activity' => $next])->json('props.activity.data.0.event'))->toBe('run-109')
         ->and(timeline("posts/{$post->id}", ['activity' => base64_encode('{"id":"1 or 1","_pointsToNextItems":true}')])->json('props.activity.data.0.event'))->toBe('run-129');
 
-    expect(data_get(activity(['page' => 5]), 'records.data.0.event'))->toBe('run-29')
+    expect(data_get(activity(), 'resource.navigationLabel'))->toBe('Activity')
+        ->and(data_get(activity(['page' => 5]), 'records.data.0.event'))->toBe('run-29')
         ->and(data_get(activity(['page' => 5]), 'records.next_page_url'))->toContain('page=6')
         ->and(data_get(activity(['page' => 6]), 'records.next_page_url'))->toBeNull()
         ->and(data_get(activity(['page' => 9]), 'records.data'))->toBe([])
