@@ -43,6 +43,7 @@ type Props = {
     empty: ReactNode;
     // Under the heading that the cards stand under, the page's or the table's own.
     groupLevel: HeadingLevel;
+    isBrief?: boolean;
 };
 
 // A list's records as cards, in place of the table's rows.
@@ -59,6 +60,7 @@ export function ListCards({
     groupProps,
     empty,
     groupLevel,
+    isBrief,
 }: Props) {
     const t = useTranslator();
     const summaries = use(SummariesContext);
@@ -117,6 +119,7 @@ export function ListCards({
                             selectable={selectable}
                             loading={loading}
                             isLines={isLines}
+                            isBrief={isBrief}
                         />
                     )}
                     {run.group && groupSummaries(run.group)}

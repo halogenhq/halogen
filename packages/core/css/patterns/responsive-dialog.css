@@ -5,9 +5,8 @@
  */
 
 /* The page stays readable behind, since a confirmation often asks about what it shows. */
-[data-slot='dialog-overlay'],
-[data-slot='alert-dialog-overlay'],
-[data-slot='sheet-overlay'] {
+[data-slot='dialog-backdrop'],
+[data-slot='alert-dialog-backdrop'] {
     @apply bg-black/30 dark:bg-black/60;
     backdrop-filter: none;
 }

@@ -31,7 +31,7 @@ export type EmbeddedTable = {
     isCard?: boolean;
     // On the card of the answer that holds it, whose lines its rows are.
     isOnCard?: boolean;
-    // Its place is narrow whatever the window, so its records are cards.
+    // Its place is narrow whatever the window, so a record is a line of its title and its badge.
     isNarrow?: boolean;
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.

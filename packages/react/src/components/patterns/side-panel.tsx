@@ -127,7 +127,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                             ref={heading}
                             tabIndex={-1}
                             data-side-panel-title=""
-                            className="text-base font-semibold text-foreground outline-none"
+                            className="text-base font-medium text-foreground outline-none"
                         >
                             {opened.title}
                         </Title>

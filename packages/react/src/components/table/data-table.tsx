@@ -366,6 +366,7 @@ export function ListTable({
             columns={shownColumns}
             linkColumn={linkColumns[0]}
             loading={loading}
+            isBrief={embedded?.isNarrow}
             groupLevel={embedded || resource.table.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : 'h2'}
             tableRef={elements.tableElement}
             bar={bar}

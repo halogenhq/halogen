@@ -14,6 +14,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
@@ -64,7 +65,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
 
     if (shown) {
         return (
-            <section aria-label={view.title}>
+            <section aria-label={view.title} className="p-px">
                 <Card size="sm">
                     <CardHeader>
                         <CardTitle>
@@ -77,14 +78,14 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
     }
 
     return (
-        <section aria-label={view.title}>
+        <section aria-label={view.title} className="p-px">
             <Card size="sm" className="gap-0 py-0">
-                <CardHeader className="items-center border-b py-2">
-                    <CardTitle>
+                <CardHeader className="px-4 py-2">
+                    <CardTitle className="self-center">
                         <h4>{view.title}</h4>
                     </CardTitle>
                     {view.url && (
-                        <CardAction className="-me-1.5 self-center">
+                        <CardAction className={cn('-me-1.5 self-center', !view.description && 'row-span-1')}>
                             <Button variant="ghost" size="sm" render={<Link href={view.url} />}>
                                 {t('assistant.screen.open')}
                             </Button>
@@ -96,7 +97,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                     <ScreenView view={view} place="answer" />
                 </CardContent>
                 {screensUrl && (
-                    <CardFooter className="flex-wrap gap-2">
+                    <CardFooter className="flex-wrap gap-2 px-4">
                         <Button
                             variant="outline"
                             size="sm"

@@ -1,4 +1,4 @@
-import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+import { recordUrl, type Records, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
     const embedded: EmbeddedTable = {
         namespace,
         prop: '',
-        withoutPagination: !data.paginated,
+        withoutPagination: !data.paginated || hasOnePage(data.records),
         withoutToolbar: inAnswer,
         isOnCard: inAnswer,
         isNarrow: inAnswer && isNarrow,
@@ -85,5 +85,7 @@ function useNarrow() {
     }, []);
     return { ref, isNarrow };
 }
+
+const hasOnePage = (records: Records) => 'last_page' in records && records.last_page <= 1;
 
 const NO_RUNNER = { run: () => {}, running: null, modal: null };

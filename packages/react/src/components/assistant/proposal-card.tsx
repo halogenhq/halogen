@@ -41,7 +41,7 @@ export function ProposalCard({
     };
     const alone = calls.length === 1;
     return (
-        <section aria-label={t('assistant.proposal.heading')}>
+        <section aria-label={t('assistant.proposal.heading')} className="p-px">
             <Card size="sm">
                 {calls.map((call, index) => {
                     const proposal = call.approval?.descriptor;

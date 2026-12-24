@@ -38,7 +38,15 @@ type Place = 'page' | 'answer';
 export function ScreenView({ view, place }: { view: View; place: Place }) {
     if (place === 'answer') {
         return view.parts.map((part, index) => (
-            <div key={index} className={cn('min-w-0 border-b last:border-b-0', part.type !== 'table' && 'p-3')}>
+            <div
+                key={index}
+                className={cn(
+                    'min-w-0',
+                    // A table's records start with a rule of their own.
+                    (part.type !== 'table' || part.heading) && 'border-t',
+                    part.type !== 'table' && 'px-4 py-3',
+                )}
+            >
                 <Part part={part} index={index} place={place} />
             </div>
         ));
@@ -146,7 +154,7 @@ function DataPart({ part, index, place }: PartProps) {
     // A table is framed as a table, under its own heading, and figures share a card, whose header has theirs.
     if (part.type === 'table') {
         return (
-            <section aria-label={part.heading} className={cn(place === 'answer' && !data && 'p-3')}>
+            <section aria-label={part.heading} className={cn(place === 'answer' && !data && 'px-4 py-3')}>
                 {body}
             </section>
         );
