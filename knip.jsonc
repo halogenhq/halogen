@@ -38,9 +38,9 @@
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
-        // No page imports the parts yet, so each is an entry.
+        // No page imports the parts yet, so each is an entry, and the docs include `samples`.
         "packages/vue": {
-            "entry": ["cn.config.mjs", "src/lib/*.ts", "src/components/*.vue", "src/components/ui/*/index.ts"],
+            "entry": ["cn.config.mjs", "samples/**/*.{ts,vue}", "src/lib/*.ts", "src/components/*.vue", "src/components/ui/*/index.ts"],
             "vite": { "config": ["vite.preview.config.ts"] }
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.

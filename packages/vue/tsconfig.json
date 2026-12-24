@@ -13,8 +13,16 @@
         "allowImportingTsExtensions": true,
         "skipLibCheck": true,
         "paths": {
-            "@/*": ["./src/*"]
+            "@/*": ["./src/*"],
+            // The docs' samples import the package as a host does.
+            "@halogenhq/vue": ["./src/index.ts"]
         },
+        // Each sample's folder holds what a host keeps in `resources/js`, beside the props types of Rust Shop.
+        "rootDirs": [
+            "./samples/customization/custom-components/halogen",
+            "./samples/panels/custom-pages/halogen",
+            "../../rust/examples/shop/resources/js/halogen"
+        ],
         "types": ["vite/client", "node"]
     },
     "vueCompilerOptions": {
@@ -24,6 +32,7 @@
     },
     "include": [
         "src",
+        "samples",
         "preview",
         "lucide.config.ts",
         "vite.config.ts",
