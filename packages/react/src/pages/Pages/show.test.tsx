@@ -39,7 +39,7 @@ it("asks which value to keep when another save overtook the page's, and saves th
     const conflict = { theirs: { site_name: 'The Kiln' }, version: 'v2' };
     await act(async () => options?.onSuccess?.({ props: {}, flash: { conflict } } as never, undefined as never));
     expect(await screen.findByRole('alertdialog', { name: 'Someone else saved changes first' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Take theirs' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use theirs' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await vi.waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(patch.mock.calls[1][1]).toEqual({ site_name: 'The Kiln', version: 'v2' });
@@ -66,7 +66,7 @@ it("lists a profile's sections, the panel's own among them, and holds each form'
     }
     const cardOf = (button: string) => screen.getByRole('button', { name: button }).closest('[data-halogen-card]');
     expect(cardOf('Save changes')?.textContent).toContain('About you');
-    expect(cardOf('Update password')).not.toBe(cardOf('Save changes'));
+    expect(cardOf('Save')).not.toBe(cardOf('Save changes'));
 });
 
 it('says that a save the network dropped was not saved, and sends it again', async () => {
@@ -83,7 +83,7 @@ it('says that a save the network dropped was not saved, and sends it again', asy
         options?.onFinish?.({} as never);
     });
     expect(screen.getByRole('alert').textContent).toContain('Not saved');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
     expect(patch).toHaveBeenCalledTimes(2);
 });

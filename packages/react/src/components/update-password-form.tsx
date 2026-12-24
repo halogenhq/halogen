@@ -41,7 +41,6 @@ export function UpdatePasswordForm() {
                         id={sectionId(t('auth.profile.password.title'))}
                         aside
                         title={t('auth.profile.password.title')}
-                        description={t('auth.profile.password.description')}
                     >
                         <FieldGroup>
                             {fields.map((name) => (

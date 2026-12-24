@@ -113,12 +113,7 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
             <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
                     <DialogTitle>{recordHeading(action, t) ?? t('imports.dialog.heading', { label })}</DialogTitle>
-                    <DialogDescription>
-                        {action.modalDescription ??
-                            t('imports.dialog.description', {
-                                max: new Intl.NumberFormat(locale).format(importer.maxRows),
-                            })}
-                    </DialogDescription>
+                    {action.modalDescription && <DialogDescription>{action.modalDescription}</DialogDescription>}
                 </DialogHeader>
                 <FieldGroup className={DIALOG_BODY}>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
@@ -136,7 +131,11 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                             {file && <span className="min-w-0 truncate font-medium text-foreground">{file.name}</span>}
                         </FileDropZone>
                         <FieldDescription id={`${id}-file-hint`}>
-                            {workbook ? t('imports.dialog.workbook') : t('imports.dropzone.hint')}
+                            {workbook
+                                ? t('imports.dialog.workbook')
+                                : t('imports.dropzone.hint', {
+                                      max: new Intl.NumberFormat(locale).format(importer.maxRows),
+                                  })}
                         </FieldDescription>
                         <FieldError errors={fileErrors.map((message) => ({ message }))} />
                     </Field>

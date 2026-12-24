@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const create = { type: 'action', name: 'create', label: 'New tag', isBuiltin: true, color: null } as unknown as Action;
-const attach = { type: 'action', name: 'attach', label: 'Attach', isBuiltin: true } as unknown as Action;
+const attach = { type: 'action', name: 'attach', label: 'Add existing', isBuiltin: true } as unknown as Action;
 
 const query: TableQuery = {
     search: null,
@@ -98,7 +98,7 @@ describe('RelationManagerTable', () => {
         expect(above.parentElement!.nextElementSibling!.contains(search), 'above the search field’s row').toBe(true);
         for (const actions of [above, beside]) {
             expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'justify-end']));
-            expect(within(actions).getByRole('button', { name: 'Attach' })).toBeTruthy();
+            expect(within(actions).getByRole('button', { name: 'Add existing' })).toBeTruthy();
         }
     });
 

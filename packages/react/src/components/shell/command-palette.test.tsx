@@ -394,7 +394,7 @@ describe('CommandPalette', () => {
     it('searches in a field named by its placeholder, over hints for its keys', () => {
         page();
         palette();
-        const input = screen.getByRole('combobox', { name: 'Type a page, an action or a record…' });
+        const input = screen.getByRole('combobox', { name: 'Search pages, actions and records' });
         expect(input.dataset.slot).toBe('command-input');
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
         // UI SDK wraps a key's name in a left-to-right isolate.

@@ -35,7 +35,7 @@ pub struct Table {
     /// alike, in turn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub default_sort_then: Vec<DefaultSort>,
-    /// Whether the create page offers "Create & create another".
+    /// Whether the create page offers "Create and add another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
     /// Whether the table can be searched: it has a column to search in. Otherwise the page shows no

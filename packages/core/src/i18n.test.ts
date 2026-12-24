@@ -37,7 +37,7 @@ describe('translator', () => {
 
     it('reads the Vietnamese catalog and uses its other form for every count', () => {
         const vi = wordsOf(vietnamese, 'vi');
-        expect(vi('resources.created')).toBe('Đã tạo.');
+        expect(vi('resources.created')).toBe('Đã tạo');
         expect(vi('imports.completed.body', { count: 1 })).toBe('Đã nhập 1 dòng.');
         expect(vi('imports.completed.body', { count: 3 })).toBe('Đã nhập 3 dòng.');
     });

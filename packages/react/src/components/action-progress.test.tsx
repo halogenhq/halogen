@@ -86,7 +86,7 @@ describe('ActionProgress', () => {
         expect(post).toHaveBeenCalledWith(retryUrl, {}, expect.objectContaining({ preserveScroll: true }));
 
         // No form shows why the server refuses it.
-        const title = 'Your last import here is still running. Import this file once it has finished.';
+        const title = 'Your last import is still running. Wait for it to finish.';
         post.mock.calls[0]?.[2]?.onError?.({ file: title });
         expect(toast).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title });
     });

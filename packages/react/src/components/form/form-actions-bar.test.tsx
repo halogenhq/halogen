@@ -39,8 +39,8 @@ describe('FormStatus', () => {
     ] as const)('says in one alert that a save failed, and offers to retry it (%s)', (failure, text) => {
         const onRetry = vi.fn();
         expect(status({ failure, errors: 1, isDirty: true, onRetry })).toBe('');
-        expect(screen.getByRole('alert').textContent).toBe(`${text}Retry`);
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(screen.getByRole('alert').textContent).toBe(`${text}Try again`);
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(onRetry).toHaveBeenCalledOnce();
     });
 

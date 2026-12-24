@@ -6771,7 +6771,7 @@
             "additionalProperties": false
         },
         "Notification": {
-            "description": "A message shown to the user as a toast, such as \"Saved.\", or kept in their notifications.",
+            "description": "A message shown to the user as a toast, such as \"Saved\", or kept in their notifications.",
             "properties": {
                 "actions": {
                     "description": "The links under the body, such as \"View\" for the record that the notification is about.",
@@ -9924,7 +9924,7 @@
                     "maximum": 9007199254740991
                 },
                 "createAnother": {
-                    "description": "Whether the create page offers \"Create & create another\".",
+                    "description": "Whether the create page offers \"Create and add another\".",
                     "type": "boolean"
                 },
                 "defaultGroup": {

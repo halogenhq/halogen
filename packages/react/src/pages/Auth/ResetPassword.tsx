@@ -66,6 +66,6 @@ ResetPassword.layout = (props: Props & SharedProps): PageLayout => {
                   title: t('auth.password_reset.expired.title'),
                   description: t('auth.password_reset.expired.description'),
               }
-            : { title: t('auth.password_reset.reset.title'), description: t('auth.password_reset.reset.description') },
+            : { title: t('auth.password_reset.reset.title') },
     ];
 };

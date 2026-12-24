@@ -1113,7 +1113,7 @@ type NavigationBadge struct {
 	Tooltip *string `json:"tooltip,omitzero"`
 }
 
-// Notification is a message shown to the user as a toast, such as "Saved.", or kept in their
+// Notification is a message shown to the user as a toast, such as "Saved", or kept in their
 // notifications.
 type Notification struct {
 	// Actions is the links under the body, such as "View" for the record that the notification is
@@ -1590,7 +1590,7 @@ type Table struct {
 	// CountLimit is the most records that the list counts: past it, the total reads as this many and
 	// more, and the list has no last page.
 	CountLimit *int64 `json:"countLimit,omitzero"`
-	// CreateAnother is whether the create page offers "Create & create another".
+	// CreateAnother is whether the create page offers "Create and add another".
 	CreateAnother *bool `json:"createAnother,omitzero"`
 	// DefaultGroup is the group of a list whose query names none.
 	DefaultGroup *DefaultSort `json:"defaultGroup,omitzero"`

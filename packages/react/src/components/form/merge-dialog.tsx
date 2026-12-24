@@ -28,7 +28,7 @@ type Props = {
     heading: string;
     description: string;
     fields: MergeField[];
-    // What choosing each side reads, as "Keep mine" and "Take theirs".
+    // What choosing each side reads, as "Keep mine" and "Use theirs".
     sides: Record<Side, string>;
     initial: Side;
     confirm: string;

@@ -50,7 +50,7 @@
                     "type": "array"
                 },
                 "toasts": {
-                    "description": "The toasts to show, in the order the request sent them, such as a save's \"Created.\" and the\ntoast of the resource's `after_create` hook beside it.",
+                    "description": "The toasts to show, in the order the request sent them, such as a save's \"Created\" and the\ntoast of the resource's `after_create` hook beside it.",
                     "items": {
                         "$ref": "./schema.schema.json#/$defs/Notification"
                     },

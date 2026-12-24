@@ -40,12 +40,7 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
     }, [url, state.denial]);
 
     return (
-        <Section
-            id={sectionId(t('auth.account_deletion.title'))}
-            aside
-            title={t('auth.account_deletion.title')}
-            description={t('auth.account_deletion.description')}
-        >
+        <Section id={sectionId(t('auth.account_deletion.title'))} aside title={t('auth.account_deletion.title')}>
             {state.denial ? (
                 <Alert role="note">
                     <InfoIcon aria-hidden />

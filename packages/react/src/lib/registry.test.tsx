@@ -175,10 +175,10 @@ describe('the host registry', () => {
         ]);
     });
 
-    it('shows a component that no asset module registers as unknown, and says why', () => {
+    it('shows a component that no asset module registers as unknown', () => {
         renderForm([{ ...picker, component: 'Missing' } as Component]);
         expect(screen.getByRole('alert').textContent).toBe(
-            'Unknown component MissingNo asset module registers Missing, since the panel loads none.',
+            "Unknown component MissingThis part didn't load. Reload the page.",
         );
     });
 
@@ -189,7 +189,7 @@ describe('the host registry', () => {
         renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as Component, picker]);
 
         expect((await screen.findByRole('alert')).textContent).toContain(
-            'The code of BrokenPicker failed to load. Check your connection, then try again.',
+            "This part didn't load. Check your connection and try again.",
         );
         fireEvent.click(screen.getByLabelText('Location'));
 
@@ -217,7 +217,7 @@ describe('the host registry', () => {
                 <p>Beside it</p>
             </PanelProvider>,
         );
-        expect((await screen.findByRole('alert')).textContent).toContain('Gauge stopped working.');
+        expect((await screen.findByRole('alert')).textContent).toContain('This part stopped working. Reload the page.');
         expect(screen.getByText('Beside it')).toBeTruthy();
 
         broken = false;

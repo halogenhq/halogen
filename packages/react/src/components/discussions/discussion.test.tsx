@@ -90,7 +90,7 @@ describe('DiscussionMessage', () => {
 
     it("keeps a deleted message's place without its text", () => {
         render(<DiscussionMessage message={message({ deleted: true, bodyHtml: '' })} />);
-        expect(screen.getByText('This message was deleted.')).toBeTruthy();
+        expect(screen.getByText('This message was deleted')).toBeTruthy();
     });
 });
 
@@ -135,7 +135,7 @@ describe('DiscussionSheet', () => {
         expect(await screen.findByText('Ship it')).toBeTruthy();
         expect(document.activeElement).toBe(composer);
         expect((composer as HTMLTextAreaElement).value).toBe('');
-        expect(screen.getByText("9 wasn't notified, because they can't see this.").getAttribute('role')).toBe('status');
+        expect(screen.getByText("9 wasn't notified, because they can't see this").getAttribute('role')).toBe('status');
     });
 
     it("reads out the others' new messages as the discussion reloads", async () => {

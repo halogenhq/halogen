@@ -36,7 +36,6 @@ export function AppAuthentication({
         <Factor
             icon={<SmartphoneIcon className="size-4" />}
             title={t('auth.multi_factor.app.label')}
-            description={t('auth.multi_factor.app.description')}
             isEnabled={app.isEnabled}
             details={
                 app.isEnabled &&

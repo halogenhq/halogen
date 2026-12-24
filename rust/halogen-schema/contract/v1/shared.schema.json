@@ -273,7 +273,7 @@
             "description": "Another user's acting as the logged-in user, which every page's banner shows with a way to stop.",
             "properties": {
                 "stopUrl": {
-                    "description": "Where \"Stop impersonating\" sends its `DELETE`.",
+                    "description": "Where \"Return to your account\" sends its `DELETE`.",
                     "type": "string"
                 }
             },

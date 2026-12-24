@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { grantText, VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field';
+import { FieldLegend, FieldSet } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
 // An identity provider grants a client access to a server alone, which the item names.
@@ -21,12 +21,9 @@ export function Clients({ state, url }: { state: AiAccessState; url: string }) {
 
     return (
         <FieldSet className="min-w-0">
-            <div className="flex min-w-0 flex-col gap-1">
-                <FieldLegend variant="label" className="mb-0">
-                    {t('ai.clients.title')}
-                </FieldLegend>
-                <FieldDescription>{t('ai.clients.description')}</FieldDescription>
-            </div>
+            <FieldLegend variant="label" className="mb-0">
+                {t('ai.clients.title')}
+            </FieldLegend>
             {state.clients.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('ai.clients.empty')}</p>
             ) : (
