@@ -18,7 +18,7 @@ A guarantee that one language gives at compile time and another at boot is the s
 ### D62: One Halogen over Laravel for Rust and Laravel for Go
 
 On 2026-12-11 the maintainer decided that Halogen becomes one product over several Laravel editions, designed as if it had been built for all of them from the start: it keeps everything it has, and it has one design in every language, with nothing written one way for Rust and another for Go and nothing bolted on. The decisions are final:
-- **Backends:** Laravel for Rust and Laravel for Go first, and PHP next, as the maintainer decided on 2026-12-20. The PHP edition has no phase and no date yet, and no release waits for it. The contract and the design are ready for any official Laravel edition after them.
+- **Backends:** Laravel for Rust and Laravel for Go first, and PHP next, as the maintainer decided on 2026-12-20. P78 builds it, and no release waits for it. The contract and the design are ready for any official Laravel edition after them.
 - **A neutral contract.** The wire is hand-written JSON Schema 2020-12 under `contract/v1/`, one file per area joined by file-relative `$ref`s, with no generator in the authoring loop and no language as its source (D1). It covers the UI schema, the page props and shared props, the paginator, flash and toasts, errors, the query-string grammar, uploads, broadcast events and the catalog. `@halogenhq/core`'s TypeScript is generated from it with json-schema-to-typescript; Rust's serde types and Go's `encoding/json/v2` types are hand-written, and each language's tests validate the corpus against the schema and round-trip every file.
 - **A symmetric layout:** `contract/`, `conformance/`, `packages/` (npm), `rust/` (the Cargo workspace: the crates and `rust/examples/{demo,shop}`), `go/`, `docs/` and `roadmap/` at the top level. `go/` holds the packages `halogen` (its root: the panel, the resource, plugins and the shared enums), the builders' area packages that mirror Rust's modules (`form`, `table`, `entries`, `action`, `widgets`, `export`, and `imports`, since `import` is a keyword), `schema`, `react`, `vue` and `svelte` (each renderer's bundle, a real copy) and `halogentest`, and `go/examples/{demo,shop}` as nested modules. The neutrality boundary covers the neutral library code and the contract's data: `contract/`, `conformance/`'s data and the runners that read it, `packages/core`, `packages/conformance`, the crates `halogen`, `halogen-schema` and `halogen-macros`, and the Go module's library packages apart from `go/react`. Application code and renderer bindings sit outside it by name: `rust/examples/**`, `go/examples/**`, the browser suite's configuration and specs, and each renderer's packages, `packages/react`, `rust/halogen-react` and `go/react` and Vue's and Svelte's beside them (D57); and what core reads from a language's tree (the `en` catalog, the renderer's build output, the string lint) moves to neutral places.
 - **The Go module** is `halogenhq.dev/halogen`, served from `go/` through a `go-import` meta tag on halogenhq.dev with the subdirectory field that Go 1.25 added. Its tags are `go/vX.Y.Z` on the same commit as `vX.Y.Z`, from 0.5.0 on, and its floor is Go 1.27, as Laravel for Go's is.
@@ -393,7 +393,7 @@ The contract:
 - **A renderer is an npm package with a package per backend:** the npm package renders the schema on one framework and builds its bundle once; each backend's package embeds that bundle and the renderer's generator stubs and implements the backend's `Renderer`. In v1 they are `@halogenhq/react`, the crate `halogen-react` and the Go package `halogenhq.dev/halogen/react`, with Vue's and Svelte's named the same way (`@halogenhq/vue`, `halogen-vue`, `halogenhq.dev/halogen/vue`, and `svelte` for each), and neither `halogen` names a framework. A panel chooses by type, `.renderer::<React>()` in Rust, and fails to boot without one unless it serves no UI; `HalogenServiceProvider::<React>` gives the installer and the generators the renderer before a panel exists, and Go's panel and package take the renderer as a value. The renderer selects the bundle, served at `/vendor/halogen-{id}/`, the framework half of the import map, the theme's stylesheet and the stubs. Halogen owns the neutral half of the import map (`@halogenhq/core`, its registry and `@inertiajs/core`).
 - **Plugins** without components of their own run on any renderer; components come in asset modules typed by their renderer (D32). Components and pages register by loaders and custom icons as lucide icon nodes, so a module's registrations read the same on every renderer.
 - **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. A custom page of either kind declares its header actions in Rust with P8's typed page actions, under the same authorization as a schema page's. Each backend keeps one type per kind; the module decides the technology.
-- **The theme contract** is Tailwind 4 with core's preset, D45's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
+- **The theme contract** is Tailwind 4 with core's preset, D96's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
 - **Conformance:** every renderer renders the schema corpus and hosts the suite's custom elements through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
 - **A boundary** keeps framework names and imports out of the neutral library code and the contract's data: `contract/`, `conformance/`'s data and the runners that read it, `packages/core`, `packages/conformance`, the crates `halogen`, `halogen-schema` and `halogen-macros`, and the Go module's library packages apart from `go/react`. Application code and renderer bindings sit outside it by name: `rust/examples/**`, `go/examples/**`, the browser suite's configuration and specs, and each renderer's packages, `packages/<renderer>`, `rust/halogen-<renderer>` and `go/<renderer>`. Authors keep the names out, oxlint's `no-restricted-imports` keeps the imports out, and `npm run check` proves that core and the conformance package depend on no UI framework.
 - **Complete renderers only.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in each backend's own tests, by those checks, and by the Vue and Svelte renderers of P71, each complete and held to the same suites as React's. No renderer ships half-built.
@@ -406,7 +406,7 @@ Amends:
 - **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
 - **D14, D15:** the form session and the custom components' props are core's; each renderer binds them.
 - **D16:** the must-v1 set adds P63, about 21.5 lane-days.
-- **D18:** every renderer draws its charts with Chart.js, whose model the schema's chart is (amended 2026-12-19).
+- **D18:** each renderer draws its charts with its framework's registry (D96).
 - **D31:** every renderer renders the corpus.
 - **D32:** asset modules are typed by renderer or as custom elements, and the boot check covers both.
 
@@ -533,7 +533,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 | Tests | The frameworks' HTTP fakes see every request | Each library brings an HTTP client of its own | Its own fakes |
 | Cost | Three adapters a language. #909's three are about 2,500 lines of Rust | An adapter for each library all the same | None in Rust, and no Go |
 
-In Rust, one adapter over the SDK replaced the three wires (P56 T56.17, D38). The wires came back while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4), and Go's stay for its SDK's bugs (P70 T70.60). A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types once its implementation is on it. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
+In Rust, one adapter over the SDK replaced the three wires (P56 T56.17, D38). The wires came back on Laravel 0.5.0 for the SDK's bugs (P82 T82.4), and Go's stay for its own (P70 T70.60). Laravel's `0.x` fixes the calls and the cut-off streams that Halogen reported. Both SDKs still lose a refusal, so the wires stay until a release doesn't. A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types once its implementation is on it. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
 
 The assistant meets the specification's "Agent interfaces" (D55) but for its part in a record's discussion, whose answer would have to hold what its least reader may see. That follows P56 in a phase of its own.
 
@@ -553,7 +553,7 @@ The maintainer chose dev-time MCP on 2026-12-05. The 1.0 compatibility promise c
 
 All of Halogen's AI is in v1, before the gate (D60): AI access (P54), the MCP server (P55), the in-panel assistant and its screens (P56) and dev-time MCP (P57). D46–D52 stand as the design: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and Halogen's v1 competes on being type-safe, complete, fast and AI-forward (D46).
 
-AI access, both MCP servers, the assistant, its tools and its screens are stable at 1.0. Only Go's provider layer is experimental while it waits for Laravel for Go's AI SDK (#741, U41). D60 defines the release terms.
+AI access, both MCP servers, the assistant, its tools and its screens are stable at 1.0. Only Go's provider layer is experimental until it moves onto Laravel for Go's AI SDK (U41, P70 T70.60). D60 defines the release terms.
 
 P54 was built in wave S, ahead of the rest, and ships in the 0.x releases; its review closes in wave Y5, where P55's tools run the acceptance checks that need a tool call.
 
@@ -629,7 +629,7 @@ The maintainer chose the complete v1 scope on 2026-12-12. The release gate cover
   - P66, the official plugins (D61);
   - P71, the Vue and Svelte renderers, built from the roadmap's Backlog row, which leaves the Backlog (D57).
 - **Stable at 1.0.** AI access (P54), the MCP server (P55), dev-time MCP (P57) and the HTTP API (P59) fall under the compatibility promise. Both MCP servers use the official SDKs (D68).
-- **The assistant's providers.** Rust's provider layer is Laravel for Rust's AI SDK (P56 T56.17). Only Go's ships experimental while Laravel for Go's (#741, U41) is outstanding. Its public API follows the framework's in the first Halogen minor whose Laravel for Go has the SDK, before or after 1.0, and until then it can change in a minor release. P21 T21.6 states the exception.
+- **The assistant's providers.** Rust's provider layer is Laravel for Rust's AI SDK (P56 T56.17). Only Go's ships experimental until it moves onto Laravel for Go's (U41, P70 T70.60). Its public API follows the framework's in the first Halogen minor whose Laravel for Go has the SDK, before or after 1.0, and until then it can change in a minor release. P21 T21.6 states the exception.
 - **The order** is in the roadmap's README: waves Y2 and Y3 finish the hardening and the open v1 tasks; Y4 builds P66 and P57, Y5 P55 and P59, Y6 P56, which runs before P66 (D80), and Y7 P71; Y8 verifies what Y4 to Y7 add (CI as the gate, a security review of their surface, and accessibility and visual baselines per renderer); then wave Z, with the schema freeze last, after P56's composition schema, P59's API and P71's renderers; then the gate and P21. In Go, P70's waves G11 to G13 port the same phases, and 1.0 tags Go only if P70 is done by then (D8).
 - **Releases keep coming:** 0.3.0 as soon as the maintainer finishes the GitHub App and trusted publishing, then a 0.x minor whenever `main` is green and has something to show (D8).
 
@@ -693,7 +693,7 @@ Amends:
 
 ### D66: A theme changes tokens and frozen hooks, against a versioned contract
 
-A theme is a plugin of kind `theme`: a package that changes D45's design tokens and writes rules on the frozen `data-halogen-*` hooks, and nothing else, with no components, scripts or markup. Its contract has a version: a theme declares the contract version it targets, boot refuses one that the panel's Halogen doesn't support, and `assert_theme_conforms` checks it against that version (known tokens and hooks only, contrast in both modes and densities). A lint refuses hard-coded colors in a theme's and a plugin's stylesheets. Layout options are tokens frozen in the contract (the sidebar's width, the content's width, radius and density) or they don't exist. What needs more than this is a plugin with renderer modules or custom kinds, never a theme, and the registry keeps refusing a built-in's name. The directory shows a theme in the screens that its author submits to the directory's spec (D65), a dashboard, a list and a form in both modes, so themes compare side by side, and its own runs check the theme against its contract on each Halogen release that it allows, by `assert_theme_conforms`.
+A theme is a plugin of kind `theme`: a package that changes the design tokens (D96) and writes rules on the frozen `data-halogen-*` hooks, and nothing else, with no components, scripts or markup. Its contract has a version: a theme declares the contract version it targets, boot refuses one that the panel's Halogen doesn't support, and `assert_theme_conforms` checks it against that version (known tokens and hooks only, contrast in both modes and densities). A lint refuses hard-coded colors in a theme's and a plugin's stylesheets. Layout options are tokens frozen in the contract (the sidebar's width, the content's width, radius and density) or they don't exist. What needs more than this is a plugin with renderer modules or custom kinds, never a theme, and the registry keeps refusing a built-in's name. The directory shows a theme in the screens that its author submits to the directory's spec (D65), a dashboard, a list and a form in both modes, so themes compare side by side, and its own runs check the theme against its contract on each Halogen release that it allows, by `assert_theme_conforms`.
 
 Why: themes limited to tokens survive upgrades (VS Code's, and Grafana's, where only hard-coded values broke in its visual refresh), while themes that reach into markup broke at Obsidian 1.0, Flarum 2.0 and Filament v4, and template themes need a checker per major (Ghost's gscan, WordPress's Theme Check and `theme.json` versions). A versioned contract gives the same guarantee to Halogen's tokens, and checking it needs no screen. Screens drawn from a package would need Shop's scenes and a browser per renderer in the directory's runs; an author's own screens of three fixed kinds show the same thing and keep the directory's checks to what they prove.
 
@@ -810,7 +810,7 @@ D8, D20 and D29 carry it, and D79 adds 1.0.
 On 2026-12-20 the maintainer decided:
 - **0.5.0 ships on Laravel 0.4:** laravel-rust 0.4.0 from crates.io and `go.laravel.com v0.4.0`.
 - **It is cut from a `release/0.5` branch.** `main` stays on Laravel's `0.x`, with its AI SDK.
-- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` kept P56 T56.17's adapter over `laravel::ai` until 2026-12-22, and has Halogen's own clients while [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) and [#1339](https://github.com/laravel/rust-framework/issues/1339) are open (P82 T82.4).
+- **Rust's assistant in 0.5 calls its providers through Halogen's own AI clients,** for Anthropic, OpenAI and Groq, because laravel-rust 0.4.0 has no AI SDK. `main` kept P56 T56.17's adapter over `laravel::ai` until 2026-12-22, and has Halogen's own clients since (D51).
 - **Halogen 0.6.0 moves to Laravel 0.5.**
 
 Why: the maintainer wants the features out without waiting for an unscheduled Laravel 0.5. A build on 0.4.0 fails only on `laravel::ai` in Rust, and on one IPv6 helper in Go.
@@ -1072,11 +1072,12 @@ Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order f
 
 ### D18: Charts
 
-Every renderer draws its charts with Chart.js, directly, with no wrapper package. The maintainer decided this on 2026-12-19 for P71, in place of each renderer's own choice, under which React drew with Recharts through shadcn's `chart.tsx`:
-- **One drawing.** Recharts is React's alone, so the Vue and Svelte renderers would draw the same schema with another library, and a chart would look different under each renderer, against D57's one design.
-- **No adapter.** The schema's chart is Chart.js's model: `labels` with `datasets`, and a point's `r` for a bubble. Chart.js has a controller for each of its types: line, bar, pie, doughnut, radar, polar area, scatter and bubble, with the area a filled line.
-- **Smaller.** Measured with esbuild, minified and Brotli 11, with React external: Recharts, over what `chart.tsx` imports, is 560 kB minified and 130 kB Brotli; Chart.js, with the eight controllers, their elements and scales, Filler, Legend and Tooltip, is 212 kB and 63 kB.
-- **Accessible and in the design.** The canvas carries `role="img"` with the chart's name, and each chart's "Show the data" table holds its values (D37). The tooltip is the design's own HTML through Chart.js's `external` hook, and the colors are core's tokens.
+Each renderer draws its charts through the `chart` component of shadcn's registry for its framework, on the library that the registry chose (D96). React's is `ChartContainer` on Recharts. P71 plans Vue's and Svelte's.
+
+- **One reading of the data.** Core's `@halogenhq/core/chart` holds what a chart says, such as its buckets, its empty state and its colours, so that a chart reads the same under each renderer.
+- **Accessible.** Each chart has a name, and its "Show the data" table holds its values (D37).
+
+Chart.js drew every renderer's charts from 2026-12-19 to 2026-12-24. It has one drawing for three frameworks and a smaller bundle, and it takes a canvas, a tooltip and a legend of Halogen's own beside a registry that has them.
 
 ### D20: Version floors
 
@@ -1113,19 +1114,19 @@ The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
 On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour not good enough and asked for a design system and a layout that never breaks, chosen on the evidence as the best for Halogen, with no hacks and no custom machinery, following neither Filament where it is only one option nor the maintainer's own preference. The audit, the inventory, the comparison with Filament and the reasons for each choice are in `roadmap/research/ui-audit-2026-12-08.md`. P64 builds it, alone, after wave O.
 
-It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), whose colours stay and whose brief and specimens go: its type, radius, spacing and layout values were never tokens, and the code drifted from them.
+It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04). D96 replaces this entry's own tokens, its patterns in core's CSS, its type sizes and the look of a list, a page and the shell. What stands below is what D96 keeps.
 
 **The layers.**
 - **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), exactly as the pinned shadcn CLI writes them. `components/ui/**` is never edited.
-- **Tokens:** shadcn's token names, with Halogen's additions for type roles, spacing and layout, layers, density, motion, the semantic colours and the surfaces, in `packages/core/css`. Halogen's components use no arbitrary values.
-- **Patterns:** one of each, its look in core's CSS and its behaviour in the renderer: page header, section, toolbar with priority-plus overflow, filter trigger with chips, selection bar, empty state, banner, description list, sticky action bar, status badge, and one colour map.
+- **Tokens:** shadcn's names, in `packages/core/css` (D96).
+- **Patterns:** one of each in the renderer, composed of the primitives: page header, section, toolbar with priority-plus overflow, filter trigger with chips, selection bar, empty state, banner, description list, sticky action bar, status badge. Core has the one colour map.
 - **Page templates:** list, form, View, dashboard, auth, error and custom pages, each made of the patterns.
 
 **The values.**
-- **Colour:** neutrals and the primary as D78 sets them; info in cyan; success, warning, danger and gray as semantic tokens; four surfaces per theme (chrome, inset, card, popover), a higher surface lighter in dark mode. Every pair is checked for contrast in both themes and both densities.
-- **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. Body text is 14/20 px, the registry's `text-sm`; small 12/16; section titles 16/24 semibold; page titles 28/34 semibold (20/28 on a phone); stat values 30/36.
+- **Colour:** neutrals and the primary as D78 sets them; info in cyan; success, warning, danger and gray as semantic tokens. Every pair is checked for contrast in both themes.
+- **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. The sizes are D96's.
 - **Shape and motion:** the registry's `--radius` and its scale; hairlines separate content and shadows mark floating surfaces; 100–220 ms, off under `prefers-reduced-motion`.
-- **Density:** `Panel::density(..)`, `Density::Comfortable` by default and `Density::Compact` as the option, one set of token overrides. On a coarse pointer every control and hit area is at least 44 px whatever the density, and nothing is under 24 px.
+- **Density:** `Panel::density(..)`, `Density::Comfortable` by default and `Density::Compact` as the option, through `--spacing`. On a coarse pointer every control and hit area is at least 44 px whatever the density, and nothing is under 24 px.
 
 **Layout.**
 - **Container first.** Every content region is a container, and what it holds responds to its width through container queries. Window breakpoints are for the shell alone: the sidebar, the top bar and the page's padding. No JavaScript copy of a breakpoint.
@@ -1141,18 +1142,20 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups (`roadmap/research/panel-redesign-2026-12-12.md`). Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
 
-- **The look stays.** Inter and JetBrains Mono, section cards and the layout stay. D78 changed the identity, its colours and the shell's sheet on 2026-12-16.
+- **The look stays.** Inter and JetBrains Mono, section cards and the layout stay. D78 changed the identity, its colours and the shell's sheet on 2026-12-16, and D96 the look itself on 2026-12-24.
 - **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
-- **Accessibility holds.** Text fields keep their 3:1 boundary, as `contrast.json` requires; dark mode drops the translucent fill that muddies them. A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone.
+- **Accessibility holds.** A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone. D96 sets the boundary of a field.
 
 ### D94: The panel's look stays and its parts are reworked by an audit
 
+D96 replaces the look that this entry kept, how loud a control is, the backdrop and the shape of a View page. The infolist's spans, the widths, the toolbar and the choice of a switch or a checkbox stand.
+
 On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
 
-- **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row. View keeps its stack of cards.
-- **A form's width:** a form without an aside is at most 48rem wide and a plain select at most 20rem, through `--form-width` and `--field-width-select`. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row.
+- **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 20rem. `max_width` still wins, and sections of repeaters or editors fill the page.
 - **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
-- **How loud a control is:** in dark mode a button keeps the hairline that it has in light mode, so that a field's edge stands out. A locked field has that hairline and no fill, and a dashed edge means a drop target alone.
+- **A locked field** has a hairline and no fill, and a dashed edge means a drop target alone.
 - **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.
 
 One component draws each repeated part: `patterns/button.tsx` for every button, `patterns/select.tsx` for a select's trigger and popup, `EmptyState`, one segmented control and one card. The lint refuses the registry's own button and select trigger elsewhere.
@@ -1161,7 +1164,7 @@ Why: a rule that callers repeat by hand drifts, and the audit counted 200 button
 
 Amends:
 - **D45:** motion is `--duration-fast` and what the registry's overlays set. The filters' one trigger may have promoted ones beside it. The infolist's default span changes.
-- **D57 and D66:** the theme contract is at version 3, without `--duration-base`, `--duration-slow`, `--inverse` and `--inverse-foreground`, which nothing read. `--overlay` drives every backdrop at black 10%.
+- **D57 and D66:** the theme contract is at version 3, whose tokens D96 names.
 - **P77 T77.2:** the dashed look of a locked field goes.
 
 ### D95: The selection bar covers the table's header
@@ -1178,7 +1181,33 @@ Why: the bar in the toolbar's row took the search and the filters away, stood in
 Amends:
 - **D45:** the selection bar's place and look.
 
+### D96: The panel is drawn with the shadcn registry's components
+
+On 2026-12-24 the maintainer compared directions drawn over the live panel, chose one, approved its nine pieces page by page and had it built in core, for every panel in every language. The colours are today's (D78).
+
+- **Stock components on UI SDK.** Each part is the registry's `ui-sdk-nova` component (D54). `components/ui/**` is never edited, a missing part comes from the registry, and Halogen's own components compose them, with classes for the layout. Where a drawing and a stock component differ by a few pixels, the component wins.
+- **The registry's token names.** Halogen adds only what the registry has no name for: `success`, `warning`, `info`, `gray`, `--primary-text`, `--control` for the edge of an unchecked control, and `--header-height`. Heights, gaps and density follow `--spacing`. The theme contract's version 3 lists them.
+- **Ground, frame and card.** The page is a raised frame on a darker sidebar, whose current item is a raised tile with no bar. Content sits on cards, and a card never holds a card.
+- **A page's header** has one filled button, and the rest are outlined. A title is 30/36 px, and 28/34 on a phone.
+- **A list is one card:** tabs, toolbar, column names, rows and pages. Where every tab has a badge and a chart stands above the list, the tabs' counts show large beside the chart, and only there.
+- **Colour says a state.** A badge is its colour's tint. A person's avatar without a picture has a tone that core picks from the name, the same everywhere.
+- **A phone** has a dock with the page's main action, targets of 44 px, inputs of 16 px and a list of rows on one card.
+- **Contrast.** A field's edge is soft, an unchecked checkbox, radio or switch keeps 3:1, and every edge does under `prefers-contrast: more`.
+- **Charts** use the registry's `chart` (D18).
+- **An application's own:** its primary, its density, the `data-halogen-*` hooks and the render hooks keep their names and places. What only it can decide, such as the order of its fields, is declared in The Forge and never in core.
+
+Why: Halogen's own tokens and classes were a second system beside the registry's. Each part drawn by hand had to follow it, and a second renderer would have had to copy both. The registry's names and parts are ones that P71 can port as they are.
+
+Amends:
+- **D18:** the registry's chart in each renderer, in place of Chart.js in all.
+- **D45:** its tokens, its patterns in core's CSS, its type sizes, its surfaces and the look of a list and the shell.
+- **D64:** a field's boundary.
+- **D78:** the current item's bar, the title's size and the radius.
+- **D94:** its look, how loud a control is, the backdrop and a View page's stack of cards.
+
 ### D78: The brand is a lit corner, in ink and chlorine
+
+D96 replaces the current item's bar, the title's size and `--radius`, which is the registry's 0.625rem.
 
 On 2026-12-16 the maintainer found the logo and the colours dated and asked for a rebrand: the logo, the colours and the website, with the panel's look changed only where the result is better. Of three directions drawn over the live panel and site, the maintainer chose this one.
 
@@ -1188,7 +1217,7 @@ On 2026-12-16 the maintainer found the logo and the colours dated and asked for 
 - **The primary is ink in light mode,** `#181a15`, and chlorine in dark mode, since chlorine on white holds neither text nor a boundary. The neutrals lean to the same hue. Every pair keeps `contrast.json`'s ratios.
 - **A link that stands alone is underlined,** as ink alone doesn't tell it from text.
 - **A host's own primary is untouched.** The Forge keeps its brand and its blue, and Shop shows the default.
-- **The page is a sheet** on a darker chrome, through the registry's `inset` sidebar. The current navigation item is raised as a card with a bar in the primary, so that the primary still marks only what is current. The page title is 28 / 34 px, and `--radius` is 0.5rem.
+- **The page is a sheet** on a darker chrome, through the registry's `inset` sidebar.
 
 ### D54: The renderer on shadcn's UI SDK base
 
