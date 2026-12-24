@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Forge's build cost, which bench.yml's build suite measures on a hosted runner (P74 T74.21): the LLVM lines of its
+# The Forge's build cost (P74 T74.21): the LLVM lines of its
 # library, the time and peak memory of a check and of a build of the library alone, and what one more resource adds to
 # each: a minimal one, a copy of the tags', and a full one, full.rs. A check is the macros' expansion and the type and
 # borrow checks of what they emit, and a build adds LLVM. Times are the median of RUNS runs, without incremental
