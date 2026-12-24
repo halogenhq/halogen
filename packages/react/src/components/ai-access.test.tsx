@@ -297,7 +297,10 @@ describe('AiAccess', () => {
         render(<AiAccess state={state({ tokensUrl: undefined, newToken: undefined, clients: [claude] })} />);
         expect(screen.queryByText('Access tokens')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
-        expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
+        const issuer = screen.getByText('Managed by https://idp.example.com');
+        expect([...issuer.classList], 'wraps on a phone').toEqual(
+            expect.arrayContaining(['h-auto', 'whitespace-normal', 'wrap-anywhere']),
+        );
         expect(screen.getByText('MCP server · View records', { exact: false })).toBeTruthy();
         expect(screen.getByText('HTTP API · View records, Create and edit records', { exact: false })).toBeTruthy();
         expect(screen.getByText('Connected 9 Dec 2026', { exact: false })).toBeTruthy();

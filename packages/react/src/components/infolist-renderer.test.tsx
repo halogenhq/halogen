@@ -57,6 +57,18 @@ describe('InfolistRenderer', () => {
         expect(screen.getByRole('group', { name: 'Slug' }).textContent).toContain('hello');
     });
 
+    it("writes an empty file entry's text in the size of the others", async () => {
+        const poster = { component: 'FileEntry', name: 'poster', label: 'Poster', placeholder: 'No poster' };
+        render(
+            <InfolistRenderer
+                infolist={{ columns: 1, components: [poster] } as unknown as Infolist}
+                record={{}}
+                entryUrls={{}}
+            />,
+        );
+        expect((await screen.findByText('No poster')).parentElement!.classList).toContain('text-sm');
+    });
+
     it('shows placeholders in a lazy section until its entries load, which it asks for when it shows', () => {
         const { container } = render(
             <InfolistRenderer infolist={infolist} record={{ title: 'Hello' }} entryUrls={{}} />,
