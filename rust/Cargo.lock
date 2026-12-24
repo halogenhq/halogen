@@ -59,7 +59,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -4603,9 +4602,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-tags"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a116d164fb42e2ee95fb838876ffb885971620f09e57d689921980c300aa358c"
+checksum = "52cede812fa433991604db6867d91f0bfe16210b0c1d23d6c33a1aaf8eea5817"
 dependencies = [
  "laravel-rust",
  "serde",
@@ -4797,7 +4796,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
