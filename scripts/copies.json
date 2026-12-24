@@ -15,6 +15,21 @@
         "writer": "ci"
     },
     {
+        "source": "packages/vue/dist/panel",
+        "targets": { "rust": "rust/halogen-vue/dist", "go": "go/vue/dist", "php": "php/vue/dist" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/vue/dist/ssr",
+        "targets": { "rust": "rust/halogen-vue/ssr", "go": "go/vue/ssr/dist", "php": "php/vue/ssr" },
+        "writer": "ci"
+    },
+    {
+        "source": "packages/vue/stubs",
+        "targets": { "rust": "rust/halogen-vue/stubs", "go": "go/vue/stubs", "php": "php/vue/stubs" },
+        "writer": "ci"
+    },
+    {
         "source": "packages/core/lang/en.json",
         "targets": {
             "rust": "rust/halogen/resources/lang/en.json",

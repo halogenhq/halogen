@@ -9,6 +9,8 @@ parameters:
         - react/tests
         - src
         - tests
+        - vue/src
+        - vue/tests
     excludePaths:
         analyse:
             - tests/Fixtures/Faults

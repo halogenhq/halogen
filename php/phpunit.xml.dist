@@ -4,12 +4,14 @@
         <testsuite name="halogen">
             <directory>tests</directory>
             <directory>react/tests</directory>
+            <directory>vue/tests</directory>
         </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>src</directory>
             <directory>react/src</directory>
+            <directory>vue/src</directory>
         </include>
     </source>
 </phpunit>

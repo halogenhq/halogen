@@ -5,6 +5,7 @@ members = [
     "halogen",
     "halogen-macros",
     "halogen-react",
+    "halogen-vue",
     "halogen-schema",
     "examples/demo",
     "examples/demo/plugins/*",

@@ -11,3 +11,4 @@
 /scripts export-ignore
 /testbench.yaml export-ignore
 /tests export-ignore
+/vue/tests export-ignore
