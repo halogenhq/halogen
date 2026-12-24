@@ -265,7 +265,9 @@ func TestACardSaysThatAPasswordInAListChanges(t *testing.T) {
 			t.Fatalf("the meetup has %d slots: %v", len(stored), err)
 		}
 		for _, slot := range stored {
-			item := map[string]any{"id": slot.ID, "title": slot.Title, "minutes": slot.Minutes, "starts_at": slot.StartsAt}
+			// MariaDB adds a fraction to a time, which no picker sends.
+			startsAt, _, _ := strings.Cut(slot.StartsAt, ".")
+			item := map[string]any{"id": slot.ID, "title": slot.Title, "minutes": slot.Minutes, "starts_at": startsAt}
 			change(item)
 			changed = append(changed, item)
 		}
