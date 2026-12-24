@@ -16,7 +16,7 @@ export const chunks = {
     // A stat's range picker, on UI SDK's list box, which an overview without ranges never loads.
     widgetSelect: () => import('@/components/widgets/widget-select.svelte'),
     chart: () => import('@/components/widgets/chart.svelte'),
-    // Chart.js, which draws in the browser alone, after the chart's canvas and table.
+    // LayerChart, which draws in the browser alone, after the chart's box and table.
     chartDrawing: () => import('@/components/widgets/chart-drawing.svelte'),
     tableWidget: () => import('@/components/widgets/table.svelte'),
     tableCalendar: () => import('@/components/table/data-table-calendar.svelte'),
