@@ -23,7 +23,19 @@ final readonly class Column
         private string $model,
         private string $name,
         public bool $isInput = false,
+        /** @internal Whether a search tells its case and its accents apart. */
+        public bool $isExact = false,
     ) {}
+
+    /**
+     * @internal
+     *
+     * @return self<TModel, TValue>
+     */
+    public function exactly(): self
+    {
+        return new self($this->model, $this->name, $this->isInput, isExact: true);
+    }
 
     /** @return class-string<TModel> */
     public function model(): string

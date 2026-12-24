@@ -6,8 +6,13 @@ describe('fieldWidth', () => {
         expect(fieldWidth({ currency: 'VND', type: 'number' })).toBe('max-w-52');
         expect(fieldWidth({ mask: { money: { decimal: '.', thousands: ',', precision: 2 } } })).toBe('max-w-52');
         expect(fieldWidth({ type: 'number', suffix: 'min' })).toBe('max-w-32');
+        expect(fieldWidth({ type: 'number', placeholder: 'Unlimited' })).toBe('max-w-32');
         expect(fieldWidth({ maxLength: 2 })).toBe('max-w-32');
         expect(fieldWidth({ maxLength: 8 })).toBe('max-w-32');
+    });
+
+    it('widens a number for a placeholder that its width would cut', () => {
+        expect(fieldWidth({ type: 'number', placeholder: 'Không giới hạn' })).toBe('max-w-52');
     });
 
     it('lets other text span its column', () => {

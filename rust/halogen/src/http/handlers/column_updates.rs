@@ -109,9 +109,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
         .model()
         .and_then(|model| panel.resource_of(model))
         .ok_or_else(|| laravel::abort(403))?;
-    if !related.authorization().can_view_any(Some(&user)).await? {
-        return Err(laravel::abort(403));
-    }
+    panel.authorize_offered(&user, &**related).await?;
     let query = |name: &str| {
         form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
             .find(|(key, _)| key == name)

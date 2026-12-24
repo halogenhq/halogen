@@ -216,6 +216,37 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 #ok(())
             }
 
+            async fn revoke_consent_at(
+                user: &#user,
+                client: &str,
+                is_own: &(dyn ::core::ops::Fn(&str) -> bool + ::core::marker::Sync),
+            ) -> ::laravel::Result<()> {
+                let kept: ::std::vec::Vec<_> = #consents_of
+                    .get()
+                    .await?
+                    .into_iter()
+                    .filter(|row| is_own(&row.resource))
+                    .map(|row| row.id)
+                    .collect();
+                if kept.is_empty() || #consents::query().filter(#consents::id.is_in(kept)).delete().await? == 0 {
+                    return ::core::result::Result::Err(::laravel::abort(404));
+                }
+                <Self as ::halogen::store::OauthStore<#user>>::revoke_tokens_at(user, client, is_own).await?;
+                let codes: ::std::vec::Vec<_> = #codes::query()
+                    .filter(#codes::user_id.eq(#user_key))
+                    .filter(#codes::oauth_client_id.eq(#client_key))
+                    .get()
+                    .await?
+                    .into_iter()
+                    .filter(|row| is_own(&row.resource))
+                    .map(|row| row.id)
+                    .collect();
+                if !codes.is_empty() {
+                    #codes::query().filter(#codes::id.is_in(codes)).delete().await?;
+                }
+                #ok(())
+            }
+
             async fn create_code(user: &#user, row: #oauth::AuthorizationCodeRow) -> ::laravel::Result<()> {
                 let #oauth::AuthorizationCodeRow {
                     code_hash, client, redirect_uri, code_challenge, grant, resource, expires_at,
@@ -339,6 +370,34 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     }
                 )
                 .await?;
+                #ok(())
+            }
+
+            async fn revoke_tokens_at(
+                user: &#user,
+                client: &str,
+                is_own: &(dyn ::core::ops::Fn(&str) -> bool + ::core::marker::Sync),
+            ) -> ::laravel::Result<()> {
+                let held: ::std::vec::Vec<_> = #tokens::query()
+                    .filter(#tokens::user_id.eq(#user_key))
+                    .filter(#tokens::oauth_client_id.eq(#client_key))
+                    .filter(#tokens::revoked_at.is_null())
+                    .get()
+                    .await?
+                    .into_iter()
+                    .filter(|row| is_own(&row.resource))
+                    .map(|row| row.id)
+                    .collect();
+                for ids in held.chunks(500) {
+                    ::laravel::model::update!(
+                        #tokens::query()
+                            .filter(#tokens::id.is_in(ids.to_vec()))
+                            .filter(#tokens::revoked_at.is_null()) {
+                            revoked_at: ::laravel::now()
+                        }
+                    )
+                    .await?;
+                }
                 #ok(())
             }
 

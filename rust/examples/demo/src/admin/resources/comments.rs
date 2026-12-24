@@ -162,8 +162,7 @@ impl halogen::ResourceHooks for CommentResource {
             .filters((
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
-                    .searchable()
-                    .promoted(),
+                    .searchable(),
                 // The moderators narrow a burst of spam to the minutes it arrived in.
                 DateFilter::new(Comment::created_at).label("Received").time(),
                 // The trash, where an editor finds a comment that a moderator deleted by mistake.
@@ -220,18 +219,14 @@ impl halogen::ResourceHooks for CommentResource {
         )
     }
 
-    /// Approve stays beside each comment's menu, as a moderator clears the queue one after the other.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add_with::<Approve>(|action| action.icon_button())
-            .add::<MarkAsSpam>()
-            .group(
-                ActionGroup::new()
-                    .add::<EditAction>()
-                    .add::<DeleteAction>()
-                    .add::<RestoreAction>()
-                    .add::<ForceDeleteAction>(),
-            )
+        actions.add::<Approve>().add::<MarkAsSpam>().group(
+            ActionGroup::new()
+                .add::<EditAction>()
+                .add::<DeleteAction>()
+                .add::<RestoreAction>()
+                .add::<ForceDeleteAction>(),
+        )
     }
 
     /// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a

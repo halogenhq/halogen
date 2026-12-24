@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -97,11 +98,69 @@ func (p *panel) calledURL(r *web.Request, s tokenServer) (string, error) {
 // panel.
 func (p *panel) consentURLOf(ctx context.Context, resource string) (string, bool) {
 	s, ok := tokenServerOf(resource)
-	if !ok {
+	if !ok || p.isServedElsewhere(resource) {
 		return "", false
 	}
 
 	return p.serverURL(ctx, s), true
+}
+
+// Whether resource is a server of another of the application's panels, which may keep their consents and their tokens in
+// the same tables.
+func (p *panel) isServedElsewhere(resource string) bool {
+	owner := p.serverOwner(resource)
+
+	return owner != nil && owner != p
+}
+
+// The panel that serves resource, at its own URL or under a tenant, or nil for a URL that no panel has any more, in the
+// router's order: a panel's domain, then the tenants' domains, then the panels without one, and in each a fixed path
+// before a parameter.
+func (p *panel) serverOwner(resource string) *panel {
+	server, ok := tokenServerOf(resource)
+	address, err := url.Parse(resource)
+	if !ok || err != nil {
+		return nil
+	}
+	host, base := strings.ToLower(address.Hostname()), strings.TrimSuffix(address.EscapedPath(), server.path())
+	for _, serves := range []func(*panel) bool{
+		func(o *panel) bool { return strings.EqualFold(o.serving.domain, host) && o.basePath() == base },
+		func(o *panel) bool { return strings.EqualFold(o.serving.domain, host) && o.isTenantBase(base) },
+		func(o *panel) bool {
+			return o.tenancy != nil && o.tenantOptions.domain != "" && isTenantHost(o.tenantOptions.domain, host) && o.basePath() == base
+		},
+		func(o *panel) bool { return o.serving.domain == "" && o.basePath() == base },
+		func(o *panel) bool { return o.serving.domain == "" && o.isTenantBase(base) },
+	} {
+		for _, other := range p.siblings.All() {
+			if other, ok := other.(*panel); ok && serves(other) {
+				return other
+			}
+		}
+	}
+
+	return nil
+}
+
+func isTenantHost(domain, host string) bool {
+	before, after, _ := strings.Cut(strings.ToLower(domain), "{tenant}")
+	label, ok := strings.CutPrefix(host, before)
+	if ok {
+		label, ok = strings.CutSuffix(label, after)
+	}
+
+	return ok && tenant.IsHostLabel(label)
+}
+
+// Whether base is the path of a tenant of the panel's, whose tenants have no domain.
+func (p *panel) isTenantBase(base string) bool {
+	if p.tenancy == nil || p.tenantOptions.domain != "" {
+		return false
+	}
+	before, _, _ := strings.Cut(p.tenantRoutePath(), "{")
+	segment, ok := strings.CutPrefix(base, p.basePath()+before)
+
+	return ok && segment != "" && !strings.Contains(segment, "/")
 }
 
 // door is a URL at which a user may ask for a token: a server, at the panel's URL or under one of the user's tenants.

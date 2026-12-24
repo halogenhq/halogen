@@ -157,6 +157,8 @@ pub struct QueuedRun {
     #[serde(default)]
     withholds_titles: bool,
     #[serde(default)]
+    names_viewed: bool,
+    #[serde(default)]
     options: RunOptions,
 }
 
@@ -266,6 +268,7 @@ impl QueuedRun {
             workplace: Workplace::current(),
             manager: None,
             withholds_titles: false,
+            names_viewed: false,
             options: RunOptions::default(),
         }
     }
@@ -275,6 +278,14 @@ impl QueuedRun {
     pub(crate) fn withholding_titles(self) -> Self {
         Self {
             withholds_titles: true,
+            ..self
+        }
+    }
+
+    // A program's run names only the records that its user may view.
+    pub(crate) fn naming_viewed(self) -> Self {
+        Self {
+            names_viewed: true,
             ..self
         }
     }
@@ -347,6 +358,7 @@ impl QueuedRun {
             workplace: self.workplace.clone(),
             manager: self.manager.clone(),
             withholds_titles: self.withholds_titles,
+            names_viewed: self.names_viewed,
             options: self.options.clone(),
         }
     }
@@ -644,7 +656,8 @@ async fn run_on_resource<U: PanelUser>(
     let actions = resource.actions();
     Ok(match kind {
         QueuedKind::Bulk => {
-            let (versions, input) = (run.versions.clone(), RunInput::new(run.input.clone()));
+            let versions = run.versions.clone();
+            let input = RunInput::new(run.input.clone()).naming_viewed(run.names_viewed);
             let mut outcome = gathered(actions.run_bulk_action(user, &run.action, keys, versions, input)).await?;
             Outcomes {
                 records: outcome.to_schema(),
@@ -1084,6 +1097,7 @@ mod tests {
             workplace: Workplace::default(),
             manager: None,
             withholds_titles: false,
+            names_viewed: false,
             options: RunOptions::default(),
         }
     }

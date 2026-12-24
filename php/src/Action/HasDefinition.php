@@ -35,7 +35,26 @@ abstract class HasDefinition
         return new Configured(static::class, $configure);
     }
 
-    /** @return class-string<TModel> */
+    /**
+     * The action as a resource places it. One of a parent class, such as `Model`, runs on several resources.
+     *
+     * @internal
+     *
+     * @param  class-string<Model>  $model
+     */
+    final public function on(string $model): static
+    {
+        if (! isset($this->model) || $this->model === $model || ! is_a($model, $this->model, true)) {
+            return $this;
+        }
+        $placed = clone $this;
+        /** @var class-string<TModel> $model */
+        $placed->model = $model;
+
+        return $placed;
+    }
+
+    /** @return class-string<TModel> The model of the resource whose list or page has the action. */
     final public function model(): string
     {
         return $this->model;

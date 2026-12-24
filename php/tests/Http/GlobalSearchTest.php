@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Panel;
 use Halogen\Schema\GlobalSearchResult;
+use Halogen\Testing\FakeGlobalSearchProvider;
 use Halogen\Tests\FinderTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Finder\HelpCenter;
@@ -151,4 +152,16 @@ it('refuses providers without a search or an ID of their own', function () {
         'globalSearchProviders() search in a panel that is withoutGlobalSearch().',
         HelpCenter::class.' and '.HelpCenter::class.' both have the ID [help-center]. Give each its own.',
     ]);
+});
+
+it('searches a fake in the place of a provider', function () {
+    /** @var FinderTestCase $this */
+    $help = FakeGlobalSearchProvider::make('help', 'Help')->result('Refunds', '/help/refunds')->result('Returns', '/help/returns');
+    app()->instance(HelpCenter::class, $help);
+    actingAs(user('admin'));
+    $help->assertNothingSearched();
+
+    $this->assertGlobalSearchProviderResults($this->panel('finder')->globalSearch(' money back '), 'help', 'Refunds', 'Returns');
+    $help->assertSearched('money back');
+    expect($help->searches())->toBe(['money back']);
 });

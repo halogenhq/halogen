@@ -138,6 +138,54 @@ func TestAPanelShowsTheHistoryThatTheHostsOwnLogKeepsToWhomItsRecordsShow(t *tes
 		AssertProp("records.data.0.record_key", "hanoi.png")
 }
 
+func TestTheActivityPageLeavesOutTheRecordsWhoseHistoryThePolicyWithholds(t *testing.T) {
+	log := &memoryLog{}
+	policy := clippingPolicy()
+	policy.ViewActivity = func(c *clipping) auth.Ability[staffer] {
+		if c.Name == "hanoi.png" {
+			return staffersOnly()
+		}
+		return editorsOnly()
+	}
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}, {Name: "hue.png"}}}, versions: map[string]string{}}
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).
+		ActivityLog(log).ActivityLogPage(staffersOnly).
+		Resources(clippingResource(store).Policy(policy).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().ViewHeaderActions())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	for range 30 {
+		for _, name := range []string{"hanoi.png", "hue.png"} {
+			if err := log.Record(t.Context(), halogen.Activity{Actor: "1", Panel: "/admin", Resource: "clippings", RecordKey: name, Event: "updated"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	for _, reader := range []struct {
+		id    int64
+		sizes []int
+		seen  []string
+	}{
+		{1, []int{25, 25, 10}, []string{"hanoi.png", "hue.png"}},
+		{2, []int{25, 5, 0}, []string{"hanoi.png"}},
+	} {
+		var seen []string
+		for i, size := range reader.sizes {
+			rows := client.ActingAs(&staffer{ID: reader.id}).Get(fmt.Sprintf("/admin/activity?page=%d", i+1)).AssertOK().Prop[[]map[string]any]("records.data")
+			if len(rows) != size {
+				t.Errorf("page %d of staffer %d has %d entries, not %d", i+1, reader.id, len(rows), size)
+			}
+			for _, row := range rows {
+				seen = append(seen, row["record_key"].(string))
+			}
+		}
+		slices.Sort(seen)
+		if seen = slices.Compact(seen); !slices.Equal(seen, reader.seen) {
+			t.Errorf("staffer %d reads the entries of %q", reader.id, seen)
+		}
+	}
+	client.ActingAs(&staffer{ID: 2}).Get("/admin/clippings/hue.png").AssertOK()
+}
+
 // A store that tells a record that is gone from one that the user may not see.
 type heldClippings struct {
 	editableClippings

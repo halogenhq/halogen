@@ -74,6 +74,102 @@ describe('board', () => {
     });
 });
 
+describe('the cards of a board', () => {
+    const cards = `<root>
+        <column value="draft">
+            <item value="a" column="draft" index="0"><a href="/a">Doors</a><handle value="a">Move</handle></item>
+            <item value="b" column="draft" index="1"><a href="/b">Keynote</a><handle value="b">Move</handle></item>
+        </column>
+        <column value="review"></column>
+        <column value="ready">
+            <item value="c" column="ready" index="0"><a href="/c">Lunch</a><handle value="c">Move</handle></item>
+            <item value="d" column="ready" index="1"><a href="/d">Drinks</a><handle value="d">Move</handle></item>
+        </column>
+    </root>`;
+    const value = { draft: ['a', 'b'], review: [], ready: ['c', 'd'] };
+    const show = (options: object = {}) => {
+        const view = mount(board, { value, ...options }, cards);
+        const item = (key: string) => view.part('item', key)!;
+        const tops: Record<string, number> = { a: 0, b: 100, c: 0, d: 90 };
+        for (const [key, top] of Object.entries(tops)) {
+            vi.spyOn(item(key), 'getBoundingClientRect').mockReturnValue({ top } as DOMRect);
+        }
+        return { view, item };
+    };
+
+    it('move the focus in their column, and to the nearest one of the next column that has any', async () => {
+        const { view, item } = show();
+        item('a').focus();
+        const steps = [
+            ['ArrowUp', 'a'],
+            ['ArrowDown', 'b'],
+            ['ArrowDown', 'b'],
+            ['ArrowRight', 'd'],
+            ['ArrowRight', 'd'],
+            ['Home', 'c'],
+            ['End', 'd'],
+            ['ArrowLeft', 'b'],
+        ];
+        for (const [key, to] of steps) {
+            await view.keys(key);
+            expect(document.activeElement, key).toBe(item(to));
+        }
+        view.unmount();
+    });
+
+    it('follow the screen right to left', async () => {
+        const { view, item } = show();
+        view.root.dir = 'rtl';
+        item('a').focus();
+        await view.keys('ArrowRight');
+        expect(document.activeElement).toBe(item('a'));
+        await view.keys('ArrowLeft');
+        expect(document.activeElement).toBe(item('c'));
+        view.unmount();
+    });
+
+    it('are one tab stop, with the controls of that card alone, those that come late too', async () => {
+        const { view, item } = show();
+        const stops = () =>
+            [...view.root.querySelectorAll<HTMLElement>('a, button, [tabindex]')]
+                .filter(({ tabIndex }) => tabIndex >= 0)
+                .map((el) => el.textContent);
+        await vi.waitFor(() => expect(stops()).toEqual(['DoorsMove', 'Doors', 'Move']));
+        item('d').querySelector('a')!.focus();
+        expect(stops()).toEqual(['DrinksMove', 'Drinks', 'Move']);
+        item('a').append(Object.assign(document.createElement('button'), { textContent: 'Late' }));
+        await vi.waitFor(() => expect(stops()).toHaveLength(3));
+        item('a').focus();
+        expect(stops()).toEqual(['DoorsMoveLate', 'Doors', 'Move', 'Late']);
+        expect(item('a').querySelector('a')!.hasAttribute('tabindex')).toBe(false);
+        view.unmount();
+    });
+
+    it('keep the arrows for a card that is picked up', async () => {
+        const { view, item } = show();
+        view.part('handle', 'a')!.focus();
+        await view.keys('Space', 'ArrowRight', 'ArrowDown');
+        expect(item('a').hasAttribute('data-moving')).toBe(true);
+        expect(document.activeElement).toBe(view.part('handle', 'a'));
+        await view.keys('Escape', 'ArrowDown');
+        expect(document.activeElement).toBe(item('b'));
+        view.unmount();
+    });
+
+    it('open with Enter, and are selected with Space or x', async () => {
+        const onCardToggle = vi.fn();
+        const { view, item } = show({ onCardToggle });
+        const follow = vi.fn((event: Event) => event.preventDefault());
+        for (const type of ['mousedown', 'mouseup', 'click'])
+            item('b').querySelector('a')!.addEventListener(type, follow);
+        item('b').focus();
+        await view.keys('Space', 'x', 'Enter');
+        expect(onCardToggle.mock.calls).toEqual([['b'], ['b']]);
+        expect(follow.mock.calls.map(([event]) => event.type)).toEqual(['mousedown', 'mouseup', 'click']);
+        view.unmount();
+    });
+});
+
 const stages = { column: 'stage', columns: [{ value: 'draft', label: 'Draft', color: 'gray' as const }] };
 const records = {
     data: [

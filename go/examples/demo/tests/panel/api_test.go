@@ -267,6 +267,7 @@ func TestAPanelWithoutUIRunsItsOwnActionForWhomItsPolicyAllows(t *testing.T) {
 	options := bootstrap.Options()
 	options.Packages = append(options.Packages, halogen.NewPanel("scripts", policies.ViewPanel).WithoutUI().
 		AccessTokens(admin.AccessTokens).
+		DatabaseNotifications(admin.Notifications).
 		Actions(action.NewPanelAction(CountDrafts{}), action.NewPanelAction(EraseDrafts{})).
 		API(api.New().Action[CountDrafts]().Action[EraseDrafts]()))
 	client := tests.NewOf(t, options)
@@ -328,6 +329,7 @@ func TestARepresentationLeavesOutWhatEachPartOfThePanelHidesFromItsUser(t *testi
 	options.Packages = append(options.Packages, halogen.NewPanel("feed", policies.ViewPanel).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).
+		DatabaseNotifications(admin.Notifications).
 		Resources(posts).
 		API(api.New()))
 	client := tests.NewOf(t, options)
@@ -359,4 +361,119 @@ func TestARepresentationLeavesOutWhatEachPartOfThePanelHidesFromItsUser(t *testi
 			t.Errorf("an admin's script reads %v", read)
 		}
 	}
+}
+
+// StampSelected runs on the selected posts and changes nothing.
+type StampSelected struct{}
+
+func (StampSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Label("Stamp")
+}
+
+func (StampSelected) Authorize(context.Context, *models.User, *models.Post) error { return nil }
+
+func (StampSelected) Handle(context.Context, *models.Post, *models.User, struct{}) error { return nil }
+
+// StampLater is StampSelected in a job.
+type StampLater struct{}
+
+func (StampLater) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Label("Stamp later").Queued()
+}
+
+func (StampLater) Authorize(context.Context, *models.User, *models.Post) error { return nil }
+
+func (StampLater) Handle(context.Context, *models.Post, *models.User, struct{}) error { return nil }
+
+// HideSelected swaps who may view the selected posts.
+type HideSelected struct{}
+
+func (HideSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Label("Hide")
+}
+
+func (HideSelected) Authorize(context.Context, *models.User, *models.Post) error { return nil }
+
+func (HideSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
+	post.Published = !post.Published
+
+	return model.Save(ctx, post)
+}
+
+// stamping is a panel whose API lists every post and shows its staff only the published ones.
+func stamping(t *testing.T) (scripts *halogentest.API, published, draft models.Post) {
+	t.Helper()
+	posts := halogen.For[models.User]().NewResource[models.Post]().WithoutCreatePage().
+		Policy(halogen.Policy[models.Post, models.User]{
+			ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+			View: func(post *models.Post) auth.Ability[models.User] {
+				return func(context.Context, *models.User) error { return auth.Allow(post.Published) }
+			},
+		}).
+		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Slug))
+		}).
+		ToolbarActions(action.NewBulkAction(StampSelected{}), action.NewBulkAction(StampLater{}), action.NewBulkAction(HideSelected{})).
+		API(func(*models.Post) *api.Access {
+			return api.NewReadAccess().BulkAction[StampSelected]().BulkAction[StampLater]().BulkAction[HideSelected]()
+		})
+	options := bootstrap.Options()
+	options.Packages = append(options.Packages, halogen.NewPanel("stamps", policies.ViewPanel).
+		Renderer(halogentest.NewFixtureRenderer()).
+		AccessTokens(admin.AccessTokens).
+		DatabaseNotifications(admin.Notifications).
+		Resources(posts).
+		API(api.New()))
+	client := tests.NewOf(t, options)
+	ctx := client.Context()
+	for _, wanted := range []struct {
+		published bool
+		into      *models.Post
+	}{{true, &published}, {false, &draft}} {
+		found, err := model.Query[models.Post]().WhereEq("published", wanted.published).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		*wanted.into = found
+	}
+
+	return halogentest.NewAPI(t, client, "stamps", "/stamps/api", tests.Staff(t, ctx, models.RoleAdmin)).Scopes(ai.ScopeRead, ai.ScopeActions), published, draft
+}
+
+type stamped struct {
+	Status  string                 `json:"status"`
+	Records []schema.RecordOutcome `json:"records"`
+}
+
+func TestABulkRunNamesOnlyTheRecordsThatItsUserMayView(t *testing.T) {
+	scripts, published, draft := stamping(t)
+	halogentest.AssertProblemStatus(t, scripts.Get("posts", draft.ID), http.StatusForbidden)
+	selection := map[string]any{"selection": map[string]any{"keys": []string{fmt.Sprint(published.ID), fmt.Sprint(draft.ID)}}}
+	assertNames := func(of stamped) {
+		t.Helper()
+		if len(of.Records) != 2 {
+			t.Fatalf("the run answers %+v", of)
+		}
+		if title := of.Records[0].Title; title == nil || *title != published.Title {
+			t.Errorf("the published post's title is %v", title)
+		}
+		if title := of.Records[1].Title; title != nil {
+			t.Errorf("the draft's title is %q", *title)
+		}
+		for _, record := range of.Records {
+			if record.Outcome != schema.OutcomeSucceeded {
+				t.Errorf("the run answers %+v", record)
+			}
+		}
+	}
+
+	assertNames(scripts.Request(http.MethodPost, "/posts/actions/stamp-selected", selection).AssertOK().JSON[stamped]())
+
+	started := scripts.Request(http.MethodPost, "/posts/actions/stamp-later", selection).AssertStatus(http.StatusAccepted)
+	assertNames(scripts.Run(started.Header.Get("Location")).AssertOK().JSON[stamped]())
+
+	// What they may view as they ask, whatever the run makes of it.
+	assertNames(scripts.Request(http.MethodPost, "/posts/actions/hide-selected", selection).AssertOK().JSON[stamped]())
 }

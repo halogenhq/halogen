@@ -50,10 +50,9 @@ const isOn = async (page: Page, date: string) => {
 test.describe('an organiser', () => {
     test.use({ storageState: staff('admin') });
 
-    test('opens the calendar from Display, drags a meetup to another day and back', async ({ page }) => {
+    test('opens the calendar from the toolbar, drags a meetup to another day and back', async ({ page }) => {
         const date = planned();
         await page.goto('/admin/forge/meetups');
-        await page.getByRole('button', { name: 'Display', exact: true }).click();
         await page.getByRole('button', { name: 'Calendar', exact: true }).click();
         await expect(page).toHaveURL(/layout=calendar/);
 

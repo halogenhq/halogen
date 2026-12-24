@@ -54,6 +54,7 @@ final class RecordVersion
                 app(RelatedItems::class)->rows($record, $list),
             );
         }
+        $stored = [...$stored, ...app(RelatedFields::class)->versions($record, $fields)];
         ksort($stored);
 
         // As text, since an engine reads a number of its own table as one and the form's as the other.

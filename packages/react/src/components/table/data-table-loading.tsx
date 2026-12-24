@@ -12,7 +12,7 @@ export function DataTableLoading({ resource }: { resource: Resource }) {
     if (showsCards(resource, narrow)) return <CardsLoading label={label} />;
     const columns = Math.min(Math.max(resource.table.columns.length, 1), 4);
     return (
-        <div role="status" className="flex flex-col divide-y overflow-hidden rounded-md border">
+        <div role="status" className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
             <span className="sr-only">{label}</span>
             {Array.from({ length: SKELETON_ROWS + 1 }, (_, row) => (
                 <div key={row} aria-hidden className="flex gap-4 p-3">

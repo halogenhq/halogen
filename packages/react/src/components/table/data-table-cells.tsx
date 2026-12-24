@@ -33,7 +33,7 @@ export const SELECT = 'select';
 export const EXPAND = 'expand';
 export const ACTIONS = 'actions';
 // In pixels, where a pinned column after it starts.
-export const SELECT_WIDTH = 32;
+export const SELECT_WIDTH = 40;
 
 const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     start: '-mx-1',
@@ -196,7 +196,7 @@ function valueCell(
     return (
         <div
             className={cn(
-                '-my-1 max-w-50 min-w-full overflow-hidden p-1 font-medium @xl:max-w-72 @5xl:max-w-md',
+                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-[19rem]',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
@@ -274,7 +274,7 @@ function isShiftEvent(event: Event | undefined) {
 export function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
     if (width === undefined) return children;
     return (
-        <div className="truncate" style={{ maxWidth: `calc(${width}px - 4 * var(--spacing))` }}>
+        <div className="truncate" style={{ maxWidth: `calc(${width}px - 2 * var(--cell-padding))` }}>
             {children}
         </div>
     );

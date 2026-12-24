@@ -143,6 +143,10 @@ These come with every panel. On a Mac, use `Cmd` in place of `Ctrl`:
 | Table | Up, Down, `Home`, `End` | Moves between rows, or to the first or last one. |
 | Table row | `Enter` | Opens the record. |
 | Table row | Space, `X` | Selects the row. When a button in the row is selected, only `X` does. |
+| Board | Arrows | Moves between cards. Left and Right go to the next column. |
+| Board | `Home`, `End` | Moves to the first or last card of the column. |
+| Card on a board | `Enter` | Opens the record. |
+| Card on a board | Space, `X` | Selects the card. When a button in the card is selected, only `X` does. |
 | Reordering rows | Space or `Enter`, arrows, `Home`, `End`, `Escape` | Picks a row up or drops it, moves it, or cancels. |
 | Date field | `Enter` | Reads the date that was typed. |
 | Time field | Up, Down | Changes the selected part. |

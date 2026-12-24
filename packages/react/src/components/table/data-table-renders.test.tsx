@@ -406,7 +406,7 @@ describe("a list's renders", () => {
 describe('an action that reads the selection', () => {
     it('posts the records selected as it runs, and renders no row but the checked one in between', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const merge: Action = { ...archive, view: 'link', selectedRecordsField: 'posts' };
+        const merge = { ...archive, selectedRecordsField: 'posts' };
         render(on(pageWith({ recordActions: [merge], selectable: true })));
         const button = () => screen.getAllByRole('button', { name: 'Archive' })[2];
         expect(button().getAttribute('aria-disabled')).toBe('true');
@@ -441,7 +441,7 @@ describe("the rows' popups", () => {
     // Each row's Status cell has the column's tooltip, and its action the text that its state gives.
     const withTips = {
         columns: [column('title', 'Title'), { ...column('status', 'Status'), tooltip: 'Where it stands' }],
-        recordActions: [{ ...archive, view: 'link', icon: 'archive' }],
+        recordActions: [{ ...archive, icon: 'archive' }],
     } as unknown as Partial<Resource['table']>;
 
     it('are one tooltip, which a pointer that crosses the rows moves, mounting nothing in them', async () => {
@@ -494,7 +494,7 @@ describe("the rows' popups", () => {
     });
 
     const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
-    const withMenu: Partial<Resource['table']> = { recordActions: [{ ...archive, view: 'link' }, feature] };
+    const withMenu = { recordActions: [archive, feature] };
     const menuOf = (row: HTMLElement) => within(row).getByRole('button', { name: /^Open actions for / });
     const press = (element: HTMLElement) => act(async () => void fireEvent.click(element));
 

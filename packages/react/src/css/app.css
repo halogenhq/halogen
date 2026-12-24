@@ -44,7 +44,7 @@
  */
 @media (pointer: coarse) {
     :where(
-        [data-slot='toggle-group-item']:not([data-size='sm']),
+        [data-slot='toggle-group'] > [data-slot='toggle']:not([data-size='sm']),
         [data-slot='input'],
         [data-slot='select-trigger'],
         [data-slot='input-group'],

@@ -84,7 +84,7 @@ export function ChartWidget({ data, heading, size = 'regular', colorsGroups = fa
             <Figure data={data} heading={heading} size={size} colorsGroups={colorsGroups} />
             <Collapsible className="flex flex-col gap-2">
                 <CollapsibleTrigger
-                    render={<Button variant="ghost" size="sm" className="group/data -ms-2.5 self-start" />}
+                    render={<Button variant="ghost" className="group/data -ms-2.5 self-start text-muted-foreground" />}
                 >
                     <ChevronDownIcon
                         aria-hidden

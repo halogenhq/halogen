@@ -87,7 +87,7 @@ export function DataTableSummary({
 }: Omit<RowProps, 'heading' | 'values'> & { summaries: FooterSummaries; label: string }) {
     const t = useTranslator();
     return (
-        <TableFooter className="bg-background">
+        <TableFooter className="bg-card">
             {summaries.page && (
                 <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />
             )}

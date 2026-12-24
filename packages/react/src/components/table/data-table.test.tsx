@@ -115,8 +115,7 @@ it("links each row and its Edit to the record's page with the list that the page
     const recordActions = { '1': { edit: { url: '/admin/posts/1/edit' } }, '2': { edit: { url: '/elsewhere' } } };
     const shown = { recordActions, query: { ...query, search: 'rust' } };
     const edits = () => screen.getAllByRole('link', { name: 'Edit' }).map((link) => link.getAttribute('href'));
-    const inline = { type: 'action', name: 'edit', label: 'Edit', view: 'link' } as unknown as Action;
-    const table = renderTable(undefined, { recordClick: 'select', recordActions: [inline] }, shown);
+    const table = renderTable(undefined, { recordClick: 'select' }, shown);
     expect(edits()).toEqual(['/admin/posts/1/edit?list=search%3Drust', '/elsewhere']);
     expect(within(table).queryByRole('link', { name: 'Rust in production' })).toBeNull();
 
@@ -165,7 +164,9 @@ describe('the table’s chrome', () => {
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {
             // Opaque, since the other cells scroll under it, with the row's fill over it.
-            expect(cell.classList).toContain('bg-background');
+            expect(cell.classList).toContain('bg-card');
+            // Above a link's coarse target (z-1), which scrolls under it too.
+            expect(cell.classList).toContain('z-2');
             expect(cell.classList).toContain('group-data-[state=selected]/row:from-muted');
             expect(cell.classList).toContain('group-hover/row:from-muted/50');
         }
@@ -187,7 +188,7 @@ describe('the table’s chrome', () => {
     it("keeps each row at least the density's row height", () => {
         const table = renderTable();
         expect(table.closest('[data-halogen-density]')).not.toBeNull();
-        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-10');
+        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-[2.5rem]');
     });
 
     it('pins the selection, the title and the actions, which come last by default', () => {
@@ -195,7 +196,7 @@ describe('the table’s chrome', () => {
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);
         expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, 'start', null, 'end']);
         // The selection's width, which TanStack knows before the table lays out.
-        expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 32px)');
+        expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 40px)');
     });
 
     it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
@@ -319,7 +320,7 @@ describe('the shortcuts of the row actions', () => {
             { recordActions: { 1: { archive: {} }, 2: { archive: {} } } },
         );
         await act(() => vi.dynamicImportSettled());
-        for (const button of screen.getAllByRole('button', { name: /^Open actions for / })) {
+        for (const button of screen.getAllByRole('button', { name: 'Archive' })) {
             act(() => button.focus());
             expect(shortcuts.list().filter(({ description }) => description === 'Archive')).toHaveLength(1);
             fireEvent.keyDown(button, { key: 'a', code: 'KeyA' });
@@ -353,7 +354,12 @@ describe('cards', () => {
         expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         expect(within(cards[0]).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
-        expect(within(cards[0]).getByRole('button', { name: /^Open actions for / })).not.toBeNull();
+        // On the first line alone, so the lines under it take the card's width.
+        expect(
+            within(cards[0])
+                .getByRole('button', { name: /^Open actions for / })
+                .closest('.float-end'),
+        ).not.toBeNull();
     });
 
     it("opens a card's record from its blank space, and leaves its controls alone", async () => {
@@ -1332,13 +1338,14 @@ describe('the toolbar', () => {
         expect(within(panel).getByRole('list', { name: t('table.columns') })).not.toBeNull();
     });
 
-    it('switches to the board or the calendar from Display', async () => {
+    it('switches to the board or the calendar from the toolbar, or from Display in a narrow list', async () => {
         const table = { board: { column: 'status' }, columns: [column('title', 'Title')] };
         renderTable(undefined, table as unknown as Partial<Resource['table']>);
-        expect(screen.queryByRole('group', { name: t('table.list_layout.label') })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: t('table.display') }));
         const group = await screen.findByRole('group', { name: t('table.list_layout.label') });
+        expect(group.closest('.hidden')?.className).toContain('@2xl/list:block');
         expect(within(group).queryByRole('button', { name: t('table.list_layout.calendar') })).toBeNull();
+        // Display holds nothing but the layout, so it leaves with it.
+        expect(screen.getByRole('button', { name: t('table.display') }).className).toContain('@2xl/list:hidden');
         fireEvent.click(within(group).getByRole('button', { name: t('table.list_layout.board') }));
         expect(visited().layout).toBe('board');
     });
@@ -1687,7 +1694,6 @@ describe('the rows’ actions and measures', () => {
                         name: 'feature',
                         label: 'Feature',
                         icon: 'pin',
-                        view: 'link',
                         requiresConfirmation: false,
                     },
                 ],
@@ -1759,9 +1765,9 @@ describe('the rows’ actions and measures', () => {
 
     // Every cell inherits an offset, so each write styles and lays out the whole table again.
     it('writes no offset while the pinned columns render where they stick', () => {
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 32, 40));
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
         const table = renderTable();
-        expect(getComputedStyle(within(table).getAllByRole('columnheader')[1]).insetInlineStart).toBe('32px');
+        expect(getComputedStyle(within(table).getAllByRole('columnheader')[1]).insetInlineStart).toBe('40px');
         expect(table.parentElement!.hasAttribute('style')).toBe(false);
     });
 
@@ -1967,7 +1973,7 @@ describe('the footer', () => {
 });
 
 describe('a table too narrow for its actions’ words', () => {
-    const publish = { type: 'action', name: 'publish', label: 'Publish', view: 'link' };
+    const publish = { type: 'action', name: 'publish', label: 'Publish' };
     const renderNarrow = (recordActions: unknown[], needed: number) => {
         // The box scrolls while a row spells an action out.
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
@@ -1989,6 +1995,23 @@ describe('a table too narrow for its actions’ words', () => {
         expect(screen.getAllByRole('button', { name: /^Open actions for / })).toHaveLength(2);
         fireEvent.click(screen.getByRole('button', { name: 'Open actions for Rust in production' }));
         expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+    });
+
+    it('narrows the gaps between its columns before it folds the words', () => {
+        const table = () => screen.getByRole('table');
+        renderNarrow([publish], 700);
+        expect(table().hasAttribute('data-tight')).toBe(false);
+        cleanup();
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.querySelector('table[data-tight]') ? 700 : 723;
+        });
+        renderTable(
+            undefined,
+            { recordActions: [publish] } as unknown as Partial<Resource['table']>,
+            { recordActions: { 1: { publish: {} } } } as Partial<ComponentProps<typeof DataTable>>,
+        );
+        expect(table().hasAttribute('data-tight')).toBe(true);
+        expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(1);
     });
 
     it('leaves the icon of the one that has an icon', () => {
@@ -2255,6 +2278,8 @@ describe('the list’s quiet chrome', () => {
         expect(title.getAttribute('aria-sort')).toBe('none');
         expect(status.getAttribute('aria-sort')).toBe('ascending');
         expect(arrows(status)).not.toContain('opacity-0');
+        expect(classes(within(status).getByRole('button'))).toContain('text-foreground');
+        expect(classes(within(title).getByRole('button'))).not.toContain('text-foreground');
     });
 
     it('marks the current page alone', () => {

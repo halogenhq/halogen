@@ -166,8 +166,6 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     // reloads it with the records.
     await page.goto('/admin/forge/posts');
     const perWeek = page.getByRole('region', { name: 'Published per week' });
-    // Under the list, where it loads as it scrolls into view.
-    await perWeek.scrollIntoViewIfNeeded();
     await drawing(perWeek).waitFor();
     const reload = page.waitForRequest(
         (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,

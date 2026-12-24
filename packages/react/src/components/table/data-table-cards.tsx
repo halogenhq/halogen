@@ -25,7 +25,7 @@ import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { Item, ItemContent, ItemMedia } from '@/components/ui/item';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -103,17 +103,18 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
 // A record's box, which takes the clicks of the card and renders alone as the selection changes.
 export function CardBox({
     state,
-    as: Box = 'li',
+    isCell = false,
     className,
     children,
 }: {
     state: RowState;
-    // `li` by default, as an item of the cards' list.
-    as?: 'li' | 'div';
+    // The one cell of a board's row, which carries the record's key, rather than an item of the cards' list.
+    isCell?: boolean;
     className?: string;
     children: ReactNode;
 }) {
     const rows = use(RowsContext)!;
+    const Box = isCell ? 'div' : 'li';
     const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
     return (
         <RowContext value={state}>
@@ -122,15 +123,16 @@ export function CardBox({
                     // The click only widens the target of the card's own link and checkbox, which take the keys.
                     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                     <Item
-                        variant={selected ? 'muted' : 'outline'}
+                        variant="outline"
                         render={<Box />}
-                        data-record-row={state.key}
+                        role={isCell ? 'gridcell' : undefined}
+                        data-record-row={isCell ? undefined : state.key}
                         data-state={selected ? 'selected' : undefined}
                         onMouseDown={click}
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative min-w-0 has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
+                            '@container group/card relative min-w-0 bg-card data-[state=selected]:border-primary has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
@@ -166,17 +168,19 @@ export const RecordCard = memo(
                         <CardImage column={image} value={record[image.name]} />
                     </ItemMedia>
                 )}
-                <ItemContent className="min-w-0">
+                {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
+                    actions too. */}
+                <ItemContent className="block min-w-0 space-y-1.5">
+                    <div className="float-end ms-2 -mt-0.5 -mb-1 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                        {rows.expands && rows.expandToggle(state, true)}
+                        {rows.actions(state, 'inline')}
+                    </div>
                     {layout?.length ? (
                         layout.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
                     ) : (
                         <Placed columns={columns} linkColumn={linkColumn} record={record} />
                     )}
                 </ItemContent>
-                <ItemActions className="gap-1 self-start empty:hidden">
-                    {rows.expands && rows.expandToggle(state, true)}
-                    {rows.actions(state, 'inline')}
-                </ItemActions>
                 {rows.expansion(state)}
             </>
         );
@@ -278,13 +282,14 @@ function Placed({
         <>
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
-                // rather than to their longest word.
-                <ItemTitle
+                // rather than to their longest word. They are blocks here, so that only the first line makes room for the
+                // actions, but for an icon's row.
+                <div
                     data-column={title.name}
-                    className="max-w-full wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                    className="leading-snug font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-2 [&_a>span:not(:has(>svg))]:inline [&_span:has(>svg)]:flex [&_span:has([data-cell-description]):not(:has(>svg))]:block"
                 >
                     {cardCell(title, record)}
-                </ItemTitle>
+                </div>
             )}
             {description && (
                 <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
@@ -296,7 +301,7 @@ function Placed({
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                 // the row's controls can be right under it, on a line that stays as high as its text.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 [&_a]:-my-1 [&_a]:min-h-6">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
                     {/* First, so that the badges of a list's cards line up. */}
                     {badge && (
                         <div className="flex min-w-0">

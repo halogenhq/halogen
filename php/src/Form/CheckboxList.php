@@ -8,8 +8,11 @@ use BackedEnum;
 use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\RelatedValues\OffersOptions;
+use Halogen\RelatedValues\RelatedValue;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CheckboxList as Schema;
 use Halogen\Schema\Relationship;
@@ -61,6 +64,20 @@ final class CheckboxList extends Field implements ChoosesRecords
     public static function belongsToMany(RelatedColumn $title): self
     {
         return new self($title);
+    }
+
+    /**
+     * Checks options that a class of your own offers for each record, and keeps in a table of its own. `input()` names the
+     * value, since no column of the record holds it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Column<TModel, mixed>  $column
+     * @param  RelatedValue<TModel, *>&OffersOptions<TModel>  $value
+     */
+    public static function related(Column $column, RelatedValue&OffersOptions $value): self
+    {
+        return (new self($column))->keptBy($value);
     }
 
     /** What the create page starts with. */
@@ -115,12 +132,12 @@ final class CheckboxList extends Field implements ChoosesRecords
 
     public function rules(): array
     {
-        return $this->column instanceof RelatedColumn ? $this->listRules() : $this->optionRules();
+        return $this->offersRecords() ? $this->listRules() : $this->optionRules();
     }
 
     public function dehydrate(mixed $value): mixed
     {
-        return $this->column instanceof RelatedColumn && is_array($value)
+        return $this->offersRecords() && is_array($value)
             ? array_values(array_unique(array_map(self::text(...), $value)))
             : $this->dehydrateOptions($value);
     }
@@ -138,6 +155,7 @@ final class CheckboxList extends Field implements ChoosesRecords
             minItems: $this->minItems ?? Absent::Property,
             optionGroups: $this->shownGroups(),
             options: $this->shownOptions(),
+            recordOptions: $this->related !== null ?: Absent::Property,
             relationship: $this->column instanceof RelatedColumn ? new Relationship($this->column->name()) : Absent::Property,
             searchable: $this->isSearchable ?: Absent::Property,
         );
@@ -145,13 +163,24 @@ final class CheckboxList extends Field implements ChoosesRecords
 
     public function problems(): array
     {
-        if ($this->column instanceof RelatedColumn) {
+        if ($this->offersRecords()) {
             $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null;
 
-            return $isFixed ? ["offers its relationship's records: drop `options()`, `optionGroups()`, `descriptions()` and what disables one."] : [];
+            $offers = $this->related === null ? 'its relationship\'s records' : 'what its related value does';
+
+            return array_keys(array_filter([
+                "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()` and what disables one." => $isFixed,
+                "keeps a list: cast its related value to 'array'." => $this->related !== null && ! ModelCast::isJson($this->cast()),
+            ]));
         }
 
         return $this->optionProblems(['descriptions' => $this->descriptions]);
+    }
+
+    /** Whether the options come from the server for each reader, rather than from the field. */
+    private function offersRecords(): bool
+    {
+        return $this->column instanceof RelatedColumn || $this->related !== null;
     }
 
     protected function isMultiple(): bool

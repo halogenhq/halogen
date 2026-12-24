@@ -123,7 +123,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     let mut props = props! {
         url => panel.root_url(PATH),
         request => id,
-        client => client_info(&client),
+        client => client_info(&client, &pending.redirect_uri),
         redirectUri => pending.redirect_uri.clone(),
         scopes => scopes,
         resources => consent_resources(&offer),
@@ -296,10 +296,10 @@ fn selected_tenants(consent: &Grant, offer: &Offer) -> Option<Vec<String>> {
     Some(selected.map(|tenant| tenant.key.clone()).collect())
 }
 
-fn client_info(client: &OauthClient) -> OauthClientInfo {
+fn client_info(client: &OauthClient, redirect_uri: &str) -> OauthClientInfo {
     OauthClientInfo {
         name: client.name.clone(),
-        host: client.host(),
+        host: client.host_at(redirect_uri),
         logo_uri: client.logo_uri.clone(),
         client_uri: client.client_uri.clone(),
     }

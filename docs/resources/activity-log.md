@@ -222,7 +222,9 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
-Opening the page doesn't reveal everything on it. A reader only sees the entry of a record if they may list the resource and view that record. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page. A login or a [change to an account](#changes-to-an-account) belongs to no record, so give the page's ability to people who may read those.
+Opening the page doesn't reveal everything on it. A reader only sees the entry of a record if they may list the resource:rust[, view that record and [read its history](#deciding-who-can-read-a-records-history)]:go[, view that record and [read its history](#deciding-who-can-read-a-records-history)]:php[ and view that record]. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page. A login or a [change to an account](#changes-to-an-account) belongs to no record, so give the page's ability to people who may read those.
+
+:rust[If the panel has [tenants](../users/tenancy.md), the page belongs to one of them. A login, a password reset or a change to an account only appears if its user may open that tenant. It doesn't appear once the user leaves the tenant or their account is deleted. The filter by person offers the same users, and searches them by name. A link that names someone else shows no entries.]:go[If the panel has [tenants](../users/tenancy.md), the page belongs to one of them. A login, a password reset or a change to an account only appears if its user may open that tenant. It doesn't appear once the user leaves the tenant or their account is deleted. The filter by person offers the same users, and searches them by name. A link that names someone else shows no entries.]
 
 :rust[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]:go[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]
 
@@ -291,7 +293,7 @@ These methods keep the log and decide who reads it.
 | Page | `activity_log_page` | `ActivityLogPage` | `activityLogPageFor` | Add a page with every entry. |
 | Age | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Set how long entries are kept. |
 | Off | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave out a resource or a page. |
-| Permission | `view_activity` | `ViewActivity` | `viewActivity` | Decide who reads a record's timeline. |
+| Permission | `view_activity` | `ViewActivity` | `viewActivity` | Decide who reads a record's history. |
 | Page link | `NavigationItem::activity` | `NewItem`, `VisibleFor` | `NavigationItem::make`, `visibleFor` | Link to the page from the sidebar. |
 | Page address | `ActivityUrl`, `actor`, `url`, `url_in` | `ActivityURL`, `ActivityURLIn` | `ActivityLog::url` | Link to the entries of some people. |
 | Restore | `restorable` | `Restorable` | `isRestorable` | Let your team put back earlier values. |

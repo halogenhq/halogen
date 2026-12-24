@@ -426,12 +426,8 @@
             ],
             "expect": [
                 {
-                    "role": "button",
-                    "name": "Pin"
-                },
-                {
                     "role": "menuitem",
-                    "name": "Feature"
+                    "name": "Pin"
                 },
                 {
                     "role": "menuitem",
@@ -559,21 +555,10 @@
                     "label": "Publish at"
                 }
             ],
-            "click": [
-                {
-                    "role": "button",
-                    "name": {
-                        "message": "table.actions.open_for",
-                        "replace": {
-                            "title": "Rust in production"
-                        }
-                    }
-                },
-                {
-                    "role": "menuitem",
-                    "name": "Publish"
-                }
-            ]
+            "click": {
+                "role": "button",
+                "name": "Publish"
+            }
         },
         {
             "name": "a slide-over with a required field",
@@ -670,21 +655,10 @@
                     "name": "Reason"
                 }
             ],
-            "click": [
-                {
-                    "role": "button",
-                    "name": {
-                        "message": "table.actions.open_for",
-                        "replace": {
-                            "title": "Rust in production"
-                        }
-                    }
-                },
-                {
-                    "role": "menuitem",
-                    "name": "Hand over"
-                }
-            ]
+            "click": {
+                "role": "button",
+                "name": "Hand over"
+            }
         },
         {
             "name": "a group of actions in a menu",

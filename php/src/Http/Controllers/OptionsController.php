@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Field;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
+use Halogen\Http\RecordForm;
+use Halogen\Http\RecordQuery;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
+use Halogen\RelatedValues\OffersOptions;
 use Halogen\Resource;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
@@ -40,8 +44,12 @@ final readonly class OptionsController
         $this->resource = $resources->get($resource);
     }
 
-    public function field(Request $request, FormChoices $choices, FieldOptions $options, string $field): JsonResponse
+    public function field(Request $request, FormChoices $choices, FieldOptions $options, RecordForm $form, string $field): JsonResponse
     {
+        $offered = array_find($this->resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $field);
+        if ($offered?->related instanceof OffersOptions) {
+            return $this->offered($request, $form, $offered->related, $field);
+        }
         $choice = $choices->field($this->resource, $field);
         // Related records are asked about by their own resource.
         if (! ($choice instanceof ChoosesRecords && $choice->relatedRecords(FieldOptions::parents($request)[0] ?? null) !== null)
@@ -50,6 +58,26 @@ final readonly class OptionsController
         }
 
         return $options->answer($request, $choice);
+    }
+
+    /**
+     * What a related value offers for the record that the page shows, or for a new one. A list that the user may only read
+     * names its options too.
+     *
+     * @param  OffersOptions<Model>  $value
+     */
+    private function offered(Request $request, RecordForm $form, OffersOptions $value, string $field): JsonResponse
+    {
+        $key = ListQuery::text($request->query('record'));
+        $record = $key === null ? null : RecordQuery::ofRoute($this->resource, $key)->firstOrFail();
+        $allowed = $record === null
+            ? $this->access->allows($this->resource, 'viewAny') || $this->access->allows($this->resource, 'create')
+            : $this->access->allows($this->resource, 'view', $record) || $this->access->allows($this->resource, 'update', $record);
+        if (! $allowed || ! array_any($form->fields($this->resource, $record), fn (Field $one): bool => $one->name() === $field)) {
+            throw new AuthorizationException;
+        }
+
+        return response()->json($value->options($record)->toSchema());
     }
 
     public function filter(Request $request, ListTables $tables, string $filter): JsonResponse

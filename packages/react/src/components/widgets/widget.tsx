@@ -127,8 +127,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
         <div className="flex flex-col gap-2">
             <Button
                 variant="ghost"
-                size="sm"
-                className="-ms-2.5 max-w-full self-start text-muted-foreground"
+                className="-ms-2.5 max-w-full max-sm:-my-2 self-start text-muted-foreground"
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}
@@ -262,7 +261,7 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
         return (
             <div role="status" aria-label={label} className="flex flex-col gap-3">
                 <Skeleton style={{ blockSize: `${CHART_HEIGHT[chartSize]}px` }} />
-                <Skeleton className="h-7 w-32" />
+                <Skeleton className="h-8 w-32" />
             </div>
         );
     }

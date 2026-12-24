@@ -20,7 +20,7 @@ import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { isPlacedOutside, recordActionRun, secondary } from '@/components/actions/record-actions';
+import { recordActionRun, secondary } from '@/components/actions/record-actions';
 import { useFoldsActions } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -94,8 +94,6 @@ type BarProps = {
     primary?: ReactNode;
     // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
     controls?: ReactNode;
-    // Keeps the actions that aren't placed outside it in the "More" menu, as a list's page does.
-    foldsActions?: boolean;
     // A bar that isn't the page's, as a relation manager's, names itself apart from the page header's.
     label?: string;
     className?: string;
@@ -109,7 +107,6 @@ export function HeaderActionBar({
     choice,
     primary,
     controls,
-    foldsActions = false,
     label,
     className,
 }: BarProps) {
@@ -135,9 +132,7 @@ export function HeaderActionBar({
             onRun={() => run(action, more.current)}
         />
     );
-    const inMenu = foldsActions ? slots.rest.filter((item) => !('group' in item) && !isPlacedOutside(item)) : [];
-    const shown = slots.rest.filter((item) => !inMenu.includes(item));
-    const toolbar: ToolbarItem[] = shown.map((item) =>
+    const toolbar: ToolbarItem[] = slots.rest.map((item) =>
         'group' in item
             ? {
                   key: groupKey(item),
@@ -166,8 +161,7 @@ export function HeaderActionBar({
     const filled =
         slots.primary && trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false });
     const end = primary ?? filled;
-    const { destructive } = slots;
-    const folded = inMenu.length > 0 ? [{ group: inMenu }, ...slots.folded] : slots.folded;
+    const { folded, destructive } = slots;
     if (toolbar.length === 0 && !end && !controls && folded.length === 0 && destructive.length === 0) return null;
     const menuEnd = (folded.length > 0 || destructive.length > 0) && (
         <>
@@ -277,7 +271,6 @@ type ResourceHeaderProps = {
     choice?: PrimaryChoice;
     // Whether the page's address may name one of the actions.
     deepLinks?: boolean;
-    foldsActions?: boolean;
     className?: string;
 };
 
@@ -297,7 +290,6 @@ export function ResourceHeaderActions({
     primary,
     choice = 'auto',
     deepLinks,
-    foldsActions,
     className,
 }: ResourceHeaderProps) {
     const panel = usePanel();
@@ -329,7 +321,6 @@ export function ResourceHeaderActions({
                 run={run}
                 choice={primary ? 'none' : choice}
                 primary={primary}
-                foldsActions={foldsActions}
                 className={className}
             />
             {runner.modal}

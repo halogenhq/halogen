@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -100,7 +99,7 @@ func (p *panel) ownURL(ctx context.Context, path string) string {
 		}
 	}
 	if p.tenancy != nil && p.tenantOptions.domain != "" {
-		return config.From(ctx).App.URL + path
+		return appOrigin(ctx, "") + path
 	}
 
 	return urls.To(ctx, path)

@@ -6,7 +6,7 @@
 // under a formatted row limit (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
-import { cellsOf, expect, runPageAction, staff, test } from './support';
+import { cellsOf, expect, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -102,9 +102,7 @@ test.describe('on a phone', () => {
         const widest = await card.evaluate((item) =>
             Math.max(...[...item.querySelectorAll('[data-column]')].map((part) => part.getBoundingClientRect().width)),
         );
-        expect(widest, 'the lines take the width that the checkbox and the actions leave').toBeGreaterThan(
-            cardBox.width * 0.6,
-        );
+        expect(widest, 'the lines below the actions take the card’s width').toBeGreaterThan(cardBox.width * 0.75);
         const time = card.getByRole('time').first();
         const box = (await time.boundingBox())!;
         const hit = await page.evaluate(
@@ -150,7 +148,7 @@ test.describe('on a phone', () => {
 
 test("the import's selects line up", async ({ page }) => {
     await page.goto('/admin/forge/posts');
-    await runPageAction(page, 'Import');
+    await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/at most 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
     // The label names the drop zone's browse button (54f6a94fb), which opens the picker.

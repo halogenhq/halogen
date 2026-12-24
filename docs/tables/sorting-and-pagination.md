@@ -73,19 +73,23 @@ The function receives the direction, so it can reverse the order when asked. :ru
 
 ## Placing empty values
 
-By default, records without a value come last in both directions. To put them first, use :rust[`sort_nulls`]:go[`SortNulls`] on the column:
+By default, records without a value come last in both directions. To put them first, use :rust[`sort_nulls`]:go[`SortNulls`]:php[`sortNulls`] on the column:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-4]{meta='title="src/admin/resources/orders.rs" preview="Shipped at sorted upwards, with two empty dates above November 15, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-4]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/sort-4]{meta='title="app/Admin/OrderResource.php"'}
+
 ## Sorting codes
 
-By default, text sorts alphabetically, and most databases keep capital and small letters together. If a column holds codes, you may tell the two apart using :rust[`sort_collation`]:go[`SortCollation`]:
+By default, text sorts alphabetically, and most databases keep capital and small letters together. If a column holds codes, you may tell the two apart using :rust[`sort_collation`]:go[`SortCollation`]:php[`sortCollation`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-5]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-5]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/sort-5]{meta='title="app/Admin/ProductResource.php"'}
 
 The [text column page](text-column.md) covers the other choices.
 
@@ -285,5 +289,5 @@ These methods go on a column:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Sorting | `sortable` | `Sortable` | `sortable` | Let your team sort by the column. |
-| Empty values | `sort_nulls` | `SortNulls` | | Place empty values first or last. |
-| Letters | `sort_collation` | `SortCollation` | | Choose how the database compares text. |
+| Empty values | `sort_nulls` | `SortNulls` | `sortNulls` | Place empty values first or last. |
+| Letters | `sort_collation` | `SortCollation` | `sortCollation` | Choose how the database compares text. |

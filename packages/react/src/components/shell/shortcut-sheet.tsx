@@ -1,5 +1,5 @@
 import type { Translator } from '@halogenhq/core';
-import { ROW_KEYS } from '@halogenhq/core/rows';
+import { CARD_KEYS, ROW_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useState } from 'react';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +14,7 @@ import {
     useSingleKeyShortcuts,
     type KeyBinding,
 } from '@/hooks/use-key-bindings';
-import { useHasRowNavigation } from '@/hooks/use-row-navigation';
+import { useHasNavigation } from '@/hooks/use-row-navigation';
 import { SIDEBAR_KEYS, useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
@@ -42,8 +42,8 @@ function Shortcuts({ keys }: { keys: string }) {
 
 type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 
-function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed[] }) {
-    const t = useTranslator();
+// `onRow` says where a record's own shortcut runs.
+function ShortcutList({ heading, bindings, onRow }: { heading: string; bindings: Listed[]; onRow?: string }) {
     const id = useId();
     return (
         <section aria-labelledby={id} className="flex flex-col gap-1">
@@ -58,9 +58,7 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
                     >
                         <dt className="flex flex-col">
                             {binding.label}
-                            {binding.onRow && (
-                                <span className="text-xs text-muted-foreground">{t('shortcuts.on_row')}</span>
-                            )}
+                            {binding.onRow && <span className="text-xs text-muted-foreground">{onRow}</span>}
                         </dt>
                         <dd>
                             <Shortcuts keys={binding.keys} />
@@ -81,6 +79,17 @@ function rowKeys(t: Translator): Listed[] {
     ];
 }
 
+function cardKeys(t: Translator): Listed[] {
+    return [
+        { id: 'previous', label: t('shortcuts.card.previous'), keys: CARD_KEYS.previous },
+        { id: 'next', label: t('shortcuts.card.next'), keys: CARD_KEYS.next },
+        { id: 'left', label: t('shortcuts.card.left'), keys: CARD_KEYS.left },
+        { id: 'right', label: t('shortcuts.card.right'), keys: CARD_KEYS.right },
+        { id: 'open', label: t('shortcuts.card.open'), keys: CARD_KEYS.open },
+        { id: 'select', label: t('shortcuts.card.select'), keys: CARD_KEYS.select },
+    ];
+}
+
 // The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
 function runnable(bindings: KeyBinding[]): KeyBinding[] {
     const running = shortcuts.list();
@@ -93,14 +102,15 @@ function runnable(bindings: KeyBinding[]): KeyBinding[] {
     });
 }
 
-// The rows' keys run only while a row has the focus, so the switch that turns single-key shortcuts off (WCAG 2.1.4)
-// leaves them on.
+// The rows' and the cards' keys run only while one has the focus, so the switch that turns single-key shortcuts off
+// (WCAG 2.1.4) leaves them on.
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
     const [singleKeys, setSingleKeys] = useSingleKeyShortcuts();
     const switchId = useId();
-    const hasRows = useHasRowNavigation();
+    const hasRows = useHasNavigation('rows');
+    const hasCards = useHasNavigation('cards');
     // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
     // leaves listed.
     const [listed, setListed] = useState<KeyBinding[]>([]);
@@ -123,11 +133,16 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 </DialogHeader>
                 <ShortcutList heading={t('shortcuts.panel')} bindings={panel} />
                 {page.length > 0 ? (
-                    <ShortcutList heading={t('shortcuts.page')} bindings={page} />
+                    <ShortcutList
+                        heading={t('shortcuts.page')}
+                        bindings={page}
+                        onRow={t(hasCards ? 'shortcuts.on_card' : 'shortcuts.on_row')}
+                    />
                 ) : (
-                    !hasRows && <p className="text-muted-foreground">{t('shortcuts.none')}</p>
+                    !hasRows && !hasCards && <p className="text-muted-foreground">{t('shortcuts.none')}</p>
                 )}
                 {hasRows && <ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t)} />}
+                {hasCards && <ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t)} />}
                 <Field orientation="horizontal">
                     <Switch
                         id={switchId}

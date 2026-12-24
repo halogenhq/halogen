@@ -35,6 +35,7 @@ it('writes the repository of a theme that conforms', function () {
         ->and(File::hash("{$root}/php/dist/theme.css"))->toBe(File::hash("{$root}/ui/src/theme.css"))
         ->and(File::json("{$root}/ui/package.json")['repository'] ?? null)->toBe('https://github.com/acme/acme-halogen-soft-theme')
         ->and(File::get("{$root}/.github/workflows/release.yml"))->toContain('  php:', '  npm:', 'package-manager-cache: false', 'p2/acme/halogen-soft-theme.json')
+        ->and(File::get("{$root}/.github/workflows/compatibility.yml"))->toEndWith("      plugin: Acme\SoftTheme\SoftTheme::make\n      mode: theme\n")
         ->and(File::json("{$root}/composer.json"))->not->toHaveKey('extra');
 });
 
@@ -46,7 +47,9 @@ it('writes the repository of an icon set that conforms', function () {
     $icons = (new ReflectionMethod('Halogen\PhosphorIcons\PhosphorIcons::make'))->invoke(null);
     assert($icons instanceof IconSet);
     ScratchTestCase::assertIconSetConforms($icons);
-    expect($icons->id)->toBe('phosphor-icons')->and(File::exists(base_path('packages/halogen-phosphor-icons/ui')))->toBeFalse();
+    expect($icons->id)->toBe('phosphor-icons')
+        ->and(File::get(base_path('packages/halogen-phosphor-icons/.github/workflows/compatibility.yml')))->toEndWith("      plugin: Halogen\PhosphorIcons\PhosphorIcons::make\n      mode: icon-set\n")
+        ->and(File::exists(base_path('packages/halogen-phosphor-icons/ui')))->toBeFalse();
 });
 
 it('says what a theme or an icon set lacks', function (string $command, array $parameters, string $says) {

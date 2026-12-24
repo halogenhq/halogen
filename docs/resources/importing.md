@@ -163,7 +163,7 @@ The form needs a [relationship select](../forms/relationship-select.md) for the 
 
 ### Filling a field that stores its own value
 
-A plugin's field may keep its value outside the model, using a :rust[`RelatedValue`]:go[`form.RelatedValue`]. An import can fill it if the value knows how to read a cell.
+A plugin's field may keep its value outside the model, using a :rust[`RelatedValue`]:go[`form.RelatedValue`]:php[`RelatedValue`]. An import can fill it if the value knows how to read a cell.
 
 :::rust
 Set `IMPORTS` to `true` on the `RelatedValue` and implement `import`, which turns the text into a value. Then pass the field's name to `ImportColumn::related_value`.
@@ -171,6 +171,10 @@ Set `IMPORTS` to `true` on the `RelatedValue` and implement `import`, which turn
 
 :::go
 Implement `form.RelatedImporter` on the value. Its `Import` method turns the text into a value. Then pass the model's field, which is tagged `db:"-"`, to `imports.NewColumn` like any other.
+:::
+
+:::php
+Implement the `ImportsValue` interface on the value. Its `import` method turns the text into a value. Then name the field with `input`, as in `ImportColumn::make($product->input('tag_slugs'))`.
 :::
 
 ## Filling in values the file doesn't have

@@ -72,9 +72,7 @@ pub(crate) async fn options<U: PanelUser>(
         let Some(related) = related else {
             return Err(laravel::abort(403));
         };
-        if !related.authorization().can_view_any(Some(user)).await? {
-            return Err(laravel::abort(403));
-        }
+        panel.authorize_offered(user, &**related).await?;
         return offered(&**related, options).await;
     }
     let item = if field.contains('.') {
@@ -96,9 +94,7 @@ pub(crate) async fn options<U: PanelUser>(
             let Some(related) = related else {
                 return Err(laravel::abort(403));
             };
-            if !related.authorization().can_view_any(Some(user)).await? {
-                return Err(laravel::abort(403));
-            }
+            panel.authorize_offered(user, &**related).await?;
             return offered(&**related, options).await;
         }
         Some(item)
@@ -113,6 +109,7 @@ pub(crate) async fn options<U: PanelUser>(
         let Some(related) = panel.related(Some(user), resource, field).await? else {
             return Err(laravel::abort(403));
         };
+        panel.authorize_offered(user, related).await?;
         let fields = resource.schema().form_fields();
         let Some(options) = fields
             .into_iter()

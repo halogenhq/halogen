@@ -73,6 +73,7 @@ final readonly class BoundActions
     private static function handler(string $class, string $model, Container $container, ?Configured $configured = null, bool $isFooter = false): BoundAction
     {
         $handler = $container->make($class);
+        $handler = $handler instanceof HasDefinition ? $handler->on($model) : $handler;
         $kind = match (true) {
             $handler instanceof Action => ActionKind::Record,
             $handler instanceof BulkAction, $handler instanceof BulkCollectionAction => ActionKind::Bulk,

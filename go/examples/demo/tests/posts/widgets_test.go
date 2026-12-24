@@ -45,9 +45,9 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	ctx := client.Context()
 	editor, author := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAuthor)
 	index := editor.Get("/admin/forge/posts").AssertOK().
-		AssertProp("footerWidgets.0.heading", "Bài xuất bản mỗi tuần").
-		AssertProp("footerWidgets.0.whenVisible", true).
-		AssertProp("headerWidgets", []any{}).
+		AssertProp("headerWidgets.0.heading", "Bài xuất bản mỗi tuần").
+		AssertProp("headerWidgets.0.whenVisible", true).
+		AssertProp("footerWidgets", []any{}).
 		AssertPropMissing("widget:posts-per-week")
 	before := halogentest.ChartData[widgets.PostsPerWeek](t, index)
 	if before.Type != schema.ChartTypeBar || before.Stacked == nil || !*before.Stacked || before.Interval != schema.IntervalWeek || len(before.Labels) != 8 {
@@ -94,7 +94,7 @@ func TestTheChartStaysAboveTheList(t *testing.T) {
 	// nor compute it, even when a reload asks for it.
 	for _, url := range []string{"/admin/forge/posts/" + key + "/edit", "/admin/forge/posts/" + key} {
 		editor.Get(url).AssertOK().
-			AssertProp("footerWidgets", []any{}).
+			AssertProp("headerWidgets", []any{}).
 			AssertPropMissing("widget:posts-per-week").
 			ReloadOnly("widget:posts-per-week").AssertOK().
 			AssertPropMissing("widget:posts-per-week")

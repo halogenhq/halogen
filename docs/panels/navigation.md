@@ -240,13 +240,13 @@ If you write a [plugin](../plugins/build-a-plugin.md), you don't know which clus
 
 ::include[../../go/examples/shop/docs/panels/navigation/clusters/plugins/low_stock.go#panels/navigation/clusters-4]{meta='title="admin/plugins/low_stock.go"'}
 
-::include[../../php/examples/shop/docs/plugins/LowStock.php#panels/navigation/clusters-4]{meta='title="app/Plugins/LowStock.php"'}
+::include[../../php/examples/shop/docs/app/Plugins/LowStock/LowStock.php#panels/navigation/clusters-4]{meta='title="app/Admin/Plugins/LowStock.php"'}
 
 :::php
 What the plugin registers may take the plugin in its constructor, and return the cluster:
 :::
 
-::include[../../php/examples/shop/docs/plugins/LowStockDashboard.php#panels/navigation/clusters-4]{meta='title="app/Plugins/LowStockDashboard.php"'}
+::include[../../php/examples/shop/docs/app/Plugins/LowStock/LowStockDashboard.php#panels/navigation/clusters-4]{meta='title="app/Admin/Plugins/LowStockDashboard.php"'}
 
 The application then names its cluster when it adds the plugin:
 

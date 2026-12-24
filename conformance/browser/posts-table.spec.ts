@@ -140,13 +140,7 @@ test('the posts table', async ({ page, browser, run }) => {
     expect(isAlphabetical(ascending), `sorting by title sorts the posts: ${ascending.join(', ')}`).toBe(true);
     expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);
 
-    // The ternary filter, beside the icon that the list hides until the user shows it.
-    await page.getByRole('button', { name: 'Display', exact: true }).click();
-    await page
-        .getByRole('region', { name: 'Columns' })
-        .getByRole('checkbox', { name: 'Published', exact: true })
-        .click();
-    await page.keyboard.press('Escape');
+    // The ternary filter.
     await visit(page, /filter\[published\]=1/, () => filter(page, 'Published', 'Yes'));
     const icons = await Promise.all(
         (await cells(page, 'Published')).map((cell) => cell.getByRole('img').getAttribute('aria-label')),

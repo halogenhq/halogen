@@ -1,10 +1,11 @@
-// The posts' record actions: a draft's menu offers Publish, Submit for review, Change author, Edit and Delete.
+// The posts' record actions: a draft's row shows Publish as a link and a menu with Submit for review, Change author,
+// Edit and Delete.
 // Change author opens a modal on the post's current author, which stays open when the run halts, asks before a
 // half-filled modal closes, and closes once the action has run; Publish opens its modal with the post's description,
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
 // window a modal stays within it and scrolls. It creates drafts named for the run, as Linh Tran, the seeded admin,
 // hands one over to An Pham, the seeded author, and publishes it.
-import { cards, expect, records, runRowAction, staff, test, toast } from './support';
+import { cards, expect, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -17,12 +18,14 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
 
-    // A draft's menu: Publish, Submit for review and Change author, then Edit and Delete.
+    // The posts' table shows a row's worded action where it has the room.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    // A draft's row: Publish as a link, and its menu with Submit for review and Change author, then Edit and Delete.
     await page.goto(`/admin/forge/posts?search=${run}`);
+    await expect(row.getByRole('button', { name: 'Publish', exact: true }), 'a draft offers Publish').toHaveCount(1);
     const menu = row.getByRole('button', { name: 'Open actions' });
     await menu.click();
     await expect(page.getByRole('menuitem'), 'the row menu holds the actions, then Edit and Delete').toHaveText([
-        'Publish',
         'Submit for review',
         'Change author',
         'Edit',
@@ -71,7 +74,8 @@ test("a draft's actions and their modals", async ({ page, run }) => {
 
     // Publish asks to confirm in its modal, which describes the run on this post and which Cancel closes without
     // running. "Schedule instead" opens its own modal over it, and closing that one returns to Publish's.
-    await runRowAction(row, 'Publish');
+    const publish = row.getByRole('button', { name: 'Publish', exact: true });
+    await publish.click();
     const confirmation = page.getByRole('dialog', { name: 'Publish' });
     await expect(
         confirmation.getByText(`Readers see “${title}” on the website.`),
@@ -87,19 +91,15 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await expect(scheduleInstead, 'the focus returns to the footer action').toBeFocused();
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
     await confirmation.waitFor({ state: 'detached' });
-    await expect(menu, 'Cancel returns the focus to the trigger').toBeFocused();
-    await runRowAction(row, 'Publish');
+    await expect(publish, 'Cancel returns the focus to the trigger').toBeFocused();
+    await publish.click();
     // The modal names the post, and its button says what it does.
     await page
         .getByRole('dialog', { name: `Publish “${title}”` })
         .getByRole('button', { name: 'Publish', exact: true })
         .click();
     await toast(page, 'Published.').waitFor();
-    await menu.click();
-    await expect(
-        page.getByRole('menuitem', { name: 'Publish', exact: true }),
-        'Publish runs once confirmed, and a published post no longer offers it',
-    ).toHaveCount(0);
+    await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
 });
 
 // A modal taller than a short desktop window stays within it and scrolls, so its heading, its fields and its buttons
@@ -114,7 +114,7 @@ test('a modal in a short window stays within it and scrolls to its buttons', asy
     await page.setViewportSize({ width: 1280, height: 320 });
     await page.goto(`/admin/forge/posts?search=${run}`);
     const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
-    await runRowAction(row, 'Publish');
+    await row.getByRole('button', { name: 'Publish', exact: true }).click();
     const modal = page.getByRole('dialog', { name: `Publish “${title}”` });
     await expect(modal).toBeVisible();
     const box = (await modal.boundingBox())!;

@@ -90,8 +90,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         // An identity provider's grant is for the MCP server at the panel's URL alone.
         Some(JWT_BEARER) if has_identity_provider => match params.get("assertion") {
             Some(assertion) => {
-                let issuer = panel.root_url("");
-                let resource = Server::Mcp.url(&panel);
+                let issuer = panel.canonical_url("");
+                let resource = Server::Mcp.canonical_url(&panel);
                 let asked = AssertionRequest {
                     assertion,
                     client_id: &client.client_id,

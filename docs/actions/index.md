@@ -77,7 +77,7 @@ The parameters of `handle` keep the types of the base class. The `@extends` line
 
 Pass the action to :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] on your resource:php['s table] to show it on every row. Use :rust[`add` for each action and `group` for a menu]:go[`action.NewRecordAction` for each action of your own and `action.NewActionGroup` for a menu]:php[the class name for an action of your own and `ActionGroup::make` for a menu]:
 
-::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-3]{meta='title="src/admin/resources/orders.rs" preview="An order row with an open menu offering Mark as shipped, Cancel order, Edit and Delete."'}
+::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-3]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu offering Cancel order, Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/index/admin/orders.go#actions/index/write-an-action-3]{meta='title="admin/orders.go"'}
 
@@ -173,8 +173,6 @@ The panel checks at startup that each action fits its place. If you call `Withou
 The first two are methods of the table, and the others are methods of the resource or the page. Each takes a list of class names. To change an action in one place, pass `CancelOrder::using(...)` instead of its name. The panel checks at startup that each action fits its place.
 :::
 
-A row's actions go in its menu. The header and the toolbar of a list keep theirs in a menu too, beside the button that creates a record. To show an action outside the menu, give it a [style](#choosing-a-style). A row shows one such action, and keeps a dangerous one in the menu.
-
 You may list an action once in each place, counting the groups inside it. A [relation manager](../resources/managing-relationships.md) has lists of its own.
 
 ### Adding actions to a header
@@ -195,9 +193,9 @@ The second argument of `index_header_actions` is the resource's `Configuration`.
 
 ### Grouping actions in a menu
 
-A long menu is hard to read. Put related actions in :rust[an `ActionGroup`]:go[an `action.NewActionGroup`]:php[an `ActionGroup`]. A group inside another becomes a section with its own label:
+A row with many buttons is hard to read. Put the less common ones in :rust[an `ActionGroup`]:go[an `action.NewActionGroup`]:php[an `ActionGroup`]. A group inside another becomes a section with its own label:
 
-::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs" preview="An order row with an open menu holding Mark as shipped, a Customer section with Open customer, then Edit and Delete."'}
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu holding a Customer section with Open customer, then Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/placing-actions/admin/orders.go#actions/placing-actions/1]{meta='title="admin/orders.go"'}
 
@@ -309,7 +307,7 @@ By default, a button is medium in a header or toolbar, and small in a row or the
 
 ### Hiding the label on a narrow list
 
-If a table would scroll sideways, its rows show an action's icon alone, and an action without an icon moves into the row's menu. An action with an icon also hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`]:php[`labeledFrom`] to show an action beside the row's menu and choose the width from which its label shows:
+If a table would scroll sideways, its rows show an action's icon alone, and an action without an icon moves into the row's menu. An action with an icon also hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`]:php[`labeledFrom`] to choose the width from which the label shows:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/labeled-from]{meta='title="src/admin/resources/orders.rs" preview="A Mark as shipped button with its label in an order row."'}
 
@@ -404,7 +402,7 @@ Both use the message your policy returns. If it returns none, the action stays h
 
 If a button only opens a page, you don't need a handler. Give a :rust[`UrlAction`]:go[`action.NewURLAction`]:php[`UrlAction`] a label and build its address from the record with :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. :rust[Add it to a row, a menu or a record's header with `add_url`:]:go[Add it to a row, a menu or a record's header like any other action:]:php[Add it to a row, a menu or a record's header like any other action:]
 
-::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-1]{meta='title="src/admin/resources/customers.rs" preview="A customer row with an open menu offering an email link, New order, Edit and Delete."'}
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-1]{meta='title="src/admin/resources/customers.rs" preview="A customer row with an envelope button and an open menu offering New order, Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/placing-actions/urlactions/customers.go#actions/placing-actions/url-actions-1]{meta='title="admin/customers.go"'}
 

@@ -37,15 +37,16 @@ func (r *resource) recordGroups(ctx context.Context, query schema.TableQuery, ro
 	return schema.NewNullable(groups), nil
 }
 
-func (r *resource) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
-	if r.resolved.list.Expansion == nil {
+func (pg *resourcePages) expansionOf(r *web.Request, key string) (schema.EntryStates, error) {
+	expansion := pg.resource.resolved.list.Expansion
+	if expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
-	record, err := r.find(ctx, key)
+	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
-	states, err := modalContent(ctx, r.resolved.list.Expansion, record)
+	states, err := modalContent(pg.forViewer(r, record), expansion, record)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
@@ -57,7 +58,7 @@ func (pg *resourcePages) expansion(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
-	states, err := pg.resource.expansion(r, r.PathValue("record"))
+	states, err := pg.expansionOf(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}

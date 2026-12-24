@@ -105,23 +105,6 @@ describe('ResourceHeaderActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
-    it("keeps the actions of a list's page in its menu, but one with a view of its own", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        render(
-            <ResourceHeaderActions
-                resource={resource}
-                actions={[sync, { ...exporting, view: 'button' }]}
-                states={{ 'sync-partner-feed': {}, export: {} }}
-                foldsActions
-            />,
-        );
-        expect(screen.getByRole('button', { name: 'Export' })).not.toBeNull();
-        expect(screen.queryByRole('button', { name: 'Sync partner feed' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
-        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
-    });
-
     it("runs the resource's own action under the resource, and hides one the user may not run", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(
@@ -504,14 +487,13 @@ describe('DataTableBulkBar', () => {
     }
 
     // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
-    it('shows the bulk actions only once records are selected, and runs its other actions at once from the menu', async () => {
+    it('shows the bulk actions only once records are selected, and runs its other actions at once', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const { container } = render(<Toolbar selected={[]} />);
         expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
         expect(container.querySelector('.invisible')).toBeNull();
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
@@ -558,8 +540,7 @@ describe('DataTableBulkBar', () => {
         cleanup();
 
         render(<Toolbar selected={[]} lens={lens} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenLastCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 

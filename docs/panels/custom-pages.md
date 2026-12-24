@@ -61,7 +61,7 @@ If you need something that fields can't do, such as scanning parcels, you may [d
 
 ## Building the form [#schema-pages]
 
-The form belongs to a :rust[struct]:go[struct]:php[class] of your own, with one :rust[member]:go[member]:php[constructor parameter] for each field. The page works in three steps:
+The form belongs to a :rust[struct]:go[struct]:php[class] of your own, with one :rust[member]:go[member]:php[constructor parameter or public property] for each field. The page works in three steps:
 
 :::rust
 1. `components` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has.

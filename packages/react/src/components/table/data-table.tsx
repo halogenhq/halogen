@@ -284,9 +284,10 @@ export function ListTable({
             : undefined;
     // A board has no caption, so one of its cards takes the focus.
     const focusList = (key?: string) => {
-        const cards = [...(list.current?.querySelectorAll('[data-record-row]') ?? [])];
+        const cards = [...(list.current?.querySelectorAll<HTMLElement>('[data-record-row]') ?? [])];
         const card = cards.find((card) => card.getAttribute('data-record-row') === key) ?? cards[0];
-        const place = elements.tableElement.current?.caption ?? card?.querySelector<HTMLElement>('button, a[href]');
+        const control = card?.hasAttribute('tabindex') ? card : card?.querySelector<HTMLElement>('button, a[href]');
+        const place = elements.tableElement.current?.caption ?? control;
         place?.focus();
     };
     // The focus stays where it is, but in the bar, which goes with the selection.

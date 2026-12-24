@@ -6,7 +6,7 @@ export function SelectButton({ className, ...props }: ButtonProps) {
     return (
         <Button
             variant="outline"
-            className={cn('w-full justify-between border-input font-normal', className)}
+            className={cn('w-full justify-between border-input bg-transparent font-normal', className)}
             {...props}
         />
     );

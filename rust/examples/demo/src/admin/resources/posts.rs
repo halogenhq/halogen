@@ -603,6 +603,8 @@ impl halogen::ResourceHooks for PostResource {
                     .sortable()
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::title)
+                    .description(Post::excerpt)
+                    .weight(FontWeight::SemiBold)
                     .icon_with(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
                     .searchable()
@@ -630,19 +632,16 @@ impl halogen::ResourceHooks for PostResource {
                     .placeholder("Uncategorized")
                     .searchable_options()
                     .visible_for(ability!(CategoryPolicy::view_any)),
-                TextColumn::new(Post::published_at)
-                    .date_time()
-                    .since_tooltip()
-                    .sortable()
-                    .card_meta(),
             ))
             .column_group(ColumnGroup::new(
                 "Publishing",
                 (
-                    IconColumn::new(Post::published)
-                        .boolean()
-                        .alignment(Alignment::Center)
-                        .toggleable_hidden_by_default(),
+                    IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
+                    TextColumn::new(Post::published_at)
+                        .date_time()
+                        .since_tooltip()
+                        .sortable()
+                        .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable_hidden_by_default(),
                     // Editors pin a post to the home page from the list as they plan the front page.
                     ToggleColumn::new(Post::featured)
@@ -699,7 +698,8 @@ impl halogen::ResourceHooks for PostResource {
                 SelectFilter::new(Post::stage)
                     .enum_options()
                     .multiple()
-                    .placeholder("Any stage"),
+                    .placeholder("Any stage")
+                    .promoted(),
                 // Only writers sign posts, and the desk tells the freelancers from the staff writers.
                 SelectFilter::relationship(Post::user, User::name)
                     .label("Author")
@@ -716,6 +716,7 @@ impl halogen::ResourceHooks for PostResource {
                 QueryFilter::new("mine")
                     .label("My posts")
                     .toggle()
+                    .promoted()
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),
@@ -787,7 +788,7 @@ impl halogen::ResourceHooks for PostResource {
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
             // Editors combine several of the nine filters at once, in a modal wide enough for them that
-            // keeps the list above the fold: the six choices three to a row, and the
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and the
             // review's date, "Has comments" and the reading time's two fields on a row below. A phone
             // stacks them.
             .filters_layout(FiltersLayout::Modal)
@@ -831,10 +832,11 @@ impl halogen::ResourceHooks for PostResource {
         match shelf {
             Shelf::All => table
                 .tabs([
-                    Tab::new("all").label("All"),
+                    Tab::new("all").label("All").icon(Icon::List),
                     // The editors' queue: posts in review that no editor took on yet.
                     Tab::new("needs_review")
                         .label("No reviewer")
+                        .icon(Icon::ScanEye)
                         .filter(Post::stage, Stage::InReview)
                         .constraint(Post::reviewer_id, Is::Null)
                         .badge_count()
@@ -842,6 +844,7 @@ impl halogen::ResourceHooks for PostResource {
                     // A publication time still to come, which no column's value holds.
                     Tab::new("scheduled")
                         .label("Scheduled")
+                        .icon(Icon::Clock)
                         .query_with(|query: Builder<Post>, _user: &User| {
                             query.filter(Post::published_at.gt(Timestamp::now()))
                         })
@@ -969,8 +972,8 @@ impl halogen::ResourceHooks for PostResource {
         ApiAccess::read().update().without_fields([Post::fee])
     }
 
-    /// The week's output sits under the list it counts; a post's own pages are about the post.
-    fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
+    /// The week's output sits above the list it counts; a post's own pages are about the post.
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
     }
 

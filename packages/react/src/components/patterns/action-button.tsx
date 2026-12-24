@@ -36,7 +36,8 @@ function solid(color: Color): Pick<Drawn, 'variant' | 'className'> {
 }
 
 // A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
-// text: color marks what means something, as danger does, rather than every row's action. A joined icon button keeps
+// text: color marks what means something, as danger does, rather than every row's action. A link reads in the size of the
+// text around it, such as its row's. A joined icon button keeps
 // the group's neutral outline, since outlines in two colours meet at its seam. A button in a line of text is the
 // smallest one, whose hit area takes the pointer's target.
 function drawn(
@@ -63,7 +64,7 @@ function drawn(
             return {
                 variant: hint ? 'link' : 'ghost',
                 size: LABEL[size],
-                className: cn(hint && 'h-auto px-0', color && colorClass(color, 'text')),
+                className: cn('text-sm', hint && 'h-auto px-0', color && colorClass(color, 'text')),
                 'data-halogen-button': 'link',
                 ...hooks,
             };

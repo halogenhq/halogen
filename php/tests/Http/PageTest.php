@@ -7,6 +7,7 @@ use Halogen\Events\PageSaved;
 use Halogen\Testing\HalogenPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
+use Halogen\Tests\Fixtures\Studio\PurgeCache;
 use Halogen\Tests\Fixtures\Studio\SettingsData;
 use Halogen\Tests\Fixtures\Studio\SettingsPage;
 use Halogen\Tests\StudioTestCase;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Session;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\ExpectationFailedException;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\from;
@@ -68,6 +70,20 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     Session::flush();
     actingAs(user('writer', 'writer@example.com'));
     get('/studio/site/settings')->assertForbidden();
+});
+
+it('reads the actions of a page through the test kit', function () {
+    /** @var StudioTestCase $this */
+    actingAs(user('admin'));
+    foreach (['site/settings', 'calendar'] as $path) {
+        $this->panel('studio')->get($path)->assertPageActionVisible(PurgeCache::class)->assertPageActionEnabled(PurgeCache::class)->assertPageActionHidden('greet');
+    }
+    expect(fn () => $this->panel('studio')->get('site/settings')->assertHeaderActionHidden(PurgeCache::class))->toThrow(ExpectationFailedException::class, 'use assertPageActionVisible()');
+
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    $page = $this->panel('studio')->get('site/settings')->assertPageActionDisabled(PurgeCache::class, 'Only admins change the settings.');
+    expect(fn () => $page->assertPageActionEnabled(PurgeCache::class))->toThrow(ExpectationFailedException::class, 'should enable the page action [purge-cache]');
 });
 
 it('saves what the user changed of a page, and keeps the rest', function () {

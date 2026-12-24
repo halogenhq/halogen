@@ -69,7 +69,8 @@ func Panel() *halogen.Panel[models.User] {
 	script := NewScripted()
 	comments := Comments()
 	tags := Tags().NavigationIcon(schema.IconTags).WithoutNavigation()
-	posts := Posts(comments, tags).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1)
+	posts := Posts(comments, tags).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
