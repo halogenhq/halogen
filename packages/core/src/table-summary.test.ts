@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Column } from './contract.gen';
+import type { Column, RecordGroup } from './contract.gen';
 import type { MessageKey, Replacements } from './i18n';
-import { summarizers, summaryTexts } from './table-summary';
+import { groupSummaryPlace, summarizers, summaryTexts } from './table-summary';
 
 const t = (key: MessageKey) => key;
 
@@ -121,5 +121,21 @@ describe('table summaries', () => {
         const range = { range: { min: '2026-11-01', max: '2026-11-20' } };
         const written = summaryTexts(published, range, between, { locale: 'en' });
         expect(written[0].value).toBe('Nov 1, 2026 to Nov 20, 2026');
+    });
+});
+
+describe('groupSummaryPlace', () => {
+    const [views, likes] = [{ name: 'views' }, { name: 'likes' }] as Column[];
+    const group = { summaries: { views: {} } } as unknown as RecordGroup;
+
+    it("is the group's heading for a single column or a collapsed group, and else a row", () => {
+        expect(groupSummaryPlace(group, [views], false)).toBe('heading');
+        expect(groupSummaryPlace(group, [views, likes], true)).toBe('heading');
+        expect(groupSummaryPlace(group, [views, likes], false)).toBe('row');
+    });
+
+    it('is nowhere without a summary or a column in view', () => {
+        expect(groupSummaryPlace(group, [], false)).toBeNull();
+        expect(groupSummaryPlace({ summaries: {} }, [views], false)).toBeNull();
     });
 });

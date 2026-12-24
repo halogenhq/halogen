@@ -8,6 +8,7 @@ import {
     type RelationManagerTable as Table,
     type Resource,
     type ResourceRecord,
+    managerProp,
 } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { startingLocale } from '@halogenhq/core/content-locales';
@@ -19,7 +20,6 @@ import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { preload } from '@/components/form/form-chunks';
 import { DataTable } from '@/components/table/data-table';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';

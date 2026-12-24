@@ -9,6 +9,7 @@ import {
     type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
+import { CHART_HEIGHT, type ChartSize } from '@halogenhq/core/chart';
 import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
@@ -21,7 +22,6 @@ import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
-import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
 import { StatsCard, WidgetFrame } from '@/components/widgets/widget-frame';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBrowserState } from '@/hooks/use-hydrated';

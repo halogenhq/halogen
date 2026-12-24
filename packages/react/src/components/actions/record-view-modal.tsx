@@ -1,4 +1,4 @@
-import { recordTitle, type RecordView as View } from '@halogenhq/core';
+import { recordTitle, type RecordView as View, modalWidth } from '@halogenhq/core';
 import { useRef } from 'react';
 import { recordHeading } from '@/components/actions/builtin-actions';
 import type { ViewModalProps } from '@/components/actions/view-modal';
@@ -15,7 +15,6 @@ import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 
 // Without it, the record is still loading.
 type Props = Omit<ViewModalProps, 'resourceUrl' | 'recordKey'> & { view?: View };

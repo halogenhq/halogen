@@ -1,21 +1,21 @@
-// A collaborative rich editor's document: the Yjs document that TipTap's Collaboration binds, synced by core's provider
-// with the record's draft, and the carets that TipTap's CollaborationCaret draws. Only a collaborative editor loads it,
-// with Yjs, through `useCollaboration`.
-import type { PanelUser } from '@halogenhq/core';
+// `@halogenhq/core/rich-editor-collaboration`: a collaborative rich editor's document, which is the Yjs document that
+// TipTap's Collaboration binds, synced with the record's draft by the provider, and the carets that TipTap's
+// CollaborationCaret draws. Only a collaborative editor loads it, with Yjs, so it is an entry of its own.
+import { generateJSON, getSchema, type AnyExtension } from '@tiptap/core';
+import { Collaboration } from '@tiptap/extension-collaboration';
+import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
+import * as Y from 'yjs';
 import {
     collaborationChannel,
     collaborationUrl,
     CollaborationProvider,
     httpTransport,
     type CollaborationChannel,
-} from '@halogenhq/core/collaboration';
-import { generateJSON, getSchema, type AnyExtension } from '@tiptap/core';
-import { Collaboration } from '@tiptap/extension-collaboration';
-import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
-import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
-import * as Y from 'yjs';
-import { realtime } from '@/lib/realtime';
-import type { Collaborating, CollaborationTarget } from './use-collaboration';
+} from './collaboration';
+import type { PanelUser } from './contract.gen';
+import type { Realtime } from './realtime';
+import type { Collaborating, CollaborationTarget } from './rich-editor-content';
 
 // The server's code of a client event that it refuses, as where the app doesn't accept client messages.
 const CLIENT_EVENT_REFUSED = 4301;
@@ -26,6 +26,7 @@ const CARET_COLORS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4'];
 // document's channel. `update` takes the extensions that bind the editor to the document and draw the others' carets,
 // then that the document is ready, or that the server refused to let the user join it. Returns what stops it.
 export function collaborate(
+    realtime: Pick<Realtime, 'connect'>,
     target: CollaborationTarget,
     extensions: AnyExtension[],
     user: Pick<PanelUser, 'id' | 'name' | 'avatarUrl'> | null,

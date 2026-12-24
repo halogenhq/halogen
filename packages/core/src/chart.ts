@@ -1,6 +1,8 @@
 // `@halogenhq/core/chart`: how a chart widget reads its buckets and comparisons. Only a renderer's widgets import it, so
 // it is an entry of its own, which the panel's shell leaves out.
+import { chartColor } from './color-map';
 import type { Chart, Interval, StatComparison, StatRange } from './contract.gen';
+import { formatNumber } from './format';
 import type { MessageKey, Replacements } from './i18n';
 
 export function isChartEmpty(chart: Chart): boolean {
@@ -8,6 +10,74 @@ export function isChartEmpty(chart: Chart): boolean {
     return points
         ? chart.datasets.every((dataset) => (dataset.points ?? []).length === 0)
         : chart.labels.length === 0 || chart.datasets.every((dataset) => (dataset.data ?? []).length === 0);
+}
+
+// A pie, a doughnut and a polar area draw their first dataset, a slice for each label.
+export function isSliced(chart: Chart): boolean {
+    return chart.type === 'pie' || chart.type === 'doughnut' || chart.type === 'polarArea';
+}
+
+// Upright bars that stand on one base line say their totals, so they need no axis of values.
+export function saysTotals(chart: Chart): boolean {
+    return chart.type === 'bar' && !chart.horizontal && (chart.datasets.length === 1 || Boolean(chart.stacked));
+}
+
+// Each dataset's colour, its own or the palette's next, or a colour for each label: a pie's slices, and the groups of a
+// column that one series counts, rather than buckets of time.
+export function chartMarks(chart: Chart, colorsGroups: boolean): { groups: boolean; marks: string[] } {
+    const groups =
+        colorsGroups &&
+        chart.type === 'bar' &&
+        !chart.interval &&
+        chart.datasets.length === 1 &&
+        !chart.datasets[0].color;
+    return {
+        groups,
+        marks:
+            isSliced(chart) || groups
+                ? chart.labels.map((_, index) => chartColor(null, index))
+                : chart.datasets.map((dataset, index) => chartColor(dataset.color, index)),
+    };
+}
+
+// What a chart without a height of its own holds, so that the charts of a row and their placeholders agree. Those above
+// a list are lower, as the list is what the user came for, and lower still beside its counts.
+export const CHART_HEIGHT = { regular: 220, compact: 160, band: 148 } as const;
+
+export type ChartSize = keyof typeof CHART_HEIGHT;
+
+// The height that a horizontal bar's label needs, and the value axis under the bars.
+const ROW = 20;
+const AXIS = 40;
+
+// In pixels. Horizontal bars too many for the held height take the room that their labels need.
+export function chartHeight(chart: Chart, size: ChartSize): number {
+    const held = CHART_HEIGHT[size];
+    const height = chart.type === 'bar' && chart.horizontal ? Math.max(held, chart.labels.length * ROW + AXIS) : held;
+    return Math.min(chart.maxHeight ?? height, height);
+}
+
+// How a chart writes its labels and values: short on its axis, and with the year in its tooltip and its table.
+export type ChartFormats = {
+    label: (label: unknown) => string;
+    longLabel: (label: unknown) => string;
+    value: (value: unknown) => string;
+    number: (value: unknown) => string;
+};
+
+export function chartFormats(
+    chart: Pick<Chart, 'interval' | 'yAxis' | 'locale'>,
+    page: { locale: string; timeZone: string },
+): ChartFormats {
+    const { interval, yAxis } = chart;
+    const locale = chart.locale ?? page.locale;
+    const { timeZone } = page;
+    return {
+        label: (label) => formatBucket(String(label), { interval, locale, timeZone }),
+        longLabel: (label) => formatBucket(String(label), { interval, locale, timeZone, style: 'long' }),
+        value: (value) => formatNumber(value, { locale, ...yAxis }) ?? String(value ?? ''),
+        number: (value) => formatNumber(value, { locale }) ?? String(value ?? ''),
+    };
 }
 
 // Short on the chart's axis, and with its year in the tooltip and the table.

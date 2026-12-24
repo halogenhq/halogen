@@ -1,10 +1,10 @@
-import type { MergeTag, SelectOption } from '@halogenhq/core';
-import { searchMentions } from '@halogenhq/core/rich-content';
 import { Extension, type Editor } from '@tiptap/core';
 import Mention from '@tiptap/extension-mention';
 import { Plugin } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
-import type { EditorChange, TextEditorAdapter, TriggerDefinition } from '@ui-sdk/react/trigger-menu';
+import type { EditorChange, TextEditorAdapter, TriggerDefinition } from '@ui-sdk/core/trigger-menu';
+import type { MergeTag, SelectOption } from './contract.gen';
+import { searchMentions } from './rich-content';
 
 // U+FFFC, which a Trigger Menu reads an inline node, such as a mention, as: one offset, as the node is one position.
 const TOKEN = '￼';
@@ -15,7 +15,7 @@ const isMenuKey = (key: string) =>
 
 // The open Trigger Menu hears its keys on the editor's element after ProseMirror, which would split the paragraph on
 // Enter before the menu chose its item. ProseMirror only stands aside and cancels nothing, as the menu takes the key.
-export function triggerMenuKeys(isOpen: () => boolean) {
+export function triggerMenuKeys(isOpen: () => boolean): Extension {
     return Extension.create({
         name: 'triggerMenuKeys',
         addProseMirrorPlugins() {
@@ -61,7 +61,7 @@ export function editorTriggers({
     url: string;
     mentions: boolean;
     mergeTags: MergeTag[];
-}) {
+}): TriggerDefinition[] {
     const triggers: TriggerDefinition[] = [];
     if (url && mentions) {
         triggers.push({
@@ -87,7 +87,7 @@ export function editorTriggers({
 // mention reading as one token character and the paragraph's start as a line break. A replacement is one transaction,
 // so one step of the editor's undo. A transaction that the editor didn't take from the user, such as a collaborator's
 // or a value set from elsewhere, opens nothing.
-export function tiptapAdapter(editor: Editor): TextEditorAdapter {
+export function editorAdapter(editor: Editor): TextEditorAdapter {
     return {
         get element() {
             return editor.isDestroyed ? undefined : editor.view.dom;

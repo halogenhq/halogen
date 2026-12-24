@@ -1,4 +1,4 @@
-import { colorClass } from '@halogenhq/core';
+import { colorClass, modalWidth } from '@halogenhq/core';
 import { postRun } from '@halogenhq/core/action-run';
 import { isTypedCount } from '@halogenhq/core/table';
 import { useId, useRef, useState } from 'react';
@@ -22,7 +22,6 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
 
 // The focus starts on Cancel for a danger action, so that Enter never deletes what the user hasn't read yet.

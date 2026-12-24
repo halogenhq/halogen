@@ -15,6 +15,8 @@ import {
     type RecordModal as Modal,
     type Resource,
     type ResourceRecord,
+    modalWidth,
+    focusFirstEmpty,
 } from '@halogenhq/core';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
@@ -41,10 +43,8 @@ import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { focusFirstEmpty } from '@/lib/focus-first-empty';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import { modalWidth } from '@/lib/modal-width';
 import { usePanel } from '@/lib/panel-context';
 
 // Loaded with the first save that another overtook.
