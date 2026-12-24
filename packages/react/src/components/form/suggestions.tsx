@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { valueChunk } from '@/components/form/form-chunks';
 import { Banner } from '@/components/patterns/banner';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/patterns/button';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -80,12 +81,8 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
     if (!suggestion) return null;
     const { value } = suggestion;
     return (
-        <div
-            data-halogen-suggestion=""
-            id={`${id}-suggestion`}
-            className="mt-2 flex flex-col gap-2 rounded-md border p-3 text-sm"
-        >
-            <p className="text-muted-foreground">{t('forms.suggestion.label')}</p>
+        <Alert role="note" data-halogen-suggestion="" id={`${id}-suggestion`} className="mt-2 gap-2">
+            <AlertDescription>{t('forms.suggestion.label')}</AlertDescription>
             <SuggestedValue component={component} value={value} />
             <div className="flex gap-2">
                 <Button type="button" size="sm" onClick={() => store.acceptSuggestion(component.name)}>
@@ -100,7 +97,7 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
                     {t('forms.suggestion.dismiss')}
                 </Button>
             </div>
-        </div>
+        </Alert>
     );
 }
 

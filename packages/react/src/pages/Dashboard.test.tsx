@@ -217,7 +217,7 @@ describe("a dashboard's filters", () => {
         expect(within(row).getByText('Query')).toBeTruthy();
         expect(within(row).queryByText('Tenant')).toBeNull();
         expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
-        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
+        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
         expect(within(row).queryByRole('button')).toBeNull();
     });
 

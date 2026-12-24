@@ -4,6 +4,7 @@ import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -130,9 +131,13 @@ export function Toolbar({
                         <EllipsisIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-max!">
-                        {overflow.map((item) => (
-                            <Fragment key={item.key}>{item.menuItem}</Fragment>
-                        ))}
+                        {overflow.length > 0 && (
+                            <DropdownMenuGroup>
+                                {overflow.map((item) => (
+                                    <Fragment key={item.key}>{item.menuItem}</Fragment>
+                                ))}
+                            </DropdownMenuGroup>
+                        )}
                         {menuEnd && overflow.length > 0 && <DropdownMenuSeparator />}
                         {menuEnd}
                     </DropdownMenuContent>

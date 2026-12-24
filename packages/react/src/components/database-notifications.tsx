@@ -21,6 +21,7 @@ import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -87,9 +88,11 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                                 <EllipsisIcon aria-hidden="true" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-auto min-w-40">
-                                <DropdownMenuItem variant="destructive" onClick={clear}>
-                                    {t('notifications.clear')}
-                                </DropdownMenuItem>
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem variant="destructive" onClick={clear}>
+                                        {t('notifications.clear')}
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </>

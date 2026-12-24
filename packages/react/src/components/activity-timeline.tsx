@@ -17,6 +17,7 @@ import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { FieldValue } from '@/components/entries/field-value';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
@@ -62,7 +63,7 @@ function Timeline() {
     const t = useTranslator();
     const writing = useIsWriting();
     const activity = usePage<{ activity?: ActivityPage | null }>().props.activity;
-    if (!activity?.data.length) return <p className="text-sm text-muted-foreground">{t('activity.empty')}</p>;
+    if (!activity?.data.length) return <EmptyState size="compact" title={t('activity.empty')} titleAs="p" />;
     return (
         // Pages through `activity` alone, leaving the page's address as it is.
         <InfiniteScroll
