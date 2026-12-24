@@ -2000,8 +2000,12 @@ final class Declarations
         foreach ($form->fields as $field) {
             $of = "{$at}: ".self::kindOf($field)." [{$field->name()}]";
             $this->input($resource, $of, $filter->inputClass(), $form->fields, $field);
-            if ($field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
+            if ($field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
+            }
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
+                $this->problems[] = "{$of} opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));

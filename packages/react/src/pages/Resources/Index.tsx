@@ -61,6 +61,7 @@ export default function Index({
     allSummaries,
     lazyStates,
     query,
+    filterForms,
     filterIndicators,
     tabCounts,
     searchCapped,
@@ -112,6 +113,7 @@ export default function Index({
             boardColumns={boardColumns}
             pageSummaries={pageSummaries}
             allSummaries={allSummaries}
+            filterForms={filterForms}
             filterIndicators={filterIndicators}
             tabCounts={tabCounts}
             searchCapped={searchCapped}

@@ -833,6 +833,10 @@ type RelationManagerTable struct {
 	BulkActions BulkActionNames `json:"bulkActions"`
 	// Can is what the user may do to each record of the page.
 	Can RecordAbilities `json:"can"`
+	// FilterForms is the values of the filters with a form that the query sets, by filter name, with
+	// the labels of the records that they choose. A value that the form's rules refuse has none.
+	// Absent for a table without such a filter.
+	FilterForms map[string]FilterForm `json:"filterForms,omitzero"`
 	// Groups is the groups of the page's records, in order, when the query groups them.
 	Groups []RecordGroup `json:"groups,omitzero"`
 	// OptionLabels is the labels of the records that the create modal's relationship selects start
@@ -1016,6 +1020,10 @@ type ResourcesIndexProps struct {
 	Can RecordAbilities `json:"can,omitzero"`
 	// CanCreate is whether the user may create a record.
 	CanCreate bool `json:"canCreate"`
+	// FilterForms is the values of the filters with a form that the query sets, by filter name, with
+	// the labels of the records that they choose. A value that the form's rules refuse has none.
+	// Absent for a table without such a filter.
+	FilterForms map[string]FilterForm `json:"filterForms,omitzero"`
 	// FilterIndicators is what the custom filters that the query sets keep, by filter name, as their
 	// `indicators` say: none for a filter without them, whose chip shows its label.
 	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`

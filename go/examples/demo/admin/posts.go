@@ -420,6 +420,21 @@ func postsTable(p *models.Post) *table.Table {
 			Label("Reading time").
 			QueryFunc(readingTime).
 			IndicatorsFunc(readingTimeChips),
+		// Only verified staff review, found by name or email, as the
+		// post's form offers them.
+		table.NewFormQueryFilter("review", func(i *ReviewWait) *form.Form {
+			return form.New(
+				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, "name").Label("Reviewer").
+					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+						return query.WhereNotNull("email_verified_at")
+					}).
+					SearchableColumns("name", "email").
+					ColumnSpan(1),
+				form.NewTextInput(&i.Days).Label("For at least").Integer().MinValue(1).MaxValue(365).Suffix("days").ColumnSpan(1),
+			).ResponsiveColumns(schema.NewResponsive(2))
+		}).
+			Label("Waiting for review").
+			QueryFunc(reviewWait),
 	).
 		// The editors' weekly plan: every stage's posts together, in
 		// the workflow's order, or every section's, when the desk plans
@@ -449,8 +464,8 @@ func postsTable(p *models.Post) *table.Table {
 		SearchVector().
 		// Editors combine several of the filters at once, in a modal
 		// wide enough for them: the six choices three to a row, and the
-		// review's date, "Has comments" and the reading time's two
-		// fields on a row below. A phone stacks them.
+		// others two to a row below, where the two forms have the room
+		// for their fields. A phone stacks them.
 		FiltersLayout(schema.FiltersLayoutModal).
 		FiltersFormWidth(schema.Width4XL).
 		FiltersFormSchema(
@@ -458,8 +473,8 @@ func postsTable(p *models.Post) *table.Table {
 				schema.ContainerSizeSM: 2, schema.ContainerSize3XL: 3, schema.ContainerSize6XL: 6,
 			}}).Filters("published", "cover", "stage", "user", "category", "mine"),
 			table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
-				schema.ContainerSize3XL: 3,
-			}}).Filters("submitted_at", "has_comments", "reading_time"),
+				schema.ContainerSize3XL: 2,
+			}}).Filters("submitted_at", "has_comments", "reading_time", "review"),
 		).
 		Selectable().
 		// Board members read the list, and nothing on it writes for
@@ -547,6 +562,27 @@ func readingTimeChips(ctx context.Context, input *ReadingTime) []*table.Indicato
 	}
 
 	return chips
+}
+
+// ReviewWait is the review filter's input: the posts that have waited for
+// Reviewer for at least Days days, by which the desk finds what to remind a
+// reviewer of or to hand to another.
+type ReviewWait struct {
+	ReviewerID *int64       `json:"reviewer_id"`
+	Reviewer   *models.User `json:"reviewer,omitzero" model:"belongs_to"`
+	Days       *int32       `json:"days"`
+}
+
+func reviewWait(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReviewWait) *model.Builder[models.Post] {
+	query = query.WhereEq("stage", models.StageInReview)
+	if input.ReviewerID != nil {
+		query = query.WhereEq("reviewer_id", *input.ReviewerID)
+	}
+	if input.Days != nil {
+		query = query.WhereLe("submitted_at", time.Now().AddDate(0, 0, -int(*input.Days)))
+	}
+
+	return query
 }
 
 func scheduled(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {

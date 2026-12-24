@@ -51,7 +51,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,recordIconNodes,filterIndicators,searchCapped,pageSummaries,query,widget:posts-per-week',
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,recordIconNodes,filterForms,filterIndicators,searchCapped,pageSummaries,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(

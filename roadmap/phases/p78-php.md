@@ -582,6 +582,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A default sort on several columns** is `defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])`.
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
+- **A filter's form may choose a related record** (T25.6): `Select::relationship()` in a `FormFilter` searches at the filter's own address, and the list sends what its fields decode in `filterForms` (T34.9). The boot check refuses an upload, a list, a password, `afterStateUpdated()` and an option's form or table there.
 - **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
 - **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones.
 - **Run by hand on PostgreSQL and MariaDB.**

@@ -461,7 +461,7 @@ func (f Form) start(ctx context.Context, field bind.Input) (jsontext.Value, erro
 // that no other record holds its value.
 func contextRules(ctx context.Context, field bind.Input) ([]validation.Rule, error) {
 	var rules []validation.Rule
-	chosen, err := chosenRule(ctx, field)
+	chosen, err := ChosenRule(ctx, field)
 	if err != nil {
 		return nil, err
 	}
@@ -505,7 +505,10 @@ func WithChosen(ctx context.Context, chosen Chosen) context.Context {
 	return context.WithValue(ctx, chosenKey{}, chosen)
 }
 
-func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) {
+// ChosenRule returns the rule that a relationship select's value is one that
+// the user on ctx may choose, as [WithChosen] gives it, or else the field's
+// Exists rule, which is nil for any other field.
+func ChosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) {
 	if chosen, ok := ctx.Value(chosenKey{}).(Chosen); ok {
 		return chosen(ctx, field)
 	}

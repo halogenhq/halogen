@@ -113,6 +113,7 @@ export function ListTable({
     query,
     groups,
     boardColumns,
+    filterForms,
     filterIndicators,
     searchCapped = false,
     canCreate = false,
@@ -321,6 +322,7 @@ export function ListTable({
             layout: filtersLayout,
             values: filters,
             labels,
+            forms: filterForms ?? undefined,
             optionsUrl: listBase,
             onApply: session.filter,
             onReset: session.reset,
@@ -502,6 +504,7 @@ export function ListTable({
                         filters={resource.table.filters}
                         values={filters}
                         labels={labels}
+                        forms={filterForms ?? undefined}
                         indicators={filterIndicators ?? undefined}
                         promoted={promotedFilters(resource.table)}
                         optionsUrl={listBase}

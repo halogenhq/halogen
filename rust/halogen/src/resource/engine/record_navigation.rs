@@ -37,7 +37,7 @@ pub(crate) fn record_navigation<'a>(
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
-        let query = validate_filters(&table, query).await?;
+        let query = validate_filters(&table, query, engine.viewer()).await?;
         trace
             .query(async {
                 let source = engine.query()?;

@@ -685,8 +685,12 @@ fn query_text(value: Value) -> String {
 
 /// `query` with the custom filters' values that their forms' rules accept, which every read of the
 /// list validates before it filters by them.
-pub(crate) async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
-    query.filters = table.validate_filters(query.filters).await?;
+pub(crate) async fn validate_filters(
+    table: &TableSpec,
+    mut query: TableQuery,
+    viewer: &dyn Viewer,
+) -> laravel::Result<TableQuery> {
+    query.filters = table.validate_filters(query.filters, viewer).await?;
     Ok(query)
 }
 
