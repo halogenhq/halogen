@@ -37,7 +37,7 @@ A release has to pass more: every supported database, the browser suite, and a f
 
 The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
 
-There are eighteen [published advisories](https://github.com/halogenhq/halogen/security/advisories), twelve rated moderate and six low. Those fixed before 0.6.0 concern the Rust packages alone:
+There are twenty [published advisories](https://github.com/halogenhq/halogen/security/advisories), fourteen rated moderate and six low. Those fixed before 0.6.0 concern the Rust packages alone:
 
 | What went wrong | Advisories | Fixed in |
 |---|---|---|
@@ -55,6 +55,8 @@ There are eighteen [published advisories](https://github.com/halogenhq/halogen/s
 | A panel accepted an identity provider's grant for another host of the application | [GHSA-9p5c-wc5j-w8mm](https://github.com/halogenhq/halogen/security/advisories/GHSA-9p5c-wc5j-w8mm) | 0.6.1 |
 | Connected apps kept scopes, or were shared between panels, against what the user allowed | [GHSA-h4g7-4p2h-j3j5](https://github.com/halogenhq/halogen/security/advisories/GHSA-h4g7-4p2h-j3j5) | 0.6.1 |
 | Private images and the outcome of a bulk action reached users who may list a record but not view it | [GHSA-m8ph-7qf4-84qh](https://github.com/halogenhq/halogen/security/advisories/GHSA-m8ph-7qf4-84qh), [GHSA-c457-h3cw-pmm5](https://github.com/halogenhq/halogen/security/advisories/GHSA-c457-h3cw-pmm5) | 0.6.1 |
+| Users who may open a record could read the passwords in a repeater's items | [GHSA-4rw4-9xmj-84px](https://github.com/halogenhq/halogen/security/advisories/GHSA-4rw4-9xmj-84px) | 0.6.2 |
+| A list's filter offered and applied a field that is hidden from the user | [GHSA-66w3-x95x-5mmm](https://github.com/halogenhq/halogen/security/advisories/GHSA-66w3-x95x-5mmm) | 0.6.2 |
 
 Not every security fix has an advisory. The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lists them all, under **Security** for each release.
 
