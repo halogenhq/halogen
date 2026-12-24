@@ -23,10 +23,10 @@
     [data-halogen-shell="auth"] { align-items: flex-start; justify-content: center; padding: 7.5rem 1.25rem 1.5rem; }
     [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1.25rem; box-sizing: border-box; width: 100%; max-width: 24rem; }
     [data-halogen-shell="auth"] h1 { margin: 0 0 0.25rem; font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.025em; }
-    [data-halogen-shell="auth"] .field { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+    [data-halogen-shell="auth"] .field { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.25rem; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
     [data-halogen-shell="auth"] input:not([type="checkbox"]) { box-sizing: border-box; height: 2.5rem; padding-inline: 0.625rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-weight: 400; }
     [data-halogen-shell="auth"] input:focus-visible, [data-halogen-shell="auth"] button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-    [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+    [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; }
     [data-halogen-shell="auth"] .check input { position: relative; }
     [data-halogen-shell="auth"] .check input::after { content: ""; position: absolute; inset: min(0px, calc((100% - 1.5rem) / 2)); }
     [data-halogen-shell="auth"] .error { margin: 0; color: var(--destructive); font-weight: 400; }
