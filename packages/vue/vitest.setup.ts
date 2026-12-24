@@ -1,4 +1,5 @@
 import { followPage, trackVisits } from '@halogenhq/core';
+import { configure } from '@testing-library/vue';
 import { afterEach, inject, vi } from 'vitest';
 
 declare global {
@@ -8,6 +9,9 @@ declare global {
 // What the app's entry starts before Inertia, which the components' writes and toasts read.
 trackVisits();
 followPage();
+
+// A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner.
+configure({ asyncUtilTimeout: 5000 });
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;

@@ -15,7 +15,13 @@ import { showsTable } from './widget-prop';
 import HostComponent from '@/components/host-component.vue';
 import PartSuspense from '@/components/suspense.vue';
 
-defineProps<{ widget: Widget; prop: string; data: unknown; chartSize: ChartSize; withData: boolean }>();
+defineProps<{
+    widget: Widget;
+    prop: string;
+    data: unknown;
+    chartSize: ChartSize;
+    withData: boolean;
+}>();
 </script>
 
 <template>

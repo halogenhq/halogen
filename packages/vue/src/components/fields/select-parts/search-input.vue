@@ -5,6 +5,7 @@ import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { InsideLabel } from '@/components/fields/field-label';
 import { ComboboxTrigger } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import ChoiceAffix from './choice-affix.vue';
 import { hasPrefix, hasSuffix, isLocked, type Choice } from './choice';
@@ -16,7 +17,7 @@ const emit = defineEmits<{ blur: [] }>();
 defineSlots<{ actions?: () => unknown }>();
 const t = useTranslator();
 const input = useTemplateRef<ComponentPublicInstance>('input');
-defineExpose({ input: () => input.value?.$el as HTMLInputElement | undefined });
+defineExpose({ input: () => elementOf(input.value) as HTMLInputElement | null });
 </script>
 
 <template>

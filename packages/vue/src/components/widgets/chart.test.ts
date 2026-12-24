@@ -13,7 +13,12 @@ let unmount = () => {};
 const cleanup = () => unmount();
 
 beforeEach(() => {
-    page.props.panel = { ...panel!, locale: 'en-US', formattingLocale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' };
+    page.props.panel = {
+        ...panel!,
+        locale: 'en-US',
+        formattingLocale: 'en-US',
+        timezone: 'Asia/Ho_Chi_Minh',
+    };
 });
 
 afterEach(() => {
@@ -91,7 +96,10 @@ describe('ChartWidget', () => {
             ...weekly,
             labels: [],
             datasets: [],
-            emptyState: { heading: 'No posts yet', action: { label: 'Write a post', url: '/admin/posts/create' } },
+            emptyState: {
+                heading: 'No posts yet',
+                action: { label: 'Write a post', url: '/admin/posts/create' },
+            },
         });
         expect(screen.getByText('No posts yet')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Write a post' }).getAttribute('href')).toBe('/admin/posts/create');
@@ -123,7 +131,9 @@ describe('ChartWidget', () => {
                 }),
         );
         await fire('start', 'patch');
-        await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), { key: 'ArrowDown' });
+        await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), {
+            key: 'ArrowDown',
+        });
         await fireEvent.click(await screen.findByRole('option', { name: 'This year' }));
         await nextTick();
         expect(reload).not.toHaveBeenCalled();

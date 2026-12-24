@@ -34,7 +34,10 @@ const max = computed(() => bar.value && (written(stat, stat.progress?.maxValue) 
 const description = computed(
     () =>
         stat.description &&
-        replaceValues(stat.description, stat.descriptionValues, { locale: locale.value, timeZone: timeZone.value }),
+        replaceValues(stat.description, stat.descriptionValues, {
+            locale: locale.value,
+            timeZone: timeZone.value,
+        }),
 );
 const descriptionColor = computed(() => stat.descriptionColor ?? stat.color);
 const change = computed(() => (stat.comparison ? comparisonChange(stat.comparison, { locale: locale.value }) : null));

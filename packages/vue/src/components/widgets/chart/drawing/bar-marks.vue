@@ -63,14 +63,21 @@ function clipOf(row: number, index: number) {
     const ends = layout.series.flatMap(({ spans }) => (spans[row] ? [spans[row].from, spans[row].to] : []));
     const span = layout.series[index].spans[row];
     if (!span) return undefined;
-    const far = Math.max(span.from, span.to) === Math.max(...ends) ? `${RADIUS}px` : '0';
-    const near = Math.min(span.from, span.to) === Math.min(...ends) ? `${RADIUS}px` : '0';
-    if (!shape.horizontal) return `inset(0 round ${far} ${far} ${near} ${near})`;
-    const [left, right] = isMirrored.value ? [far, near] : [near, far];
-    return `inset(0 round ${left} ${right} ${right} ${left})`;
+    const isFar = Math.max(span.from, span.to) === Math.max(...ends);
+    const isNear = Math.min(span.from, span.to) === Math.min(...ends);
+    const [before, after] = !shape.horizontal || isMirrored.value ? [isFar, isNear] : [isNear, isFar];
+    // An edge inside the stack stays unclipped: its pixels are blended once by the bar, and a clip would thin them again.
+    const edge = (isEnd: boolean) => (isEnd ? '0' : '-1px');
+    const round = (isEnd: boolean) => (isEnd ? `${RADIUS}px` : '0');
+    return shape.horizontal
+        ? `inset(0 ${edge(after)} 0 ${edge(before)} round ${round(before)} ${round(after)} ${round(after)} ${round(before)})`
+        : `inset(${edge(before)} 0 ${edge(after)} 0 round ${round(before)} ${round(before)} ${round(after)} ${round(after)})`;
 }
 
-const style = (row: ChartRow, index = 0) => ({ clipPath: clipOf(row.row, index), opacity: row.fillOpacity ?? 1 });
+const style = (row: ChartRow, index = 0) => ({
+    clipPath: clipOf(row.row, index),
+    opacity: row.fillOpacity ?? 1,
+});
 const color = (row: ChartRow, index = 0) => row.fill ?? marks[index];
 </script>
 

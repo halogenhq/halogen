@@ -1,6 +1,7 @@
 <script lang="ts">
 const MARGIN = 5;
 const TICKS = 5;
+const LABEL_GAP = 8;
 const COS_45 = Math.cos(Math.PI / 4);
 </script>
 
@@ -11,7 +12,7 @@ import AxisLabel from './axis-label.vue';
 import type { Hover, Tip } from './hover';
 import HoverLayer from './hover-layer.vue';
 import type { SizedProps } from './props';
-import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, TICK_GAP, type Point } from './scale';
+import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, type Point } from './scale';
 
 // The radar's rings and spokes, without the values along them.
 const { data, marks, format, size } = defineProps<SizedProps>();
@@ -45,11 +46,16 @@ const shapes = computed(() =>
 );
 const labels = computed(() =>
     data.labels.map((label, row) => {
-        const place = at(row, radius.value + TICK_GAP);
+        const place = at(row, radius.value + LABEL_GAP);
         const height = Math.cos(row * turn.value);
         const isBeside = Math.abs(Math.sin(row * turn.value)) > COS_45 + 1e-6;
         const side = isBeside ? 'beside' : height > 0 ? 'above' : 'under';
-        return { ...place, side, anchor: anchorBeside(place.x, center.value.x), text: format.label(label) } as const;
+        return {
+            ...place,
+            side,
+            anchor: anchorBeside(place.x, center.value.x),
+            text: format.label(label),
+        } as const;
     }),
 );
 

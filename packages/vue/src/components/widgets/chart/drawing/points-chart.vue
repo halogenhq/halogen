@@ -107,7 +107,12 @@ const tip = computed<Tip | undefined>(() => {
         { key: 'y', label: t('widgets.chart.y'), value: format.value(point.y), color },
     ];
     if (bubble.value && point.r != null) {
-        entries.push({ key: 'r', label: t('widgets.chart.size'), value: format.number(point.r), color });
+        entries.push({
+            key: 'r',
+            label: t('widgets.chart.size'),
+            value: format.number(point.r),
+            color,
+        });
     }
     return { title: data.datasets[point.dataset].label, entries };
 });

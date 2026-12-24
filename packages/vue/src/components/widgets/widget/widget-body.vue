@@ -8,7 +8,12 @@ import WidgetData from './widget-data.vue';
 import { widgetProp } from './widget-prop';
 import WhenShown from '@/components/when-shown.vue';
 
-const { widget } = defineProps<{ widget: Widget; chartSize: ChartSize; withData: boolean; framed?: boolean }>();
+const { widget } = defineProps<{
+    widget: Widget;
+    chartSize: ChartSize;
+    withData: boolean;
+    framed?: boolean;
+}>();
 const prop = computed(() => widgetProp(widget.name));
 </script>
 

@@ -130,7 +130,13 @@ describe('ChartDrawing', () => {
 
     it('rounds the outer corners of a stack alone', async () => {
         const stacked = marks(
-            await draw({ ...weekly, labels: weekly.labels.slice(0, 1), datasets: two, stacked: true, partial: false }),
+            await draw({
+                ...weekly,
+                labels: weekly.labels.slice(0, 1),
+                datasets: two,
+                stacked: true,
+                partial: false,
+            }),
             `.${VisStackedBarSelectors.bar}`,
         );
         expect(styles(stacked, 'clip-path')).toEqual([
@@ -205,7 +211,12 @@ describe('ChartDrawing', () => {
     });
 
     it('steps through its categories by the keyboard, with each value once in its format', async () => {
-        const container = await draw({ ...weekly, type: 'line', datasets: two, yAxis: { currency: 'USD' } });
+        const container = await draw({
+            ...weekly,
+            type: 'line',
+            datasets: two,
+            yAxis: { currency: 'USD' },
+        });
         const chart = screen.getByRole('application', { name: 'Posts' });
         const tooltip = () => container.querySelector('[data-slot="chart-tooltip"]')?.textContent;
         await fireEvent.focus(chart);
@@ -225,7 +236,11 @@ describe('ChartDrawing', () => {
         await fireEvent.mouseMove(screen.getByRole('application'), { clientX: second, clientY: 60 });
         expect(tooltip()).toBe('Nov 23, 2026News2Guides1');
         cleanup();
-        const pie = await draw({ type: 'pie', labels: ['News', 'Tips'], datasets: [{ label: 'Posts', data: [3, 1] }] });
+        const pie = await draw({
+            type: 'pie',
+            labels: ['News', 'Tips'],
+            datasets: [{ label: 'Posts', data: [3, 1] }],
+        });
         await fireEvent.mouseMove(screen.getByRole('img'), { clientX: 200, clientY: 110 });
         expect(pie.querySelector('[data-slot="chart-tooltip"]')?.textContent).toBe('News3');
     });
@@ -245,7 +260,11 @@ describe('ChartDrawing', () => {
     });
 
     it('labels the spokes of a radar', async () => {
-        const container = await draw({ type: 'radar', labels: ['News', 'Guides', 'Opinion'], datasets: two });
+        const container = await draw({
+            type: 'radar',
+            labels: ['News', 'Guides', 'Opinion'],
+            datasets: two,
+        });
         expect(labels(container).map(([text]) => text)).toEqual(['News', 'Guides', 'Opinion']);
     });
 });

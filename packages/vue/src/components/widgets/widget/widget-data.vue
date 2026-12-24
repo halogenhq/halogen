@@ -7,7 +7,13 @@ import Loading from './loading.vue';
 import WidgetContent from './widget-content.vue';
 import { SectionBody, SectionCard } from '@/components/patterns/section';
 
-defineProps<{ widget: Widget; prop: string; chartSize: ChartSize; withData: boolean; framed?: boolean }>();
+defineProps<{
+    widget: Widget;
+    prop: string;
+    chartSize: ChartSize;
+    withData: boolean;
+    framed?: boolean;
+}>();
 const page = usePage();
 </script>
 

@@ -23,7 +23,15 @@ const rtl = computed(() => direction.value === 'rtl');
 const isBars = computed(() => data.type === 'bar');
 const shape = computed(() => cartesianShape(data, { groups, marks, partial, withTotals }));
 const layout = computed(() =>
-    cartesianLayout({ chart: data, shape: shape.value, size, rtl: rtl.value, measure, format, withTotals }),
+    cartesianLayout({
+        chart: data,
+        shape: shape.value,
+        size,
+        rtl: rtl.value,
+        measure,
+        format,
+        withTotals,
+    }),
 );
 const plotEnd = computed(() => ({
     x: layout.value.plot.left + layout.value.plot.width,
@@ -47,7 +55,13 @@ const dots = computed(() =>
               if (!end || !(isProgress || shape.value.rows.length === 1)) return [];
               const place = { cx: layout.value.categoryAt(last.value), cy: layout.value.valueAt(end.to) };
               const hollow = { r: 4, fill: 'var(--card)', 'stroke-width': 2 };
-              return [{ ...place, ...(isProgress ? hollow : { r: 3, fill: marks[index] }), stroke: marks[index] }];
+              return [
+                  {
+                      ...place,
+                      ...(isProgress ? hollow : { r: 3, fill: marks[index] }),
+                      stroke: marks[index],
+                  },
+              ];
           }),
 );
 

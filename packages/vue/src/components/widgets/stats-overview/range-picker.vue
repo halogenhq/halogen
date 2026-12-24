@@ -14,7 +14,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { WidgetReload } from '@/components/widgets/widget-reload';
 import { useTranslator } from '@/lib/i18n';
 
-const { ranges } = defineProps<{ label: string; range: StatRange; ranges: StatRange[]; reload: WidgetReload }>();
+const { ranges } = defineProps<{
+    label: string;
+    range: StatRange;
+    ranges: StatRange[];
+    reload: WidgetReload;
+}>();
 
 const t = useTranslator();
 const items = computed(() =>

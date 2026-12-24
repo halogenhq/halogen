@@ -13,7 +13,11 @@ import { GridLayout } from '@/components/fields/grid';
 import type { WidgetReload } from '@/components/widgets/widget-reload';
 import { cn } from '@/lib/cn';
 
-const { stats, reload } = defineProps<{ stats: Stat[]; reload?: WidgetReload; isHeaded: boolean }>();
+const { stats, reload } = defineProps<{
+    stats: Stat[];
+    reload?: WidgetReload;
+    isHeaded: boolean;
+}>();
 
 const written = useWritten();
 const figures = computed(() => stats.map((stat) => written(stat, stat.value) ?? stat.value));

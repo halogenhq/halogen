@@ -10,7 +10,7 @@ export type Measure = (text: string) => number;
 
 // The height of a line of an axis's text.
 export const LINE = 18;
-export const TICK_GAP = 8;
+export const TICK_GAP = 14;
 // The axis of the categories, or the values, under the plot.
 export const AXIS = 30;
 

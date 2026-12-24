@@ -12,7 +12,12 @@ const {
     data,
     shown = true,
     colorsGroups = false,
-} = defineProps<{ data: Chart; heading?: string | null; shown?: boolean; colorsGroups?: boolean }>();
+} = defineProps<{
+    data: Chart;
+    heading?: string | null;
+    shown?: boolean;
+    colorsGroups?: boolean;
+}>();
 const withData = defineModel<boolean>('withData', { required: true });
 defineSlots<{ controls?: () => unknown }>();
 

@@ -85,7 +85,9 @@ describe('Widgets', () => {
             },
         );
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
-        await render(Widgets, { widgets: [{ name: 'posts', component: 'ChartWidget', whenVisible: true }] });
+        await render(Widgets, {
+            widgets: [{ name: 'posts', component: 'ChartWidget', whenVisible: true }],
+        });
         expect(screen.getByRole('status')).toBeTruthy();
         expect(reload).not.toHaveBeenCalled();
 
@@ -110,7 +112,10 @@ describe('Widgets', () => {
 
     it('gives a row to a widget that it would hold alone, as the last of three on a page', async () => {
         const { container } = await render(Widgets, {
-            widgets: ['first', 'second', 'third'].map((name) => ({ name, component: 'StatsOverviewWidget' })),
+            widgets: ['first', 'second', 'third'].map((name) => ({
+                name,
+                component: 'StatsOverviewWidget',
+            })),
         });
         const cells = [...container.querySelectorAll<HTMLElement>('[data-halogen-widget]')].map(
             (widget) => widget.parentElement!,
@@ -158,9 +163,16 @@ describe('Widgets', () => {
     });
 
     it("puts a chart's toggle in its card's header, which leaves the title when it hides the drawing", async () => {
-        const chart = { type: 'bar', labels: ['News'], datasets: [{ label: 'Posts', data: [3] }], collapsible: true };
+        const chart = {
+            type: 'bar',
+            labels: ['News'],
+            datasets: [{ label: 'Posts', data: [3] }],
+            collapsible: true,
+        };
         page.props['widget:posts'] = chart;
-        await render(Widgets, { widgets: [{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }] });
+        await render(Widgets, {
+            widgets: [{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }],
+        });
         const hide = await screen.findByRole('button', { name: 'Hide Posts' });
         expect(hide.closest('[data-halogen-card]')?.querySelector('h2')?.textContent).toBe('Posts');
         expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
@@ -171,7 +183,9 @@ describe('Widgets', () => {
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', async () => {
-        await render(Widgets, { widgets: [{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }] });
+        await render(Widgets, {
+            widgets: [{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }],
+        });
         const status = screen.getByRole('status');
         expect((status.firstElementChild as HTMLElement).style.blockSize).toBe('320px');
     });
@@ -226,8 +240,15 @@ describe('StatsOverviewWidget', () => {
                 ],
             },
         });
-        const size = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 });
-        const took = new Intl.DurationFormat(undefined, { style: 'short' }).format({ minutes: 2, seconds: 5 });
+        const size = new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'gigabyte',
+            maximumFractionDigits: 1,
+        });
+        const took = new Intl.DurationFormat(undefined, { style: 'short' }).format({
+            minutes: 2,
+            seconds: 5,
+        });
         expect(shown('Backups')).toBe(size.format(1.25));
         expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
     });
@@ -244,7 +265,9 @@ describe('StatsOverviewWidget', () => {
         expect(bar.getAttribute('aria-valuetext')).toBe('€52.50 of €80.00');
         expect(screen.getByText('of €80.00')).toBeTruthy();
         cleanup();
-        await render(StatsOverviewWidget, { data: { stats: [{ ...stat, progress: { maxValue: 0 } }] } });
+        await render(StatsOverviewWidget, {
+            data: { stats: [{ ...stat, progress: { maxValue: 0 } }] },
+        });
         expect(screen.queryByRole('progressbar')).toBeNull();
         expect(screen.queryByText(/^of /)).toBeNull();
     });
@@ -389,7 +412,9 @@ describe('StatsOverviewWidget', () => {
     });
 
     it('shows its empty state when it has no figures, with no heading of its own', async () => {
-        await render(StatsOverviewWidget, { data: { stats: [], emptyState: { heading: 'Nothing to count yet' } } });
+        await render(StatsOverviewWidget, {
+            data: { stats: [], emptyState: { heading: 'Nothing to count yet' } },
+        });
         const title = screen.getByText('Nothing to count yet');
         expect(title.tagName).toBe('P');
         const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
@@ -401,7 +426,10 @@ describe('StatsOverviewWidget', () => {
             { label: 'Fees', value: 3 },
             { label: 'Highest fee', value: 2 },
         ];
-        const { container } = await render(StatsOverviewWidget, { data: { stats }, heading: 'Writer fees this month' });
+        const { container } = await render(StatsOverviewWidget, {
+            data: { stats },
+            heading: 'Writer fees this month',
+        });
         const [card, ...others] = container.querySelectorAll<HTMLElement>('[data-halogen-card]');
         expect(others).toEqual([]);
         expect(within(card).getByRole('heading', { name: 'Writer fees this month' })).toBeTruthy();
