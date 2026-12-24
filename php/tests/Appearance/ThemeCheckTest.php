@@ -49,7 +49,7 @@ it('passes a theme that changes the tokens of both modes', function () {
         // --sidebar-primary refers to the theme's primary.
         ->and(ThemeCheck::tokens($sheets, $theme, isDark: false, density: Density::Comfortable))->toMatchArray(['--primary' => '#6d28d9', '--sidebar-primary' => '#6d28d9', '--radius' => '0.75rem', '--spacing' => '0.25rem'])
         // The theme leaves --background as it is.
-        ->and(ThemeCheck::tokens($sheets, $theme, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => 'oklch(0.145 0 0)', '--spacing' => '0.2rem']);
+        ->and(ThemeCheck::tokens($sheets, $theme, isDark: true, density: Density::Compact))->toMatchArray(['--primary' => '#7c3aed', '--background' => '#10110f', '--spacing' => '0.2rem']);
 
     // The theme's colors apply over its stylesheet.
     $theme->colors(Colors::make()->primary('#3654d5'));
@@ -60,7 +60,7 @@ it('passes a theme that changes the tokens of both modes', function () {
 it('refuses a theme that fades its text or sets an unknown token', function () {
     expect($problems = ThemeCheck::problems(themeOf(':root { --muted-foreground: #a3a6ad; --glow: 0 0 1rem #6d28d9; }'), coreSheets()))->toContain(
         "theme.css sets --glow, which isn't a token of version 3 of the theme contract: set only its tokens.",
-        '--muted-foreground on --background is 2.44:1 in light mode, under 4.5:1 (comfortable and compact).',
+        '--muted-foreground on --background is 2.33:1 in light mode, under 4.5:1 (comfortable and compact).',
     )
         ->and(array_filter($problems, fn (string $problem): bool => str_contains($problem, 'dark mode')))->toBe([]);
 });

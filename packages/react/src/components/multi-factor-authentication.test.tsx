@@ -54,7 +54,7 @@ describe('MultiFactorAuthentication', () => {
         );
         expect(screen.getByText('This panel requires at least one of these.', { exact: false })).toBeTruthy();
         const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
-        expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning');
+        expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
         expect(screen.getByText('Laptop')).toBeTruthy();

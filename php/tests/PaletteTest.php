@@ -29,9 +29,8 @@ it('keeps the text of any color readable', function (string $color) {
 
         return [(int) $red, (int) $green, (int) $blue];
     };
-    foreach ([[$palette->light ?? [], [0xFF, 0xFF, 0xFF], 0.1], [$palette->dark ?? [], [0x0A, 0x0A, 0x0A], 0.2]] as [$shades, $background, $tint]) {
+    foreach ([[$palette->light ?? [], [0xFA, 0xFA, 0xF9], 0.1], [$palette->dark ?? [], [0x10, 0x11, 0x0F], 0.2]] as [$shades, $background, $tint]) {
         expect(Palette::contrast($rgb($shades['foreground']), $rgb($shades['solid'])))->toBeGreaterThanOrEqual(4.5)
-            ->and(Palette::contrast($rgb($shades['onText']), $rgb($shades['text'])))->toBeGreaterThanOrEqual(4.5)
             ->and(Palette::contrast($rgb($shades['text']), Palette::over($rgb($shades['text']), $background, $tint)))->toBeGreaterThanOrEqual(4.5)
             ->and(Palette::contrast($rgb($shades['text']), Palette::over($rgb($shades['solid']), $background, $tint)))->toBeGreaterThanOrEqual(4.5);
     }

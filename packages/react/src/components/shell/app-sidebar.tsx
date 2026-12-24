@@ -45,7 +45,8 @@ export function TenantMenuPlaceholder({ placement }: { placement: 'sidebar' | 't
     );
 }
 
-export function SidebarToggle() {
+// Pulled out by `className` where its icon, rather than its box, lines up with what is under it.
+export function SidebarToggle({ className }: { className?: string }) {
     const t = useTranslator();
     const { overPage, expanded, toggle } = useShellSidebar();
     return (
@@ -57,6 +58,7 @@ export function SidebarToggle() {
                 <Button
                     variant="ghost"
                     size="icon-sm"
+                    className={className}
                     data-sidebar="trigger"
                     aria-expanded={expanded}
                     aria-controls={overPage ? undefined : SIDEBAR_ID}
@@ -107,7 +109,7 @@ export const AppSidebar = memo(function AppSidebar() {
                             ) : (
                                 <>
                                     <BrandMonogram panel={panel} />
-                                    <span className="truncate font-medium">{panel.brandName}</span>
+                                    <span className="truncate font-semibold">{panel.brandName}</span>
                                 </>
                             )}
                         </SidebarMenuButton>
@@ -151,8 +153,10 @@ export const AppSidebar = memo(function AppSidebar() {
         <Sidebar
             side={side}
             collapsible={collapsible}
-            // The registry lets a sidebar that never collapses scroll away with the page.
-            className={collapsible === 'none' ? 'sticky top-0 h-svh border-e' : undefined}
+            variant="inset"
+            // The registry gives a sidebar that never collapses no variant, which the frame beside it reads, and lets
+            // it scroll away with the page.
+            {...(collapsible === 'none' && { 'data-variant': 'inset', className: 'peer sticky top-0 h-svh p-2' })}
             id={SIDEBAR_ID}
             data-halogen-sidebar=""
             data-halogen-state={collapsed ? 'collapsed' : 'expanded'}

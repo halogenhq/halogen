@@ -31,12 +31,13 @@ import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indi
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { AssistantOwner } from '@/components/assistant/assistant-button';
-import { PageHeader } from '@/components/patterns/page-header';
+import { PageActionsBar, PageHeader } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useKeptList } from '@/hooks/use-kept-list';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -138,7 +139,19 @@ function Shell({
                 {part}
             </ErrorBoundary>
         );
-    const pageActions = guarded(actions);
+    const guardedActions = guarded(actions);
+    const pageActions =
+        actionsBefore.length || actionsAfter.length ? (
+            <>
+                <RenderHook hook="pageHeaderActionsBefore" />
+                {guardedActions}
+                <RenderHook hook="pageHeaderActionsAfter" />
+            </>
+        ) : (
+            guardedActions
+        );
+    const isPhone = useIsBelow('sm');
+    const isActionsBarShown = isPhone && isHeadingPast && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -149,17 +162,8 @@ function Shell({
             }
             title={headingText ?? title}
             description={description}
-            actions={
-                actionsBefore.length || actionsAfter.length ? (
-                    <>
-                        <RenderHook hook="pageHeaderActionsBefore" />
-                        {pageActions}
-                        <RenderHook hook="pageHeaderActionsAfter" />
-                    </>
-                ) : (
-                    pageActions
-                )
-            }
+            // Their room stays while the bar has them, so that the page doesn't move.
+            actions={isActionsBarShown ? <div className="h-8 pointer-coarse:h-11" /> : pageActions}
             filters={guarded(headerFilters)}
             beforeHeading={
                 <>
@@ -203,7 +207,8 @@ function Shell({
                     {t('layout.skip_to_content')}
                 </a>
                 {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-                <SidebarInset className="sticky-action-bar-frame min-w-0">
+                {/* The frame's corners cut the top bar and the action bar, which stick to the window. */}
+                <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip">
                     {!panel.withoutTopbar && (
                         <AppSidebarHeader
                             title={title}
@@ -220,7 +225,8 @@ function Shell({
                     <SidePanelDock>
                         <PageContent
                             className={cn(
-                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 p-4 md:p-6',
+                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 xl:p-8',
+                                pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
                                 width ? MAX_WIDTHS[width] : 'max-w-7xl',
                             )}
                             aria-busy={slowVisit || undefined}
@@ -255,6 +261,7 @@ function Shell({
                         </PageContent>
                     </SidePanelDock>
                 </SidebarInset>
+                {isActionsBarShown && <PageActionsBar>{pageActions}</PageActionsBar>}
                 <EnvironmentLine />
                 <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
                 <AssistantOwner />
@@ -302,8 +309,8 @@ function PageSkeleton({ url }: { url: string }) {
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
         <>
-            {title && <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>}
-            <div role="status" className="flex flex-col gap-4">
+            {title && <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>}
+            <div role="status" className="flex flex-col gap-6">
                 <span className="sr-only">{t('controls.pending')}</span>
                 {!title && <Skeleton aria-hidden className="h-8 w-48" />}
                 <Skeleton aria-hidden className="h-8 w-full max-w-96" />
