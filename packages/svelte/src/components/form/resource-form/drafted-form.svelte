@@ -202,9 +202,10 @@
     }
 
     function onfocusin(event: FocusEvent) {
+        // The browser may focus a field before `form` is held, as the page hydrates.
         const target = event.target as Element;
         if (!target.closest('[data-form-status]')) focused = target;
-        presence.focus(fieldOf(target, form, names));
+        presence.focus(fieldOf(target, event.currentTarget as Element, names));
     }
 
     function onfocusout(event: FocusEvent) {
