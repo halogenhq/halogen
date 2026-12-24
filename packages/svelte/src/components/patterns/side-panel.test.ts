@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { isWindowBottomCovered } from '@halogenhq/core';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { tick } from 'svelte';
+import { setContext, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Place, SIDE_PANEL } from '@/components/patterns/side-panel/context.svelte';
+import SidePanelContent from '@/components/patterns/side-panel/side-panel-content.svelte';
+import { act, box, render as renderNode } from '@/test/draw.svelte';
+import { component, part } from '@/test/parts';
 import { render } from '@/test/render';
 import SidePanel from '@/test/side-panel.svelte';
 
@@ -181,6 +185,27 @@ describe('the side panel', () => {
         expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
         await fireEvent.click(button('Open Assistant'));
         expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
+    });
+
+    it('gives the place to the panel that mounts last while another one leaves', async () => {
+        const place = new Place();
+        place.opened = { id: 'notes', title: 'Notes' };
+        const panels = box(['sheet']);
+        const Panels = component(() => {
+            setContext(SIDE_PANEL, place);
+            return () =>
+                ['sheet', 'dock'].map((id) =>
+                    panels.current.includes(id)
+                        ? part('section', { id }, part(SidePanelContent, { titleId: id }))
+                        : null,
+                );
+        });
+        await renderNode(() => part(Panels));
+        expect(place.panel?.id).toBe('sheet');
+        await act(() => (panels.current = ['sheet', 'dock']));
+        expect(place.panel?.id).toBe('dock');
+        await act(() => (panels.current = ['dock']));
+        expect(place.panel?.id).toBe('dock');
     });
 
     it('closes with the page whose owner leaves', async () => {

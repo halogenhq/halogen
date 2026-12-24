@@ -11,20 +11,17 @@
     const t = useTranslator();
     const place = getContext<Place>(SIDE_PANEL);
 
-    function holdHeader(header: HTMLElement) {
-        place.panel = header.closest<HTMLElement>('section, [data-halogen-sheet]');
-        return () => void (place.panel = null);
+    // The panel that takes this one's place, as it docks, may have mounted first.
+    function hold(part: 'panel' | 'tools' | 'target', element: HTMLElement | null) {
+        place[part] = element;
+        return () => {
+            if (place[part] === element) place[part] = null;
+        };
     }
-
-    function holdTools(tools: HTMLElement) {
-        place.tools = tools;
-        return () => void (place.tools = null);
-    }
-
-    function holdTarget(target: HTMLElement) {
-        place.target = target;
-        return () => void (place.target = null);
-    }
+    const holdHeader = (header: HTMLElement) =>
+        hold('panel', header.closest<HTMLElement>('section, [data-halogen-sheet]'));
+    const holdTools = (tools: HTMLElement) => hold('tools', tools);
+    const holdTarget = (target: HTMLElement) => hold('target', target);
 
     const heading = $derived({
         id: titleId,

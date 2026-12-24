@@ -14,7 +14,7 @@ import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { setContext, tick } from 'svelte';
 import { createAttachmentKey } from 'svelte/attachments';
-import { box, cleanup, render, showPage } from '@/test/draw.svelte';
+import { act, box, cleanup, render, showPage } from '@/test/draw.svelte';
 import { textOf } from '@/test/events';
 import { component, part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -345,6 +345,17 @@ describe("A page header's actions (U8)", () => {
             expect(screen.getByRole('button', { name: 'Discussion' }).closest('[data-page-actions-bar]')).toBeNull();
             expect(controls()).toEqual(['More', 'Publish']);
             expect(await menuItems()).toEqual(['Archive', 'Edit']);
+        });
+
+        it('docks two holders at once, and lets go once both have', async () => {
+            const shown = box([publish, archive]);
+            const both = () => shown.current.map((action) => header([action], 'edit'));
+            await render(() => part(PageDockProvider, null, () => [both(), part(PageActionsRegion)]));
+            const bars = () => document.querySelectorAll('[data-page-actions-bar] [role="group"]');
+            const docked = bars().length;
+            expect(docked).toBeGreaterThan(0);
+            await act(() => (shown.current = [archive]));
+            expect(bars()).toHaveLength(0);
         });
 
         it('keeps the actions by the title when none is the main one', async () => {
