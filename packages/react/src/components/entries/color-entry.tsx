@@ -7,7 +7,7 @@ export function ColorEntryContent({ component, value }: { component: ColorEntry;
     const colors = colorsOf(value);
     if (!colors.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
     return (
-        <div className={cn('flex text-foreground', NARROW_VALUES)}>
+        <div className={cn('flex min-h-5 items-center text-foreground', NARROW_VALUES)}>
             <ColorSwatches colors={colors} wrap={component.wrap} />
         </div>
     );

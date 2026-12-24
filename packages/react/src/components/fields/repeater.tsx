@@ -228,7 +228,13 @@ function TableItem(props: RowProps) {
             }
         >
             {handle && (
-                <TableCell className={cn('w-0 pe-0 align-top @max-xl/rows:absolute @max-xl/rows:w-auto', y, STACKED)}>
+                <TableCell
+                    className={cn(
+                        'w-0 pe-0 align-top @max-xl/rows:absolute @max-xl/rows:start-3 @max-xl/rows:top-3 @max-xl/rows:w-auto',
+                        y,
+                        STACKED,
+                    )}
+                >
                     <div className={CONTROL_ROW}>{handle}</div>
                 </TableCell>
             )}
