@@ -1,0 +1,96 @@
+<script module lang="ts">
+    import type { Records } from '@halogenhq/core';
+    import type { RunnerState } from '@/components/actions/action-runner';
+
+    // In an answer narrower than this, whose panel the user sizes, a record is a line rather than a table's row.
+    const TABLE_FROM = 480;
+
+    const NO_RUNNER: RunnerState = { run: () => {}, running: null };
+
+    const hasOnePage = (records: Records) => 'last_page' in records && records.last_page <= 1;
+</script>
+
+<script lang="ts">
+    import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq/core';
+    import type { ListParams } from '@halogenhq/core/table';
+    import { Link } from '@inertiajs/svelte';
+    import { Button } from '@/components/patterns/button';
+    import type { EmbeddedTable } from '@/components/table/data-table-props';
+    import DataTable from '@/components/table/data-table.svelte';
+    import { useTranslator } from '@/lib/i18n';
+    import { usePanel } from '@/lib/panel-context.svelte';
+
+    // A screen's table pages, sorts, searches and filters in place, on no page's props, and its rows open their records.
+    // Its actions stay on the list, which **Open the list** leads to with the same query.
+    let {
+        data,
+        heading,
+        listUrl,
+        namespace,
+        source,
+        inAnswer,
+    }: {
+        data: TableWidgetData;
+        heading?: string;
+        // The resource's list with the table's query.
+        listUrl?: string;
+        namespace: string;
+        source: { visit: (params: ListParams) => void; loading: boolean };
+        // In an answer, whose panel leaves it its rows, its sort and its pages. The search, the filters, View and **Open
+        // the list** are on the screen's page.
+        inAnswer: boolean;
+    } = $props();
+
+    const t = useTranslator();
+    const panel = usePanel();
+    // The part's query names its tab, so the list's tabs, which would show All over a filtered part, stay on the list.
+    const resource = $derived({
+        ...data.resource,
+        table: { ...data.resource.table, tabs: undefined, ...(heading ? { heading, description: undefined } : {}) },
+    });
+    let isNarrow = $state(true);
+    function follow(element: HTMLElement) {
+        const measure = () => (isNarrow = element.clientWidth < TABLE_FROM);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }
+    const base = $derived(`${panel.current.path}/${resource.slug}`);
+    const embedded = $derived<EmbeddedTable>({
+        namespace,
+        prop: '',
+        withoutPagination: !data.paginated || hasOnePage(data.records),
+        withoutToolbar: inAnswer,
+        isOnCard: inAnswer,
+        isNarrow: inAnswer && isNarrow,
+        recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
+        runnerFor: () => NO_RUNNER,
+        url: base,
+        runner: NO_RUNNER,
+        source,
+        // An answer's parts sit under its screen's title, as the other parts' headings do.
+        headingLevel: inAnswer ? 'h5' : 'h2',
+    });
+</script>
+
+{#snippet openList()}
+    <Button variant="outline">
+        {#snippet render({ props, children })}
+            <Link {...props} href={listUrl!}>{@render children?.()}</Link>
+        {/snippet}
+        {t('screens.open_list')}
+    </Button>
+{/snippet}
+
+<div {@attach follow}>
+    <DataTable
+        {resource}
+        records={data.records}
+        can={data.can}
+        query={data.query}
+        summaries={data.summaries}
+        {embedded}
+        actions={listUrl && !inAnswer ? openList : undefined}
+    />
+</div>
