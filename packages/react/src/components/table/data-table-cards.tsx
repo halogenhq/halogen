@@ -361,10 +361,10 @@ function Placed({
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
                 // rather than to their longest word. They are inline here, so that only the first line makes room for
-                // the actions, but for a list and for an icon's or an avatar's row.
+                // the actions, but for a list, for images and colors, and for an icon's or an avatar's row.
                 <div
                     data-column={title.name}
-                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_span:has(>svg)]:flex [&_span:not(:has(>svg),[data-cell-list],:has(>[data-slot=avatar]),[data-slot=avatar],[data-slot=avatar]_*)]:inline"
+                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_span:has(>svg)]:flex [&_span:not(:has(>svg),[data-cell-list],[data-cell-values],:has(>[data-slot=avatar]),[data-slot=avatar],[data-slot=avatar]_*)]:inline"
                 >
                     {cardCell(title, record, { withoutDescription: true })}
                 </div>
