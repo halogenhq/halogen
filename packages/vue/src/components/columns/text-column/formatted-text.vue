@@ -1,7 +1,7 @@
 <script lang="ts">
 import { lazyPart } from '@/lib/lazy';
 
-const PhoneNumber = lazyPart(chunks.phoneNumber);
+const PhoneNumber = lazyPart(() => import('@/components/phone-number.vue'));
 </script>
 
 <script setup lang="ts">
@@ -15,7 +15,6 @@ import { useRecords, valueText, type TextFormat } from './text';
 import PartSuspense from '@/components/suspense.vue';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useLanguage, useTranslator } from '@/lib/i18n';
-import { chunks } from '@/lib/page-chunks';
 
 // A value in its column's or its entry's format, without its color, its prefix and its suffix.
 const { format, item } = defineProps<{ format: TextFormat; item: unknown }>();
