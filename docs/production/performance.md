@@ -224,6 +224,8 @@ php artisan inertia:start-ssr
 
 Keep the second command running with your process manager. Node listens on `127.0.0.1:13714`, and `php artisan inertia:check-ssr` tells you whether it is up. If it runs somewhere else, set its address in `INERTIA_SSR_URL`. To turn server rendering off in one environment, set `INERTIA_SSR_ENABLED` to `false`.
 
+The command writes to `bootstrap/ssr`. Add this directory to your `.gitignore`.
+
 A page waits for Node before it reaches the browser. Set `INERTIA_SSR_TIMEOUT` to the number of seconds after which the browser should draw the page instead.
 
 While Vite's development server runs, the browser draws the panel.

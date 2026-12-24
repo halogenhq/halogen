@@ -2,89 +2,54 @@
 
 Open-source admin panels for Laravel.
 
-This package is Halogen for Laravel PHP. It's under development and has no release. [Halogen](https://github.com/halogenhq/halogen) ships for Laravel Rust and Laravel Go, and the [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) says what comes next.
+This package is Halogen for Laravel PHP: the panel, the resource builders and the request handlers. It has no release yet, so Composer installs the `main` branch.
 
-A provider registers a panel. `accessFor` names the gate ability that lets a user in, which you define with `Gate::define`. A panel without one fails at boot.
+Pass a model's columns and relations into the builders. PHPStan checks each one with Larastan, and the panel checks them against your tables and policies before it opens. The package holds the React renderer's bundle, so the panel runs without Node.
 
-```php
-final class AdminPanelProvider extends PanelProvider
-{
-    public function panel(): Panel
-    {
-        return Panel::make('admin')
-            ->renderer(React::class)
-            ->accessFor('open-admin')
-            ->resources([PostResource::class]);
-    }
-}
+## Install
+
+Use PHP 8.4 or later and Laravel 13.47 or a later 13 release.
+
+```sh
+composer require halogen/halogen:dev-main
+php artisan halogen:install --renderer='Halogen\React\React'
+php artisan migrate
+php artisan make:halogen-user
 ```
 
-A resource names its model's columns and relations through the `Columns` that its methods take. PHPStan checks each one with Larastan.
+Open `/admin` and sign in. The installer's panel lets every user in, but only while you develop and test. Follow the [installation guide](https://halogenhq.dev/php/docs/main/getting-started/installation) to choose who gets in before you deploy.
+
+## Example
+
+`php artisan make:halogen-resource Product` writes a resource and its policy from your model. This one is from [PHP Shop](https://github.com/halogenhq/halogen/blob/main/php/examples/shop):
 
 ```php
-/** @extends \Halogen\Resource<Post> */
-final class PostResource extends Resource
+/** @extends \Halogen\Resource<Product> */
+class ProductResource extends Resource
 {
-    protected string $model = Post::class;
+    protected string $model = Product::class;
 
-    public function form(Columns $post): Form
+    public function form(Columns $product): Form
     {
         return Form::make([
-            TextInput::make($post->title)->required()->maxLength(120),
-            Select::relationship($post->author->name)->required(),
+            TextInput::make($product->name)->required()->maxLength(255),
+            TextInput::make($product->price)->prefix('$')->required()->minValue(0),
         ]);
     }
 
-    public function table(Columns $post): Table
+    public function table(Columns $product): Table
     {
         return Table::make([
-            TextColumn::make($post->title),
-            TextColumn::relationship($post->author->name),
+            TextColumn::make($product->name)->sortable()->searchable(),
+            TextColumn::make($product->price)->money('USD')->sortable(),
         ]);
     }
 }
 ```
 
-The model's policy decides each page and each write with `viewAny`, `view`, `create`, `update` and `delete`. What a policy leaves out is denied. Override `query` to narrow the records that a user reaches.
+List it in the panel's `resources()`. The model's policy decides each page and each write, and what it leaves out is denied.
 
-A save that another one overtook writes nothing, and the page shows both saves' values to merge. Name an integer column in `version` to count a record's saves, or leave it out to compare what the form shows.
-
-A simple resource, whose `isSimple()` returns true, creates and edits its records in a modal of its list.
-
-## Tenants
-
-`->tenant(Publication::class)` puts the panel's pages under `/admin/{tenant}`, by the model's route key. The model implements `Tenant`, and the users' model `HasTenants`. A tenant that the user doesn't belong to is a 404.
-
-```php
-/** @implements HasTenants<Publication> */
-class User extends Authenticatable implements HasTenants
-{
-    public function panelTenants(): Collection
-    {
-        return $this->publications()->orderBy('name')->get();
-    }
-
-    public function canAccessTenant(Model $tenant): bool
-    {
-        return $this->publications()->whereKey($tenant->getKey())->exists();
-    }
-}
-```
-
-Each resource names the relation that holds its records' tenant. A `BelongsTo` leads to the tenant or to a record that a tenant owns, and a `BelongsToMany` to the tenants that share the record.
-
-```php
-public function tenantOwnershipRelationship(Columns $post): Relation
-{
-    return $post->publication;
-}
-```
-
-The panel lists and finds the tenant's records alone, gives it each new record and refuses a write that would move one to another tenant. Return false from `isScopedToTenant()` to share a resource's records between the tenants. Read the tenant in your own queries with `CurrentTenant::get()`.
-
-## Tests
-
-A test reads a page with `HalogenPage::from($response)`, which checks it against Halogen's contract. That takes `opis/json-schema` in your development dependencies.
+The [docs](https://halogenhq.dev/php/docs) cover the rest, from forms and tables to tenants, tests and deployment.
 
 ## License
 

@@ -1,6 +1,7 @@
 {
     "name": "halogen/halogen",
     "description": "Open-source admin panels for Laravel.",
+    "keywords": ["admin", "admin panel", "halogen", "inertia", "laravel"],
     "license": "MIT",
     "type": "library",
     "homepage": "https://halogenhq.dev",
@@ -53,11 +54,11 @@
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "laravel/ai": "Answers the panel's users with assistant(), through the providers of config/ai.php (^1.6).",
         "laravel/mcp": "Serves the panel to AI clients with mcp(), and the docs and your panels to a coding agent with halogen:mcp (^1.4).",
+        "laravel/sanctum": "Holds the tokens of a panel with accessTokens() (^4.5).",
         "laravel/socialite": "Logs a panel's users in with GitHub, Google and other accounts, by socialLogin() (^5.33).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
-        "laravel/sanctum": "Holds the tokens of a panel with accessTokens() (^4.5).",
         "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
-        "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2).",
+        "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.3).",
         "web-auth/webauthn-lib": "Checks the passkeys of a panel's users (^5.3)."
     },
     "autoload": {
