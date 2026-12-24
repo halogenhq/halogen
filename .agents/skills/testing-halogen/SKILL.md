@@ -50,30 +50,37 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 
 ## What to run
 
-Before a push, run the format, the lint and the types of what you changed, as `AGENTS.md` lists them, and the targeted check of the table above. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job and allows a skipped one, is the only required check, and a pull request runs the jobs of the areas that it changes (D73). A push to `main` or to a release branch runs them all.
+Before a push, run the format, the lint and the types of what you changed, as `AGENTS.md` lists them, and the targeted check of the table above. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job and allows a skipped one, is the only required check. A pull request, and a push to `main`, run the jobs of the paths that they change, by the filters of `ci.yml`'s `changes` job, and a push to a line such as `release/0.6` runs them all but `browser` (D97).
 
-| Job | Its commands |
+| Job of `ci.yml` | Its commands |
 |---|---|
-| `frontend` | `npm run copies` and `npm run copies:check`, the Redirects plugin's committed stylesheet against its rebuild, `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, and The Forge's asset module and theme, type-checked and built in a project of their own on core and the React library as npm gets them. It uploads the copies that every backend job tests with |
+| `copies` | `npm run copies`, `npm run copies:check` and the Redirects plugin's committed stylesheet against its rebuild. It uploads the copies that every backend job tests with |
+| `frontend` | `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, and The Forge's asset module and theme, type-checked and built in a project of their own on core and the React library as npm gets them |
 | `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked` with `RUSTDOCFLAGS=-D warnings`, `cargo deny check advisories licenses sources`, and `cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans` |
-| `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `halogen-redirects` and `halogen-forge-theme`, then `halogen`'s unit tests and its `search_engine` test with `--features dev-mcp,search`, since the compile-fail cases expect the default features' errors, and the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
+| `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes the workspace without The Forge and Shop, then `halogen`'s unit tests and its `search_engine` test with `--features dev-mcp,search`, since the compile-fail cases expect the default features' errors, and the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
 | `go-lint` | `gofmt -l go`, `go generate ./schema` in `go/` with no change, then in `go/`, Go Shop, the Go Forge and its Redirects: `go mod tidy -diff` and govulncheck. golangci-lint runs on all but Shop, whose lint runs in `go-test`, after the tests whose build it reads |
-| `go-test` | Three legs. The module's: `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on SQLite. Shop's: `go test ./...` on SQLite, and its golangci-lint. PostgreSQL 19's: the Go Forge, its Redirects and Shop's `./tests/smoke` |
-| `docs` | lychee offline with `lychee.toml`, and `npm run test:docs`, each language's rendering of the pages against its Shop |
-| `e2e` | The browser suite and its trace against every Forge, when the pull request carries the `e2e` label |
-| `full` | `full.yml`, each night on `main`, on a push to a release branch and for a dispatch with `full` |
+| `go-test` | Two legs. The first takes `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on PostgreSQL 19. Shop's takes `go test ./...` on SQLite, `./tests/smoke` on PostgreSQL and its golangci-lint |
+| `php-lint` | Pint over `php/`, then `composer validate --strict`, PHPStan and `composer audit` in the package, the PHP Forge and Shop |
+| `php-test` | Pest in the package, the PHP Forge and Shop, on PostgreSQL 19 |
+| `docs` | lychee offline with `lychee.toml`, `npm run test:docs`, each language's rendering of the pages against its Shop, `node scripts/docs.mjs` and `npm run changelog:check` |
+| `browser` | `browser.yml` against the Rust Forge, in Chromium |
 
-`rust-lint`, `rust-test`, `go-lint` and `go-test` call `rust.yml` and `go.yml`, which hold each language's jobs, with the round `lint` or `test`. Read those files for the exact flags. GitHub shows a leg as `rust-test / test (the crates)`, and the jobs of the other rounds as skipped. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that `rust.yml` pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
+Read the job for the exact flags. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that it pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
 
-The other workflows:
+`nightly.yml` runs `ci.yml` and the jobs below, each night on `main`, on a push to `release/X.Y.Z` and by hand on any branch, with `gh workflow run nightly.yml --ref <branch>`:
 
-- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It calls `rust.yml` and `go.yml` with the round `full`, which also takes each framework's latest patch, and adds the browser suite with WebKit, each language's `first install` job, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit`, with a report of the links on the web that fails nothing. Its `plugin` job generates a plugin with each Shop's console, compares the files that both implementations share, and builds and tests both.
-- **`first install`**, in `rust.yml` and `go.yml`: `.github/actions/first-install` runs the `sh` blocks of the pages "Installation" and "Quickstart" in order, in the application that the page makes or in one from `laravel new`. `follow.sh` holds the edits that the pages ask for in prose, each after the command before it, so a page that changes a command with an edit after it changes the script too. It opens the panel signed in, is refused a product without its price and creates one. The `commit` leg installs the checkout, then builds and tests the other generators' output. The `released` leg installs the latest release with the pages of its `release/X.Y` branch, and a release branch leaves it out. After a night, `ci.yml`'s `first-install-issue` opens, updates or closes the one issue about it.
-- **`laravel.yml`**, each Monday and by hand, with the round `laravel`: both implementations' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port.
-- **`bench.yml`**, each Monday and by hand, with the round `bench`: each implementation's bench on PostgreSQL, with the same cases and rows. It is a report: the job's summary has each case's numbers and plans, the cases that plan without an index they count on, and where a case costs more than in the previous report of its language, by the thresholds of `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`. Only a failed request fails the run. A case added to one implementation's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case. Its build suite, by hand alone (`-f suite=build`, and `-f base=<ref>` for a commit to compare on the same runner), measures the Rust Forge's build with `rust/examples/demo/benches/build-cost/measure.sh`: the LLVM lines, the check's and the build's time and memory, and what one more minimal and one more full resource add.
-- **`e2e.yml`** runs the browser suite for `ci.yml` and `full.yml`, in Playwright's Linux image on arm64, or for PHP on the runner itself.
-- **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
-- **`build.yml`**, each night and by hand: builds CI's copies from `main` and commits them there as Halogen Bot when their sources changed.
+| Job of `nightly.yml` | What it runs |
+|---|---|
+| `<language> on <engine>` | The Forge, Shop and the Redirects plugin on PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and SQLite (D41). Go Shop takes its smoke cases, as PHP Shop does but on SQLite, and PHP adds the package. On SQLite, Go also runs the assistant's tests under the race detector, and PHP the HTTP cases in one worker of Octane's |
+| `Laravel <language>'s ..` | The tests on each framework's latest patch and, for PHP, on the oldest and the latest versions that `composer.json` allows. Rust leaves out the compile-fail cases, whose wording is the lock file's |
+| `Laravel Rust 0.x`, `Laravel Go 0.x` | The same on the frameworks' `0.x` branches. `ci` leaves them out: a red one is the next minor's port. A release branch doesn't run them |
+| `first install` | `.github/actions/first-install` runs the `sh` blocks of the pages "Installation" and "Quickstart" in order, in the application that the page makes or in one from `laravel new`. `follow.sh` holds the edits that the pages ask for in prose, each after the command before it, so a page that changes a command with an edit after it changes the script too. It opens the panel signed in, is refused a product without its price and creates one. On `commit` it installs the checkout, and `generate-rust.sh` or `generate-go.sh` then builds and tests the other generators' output. On `released` it installs the latest release with the pages of its `release/X.Y` branch, which a release branch leaves out |
+| `packages` | The published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` |
+| `plugin` | A plugin generated with each Shop's console: the files that the languages share are compared, and each is built and tested |
+| `browser` | `browser.yml` against every Forge, with WebKit and the trace |
+| `links` | A report of the links on the web, which fails nothing |
+
+The benchmarks run by hand. The Forges' READMEs have the commands, with those that profile a case. A case added to one implementation's bench goes into the other's under the same name. The thresholds of a comparison are in `rust/examples/demo/benches/panel/report.rs` and `go/examples/demo/bench/report_test.go`.
 
 ### Before a test that reads the bundle
 
@@ -191,7 +198,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 - `halogen::testing::assert_renderer_conforms::<R>()`, `halogentest.AssertRendererConforms(t, renderer)` and `assertRendererConforms($renderer)` of `InteractsWithPanels` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
 - `runCorpus` and `runElements` of `@halogenhq/conformance` mount every scene with the renderer's own components. `packages/react/src/corpus.test.tsx` binds them through `preview/scene.tsx`. A console error, an axe violation, a missing CSS hook or a broken grid fails.
-- `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `full.yml` the generated plugin's.
+- `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `nightly.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
 - What one renderer alone does stays in its own Vitest tests, whose setup `halogen-frontend` describes.
 - Query by role, label and text. Use a `data-halogen-*` hook only to test the hook.
@@ -309,4 +316,4 @@ A test and a server's worker thread each have 2 MiB of stack, and a panel's requ
 - A builder state that you add has its corpus case and both parity declarations, or a `known-missing` entry with its phase.
 - A change to the assistant's stream or a provider's wire has its case in `conformance/assistant/`.
 - Stop only the processes you started, and drop the databases you made. Never use port 8000 or the `laravel` database.
-- Label the pull request `e2e` when it changes what the browser suite covers.
+- A change to what a browser shows in the Go or the PHP Forge alone runs `nightly.yml` on its branch, since a pull request starts the Rust Forge.

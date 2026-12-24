@@ -25,7 +25,7 @@ Changes land through pull requests, which anyone can read. Each one runs the lin
 
 - Every language answers the same HTTP requests in the tests, and their builders are compared with the same [stored output](https://github.com/halogenhq/halogen/tree/main/conformance).
 - The code samples on these pages come from an [example store](../getting-started/index.md#example-apps) in each language, which is built and tested too.
-- The browser suite, with its accessibility checks, runs before a release. A pull request runs it only on request.
+- The browser suite, with its accessibility checks, runs each night and before a release. A pull request runs it when it changes what a browser shows.
 
 Most pull requests merge once their checks pass. The maintainer may also merge sooner, and does so at times. The checks then run on the merged code.
 

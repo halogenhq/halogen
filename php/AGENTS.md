@@ -65,7 +65,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 
 Before a push, run Pint, PHPStan and the tests of what you changed.
 
-A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The full round runs the tests on the oldest versions that `composer.json` allows, and on the latest with PHP 8.6.
+A pull request runs them on PostgreSQL and PHP 8.4, with the versions of `composer.lock`. The night runs them on the other engines, SQLite among them, on the oldest versions that `composer.json` allows, and on the latest with PHP 8.6.
 
 ## Rules
 
