@@ -12,9 +12,13 @@ pub(super) fn change_items(declaration: &Declaration) -> TokenStream {
             ::halogen::macro_support::attribute_of(record, key)
         }
 
-        /// The resource's form, whose passwords a write's event leaves out.
-        fn form_spec() -> ::halogen::macro_support::FormSpec {
-            ::halogen::macro_support::FormSpec::from(<#resource as #hooks>::form(::halogen::form::Form::new()))
+        /// The passwords of the resource's form, which a write's event leaves out. Its constructor reads them at
+        /// boot, since a large form's builder needs more stack than a write leaves.
+        fn passwords() -> &'static ::halogen::macro_support::Passwords {
+            ::halogen::macro_support::facts_of::<#resource, ResourceModel, _>(|| {
+                let form = <#resource as #hooks>::form(::halogen::form::Form::new());
+                ::halogen::macro_support::Passwords::of_form(&::halogen::macro_support::FormSpec::from(form))
+            })
         }
     }
 }

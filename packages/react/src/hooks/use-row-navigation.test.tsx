@@ -9,7 +9,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useHasRowNavigation } from '@/hooks/use-row-navigation';
+import { useHasNavigation } from '@/hooks/use-row-navigation';
 
 afterEach(cleanup);
 
@@ -51,7 +51,7 @@ function Rows({ names = ['One', 'Two', 'Three'], onRowToggle = () => {}, onOpen 
 }
 
 function Sheet() {
-    return <p>{useHasRowNavigation() ? 'rows' : 'none'}</p>;
+    return <p>{useHasNavigation('rows') ? 'rows' : 'none'}</p>;
 }
 
 const row = (name: string) => screen.getByRole('row', { name });

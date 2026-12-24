@@ -245,6 +245,11 @@ const WINDOW_TALL = 480;
 
 const POPUP = ['listbox', 'menu', 'dialog', 'alertdialog'].map((role) => `[role="${role}"]`).join();
 
+function shownPopup() {
+    const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
+    return last?.childElementCount ? last : undefined;
+}
+
 function enabledButton(name: string) {
     return [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="menuitem"], [role="tab"]')].find(
         (button) =>
@@ -277,6 +282,9 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
     const [opened, setOpened] = useState(false);
     const start = useEffectEvent(() => {
         const names = [...press];
+        // From the moment that a button is found until its press has drawn what it opens. A popup that stands
+        // meanwhile is an earlier press's.
+        let isPressing = false;
         let control: HTMLElement | undefined;
         let popup: HTMLElement | undefined;
         const heightTo = (foot: number) => foot - box.current!.getBoundingClientRect().top;
@@ -294,6 +302,7 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             setOpened(true);
         });
         const look = () => {
+            if (isPressing) return;
             if (field && !control) {
                 control = box.current!.querySelector<HTMLElement>(`#${CSS.escape(field)}:not(:disabled)`) ?? undefined;
                 control?.focus({ preventScroll: true });
@@ -305,23 +314,28 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             if (button) {
                 const name = names.shift()!;
                 control = button;
+                isPressing = true;
                 const inside = button.closest(POPUP) !== null;
                 if (inside) setReserved(heightTo(button.getBoundingClientRect().bottom + POPUP_ROOM));
                 setTimeout(() => button.click(), inside ? FRAME_WAIT : 0);
                 setTimeout(
                     () => {
+                        isPressing = false;
                         // A table draws its rows again once it knows its width, which drops the button that was pressed.
-                        if (!button.isConnected && !popup) names.unshift(name);
-                        // A press that opens nothing, as one that adds an item.
-                        else if (!names.length) setOpened(true);
+                        const isDropped = !button.isConnected && !shownPopup();
+                        if (isDropped) names.unshift(name);
+                        const isLast = !names.length;
                         look();
+                        // A press that opens nothing, as one that adds an item.
+                        if (isLast && !popup) setOpened(true);
                     },
                     500 + (inside ? FRAME_WAIT : 0),
                 );
+                return;
             }
             if (popup?.isConnected || names.length || !control) return;
-            const last = [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1);
-            if (!last?.childElementCount) return;
+            const last = shownPopup();
+            if (!last) return;
             popup = last.closest<HTMLElement>('[data-slot$="-content"]') ?? last;
             resizes.observe(popup);
         };
