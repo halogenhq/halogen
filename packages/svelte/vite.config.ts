@@ -28,7 +28,11 @@ const runtime = {
     'runtime/svelte-events': 'svelte/events',
     'runtime/svelte-internal-client': 'svelte/internal/client',
     'runtime/svelte-internal-disclose-version': 'svelte/internal/disclose-version',
+    'runtime/svelte-internal-flags-async': 'svelte/internal/flags/async',
+    'runtime/svelte-internal-flags-custom-renderer': 'svelte/internal/flags/custom-renderer',
     'runtime/svelte-internal-flags-legacy': 'svelte/internal/flags/legacy',
+    'runtime/svelte-internal-flags-tracing': 'svelte/internal/flags/tracing',
+    'runtime/svelte-internal-init-operations': 'svelte/internal/init-operations',
     'runtime/svelte-legacy': 'svelte/legacy',
     'runtime/svelte-motion': 'svelte/motion',
     'runtime/svelte-reactivity': 'svelte/reactivity',
@@ -66,7 +70,8 @@ const groups = [
     {
         name: 'svelte',
         test: modules(
-            '/node_modules/(svelte|esm-env|clsx)/',
+            // Without the modules that each turn a mode of the runtime on, which only a component compiled for it loads.
+            '/node_modules/(svelte(?!/src/internal/flags/(?!index\\.js))|esm-env|clsx)/',
             '/@lucide/svelte/dist/(Icon|context|defaultAttributes|utils/)',
         ),
     },

@@ -49,9 +49,22 @@ impl Renderer for Svelte {
             "svelte/internal/disclose-version",
             "runtime/svelte-internal-disclose-version.js",
         ),
+        ("svelte/internal/flags/async", "runtime/svelte-internal-flags-async.js"),
+        (
+            "svelte/internal/flags/custom-renderer",
+            "runtime/svelte-internal-flags-custom-renderer.js",
+        ),
         (
             "svelte/internal/flags/legacy",
             "runtime/svelte-internal-flags-legacy.js",
+        ),
+        (
+            "svelte/internal/flags/tracing",
+            "runtime/svelte-internal-flags-tracing.js",
+        ),
+        (
+            "svelte/internal/init-operations",
+            "runtime/svelte-internal-init-operations.js",
         ),
         ("svelte/legacy", "runtime/svelte-legacy.js"),
         ("svelte/motion", "runtime/svelte-motion.js"),
