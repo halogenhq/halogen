@@ -230,6 +230,10 @@ func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, h
 		return states, err
 	}
 
+	if err := hideEntryPasswords(r.resolved.inputs, shown, states.Values); err != nil {
+		return states, err
+	}
+
 	return states, writePeeks(ctx, states.Values, shown, record)
 }
 
@@ -368,7 +372,7 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 	return states, bind.TranslateRecord(ctx, record, states.Values, bind.TranslatableEntries(shown))
 }
 
-func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
+func (r *resource) modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
 	hidden, err := hiddenEntries(ctx, content.Entries, record)
 	if err != nil {
 		return nil, err
@@ -380,9 +384,12 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 		}
 	}
 	states, err := entryStates(ctx, record, bind.WithoutMaximums(shown, func(column string) bool { return hidden[column] }))
+	if err != nil {
+		return nil, err
+	}
 	states.IconNodes = icons.OfRecord(content.Icons, states.Values)
 
-	return &states, err
+	return &states, hideEntryPasswords(r.resolved.inputs, shown, states.Values)
 }
 
 // Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.

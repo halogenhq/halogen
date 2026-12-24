@@ -46,7 +46,7 @@ func (pg *resourcePages) expansionOf(r *web.Request, key string) (schema.EntrySt
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
-	states, err := modalContent(pg.forViewer(r, record), expansion, record)
+	states, err := pg.resource.modalContent(pg.forViewer(r, record), expansion, record)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}

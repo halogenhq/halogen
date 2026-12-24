@@ -1,0 +1,3 @@
+kind: Security
+body: "A password field in the items of a `Repeater` or a `Builder` over a JSON column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as a password field of the form itself does. Each item has a `_key` in its place. A save that sends the key with a blank password keeps the stored one, which it removed. A script that sends such a list back must send the keys: [Passwords in the items of a list](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#passwords-in-the-items-of-a-list)."
+time: 2026-12-24T06:02:01.000000+07:00

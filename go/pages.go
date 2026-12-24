@@ -438,7 +438,7 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		}
 	}
 	if action.Content != nil {
-		if modal.Content, err = modalContent(pg.forViewer(r, record), action.Content, record); err != nil {
+		if modal.Content, err = pg.resource.modalContent(pg.forViewer(r, record), action.Content, record); err != nil {
 			return modal, err
 		}
 	}
