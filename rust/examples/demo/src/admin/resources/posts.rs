@@ -617,6 +617,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
+                    .icon_with(|post: &Post| Some(post.stage.icon()))
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
@@ -832,7 +833,7 @@ impl halogen::ResourceHooks for PostResource {
         match shelf {
             Shelf::All => table
                 .tabs([
-                    Tab::new("all").label("All").icon(Icon::List),
+                    Tab::new("all").label("All").icon(Icon::List).badge_count(),
                     // The editors' queue: posts in review that no editor took on yet.
                     Tab::new("needs_review")
                         .label("No reviewer")
@@ -925,6 +926,7 @@ impl halogen::ResourceHooks for PostResource {
                 .add_resource_url(
                     ResourceUrlAction::new("Tags")
                         .label("Tags")
+                        .icon(Icon::Tags)
                         .url_with(|_user: &User| ListUrl::<TagResource>::new().url())
                         .visible_for(ability!(PostTagPolicy::view_any)),
                 ),

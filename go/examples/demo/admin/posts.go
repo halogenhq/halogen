@@ -279,7 +279,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// offers to pull the syndication partners' feed.
 		Table(func(p *models.Post) *table.Table {
 			return postsTable(p).Tabs(
-				table.NewTab("all").Label("All").Icon(schema.IconList),
+				table.NewTab("all").Label("All").Icon(schema.IconList).BadgeCount(),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
 				table.NewTab("needs_review").Label("No reviewer").Icon(schema.IconScanEye).
@@ -367,7 +367,9 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).Toggleable().CardBadge(),
+		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).
+			IconFunc(func(post *models.Post) schema.Icon { return post.Stage.Icon() }).
+			Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
@@ -801,7 +803,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 // allTags opens the tags' list, where an editor deletes a tag and reads how
 // many posts carry it.
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
-	return action.NewResourceURLAction("Tags").Label("Tags").
+	return action.NewResourceURLAction("Tags").Label("Tags").Icon(schema.IconTags).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return widgets.NewListURL(tags).URL(ctx)
 		}).
@@ -952,7 +954,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").PastLabel("Synced the partner feed").
+	return d.Label("Sync partner feed").Icon(schema.IconRefreshCw).PastLabel("Synced the partner feed").
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

@@ -1,5 +1,5 @@
 use halogen::action::ResourceAction;
-use halogen::{Action, ActionDefinition, ActionResult};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::config::Section;
 use laravel::db;
@@ -39,6 +39,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Sync partner feed")
+            .icon(Icon::RefreshCw)
             .past_label("Synced the partner feed")
             .requires_confirmation()
             .modal_description("New articles become drafts, and those already filed take the feed's title and teaser.")

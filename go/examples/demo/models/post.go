@@ -48,6 +48,8 @@ func (s Stage) Label() string {
 // Color returns the color of the stage's button on the form.
 func (s Stage) Color() schema.Color {
 	switch s {
+	case StageDraft:
+		return schema.ColorInfo
 	case StageInReview:
 		return schema.ColorWarning
 	case StageReady:

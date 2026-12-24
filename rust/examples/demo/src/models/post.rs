@@ -34,7 +34,7 @@ pub enum Stage {
     #[icon(Lightbulb)]
     Pitch,
     #[label("Draft")]
-    #[color(Gray)]
+    #[color(Info)]
     #[icon(PencilLine)]
     Draft,
     #[label("In review")]

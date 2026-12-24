@@ -24,7 +24,7 @@ enum Stage: string implements HasColor, HasIcon, HasLabel
     {
         return match ($this) {
             self::Pitch => Color::Gray,
-            self::Draft => Color::Gray,
+            self::Draft => Color::Info,
             self::InReview => Color::Warning,
             self::Ready => Color::Success,
         };

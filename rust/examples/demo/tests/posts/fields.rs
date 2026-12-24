@@ -220,7 +220,7 @@ async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<
     // One enum gives the buttons their labels, colors and icons, as it gives the list's badges.
     assert_eq!(
         stage["colors"],
-        json!({ "pitch": "gray", "draft": "gray", "in_review": "warning", "ready": "success" })
+        json!({ "pitch": "gray", "draft": "info", "in_review": "warning", "ready": "success" })
     );
     assert_eq!(
         stage["icons"],

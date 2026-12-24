@@ -430,7 +430,7 @@ class PostResource extends Resource
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable()->cardBadge(),
+            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->iconUsing(fn (Post $post): Icon => $post->stage->icon())->toggleable()->cardBadge(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable()->cardMeta(),
             SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()->visibleFor('filePosts'),
             ColumnGroup::make(__('Publishing'), [
@@ -485,7 +485,7 @@ class PostResource extends Resource
                     ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
                 ]),
         ])->tabs([
-            Tab::make('all')->label(__('All'))->icon(Icon::List),
+            Tab::make('all')->label(__('All'))->icon(Icon::List)->badgeCount(),
             Tab::make('needs_review')
                 ->label(__('No reviewer'))
                 ->icon(Icon::ScanEye)
@@ -569,7 +569,7 @@ class PostResource extends Resource
         return [
             SyncPartnerFeed::class,
             ImportAction::make(),
-            UrlAction::make('Tags')->label(__('Tags'))->url('tags')->visibleFor('viewAny', Tag::class),
+            UrlAction::make('Tags')->label(__('Tags'))->icon(Icon::Tags)->url('tags')->visibleFor('viewAny', Tag::class),
         ];
     }
 

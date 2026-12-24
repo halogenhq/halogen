@@ -156,7 +156,7 @@ func TestTheTabsBadgesCountWithTheSameQueriesHoweverManyPosts(t *testing.T) {
 	log, ctx, list := postsList(t)
 	log.assertSameWithMorePosts(t, ctx, func() {
 		list.ReloadOnly("tabCounts").AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
+			props.Has("tabCounts.all").Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
 		})
 	})
 }
