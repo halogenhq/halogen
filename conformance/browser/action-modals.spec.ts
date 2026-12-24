@@ -188,13 +188,16 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
         await row.getByRole('button', { name: 'Open actions' }).click();
         await page.getByRole('menuitem', { name: 'Change author' }).click();
         const modal = page.getByRole('dialog', { name: 'Change author' });
-        const cancel = (await modal.getByRole('button', { name: 'Cancel' }).boundingBox())!;
-        const submit = (await modal.getByRole('button', { name: 'Change author' }).boundingBox())!;
-        if (width === 1440) {
-            expect(cancel.x, 'Cancel comes first in the row').toBeLessThan(submit.x);
-        } else {
-            expect(submit.y, "the action's own button stacks on top on a phone").toBeLessThan(cancel.y);
-        }
+        // The boxes are there once the modal's chunk has drawn it.
+        await expect(async () => {
+            const cancel = (await modal.getByRole('button', { name: 'Cancel' }).boundingBox())!;
+            const submit = (await modal.getByRole('button', { name: 'Change author' }).boundingBox())!;
+            if (width === 1440) {
+                expect(cancel.x, 'Cancel comes first in the row').toBeLessThan(submit.x);
+            } else {
+                expect(submit.y, "the action's own button stacks on top on a phone").toBeLessThan(cancel.y);
+            }
+        }).toPass({ timeout: 5000 });
         await modal.getByRole('button', { name: 'Cancel' }).click();
     }
 
@@ -208,9 +211,11 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     const confirmation = page.getByRole('alertdialog');
     // The dialog's inset, the 40 px icon and the header's gap put the heading 72 px in, never further.
-    const dialog = (await confirmation.boundingBox())!;
-    const heading = (await confirmation.getByRole('heading').boundingBox())!;
-    expect(heading.x - dialog.x, 'the heading starts beside the icon').toBeLessThanOrEqual(76);
+    await expect(async () => {
+        const dialog = (await confirmation.boundingBox())!;
+        const heading = (await confirmation.getByRole('heading').boundingBox())!;
+        expect(heading.x - dialog.x, 'the heading starts beside the icon').toBeLessThanOrEqual(76);
+    }).toPass({ timeout: 5000 });
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
 });
 
