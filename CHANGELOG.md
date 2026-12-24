@@ -4,6 +4,10 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS no longer zooms in when the field is tapped.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed

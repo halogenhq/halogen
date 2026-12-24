@@ -59,7 +59,14 @@
     outline: none;
     background: transparent;
     color: var(--foreground);
-    font-size: 0.875rem;
+    font-size: 1rem;
+}
+
+/* The panel's inputs take 16 px below this width, since iOS zooms into a smaller one. */
+@media (width >= 48rem) {
+    .halogen-tags > input {
+        font-size: 0.875rem;
+    }
 }
 
 .halogen-tags-popup {
