@@ -82,7 +82,7 @@ export function Trigger({
         >
             <span className={cn('flex min-w-0 flex-1 items-center gap-2', clears && 'pe-8')}>
                 {labelInside && (
-                    <span aria-hidden="true" className="font-medium text-foreground">
+                    <span aria-hidden="true" className="min-w-0 truncate font-medium text-foreground">
                         {labelInside}
                     </span>
                 )}
