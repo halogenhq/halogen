@@ -39,6 +39,9 @@
         "skills": "1.11.0"
     },
     "overrides": {
+        "@intlify/eslint-plugin-svelte": {
+            "eslint": "^10.17.0"
+        },
         "skills": {
             "tar": "^8.1.7"
         }

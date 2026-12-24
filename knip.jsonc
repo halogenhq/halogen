@@ -7,6 +7,7 @@
     // conformance suites' case types and The Forge's props types are generated whole from their schemas.
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
+        "packages/svelte/src/components/ui/**": ["exports", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
@@ -36,6 +37,11 @@
             "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
+        },
+        // No page imports the parts yet, so each is an entry.
+        "packages/svelte": {
+            "entry": ["cn.config.mjs", "src/lib/*.ts", "src/components/*.svelte", "src/components/ui/*/index.ts"],
+            "vite": { "config": ["vite.preview.config.ts"] }
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
