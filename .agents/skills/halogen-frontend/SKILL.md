@@ -1,6 +1,6 @@
 ---
 name: halogen-frontend
-description: Develops Halogen's npm packages. Covers the framework-free core, the React, Vue and Svelte renderers and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and their sizes, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/, go/ and php/.
+description: Develops Halogen's npm packages. Covers the framework-free core, the React and Vue renderers and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and their sizes, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/, go/ and php/.
 ---
 
 # Developing Halogen's frontend
@@ -10,7 +10,7 @@ Start with the package that owns the change (D57).
 | Package | Responsibility |
 |---|---|
 | `packages/core` (`@halogenhq/core`) | The wire types, shared rules, stores, sessions, registry, custom element contract, colours, tokens, pattern styles and the English and Vietnamese catalogs (D82) |
-| `packages/react`, `packages/vue`, `packages/svelte` (`@halogenhq/<renderer>`) | The renderers: pages, layouts, components and hooks over core, in one framework each |
+| `packages/react`, `packages/vue` (`@halogenhq/<renderer>`) | The renderers: pages, layouts, components and hooks over core, in one framework each |
 | `packages/conformance` (`@halogenhq/conformance`) | The suites every renderer passes |
 
 Use `halogen-components` for a feature from builder to demo and `testing-halogen` to choose its tests. The backend package skills cover assets, import maps and page props.
@@ -31,7 +31,7 @@ One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, 
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
-- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. `npm run preview --workspace @halogenhq/vue`, or `@halogenhq/svelte`, serves each frozen scene beside React's drawing of it. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
+- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. `npm run preview --workspace @halogenhq/vue` serves each frozen scene beside React's drawing of it. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
 
 ## The framework boundary
 
@@ -120,28 +120,28 @@ An asset module registers without importing a framework, and the import map give
 
 ## The renderers
 
-React, Vue and Svelte draw the same panel, from the same schema, with the same words, classes, focus and keys. A change to what one draws goes into all three in the same pull request, and the corpus, which each draws in its tests, holds them together. Start with React, whose files the others follow name by name.
+React and Vue draw the same panel, from the same schema, with the same words, classes, focus and keys. A change to what one draws goes into both in the same pull request, and the corpus, which each draws in its tests, holds them together. Start with React, whose files Vue follows name by name.
 
-This skill and its references name React's files and hooks. The others have them at the same path, with these differences:
+This skill and its references name React's files and hooks. Vue has them at the same path, with these differences:
 
-| | React | Vue | Svelte |
-|---|---|---|---|
-| A component | `text-entry.tsx`, with named exports | `text-entry.vue`. A React file of several components is a folder of its name, with a file each and an `index.ts` | As Vue, in `.svelte` |
-| A page | `pages/Resources/Index.tsx` | `pages/Resources/Index.vue` | `pages/Resources/Index.svelte` |
-| A hook | `hooks/use-selection.ts` | A composable, `lib/use-selection.ts` | A rune module, `lib/use-selection.svelte.ts` |
-| What a hook returns | The value | A ref or a computed | An object with `current` |
-| A changing value that a hook takes | The value, on each render | A ref or a function | A function |
-| Content that a component takes | A prop or `children` | A slot | A snippet |
-| A page's layout | A property of the component | `defineOptions({ layout })` | `layout`, exported from `<script module>` |
-| A lazy part | `lazyExport(load, 'Part')` under `suspense.tsx` | `lazyPart(load)` under `suspense.vue` | `lazyPart(load, 'Part')` under `suspense.svelte` |
-| A core session | `useSnapshot`, over `useSyncExternalStore` | `useSnapshot`, a computed over a shallow ref | `useSnapshot`, a `$derived` over `$state.raw` |
-| The panel's contexts | `PanelProvider` | `providePanel(app)` | `providePanel()` |
-| Text that may differ as it hydrates | `suppressHydrationWarning` | `data-allow-mismatch` | Nothing to write |
-| Tests | Testing Library for React, `.test.tsx` | Testing Library for Vue, `.test.ts` | Testing Library for Svelte, `.svelte.test.ts` where the test holds runes |
+| | React | Vue |
+|---|---|---|
+| A component | `text-entry.tsx`, with named exports | `text-entry.vue`. A React file of several components is a folder of its name, with a file each and an `index.ts` |
+| A page | `pages/Resources/Index.tsx` | `pages/Resources/Index.vue` |
+| A hook | `hooks/use-selection.ts` | A composable, `lib/use-selection.ts` |
+| What a hook returns | The value | A ref or a computed |
+| A changing value that a hook takes | The value, on each render | A ref or a function |
+| Content that a component takes | A prop or `children` | A slot |
+| A page's layout | A property of the component | `defineOptions({ layout })` |
+| A lazy part | `lazyExport(load, 'Part')` under `suspense.tsx` | `lazyPart(load)` under `suspense.vue` |
+| A core session | `useSnapshot`, over `useSyncExternalStore` | `useSnapshot`, a computed over a shallow ref |
+| The panel's contexts | `PanelProvider` | `providePanel(app)` |
+| Text that may differ as it hydrates | `suppressHydrationWarning` | `data-allow-mismatch` |
+| Tests | Testing Library for React, `.test.tsx` | Testing Library for Vue, `.test.ts` |
 
-- **Write each in its own idiom,** and never copy React's memoization. Vue and Svelte follow what a component reads, so `memo` and `useCallback` have no counterpart, and `useMemo` is a `computed` or a `$derived`.
-- **A rule of data that you would write three times** goes to core first, with its test.
-- **A bug in one** is looked for in the other two.
+- **Write each in its own idiom,** and never copy React's memoization. Vue follows what a component reads, so `memo` and `useCallback` have no counterpart, and `useMemo` is a `computed`.
+- **A rule of data that you would write twice** goes to core first, with its test.
+- **A bug in one** is looked for in the other.
 
 | Path in `packages/react/src` | What it holds |
 |---|---|
@@ -306,7 +306,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 - **Read** messages through `useTranslator()` in a component and `translator(props)` in a layout. Replace UI SDK and registry defaults at the call site. The lint rule `i18next/no-literal-string` catches literal text.
 - **Test** with `registerCatalog(url, messages)`, using `english` or `catalogOf(overrides)` from `src/test/catalog.ts` and core's `wordsOf(locale, messages)`. Backend tests check the keys they read. Both Forges check Vietnamese coverage against core's English keys. The boot check covers every locale a registered plugin catalog supplies (#821).
 
-- **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react`, `@lucide/vue` and `@lucide/svelte` are of the same release.
+- **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react` and `@lucide/vue` are of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
 - `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
 
@@ -314,7 +314,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-<renderer>/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config builds [`ssr.js`](#rendering-on-the-server) into `dist/ssr`. `writing-halogen-rust-packages` describes what the crate does with each.
 
-- **The shared modules** are core, its registry, Inertia's core and its adapter for the framework, the renderer's host API, TipTap's core and the framework itself, with what its compiler imports: `react/jsx-runtime`, or Svelte's `svelte/internal/*`. A module that a host must share joins the config and both backends' lists.
+- **The shared modules** are core, its registry, Inertia's core and its adapter for the framework, the renderer's host API, TipTap's core and the framework itself, with what its compiler imports: `react/jsx-runtime` for React. A module that a host must share joins the config and both backends' lists.
 - **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: the framework's (`react`, in React's), `app`, `base`, the named `icons`, `form`, `panel`, `overlays`, `records`, `lists`, `record-form`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`, with no `icons`: `base` names the icons that the form draws, which the panel's pages draw too, and `icons` takes the rest that two chunks share. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create and Edit and `record` for View. `panel` holds core's `formatted-date` and `progress`, which a stat and a column both use, so that a widget waits for no list's chunk. A record page's relation managers load with the page that has them, from a chunk of their own, since their tabs import the form's group. `overlays` holds what every modal, confirmation and dialog draws, which load together on a page's first one.
 - **`base` holds the registry's input group and its textarea,** which the assistant's and a discussion's composers draw, so that neither composer loads the form's group.
 - **Prefetch links carry `crossorigin`,** since a module's import is a CORS request, which reuses a prefetched file only of the same mode. Without it, each chunk that a page prefetches and then imports is fetched twice.
@@ -402,7 +402,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 ## Upgrade a dependency
 
 1. Read the release notes since the version in the manifest, and the workarounds that name the dependency.
-2. Bump it everywhere it is pinned. `@ui-sdk/core`, `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte` move together, in core and in the renderers (D54). So do Inertia's adapters and TanStack Table's, and Lucide's packages move with the contract.
+2. Bump it everywhere it is pinned. `@ui-sdk/core`, `@ui-sdk/react` and `@ui-sdk/vue` move together, in core and in the renderers (D54). So do Inertia's adapters and TanStack Table's, and Lucide's packages move with the contract.
 3. Run `npm install`, and commit both `package-lock.json` and `skills-lock.json`.
 4. Reread the skill that the package ships, and remove the workarounds that the release makes unnecessary.
 5. Let CI's `e2e` label show what moved.

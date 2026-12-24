@@ -48,7 +48,7 @@ If no field, column or filter fits your data, you may write a [custom component]
 
 There are two ways to write one:
 
-- A component for your panel's [renderer](../getting-started/installation.md#choosing-a-renderer), the package that draws the panel with React, Vue or Svelte. You write it in the same framework, with [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
+- A component for your panel's [renderer](../getting-started/installation.md#choosing-a-renderer), the package that draws the panel with React or Vue. You write it in the same framework, with [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
 - A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in every panel, whichever renderer draws it, so choose it for a plugin that you want to share.
 
 ## Sharing your changes

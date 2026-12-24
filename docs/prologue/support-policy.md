@@ -43,9 +43,9 @@ Halogen consists of several packages, which are released together with one versi
 
 | Where | Packages |
 |---|---|
-| Laravel Rust | `halogen`, `halogen-schema`, `halogen-macros`, and the renderers `halogen-react`, `halogen-vue` and `halogen-svelte` |
-| Laravel Go | `halogenhq.dev/halogen`, which includes the renderers in `react`, `vue` and `svelte` |
-| npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte` |
+| Laravel Rust | `halogen`, `halogen-schema`, `halogen-macros`, and the renderers `halogen-react` and `halogen-vue` |
+| Laravel Go | `halogenhq.dev/halogen`, which includes the renderers in `react` and `vue` |
+| npm | `@halogenhq/core`, `@halogenhq/conformance`, and the renderers `@halogenhq/react` and `@halogenhq/vue` |
 
 The Go module has tags since 0.5.0. The tag `go/vX.Y.Z` is the same commit as `vX.Y.Z`, and you ask for `vX.Y.Z` in your `go.mod`.
 

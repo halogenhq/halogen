@@ -14,7 +14,7 @@ related:
 
 A renderer is the package that draws a panel in the browser. If you want to draw the whole panel in your own way, or with another framework, you may build one. The pages of this section describe everything it needs to know.
 
-Halogen comes with three renderers, for React, Vue and Svelte, and most teams use one of them. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
+Halogen comes with two renderers, for React and Vue, and most teams use one of them. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
 
 The section also helps when you write a custom element, read the panel's data from a test, or connect another client to the assistant.
 

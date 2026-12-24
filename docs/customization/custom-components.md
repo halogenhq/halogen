@@ -21,7 +21,7 @@ Halogen has a field for most kinds of data. Sometimes your data needs a control 
 A custom component has two halves:
 
 - On the server, you give the component a name and say what data it receives.
-- In the browser, you write the component that draws it, in React, Vue or Svelte. This is the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer).
+- In the browser, you write the component that draws it, in React or Vue. This is the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer).
 
 Halogen does the rest. It shows the label, the help text and the errors, checks the value, and saves it with the form.
 
@@ -327,7 +327,7 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
 
-The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them. In React, each item is an element that you put in your markup. In Vue and Svelte, each one is a component that you draw:
+The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them. In React, each item is an element that you put in your markup. In Vue, each one is a component that you draw:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 

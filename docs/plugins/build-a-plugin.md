@@ -44,7 +44,7 @@ php artisan make:halogen-plugin StockAlerts --element
 ```
 :::
 
-With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
+With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React or Vue.
 
 :::go
 Then add the plugin to the panel yourself, with the line that the command prints:
@@ -431,7 +431,7 @@ Compile it and put the result beside your JavaScript. :rust[If a file that you l
 
 ### Supporting more than one renderer
 
-A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. Give each module the ID of its renderer, which is `react`, `vue` or `svelte`, and the panel loads the ones that are made for it. In this example, the notice has a component for React and a custom element:
+A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. Give each module the ID of its renderer, which is `react` or `vue`, and the panel loads the ones that are made for it. In this example, the notice has a component for React and a custom element:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -439,7 +439,7 @@ A custom element works in every panel. If you also have a component for one rend
 
 ::include[../../php/examples/shop/docs/app/Plugins/Targets/StockAlerts.php#extending/asset-modules/5]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-A panel that uses Vue or Svelte loads the custom element here. To give it a component too, write one in that framework, build it into a file of its own and add a module with its ID.
+A panel that uses Vue loads the custom element here. To give it a component too, write one in that framework, build it into a file of its own and add a module with its ID.
 
 If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The modules for that renderer must then list every component that the plugin shows.
 
