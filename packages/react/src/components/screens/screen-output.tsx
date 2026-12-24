@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import { useHeldSidePanel } from '@/components/patterns/side-panel';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -80,7 +80,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                 <CardContent className="min-w-0">
                     <ScreenView view={view} place="answer" />
                 </CardContent>
-                <CardContent className="flex flex-wrap items-center gap-2">
+                <CardFooter className="flex-wrap gap-2">
                     {view.url && (
                         <Button variant="outline" size="sm" render={<Link href={view.url} />}>
                             {t('assistant.screen.open')}
@@ -109,7 +109,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                             {t('screens.replace', { title: replaces.title })}
                         </Button>
                     )}
-                </CardContent>
+                </CardFooter>
             </Card>
         </section>
     );
