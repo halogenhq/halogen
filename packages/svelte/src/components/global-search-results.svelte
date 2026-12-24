@@ -1,0 +1,53 @@
+<script module lang="ts">
+    // The palette's filter keeps a record's command whatever the user typed.
+    export const RECORD_VALUE = 'record:';
+</script>
+
+<script lang="ts">
+    import type { GlobalSearchResultGroup } from '@halogenhq/core';
+    import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right';
+    import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+    import FileSearchIcon from '@lucide/svelte/icons/file-search';
+    import CommandRow from '@/components/shell/command-row.svelte';
+    import { CommandGroup } from '@/components/ui/command';
+
+    // A group per resource, in the server's order. A screen reader names an action with the record's title.
+    let { groups, visit }: { groups: GlobalSearchResultGroup[]; visit: (url: string, newTab?: boolean) => void } =
+        $props();
+
+    // A resource's group, or a global search provider's, which a resource's slug never matches.
+    const sourceOf = (group: GlobalSearchResultGroup) => group.resource ?? `provider:${group.provider}`;
+</script>
+
+{#each groups as group (sourceOf(group))}
+    <CommandGroup>
+        {#snippet heading()}{group.label}{/snippet}
+        {#each group.results as result (result.url)}
+            {@const value = `${RECORD_VALUE}${sourceOf(group)}:${result.url}`}
+            {@const details = (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ')}
+            <CommandRow {value} label={result.title} onSelect={() => visit(result.url)}>
+                <FileSearchIcon />
+                <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate">{result.title}</span>
+                    {#if details}<span class="truncate text-xs text-muted-foreground">{details}</span>{/if}
+                </span>
+            </CommandRow>
+            {#each result.actions ?? [] as action (action.name)}
+                <CommandRow
+                    value={`${value}:${action.name}`}
+                    label={`${action.label}: ${result.title}`}
+                    aria-label={`${action.label}: ${result.title}`}
+                    onSelect={() => visit(action.url, action.openUrlInNewTab)}
+                    class="ps-10"
+                >
+                    {#if action.openUrlInNewTab}
+                        <ExternalLinkIcon />
+                    {:else}
+                        <CornerDownRightIcon class="rtl:rotate-180" />
+                    {/if}
+                    <span class="min-w-0 flex-1 truncate">{action.label}</span>
+                </CommandRow>
+            {/each}
+        {/each}
+    </CommandGroup>
+{/each}

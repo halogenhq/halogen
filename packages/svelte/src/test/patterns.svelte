@@ -37,6 +37,7 @@
         filterChips,
         headerWith,
         headings,
+        heldResponsive,
         nested,
         parts,
         pendingButton,
@@ -114,6 +115,12 @@
 
 {#snippet responsive(open: boolean)}
     <ResponsiveDialog {open}>
+        <ResponsiveDialogContent><DialogTitle>Schedule</DialogTitle></ResponsiveDialogContent>
+    </ResponsiveDialog>
+{/snippet}
+
+{#snippet heldResponsive(held: { open: boolean })}
+    <ResponsiveDialog bind:open={() => held.open, (open) => (held.open = open)}>
         <ResponsiveDialogContent><DialogTitle>Schedule</DialogTitle></ResponsiveDialogContent>
     </ResponsiveDialog>
 {/snippet}

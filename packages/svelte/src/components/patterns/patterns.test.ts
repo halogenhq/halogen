@@ -18,6 +18,9 @@ function windowWidth(px: number) {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
 }
 
+// What a page keeps of a dialog that it opens.
+const heldOpen = () => ({ open: true });
+
 const button = (name: string) => screen.getByRole('button', { name });
 const items = ['Publish', 'Schedule', 'Archive'].map((key) => ({ key }));
 
@@ -247,6 +250,20 @@ describe('ResponsiveDialog', () => {
         expect(isWindowBottomCovered()).toBe(true);
         await redraw(false);
         expect(isWindowBottomCovered()).toBe(false);
+    });
+
+    it('tells the state that its caller holds as Escape and Close dismiss it', async () => {
+        for (const dismiss of [
+            () => userEvent.keyboard('{Escape}'),
+            () => userEvent.click(button(translations['layout.close'])),
+        ]) {
+            const held = heldOpen();
+            draw(scenes.heldResponsive, held);
+            await screen.findByRole('dialog');
+            await dismiss();
+            expect(held.open).toBe(false);
+            cleanup();
+        }
     });
 });
 

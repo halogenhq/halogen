@@ -25,7 +25,7 @@
 >
     {#snippet children(state)}
         {#if heading}<CommandGroupLabelPrimitive cmdk-group-heading="">
-                {heading}
+                {@render heading()}
             </CommandGroupLabelPrimitive>{/if}
         {@render content?.(state)}
     {/snippet}

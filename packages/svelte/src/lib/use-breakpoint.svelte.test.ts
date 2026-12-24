@@ -19,6 +19,8 @@ describe('useIsBelow', () => {
     it('answers the window as it is when a component mounts', () => {
         vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         expect(show('sm').current).toBe(true);
+        // As its first render reads it, before an effect runs.
+        expect(run(() => useIsBelow(() => 'sm').current).result).toBe(true);
     });
 
     it("answers once the theme's stylesheet loads, which WebKit can run the bundle before", () => {
