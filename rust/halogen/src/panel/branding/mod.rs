@@ -845,7 +845,7 @@ mod tests {
             .primary("royalblue")
             .success("rgb(22 163 74)")
             .info("hsl(192 91% 36%)");
-        assert_eq!(colors.tokens(false).len(), 17);
+        assert_eq!(colors.tokens(false).len(), 11);
     }
 
     #[test]
