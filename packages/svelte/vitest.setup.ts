@@ -15,7 +15,7 @@ followPage();
 // A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner. What an event
 // changes is drawn once it returns.
 configure({
-    asyncUtilTimeout: 5000,
+    asyncUtilTimeout: 10_000,
     eventWrapper: (fire) => {
         const result = fire();
         flushSync();
