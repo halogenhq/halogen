@@ -192,6 +192,7 @@ describe('a date range', () => {
     it("keeps the zone's offset on the row of the end's controls, above its error (UX-069)", () => {
         render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
         const offset = screen.getByText('GMT+7');
+        expect(screen.getByText('Pick an end.').closest('[data-invalid=true]')).not.toBeNull();
         const row = screen.getByRole('group', { name: 'Time of Ends at' }).parentElement!;
         expect(offset.parentElement).toBe(row);
         expect(row.contains(screen.getByText('Pick an end.'))).toBe(false);
