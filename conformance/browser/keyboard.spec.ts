@@ -59,7 +59,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await logInThroughForm(page, 'admin');
     await filePending(page, reader);
     const title = `Comment by ${reader} on React 19 in practice`;
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Edit ${title}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     // From the dashboard, so that the wait below waits for the palette's visit, which starts once the palette has
     // closed: on the comment's own page it would still be on its way after the logout.
     await page.goto('/admin/forge');

@@ -190,7 +190,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             release();
             await expect(stop).toHaveCount(0);
             const desk = answers(panel, en).last();
-            await expect(records(desk.getByRole('table')).first()).toBeVisible();
+            await expect(desk.getByRole('list', { name: 'Posts', exact: true }).getByRole('listitem').first()).toBeVisible();
             await audit(page, 'an answer with a screen');
             const step = desk.getByRole('button', { name: en['assistant.did.showed'], exact: true });
             await step.click();
