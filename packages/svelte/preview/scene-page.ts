@@ -1,0 +1,190 @@
+import {
+    managerProp,
+    registerCatalog,
+    type ActionItem,
+    type BulkActionNames,
+    type RecordAbilities,
+    type RecordActionState,
+    type RecordActionStates,
+    type ResourceRecord,
+    type TableQuery,
+} from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
+import messages from '@halogenhq/core/lang/en.json';
+import {
+    isScene,
+    sceneKind,
+    type ListScene,
+    type MenuScene,
+    type ResourcePageScene,
+    type Scene,
+} from '@halogenhq/conformance/scene';
+
+const catalogUrl = '/admin/lang/en.js';
+registerCatalog(catalogUrl, messages);
+
+// The components read its props through `usePage`.
+export type ScenePage = { url: string; props: Record<string, unknown> };
+
+// The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal, a resource's whole page and a
+// dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
+export function scenePage(scene: Scene): ScenePage {
+    const panel = {
+        path: '/admin',
+        locale: 'en',
+        catalogUrl,
+        formattingLocale: 'en',
+        timezone: 'UTC',
+        brandName: 'The Forge',
+        loginField: 'email',
+        navigation: [],
+        sidebar: {},
+    };
+    const page: ScenePage = { url: '/admin', props: { errors: {}, panel, auth: { user: null } } };
+    if (['action', 'resourcePage', 'dashboard'].includes(sceneKind(scene))) {
+        page.props.panel = {
+            ...panel,
+            withoutNavigation: true,
+            withoutTopbar: true,
+            sidebar: { collapsible: 'none' },
+        };
+    }
+    if (isScene(scene, 'form') && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
+    if (isScene(scene, 'resourcePage')) {
+        page.url = `/admin/${scene.resource.slug}`;
+        Object.assign(page.props, resourcePageProps(scene));
+    }
+    if (isScene(scene, 'list') && scene.resource.table.headerActions.length > 0) {
+        page.props[managerProp('posts')] = listProps(scene).manager;
+    }
+    if (isScene(scene, 'dashboard')) {
+        page.url = scene.dashboard.url;
+        Object.assign(page.props, {
+            dashboard: scene.dashboard,
+            actionStates: allowed(scene.dashboard.headerActions ?? []),
+            filters: {},
+            filterErrors: {},
+            optionLabels: null,
+        });
+    }
+    if (isScene(scene, 'widgets') || isScene(scene, 'dashboard')) {
+        for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
+    }
+    if (isScene(scene, 'menu')) Object.assign(page.props, menuProps(scene, panel));
+    const renderHooks = isScene(scene, 'renderHook') ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
+    if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
+    if (isScene(scene, 'customPage')) page.url = scene.page.url;
+    return page;
+}
+
+// What each action is for a user who may run it.
+export function allowed(items: ActionItem[]): Record<string, RecordActionState> {
+    return Object.fromEntries(actionsOf(items).map((action) => [action.name, {}]));
+}
+
+// Every ability and every action is allowed.
+export function listProps({ resource, records, props }: ListScene) {
+    const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
+    const each = <T>(value: (record: ResourceRecord) => T) =>
+        Object.fromEntries(records.map((record) => [key(record), value(record)]));
+    const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
+    const recordActions: RecordActionStates = each(() => allowed(resource.table.recordActions));
+    const toolbar = actionsOf(resource.table.toolbarActions);
+    const bulkActions: BulkActionNames = each(() =>
+        toolbar.filter((action) => !action.resourceAction).map((action) => action.name),
+    );
+    const toolbarStates = allowed(toolbar.filter((action) => action.resourceAction));
+    const query: TableQuery = {
+        search: null,
+        searchColumns: {},
+        sort: [],
+        group: null,
+        page: 1,
+        cursor: null,
+        perPage: resource.table.defaultPaginationPageOption || 10,
+        filters: {},
+        tab: null,
+        ...props?.query,
+    };
+    const paginator = {
+        current_page: 1,
+        last_page: 1,
+        per_page: query.perPage ?? 10,
+        total: records.length,
+        from: records.length ? 1 : null,
+        to: records.length || null,
+        links: [],
+        path: '/admin/posts',
+        first_page_url: '/admin/posts?page=1',
+        last_page_url: '/admin/posts?page=1',
+        next_page_url: null,
+        prev_page_url: null,
+        ...props?.paginator,
+        data: records,
+    };
+    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
+    return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
+}
+
+function menuProps({ menu }: MenuScene, panel: object): Record<string, unknown> {
+    const auth = { user: { id: 1, name: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: null } };
+    if (menu === 'user') {
+        const userMenu = { position: 'topbar', groups: [[{ label: 'Profile', url: '/admin/profile' }]] };
+        return { auth, panel: { ...panel, userMenu } };
+    }
+    const items = [{ label: 'Masthead', url: '/admin/forge/masthead' }];
+    const tenant = { name: 'The Forge', url: '/admin/forge', menu: { withoutSwitcher: true, items } };
+    return { auth, panel: { ...panel, tenant } };
+}
+
+function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
+    const { resource, headerActions, props } = scene;
+    const formActions = props?.formActions ?? {};
+    const optionLabels = props?.optionLabels ?? {};
+    const shared = {
+        resource,
+        headerActions,
+        actionStates: allowed(headerActions),
+        headerWidgets: [],
+        footerWidgets: [],
+        subNavigation: [],
+    };
+    if (scene.resourcePage === 'create') return { ...shared, optionLabels, formActions };
+    if (scene.resourcePage === 'index') {
+        const { paginator, can, recordActions, bulkActions, query } = listProps({
+            resource,
+            records: scene.records ?? [],
+            props,
+        });
+        return {
+            ...shared,
+            records: paginator,
+            can,
+            recordActions,
+            bulkActions,
+            query,
+            groups: props?.groups,
+            boardColumns: props?.boardColumns,
+            pageSummaries: props?.pageSummaries ?? null,
+            allSummaries: props?.allSummaries ?? null,
+            filterIndicators: props?.filterIndicators,
+            lazyStates: props?.lazyStates,
+            tabCounts: props?.tabCounts,
+            savedViews: props?.savedViews ?? null,
+            canCreate: true,
+            simple: scene.simple ?? false,
+        };
+    }
+    return {
+        ...shared,
+        optionLabels,
+        fileUrls: props?.fileUrls ?? {},
+        downloadUrls: props?.downloadUrls ?? {},
+        fileDetails: props?.fileDetails,
+        entryUrls: props?.entryUrls ?? {},
+        record: scene.record,
+        formActions,
+        canView: true,
+        relationManagers: [],
+    };
+}
