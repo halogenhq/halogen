@@ -3,7 +3,7 @@
 // such as the schema's types, the formatters and the registry, is `@halogenhq/core`'s.
 
 export { default as FormRenderer } from '@/components/form/form-renderer.vue';
-export { default as UnknownComponent } from '@/components/host-component.vue';
+export { default as UnknownComponent } from '@/components/unknown-component.vue';
 export { default as Icon } from '@/components/icon.vue';
 export { default as ActionButton, type ActionButtonProps } from '@/components/patterns/action-button.vue';
 export { default as Banner, type BannerTone } from '@/components/patterns/banner.vue';
