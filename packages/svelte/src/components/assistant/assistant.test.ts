@@ -312,7 +312,7 @@ describe('a proposal', () => {
         };
         await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
         await fireEvent.click(screen.getByRole('link', { name: 'Go 1.27' }));
-        expect(new URL(String(visit.mock.calls[0][0])).pathname).toBe('/admin/posts/2');
+        expect(new URL(String(visit.mock.calls[0][0]), location.href).pathname).toBe('/admin/posts/2');
         visit.mockRestore();
     });
 
