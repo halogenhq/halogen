@@ -88,8 +88,8 @@ const Bell = memo(function Bell({
                     )}
                 </NameTip>
             )}
-            {/* The whole width of a phone, where the drawer is the page, and the registry's small sheet from `sm`. */}
-            <SheetContent className="gap-0 data-[side=right]:w-full">
+            {/* The whole width of a phone, where the drawer is the page, and a sheet from `sm`. */}
+            <SheetContent className="gap-0 data-[side=left]:w-full data-[side=left]:sm:max-w-105 data-[side=right]:w-full data-[side=right]:sm:max-w-105">
                 <Suspense
                     fallback={
                         <SheetHeader className="border-b pe-12">
