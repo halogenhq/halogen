@@ -69,7 +69,7 @@ The tests start each time from the seed, on SQLite in memory.
 - `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.
 - `OperabilityTest` runs `halogen:doctor` on the magazine, asks its readiness route, and checks what a reload of a page's shared props reads.
 
-With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one worker of Octane's, so that what a request leaves behind reaches the next. The full round runs it.
+With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one worker of Octane's, so that what a request leaves behind reaches the next. The night runs it.
 
 ## Running the browser scenarios
 

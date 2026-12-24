@@ -256,6 +256,7 @@
     "auth.email_verification.description": "Open the link sent to :email",
     "auth.email_verification.resend": "Send again",
     "auth.email_verification.sent": "New link sent",
+    "auth.email_verification.expired": "This link no longer works. Send a new one.",
     "auth.email_verification.unverified": "Verify your email address to continue",
     "auth.profile.password.title": "Update password",
     "auth.profile.password.fields.current_password": "Current password",

@@ -36,7 +36,7 @@ To see where a request spends its time, :rust[turn on [tracing](health-checks.md
 
 Also look at the size of the response in your browser. A select that loads all its options with the page makes every visit heavier.
 
-You may compare your numbers with [the benchmark of our demo application](https://github.com/halogenhq/halogen/actions/workflows/bench.yml), which runs every week.
+You may compare your numbers with [the benchmark of our demo application](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#running-the-benchmark), which you can run on your own machine.
 
 ## Speeding up large tables [#large-tables]
 

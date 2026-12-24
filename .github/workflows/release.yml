@@ -1,55 +1,16 @@
 name: release
 
-# One release of every package at one version, with Craft (.craft.yml, D8). The maintainer dispatches this workflow from
-# main, for steps 2 and 3. A run dispatched from any other ref does nothing, since a `publish` started on release/X.Y.Z
-# would attach its own check run to the release commit, and Craft would wait for it to finish. Both steps take the base,
-# the branch that the release is cut from and merges into: main, or a minor's line for its patches, such as release/0.6
-# for 0.6.1.
+# One release of every package at one version, with Craft (.craft.yml, D8). roadmap/README.md#releasing has the steps, and
+# what to do when `publish` fails. Dispatch it from main: a run on release/X.Y.Z would attach its own check to the commit.
 #
-# 1. Gather the changelog's entries in the release's last pull request, and merge it:
-#    `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes the date of that day. A
-#    change that merges between this and `prepare` ships in the release while its entry waits for the next one, so merge
-#    none.
-# 2. `prepare` with the version, once that section is on the base and the build workflow, run there by hand, has
-#    committed the copies of what merged last, which the `copies` job checks: `craft prepare` checks the section, writes
-#    the version into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose push
-#    runs ci.yml with the full matrix and the `copies`, `pack` and `module` jobs below.
-# 3. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
-#    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
-#    published crates once the release commit's `ci`, `pack` and `module` checks have passed, then publishes each crate
-#    whose version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's
-#    tarballs, tags the commit vX.Y.Z, writes the GitHub release from the changelog, tags the commit go/vX.Y.Z for the
-#    Go module, merges the branch into the base and deletes it. The job titles the release X.Y.Z and asks Go's proxy for
-#    the module. Its tag is the last target, since the proxy keeps a version for good once anyone has asked for it.
-#
-# Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
-# App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
-# workflow on main. An installation token lives one hour, so `publish` mints its token right before the step that
-# pushes. In that step Craft and the GitHub CLI call GitHub's API with the GITHUB_TOKEN variable, and git authenticates
-# through the CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token
-# through trusted publishing, which each package names this workflow and its `release` environment for. crates.io's
-# token lives 30 minutes, so the crates are verified before the job asks for it and published without a second build.
-# No release job reads a cache, which a pull request's run could have written.
-#
-# A failed `publish` can be dispatched again as long as no npm package is out: the crates step skips every crate that
-# crates.io has, and nothing else is published before Craft's npm target. That target has no such skip, and npm refuses
-# a version it already has, so once Craft has published an npm package, finish the release by hand instead, after the
-# failed step's log, which names each target as Craft completes it:
-#
-# - Publish each npm package still missing with `npm publish --access public <tarball>` and the maintainer's own npm
-#   login, from the `npm-packages` artifact of the release branch's run (`gh run download <run> -n npm-packages`).
-# - If GitHub has no release vX.Y.Z, run `craft publish X.Y.Z --target 'github[product]'` on release/X.Y.Z, with a
-#   GITHUB_TOKEN that may write the repository's contents.
-# - If GitHub has no tag go/vX.Y.Z, push one at the same commit, `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`.
-#   Never move a `v` or `go/v` tag: a bad version of the module takes a `retract` in the next release's go.mod.
-# - If the release is still named after its changelog heading, run `gh release edit vX.Y.Z --title X.Y.Z`.
-# - Merge release/X.Y.Z into the base with `git merge --no-ff`, push the base and delete the release branch.
+# Both stages push as Halogen Bot, since a push made with the GITHUB_TOKEN starts no workflow. No job here reads a cache,
+# which a pull request's run could have written.
 
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: prepare cuts release/X.Y.Z; publish releases it once its CI is green
+        description: prepare cuts release/X.Y.Z, and publish releases it once its CI is green
         required: true
         type: choice
         options: [prepare, publish]
@@ -62,7 +23,7 @@ on:
         default: main
         type: string
   push:
-    branches: ['release/**']
+    branches: ['release/*.*.*']
 
 permissions: {}
 
@@ -74,9 +35,7 @@ env:
   CARGO_EDIT: '0.13.14'
 
 jobs:
-  # The crates and the Go module ship the committed copies of the bundle, the catalogs, the stubs and the docs, which
-  # lag behind a merge until the build workflow's next run on the base, each night or by hand, and behind a commit
-  # pushed to the release branch itself.
+  # The crates and the Go module ship the committed copies, which lag behind a merge until build.yml's next run.
   copies:
     if: github.event_name == 'push' || inputs.stage == 'prepare'
     runs-on: ubuntu-latest
@@ -151,8 +110,7 @@ jobs:
         with:
           cache: ''
       - run: npm ci
-      # React's package ships its library build; its `build` is the panel's bundle, which the crate embeds instead. The
-      # conformance package's build bundles the schema corpus, and its declarations read core's.
+      # React's package ships its library build, and the backends its `build`, the panel's bundle.
       - run: npm run build --workspace @halogenhq/core
       - run: npm run build:lib --workspace @halogenhq/react
       - run: npm run build --workspace @halogenhq/conformance
@@ -180,7 +138,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
         with:
-          cache: ''
+          cache: false
       - name: Check that go.mod is tidy and requires releases alone
         working-directory: go
         run: |
@@ -218,21 +176,20 @@ jobs:
       checks: read
       id-token: write
     steps:
-      # Git authenticates through the GitHub CLI below, with the token that the step that pushes mints.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: release/${{ inputs.version }}
           fetch-depth: 0
           persist-credentials: false
-      # Craft's status check reads only the first page of a commit's check runs, which the full matrix outgrows, so the
-      # job checks the release commit's `ci`, `pack` and `module` by name and runs Craft with --no-status-check.
+      # Craft's own status check reads only the first page of a commit's check runs, which nightly.yml's jobs outgrow.
+      # `ci` is nightly.yml's, or ci.yml's on a line whose workflows are older.
       - name: Check that the release commit passed ci, pack and module
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git rev-parse HEAD)
           for check in ci pack module; do
-            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '.check_runs[0].conclusion')
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '[.check_runs[] | .conclusion // "running"] | unique | join(", ")')
             if [ "$conclusion" != success ]; then
               echo "::error::$check on $sha is ${conclusion:-missing}"
               exit 1
@@ -243,9 +200,8 @@ jobs:
           cache: ''
           registry-url: https://registry.npmjs.org
       - uses: ./.github/actions/setup-rust
-      # Craft's crates target reads a Cargo workspace at the repository's root only, and Halogen's is rust/: Cargo
-      # publishes the crates itself, in their dependency order. The renderer's dist that halogen-react embeds is the
-      # one the build workflow committed on the base, which the release branch carries.
+      # Craft reads a Cargo workspace at the repository's root only, so Cargo publishes the crates itself. crates.io's token
+      # lives 30 minutes, so they are verified before the job asks for it.
       - name: Verify the crates
         working-directory: rust
         run: >-
@@ -274,6 +230,7 @@ jobs:
           if [ ${#packages[@]} -gt 0 ]; then
             cargo publish --locked --no-verify "${packages[@]}"
           fi
+      # An installation token lives an hour, so the job mints it right before the step that pushes.
       - id: bot
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:

@@ -36,7 +36,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 
 Before a push that changes a package, run `gofmt -l .` and golangci-lint on it, as `go tool -modfile=<path to tools/go.mod> golangci-lint run ./form/...`.
 
-A pull request runs The Forge on SQLite and PostgreSQL. The full round adds the other engines.
+A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night runs them on the other engines, and the assistant's under the race detector.
 
 ## Rules
 

@@ -18,7 +18,7 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
-    # The lock file holds laravel-rust's minimum, which every pull request tests; full.yml tests its latest (D20). Its
+    # The lock file holds laravel-rust's minimum, which every pull request tests; nightly.yml tests its latest (D20). Its
     # Inertia crate moves with it.
     ignore:
       - dependency-name: 'laravel-rust*'
@@ -34,7 +34,7 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
-    # go.mod requires Laravel Go's minimum, which every pull request tests; full.yml tests its latest (D20).
+    # go.mod requires Laravel Go's minimum, which every pull request tests; nightly.yml tests its latest (D20).
     ignore:
       - dependency-name: go.laravel.com
     groups:
@@ -49,7 +49,7 @@ updates:
       default-days: 7
       semver-major-days: 14
     versioning-strategy: increase-if-necessary
-    # The lock file holds Laravel's minimum, which every pull request tests; full.yml tests its latest (D20).
+    # The lock file holds Laravel's minimum, which every pull request tests; nightly.yml tests its latest (D20).
     ignore:
       - dependency-name: laravel/framework
     groups:

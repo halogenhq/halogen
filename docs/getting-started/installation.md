@@ -116,7 +116,7 @@ Next, register the provider that adds Halogen's commands. It takes the type of y
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.6.2
+go get halogenhq.dev/halogen@v0.6.3
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:

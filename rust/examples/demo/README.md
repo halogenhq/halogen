@@ -139,7 +139,7 @@ Use `--test posts` for one area or `--test conformance` for the [shared HTTP cas
 
 The tests check pages, flash data and JSON responses against the contract. Posts skip full-text search tests on MySQL and MariaDB because those indexes see only committed rows (U49). For a queued export, run `app.job(queue.queued_export_plan::<R, _>())` from the queue fake before inspecting the batch.
 
-The pull request runs on PostgreSQL 19. The nightly workflow in `.github/workflows/full.yml` adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+The pull request runs on PostgreSQL 19. The night, `.github/workflows/nightly.yml`, adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
@@ -164,7 +164,7 @@ Server rendering uses the next port, `INERTIA_SSR` (`INERTIA_SSR_ENABLED` in PHP
 
 `npm run trace` runs `trace.spec.ts` on its own seed without Docker. It measures the dashboard, Posts and a post form in the browser and with server rendering. The PHP Forge has no server rendering. See `test-results/trace-<language>.json`.
 
-The `e2e` label runs scenarios and the trace on a pull request. The nightly run includes WebKit.
+A pull request that changes what the Rust Forge gives the browser runs the scenarios in Chromium. The night runs them against each Forge with WebKit, and the trace.
 
 ## Running the benchmark
 
@@ -175,7 +175,7 @@ cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-See `benches/panel/main.rs` for the variables and [benchmark reports](https://github.com/halogenhq/halogen/actions/workflows/bench.yml) for results. Each week the `bench` workflow runs the three Forges on PostgreSQL, and its summary lists where a case's queries, policy calls, sizes or median grew since the previous report of its language. Only a failed request fails it. The [Go](../../../go/examples/demo/README.md#running-the-benchmark) and [PHP](../../../php/examples/demo/README.md#running-the-benchmark) benchmarks use the same cases and sizes.
+See `benches/panel/main.rs` for the variables. `BENCH_OUT` writes a report, and `BENCH_BASELINE` reads one to list where a case's queries, policy calls, sizes or median grew. Only a failed request fails the run. The [Go](../../../go/examples/demo/README.md#running-the-benchmark) and [PHP](../../../php/examples/demo/README.md#running-the-benchmark) benchmarks use the same cases and sizes.
 
 On Linux, profile one case with perf and heaptrack from `rust/`. Reuse the seed and `APP_KEY` after the first run.
 
@@ -193,6 +193,8 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/po
     cargo bench -p halogen-demo --features system-allocator --bench panel
 heaptrack_print -f posts.heaptrack.*
 ```
+
+`benches/build-cost/measure.sh <checkout> <output directory>` measures the application's build on Linux: the LLVM lines, the time and memory of a check and of a build, and what one more resource adds. It needs `cargo-llvm-lines` and GNU `time`. Run it on two checkouts to compare them.
 
 ## Coverage map
 
@@ -340,7 +342,7 @@ See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phas
 | The four database engines | The publisher hosts the magazine on whichever its host offers. | Cargo features, as [Running the tests](#running-the-tests) lists | The drivers of `laravel.Options.Drivers` in `bootstrap/app.go` | The connections of `config/database.php` | [Database compatibility and behavior](../../../docs/reference/databases.md) |
 | A session's writes in order, beside its reads | The dashboard's widgets load at once, a save's toast shows once while the bell polls, a logout holds, and an editor who leaves the posts list open overnight is logged out, where one who searches it all day stays. A writer whose session ends under an unsaved post logs in again in another tab and saves it. Cases `visits/session-reads`, `authentication/ended-session`, `session-lock.spec.ts`, `ended-session.spec.ts`. | The default of `session_lock` and `session_lock_wait`. Tests in `tests/panel/sessions.rs` | The default of `SessionLock`. Tests in `tests/panel/sessions_test.go` | The default of `sessionLock()`. Tests in `php/tests/Http/SecurityTest.php` | [Deploy a panel](../../../docs/production/deployment.md) |
 | Pruning on the schedule, one run at a time, and an export's retention | Abandoned uploads leave the disk after a day, and the subscribers' workbooks two days after their export, whose old link says that it expired. An import that still runs keeps the record of its rows. | `halogen:prune` in `src/console/mod.rs`, `exports_retention(2.days())`. Tests in `tests/audience/export.rs`, `tests/audience/import.rs`, `tests/activity/prune.rs` | `ExportsRetention(48*time.Hour)`. Tests in `tests/audience/exports_test.go`, `tests/posts/collaboration_test.go`, `tests/staff/activity_test.go` | `halogen:prune` in `bootstrap/app.php`, `exportsRetention(2)` | [Run workers, scheduling and pruning](../../../docs/production/queues-and-files.md) |
-| The benchmark | The audience desk's list will pass a million readers, so the week's `bench` run shows a change that costs it a query or a heavier page. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | `bench`, as [its README](../../../php/examples/demo/README.md#running-the-benchmark) describes | [Where a panel spends its time](../../../docs/production/performance.md#where-the-time-goes) |
+| The benchmark | The audience desk's list will pass a million readers, so a run before and after a change shows what costs it a query or a heavier page. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | `bench`, as [its README](../../../php/examples/demo/README.md#running-the-benchmark) describes | [Where a panel spends its time](../../../docs/production/performance.md#where-the-time-goes) |
 | A generated resource over the magazine's tables | A resource generated for the venues or the meetups starts with the length checks, checkboxes and editor that the hand-written ones have. | `make:halogen-resource -G` in `tests/generate.rs` | `make:halogen-resource --generate` in `tests/generate/generate_test.go` | `make:halogen-resource --generate`. Tests in `php/tests/Console/ResourceMakeCommandTest.php` | [Define and register a resource](../../../docs/resources/index.md) |
 | The boot's checks in a test | `cargo test` and `go test` check every resource, page and relationship before a deploy boots them. | `assert_panel_boots`. Tests in `tests/panel/boot_check.rs` | `halogentest.Validate`. Tests in `tests/panel/plugins_test.go` | `assertPanelBoots()` in `tests/ResourcesTest.php` | [Diagnose a failed boot](../../../docs/reference/error-messages.rust.md) |
 

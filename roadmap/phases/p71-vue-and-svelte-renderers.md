@@ -31,7 +31,7 @@
 | T71.7 | **Svelte: lists, records, actions, widgets and the assistant,** as T71.4. | `packages/svelte/src/components/{table,columns,filters,entries,actions,widgets,relation-managers,activity,discussions,assistant,screens}/**` | todo |
 | T71.8 | **The packages of the backends.** See [the packages](#the-packages). Go's and PHP's are part of P70 T70.54 and P78 T78.55, and land with Rust's. | `rust/halogen-{vue,svelte}/**`, `go/{vue,svelte}/**`, `php/{vue,svelte}/**`, `scripts/copies.json`, `.craft.yml`, `.github/workflows/**` | todo |
 | T71.9 | **The conformance suite under each renderer.** See [what holds each renderer](#what-holds-each-renderer). | `packages/{vue,svelte}/preview/**`, `packages/{vue,svelte}/src/**/*.test.ts` | todo |
-| T71.10 | **The Forge and the browser suite under each renderer.** See [what holds each renderer](#what-holds-each-renderer). | the three Forges' choice of a renderer, `rust/examples/demo/resources/js/halogen/**`, `conformance/browser/{playwright.config,forge}.ts`, `.github/workflows/e2e.yml` | todo |
+| T71.10 | **The Forge and the browser suite under each renderer.** See [what holds each renderer](#what-holds-each-renderer). | the three Forges' choice of a renderer, `rust/examples/demo/resources/js/halogen/**`, `conformance/browser/{playwright.config,forge}.ts`, `.github/workflows/browser.yml` | todo |
 | T71.11 | **Docs, samples and skills.** `packages/{vue,svelte}/samples` beside React's, which gives each page its tab with no change to the page; the install page's renderer step; `docs/shared/renderer-contract.md`; the `halogen-frontend` and `halogen-components` skills; AGENTS.md's layout. | `packages/{vue,svelte}/samples/**`, `docs/**`, `.agents/skills/**`, AGENTS.md | todo |
 
 ## What is ported
@@ -132,7 +132,7 @@ Beside them, `assert_renderer_conforms`, `AssertRendererConforms` and `assertRen
 - **The list `renderers`** of `playwright.config.ts` gains `vue` and `svelte`. Each entry has its own Forge, port and projects. No Forge reads which renderer to use, so each takes one from `FORGE_RENDERER`, React by default, and the config sets it.
 - **`@react`** marks four scenarios of the host's own React components. The Forge's `location`, `map-picker` and `next-meetup` are written in Vue and Svelte too, and the tag goes where a scenario passes under each.
 - **Axe** runs in the same scenarios, which closes P36 T36.12.
-- **What CI runs:** a pull request labelled `e2e` runs the renderers that it touches against the Rust Forge. The full round runs each renderer against each language's Forge, with WebKit.
+- **What CI runs:** `browser.yml` has a matrix of renderers. A pull request that changes what the browser gets runs them against the Rust Forge, and the night runs each renderer against each language's Forge, with WebKit (D97).
 - **By eye:** the pages of #1156's shots, at 1440, 1024 and 390 in light and dark, beside React's. No screenshot gates CI (D88).
 
 ## Waves

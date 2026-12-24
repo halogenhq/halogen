@@ -80,7 +80,7 @@ The [changelog](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) lis
 
 | Release | Changes |
 |---|---|
-| 0.6 | [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
+| 0.6 | [0.6.3](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#063---2026-12-24), [0.6.2](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#062---2026-12-24), [0.6.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#061---2026-12-24), [0.6.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#060---2026-12-23) |
 | 0.5 | [0.5.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#051---2026-12-22), [0.5.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#050---2026-12-21) |
 | 0.4 | [0.4.1](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#041---2026-12-17), [0.4.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#040---2026-12-17) |
 | 0.3 | [0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) |

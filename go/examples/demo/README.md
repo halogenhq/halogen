@@ -65,7 +65,7 @@ With another `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
 - `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../rust/examples/demo/README.md#not-placed).
 
-A pull request runs them on SQLite and on PostgreSQL 19, and the nightly round (`.github/workflows/full.yml`) on the other engines. `HALOGEN_LANGUAGE=go` runs [the browser scenarios](../../../rust/examples/demo/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
+A pull request runs them on PostgreSQL 19, and the night (`.github/workflows/nightly.yml`) on the other engines. `HALOGEN_LANGUAGE=go` runs [the browser scenarios](../../../rust/examples/demo/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
 
 ## Running the benchmark
 
@@ -86,4 +86,4 @@ go tool pprof -top cpu.pprof
 
 `-memprofile mem.pprof -memprofilerate 1` records every allocation instead, which `go tool pprof -top -sample_index alloc_objects mem.pprof` counts by function.
 
-The `bench` workflow runs it each week on PostgreSQL, and its summary lists where a case's queries, policy calls, response size or median grew since the previous report. Only a failed request fails it.
+`BENCH_OUT` writes a report, and `BENCH_BASELINE` reads one to list where a case's queries, policy calls, response size or median grew. Only a failed request fails the run.

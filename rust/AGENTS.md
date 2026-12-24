@@ -24,7 +24,7 @@ What is particular to the Rust implementation. The [root guide](../AGENTS.md) ho
 
 Before a push that changes a crate, run `cargo fmt --all`, and `cargo clippy -p <crate> --all-targets -- -D warnings` in place of `cargo check`, which costs the same.
 
-A pull request runs The Forge on PostgreSQL. The full round adds the other engines, and checks the crates on their oldest toolchain and as packages.
+A pull request runs the tests on PostgreSQL. The night runs them on the other engines, and checks the crates on their oldest toolchain and as packages.
 
 ## Rules
 

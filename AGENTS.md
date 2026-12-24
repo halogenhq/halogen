@@ -92,21 +92,29 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 - Add an entry for each change that a user notices, in the pull request that makes it: `npx changie new --kind Fixed --body '..' --interactive=false`. Commit the file it writes to `.changes/unreleased`. One pull request may add several.
 - Pick the kind by its section: `Security`, `Added`, `Changed`, `Removed` or `Fixed`, whose body is one line. `Feature` takes a paragraph and its heading in `--custom Title='..'`. `Upgrade` is the sentence that links the upgrade guide.
 - Never edit `CHANGELOG.md`. Changie writes it from `.changes`, and `npm run changelog:check` refuses anything else. Correct a past release in its file there, then run `npx changie merge`.
-- A release gathers its entries with `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge` before `prepare` (`release.yml`). Preview them with `npx changie batch minor --dry-run`.
+- A release gathers its entries with `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge` before [`prepare`](roadmap/README.md#releasing). Preview them with `npx changie batch minor --dry-run`.
 - On a release line, batch on the line's branch. When its files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`. `release/0.5` keeps its changelog by hand, so save each patch's section on `main` as `.changes/0.5.N.md` first, with its link reference at the end.
 
 ### CI
 
-The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D73).
+The only required check is `ci`. Auto-merge lands the pull request when it passes (D72, D97).
 
-- **Each language's jobs** are in a workflow of its name, such as `rust.yml`, which the workflows below call with a round: `lint`, `test`, `full`, `laravel` or `bench`. PHP has all but `laravel`. Another language adds its file and a call for each round.
-- **Pull requests** run the jobs for the affected areas. The frontend job builds the copies used by every backend job. Each language runs its lints and its tests, with its Forge on the engines that its guide names. The docs job checks links and pages.
-- **Pushes to `main`** run every job, one run at a time. Never cancel a run on `main`. Let it finish so its result tells us whether `main` is sound. The most recent push runs next.
-- **The `e2e` label** adds the browser suite and a trace against every Forge on PostgreSQL.
-- **The full round** runs `ci.yml` and `full.yml` on the same commit each night on `main` and on pushes to release branches. Trigger it by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other database engines, each framework's latest patch, the browser suite with WebKit, each language's first install as the docs' pages give it, on this commit and on the latest release, a generated plugin, each language's own release checks and a report of the links on the web.
-- **The copies** land on `main` each night, when `build.yml` commits what changed since its last run. CI, the benchmark and the deploy build their own, so only a clone or a dependency on `main` reads the committed ones, a day behind at most. Before a release, run `gh workflow run build.yml` and wait for its commit, since the release refuses copies older than their sources.
-- **Weekly**, `laravel.yml` tests the Rust and Go implementations on their frameworks' `0.x` branches. A failure signals work for the next minor's port and never blocks a release. `bench.yml` reports each Forge's benchmark beside its previous report, and fails only when a request fails.
-- **Daily**, `deploy.yml` deploys The Forge.
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend, the docs and the browser suite against the Rust Forge |
+| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | `ci.yml`'s jobs, the other database engines and framework versions, the browser suite with WebKit and the trace against every Forge, the first installs, the packages, a generated plugin and a report of the links on the web |
+| `browser.yml` | Called by the two above | The browser suite, sharded |
+| `build.yml` | Each night on `main`, and by hand | Commits CI's [copies](#copies) as Halogen Bot |
+| `deploy.yml` | Each day, and by hand | Deploys The Forge |
+| `release.yml` | By hand, and a push to `release/X.Y.Z` | [A release](roadmap/README.md#releasing) |
+| `security.yml` | A change to `.github`, and each week | zizmor |
+
+- **Changed paths decide the jobs** of a pull request, and of a push to `main` since its last green run. The filters are in `ci.yml`'s `changes` job, each named after its job. A push to a line runs every job but the browser suite.
+- **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
+- **Runs on `main`** go one at a time. Never cancel one.
+- **Before you merge what a pull request doesn't test,** such as another engine or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
+- **A red `Laravel Rust 0.x` or `Laravel Go 0.x`** at night is work for the next minor's port. It never blocks a release.
+- **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
 
 ## Rules
 
@@ -117,7 +125,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
 - **Stay out of framework internals.** Use only what the framework documents as public. Each language's guide names what that rules out.
 - **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one Laravel minor per Halogen minor and name it in the upgrade guide and compatibility pages. Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.5.0 ships from `release/0.5`. Halogen 0.6.0 moves to Laravel 0.5.
-  - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, the full matrix tests the latest patch and `laravel.yml` tests `0.x` weekly.
+  - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, and `nightly.yml` the latest patch and `0.x`.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
 - **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit, from 0.5.0 on.
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.

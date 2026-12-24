@@ -1,10 +1,7 @@
 name: build
 
-# The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
-# they embed (`npm run copies`): CI's entries of scripts/copies.json, among them the renderer's bundle, the catalogs and
-# the docs that `halogen:mcp` answers from. Pull requests leave them out. Each night, and by hand before a release, this
-# workflow builds them from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A run by hand takes a
-# minor's line instead, such as release/0.6. What merges while it builds waits for the next run.
+# Commits CI's copies (scripts/copies.json) as Halogen Bot, so that a clone builds with no Node and the packages carry what
+# they embed. Each night on main, and by hand before a release, on main or a line such as release/0.6.
 
 on:
   schedule:
@@ -12,13 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: The branch to build the copies on, main or a line such as release/0.6
+        description: main, or a line such as release/0.6
         default: main
         type: string
 
 permissions: {}
 
-# Each run builds its branch's latest commit, so the newest waiting one stands for those before it.
 concurrency:
   group: build-${{ inputs.branch || 'main' }}
 
@@ -27,7 +23,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Halogen Bot's token checks out and pushes; the GITHUB_TOKEN needs nothing.
     permissions: {}
     steps:
       - id: bot

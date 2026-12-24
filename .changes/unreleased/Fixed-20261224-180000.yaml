@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'What the account pages hold stands apart by one gap, so "Already have an account?" no longer touches the button on the sign-up page. A long provider''s name wraps in its button, the required two-factor set-up no longer squeezes its text into a narrow column, and the consent page shows the client''s whole address (#1155).'
+body: 'The consent page shows the client''s whole address (#1155).'
 time: 2026-12-24T18:00:00.000000+07:00
