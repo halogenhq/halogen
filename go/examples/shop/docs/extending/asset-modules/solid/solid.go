@@ -1,6 +1,6 @@
-// Package svelte contains the examples for docs/customization/custom-components.md.
+// Package solid contains the examples for docs/customization/custom-components.md.
 // Its bundle boots a panel but lacks the pages required for conformance.
-package svelte
+package solid
 
 //#region extending/asset-modules/renderer-integration-1
 import (
@@ -18,18 +18,18 @@ var dist embed.FS
 //go:embed stubs
 var stubs embed.FS
 
-// Svelte draws a panel's pages with Svelte and Inertia's Svelte adapter.
-type Svelte struct{}
+// Solid draws a panel's pages with Solid and its Inertia adapter.
+type Solid struct{}
 
-// New returns the Svelte renderer.
-func New() *Svelte { return &Svelte{} }
+// New returns the Solid renderer.
+func New() *Solid { return &Solid{} }
 
 // ID names the renderer as its asset modules' target.
-func (*Svelte) ID() string { return "svelte" }
+func (*Solid) ID() string { return "solid" }
 
 // Bundle returns the embedded bundle, with what the import map and the
 // generators read of it.
-func (s *Svelte) Bundle() halogen.RendererBundle {
+func (s *Solid) Bundle() halogen.RendererBundle {
 	files, _ := fs.Sub(dist, "dist")
 	read := func(file string) string {
 		stub, _ := stubs.ReadFile("stubs/" + file)
@@ -38,28 +38,28 @@ func (s *Svelte) Bundle() halogen.RendererBundle {
 
 	return halogen.RendererBundle{
 		ID:         s.ID(),
-		Package:    "svelte-halogen",
-		Stylesheet: "svelte-halogen/app.css",
+		Package:    "solid-halogen",
+		Stylesheet: "solid-halogen/app.css",
 		Assets:     files,
 		SharedModules: []halogen.SharedModule{
-			{Specifier: "svelte", Entry: "runtime/svelte.js"},
-			{Specifier: "@inertiajs/svelte", Entry: "runtime/inertia-svelte.js"},
+			{Specifier: "solid-js", Entry: "runtime/solid.js"},
+			{Specifier: "inertia-adapter-solid", Entry: "runtime/inertia-solid.js"},
 		},
-		Extension: "svelte",
+		Extension: "tsx",
 		Pages:     "src/pages",
 		Stubs: map[string]string{
-			"component.field":        read("component.field.svelte.stub"),
-			"component.column":       read("component.column.svelte.stub"),
-			"component.entry":        read("component.entry.svelte.stub"),
-			"page.custom":            read("page.custom.svelte.stub"),
+			"component.field":        read("component.field.tsx.stub"),
+			"component.column":       read("component.column.tsx.stub"),
+			"component.entry":        read("component.entry.tsx.stub"),
+			"page.custom":            read("page.custom.tsx.stub"),
 			"extensions.vite.config": read("extensions.vite.config.stub"),
 			"theme.css":              read("theme.css.stub"),
 		},
 	}
 }
 
-// Register serves the bundle at /vendor/halogen-svelte/.
-func (s *Svelte) Register(app *laravel.Registrar) error {
+// Register serves the bundle at /vendor/halogen-solid/.
+func (s *Solid) Register(app *laravel.Registrar) error {
 	s.Bundle().Serve(app)
 
 	return nil

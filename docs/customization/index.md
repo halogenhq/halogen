@@ -48,7 +48,7 @@ If no field, column or filter fits your data, you may write a [custom component]
 
 There are two ways to write one:
 
-- A component for your panel's renderer uses [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
+- A component for your panel's renderer is written in React, Vue or Svelte. It uses [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
 - A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in every panel, whichever renderer draws it, so choose it for a plugin that you want to share.
 
 ## Sharing your changes
@@ -65,25 +65,25 @@ Your components run in the browser, so a user can read everything they receive. 
 
 ## Writing your own renderer [#renderer-integration]
 
-A renderer is the package that draws the panel in the browser, and your panel names the one it uses. If you want to draw the whole panel in your own way, or with another framework, you may write one. This is a large task, because it has to draw every page and component that Halogen has.
+A renderer is the package that draws the panel in the browser. Halogen comes with [three of them](../getting-started/installation.md#choosing-a-renderer), for React, Vue and Svelte. If you want to draw the whole panel in your own way, or with another framework, you may write one. This is a large task, because it has to draw every page and component that Halogen has.
 
 :::rust
-Implement `Renderer` in a crate of its own, which embeds the files that your frontend builds:
+Implement `Renderer` in a crate of its own, which embeds the files that your frontend builds. This one draws the panel with Solid:
 :::
 
 :::go
-Implement `halogen.Renderer` in a module of its own, which embeds the files that your frontend builds:
+Implement `halogen.Renderer` in a module of its own, which embeds the files that your frontend builds. This one draws the panel with Solid:
 :::
 
 :::php
-Implement `Renderer` in a Composer package of its own, which holds the files that your frontend builds:
+Implement `Renderer` in a Composer package of its own, which holds the files that your frontend builds. This one draws the panel with Solid:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-1]{meta='title="src/lib.rs"'}
 
-::include[../../go/examples/shop/docs/extending/asset-modules/svelte/svelte.go#extending/asset-modules/renderer-integration-1]{meta='title="svelte.go"'}
+::include[../../go/examples/shop/docs/extending/asset-modules/solid/solid.go#extending/asset-modules/renderer-integration-1]{meta='title="solid.go"'}
 
-::include[../../php/examples/shop/docs/svelte/src/Svelte.php#extending/asset-modules/renderer-integration-1]{meta='title="src/Svelte.php"'}
+::include[../../php/examples/shop/docs/solid/src/Solid.php#extending/asset-modules/renderer-integration-1]{meta='title="src/Solid.php"'}
 
 :::rust
 This sample embeds a small bundle from its tests, and its templates are empty. In your crate, embed `dist`, and fill each template with the file that a command should write.
@@ -121,15 +121,15 @@ A component must run on the same copy of a package as the panel. :rust[`SHARED_M
 The bundle must also include `app.js`, `app.css`, `fonts.css`, `manifest.json` and `version.json`. The [renderer contract](../shared/renderer-contract.md) lists everything that your code must do in the browser.
 
 :::rust
-Use it in a panel with `.renderer::<Svelte>()`. Then test it using `assert_renderer_conforms`, which fails if a file, page or template is missing:
+Use it in a panel with `.renderer::<Solid>()`. Then test it using `assert_renderer_conforms`, which fails if a file, page or template is missing:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-2]{meta='title="tests/conforms.rs"'}
 
 :::php
-Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files. Then test it using `assertRendererConforms(Svelte::class)` of `InteractsWithPanels`, which fails if a file, page or template is missing.
+Use it in a panel with `->renderer(Solid::class)`. The panel serves the files. Then test it using `assertRendererConforms(Solid::class)` of `InteractsWithPanels`, which fails if a file, page or template is missing.
 :::
 
 :::go
-`Register` serves the files, with the `Serve` method of `RendererBundle`. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.
+`Register` serves the files, with the `Serve` method of `RendererBundle`. Use the renderer in a panel with `.Renderer(solid.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, solid.New())`, which fails if a file, page or template is missing.
 :::

@@ -24,7 +24,7 @@ A panel is the admin area of your application. It has an address, a login page a
 
 ::include[../../php/examples/shop/docs/app/Panels/Smallest/AdminPanelProvider.php#panels/configuration/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Your server delivers its files, so you don't need Node.
+A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a [renderer](../getting-started/installation.md#choosing-a-renderer), which draws the pages in the browser with React, Vue or Svelte. Your server delivers its files, so you don't need Node.
 
 :rust[To make the panel available, register it with your application:]:go[To make the panel available, register it with your application:]
 

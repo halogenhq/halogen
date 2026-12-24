@@ -167,7 +167,7 @@ By default, the browser draws the panel after its scripts arrive. You may draw t
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/server-rendering/admin/panel.go#test-and-deploy/performance/server-rendering-panel]{meta='title="admin/panel.go"'}
 
 :::rust
-The script for Node adds about 2.4 MB to your application, so the crate of the renderer leaves it out until you turn on its `ssr` feature:
+The script for Node adds a few megabytes to your application, so the crate of the renderer leaves it out until you turn on its `ssr` feature:
 
 ```sh
 cargo add halogen-{renderer} --features ssr
@@ -175,7 +175,13 @@ cargo add halogen-{renderer} --features ssr
 :::
 
 :::go
-The script for Node adds about 2.4 MB to your application. It's in a package of its own, `ssr`, beside the renderer. For example, the package for React is `halogenhq.dev/halogen/react/ssr`. Only an application that imports it has the script.
+The script for Node adds a few megabytes to your application, so each renderer keeps it in a package of its own. Only an application that imports the package has the script. Import the one of your renderer:
+
+| Renderer | Package |
+|---|---|
+| React | `halogenhq.dev/halogen/react/ssr` |
+| Vue | `halogenhq.dev/halogen/vue/ssr` |
+| Svelte | `halogenhq.dev/halogen/svelte/ssr` |
 :::
 
 You also need Node 26 or later beside your application. Turn on server rendering in the environment:

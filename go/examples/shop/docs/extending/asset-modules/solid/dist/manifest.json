@@ -19,12 +19,12 @@
     "file": "runtime/tiptap-core.js",
     "isEntry": true
   },
-  "src/runtime/svelte.ts": {
-    "file": "runtime/svelte.js",
+  "src/runtime/solid.ts": {
+    "file": "runtime/solid.js",
     "isEntry": true
   },
-  "src/runtime/inertia-svelte.ts": {
-    "file": "runtime/inertia-svelte.js",
+  "src/runtime/inertia-solid.ts": {
+    "file": "runtime/inertia-solid.js",
     "isEntry": true
   }
 }

@@ -792,7 +792,7 @@ The first part of a name tells you what the template is for:
 The policy of a resource comes from Laravel's own `make:policy`.
 :::
 
-Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`.]
+Six more come from the package that draws your panel. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from the `stubs` folder of your renderer, such as `vendor/halogen/halogen/react/stubs`. For Vue, the folder is `vue/stubs`, and for Svelte, `svelte/stubs`.]
 
 If you change `extensions.vite.config`, keep these words in double braces: `entry`, `out_dir`, `file_name`, `build_script`, `watch_script` and `external`. The build of [your components](../customization/custom-components.md#building-the-javascript) also needs a directory of its own, with a `manifest.json` in it. A plugin that you share keeps its frontend, with a build of its own, in `ui`.
 

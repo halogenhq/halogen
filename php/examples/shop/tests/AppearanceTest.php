@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Acme\MaintenanceBanner\MaintenanceBanner;
 use Acme\MaintenanceBanner\MaintenanceBannerServiceProvider;
-use Acme\Svelte\Svelte;
+use Acme\Solid\Solid;
 use App\Admin\Plugins\StockAlerts;
 use App\Enums\Role;
 use App\Models\Tag;
@@ -87,7 +87,7 @@ it('gives the orders the whole window', function () {
 });
 
 it('names the files of a renderer', function () {
-    expect((new Svelte)->bundle()->shared())->toMatchArray(['svelte' => 'runtime/svelte.js', '@halogenhq/core' => 'runtime/halogen-core.js']);
+    expect((new Solid)->bundle()->shared())->toMatchArray(['solid-js' => 'runtime/solid.js', '@halogenhq/core' => 'runtime/halogen-core.js']);
 });
 
 it('places the page of a plugin in the cluster that the application names', function () {

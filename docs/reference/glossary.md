@@ -134,7 +134,7 @@ These words matter when you extend the panel or connect something to it:
 | Word | Meaning |
 |---|---|
 | Schema | The description of a page that your code builds and sends to the browser. |
-| Renderer | The frontend that draws this description. |
+| Renderer | The frontend that draws this description. There is one for React, one for Vue and one for Svelte. |
 | Wire | The JSON that goes between the server and the browser. |
 | Contract | The rules for that JSON. |
 | Conformance suite | The tests that every renderer and every language of Halogen must pass. |

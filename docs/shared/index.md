@@ -78,7 +78,7 @@ These pages describe the code that runs in the browser:
 
 You need an Inertia adapter for your framework. Everything that doesn't depend on a framework is in `@halogenhq/core`, such as validation, conditions, selections and drafts. Your renderer draws the result.
 
-The [entry file of the React renderer](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx) is a good example to read beside these steps.
+The entry files of Halogen's own renderers are good examples to read beside these steps. There is one for [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/app.tsx) and one for [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/app.ts).
 
 ### Starting the application
 
@@ -251,7 +251,7 @@ runList({ mount })
 runActions({ mount })
 ```
 
-`lucide` is the exact version of the icon package that your renderer uses. It must be the one that the contract names. Run the file with this command:
+`lucide` is the exact version of the icon package that your renderer uses, such as `lucide-react` or `@lucide/vue`. It must be the one that the contract names. Run the file with this command:
 
 ```sh
 npx vitest run src/corpus.test.ts
@@ -266,7 +266,7 @@ Each suite covers a part of the panel:
 | `runList` | Sorting, search, filters, tabs and pages ask the server for the right props. Selected rows are kept, including the ones that a user leaves out of all rows. |
 | `runActions` | A confirmed action runs once. Cancel gives the focus back. A modal reads its record again each time, and a link to an action opens the modal without running it. |
 
-Replace navigation and network requests with stubs, and restore them after each test. The [tests of the React renderer](https://github.com/halogenhq/halogen/blob/main/packages/react/src/corpus.test.tsx) show a complete `mount` function.
+Replace navigation and network requests with stubs, and restore them after each test. The tests of the [React](https://github.com/halogenhq/halogen/blob/main/packages/react/src/corpus.test.tsx) and [Vue](https://github.com/halogenhq/halogen/blob/main/packages/vue/src/corpus.test.ts) renderers show a complete `mount` function.
 
 The suites can't tell you how the panel feels. When they pass, open a real panel and try a few things by hand: partial visits, a save that fails, the keyboard, a theme in light and dark mode, and the [accessibility checks](renderer-contract.md#accessibility).
 

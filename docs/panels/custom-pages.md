@@ -317,7 +317,7 @@ Your team may also [discuss a page](collaboration.md#discussions).
 
 ## Drawing the page yourself [#custom-pages]
 
-When fields aren't enough, you may write the page as a component of your own. The server still decides who may open it and what data it receives. This command creates both parts:
+When fields aren't enough, you may write the page as a component of your own, in the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer). The server still decides who may open it and what data it receives. This command creates both parts:
 
 :::rust
 ```bash
@@ -469,7 +469,11 @@ Then build the module:
 npm run build:halogen
 ```
 
-Halogen draws the sidebar, the title and the header actions around your component. The `layout` function is optional. You may use it to change the breadcrumbs, the heading and the description, or to add buttons of your own before the server's actions. A custom element changes its breadcrumbs by sending a `halogen-layout` event.
+Halogen draws the sidebar, the title and the header actions around your component. If you want to change this frame, give the page a `layout` function. It receives the props of the page and returns the title, and it may also return the breadcrumbs, the heading, the description, or buttons that go before the server's actions.
+
+Where you write the function depends on the framework. In React, it is a property of the component. In Vue, it is an option that you set with `defineOptions`. In Svelte, you export it from the `<script module>` block.
+
+The function is optional. A custom element changes its breadcrumbs by sending a `halogen-layout` event.
 
 ## Available methods
 
