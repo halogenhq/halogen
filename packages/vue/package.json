@@ -1,0 +1,112 @@
+{
+    "name": "@halogenhq/vue",
+    "version": "0.6.0",
+    "private": true,
+    "description": "Vue renderer for Halogen, open-source admin panels for Laravel.",
+    "keywords": [
+        "admin-panel",
+        "halogen",
+        "inertia",
+        "laravel",
+        "vue"
+    ],
+    "homepage": "https://halogenhq.dev",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/vue"
+    },
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        },
+        "./app.css": "./src/css/app.css"
+    },
+    "scripts": {
+        "build": "vite build && vite build --config vite.ssr.config.ts",
+        "build:lib": "vite build --config vite.lib.config.ts",
+        "watch": "vite build --watch",
+        "types:check": "vue-tsc --noEmit",
+        "lint": "oxlint --deny-warnings && eslint",
+        "format": "oxfmt",
+        "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
+        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts && npm run bundle:check",
+        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.css.br && test -f dist/ssr/ssr.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel dist/ssr; test $? -eq 1; }",
+        "test": "vitest run",
+        "preview": "vite build --config vite.preview.config.ts && vite build --config vite.preview.config.ts --mode react && vite preview --config vite.preview.config.ts"
+    },
+    "dependencies": {
+        "@codemirror/lang-json": "^6.0.2",
+        "@codemirror/language": "^6.13.1",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.3",
+        "@fullcalendar/vue3": "^7.2.0",
+        "@halogenhq/core": "0.6.0",
+        "@lezer/highlight": "^1.2.5",
+        "@lucide/vue": "1.89.0",
+        "@tanstack/vue-table": "9.3.1",
+        "@tiptap/core": "^3.35.2",
+        "@tiptap/extension-bubble-menu": "^3.35.2",
+        "@tiptap/pm": "^3.35.2",
+        "@tiptap/vue-3": "^3.35.2",
+        "@ui-sdk/core": "0.1.0-beta.25",
+        "@ui-sdk/vue": "0.1.0-beta.25",
+        "@unovis/ts": "^1.8.1",
+        "@unovis/vue": "^1.8.1",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2",
+        "codemirror": "^6.0.2",
+        "dompurify": "^3.5.1",
+        "temporal-polyfill": "^1.0.9",
+        "yjs": "^13.6.33"
+    },
+    "devDependencies": {
+        "@halogenhq/conformance": "0.6.0",
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/user-event": "^14.6.15",
+        "@testing-library/vue": "^8.1.0",
+        "@tiptap/starter-kit": "^3.35.2",
+        "@tiptap/y-tiptap": "^3.3.2",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@typescript-eslint/parser": "^8.76.0",
+        "@vitejs/plugin-react": "^6.3.1",
+        "@vitejs/plugin-vue": "^6.1.1",
+        "axe-core": "^4.14.1",
+        "eslint": "^10.17.0",
+        "eslint-plugin-better-tailwindcss": "^4.12.0",
+        "eslint-plugin-oxlint": "^1.98.0",
+        "eslint-plugin-vue": "^10.13.0",
+        "jsdom": "^31.3.0",
+        "lucide-react": "1.89.0",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "recharts": "^3.8.0",
+        "rolldown-plugin-dts": "^0.31.1",
+        "tailwindcss": "^4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.4",
+        "vite-plugin-compression2": "^2.5.4",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.47",
+        "vue-eslint-parser": "^10.5.1",
+        "vue-tsc": "^3.4.3"
+    },
+    "peerDependencies": {
+        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/vue3": "^3.11.0",
+        "vue": "^3.5.47"
+    },
+    "engines": {
+        "node": ">=26"
+    }
+}

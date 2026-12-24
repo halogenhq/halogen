@@ -1,0 +1,4 @@
+/* React's stylesheet dresses both, so that a difference is the components' own. */
+@import '../../react/src/css/app.css';
+@source '../src';
+@source '.';

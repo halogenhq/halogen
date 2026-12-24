@@ -8,6 +8,7 @@
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
         "packages/svelte/src/components/ui/**": ["exports", "files", "types", "duplicates"],
+        "packages/vue/src/components/ui/**": ["exports", "types", "duplicates"],
         "packages/core/src/contract.gen.ts": ["types"],
         "packages/conformance/src/case.gen.ts": ["types"],
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
@@ -49,6 +50,17 @@
                 "src/**/*.test-d.ts"
             ],
             "vite": { "config": ["vite.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] }
+        },
+        // As React's.
+        "packages/vue": {
+            "entry": [
+                "vite.config.ts",
+                "cn.config.mjs",
+                "src/app.ts",
+                "src/lib/browser-only.ts"
+            ],
+            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {

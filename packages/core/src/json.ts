@@ -18,9 +18,12 @@ export function sameValues(a: Record<string, unknown>, b: Record<string, unknown
     return Object.keys({ ...a, ...b }).every((name) => sameJson(a[name], b[name]));
 }
 
+// A list would come back as an object of its items, so a caller keeps it as a value of a record.
+export type KeptRecord = object & { [Symbol.iterator]?: never };
+
 // `previous` when `next` reads the same, and otherwise `next` with the values that stayed the same taken from
 // `previous`, so that what compares by identity sees only what changed.
-export function keepSame<T extends object>(previous: T | undefined, next: T): T {
+export function keepSame<T extends KeptRecord>(previous: T | undefined, next: T): T {
     if (!previous) return next;
     const keys = Object.keys(next) as (keyof T)[];
     const kept = { ...next };

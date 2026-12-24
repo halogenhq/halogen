@@ -12,6 +12,8 @@ node_modules/
 /packages/svelte/.svelte-kit/
 /packages/svelte/dist/
 /packages/svelte/preview/dist/
+/packages/vue/dist/
+/packages/vue/preview/dist/
 
 # skills:start
 /.agents/skills/table-state

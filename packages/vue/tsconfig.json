@@ -1,0 +1,36 @@
+// `vue-tsc` 3 patches TypeScript's JavaScript `tsc`, which TypeScript 7 doesn't ship. Its version 4 checks on 7 and is in
+// alpha, so the package pins TypeScript 6 until then.
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2022", "ES2023.Intl", "ES2025.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "customConditions": ["@halogenhq/source"],
+        "strict": true,
+        "resolveJsonModule": true,
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "skipLibCheck": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        },
+        "types": ["vite/client", "node"]
+    },
+    "vueCompilerOptions": {
+        "strictTemplates": true,
+        "fallthroughAttributes": true,
+        "dataAttributes": ["data-*"]
+    },
+    "include": [
+        "src",
+        "preview",
+        "lucide.config.ts",
+        "vite.config.ts",
+        "vite.lib.config.ts",
+        "vite.preview.config.ts",
+        "vite.ssr.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+    ]
+}
