@@ -374,7 +374,7 @@ impl<'f> EditForm<'f> {
     ) -> laravel::Result<Vec<FieldChange>> {
         match (self.writes.representation, self.model) {
             (Some(represent), _) => represented_changes(represent, before, after),
-            (None, Some(model)) => changes(model, self.writes, self.form, before, after),
+            (None, Some(model)) => changes(model, self.writes, &Passwords::of_form(self.form), before, after),
             (None, None) => field_changes(self.record, self.form, before, after),
         }
     }
@@ -1116,7 +1116,7 @@ async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: 
 pub fn changes(
     model: &ModelFacts,
     facts: &WriteFacts,
-    form: &FormSpec,
+    passwords: &Passwords,
     before: Option<&ErasedRecord<'_>>,
     after: Option<&ErasedRecord<'_>>,
 ) -> laravel::Result<Vec<FieldChange>> {
@@ -1152,7 +1152,7 @@ pub fn changes(
             new: shown(&new, new_value),
         });
     }
-    Ok(Passwords::of(form.fields()).mask(changes))
+    Ok(passwords.mask(changes))
 }
 
 // What a write changed in the fields of a record's representation, which hold nothing that a client may not read.
