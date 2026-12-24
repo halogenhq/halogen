@@ -16,6 +16,7 @@ use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\ServiceProvider;
+use Laravel\Ai\AiServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
 
 /** A panel that guests read. */
@@ -47,6 +48,6 @@ abstract class ProgrammeTestCase extends PanelTestCase
 
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, HalogenServiceProvider::class, McpServiceProvider::class, AppServiceProvider::class, KioskPanelProvider::class, ProgrammePanelProvider::class];
+        return [ServiceProvider::class, AiServiceProvider::class, HalogenServiceProvider::class, McpServiceProvider::class, AppServiceProvider::class, KioskPanelProvider::class, ProgrammePanelProvider::class];
     }
 }

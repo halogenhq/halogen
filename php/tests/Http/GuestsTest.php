@@ -52,7 +52,7 @@ it('shows a guest the list alone, with nothing that runs or is kept for a user',
         ->and(array_filter((array) $props['recordActions']))->toBe([])
         ->and($props['can'])->toEqual([$post->id => ['view']])
         ->and(data_get($props, 'auth.user'))->toBeNull()
-        ->and($props['panel'])->not->toHaveKeys(['broadcasting', 'globalSearch', 'databaseNotifications', 'userMenu', 'creatableResources']);
+        ->and($props['panel'])->not->toHaveKeys(['broadcasting', 'globalSearch', 'databaseNotifications', 'userMenu', 'creatableResources', 'assistant']);
 });
 
 it('shows a guest a record, without what the policy keeps for a user', function () {
@@ -83,7 +83,8 @@ it('closes every other route of the panel to a guest, whatever the policy says',
     expect(count($closed))->toBeGreaterThan(100);
 
     foreach ($closed as $route) {
-        $url = '/'.preg_replace('/\{\w+\??\}/', (string) $post->id, $route->uri());
+        $uri = str_replace(['{conversation}', '{screen}', '{call}'], ['01JGQ5V8Z0000000000000000A', '01JGQ5V8Z0000000000000000A', 'call-1-1'], $route->uri());
+        $url = '/'.preg_replace('/\{\w+\??\}/', (string) $post->id, $uri);
         Cache::flush();
         $answer = call($route->methods()[0], $url);
         expect($answer->getStatusCode())->toBe(302, "{$route->methods()[0]} {$url}")
@@ -136,7 +137,7 @@ it('lists in the sidebar of a guest what they may open', function () {
         expect(openNow($page))->toBe(['Posts', 'Comments', 'Website', 'Newsletter']);
     }
     actingAs(user('admin'));
-    expect(openNow('/programme/posts'))->toBe(['Posts', 'Users', 'Comments', 'Flyers', 'Website', 'Newsletter', 'Handbook', 'My page']);
+    expect(openNow('/programme/posts'))->toBe(['Posts', 'Users', 'Comments', 'Flyers', 'Website', 'Newsletter', 'Handbook', 'My page', 'Screens']);
 });
 
 it('asks every guest of another panel to log in, and has no sidebar for them', function () {
