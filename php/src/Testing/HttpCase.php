@@ -7,6 +7,7 @@ namespace Halogen\Testing;
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Accounts\ResetPasswordLink;
+use Halogen\Accounts\VerifyEmailLink;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
@@ -53,6 +54,8 @@ final class HttpCase
 
     private ?string $resetLink = null;
 
+    private ?string $verificationLink = null;
+
     /**
      * @param  Closure(string): Authenticatable  $persona
      * @param  (Closure(Request, (Closure(): void)|null): Response)|null  $serve
@@ -81,6 +84,9 @@ final class HttpCase
         Event::listen(NotificationSending::class, function (NotificationSending $sending): void {
             if ($sending->notification instanceof ResetPasswordLink) {
                 $this->resetLink = $sending->notification->url;
+            }
+            if ($sending->notification instanceof VerifyEmailLink) {
+                $this->verificationLink = $sending->notification->url;
             }
         });
 
@@ -335,6 +341,11 @@ final class HttpCase
             $problems = [...$problems, ...($this->resetLink === null
                 ? ['no password reset email was queued']
                 : $this->matcher->problems($expected->resetLink, $this->resetLink, 'resetLink'))];
+        }
+        if (isset($expected->verificationLink)) {
+            $problems = [...$problems, ...($this->verificationLink === null
+                ? ['no verification email was queued']
+                : $this->matcher->problems($expected->verificationLink, $this->verificationLink, 'verificationLink'))];
         }
         if (preg_match('#/vendor/halogen-([^/"]+)/app\.js#', $body, $found) === 1) {
             $this->renderer = $found[1];
