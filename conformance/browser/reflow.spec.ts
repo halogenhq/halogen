@@ -1043,11 +1043,11 @@ test.describe("the panel's details hold", () => {
     }
 
     // The title gives way first, then the gaps, and under that the table scrolls with the actions at its end.
-    test("a row's main action stays outside its menu at every width of a table", async ({ page }) => {
+    test("a row's main action stays outside its menu, and its title readable, at every width of a table", async ({ page }) => {
         await signIn(page, 'admin');
         for (const width of [1440, 1300, 1024]) {
             await page.setViewportSize({ width, height: 900 });
-            await page.goto('/admin/forge/posts');
+            await page.goto('/admin/forge/posts?per_page=50');
             await page.waitForLoadState('networkidle');
             const table = page.getByRole('table', { name: 'Posts', exact: true });
             const row = records(table).filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
@@ -1058,6 +1058,10 @@ test.describe("the panel's details hold", () => {
                 table.evaluate((element) => element.parentElement!.getBoundingClientRect().toJSON() as DOMRect),
             ]);
             expect(button!.x + button!.width, `it is in the table's view at ${width} px`).toBeLessThanOrEqual(box.right);
+            // The dates of published posts are the widest values, and a title still shows about 35 characters.
+            await expect(records(table).filter({ hasText: /\d{4}, \d/ }).first(), `a date at ${width} px`).toBeAttached();
+            const title = await row.locator('[data-title-measure]').evaluate((cell) => cell.getBoundingClientRect().width);
+            expect(title, `the title at ${width} px`).toBeGreaterThanOrEqual(width < 1300 ? 250 : 270);
             await row.getByRole('button', { name: /^Open actions for / }).click();
             await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
             await expect(page.getByRole('menuitem', { name: 'Publish', exact: true })).toHaveCount(0);
@@ -1070,11 +1074,10 @@ test.describe("the panel's details hold", () => {
         browser,
     }) => {
         const page = await open(browser, DETAILS[2]);
-        await page.goto('/admin/forge/posts');
+        await page.goto('/admin/forge/posts?search=The case for');
         await page.waitForLoadState('networkidle');
         const card = cards(page, 'Posts')
             .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
-            .filter({ has: page.locator('[data-cell-description]') })
             .first();
         const middle = async (part: Locator) => {
             const box = (await part.boundingBox())!;

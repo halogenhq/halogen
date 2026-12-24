@@ -21,6 +21,7 @@ use super::{
 };
 use crate::broadcast::LiveEvent;
 use crate::entries::{InfolistAccess, InfolistSpec};
+use crate::form::FieldAccess;
 use crate::i18n::Label;
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord, Labels, RecordFn, RecordOptions};
@@ -125,6 +126,12 @@ pub trait FilterSpec: Send + Sync + 'static {
     /// What reads the filter's value as its typed input, and validates it before the list reads it: a
     /// custom filter's. None by default.
     fn input(&self) -> Option<&FilterInput> {
+        None
+    }
+
+    /// The filter for a user who may do `access` with the fields of its form, or `None` for a filter
+    /// without one.
+    fn for_fields(&self, _access: &FieldAccess) -> Option<Arc<dyn FilterSpec>> {
         None
     }
 
@@ -463,6 +470,9 @@ pub struct TableAccess {
     // The positions of the columns that the user may not see.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) hidden: Vec<usize>,
+    // What the user may do with the fields of the filters' forms that keep them from some, by the filter's position.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) filters: Vec<(usize, FieldAccess)>,
     pub(super) read_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) expansion: Option<InfolistAccess>,

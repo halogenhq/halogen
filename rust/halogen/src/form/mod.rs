@@ -7,6 +7,7 @@ pub(crate) mod field;
 pub(crate) mod fields;
 mod form_data;
 pub(crate) mod input;
+pub(crate) mod item_passwords;
 pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
@@ -317,6 +318,11 @@ impl FieldAccess {
     /// Whether the user may not write the field: it is hidden from them, or read-only.
     pub fn is_locked(&self, field: &str) -> bool {
         self.is_hidden(field) || self.is_read_only(field)
+    }
+
+    /// Whether a policy keeps the user from a part of the form.
+    pub(crate) fn is_restricted(&self) -> bool {
+        !(self.hidden.is_empty() && self.read_only.is_empty() && self.denied.is_empty() && self.items.is_empty())
     }
 
     /// What the user may do with the fields of the items of the list `items`, such as `speakers`, or

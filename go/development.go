@@ -296,7 +296,11 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 		ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel,
 	}
 	var err error
-	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
+	adjustments := slices.Clone(d.tableAdjustments)
+	for i := range adjustments {
+		adjustments[i].Form, adjustments[i].Fields = forEveryone(adjustments[i].Form), nil
+	}
+	if answer.Table, err = bind.ResolveTable(ctx, adjustments); err != nil {
 		return schema.Resource{}, err
 	}
 	if answer.Added, err = r.additions(ctx); err != nil {

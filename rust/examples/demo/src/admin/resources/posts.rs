@@ -49,7 +49,7 @@ use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
     Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Role, Stage, Tag, User,
-    Visibility,
+    UserPolicy, Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
@@ -798,11 +798,13 @@ impl halogen::ResourceHooks for PostResource {
                     }),
                 QueryFilter::new("review")
                     .label("Waiting for review")
-                    // Only verified staff review, found by name or email, as the post's form offers them.
+                    // Only verified staff review, found by name or email, as the post's form offers them. Moderators
+                    // have no staff list to choose from.
                     .schema(|form: Form<ReviewWait>| {
                         form.columns(Responsive::new(2)).components((
                             Select::relationship(ReviewWait::reviewer_id, User::name)
                                 .label("Reviewer")
+                                .visible_for(ability!(UserPolicy::view_any))
                                 .query_with(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                                 .searchable_columns([User::name, User::email])
                                 .column_span(1),
