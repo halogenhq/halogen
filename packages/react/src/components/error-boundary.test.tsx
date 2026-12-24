@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -43,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
 });
 
@@ -104,6 +105,31 @@ describe('a part whose code fails to load', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('A chart')).toBeTruthy();
         expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it('says nothing on a page that the user leaves, whose imports the browser cancels', async () => {
+        vi.useFakeTimers();
+        let cancel = () => {};
+        const loading = new Promise<{ Table: () => ReactNode }>((_, reject) => {
+            cancel = () => reject(new TypeError('Importing a module script failed.'));
+        });
+        const Table = lazyExport(() => loading, 'Table');
+        render(
+            <PanelProvider>
+                <Suspense fallback="Loading">
+                    <Table />
+                </Suspense>
+            </PanelProvider>,
+        );
+        window.dispatchEvent(new Event('beforeunload'));
+        cancel();
+        await act(() => vi.advanceTimersByTimeAsync(9_000));
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(console.error).not.toHaveBeenCalled();
+
+        // A download leaves the page where it is.
+        await act(() => vi.advanceTimersByTimeAsync(1_000));
+        expect(screen.getByRole('alert')).toBeTruthy();
     });
 
     it('leaves an error of the part itself to the boundary around it', () => {
