@@ -1482,7 +1482,7 @@ describe('the toolbar', () => {
 
         renderTable(undefined, { filters: [featured], filtersLayout: 'aboveContent' } as Partial<Resource['table']>);
         const panel = await screen.findByRole('group', { name: t('table.filters.label') });
-        expect(panel.parentElement?.className).toBe('hidden @3xl/list:block');
+        expect(panel.parentElement?.className).toBe('@max-3xl/list:hidden');
         const trigger = screen.getByRole('button', { name: /^Filters/ });
         expect(trigger.parentElement?.className).toContain('@3xl/list:hidden');
         expect(screen.getByRole('table').closest('[data-halogen-table]')?.className).toContain('@container/list');
@@ -1498,6 +1498,136 @@ describe('the toolbar', () => {
         expect(aside.className).toContain('w-80');
         const trigger = screen.getByRole('button', { name: /^Filters/ });
         expect(trigger.parentElement?.className).toContain('@4xl/list:hidden');
+    });
+});
+
+describe('what a list lines up', () => {
+    const colored = { recordColor: undefined } as Partial<Resource['table']>;
+    const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+
+    it('draws no shadow past a pinned column that ends the table, which would make it scroll', () => {
+        const only = { columns: [column('title', 'Title')], recordActions: [] } as Partial<Resource['table']>;
+        const heads = within(renderTable(undefined, only)).getAllByRole('columnheader');
+        expect(heads.map((head) => head.dataset.pinned)).toEqual(['start', 'start']);
+        expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, null]);
+        expect(heads.at(-1)!.className).not.toContain('after:start-full');
+    });
+
+    it("draws a row's own colour once, over a pinned cell's opaque surface", () => {
+        const [plain, tinted] = [records.data[0], { ...records.data[1], $color: 'danger' }];
+        const table = renderTable(undefined, colored, {
+            records: { ...records, data: [plain, tinted] } as Records,
+        });
+        const row = within(table).getAllByRole('row')[2];
+        expect(row.classList).toContain('bg-(--tone)/10');
+        for (const cell of row.querySelectorAll('[data-pinned]')) {
+            expect(cell.classList).toContain('bg-card');
+            expect(cell.classList).not.toContain('bg-(--tone)/10');
+            expect(cell.classList).toContain('from-(--tone)/10');
+        }
+    });
+
+    it('gives the heading of the handles the surface of the others', async () => {
+        const table = renderTable(undefined, { reorderable: true, withoutPagination: true } as Partial<
+            Resource['table']
+        >);
+        fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
+        await within(table).findByRole('button', { name: 'Reorder Rust in production' });
+        for (const head of within(table).getAllByRole('columnheader')) {
+            expect(head.classList, head.textContent!).toContain('bg-card-muted');
+        }
+    });
+
+    it("starts a column under a group where its cells start, not at the card's edge", () => {
+        const groups = { columnGroups: [{ label: 'About', columns: ['title', 'status'] }] } as Partial<
+            Resource['table']
+        >;
+        const title = within(renderTable(undefined, groups)).getByRole('columnheader', { name: 'Title' });
+        expect(title.parentElement!.firstElementChild).toBe(title);
+        expect(title.classList).toContain('first:ps-(--cell-padding)');
+    });
+
+    it('takes no room for a toolbar whose filters all stand beside the list', async () => {
+        const toolbarOf = async (table: object) => {
+            cleanup();
+            renderTable(undefined, { filters: [featured], ...table } as Partial<Resource['table']>);
+            const trigger = await screen.findByRole('button', { name: /^Filters/ });
+            return trigger.closest<HTMLElement>('.group\\/toolbar')!;
+        };
+        expect((await toolbarOf({ filtersLayout: 'aboveContent' })).className).toContain('@3xl/list:hidden');
+        expect((await toolbarOf({ filtersLayout: 'beforeContent' })).className).toContain('@4xl/list:hidden');
+        for (const shown of [{ filtersLayout: 'dropdown' }, { filtersLayout: 'aboveContent', searchable: true }]) {
+            expect((await toolbarOf(shown)).className).not.toContain('xl/list:hidden');
+        }
+    });
+
+    it('counts the records of its only page in a footer of any width, which would be empty without', () => {
+        renderTable();
+        expect(screen.getByText('2 posts').classList).not.toContain('hidden');
+        cleanup();
+        renderTable(
+            undefined,
+            {},
+            {
+                records: { ...records, last_page: 2, total: 12, next_page_url: '/admin/posts?page=2' } as Records,
+            },
+        );
+        expect(screen.getByText(/of 12/).classList).toContain('hidden');
+    });
+
+    it('shows the filters under the rows once the list holds both', async () => {
+        renderTable(undefined, { filters: [featured], filtersLayout: 'belowContent' } as Partial<Resource['table']>);
+        const panel = await screen.findByRole('group', { name: t('table.filters.label') });
+        for (let box = panel.parentElement!; !box.matches('[data-halogen-table]'); box = box.parentElement!) {
+            expect(box.classList).not.toContain('hidden');
+        }
+    });
+
+    it("shows an embedded list's actions above a narrow list, over no empty toolbar", () => {
+        const embedded = {
+            namespace: 'posts',
+            prop: 'posts',
+            url: '/admin/staff/1/posts',
+            recordUrl: () => '/admin/staff/1/posts/1',
+            runnerFor: () => ({ run: () => {}, running: null, modal: null }),
+            actions: <button type="button">Attach</button>,
+        } as unknown as ComponentProps<typeof DataTable>['embedded'];
+        renderTable(undefined, {}, { embedded });
+        const [above, inside] = screen.getAllByRole('button', { name: 'Attach' });
+        expect(above.parentElement!.className).toBe('@xl/list:hidden');
+        expect(inside.closest<HTMLElement>('.group\\/toolbar')!.className).toMatch(/hidden @xl\/list:grid/);
+    });
+
+    it("keeps a card's avatar and its list as boxes, and its other text as lines", async () => {
+        onPhone();
+        const tags = { ...column('title', 'Title'), card: 'title', avatar: true };
+        renderTable(undefined, { columns: [tags] } as Partial<Resource['table']>);
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const title = cards[0].querySelector('[data-column="title"]')!;
+        const [rule] = /\[&_span:not[^ ]+inline/.exec(title.className)!;
+        const selector = rule.slice('[&_'.length, rule.lastIndexOf(']:inline')).replaceAll('_', ' ');
+        const avatar = title.querySelector('[data-slot=avatar]')!;
+        const inline = [...title.querySelectorAll(selector)];
+        expect(inline).not.toContain(avatar);
+        expect(inline).not.toContain(avatar.parentElement);
+        expect(inline).not.toContain(avatar.firstElementChild);
+        expect(inline.length).toBeGreaterThan(0);
+    });
+
+    it("keeps a card's checkbox on the middle of a control that starts the card", async () => {
+        onPhone();
+        const box = async (card: object) => {
+            cleanup();
+            renderTable(undefined, { columns: [{ ...column('status', 'Status'), ...card }] } as Partial<
+                Resource['table']
+            >);
+            const list = await screen.findByRole('list', { name: 'Posts' });
+            return within(list).getAllByRole('checkbox')[0].parentElement!.classList;
+        };
+        const select = { component: 'SelectColumn', options: [{ value: 'draft', label: 'Draft' }] };
+        expect(await box({ ...select, card: 'title' })).toContain('pointer-coarse:pt-3.5');
+        expect(await box({ ...select, card: 'meta' })).toContain('pointer-coarse:pt-3.5');
+        expect(await box({ card: 'title' })).not.toContain('pointer-coarse:pt-3.5');
     });
 });
 

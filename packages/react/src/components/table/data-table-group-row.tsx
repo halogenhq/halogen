@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/patterns/button';
+import { CELL } from '@/components/table/data-table-cells';
 import type { HeadingLevel } from '@/components/table/list-frame';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
@@ -15,7 +16,14 @@ type GroupProps = {
 function GroupTitle({ title, collapsible, collapsed, onToggle }: GroupProps) {
     if (!collapsible) return <span className="font-medium">{title}</span>;
     return (
-        <Button type="button" variant="ghost" size="sm" className="-ms-2" aria-expanded={!collapsed} onClick={onToggle}>
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ms-2.75"
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+        >
             <ChevronRightIcon
                 aria-hidden="true"
                 className={cn(
@@ -36,9 +44,9 @@ type HeadingProps = GroupProps & {
 export function DataTableGroupRow({ columns, summary, ...group }: HeadingProps & { columns: number }) {
     return (
         <TableRow data-group-row="" className="bg-muted hover:bg-muted">
-            <TableCell colSpan={columns} className="py-1">
+            <TableCell colSpan={columns} className={cn(CELL, 'py-1')}>
                 {/* As wide as the table's box at most, where a table that scrolls is wider. */}
-                <div className="sticky start-2 flex w-fit max-w-[calc(100cqw-(--spacing(4)))] flex-wrap items-center gap-x-3 gap-y-0.5 whitespace-normal">
+                <div className="sticky start-(--select-padding,var(--cell-padding)) flex w-fit max-w-[calc(100cqw-(--spacing(8)))] flex-wrap items-center gap-x-3 gap-y-0.5 whitespace-normal">
                     <GroupTitle {...group} />
                     {summary}
                 </div>

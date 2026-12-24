@@ -23,7 +23,11 @@ export function listFilters(props: FiltersProps, toolbar: boolean) {
     return {
         props: has ? props : undefined,
         beside,
-        inline: <div className="hidden @3xl/list:block">{panel}</div>,
+        inline: (
+            <div data-shown-from="3xl" className="@max-3xl/list:hidden">
+                {panel}
+            </div>
+        ),
         sidebar: side && { side, content: panel },
     };
 }

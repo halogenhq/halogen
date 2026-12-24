@@ -177,6 +177,9 @@ export const RecordCard = memo(
         const byName = new Map(columns.map((column) => [column.name, column]));
         const laidOut = layout?.length ? layout : undefined;
         const image = laidOut ? undefined : cardImage(columns, linkColumn);
+        // On the middle of a control that starts the card, which is higher than a line of text.
+        const first = laidOut ? undefined : firstColumn(columns, linkColumn, rows.linkColumns, record);
+        const startsWithControl = !!first && isControl(first) && !!rows.edit(state, first.name);
         const checkbox = state.canSelect ? (
             <SelectRowCheckbox />
         ) : (
@@ -185,7 +188,11 @@ export const RecordCard = memo(
         const content = (
             <>
                 {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
-                {checkbox && <ItemMedia className="self-start pt-0.5">{checkbox}</ItemMedia>}
+                {checkbox && (
+                    <ItemMedia className={cn('self-start pt-0.5', startsWithControl && 'pt-1.5 pointer-coarse:pt-3.5')}>
+                        {checkbox}
+                    </ItemMedia>
+                )}
                 {image && (
                     <ItemMedia>
                         <CardImage column={image} value={record[image.name]} />
@@ -193,13 +200,22 @@ export const RecordCard = memo(
                 )}
                 {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
                     actions too. A finger's targets reach past the buttons, so there the second line stays beside them. */}
-                <ItemContent className="block min-w-0 space-y-1.5">
-                    <div className="float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5">
+                <ItemContent className="block min-w-0">
+                    <div
+                        className={cn(
+                            'float-end ms-2 -me-1.5 -mt-0.5 -mb-2 flex items-center gap-1 empty:hidden pointer-coarse:mb-1 pointer-coarse:gap-2.5',
+                            startsWithControl && 'mt-0 pointer-coarse:mt-2',
+                        )}
+                    >
                         {rows.expands && rows.expandToggle(state, true)}
                         {rows.actions(state, laidOut ? 'inline' : 'menu')}
                     </div>
                     {laidOut ? (
-                        laidOut.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
+                        laidOut.map((part, index) => (
+                            <div key={index} className={cn(index > 0 && 'mt-1')}>
+                                <Part part={part} columns={byName} record={record} />
+                            </div>
+                        ))
                     ) : (
                         <Placed columns={columns} linkColumn={linkColumn} state={state} isBrief={isBrief} />
                     )}
@@ -222,6 +238,8 @@ export const RecordCard = memo(
         previous.isBrief === next.isBrief &&
         sameRow(previous.state, next.state),
 );
+
+const isControl = ({ component }: Column) => component === 'SelectColumn' || component === 'TextInputColumn';
 
 // An image that titles its card, as its only column does, holds the card's link and shows there alone.
 export function cardImage(columns: Column[], linkColumn: string | undefined) {
@@ -297,6 +315,12 @@ export function placesOf(
     return { title, badge, description, meta };
 }
 
+// The one on the card's first line.
+function firstColumn(...card: Parameters<typeof placesOf>) {
+    const { title, badge, description, meta } = placesOf(...card);
+    return title ?? description ?? badge ?? meta[0];
+}
+
 function Placed({
     columns,
     linkColumn,
@@ -334,10 +358,10 @@ function Placed({
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
                 // rather than to their longest word. They are inline here, so that only the first line makes room for
-                // the actions, but for an icon's row.
+                // the actions, but for a list and for an icon's or an avatar's row.
                 <div
                     data-column={title.name}
-                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_span:has(>svg)]:flex [&_span:not(:has(>svg))]:inline"
+                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_span:has(>svg)]:flex [&_span:not(:has(>svg),[data-cell-list],:has(>[data-slot=avatar]),[data-slot=avatar],[data-slot=avatar]_*)]:inline"
                 >
                     {cardCell(title, record, { withoutDescription: true })}
                 </div>
@@ -346,7 +370,7 @@ function Placed({
                 // The room around it keeps a lead's target clear of the title's and the facts' own.
                 <div
                     className={cn(
-                        'clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
+                        'mt-1 clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground',
                         lead && 'pointer-coarse:py-1.5',
                     )}
                 >
@@ -370,7 +394,7 @@ function Placed({
                 </div>
             )}
             {description && under && (
-                <div className="flex min-w-0 text-muted-foreground">
+                <div className="mt-1 flex min-w-0 text-muted-foreground">
                     <DescriptionCell column={description} record={record} />
                 </div>
             )}
@@ -378,7 +402,8 @@ function Placed({
                 target starts where the menu's ends. */}
             <div
                 className={cn(
-                    'flex min-w-0 items-baseline gap-3 pt-1 empty:hidden',
+                    'flex min-w-0 items-baseline gap-3 empty:hidden',
+                    (title || description) && 'mt-1 pt-1',
                     rows.hasPrimaryAction && !under && !description && 'clear-end pointer-coarse:pt-4',
                 )}
             >

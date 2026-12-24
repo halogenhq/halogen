@@ -267,10 +267,12 @@ export function useRowsContext({
                 withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),
             expands,
             expansion: expansionOf,
-            tint: (record, index) => {
+            tint: (record, index, surface = 'row') => {
                 const color = recordColor(record);
-                if (color) return colorClass(color, 'tint');
-                return resource.table.striped && index % 2 === 1 ? 'bg-muted' : undefined;
+                const isPinned = surface === 'pinned';
+                if (color) return colorClass(color, isPinned ? 'tintOver' : 'tint');
+                if (!resource.table.striped || index % 2 === 0) return undefined;
+                return isPinned ? 'bg-linear-to-r from-muted to-muted' : 'bg-muted';
             },
             click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);

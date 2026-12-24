@@ -183,8 +183,8 @@ export function TextColumnCell({
                         last={column.list || index === limited.length - 1}
                     />
                 ))}
-                {/* A row of boxes has its own gap. */}
-                {more && layout.startsWith('block') ? <> {more}</> : more}
+                {/* The space stands where the boxes flow as text, as in a card's title. */}
+                {more && <> {more}</>}
             </>
         );
         content =
@@ -192,6 +192,7 @@ export function TextColumnCell({
                 <CutText className={type}>{shown}</CutText>
             ) : (
                 <span
+                    data-cell-list={column.list ? '' : undefined}
                     className={cn(layout, type, column.wrap && clamp && LINE_CLAMP)}
                     style={column.wrap ? clamp : undefined}
                 >
@@ -244,7 +245,14 @@ export function TextColumnCell({
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
-                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <Button
+                    variant="link"
+                    size="xs"
+                    // Without the button's own padding and border, its words start where the list's do.
+                    className="-mx-px px-0"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                >
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
