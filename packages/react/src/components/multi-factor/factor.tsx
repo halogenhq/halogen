@@ -19,7 +19,7 @@ export function Factor(props: {
 }) {
     const t = useTranslator();
     return (
-        <div className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
+        <div className="flex items-start gap-3 px-(--card-spacing) py-4 first:pt-0 last:pb-0">
             <span className="mt-0.5 text-muted-foreground" aria-hidden>
                 {props.icon}
             </span>

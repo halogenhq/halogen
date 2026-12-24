@@ -20,20 +20,21 @@ export function Clients({ state, url }: { state: AiAccessState; url: string }) {
     const [revoking, setRevoking] = useState<AiClientItem | null>(null);
 
     return (
-        <FieldSet className="min-w-0">
-            <div className="flex min-w-0 flex-col gap-1">
+        <FieldSet className="min-w-0 gap-0 divide-y">
+            <div className="flex min-w-0 flex-col gap-1 px-(--card-spacing) py-4">
                 <FieldLegend variant="label" className="mb-0">
                     {t('ai.clients.title')}
                 </FieldLegend>
                 <FieldDescription>{t('ai.clients.description')}</FieldDescription>
             </div>
             {state.clients.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('ai.clients.empty')}</p>
+                <p className="px-(--card-spacing) py-4 text-sm text-muted-foreground">{t('ai.clients.empty')}</p>
             ) : (
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col divide-y">
                     {state.clients.map((client) => (
                         <CredentialRow
                             key={client.id}
+                            className="px-(--card-spacing) py-4"
                             icon={
                                 client.logoUrl ? (
                                     <img src={client.logoUrl} alt="" className="size-4 rounded-sm" />

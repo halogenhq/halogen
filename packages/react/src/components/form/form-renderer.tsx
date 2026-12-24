@@ -233,6 +233,7 @@ const Items = memo(function Items({
     flex: row,
     wraps = false,
     className: held,
+    toggleRows = false,
 }: {
     components: Component[];
     columns: PerSize<number>;
@@ -241,6 +242,8 @@ const Items = memo(function Items({
     flex?: Flex;
     wraps?: boolean;
     className?: string;
+    // Draws a toggle that spans the grid as a row of the card, its control at the end.
+    toggleRows?: boolean;
 }) {
     const placeOf = (component: Component): Place => {
         if (wraps) return { className: 'min-w-56 max-w-full' };
@@ -250,7 +253,10 @@ const Items = memo(function Items({
             isBuiltin(component) ? placement(component) : component,
             fallback,
         );
-        return { className: cn(className, held), style: style as CSSProperties };
+        return {
+            className: cn(className, held, toggleRows && isToggleRow(component, fallback) && 'toggle-row'),
+            style: style as CSSProperties,
+        };
     };
     return shownComponents(components, context.operation).map((component, index) => {
         const place = placeOf(component);
@@ -291,6 +297,12 @@ const Items = memo(function Items({
         }
     });
 });
+
+function isToggleRow(component: Component, fallback: ColumnSpan) {
+    if (!isBuiltin(component) || component.component !== 'Toggle' || component.inline === false) return false;
+    const spans = Object.values(component.columnSpan ?? {});
+    return spans.length > 0 ? spans.every((span) => span === 'full') : fallback === 'full';
+}
 
 type ItemProps<C> = { component: C; place: Place; context: FormContext };
 
@@ -553,10 +565,12 @@ function LaidOut({
     components,
     columns: own,
     context,
+    toggleRows,
 }: {
     components: Component[];
     columns?: ResponsiveCount;
     context: FormContext;
+    toggleRows?: boolean;
 }) {
     const columns = useMemo(
         () => (own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns),
@@ -569,6 +583,7 @@ function LaidOut({
                 columns={columns}
                 fallback={columns === context.columns ? 'full' : 1}
                 context={context}
+                toggleRows={toggleRows}
             />
         </GridLayout>
     );
@@ -602,7 +617,12 @@ function FormSection({ component, context }: { component: SectionComponent; cont
             saving={saving}
             nested={context.nested}
         >
-            <LaidOut components={component.children} columns={component.columns} context={nested} />
+            <LaidOut
+                components={component.children}
+                columns={component.columns}
+                context={nested}
+                toggleRows={!!component.aside && operation !== 'view'}
+            />
         </section.SectionLayout>
     );
 }

@@ -429,6 +429,31 @@ describe("FormRenderer's page template", () => {
         expect(card('Kicker')?.parentElement?.closest('[data-halogen-card]')).toBeNull();
     });
 
+    it('draws a toggle that spans an aside section as a row of its card, and one in a column as it is', () => {
+        const toggle = (name: string, props = {}) => ({
+            component: 'Toggle',
+            name,
+            label: name,
+            required: false,
+            ...props,
+        });
+        const full = { columnSpan: { default: 'full' } };
+        const columns = { default: 1, md: 2 };
+        renderIn('page', [
+            {
+                component: 'Section',
+                heading: 'A',
+                aside: true,
+                columns,
+                children: [toggle('row', full), toggle('cell')],
+            },
+            { component: 'Section', heading: 'B', columns, children: [toggle('plain', full)] },
+        ] as Component[]);
+        const row = (name: string) =>
+            !!screen.getByRole('switch', { name }).closest('[data-halogen-field]')?.classList.contains('toggle-row');
+        expect([row('row'), row('cell'), row('plain')]).toEqual([true, false, false]);
+    });
+
     it('adds no card around the components of a form in a modal, which is their frame', () => {
         renderIn('modal');
         expect(card('Title')).toBeNull();

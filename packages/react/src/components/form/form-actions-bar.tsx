@@ -9,9 +9,18 @@ import { useTranslator } from '@/lib/i18n';
 
 // The toasts rise above a `sticky` bar, which stays at the bottom of the window while the form runs past it. On a phone
 // it holds the page's other actions too, behind their menu.
-export function FormActionsBar({ sticky, children }: { sticky: boolean; children: ReactNode }) {
+export function FormActionsBar({
+    sticky,
+    className,
+    children,
+}: {
+    sticky: boolean;
+    // The card's of a `sticky` bar.
+    className?: string;
+    children: ReactNode;
+}) {
     return sticky ? (
-        <StickyActionBar>
+        <StickyActionBar className={className}>
             {children}
             <PageActionsSlot />
         </StickyActionBar>

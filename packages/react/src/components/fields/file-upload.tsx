@@ -1,10 +1,12 @@
 import {
+    avatarClass,
     errorId,
     type FieldProps,
     type FileDetails,
     type FileUpload,
     type UploadTarget,
     formatKilobytes,
+    initials,
 } from '@halogenhq/core';
 import { canShow } from '@halogenhq/core/files';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
@@ -43,6 +45,8 @@ type Props = FieldProps<FileUpload> & {
     details?: Record<string, FileDetails>;
     // The value of the field that `fileNamesField` names: the names that the stored files had, by path.
     names?: unknown;
+    // Whose picture it is, whose initials an empty avatar shows.
+    person?: string;
     // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
 };
@@ -72,7 +76,7 @@ let nextKey = 0;
 // save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { target, path, urls, downloadUrls, details, names, trackUpload } = props;
+    const { target, path, urls, downloadUrls, details, names, person, trackUpload } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
         component;
     const panel = usePanel();
@@ -204,12 +208,13 @@ export function FileUploadField(props: Props) {
             accept={accepted(acceptedFileTypes ?? [], !!image)}
             room={room}
             replacing={replacing}
+            row={layout === 'avatar'}
             invalid={!!error}
             ariaDescribedBy={ariaDescribedBy}
             pastes={!component.withoutPasting}
             onBlur={onBlur}
             onFiles={add}
-            className={cn(layout === 'avatar' && 'flex-1')}
+            className={cn(layout === 'avatar' && 'min-w-0 flex-1')}
         >
             {hints.length > 0 && (
                 <p>
@@ -349,12 +354,18 @@ export function FileUploadField(props: Props) {
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {layout === 'avatar' ? (
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-4">
                     {listed ? (
                         list('flex flex-col gap-2')
                     ) : (
-                        <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <UserIcon aria-hidden="true" className="size-8 text-muted-foreground" />
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
+                                person ? avatarClass(person) : 'bg-muted text-muted-foreground',
+                            )}
+                        >
+                            {person ? initials(person) : <UserIcon className="size-6" />}
                         </span>
                     )}
                     {zone}

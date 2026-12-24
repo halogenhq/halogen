@@ -45,7 +45,7 @@ export function MultiFactorAuthentication({
                     : t('auth.multi_factor.description')
             }
         >
-            <div className="flex flex-col divide-y">
+            <div className="-mx-(--card-spacing) flex flex-col divide-y">
                 {state.app && <AppAuthentication base={base} app={state.app} confirmUrl={state.confirmUrl} />}
                 {state.email && <EmailAuthentication base={base} email={state.email} />}
                 {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} confirmUrl={state.confirmUrl} />}
@@ -75,7 +75,6 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
                             triggers.current[action.name] = element;
                         }}
                         type="button"
-                        size="sm"
                         variant={action.color === 'danger' ? 'destructive' : 'outline'}
                         disabled={runner.running === endpoint}
                         onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
