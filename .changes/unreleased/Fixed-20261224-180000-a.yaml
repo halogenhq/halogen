@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Stopping an impersonation or logging out while the page still connects asks for none of the previous user''s realtime channels.'
+time: 2026-12-24T18:00:00.000000+07:00

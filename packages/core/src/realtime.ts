@@ -8,6 +8,7 @@ import type Pusher from 'pusher-js';
 import type { ChannelAuthorizationCallback } from 'pusher-js';
 import { NOTIFICATION } from './broadcast-events';
 import type { Broadcasting, Notification, SharedProps } from './contract.gen';
+import { memberSignal } from './member-signal';
 import { afterWrites, isWriting, requestJson } from './writes';
 
 export { createLiveRecord, type RecordChange } from './live-record';
@@ -28,7 +29,6 @@ export type Realtime = {
 export function createRealtime({ notify }: { notify: (notification: Notification) => void }): Realtime {
     let connected: Promise<Pusher> | undefined;
     let authEndpoint = '';
-    let authorizations = new AbortController();
     // The props that events fed during a write, which reload together once it lands, but those that it reloaded.
     const held = new Set<string>();
 
@@ -45,7 +45,7 @@ export function createRealtime({ notify }: { notify: (notification: Notification
                     requestJson<Parameters<ChannelAuthorizationCallback>[1]>({
                         method: 'post',
                         url: authEndpoint,
-                        signal: authorizations.signal,
+                        signal: memberSignal(),
                         data: { socket_id: socketId, channel_name: channelName },
                     })
                         .then((authorization) => callback(null, authorization))
@@ -60,23 +60,9 @@ export function createRealtime({ notify }: { notify: (notification: Notification
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) notify(detail.payload as Notification);
         });
-        // A channel authorized as the user who logs out, or whose impersonation ends, isn't the next one's.
-        router.on('start', ({ detail: { visit } }) => {
-            const path = visit.url.pathname;
-            if (
-                (visit.method === 'post' && path.endsWith('/logout')) ||
-                (visit.method === 'delete' && path.endsWith('/impersonation'))
-            )
-                authorizations.abort();
-        });
-        router.on('location', ({ detail: { url } }) => {
-            if (/\/impersonation\/[^/]+$/.test(url.pathname)) authorizations.abort();
-        });
         router.on('beforeUpdate', ({ detail }) => {
             const next = (detail.page.props as Partial<SharedProps>).panel?.broadcasting?.authEndpoint;
-            if (!next) return;
-            authEndpoint = next;
-            if (authorizations.signal.aborted) authorizations = new AbortController();
+            if (next) authEndpoint = next;
         });
         router.on('live', ({ detail }) => {
             if (!isWriting()) return;
