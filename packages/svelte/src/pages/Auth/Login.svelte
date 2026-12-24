@@ -71,13 +71,13 @@
     const onLabel = $derived(form.components.some(hasRoomForLink));
     const store = useFormStore(() => ({ components, operation: 'create' }));
     const processing = useFormSelector(store, (form) => form.processing);
-    let focused = $state<string>();
+    // Before the fields mount, whose autofocus would take the focus from the plain form's field.
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    const focused = active instanceof HTMLInputElement && active.closest(FRAME) ? active.name : undefined;
 
     onMount(() => {
         const plain = document.querySelector<HTMLFormElement>(FRAME);
         if (!plain) return;
-        const active = document.activeElement;
-        if (active instanceof HTMLInputElement && plain.contains(active)) focused = active.name;
         const { fields } = store.getSnapshot();
         for (const [name, value] of Object.entries(frameDraft(new FormData(plain), panel.current.loginField))) {
             if (fields.some((field) => field.name === name)) store.setValue(name, value);
