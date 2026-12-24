@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/core';
 import type { Page, ReloadOptions } from '@inertiajs/core';
+import { screen, waitFor } from '@testing-library/svelte';
 import { announce } from '@ui-sdk/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import NotificationBell from '@/components/database-notifications-trigger/notification-bell.svelte';
@@ -26,4 +27,13 @@ it('reads out a rise that a poll finds, once its page has shown', async () => {
 
     await reload().onSuccess!(answer(1));
     expect(announce).toHaveBeenCalledOnce();
+});
+
+it("names the drawer by its title once the drawer's code takes its placeholder's place", async () => {
+    vi.spyOn(router, 'reload').mockImplementation(() => {});
+    const props = { settings: { pollingInterval: null }, placement: 'topbar', count: 3 };
+    render(NotificationBell, props as never);
+    screen.getByRole('button', { name: 'Notifications, 3 unread' }).click();
+    await screen.findByText('Loading notifications…');
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy());
 });

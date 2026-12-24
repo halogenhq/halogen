@@ -11,20 +11,25 @@
 
     $effect(() => {
         if (Loaded || failure) return;
-        let isShown = true;
+        let isWaiting = true;
+        const stopWaiting = untrack(() => wait?.());
+        // With the part, so that the fallback goes before what the part draws in its place comes, such as a dialog's
+        // title.
+        const settle = () => {
+            if (isWaiting) stopWaiting?.();
+            isWaiting = false;
+        };
         void part.start().then(
             (component) => {
-                if (isShown) Loaded = component;
+                if (isWaiting) Loaded = component;
+                settle();
             },
             (error: unknown) => {
-                if (isShown) failure = { error };
+                if (isWaiting) failure = { error };
+                settle();
             },
         );
-        const done = untrack(() => wait?.());
-        return () => {
-            isShown = false;
-            untrack(() => done?.());
-        };
+        return () => untrack(settle);
     });
 
     // The boundary around the part takes what it throws as it draws.
