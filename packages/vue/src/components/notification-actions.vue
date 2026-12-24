@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { toastErrors } from '@/lib/writes';
 
-// The actions alone, which the caller lays out in its own row, beside a toast's own button. The renderer leaves out an action whose URL could run
-// script, as the server refuses it. An action's URL into the panel is an Inertia visit, any other a plain link, which
-// opens after `onAction` unless it prevents the click's default. A run passes `run`, which the callback calls once its
+// The actions alone, which the caller lays out in its own row, beside a toast's own button. The renderer leaves out an
+// action whose URL could run script, as the server refuses it. An action's URL into the panel is an Inertia visit, any
+// other a plain link, which opens after `onAction` unless it prevents the click's default. A run passes `run`, which the callback calls once its
 // own request is done, since the run's visit would cancel a visit still on its way.
 const { actions, panelPath, onAction, onFailure, onClose } = defineProps<{
     actions: Action[];
@@ -26,8 +26,9 @@ const viewOf = (action: Action) => action.view ?? 'link';
 const classOf = (action: Action) => {
     const view = viewOf(action);
     return cn(
-        // A link keeps the row's height, and reaches the target size beyond its box.
+        // A link keeps the row's height, reaches the target size beyond its box, and takes the primary that reads as text.
         view === 'link' && 'px-0',
+        view === 'link' && 'text-primary-text',
         action.color && colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
     );
 };
@@ -72,6 +73,7 @@ const linkOf = (action: Action, url: string) =>
         <Button
             :variant="variantOf(action)"
             :size="viewOf(action) === 'iconButton' ? 'icon-sm' : 'sm'"
+            :data-size="viewOf(action) === 'iconButton' ? 'icon-sm' : 'sm'"
             :class="classOf(action)"
             :aria-label="viewOf(action) === 'iconButton' ? action.label : undefined"
             :title="action.tooltip ?? (viewOf(action) === 'iconButton' ? action.label : undefined)"

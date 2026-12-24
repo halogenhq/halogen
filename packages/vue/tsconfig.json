@@ -10,6 +10,7 @@
         "strict": true,
         "resolveJsonModule": true,
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "skipLibCheck": true,
         "paths": {
             "@/*": ["./src/*"]
@@ -21,5 +22,5 @@
         "fallthroughAttributes": true,
         "dataAttributes": ["data-*"]
     },
-    "include": ["src", "preview", "vite.preview.config.ts", "vitest.config.ts", "vitest.setup.ts"]
+    "include": ["src", "preview", "lucide.config.ts", "vite.preview.config.ts", "vitest.config.ts", "vitest.setup.ts"]
 }

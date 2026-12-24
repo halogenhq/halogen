@@ -4,16 +4,13 @@ import type { IconNode } from '@halogenhq/core/registry';
 // Starts the name of an icon of the host's asset module.
 const CUSTOM = 'custom:';
 
-// Lucide's drawings that no response carried, such as one that only a host's component names, each from its own module
-// and once for the session.
-const lucide = new Map<string, Promise<IconNode>>();
+// Lucide's drawings that no response carried, such as one that only a host's component names, each once for the session.
+const lucide = new Map<string, Promise<IconNode | undefined>>();
 
-function lucideNode(name: string): Promise<IconNode> {
+function lucideNode(name: string) {
     let loading = lucide.get(name);
     if (!loading) {
-        loading = import(`@lucide/vue/dist/esm/icons/${name}.mjs`).then(
-            (module: { __iconData: { node: IconNode } }) => module.__iconData.node,
-        );
+        loading = import('@/lib/lucide-icons').then(({ loadLucideNode }) => loadLucideNode(name));
         lucide.set(name, loading);
         loading.catch(() => lucide.delete(name));
     }
@@ -28,9 +25,10 @@ import { Icon as NodeIcon } from '@lucide/vue';
 import { shallowRef, watchPostEffect } from 'vue';
 import { useIsHydrated } from '@/lib/use-hydrated';
 
-// An icon is drawn from the server's drawing, lucide's or an icon set's, and a host's as lucide draws its own, with its
-// place empty, or its `missing` slot in it, when no asset module registers it or lucide has no such icon. A name that no response carried the drawing of, such as one that only
-// a host's component gives, loads in the browser, and its place keeps the icon's size meanwhile.
+// An icon is drawn from the server's drawing, lucide's or an icon set's, and a host's as lucide draws its own. A name
+// that no response carried the drawing of, such as one that only a host's component gives, loads in the browser, and its
+// place keeps the icon's size meanwhile. The `missing` slot shows for a name that no asset module registers and lucide
+// doesn't have.
 const { name } = defineProps<{ name: IconName }>();
 
 const hydrated = useIsHydrated();

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { lucideIcons } from './lucide.config.ts';
 
 // `@halogenhq/core` resolves to its sources, so that the tests run the workspace's core.
 const source = '@halogenhq/source';
@@ -21,7 +22,10 @@ declare module 'vitest' {
 export default defineConfig({
     plugins: [vue()],
     resolve: {
-        alias: [{ find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],
+        alias: [
+            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+            { find: 'lucide', replacement: lucideIcons },
+        ],
         conditions: [source, ...defaultClientConditions],
     },
     ssr: { resolve: { conditions: [source, ...defaultServerConditions] } },
