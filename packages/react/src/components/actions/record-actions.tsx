@@ -130,16 +130,16 @@ export function RowActions(props: RowProps) {
     };
     return (
         <div className="flex items-center justify-end gap-1">
-            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(outlined(item), 0, drawn))}
+            {only !== 'menu' && slot(slots.primary, reserved.primary, (item) => trigger(quiet(item), 0, drawn))}
             {only !== 'primary' && slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
     );
 }
 
-// A row's one button is neutral, so that a page of them stays quieter than its titles. The action's color fills the
-// button that confirms it.
-function outlined(item: ActionItem): ActionItem {
-    return 'group' in item || item.view ? item : { ...item, view: 'button', color: undefined, outlined: true };
+// A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
+// fills the button that confirms it.
+function quiet(item: ActionItem): ActionItem {
+    return 'group' in item || item.view ? item : { ...item, view: 'link', size: item.size ?? 'md', color: undefined };
 }
 
 type Drawn = ActionRun & {

@@ -214,7 +214,6 @@ export function DataTableBulkBar({
                 state={state}
                 view={bulk ? 'link' : 'button'}
                 bulk={bulk}
-                withIcon={!bulk}
                 running={isRunning(action)}
                 onRun={(element) => run(action, element)}
             />

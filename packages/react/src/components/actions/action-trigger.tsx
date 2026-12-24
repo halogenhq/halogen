@@ -35,8 +35,6 @@ type TriggerProps = {
     // The trigger is where the focus returns once the action's modal closes.
     onRun: (trigger: HTMLElement) => void;
     bulk?: boolean;
-    // Whether a built-in action's button shows its icon beside its label, as in a page's header.
-    withIcon?: boolean;
     // The model a built-in create makes, which names the trigger "New :label".
     modelLabel?: string;
 } & Place;
@@ -164,7 +162,6 @@ export function ActionTrigger({
     running,
     onRun,
     bulk,
-    withIcon = false,
     joined,
     modelLabel,
     inline,
@@ -180,13 +177,11 @@ export function ActionTrigger({
     // Only an icon can stand for the label, so an action without one shows its label at every width.
     const action = { ...shown, labeledFrom: builtin || shown.icon ? shown.labeledFrom : undefined };
     const { labeledFrom } = action;
-    const hasIcon = builtin ? view === 'iconButton' || !!labeledFrom || withIcon : !!action.icon;
+    const hasIcon = builtin ? view === 'iconButton' || !!labeledFrom : !!action.icon;
     const icon = hasIcon ? (
         <ActionIcon
             action={action}
-            className={
-                builtin && !withIcon && view !== 'iconButton' && labeledFrom ? ICON_UNTIL[labeledFrom] : undefined
-            }
+            className={builtin && view !== 'iconButton' && labeledFrom ? ICON_UNTIL[labeledFrom] : undefined}
         />
     ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.

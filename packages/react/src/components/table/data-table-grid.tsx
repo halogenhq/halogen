@@ -87,7 +87,7 @@ const ALIGNMENTS: Record<Alignment, string> = {
 
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
 const CELL_PADDING = '[--cell-padding:0.75rem] data-tight:[--cell-padding:0.5rem]';
-const CELL = 'px-(--cell-padding)';
+const CELL = 'px-(--cell-padding) has-[[data-cell-description]]:py-2.5';
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
@@ -110,9 +110,10 @@ const HEAD_SURFACE = 'bg-muted dark:bg-card dark:bg-linear-to-r dark:from-muted/
 const HEADER =
     'relative z-3 [&_th]:translate-y-(--table-head-offset) [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
-// The selection's bar, over the columns' names but not the checkbox before them, and above the header's own layers.
+// The selection's bar, over the header but not the checkbox before the names, and above the header's own layers. It
+// stands on the names' row, and the groups' above is blank under it.
 const COVER =
-    'absolute start-(--table-head-start) end-0 top-(--table-head-top) z-5 h-(--table-head-height) translate-y-(--table-head-offset)';
+    'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset) pt-(--table-head-top)';
 
 const VISIBLE_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:table-cell',
@@ -153,6 +154,8 @@ type Props = {
     };
     isCollapsed: (group: RecordGroup | null) => boolean;
     empty: ReactNode;
+    // Whether the header stays over an empty table, whose records a search, a filter or a tab leaves out.
+    keepsHeader?: boolean;
     // Where the rows send their order as they move: `{panel}/{resource}`.
     reordering?: { base: string };
 };
@@ -172,6 +175,7 @@ export function DataTableGrid({
     groupProps,
     isCollapsed,
     empty,
+    keepsHeader = false,
     reordering,
 }: Props) {
     const t = useTranslator();
@@ -182,7 +186,7 @@ export function DataTableGrid({
     const frame = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
     const cover = useRef<HTMLDivElement>(null);
-    const headless = !loading && table.getRowModel().rows.length === 0;
+    const headless = !loading && !keepsHeader && table.getRowModel().rows.length === 0;
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
     const { columnPinning } = table.state;
@@ -418,8 +422,9 @@ export function DataTableGrid({
                 />
             ) : (
                 <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={columns.length} className="whitespace-normal">
-                        {empty}
+                    <TableCell colSpan={columns.length} className="p-0 whitespace-normal">
+                        {/* In the middle of the table's box, however wide the columns are. */}
+                        <div className="sticky start-0 w-[100cqw] p-2">{empty}</div>
                     </TableCell>
                 </TableRow>
             )}
@@ -460,7 +465,7 @@ export function DataTableGrid({
                     <caption tabIndex={-1} className="sr-only">
                         {heading ?? resource.navigationLabel}
                     </caption>
-                    {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
+                    {/* Without a record yet, the empty state stands alone. */}
                     {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
                     its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
                     <TableHeader ref={head} data-halogen-table-header="" hidden={headless} className={HEADER}>
@@ -759,7 +764,11 @@ function pinnedInset(column: TableColumn): CSSProperties {
 
 function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {
     return Array.from({ length: rows }, (_, row) => (
-        <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
+        <TableRow
+            key={row}
+            aria-hidden={row > 0 ? true : undefined}
+            className="h-10 group-data-[halogen-density=comfortable]/table:h-12 hover:bg-transparent"
+        >
             {Array.from({ length: columns }, (_, column) => (
                 <TableCell key={column} className={CELL}>
                     <Skeleton className="h-4 w-full max-w-48" />

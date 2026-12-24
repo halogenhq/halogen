@@ -2014,7 +2014,7 @@ describe('a table too narrow for its actions’ words', () => {
         // The box scrolls while a row spells an action out.
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-            return this.querySelector('[data-record-row] [data-halogen-button=outline]') ? needed : 700;
+            return this.querySelector('[data-halogen-button=link]') ? needed : 700;
         });
         renderTable(
             undefined,
@@ -2079,7 +2079,7 @@ describe('a table too narrow for its actions’ words', () => {
         const resize = (box: number, needed: number) => {
             vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box);
             vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-                return this.querySelector('[data-record-row] [data-halogen-button=outline]') ? needed : box;
+                return this.querySelector('[data-halogen-button=link]') ? needed : box;
             });
             act(() => resized.forEach((callback) => callback()));
         };
@@ -2161,7 +2161,7 @@ describe('the empty state', () => {
         expect(await screen.findByText('No posts')).toBeTruthy();
     });
 
-    it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
+    it('stands under the columns’ header after a search that found nothing, and offers to clear it', async () => {
         const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
         await act(async () => {
             renderTable(
@@ -2175,7 +2175,7 @@ describe('the empty state', () => {
             await vi.dynamicImportSettled();
         });
         const table = screen.getByRole('table');
-        expect(within(table).queryAllByRole('columnheader')).toHaveLength(0);
+        expect(within(table).getByRole('columnheader', { name: 'Title' })).toBeTruthy();
         expect(screen.getByText('No posts match')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
         expect(onGet).toHaveBeenCalled();

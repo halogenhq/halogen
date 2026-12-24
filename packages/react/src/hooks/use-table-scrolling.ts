@@ -97,8 +97,8 @@ export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
 // table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
-// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header's last row, the columns' names,
-// from the end of its checkbox's cell.
+// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
+// cell, and stands on its last row, the columns' names.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,
@@ -124,7 +124,7 @@ export function useStickyHeader(
             if (!cover.current) return;
             cover.current.style.setProperty('--table-head-offset', `${offset}px`);
             cover.current.style.setProperty('--table-head-top', `${height - names}px`);
-            cover.current.style.setProperty('--table-head-height', `${names}px`);
+            cover.current.style.setProperty('--table-head-height', `${height}px`);
             cover.current.style.setProperty('--table-head-start', `${start}px`);
         };
         const schedule = () => {

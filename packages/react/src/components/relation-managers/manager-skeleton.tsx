@@ -8,10 +8,12 @@ const SKELETON_ROWS = 3;
 export function TableSkeleton({ label }: { label: string }) {
     const t = useTranslator();
     return (
-        <div className="flex flex-col gap-3 rounded-lg border p-4" aria-busy>
+        <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card" aria-busy>
             <span className="sr-only">{t('table.loading', { label })}</span>
             {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                <Skeleton key={row} aria-hidden className="h-6 w-full" />
+                <div key={row} aria-hidden className="flex h-10 items-center px-4">
+                    <Skeleton className="h-4 w-full" />
+                </div>
             ))}
         </div>
     );

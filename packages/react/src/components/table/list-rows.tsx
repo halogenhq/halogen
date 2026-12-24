@@ -50,5 +50,12 @@ export function ListRows({
                 groupLevel={groupLevel}
             />
         );
-    return <DataTableGrid {...grid} empty={empty} reordering={reordering} />;
+    return (
+        <DataTableGrid
+            {...grid}
+            empty={empty}
+            keepsHeader={emptyState.narrowed || !!emptyState.tab}
+            reordering={reordering}
+        />
+    );
 }

@@ -121,7 +121,6 @@ export function HeaderActionBar({
             action={{ ...action, size: action.size ?? size, ...style }}
             state={states[action.name]}
             view="button"
-            withIcon={isPage}
             running={running === action.name}
             onRun={(element) => run(action, element)}
         />
