@@ -6,7 +6,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every language's builders produce the same versioned JSON schema. Inertia delivers it as props and a renderer draws the panel.
 - `contract/v1` defines everything on the wire in JSON Schema. Test each backend's types against it and generate the frontend types from it.
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
-- Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer. React (`@halogenhq/react`) is the only one shipped. Put framework-independent code in `@halogenhq/core` (D57).
+- Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer: React (`@halogenhq/react`), Vue (`@halogenhq/vue`) or Svelte (`@halogenhq/svelte`). The three draw the same panel, so a change to one goes into all three. Put framework-independent code in `@halogenhq/core` (D57).
 
 Rust and Go ship together, and Laravel PHP is next (P78). `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
@@ -16,7 +16,7 @@ Each implementation has its own directory, toolchain and guide. **Read a languag
 
 | Language | Guide | `language` | Framework | Packages |
 |---|---|---|---|---|
-| [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` |
+| [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `halogen-vue` and `halogen-svelte` |
 | [Laravel Go](https://laravel.com/go) | [`go/AGENTS.md`](go/AGENTS.md) | `go` | The module `go.laravel.com` | The module `halogenhq.dev/halogen` |
 | [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogen/halogen` |
 
@@ -39,7 +39,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and the MCP conformance suite's authorization-server scenarios, against the Forge that `HALOGEN_LANGUAGE` names |
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
-| `packages/react` | `@halogenhq/react`: pages, layouts, components, hooks, the generators' stubs in `stubs/` and the docs' frontend samples in `samples/` |
+| `packages/react`, `packages/vue`, `packages/svelte` | The renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte`, laid out alike: pages, layouts, components, hooks, the generators' stubs in `stubs/` and the docs' frontend samples in `samples/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
 | `docs` | Each page once, in `<section>/<page>.md`, rendered for each language (D89). `meta.json` orders the sections and each section's `meta.json` its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists the pages and sections that a language doesn't render yet, each with its task |
 | `.changes` | The [changelog](#changelog): an entry a file in `unreleased/`, a file for each release, and `header.md`. `.changie.yaml` holds the format |
@@ -155,7 +155,7 @@ Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen
 
 - Use the contract's Inertia name for a page (`Halogen/Resources/Index`). Give pages and layouts PascalCase filenames (`pages/Resources/Index.tsx`) and default exports. Use kebab-case filenames and named exports everywhere else.
 - Generate wire types in core from the contract. Type a host component from the `<name>.schema.json` file the generators put beside it.
-- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderer.
+- Give every string the renderer displays a key in core's `lang/en.json` (D17). Oxlint enforces `i18next/no-literal-string` in core and the renderers.
 - Send toasts together in the flash's `toasts` array.
 
 ### Docs and skills
@@ -210,8 +210,8 @@ Load the relevant skill before working in an area. The root skills cover Halogen
 | `halogen-frontend` | `packages/*`, the npm workspace, the bundle and its copies |
 | `testing-halogen` | Every suite, in every language, and the browser's |
 | `writing-halogen-docs` | Pages and navigation in `docs/`, language blocks and spans, Shop samples, previews and checks for every rendering |
-| `ui-sdk` | Any interactive control on `@ui-sdk/core` and `@ui-sdk/react`. Linked from the package |
-| `table-state` | TanStack Table's state. Linked from `@tanstack/react-table`; `halogen-frontend` says where Halogen differs |
+| `ui-sdk` | Any interactive control on `@ui-sdk/core` and its React, Vue and Svelte packages. Linked from the core package |
+| `table-state` | TanStack Table's state. Linked from `@tanstack/react-table`; `halogen-frontend` says where Halogen and the other renderers differ |
 | `cf-cli` | The deploy in `rust/examples/demo/deploy/cloudflare`, with the `cf` that its `package.json` pins. From cloudflare/skills, at the commit in `skills-lock.json` |
 
 - Each implementation carries an unchanged copy of the skills from its Laravel application skeleton (MIT). Match them to the framework version that its lock or manifest resolves. When raising that version, copy the whole directory from the matching skeleton commit in the same change. Never take the skeleton's latest commit independently. The skeleton has a tag for each Laravel release, and its `0.x` goes with the framework's.

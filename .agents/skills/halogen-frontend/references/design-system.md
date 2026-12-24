@@ -50,7 +50,7 @@ A pinned part takes `z-10`, a bar over it `z-20`, and the page's own layers more
 
 ## Stylesheets
 
-- **`app.css`** is the renderer's, and the host's entry as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, the preset and the tokens, and names the renderer's sources.
+- **`app.css`** is the renderer's, and the host's entry, such as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, the preset and the tokens, and names the renderer's sources.
 - **A host's theme** (`Panel::theme`) imports `app.css`, adds its own sources and replaces it in the page, so that one pass orders every utility.
 - **A theme preset** (`Panel::theme_preset`) is a crate's or a Go module's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script, and it keeps to the theme contract (D66).
 - **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copy in `rust/halogen/resources/`, which `theme-contract.test.ts` and the crate's own test hold to core. A rename or a removal starts the next version, with Rust's `theme::CONTRACT` and Go's `bundle.ThemeContract`.

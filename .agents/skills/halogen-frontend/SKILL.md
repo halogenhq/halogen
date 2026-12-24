@@ -1,6 +1,6 @@
 ---
 name: halogen-frontend
-description: Develops Halogen's npm packages. Covers the framework-free core, the React renderer and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and their sizes, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/ and go/.
+description: Develops Halogen's npm packages. Covers the framework-free core, the React, Vue and Svelte renderers and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and their sizes, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/, go/ and php/.
 ---
 
 # Developing Halogen's frontend
@@ -10,7 +10,7 @@ Start with the package that owns the change (D57).
 | Package | Responsibility |
 |---|---|
 | `packages/core` (`@halogenhq/core`) | The wire types, shared rules, stores, sessions, registry, custom element contract, colours, tokens, pattern styles and the English and Vietnamese catalogs (D82) |
-| `packages/react` (`@halogenhq/react`) | Pages, layouts, components and hooks over core |
+| `packages/react`, `packages/vue`, `packages/svelte` (`@halogenhq/<renderer>`) | The renderers: pages, layouts, components and hooks over core, in one framework each |
 | `packages/conformance` (`@halogenhq/conformance`) | The suites every renderer passes |
 
 Use `halogen-components` for a feature from builder to demo and `testing-halogen` to choose its tests. The backend package skills cover assets, import maps and page props.
@@ -31,16 +31,16 @@ One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, 
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
-- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
+- `npm run watch --workspace @halogenhq/react` builds the panel into `packages/react/dist/panel` on each change. `npm run preview --workspace @halogenhq/vue`, or `@halogenhq/svelte`, serves each frozen scene beside React's drawing of it. To see a change in The Forge, run `npm run copies`, which builds it whole and copies it into every backend, then set `APP_DEBUG=true` in `rust/examples/demo/.env`, which serves the crate's bundle from disk, or build the Go Forge again, which embeds it. `npm run copies:restore` puts the committed copies back.
 
 ## The framework boundary
 
-The contract, the conformance data outside the browser suite, `@halogenhq/core`, `@halogenhq/conformance`, the neutral crates and Go outside `go/react` and `go/examples` name no UI framework, adapter or framework library, in code, comments, data, stubs or tests. Review holds the words. Two checks hold the code:
+The contract, the conformance data outside the browser suite, `@halogenhq/core`, `@halogenhq/conformance` and each backend's packages outside its renderers' (`rust/halogen-<renderer>`, `go/<renderer>`, `php/<renderer>`) and its examples name no UI framework, adapter or framework library, in code, comments, data, stubs or tests. Review holds the words. Two checks hold the code:
 
 - `no-restricted-imports` in the root `.oxlintrc.json`, which refuses a framework's import outside a renderer.
 - `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package.
 
-Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers, `yjs` and the framework-free packages of TipTap for the rich editor. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
+Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers, `yjs` and the framework-free packages of TipTap for the rich editor. A rule that the renderers share belongs in core, with its dependency and its test. A renderer imports it from core, with no alias or re-export in between.
 
 | Concern | Owner |
 |---|---|
@@ -118,7 +118,30 @@ An asset module registers without importing a framework, and the import map give
 - **An element** gets its props as properties, before it connects and on each render. `elements.ts` is its contract: the property names that differ, `halogen-change`, `halogen-layout`, and a layout's `child-<n>` slots. Every renderer implements it, and `runElements` checks it.
 - **A screen's `widget` part** draws a host's widget by the `component` that its part names, with `{ widget, data }`, as the dashboard does.
 
-## The renderer
+## The renderers
+
+React, Vue and Svelte draw the same panel, from the same schema, with the same words, classes, focus and keys. A change to what one draws goes into all three in the same pull request, and the corpus, which each draws in its tests, holds them together. Start with React, whose files the others follow name by name.
+
+This skill and its references name React's files and hooks. The others have them at the same path, with these differences:
+
+| | React | Vue | Svelte |
+|---|---|---|---|
+| A component | `text-entry.tsx`, with named exports | `text-entry.vue`. A React file of several components is a folder of its name, with a file each and an `index.ts` | As Vue, in `.svelte` |
+| A page | `pages/Resources/Index.tsx` | `pages/Resources/Index.vue` | `pages/Resources/Index.svelte` |
+| A hook | `hooks/use-selection.ts` | A composable, `lib/use-selection.ts` | A rune module, `lib/use-selection.svelte.ts` |
+| What a hook returns | The value | A ref or a computed | An object with `current` |
+| A changing value that a hook takes | The value, on each render | A ref or a function | A function |
+| Content that a component takes | A prop or `children` | A slot | A snippet |
+| A page's layout | A property of the component | `defineOptions({ layout })` | `layout`, exported from `<script module>` |
+| A lazy part | `lazyExport(load, 'Part')` under `suspense.tsx` | `lazyPart(load)` under `suspense.vue` | `lazyPart(load, 'Part')` under `suspense.svelte` |
+| A core session | `useSnapshot`, over `useSyncExternalStore` | `useSnapshot`, a computed over a shallow ref | `useSnapshot`, a `$derived` over `$state.raw` |
+| The panel's contexts | `PanelProvider` | `providePanel(app)` | `providePanel()` |
+| Text that may differ as it hydrates | `suppressHydrationWarning` | `data-allow-mismatch` | Nothing to write |
+| Tests | Testing Library for React, `.test.tsx` | Testing Library for Vue, `.test.ts` | Testing Library for Svelte, `.svelte.test.ts` where the test holds runes |
+
+- **Write each in its own idiom,** and never copy React's memoization. Vue and Svelte follow what a component reads, so `memo` and `useCallback` have no counterpart, and `useMemo` is a `computed` or a `$derived`.
+- **A rule of data that you would write three times** goes to core first, with its test.
+- **A bug in one** is looked for in the other two.
 
 | Path in `packages/react/src` | What it holds |
 |---|---|
@@ -134,7 +157,7 @@ An asset module registers without importing a framework, and the import map give
 | `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `page-chunks.ts`, `cn.ts` |
 | `../preview/`, `../stubs/` | The docs' frame, and the source of the generators' templates |
 
-- **Names.** Pages are PascalCase, after their page component. Everything else is kebab-case with named exports, and pages and layouts are default exports.
+- **Names.** Pages are PascalCase, after their page component. Everything else is kebab-case. In React it has named exports, and pages and layouts are default exports.
 - **Pages.** `lib/pages.ts` has a loader for each `PageComponent`, and `tsc` fails without one. A page imports its layout and sets it as Inertia's `layout`, with the layout's props from its own.
 - **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers. `Suspense` also keeps a part whose code didn't load in its place with **Try again** (`error-boundary.tsx`), and the layouts keep a page that throws. A part that the response names also starts before it draws ([The bundle](#the-bundle)), and its fallback has its size.
 - **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token. It goes out at once, beside any visit.
@@ -144,7 +167,7 @@ An asset module registers without importing a framework, and the import map give
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
 
-`src/index.ts` is the host's API: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
+`src/index.ts` is the host's API, with the same names in every renderer: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
 
 ## Pages and the shell
 
@@ -155,7 +178,7 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows a skeleton after `SLOW_VISIT_DELAY`, headed by the label of the navigation's item when it goes to one. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
-- **`PanelProvider`** provides them, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
+- **`PanelProvider`** provides them in React, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
 - **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders, with and without an assistant.
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes. `ShellSidebarProvider` collapses it below `xl` while the side panel is docked, unless the user opens it, and gives back the user's own choice as the panel closes.
@@ -201,7 +224,7 @@ A screen is a page that the assistant composed, kept as queries and resolved for
 
 ## Rendering on the server
 
-`src/ssr.ts` renders the panel's pages for `Panel::ssr`. `vite.ssr.config.ts` builds it into `dist/ssr/ssr.js`, one file with every package in it, which Node runs alone. Only a host that renders on the server embeds it: `halogen-react` has it behind the `ssr` feature, and Go in the package `react/ssr`. `app.tsx` and `ssr.ts` share `lib/panel-app.tsx`, so the browser takes over the tree that the server drew.
+`src/ssr.ts` renders the panel's pages for `Panel::ssr`. `vite.ssr.config.ts` builds it into `dist/ssr/ssr.js`, one file with every package in it, which Node runs alone. Only a host that renders on the server embeds it: each renderer's crate has it behind the `ssr` feature, and Go in the renderer's package `ssr`, such as `react/ssr`. `app.tsx` and `ssr.ts` share `lib/panel-app.tsx`, so the browser takes over the tree that the server drew.
 
 - **No DOM in a render.** A component reads `window`, `document` and storage in an effect or a handler only, and a module reads none of them as it loads. `pageAddress()` and `resolveUrl(url)` of core stand for `window.location`, and `lib/body.ts` is the container of a popup.
 - **What only the browser knows** comes after hydration: `useBrowserState(rendered, read)` for a kept state, `useIsHydrated()` for anything else, both in `hooks/use-hydrated.ts`, and a server snapshot for `useSyncExternalStore`. The server draws at the width of a desk.
@@ -240,7 +263,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
 
-In React, `usePolling` is the one way to poll: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
+`usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
@@ -283,16 +306,16 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 - **Read** messages through `useTranslator()` in a component and `translator(props)` in a layout. Replace UI SDK and registry defaults at the call site. The lint rule `i18next/no-literal-string` catches literal text.
 - **Test** with `registerCatalog(url, messages)`, using `english` or `catalogOf(overrides)` from `src/test/catalog.ts` and core's `wordsOf(locale, messages)`. Backend tests check the keys they read. Both Forges check Vietnamese coverage against core's English keys. The boot check covers every locale a registered plugin catalog supplies (#821).
 
-- **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react` is of the same release.
+- **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react`, `@lucide/vue` and `@lucide/svelte` are of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
-- `Icon` draws a kept drawing, and a host's `custom:` one, with lucide-react's `<Icon>`. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
+- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
 
 ## The bundle
 
-`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config builds [`ssr.js`](#rendering-on-the-server) into `dist/ssr`. `writing-halogen-rust-packages` describes what the crate does with each.
+Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-<renderer>/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config builds [`ssr.js`](#rendering-on-the-server) into `dist/ssr`. `writing-halogen-rust-packages` describes what the crate does with each.
 
-- **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
-- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, `app`, `base`, the named `icons`, `form`, `panel`, `overlays`, `records`, `lists`, `record-form`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`, with no `icons`: `base` names the icons that the form draws, which the panel's pages draw too, and `icons` takes the rest that two chunks share. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create and Edit and `record` for View. `panel` holds core's `formatted-date` and `progress`, which a stat and a column both use, so that a widget waits for no list's chunk. A record page's relation managers load with the page that has them, from a chunk of their own, since their tabs import the form's group. `overlays` holds what every modal, confirmation and dialog draws, which load together on a page's first one.
+- **The shared modules** are core, its registry, Inertia's core and its adapter for the framework, the renderer's host API, TipTap's core and the framework itself, with what its compiler imports: `react/jsx-runtime`, or Svelte's `svelte/internal/*`. A module that a host must share joins the config and both backends' lists.
+- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: the framework's (`react`, in React's), `app`, `base`, the named `icons`, `form`, `panel`, `overlays`, `records`, `lists`, `record-form`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`, with no `icons`: `base` names the icons that the form draws, which the panel's pages draw too, and `icons` takes the rest that two chunks share. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create and Edit and `record` for View. `panel` holds core's `formatted-date` and `progress`, which a stat and a column both use, so that a widget waits for no list's chunk. A record page's relation managers load with the page that has them, from a chunk of their own, since their tabs import the form's group. `overlays` holds what every modal, confirmation and dialog draws, which load together on a page's first one.
 - **`base` holds the registry's input group and its textarea,** which the assistant's and a discussion's composers draw, so that neither composer loads the form's group.
 - **Prefetch links carry `crossorigin`,** since a module's import is a CORS request, which reuses a prefetched file only of the same mode. Without it, each chunk that a page prefetches and then imports is fetched twice.
 - **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
@@ -353,7 +376,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
 | `eslint-plugin-better-tailwindcss` | `data-[selected]:` rather than `data-selected:`, which never matches UI SDK's empty state attributes |
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects, and no ref that a render reads |
-| `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, a button, a select's trigger and an alert dialog's answers from `components/patterns`, and no `usePage` in a list's table and columns |
+| `no-restricted-imports` in a renderer's `.oxlintrc.json` | `cn` from `@/lib/cn`, and in React's a button, a select's trigger and an alert dialog's answers from `components/patterns`, and no `usePage` in a list's table and columns |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
 | `cn:tables` | The merge tables are what `cn` writes from the preset |
 | `bundle:check` | The bundle has its Brotli copies, and no `data-agent-` |
@@ -366,7 +389,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 `testing-halogen` says where a test goes. For the packages:
 
 - **Environment.** Vitest runs in Node, and a suite that needs a document starts with `// @vitest-environment jsdom`.
-- **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone. A component without a `PanelProvider` above it reads the mocked page.
+- **The setup** (each renderer's `vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone. A component without a `PanelProvider` above it reads the mocked page.
 - **A count of renders** takes `PageContext` and `reload` of `src/test/page.ts` for the responses and `counted` of `src/test/commits.tsx` around each part, and unmocks `@/lib/panel-context`.
 - **A request** in a test answers through a spy on `http.getClient`, or on `fetch` for a stream. Make the spy in the test's own `beforeEach`, so that `restoreAllMocks` never leaves the next test without it.
 - **A shipped component** is tested for what Halogen adds: its name, value, callback and submission, the focus after it closes, and the keys that a composition changes. UI SDK tests its own parts.
@@ -379,7 +402,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 ## Upgrade a dependency
 
 1. Read the release notes since the version in the manifest, and the workarounds that name the dependency.
-2. Bump it everywhere it is pinned. `@ui-sdk/core` and `@ui-sdk/react` move together, in core and in the renderer (D54), and Lucide's packages move with the contract.
+2. Bump it everywhere it is pinned. `@ui-sdk/core`, `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte` move together, in core and in the renderers (D54). So do Inertia's adapters and TanStack Table's, and Lucide's packages move with the contract.
 3. Run `npm install`, and commit both `package-lock.json` and `skills-lock.json`.
 4. Reread the skill that the package ships, and remove the workarounds that the release makes unnecessary.
 5. Let CI's `e2e` label show what moved.

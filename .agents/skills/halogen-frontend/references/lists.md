@@ -4,7 +4,7 @@ The server sorts, searches, filters and pages. The list draws what it answers an
 
 ## The table's files
 
-In `packages/react/src/components/table/`:
+In `packages/react/src/components/table/`, which Vue and Svelte [follow name by name](../SKILL.md#the-renderers):
 
 | File | Responsibility |
 |---|---|
@@ -51,6 +51,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 - **Features** are declared once, in `lib/table-features.ts`. A client-side table adds its own in a chunk that it waits for.
 - **The column definitions** change with the schema alone. A cell reads its record from `RowContext` and what the rows share from `RowsContext`, so a visit doesn't rebuild them.
 - **The store** stays TanStack Table's. `@tanstack/react-store` and `@tanstack/store` aren't dependencies.
+- **The adapter** is the framework's: `@tanstack/react-table`, `@tanstack/vue-table` or `@tanstack/svelte-table`, at one minor. The linked skill is React's, so read the others' in `node_modules/@tanstack/<framework>-table/skills/`.
 
 ## What renders
 
