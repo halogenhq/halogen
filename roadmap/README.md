@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.2, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP is written and unreleased. What is left is releasing it, drawing the panel in Vue and Svelte, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP is written and unreleased. What is left is releasing it, drawing the panel in Vue and Svelte, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -83,6 +83,7 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.6.0 | 0.5 | Boards, calendars and more, on Laravel's language files | 2026-12-23 |
 | 0.6.1 | 0.5 | Security fixes, with six advisories | 2026-12-24 |
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
+| 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
 | 0.7.0 | 1.0 | Step 3 | |
 | 1.0.0 | 1.x | Step 4 | |
 
