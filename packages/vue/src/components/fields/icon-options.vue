@@ -16,6 +16,7 @@ import { useIcons } from '@/components/fields/use-icons';
 import Icon from '@/components/icon.vue';
 import { NameTip, SharedTips } from '@/components/patterns/tip';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 
 const { url } = defineProps<{ url: string; label: string; chosen: IconName | null }>();
@@ -33,7 +34,7 @@ function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Enter') event.preventDefault();
     if (event.key !== 'ArrowDown') return;
     event.preventDefault();
-    (grid.value?.$el as HTMLElement | undefined)?.querySelector<HTMLElement>('[role=gridcell][tabindex="0"]')?.focus();
+    elementOf(grid.value)?.querySelector<HTMLElement>('[role=gridcell][tabindex="0"]')?.focus();
 }
 </script>
 

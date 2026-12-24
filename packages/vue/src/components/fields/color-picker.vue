@@ -34,6 +34,7 @@ import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 
 // The input is the field's own, beside UI SDK's color picker, so that it may stay empty.
@@ -80,7 +81,7 @@ const group = useTemplateRef<ComponentPublicInstance>('group');
                                 <SlashIcon class="size-full text-destructive" />
                             </span>
                         </PopoverTrigger>
-                        <PopoverContent :anchor="group?.$el" align="start" class="w-64">
+                        <PopoverContent :anchor="elementOf(group) ?? undefined" align="start" class="w-64">
                             <ColorPickerArea
                                 :aria-label="t('forms.fields.color.area', { label: component.label })"
                                 class="relative h-36 w-full rounded-md bg-(image:--color-area-background)"

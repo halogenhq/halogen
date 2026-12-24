@@ -8,6 +8,7 @@ import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { elementOf } from '@/lib/element-of';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
@@ -93,10 +94,7 @@ function choose() {
         :container="body"
         @open-change-complete="(next: boolean) => next || emit('closed')"
     >
-        <ResponsiveDialogContent
-            :class="modalWidth(null, '5xl')"
-            :initial-focus="() => (heading?.$el as HTMLElement | undefined) ?? null"
-        >
+        <ResponsiveDialogContent :class="modalWidth(null, '5xl')" :initial-focus="() => elementOf(heading)">
             <DialogHeader class="pe-8">
                 <DialogTitle ref="heading" :tabindex="-1" class="outline-none">{{ title }}</DialogTitle>
             </DialogHeader>

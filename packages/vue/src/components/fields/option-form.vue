@@ -6,6 +6,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { elementOf } from '@/lib/element-of';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
@@ -30,7 +31,7 @@ const open = ref(true);
 const busy = ref(false);
 const { data: form, error } = useJson<OptionForm>(() => url);
 const named = useTemplateRef<ComponentPublicInstance>('named');
-const heading = () => named.value?.$el as HTMLElement | undefined;
+const heading = () => elementOf(named.value) ?? undefined;
 
 // A dialog renders in place, so the page's form would hold this one's form: the body holds it instead.
 const body = document.body;
