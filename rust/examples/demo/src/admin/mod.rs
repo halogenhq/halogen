@@ -291,14 +291,12 @@ pub fn panel() -> Panel<User> {
         // directory of its own with its manifest, and the theme that Tailwind compiles from its components' utilities;
         // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
         // boot fails on a component that it leaves out.
-        .asset_module(
-            renderer.asset_module().components([
-                MapPicker::COMPONENT,
-                LocationColumn::COMPONENT,
-                LocationEntry::COMPONENT,
-                NextMeetupData::COMPONENT,
-            ]),
-        )
+        .asset_module(renderer.asset_module().components([
+            MapPicker::COMPONENT,
+            LocationColumn::COMPONENT,
+            LocationEntry::COMPONENT,
+            NextMeetupData::COMPONENT,
+        ]))
         .theme(renderer.theme())
         .theme_preset::<Forge>()
         // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website

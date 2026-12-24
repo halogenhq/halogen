@@ -1269,7 +1269,7 @@
                 "laravel/socialite": "Logs a panel's users in with GitHub, Google and other accounts, by socialLogin() (^5.33).",
                 "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
                 "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
-                "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2).",
+                "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.3).",
                 "web-auth/webauthn-lib": "Checks the passkeys of a panel's users (^5.3)."
             },
             "type": "library",
@@ -1288,7 +1288,8 @@
             "autoload": {
                 "psr-4": {
                     "Halogen\\": "src/",
-                    "Halogen\\React\\": "react/src/"
+                    "Halogen\\React\\": "react/src/",
+                    "Halogen\\Vue\\": "vue/src/"
                 },
                 "files": [
                     "src/Form/functions.php"
@@ -1297,7 +1298,8 @@
             "autoload-dev": {
                 "psr-4": {
                     "Halogen\\React\\Tests\\": "react/tests/",
-                    "Halogen\\Tests\\": "tests/"
+                    "Halogen\\Tests\\": "tests/",
+                    "Halogen\\Vue\\Tests\\": "vue/tests/"
                 }
             },
             "scripts": {
@@ -1310,6 +1312,13 @@
             ],
             "description": "Open-source admin panels for Laravel.",
             "homepage": "https://halogenhq.dev",
+            "keywords": [
+                "admin",
+                "admin panel",
+                "halogen",
+                "inertia",
+                "laravel"
+            ],
             "support": {
                 "docs": "https://halogenhq.dev/docs",
                 "issues": "https://github.com/halogenhq/halogen/issues",

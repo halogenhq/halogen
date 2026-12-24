@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\ForgeRenderer;
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
@@ -36,6 +35,7 @@ use App\Admin\TagResource;
 use App\Admin\VenueResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
+use App\ForgeRenderer;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;

@@ -1,7 +1,7 @@
 //! What draws the panels: React, or the renderer that `FORGE_RENDERER` names, on which the browser suite runs the same
 //! Forge.
 
-use halogen::{AssetModule, Panel, PanelId, RendererId};
+use halogen::{AssetModule, Panel, PanelId};
 use halogen_react::React;
 use halogen_vue::Vue;
 

@@ -19,6 +19,7 @@ pub use self::profile::PortalProfilePage;
 pub use self::sign_up::SignUpPage;
 use crate::models::{AccessToken, Publication, User};
 use crate::policies::PortalPolicy;
+use crate::renderer::ForgeRenderer;
 
 /// The portal's type, which names it wherever one panel is meant among several:
 /// `DraftResource::url_in::<Write>(page)` links into it, and `app.halogen().panel::<Write>()` tests it.
