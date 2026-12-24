@@ -45,21 +45,21 @@ export default function Authorize(props: Props) {
     const canAllow = ticked.length > 0 && chosenResources?.length !== 0 && chosenTenants?.length !== 0;
 
     return (
-        <div className="flex flex-col gap-6">
+        <>
             <div className="flex items-center gap-3">
                 <Avatar size="lg">
                     {client.logoUri && <AvatarImage src={client.logoUri} alt="" referrerPolicy="no-referrer" />}
                     <AvatarFallback>{client.name.slice(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-col">
-                    <span className="font-medium">{client.name}</span>
-                    <span className="truncate text-sm text-muted-foreground">{client.host}</span>
+                    <span className="font-medium wrap-anywhere">{client.name}</span>
+                    <span className="text-sm wrap-anywhere text-muted-foreground">{client.host}</span>
                 </div>
             </div>
             <p className="text-sm text-muted-foreground">{t('oauth.consent.host', { host: client.host })}</p>
             <p className="text-sm text-muted-foreground">{t('oauth.consent.server', { server: server.label })}</p>
             <FieldGroup>
-                <FieldSet>
+                <FieldSet className="pointer-coarse:gap-6">
                     <FieldLegend variant="label">{t('oauth.consent.scopes')}</FieldLegend>
                     {scopes.map((scope) => (
                         <Field key={scope.scope} orientation="horizontal">
@@ -88,7 +88,6 @@ export default function Authorize(props: Props) {
                         chosen={chosenResources}
                         onChosen={setChosenResources}
                         disabled={pending !== undefined}
-                        className="grid gap-3 sm:grid-cols-2"
                     />
                 )}
                 {!!tenantOptions?.length && (
@@ -101,7 +100,6 @@ export default function Authorize(props: Props) {
                         chosen={chosenTenants}
                         onChosen={setChosenTenants}
                         disabled={pending !== undefined}
-                        className="grid gap-3 sm:grid-cols-2"
                     />
                 )}
             </FieldGroup>
@@ -120,7 +118,7 @@ export default function Authorize(props: Props) {
                     {t('oauth.consent.allow')}
                 </SubmitButton>
             </div>
-        </div>
+        </>
     );
 }
 

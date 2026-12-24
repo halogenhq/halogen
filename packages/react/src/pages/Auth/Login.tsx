@@ -21,10 +21,10 @@ import { hasHint } from '@/components/fields/field-label';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
-import { AUTH_LINK, AuthLink, ON_CARD } from '@/components/auth-link';
+import { AUTH_LINK, AuthLink, ON_CARD, WRAPS } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/patterns/button';
-import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { FieldDescription, FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -88,7 +88,7 @@ export default function Login({
     useLayoutEffect(() => takeFrame(), []);
 
     return (
-        <div className="flex flex-col gap-5">
+        <>
             <RenderHook hook="loginFormBefore" />
             <form
                 noValidate
@@ -117,7 +117,12 @@ export default function Login({
                     <div className="flex flex-col gap-2">
                         {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
                         {socialProviders.map((provider) => (
-                            <Button key={provider.name} variant="outline" render={<a href={provider.url} />}>
+                            <Button
+                                key={provider.name}
+                                variant="outline"
+                                className={WRAPS}
+                                render={<a href={provider.url} />}
+                            >
                                 {provider.icon && <Icon name={provider.icon} />}
                                 {t('auth.login.continue_with', { provider: provider.label })}
                             </Button>
@@ -126,15 +131,15 @@ export default function Login({
                 </>
             )}
             {registrationUrl && (
-                <p className="text-center text-sm text-muted-foreground">
+                <FieldDescription className="text-center nth-last-2:mt-0">
                     {t('auth.login.no_account')}{' '}
                     <Link href={registrationUrl} className={AUTH_LINK}>
                         {t('auth.login.sign_up')}
                     </Link>
-                </p>
+                </FieldDescription>
             )}
             <RenderHook hook="loginFormAfter" />
-        </div>
+        </>
     );
 }
 

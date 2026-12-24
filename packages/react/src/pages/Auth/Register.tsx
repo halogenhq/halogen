@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { AUTH_LINK } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { FieldGroup } from '@/components/ui/field';
+import { FieldDescription, FieldGroup } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -35,12 +35,12 @@ export default function Register({ form, url, loginUrl }: Props) {
                     </SubmitButton>
                 </FieldGroup>
             </form>
-            <p className="text-center text-sm text-muted-foreground">
+            <FieldDescription className="text-center nth-last-2:mt-0">
                 {t('auth.registration.have_account')}{' '}
                 <Link href={loginUrl} className={AUTH_LINK}>
                     {t('auth.registration.log_in')}
                 </Link>
-            </p>
+            </FieldDescription>
         </>
     );
 }

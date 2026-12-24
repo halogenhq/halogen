@@ -15,7 +15,7 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
     const t = useTranslator();
 
     return (
-        <div className="flex flex-col gap-3">
+        <>
             <MultiFactorAuthentication state={multiFactorAuthentication} variant="flat" />
             {continueUrl ? (
                 <Button className="w-full" render={<Link href={continueUrl} />}>
@@ -28,7 +28,7 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
                     {t('layout.user_menu.logout')}
                 </AuthLinkButton>
             )}
-        </div>
+        </>
     );
 }
 

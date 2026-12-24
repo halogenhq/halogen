@@ -12,7 +12,7 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { FieldError, FieldGroup } from '@/components/ui/field';
+import { FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -94,9 +94,9 @@ function Sent({ store, email, loginUrl, send, onChangeAddress }: SentProps) {
 
     return (
         <FieldGroup>
-            <p ref={answer} tabIndex={-1} className="text-sm wrap-anywhere text-muted-foreground outline-none">
+            <FieldDescription ref={answer} tabIndex={-1} className="wrap-anywhere outline-none">
                 {t('auth.password_reset.sent.description', { email })}
-            </p>
+            </FieldDescription>
             <div className="flex flex-col gap-2">
                 <SubmitButton
                     type="button"
@@ -111,9 +111,9 @@ function Sent({ store, email, loginUrl, send, onChangeAddress }: SentProps) {
                     {t('auth.password_reset.sent.resend')}
                 </SubmitButton>
                 <FieldError>{error}</FieldError>
-                <p role="status" className="text-sm text-muted-foreground">
+                <FieldDescription role="status" className="empty:sr-only">
                     {resent && t('auth.password_reset.sent.resent')}
-                </p>
+                </FieldDescription>
             </div>
             <AuthLinkButton onClick={onChangeAddress}>{t('auth.password_reset.sent.change')}</AuthLinkButton>
             <AuthLink href={loginUrl}>{t('auth.password_reset.request.back')}</AuthLink>

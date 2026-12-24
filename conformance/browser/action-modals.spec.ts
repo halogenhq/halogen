@@ -140,7 +140,13 @@ test("the page header's rules leave its other buttons and open confirmations alo
             await discussion.evaluate((button) => getComputedStyle(button).flexGrow),
             `the Discussion button keeps its own width at ${width}`,
         ).toBe('0');
-        await expect(actions.getByRole('button', { name: /^Discussion/ }), `the toolbar holds it at ${width}`).toBeVisible();
+        await expect(discussion, `it shows at ${width}`).toBeVisible();
+        // A phone's form holds the other actions in its own bar.
+        if (width === 390) {
+            await expect(actions.getByRole('button', { name: /^Discussion/ })).toHaveCount(0);
+            continue;
+        }
+        await expect(actions.getByRole('button', { name: /^Discussion/ }), 'the toolbar holds it').toBeVisible();
         // The nearest control before it on its row.
         const gap = await discussion.evaluate((button) => {
             const box = button.getBoundingClientRect();
