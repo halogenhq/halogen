@@ -87,7 +87,7 @@ const ALIGNMENTS: Record<Alignment, string> = {
 
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
 const CELL_PADDING = '[--cell-padding:0.75rem] data-tight:[--cell-padding:0.5rem]';
-const CELL = 'px-(--cell-padding) has-[[data-cell-description]]:py-2.5';
+const CELL = 'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',

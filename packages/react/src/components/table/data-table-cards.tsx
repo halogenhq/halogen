@@ -343,7 +343,9 @@ function Placed({
                         ))}
                     </dl>
                 )}
-                {rows.hasPrimaryAction && <div className="ms-auto shrink-0">{rows.actions(state, 'primary')}</div>}
+                {rows.hasPrimaryAction && (
+                    <div className="-my-1 -me-2.5 ms-auto shrink-0 empty:hidden">{rows.actions(state, 'primary')}</div>
+                )}
             </div>
         </>
     );

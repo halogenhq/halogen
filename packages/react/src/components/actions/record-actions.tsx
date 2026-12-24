@@ -106,7 +106,7 @@ type RowProps = Props & {
     slots: RowSlots;
     // The slots that any row of the page fills, which every row keeps room for, so that they line up.
     reserved: { primary: boolean; menu: boolean };
-    // One slot alone, for a card that holds them apart.
+    // One slot alone, for a card that holds them apart, where nothing lines up and an empty one keeps no room.
     only?: 'primary' | 'menu';
 };
 
@@ -119,7 +119,7 @@ export function RowActions(props: RowProps) {
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
         if (isShown(item, shown.states)) return render(item);
-        if (!isReserved) return null;
+        if (!isReserved || only) return null;
         // An invisible copy of the slot's trigger, which holds its width.
         const placeholder = Object.fromEntries(actionsOf([item]).map((action) => [action.name, {}]));
         return (
