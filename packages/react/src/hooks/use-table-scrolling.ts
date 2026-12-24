@@ -55,15 +55,14 @@ export function usePinnedOffsets(table: TableRef, key: string) {
     }, [table, key]);
 }
 
-// The least that a title asks for, as on a phone's table, times `--spacing`.
-const TITLE_LEAST = 50;
+// The least width that a table takes from its title for, in rem: about 35 characters, since a title is what people scan.
+const TITLE_LEAST = 17;
 
-// Makes a table that would scroll fit its box where it can: the record's title gives way first, by the box's
-// `--title-measure`, then the gaps between the columns narrow, by `data-tight`. A table still too wide scrolls under its
-// pinned columns, and its rows' actions stay whole. `key` names what the width comes from, whose change measures it anew,
-// as the first action to show (`hasActions`) does. That is before the paint. Later only a box of another width changes
-// either: a cell whose control or value comes late makes the table scroll, since a word on the screen may be under the
-// pointer.
+// Makes a table that would scroll fit its box where it can: the gaps between the columns narrow first, by `data-tight`,
+// and then the record's title gives way, by the box's `--title-measure`. A table still too wide scrolls under its pinned
+// columns, and its rows' actions stay whole. `key` names what the width comes from, whose change measures it anew, as the
+// first action to show (`hasActions`) does. That is before the paint. Later only a box of another width changes either: a
+// cell whose control or value comes late makes the table scroll, since a word on the screen may be under the pointer.
 export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
     useLayoutEffect(() => {
         const element = table.current;
@@ -73,16 +72,16 @@ export function useTableFit(table: TableRef, key: string, hasActions: boolean) {
         const fit = () => {
             box.style.removeProperty('--title-measure');
             element.removeAttribute('data-tight');
-            const over = excess();
-            if (over <= 0) return;
-            const title = element.querySelector<HTMLElement>('[data-title-measure]');
-            if (title) {
-                const least = `${TITLE_LEAST} * var(--spacing)`;
-                box.style.setProperty('--title-measure', `max(${least}, ${title.offsetWidth - over}px)`);
-                if (excess() <= 0) return;
-                box.style.setProperty('--title-measure', `calc(${least})`);
-            }
+            if (excess() <= 0) return;
             element.setAttribute('data-tight', '');
+            const over = excess();
+            const title = element.querySelector<HTMLElement>('[data-title-measure]');
+            if (over <= 0 || !title) return;
+            const least = TITLE_LEAST * Number.parseFloat(getComputedStyle(document.documentElement).fontSize || '16');
+            // A narrow box's own measure may be less.
+            if (title.offsetWidth > least) {
+                box.style.setProperty('--title-measure', `${Math.max(least, title.offsetWidth - over)}px`);
+            }
         };
         let width = box.clientWidth;
         const observer = new ResizeObserver(() => {
