@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { http } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RichEditorField, toContent } from '@/components/fields/rich-editor';
+import { RichEditorField } from '@/components/fields/rich-editor';
 import { base, controlled } from '@/test/fields';
 
 afterEach(cleanup);
@@ -322,19 +322,5 @@ describe('RichEditorField', () => {
                 expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
             ),
         );
-    });
-
-    it('shows attached images from their URLs', () => {
-        const urls = { 'attachments/a.png': 'https://cdn.test/a.png' };
-        expect(toContent('<p><img data-id="attachments/a.png"></p>', urls)).toBe(
-            '<p><img data-id="attachments/a.png" src="https://cdn.test/a.png"></p>',
-        );
-        expect(toContent('<p>Plain</p>', urls)).toBe('<p>Plain</p>');
-        expect(toContent(null, urls)).toBe('');
-        const document = { type: 'doc', content: [{ type: 'image', attrs: { id: 'attachments/a.png' } }] };
-        expect(toContent(document, urls)).toEqual({
-            type: 'doc',
-            content: [{ type: 'image', attrs: { id: 'attachments/a.png', src: 'https://cdn.test/a.png' } }],
-        });
     });
 });

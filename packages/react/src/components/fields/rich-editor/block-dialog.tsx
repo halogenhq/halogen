@@ -1,5 +1,6 @@
 import { modalWidth, type RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
+import type { BlockEdit } from '@halogenhq/core/rich-editor';
 import { useEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
@@ -11,7 +12,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { BlockEdit } from './custom-block';
 
 type Props = {
     // They serve the block's form and preview.

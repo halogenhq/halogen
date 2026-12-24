@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { Editor } from '@tiptap/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RichEditorTool, TextColor } from './contract.gen';
+import type { Translator } from './i18n';
+import { CustomBlock, editorExtensions } from './rich-editor-extensions';
+import {
+    RICH_TEXT_TOOLS,
+    colorLabel,
+    floatingNode,
+    insertMergeTag,
+    nodeLabel,
+    setLink,
+    toolStates,
+    toolsOf,
+    visibleGroups,
+} from './rich-editor-tools';
+
+const colors: TextColor[] = [{ name: 'red', color: '#b00', darkColor: '#f66' }];
+const mergeTags = [{ name: 'first_name', label: 'First name' }];
+
+let editor: Editor;
+
+function open(content: string): Editor {
+    editor = new Editor({
+        content,
+        extensions: editorExtensions(
+            {
+                placeholder: '',
+                linkProtocols: [],
+                colors,
+                resizableImages: false,
+                expand: 'Expand',
+                collapse: 'Collapse',
+                url: '',
+                blocks: [],
+                mentions: false,
+                mergeTags,
+                collaborative: false,
+            },
+            {
+                registered: [],
+                block: CustomBlock,
+                isMenuOpen: () => false,
+                edit: () => {},
+                source: () => undefined,
+            },
+        ),
+    });
+    return editor;
+}
+
+const run = (tool: RichEditorTool) => RICH_TEXT_TOOLS[tool].run!(editor);
+
+afterEach(() => editor?.destroy());
+
+describe('the tools', () => {
+    it('say what is on and what can run at the cursor', () => {
+        open('<p><strong>Bold</strong></p>').commands.setTextSelection(3);
+        const { states, color } = toolStates(editor, ['bold', 'italic', 'table', 'tableDelete', 'undo']);
+        expect(states).toEqual({
+            bold: { active: true, available: true },
+            italic: { active: false, available: true },
+            table: { active: false, available: true },
+            tableDelete: { active: false, available: false },
+            undo: { active: false, available: false },
+        });
+        expect(color).toBe('');
+        editor.chain().selectAll().setTextColor('red').run();
+        expect(toolStates(editor, []).color).toBe('red');
+    });
+
+    it('turn a grid back into its blocks', () => {
+        open('<p>One</p>').commands.setTextSelection(4);
+        run('grid');
+        expect(toolStates(editor, ['grid', 'gridDelete']).states).toMatchObject({
+            grid: { available: false },
+            gridDelete: { available: true },
+        });
+        run('gridAddColumnAfter');
+        expect(editor.getHTML()).toContain('data-cols="3"');
+        run('gridDelete');
+        expect(editor.getHTML()).not.toContain('grid');
+    });
+});
+
+describe('floatingNode', () => {
+    it('is the innermost of the nodes around the cursor', () => {
+        open('<p>One</p><blockquote><p>Two</p></blockquote>').commands.setTextSelection(8);
+        expect(floatingNode(editor, ['blockquote'])?.name).toBe('blockquote');
+        expect(floatingNode(editor, ['blockquote', 'paragraph'])?.name).toBe('paragraph');
+        expect(floatingNode(editor, ['table'])).toBeUndefined();
+    });
+});
+
+describe('what a menu inserts', () => {
+    it('links the selection, and takes the link off for an empty address', () => {
+        open('<p>One</p>').commands.selectAll();
+        setLink(editor, ' https://forge.test ');
+        expect(editor.getAttributes('link').href).toBe('https://forge.test');
+        setLink(editor, ' ');
+        expect(editor.getHTML()).toBe('<p>One</p>');
+    });
+
+    it('writes a merge tag with a space after it', () => {
+        insertMergeTag(open('<p></p>'), mergeTags[0]);
+        expect(editor.getHTML()).toBe(
+            '<p><span data-type="mergeTag" data-id="first_name">{{ First name }}</span> </p>',
+        );
+    });
+});
+
+describe('visibleGroups', () => {
+    it('shows every group that fits, or those that fit beside the menu', () => {
+        expect(visibleGroups([100, 80, 60], 240, 28)).toBe(3);
+        expect(visibleGroups([100, 80, 60], 239, 28)).toBe(2);
+        expect(visibleGroups([100, 80, 60], 213, 28)).toBe(1);
+        expect(visibleGroups([100, 80, 60], 90, 28)).toBe(0);
+    });
+});
+
+describe('the names', () => {
+    const t = ((key: string) => key) as Translator;
+
+    it("are the catalog's for what Halogen knows, and else what the server sent", () => {
+        expect([nodeLabel('table', t), nodeLabel('callout', t)]).toEqual(['forms.fields.editor.table', 'callout']);
+        expect(colorLabel(colors[0], t)).toBe('forms.fields.editor.color_red');
+        expect(colorLabel({ ...colors[0], label: 'Brand' }, t)).toBe('Brand');
+        expect(colorLabel({ ...colors[0], name: 'brand' }, t)).toBe('brand');
+    });
+
+    it('include the tools of a dropdown', () => {
+        expect(toolsOf([['bold', { label: 'Heading', tools: ['h1', 'h2'] }], ['undo']])).toEqual([
+            'bold',
+            'h1',
+            'h2',
+            'undo',
+        ]);
+    });
+});
