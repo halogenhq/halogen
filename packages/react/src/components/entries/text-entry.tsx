@@ -16,6 +16,7 @@ import {
 } from '@/components/columns/text-column';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
+import { SharedTips } from '@/components/patterns/tip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
@@ -113,6 +114,8 @@ export function TextEntryContent({
             </p>
         );
     }
+    // The tooltip of a text that the entry cuts stands outside the paragraph, which can't hold it.
+    if (component.words || component.limit) values = <SharedTips>{values}</SharedTips>;
     const moment = component.dateTooltip && typeof items[0] === 'string' ? items[0] : undefined;
     const dateTooltip = moment
         ? formatDate(moment, {

@@ -63,8 +63,8 @@ describe('FormRenderer', () => {
             picker('opens_at', 'Opens at'),
             picker('closes_at', 'Closes at'),
         ]);
-        const zone = await screen.findByTitle('Europe/Berlin');
-        expect(zone.textContent).toBe('GMT+1');
+        const zone = await screen.findByText((_, line) => !!line?.id && line.textContent === 'GMT+1');
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Europe/Berlin');
         expect(screen.getByText('Time zone')).toBeTruthy();
         for (const name of ['Opens at', 'Closes at'])
             expect((await screen.findByRole('textbox', { name })).getAttribute('aria-describedby')).toContain(zone.id);
