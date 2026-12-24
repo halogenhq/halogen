@@ -33,9 +33,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
-	halogenwidgets "halogenhq.dev/halogen/widgets"
+	"halogenhq.dev/halogen/widgets"
 
-	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
 	"demo/services"
@@ -280,15 +279,15 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// offers to pull the syndication partners' feed.
 		Table(func(p *models.Post) *table.Table {
 			return postsTable(p).Tabs(
-				table.NewTab("all").Label("All"),
+				table.NewTab("all").Label("All").Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label("No reviewer").
+				table.NewTab("needs_review").Label("No reviewer").Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Label("Scheduled").QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
 			).EmptyStateAction[SyncPartnerFeed]()
 		}).
 		// An editor publishes a post from its row, features it on the home
@@ -338,8 +337,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		// The partners' articles come in from above the list, by their feed
 		// or by their spreadsheet, beside the way to the tags.
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction(), allTags(tags)).
-		// The week's output, under the list that it counts.
-		FooterWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex)).
 		// The editor publishes, hands over and opens the original of the post
 		// they're reading or editing, as from its row, and previews it as the
 		// website will show it.
@@ -368,14 +365,14 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 func postsTable(p *models.Post) *table.Table {
 	return table.New(
 		table.NewTextColumn(&p.ID).Label("ID").Sortable().ToggleableHiddenByDefault(),
-		table.NewTextColumn(&p.Title).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+		table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
-		table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
-		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter).ToggleableHiddenByDefault(),
+		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
+		table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
 		table.NewTextColumn(&p.ExpiresOn).Date().ToggleableHiddenByDefault(),
 		table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts).ToggleableHiddenByDefault(),
 	)).Columns(
@@ -392,7 +389,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTernaryFilter(&p.Published),
 		table.NewTernaryFilter(&p.Cover).Placeholder("With or without a cover").
 			TrueLabel("With a cover").FalseLabel("Without a cover"),
-		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
+		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage").Promoted(),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
 		table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
@@ -407,7 +404,7 @@ func postsTable(p *models.Post) *table.Table {
 			}),
 		table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-		table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
+		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
@@ -580,7 +577,7 @@ type Publish struct {
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
 	return d.Label("Publish").PastLabel("Published").
-		Color(schema.ColorPrimary).
+		Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return i18n.LabelWith("Readers see “:title” on the website.", "title", post.Title)
@@ -806,7 +803,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
 	return action.NewResourceURLAction("Tags").Label("Tags").
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
-			return halogenwidgets.NewListURL(tags).URL(ctx)
+			return widgets.NewListURL(tags).URL(ctx)
 		}).
 		VisibleFor(policies.ViewAnyTags)
 }

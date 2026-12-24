@@ -105,7 +105,7 @@
                     "name": "Trashed"
                 },
                 {
-                    "role": "menuitem",
+                    "role": "button",
                     "name": {
                         "message": "actions.restore"
                     }

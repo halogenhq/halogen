@@ -25,7 +25,7 @@ import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { Item, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -132,7 +132,7 @@ export function CardBox({
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative min-w-0 has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
+                            '@container group/card relative min-w-0 bg-card has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
@@ -168,17 +168,19 @@ export const RecordCard = memo(
                         <CardImage column={image} value={record[image.name]} />
                     </ItemMedia>
                 )}
-                <ItemContent className="min-w-0">
+                {/* Blocks around a float rather than flex columns, which would keep the lines under the first one beside the
+                    actions too. */}
+                <ItemContent className="block min-w-0 space-y-1">
+                    <div className="float-end ms-2 -mt-0.5 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                        {rows.expands && rows.expandToggle(state, true)}
+                        {rows.actions(state, 'inline')}
+                    </div>
                     {layout?.length ? (
                         layout.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
                     ) : (
                         <Placed columns={columns} linkColumn={linkColumn} record={record} />
                     )}
                 </ItemContent>
-                <ItemActions className="gap-1 self-start empty:hidden">
-                    {rows.expands && rows.expandToggle(state, true)}
-                    {rows.actions(state, 'inline')}
-                </ItemActions>
                 {rows.expansion(state)}
             </>
         );
@@ -283,7 +285,7 @@ function Placed({
                 // rather than to their longest word.
                 <ItemTitle
                     data-column={title.name}
-                    className="max-w-full wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                    className="line-clamp-none flex w-auto max-w-full wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-2"
                 >
                     {cardCell(title, record)}
                 </ItemTitle>
@@ -298,7 +300,7 @@ function Placed({
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                 // the row's controls can be right under it, on a line that stays as high as its text.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 [&_a]:-my-1 [&_a]:min-h-6">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
                     {/* First, so that the badges of a list's cards line up. */}
                     {badge && (
                         <div className="flex min-w-0">

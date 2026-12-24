@@ -28,9 +28,10 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
     return (
         <TabsList
             ref={setRow}
+            variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="max-w-full justify-start overflow-x-auto"
+            className="h-auto max-w-full justify-start overflow-x-auto px-0 pb-[5px]"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];
@@ -46,7 +47,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
                         {tab.label}
                         {tab.badgeCount && count !== undefined && (
-                            <StatusBadge solid color={color}>
+                            <StatusBadge color={color}>
                                 {badge(count)}
                             </StatusBadge>
                         )}

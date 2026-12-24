@@ -48,9 +48,9 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .assert_halogen();
     index
         .assert_widget_visible::<PostsPerWeek>()
-        .equals("footerWidgets.0.heading", "Published per week")
-        .equals("footerWidgets.0.whenVisible", true)
-        .equals("headerWidgets", json!([]))
+        .equals("headerWidgets.0.heading", "Published per week")
+        .equals("headerWidgets.0.whenVisible", true)
+        .equals("footerWidgets", json!([]))
         .missing("widget:posts-per-week");
     let chart = index.widget_data::<PostsPerWeek>().await;
     assert_eq!(chart.chart_type, ChartType::Bar);
@@ -104,7 +104,7 @@ async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()>
         let page = app.get(&url).acting_as_past_challenge(&editor).await;
         let version = page.assert_inertia().page().version.clone();
         page.assert_halogen()
-            .equals("footerWidgets", json!([]))
+            .equals("headerWidgets", json!([]))
             .missing("widget:posts-per-week");
         app.get(&url)
             .header("x-inertia", "true")

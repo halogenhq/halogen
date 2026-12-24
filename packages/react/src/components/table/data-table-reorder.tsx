@@ -64,7 +64,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                                     data-record-row=""
                                     data-halogen-table-row=""
                                     data-halogen-state="unselected"
-                                    className="h-10 bg-background"
+                                    className="h-10 bg-card"
                                 />
                             }
                         >

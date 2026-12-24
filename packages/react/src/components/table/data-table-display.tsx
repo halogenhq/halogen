@@ -43,7 +43,11 @@ export function DataTableDisplay(props: Props) {
     return (
         <div className="flex flex-col gap-4">
             <PopoverTitle className="text-base font-medium">{t('table.display')}</PopoverTitle>
-            {props.onLayout && <ListLayoutSwitch table={table} layout={props.layout} onLayout={props.onLayout} />}
+            {props.onLayout && (
+                <div className="@2xl/list:hidden">
+                    <ListLayoutSwitch table={table} layout={props.layout} onLayout={props.onLayout} />
+                </div>
+            )}
             {sortable && <SortSelect {...props} />}
             {!!table.groups?.length && !props.layout && <GroupSelect {...props} />}
             {props.viewsMenu}

@@ -24,7 +24,7 @@ type Props = {
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
-    // The saved views' menu, at the end of the tabs' row.
+    // The saved views' menu, at the start of the tabs' row.
     viewsMenu?: ReactNode;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
     tab: string | undefined;
@@ -96,7 +96,8 @@ export function ListFrame({
                 // The tabs' list loads beside the panel, never
                 // around it, so that the list stays mounted as it does.
                 <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
-                    <div className="flex min-w-0 items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {viewsMenu}
                         <div className="min-w-0 flex-1">
                             <Suspense
                                 fallback={
@@ -114,7 +115,6 @@ export function ListFrame({
                                 />
                             </Suspense>
                         </div>
-                        {viewsMenu}
                     </div>
                     {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                     <TabsContent value={tab} className="flex flex-col">

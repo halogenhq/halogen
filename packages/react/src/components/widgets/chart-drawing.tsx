@@ -81,6 +81,9 @@ function Container({ config, children }: { config: ChartConfig; children: ReactE
 
 // SVG anchors a text by the direction it inherits, and Recharts places its labels for this one.
 const LTR = { direction: 'ltr' } as const;
+// The widest bar, in pixels, so that few of them across a wide card stay bars rather than blocks.
+const BAR = 64;
+
 // The arrow keys step through a chart's categories. A chart without them is a picture, whose values the table lists.
 const PICTURE = { ...LTR, accessibilityLayer: false, role: 'img' } as const;
 
@@ -246,6 +249,7 @@ function Cartesian({ data, name, legend, groups, marks, format, partial }: Props
                 dataKey={seriesKey(index)}
                 fill={marks[index]}
                 radius={stacked ? 0 : 4}
+                maxBarSize={BAR}
                 isAnimationActive={false}
             />
         ));

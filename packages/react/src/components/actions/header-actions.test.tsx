@@ -105,23 +105,6 @@ describe('ResourceHeaderActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
-    it("keeps the actions of a list's page in its menu, but one with a view of its own", async () => {
-        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        render(
-            <ResourceHeaderActions
-                resource={resource}
-                actions={[sync, { ...exporting, view: 'button' }]}
-                states={{ 'sync-partner-feed': {}, export: {} }}
-                foldsActions
-            />,
-        );
-        expect(screen.getByRole('button', { name: 'Export' })).not.toBeNull();
-        expect(screen.queryByRole('button', { name: 'Sync partner feed' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
-        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
-    });
-
     it("runs the resource's own action under the resource, and hides one the user may not run", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(
@@ -254,9 +237,11 @@ describe("A page header's actions (U8)", () => {
         const row = screen.getByRole('group', { name: 'Page actions' });
         const editLink = within(row).getByRole('link', { name: 'Edit' });
         expect(row.lastElementChild?.contains(editLink)).toBe(true);
+        expect(editLink.className).toContain(colorClass('primary', 'solid'));
         expect(within(row).getByRole('button', { name: 'Publish' }).className).toContain(
             colorClass('success', 'outline'),
         );
+        expect(within(row).getByRole('button', { name: 'Archive' }).className).toContain('bg-card');
         expect(within(row).queryByRole('button', { name: 'Delete' })).toBeNull();
 
         fireEvent.click(within(row).getByRole('button', { name: 'More' }));
@@ -359,26 +344,20 @@ describe("A page header's actions (U8)", () => {
         expect(row.lastElementChild?.contains(discussion)).toBe(true);
     });
 
-    it("ends a list's header with its New button, whose fill no other action takes", () => {
+    it("ends a list's header with its New button, after the resource's own actions", () => {
         render(
             <ResourceHeaderActions
                 resource={resource}
-                actions={[
-                    { ...sync, color: 'primary' },
-                    { ...sync, name: 'warn', label: 'Warn', color: 'warning' },
-                ]}
-                states={{ 'sync-partner-feed': {}, warn: {} }}
+                actions={[{ ...sync, color: 'primary' }]}
+                states={{ 'sync-partner-feed': {} }}
                 primary={<a href="/admin/posts/create">New post</a>}
             />,
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         expect(row.lastElementChild?.textContent).toBe('New post');
-        const hooks = (name: string) => {
-            const { halogenButton, halogenColor } = within(row).getByRole('button', { name }).dataset;
-            return [halogenButton, halogenColor];
-        };
-        expect(hooks('Sync partner feed')).toEqual(['outline', undefined]);
-        expect(hooks('Warn')).toEqual(['outline', 'warning']);
+        expect(within(row).getByRole('button', { name: 'Sync partner feed' }).className).toContain(
+            colorClass('primary', 'outline'),
+        );
     });
 });
 
@@ -504,14 +483,13 @@ describe('DataTableBulkBar', () => {
     }
 
     // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
-    it('shows the bulk actions only once records are selected, and runs its other actions at once from the menu', async () => {
+    it('shows the bulk actions only once records are selected, and runs its other actions at once', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const { container } = render(<Toolbar selected={[]} />);
         expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
         expect(container.querySelector('.invisible')).toBeNull();
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
@@ -558,8 +536,7 @@ describe('DataTableBulkBar', () => {
         cleanup();
 
         render(<Toolbar selected={[]} lens={lens} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync partner feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenLastCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
@@ -711,8 +688,8 @@ describe("A page header's control height", () => {
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
-        expect(classes('Sync partner feed')).toContain('h-8');
-        expect(classes('Open actions')).toContain('size-8');
-        expect(classes('More')).toContain('size-8');
+        expect(classes('Sync partner feed')).toContain('h-control');
+        expect(classes('Open actions')).toContain('size-control');
+        expect(classes('More')).toContain('size-control');
     });
 });

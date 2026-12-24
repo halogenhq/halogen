@@ -23,7 +23,6 @@ import {
     RowActions,
     RowMenuItems,
     foldedSlots,
-    isPlacedOutside,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -145,14 +144,14 @@ export function useRowsContext({
     const rowItems = useMemo(
         () =>
             resource.table.recordActions.map((item): ActionItem =>
-                'group' in item || !isPlacedOutside(item)
-                    ? item
-                    : { ...item, labeledFrom: item.labeledFrom ?? ROW_ACTIONS_LABELED_FROM },
+                'group' in item ? item : { ...item, labeledFrom: item.labeledFrom ?? ROW_ACTIONS_LABELED_FROM },
             ),
         [resource.table.recordActions],
     );
-    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills.
-    const slots = useMemo(() => rowSlots(rowItems), [rowItems]);
+    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
+    // View only show inline where no row opens its record, as in a table without a record URL.
+    const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
+    const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
     const folded = useMemo(() => foldedSlots(slots), [slots]);
     const menus = useMemo(() => {
         const items = [slots.primary, slots.menu, folded.menu].filter((item) => item !== undefined);

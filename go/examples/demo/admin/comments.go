@@ -116,7 +116,7 @@ func Comments() *Resource[models.Comment] {
 				// room to the comment.
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().VisibleFrom(schema.ContainerSize5XL).CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
-				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable().Promoted(),
+				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(
@@ -148,9 +148,7 @@ func Comments() *Resource[models.Comment] {
 			}).
 			VisibleFor(policies.CreateComment).
 			CountBadgeFunc(waiting)).
-		// Approve stays beside each comment's menu, as a moderator clears
-		// the queue one after the other.
-		RecordActions(action.NewRecordAction(Approve{}).IconButton(), action.NewRecordAction(MarkAsSpam{}),
+		RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
 		// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
 		// key away.

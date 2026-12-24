@@ -125,7 +125,7 @@ export default function Index({
     );
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 sm:gap-6">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} aboveList />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
@@ -255,7 +255,6 @@ const PageActions = memo(function PageActions({
             actions={headerActions}
             states={actionStates}
             deepLinks
-            foldsActions
             primary={
                 canCreate &&
                 (simple ? (

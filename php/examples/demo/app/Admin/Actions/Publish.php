@@ -39,7 +39,7 @@ final class Publish extends Action
         return $action
             ->label(__('Publish'))
             ->pastLabel(__('Published'))
-            ->color(Color::Primary)
+            ->color(Color::Success)
             ->requiresConfirmation()
             ->modalDescriptionUsing(fn (Post $post): string => __('Readers see “:title” on the website.', ['title' => $post->title]))
             // Alt and Shift with P, which a field's typing never presses.

@@ -108,7 +108,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     })
                                 }
                             >
-                                <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
+                                <SelectTrigger aria-label={t('table.pagination.per_page')} className="w-18">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -130,7 +130,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     <PaginationItem>
                                         <Button
                                             variant="outline"
-                                            size="icon-sm"
+                                            size="icon"
                                             aria-label={t('table.pagination.first')}
                                             disabled={!extremes.first}
                                             onClick={() => extremes.first && turn(extremes.first)}
@@ -142,7 +142,6 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                 <PaginationItem>
                                     <Button
                                         variant="outline"
-                                        size="sm"
                                         disabled={!previous}
                                         onClick={() => previous && turn(previous)}
                                     >
@@ -167,7 +166,6 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                 <PaginationItem>
                                     <Button
                                         variant="outline"
-                                        size="sm"
                                         disabled={!next}
                                         onClick={() => next && turn(next)}
                                     >
@@ -179,7 +177,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     <PaginationItem>
                                         <Button
                                             variant="outline"
-                                            size="icon-sm"
+                                            size="icon"
                                             aria-label={t('table.pagination.last')}
                                             disabled={!extremes.last}
                                             onClick={() => extremes.last && turn(extremes.last)}
@@ -211,9 +209,8 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
             <PaginationItem key={page ?? `gap-${index}`} className="hidden @5xl:block">
                 {page ? (
                     <Button
-                        variant={link.active ? 'outline' : 'ghost'}
-                        size="sm"
-                        className="min-w-7"
+                        variant={link.active ? 'secondary' : 'ghost'}
+                        className={cn('min-w-8', !link.active && 'text-muted-foreground')}
                         aria-label={t('table.pagination.go_to_page', { page })}
                         aria-current={link.active ? 'page' : undefined}
                         onClick={() => !link.active && onChange(pageTurn(records, page))}
@@ -221,7 +218,7 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                         {page}
                     </Button>
                 ) : (
-                    <PaginationEllipsis className="size-7" />
+                    <PaginationEllipsis />
                 )}
             </PaginationItem>
         );
@@ -241,7 +238,7 @@ function PageJump({ records, onChange }: { records: Paginator; onChange: (change
             value={text}
             placeholder={t('table.pagination.jump')}
             aria-label={t('table.pagination.jump')}
-            className="h-7 w-28"
+            className="w-28"
             onValueChange={setText}
             onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

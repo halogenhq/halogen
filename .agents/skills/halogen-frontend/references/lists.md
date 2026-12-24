@@ -18,8 +18,8 @@ In `packages/react/src/components/table/`:
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `data-table-board.tsx`, `data-table-calendar.tsx` | The same records in a board's columns and on a calendar's days, each in a chunk of its own |
-| `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar in the Display panel, the panel, what stands around the list |
-| `saved-views-menu.tsx` | The view that the list is in, at the end of the tabs, before Display in a list without tabs, and under Display on a phone |
+| `list-toolbar.tsx`, `list-search.tsx`, `list-layout-switch.tsx`, `display-popover.tsx`, `list-frame.tsx` | The searches and the bar, the switch between rows, a board and a calendar, the Display panel, what stands around the list |
+| `saved-views-menu.tsx` | The view that the list is in, at the start of the tabs or the toolbar, and under Display on a phone |
 | `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
 | `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
 
@@ -76,7 +76,7 @@ A read of the layout after a write makes the browser style and lay out the page 
 
 - **The table's elements are refs** that the grid's effects read as it mounts. An element in state would render the list again.
 - **A pinned column** sticks at TanStack's offset (`getStart`, `getAfter`) from its first paint. `usePinnedOffsets` reads every width before it writes, and writes an offset only for a column that isn't at it, since every cell inherits the property.
-- **A table that would scroll** folds the action that its rows show beside their menu: `useTableFit` decides before the paint and keeps the width that it needed with the words, and `foldedSlots` gives the icon or the menu in their place. After the paint only a box of another width changes that, so a cell that grows late never takes a word from under the pointer.
+- **A table that would scroll** first narrows the gaps between its columns, by its `data-tight`, then folds its rows' actions: `useTableFit` decides before the paint and keeps the width that it needed with their words, and `foldedSlots` gives the icon or the menu in their place. After the paint only a box of another width changes either, so a cell that grows late never takes a word from under the pointer.
 - **A placeholder in a cell** has the width of what replaces it (`PendingControl` of `columns/column-cell.tsx`), since the fold is decided by it.
 - **The rows' lines** are the cells' borders in a table of separate borders. A pinned cell covers a collapsed one.
 - **A `Toolbar`** measures its row when the keys of its controls change. Its `ResizeObserver` sees a control or a row that changes its width.
@@ -118,9 +118,8 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
 - **A pinned cell** is opaque, and draws the row's fill over its own surface as a gradient, since the registry's hover is translucent. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
-- **A height** is at least the density's `h-row`.
-- **A cell** keeps the registry's padding.
-- **A row's actions** go in its menu (`rowSlots`). One that the declaration places outside (`isPlacedOutside`) shows beside it. The page's header (`foldsActions`) and the toolbar follow the same rule.
+- **A height** is at least 40 px, or 48 px in a comfortable table.
+- **A gap** of 24 px parts two columns, and of 16 px in a table that would scroll. Each cell of the grid takes half of it at either side, as `--cell-padding`.
 - **An unsorted column's icon** shows on hover and focus. `aria-sort` says that the column sorts, on a touch screen too.
 - **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.

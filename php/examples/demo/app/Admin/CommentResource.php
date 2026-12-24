@@ -12,7 +12,6 @@ use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
 use Halogen\Action\ActionGroup;
-use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -168,7 +167,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             // The groups name the day already, so a narrow list leaves the room to the comment.
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->dateTooltip()->sortable()->visibleFrom(ContainerSize::FiveXl)->cardMeta(),
         ])->filters([
-            SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable()->promoted(),
+            SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
             // Where an editor finds a comment that a moderator deleted by mistake.
             TrashedFilter::make()->label(__('Deleted comments')),
@@ -206,8 +205,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->recordColorUsing(fn (Comment $comment): ?Color => $comment->status === CommentStatus::Spam ? Color::Danger : null)
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->recordActions([
-                // Beside each comment's menu, as a moderator clears the queue one after the other.
-                Approve::using(fn (Definition $action): Definition => $action->iconButton()),
+                Approve::class,
                 MarkAsSpam::class,
                 ActionGroup::make([EditAction::make(), DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()]),
             ])

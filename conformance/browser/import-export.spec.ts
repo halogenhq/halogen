@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { audit, cellsOf, expect, openDashboard, records, runPageAction, SELECT_RECORD, signIn, test, toast } from './support';
+import { audit, cellsOf, expect, openDashboard, records, SELECT_RECORD, signIn, test, toast } from './support';
 
 async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light') {
     const context = await browser.newContext({ colorScheme });
@@ -44,7 +44,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     const title = `Syndicated ${run}`;
     const url = `https://partner.example/${run}`;
     await page.goto('/admin/forge/posts');
-    await runPageAction(page, 'Import');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Import Posts' });
     await expect(dialog.getByRole('link', { name: 'Download example CSV' })).toHaveAttribute(
         'href',
@@ -76,7 +76,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
 
     const dark = await newPage(browser, 'dark');
     await dark.goto('/admin/forge/posts');
-    await runPageAction(dark, 'Import');
+    await dark.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dark.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
     await audit(dark, 'the import dialog in dark mode');
     await dark.context().close();
@@ -140,7 +140,7 @@ test("a sign-up sheet's new reader is asked to confirm", async ({ browser, run }
     const page = await newPage(browser);
     const email = `reader-${run}@example.com`;
     await page.goto('/admin/forge/subscribers');
-    await runPageAction(page, 'Import');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Import Subscribers' });
     await choose(page, dialog, 'sign-ups.csv', ['Email,First name', `${email},Mai`]);
     const confirms = dialog.getByRole('switch', { name: 'Send the confirmation email' });

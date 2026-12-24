@@ -36,7 +36,7 @@ impl Publish {
         definition
             .label("Publish")
             .past_label("Published")
-            .color(Color::Primary)
+            .color(Color::Success)
             .requires_confirmation()
             .modal_description_with(|post| lang::get!("Readers see “:title” on the website.", title = post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
