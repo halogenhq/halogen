@@ -90,7 +90,6 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
     const footer = (
         <div ref={root} className="@container min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap">
-                {/* A narrow list has room for the pager or for the count. */}
                 <span className={cn('min-w-0 truncate text-muted-foreground', pager && 'hidden @xl:block')}>
                     {paginationSummary(records, resource, t, capped)}
                 </span>

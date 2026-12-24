@@ -3,7 +3,7 @@ import type { Filter, FilterValue } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { http, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
@@ -11,6 +11,7 @@ import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { FormFilter, type FormQueryFilter } from '@/components/filters/form-filter';
 import { PromotedFilters } from '@/components/filters/promoted-filters';
+import { FiltersPopup } from '@/components/filters/filters-popup';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
 import { catalogOf } from '@/test/catalog';
@@ -188,6 +189,56 @@ describe('FiltersPanel', () => {
         );
         expect(screen.getByRole('button', { name: 'Hide filters', expanded: true })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Segment', expanded: true })).toBeTruthy();
+    });
+});
+
+describe('FiltersPanel in a sidebar', () => {
+    it("keeps Apply in reach on the card's own surface", () => {
+        render(
+            <FiltersPanel
+                table={{
+                    filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
+                    filtersFormColumns: { default: 1 },
+                    deferFilters: true,
+                }}
+                layout="beforeContent"
+                values={{}}
+                labels={{}}
+                optionsUrl="/admin/subscribers"
+                onApply={() => {}}
+                onReset={() => {}}
+            />,
+        );
+        const row = screen.getByRole('button', { name: 'Apply' }).parentElement!;
+        expect(row.classList).toContain('in-[aside]:sticky');
+        expect(row.classList).toContain('in-[aside]:bg-card');
+    });
+});
+
+describe('FiltersPopup', () => {
+    it("keeps a sheet's close button on the row of its heading and Reset", async () => {
+        render(
+            <FiltersPopup
+                sheet
+                table={{
+                    filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
+                    filtersFormColumns: { default: 1 },
+                }}
+                layout="dropdown"
+                values={{ featured: 'true' }}
+                labels={{}}
+                optionsUrl="/admin/subscribers"
+                onApply={() => {}}
+                onReset={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+        const [close] = await screen.findAllByRole('button', { name: 'Close' });
+        const row = close.parentElement!;
+        expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+        expect(within(row).getByRole('heading', { name: 'Filters' })).toBeTruthy();
+        expect(within(row).getByRole('button', { name: 'Reset' })).toBeTruthy();
+        expect(row.classList).toContain('items-center');
     });
 });
 

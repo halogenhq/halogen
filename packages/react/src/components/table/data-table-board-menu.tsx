@@ -10,6 +10,7 @@ import { isSelecting } from '@/components/table/selection-strip';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
@@ -92,39 +93,49 @@ export function CardMenu({ controller, sheet, cards, actions, lanes, laneOf, can
                         !isSelecting(rows.selection.getSnapshot());
                     return (
                         <>
-                            {selects && (
-                                <DropdownMenuItem onSelect={() => rows.selection.toggleRow(state.key)}>
-                                    {t('table.board.select')}
-                                </DropdownMenuItem>
-                            )}
-                            {canMove(state) && (
-                                <DropdownMenuSub>
-                                    <DropdownMenuSubTrigger className={cn(sheet && 'data-open:[&>svg]:rotate-90!')}>
-                                        {t('table.board.move_to')}
-                                    </DropdownMenuSubTrigger>
-                                    <DropdownMenuSubContent className="responsive-dialog data-[presentation=sheet]:p-0 data-[presentation=sheet]:shadow-none data-[presentation=sheet]:ring-0">
-                                        <DropdownMenuRadioGroup
-                                            value={laneOf(state)}
-                                            onValueChange={(to) => onMove(state.key, String(to))}
-                                        >
-                                            {lanes.map((lane) => (
-                                                <DropdownMenuRadioItem key={lane.key} value={lane.key} closeOnSelect>
-                                                    {lane.icon && (
-                                                        <Icon
-                                                            name={lane.icon}
-                                                            aria-hidden="true"
-                                                            className={cn(
-                                                                'size-4 shrink-0',
-                                                                colorClass(lane.color ?? 'gray', 'text'),
+                            {(selects || canMove(state)) && (
+                                <DropdownMenuGroup>
+                                    {selects && (
+                                        <DropdownMenuItem onSelect={() => rows.selection.toggleRow(state.key)}>
+                                            {t('table.board.select')}
+                                        </DropdownMenuItem>
+                                    )}
+                                    {canMove(state) && (
+                                        <DropdownMenuSub>
+                                            <DropdownMenuSubTrigger
+                                                className={cn(sheet && 'data-open:[&>svg]:rotate-90!')}
+                                            >
+                                                {t('table.board.move_to')}
+                                            </DropdownMenuSubTrigger>
+                                            <DropdownMenuSubContent className="responsive-dialog data-[presentation=sheet]:p-0 data-[presentation=sheet]:shadow-none data-[presentation=sheet]:ring-0">
+                                                <DropdownMenuRadioGroup
+                                                    value={laneOf(state)}
+                                                    onValueChange={(to) => onMove(state.key, String(to))}
+                                                >
+                                                    {lanes.map((lane) => (
+                                                        <DropdownMenuRadioItem
+                                                            key={lane.key}
+                                                            value={lane.key}
+                                                            closeOnSelect
+                                                        >
+                                                            {lane.icon && (
+                                                                <Icon
+                                                                    name={lane.icon}
+                                                                    aria-hidden="true"
+                                                                    className={cn(
+                                                                        'size-4 shrink-0',
+                                                                        colorClass(lane.color ?? 'gray', 'text'),
+                                                                    )}
+                                                                />
                                                             )}
-                                                        />
-                                                    )}
-                                                    {lane.label ?? t('table.board.blank')}
-                                                </DropdownMenuRadioItem>
-                                            ))}
-                                        </DropdownMenuRadioGroup>
-                                    </DropdownMenuSubContent>
-                                </DropdownMenuSub>
+                                                            {lane.label ?? t('table.board.blank')}
+                                                        </DropdownMenuRadioItem>
+                                                    ))}
+                                                </DropdownMenuRadioGroup>
+                                            </DropdownMenuSubContent>
+                                        </DropdownMenuSub>
+                                    )}
+                                </DropdownMenuGroup>
                             )}
                             {hasActions && (selects || canMove(state)) && <DropdownMenuSeparator />}
                             {hasActions && rows.menuItems(state, actions, trigger)}

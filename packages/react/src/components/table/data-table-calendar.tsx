@@ -106,7 +106,7 @@ const line = 'border border-border';
 // The grid's look, on the panel's tokens over the calendar's structural stylesheet.
 const appearance: CalendarOptions = {
     className: 'text-sm',
-    tableHeaderClass: 'bg-muted dark:bg-muted/50',
+    tableHeaderClass: 'bg-card-muted',
     dayHeaderClass: 'border border-transparent',
     dayHeaderInnerClass: ({ isNarrow }) =>
         cn(

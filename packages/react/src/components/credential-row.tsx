@@ -25,7 +25,14 @@ export function CredentialRow(props: {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 text-sm wrap-anywhere font-medium">{props.title}</span>
-                    {props.badge && <Badge variant="outline">{props.badge}</Badge>}
+                    {props.badge && (
+                        <Badge
+                            variant="outline"
+                            className="h-auto min-h-5 shrink text-start wrap-anywhere whitespace-normal"
+                        >
+                            {props.badge}
+                        </Badge>
+                    )}
                 </div>
                 {props.lines.map((line) => (
                     <span key={line} className="text-sm text-muted-foreground">

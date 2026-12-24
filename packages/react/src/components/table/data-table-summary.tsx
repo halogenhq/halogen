@@ -2,6 +2,7 @@ import type { Column, ColumnSummaries, IconColumn } from '@halogenhq/core';
 import { summarizers, summaryTexts, type SummaryText } from '@halogenhq/core/table';
 import { use, useId, type ComponentProps, type ReactNode } from 'react';
 import { IconValue } from '@/components/columns/icon-column';
+import { CELL } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
@@ -39,7 +40,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 <TableCell key={id} {...props} />
             ))}
             {first > start && (
-                <TableHead scope="row" colSpan={first - start} className="text-muted-foreground">
+                <TableHead scope="row" colSpan={first - start} className={cn(CELL, 'text-muted-foreground')}>
                     {heading}
                 </TableHead>
             )}
@@ -65,7 +66,13 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 ));
                 // A table whose first column summarizes heads the row in that column's cell.
                 return first === start && index === 0 ? (
-                    <TableHead key={id} scope="row" aria-labelledby={headingId} {...(props as ComponentProps<'th'>)}>
+                    <TableHead
+                        key={id}
+                        scope="row"
+                        aria-labelledby={headingId}
+                        {...(props as ComponentProps<'th'>)}
+                        className={cn(props.className, 'h-auto py-2')}
+                    >
                         <span id={headingId} className="text-muted-foreground">
                             {heading}
                         </span>
@@ -212,10 +219,13 @@ function summaryValue(column: Column, { value, icons }: SummaryText): ReactNode 
     if (!icons) return value;
     const format = { ...(column as IconColumn), size: 'sm' as const, iconOnly: true };
     return (
-        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {icons.map((icon, index) => (
-                <span key={index} className="inline-flex items-center gap-1">
-                    <IconValue format={format} value={icon.value} />
+                // The count sets the baseline, which its icon would set at its own foot.
+                <span key={index} className="inline-flex items-baseline gap-1">
+                    <span className="inline-flex self-center">
+                        <IconValue format={format} value={icon.value} />
+                    </span>
                     <span>{icon.count}</span>
                 </span>
             ))}

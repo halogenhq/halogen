@@ -317,7 +317,7 @@ function Lane({ lane, shown, selects, resource, query, loading, onVisit, childre
     return (
         <section
             aria-labelledby={heading}
-            className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-muted outline-ring/50 transition-colors duration-100 has-data-over:bg-accent has-data-over:outline-1 sm:max-w-88 sm:min-w-64 sm:flex-1 contrast-more:outline-1 dark:bg-muted/45"
+            className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-card-muted outline-ring/50 transition-colors duration-100 has-data-over:bg-accent has-data-over:outline-1 sm:max-w-88 sm:min-w-64 sm:flex-1 contrast-more:outline-1"
         >
             <Heading className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
                 {lane.icon ? (

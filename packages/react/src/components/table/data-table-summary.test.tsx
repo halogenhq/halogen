@@ -36,6 +36,28 @@ const cells = [
 ];
 
 describe('DataTableSummary', () => {
+    it('stands the counts of an icon column on the line of their label, each icon on the middle of its count', () => {
+        const status = {
+            ...base,
+            component: 'IconColumn',
+            name: 'status',
+            label: 'Status',
+            icons: [{ value: 'live', icon: 'check' }],
+            summarizers: [{ kind: 'count', icons: true, label: 'Posts' }],
+        } as unknown as Column;
+        const { container } = render(
+            <CardsSummary
+                columns={[status]}
+                heading="All posts"
+                values={{ status: { count: 2, icons: [{ value: 'live', count: 2 }] } }}
+            />,
+        );
+        const count = within(container).getByText('2').parentElement!;
+        expect(count.classList).toContain('items-baseline');
+        expect(count.parentElement!.classList).toContain('items-baseline');
+        expect(count.firstElementChild!.classList).toContain('self-center');
+    });
+
     it("heads the page's row and all the records' across the columns before the first summarized one", () => {
         render(
             <Table>
@@ -53,6 +75,7 @@ describe('DataTableSummary', () => {
         const page = screen.getByRole<HTMLTableCellElement>('rowheader', { name: 'This page' });
         expect(page.getAttribute('colspan')).toBe('1');
         expect(page.cellIndex, 'the selection’s cell stays empty').toBe(1);
+        expect(page.classList, 'where the titles start').toContain('px-(--cell-padding)');
         const all = screen.getByRole('rowheader', { name: 'All posts' }).closest('tr') as HTMLElement;
         expect(within(all).getByText('Total fees')).toBeTruthy();
         expect(within(all).getByText('$3,750.50')).toBeTruthy();
@@ -74,6 +97,7 @@ describe('DataTableSummary', () => {
         );
         const all = screen.getByRole<HTMLTableCellElement>('rowheader', { name: 'All posts' });
         expect(all.cellIndex).toBe(1);
+        expect(all.classList, 'clear of the row’s lines').toContain('py-2');
         expect(within(all).getByText('$3,750.50')).toBeTruthy();
         expect(all.previousElementSibling?.textContent).toBe('');
     });

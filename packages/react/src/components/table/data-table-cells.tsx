@@ -43,6 +43,10 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
 
 // What a row or a card shows of its record, as values that compare as JSON, so that a visit renders the rows it
 // changed. A row that moves by its handle leads nowhere, and takes no click, edit or action.
+// A cell's room at its sides. At the card's edges it is the card's own.
+export const CELL =
+    'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
+
 export type RowState = {
     key: string;
     record: ResourceRecord;
@@ -99,7 +103,8 @@ export type RowsContextValue = {
     expands: boolean;
     expandToggle: (row: RowState, inline?: boolean) => ReactNode;
     expansion: (row: RowState) => ReactNode;
-    tint: (record: ResourceRecord, index: number) => string | undefined;
+    // Behind the whole row, or over the opaque surface that a pinned cell or a row that moves has of its own.
+    tint: (record: ResourceRecord, index: number, surface?: 'row' | 'pinned') => string | undefined;
     // As the table's `recordClick` says: it follows the row's link by default.
     click: (event: ReactMouseEvent<HTMLElement>, row: RowState) => void;
 };

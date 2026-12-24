@@ -9,6 +9,7 @@ const ROLES: Parameters<typeof colorClass>[1][] = [
     'solidText',
     'subtle',
     'tint',
+    'tintOver',
     'surface',
     'event',
     'mark',
@@ -36,7 +37,9 @@ describe('the colour map', () => {
         const names = new Set(ROLES.flatMap((role) => colorClass('primary', role).split(' ').slice(0, -1)));
         // A name without a utility adds nothing, so each compiles alone.
         for (const name of names) {
-            expect(await stylesheet([name]), name).toMatch(/var\(--tone(-[a-z]+)?\)/);
+            expect(await stylesheet([name]), name).toMatch(
+                name === 'bg-linear-to-r' ? /linear-gradient/ : /var\(--tone(-[a-z]+)?\)/,
+            );
         }
     });
 

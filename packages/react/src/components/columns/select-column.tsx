@@ -108,7 +108,7 @@ function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectCol
         <CellControl error={error} fills>
             <Select items={items} value={chosen} onValueChange={choose} disabled={disabled}>
                 <SelectTrigger aria-label={column.label} aria-invalid={!!error} render={<CellButton />}>
-                    <SelectValue>
+                    <SelectValue className="items-center gap-1.5">
                         {() => (
                             <>
                                 <Swatch color={swatch} />

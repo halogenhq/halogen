@@ -69,6 +69,8 @@ describe('DateTimePickerField', () => {
         expect(input.getAttribute('type')).toBe('date');
         // As wide as a typed date, the schema's `inputWidth`, rather than its column.
         expect(input.className).toContain('max-w-(--input-width)');
+        // Its text is 16 px there, and 14 elsewhere.
+        expect(input.className).toContain('pointer-coarse:max-w-[calc(var(--input-width)*16/14)]');
         expect(input.parentElement!.style.getPropertyValue('--input-width')).toBe('10rem');
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
         expect(input).toHaveProperty('value', '2026-12-02');

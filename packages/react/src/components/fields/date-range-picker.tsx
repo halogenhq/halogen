@@ -11,6 +11,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
     calendarProps,
     DateInput,
+    INPUT_WIDTH,
     inputWidth,
     POPUP,
     TimeControl,
@@ -115,7 +116,7 @@ export function DateRangePickerField({
                             >
                                 {!labelInside && <FieldHeading component={field.component} id={field.id} />}
                                 <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
-                                    <InputGroup className="max-w-(--input-width)" style={inputWidth(field.component)}>
+                                    <InputGroup className={INPUT_WIDTH} style={inputWidth(field.component)}>
                                         {labelInside && <InsideLabel label={field.component.label} id={field.id} />}
                                         <DateInput
                                             end={isEnd}

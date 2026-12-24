@@ -1,8 +1,10 @@
 import { afterWrites } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
+import { SelectTrigger as QuietTrigger } from '@ui-sdk/react/select';
+import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/patterns/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn } from '@/lib/cn';
 
 // The widget's name, under which the query string carries its own keys, as `revenue[filter]=year`, and its prop, which
 // a pick reloads alone.
@@ -34,15 +36,16 @@ export function WidgetSelect({ label, reload, queryKey, value, items, quiet = fa
     };
     return (
         <Select items={items} value={picked ?? value} onValueChange={pick}>
-            <SelectTrigger
-                aria-label={label}
-                size="sm"
-                className={cn(
-                    quiet && 'border-transparent bg-transparent font-medium hover:bg-muted dark:bg-transparent',
-                )}
-            >
-                <SelectValue />
-            </SelectTrigger>
+            {quiet ? (
+                <QuietTrigger aria-label={label} render={<Button variant="ghost" size="sm" />}>
+                    <SelectValue />
+                    <ChevronDownIcon aria-hidden="true" />
+                </QuietTrigger>
+            ) : (
+                <SelectTrigger aria-label={label} size="sm">
+                    <SelectValue />
+                </SelectTrigger>
+            )}
             <SelectContent>
                 <SelectGroup>
                     {items.map((item) => (

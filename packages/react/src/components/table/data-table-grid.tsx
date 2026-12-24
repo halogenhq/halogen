@@ -28,6 +28,7 @@ import {
 import { Suspense } from '@/components/suspense';
 import {
     ACTIONS,
+    CELL,
     EXPAND,
     Fixed,
     RowContext,
@@ -88,8 +89,6 @@ const ALIGNMENTS: Record<Alignment, string> = {
 // There a column of icons or numbers, which its heading alone keeps wide, takes the room of its heading's button on one
 // side, 7 px, and 2 px on the other.
 const CELL_PADDING = '[--cell-padding:0.75rem] data-tight:[--cell-padding:0.5rem]';
-const CELL = 'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
-
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
     center: 'align-middle',
@@ -103,8 +102,8 @@ const ROW_LINES =
 
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
-// The names' surface, a step from the rows'. A pinned one is opaque, so a dark one draws its tint over the card's own.
-const HEAD_SURFACE = 'bg-muted dark:bg-card dark:bg-linear-to-r dark:from-muted/50 dark:to-muted/50';
+// The names' surface, a step from the rows'.
+const HEAD_SURFACE = 'bg-card-muted';
 
 // Above the rows' pinned cells (z-2), which are above the links' coarse targets (z-1) that scroll under them, and its own
 // pinned cells above the cells that scroll under them.
@@ -201,7 +200,9 @@ export function DataTableGrid({
         layout.density,
     ]);
     useTableFit(tableRef, fitKey, rows.hasPrimaryAction);
-    const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
+    // The table's last column has nothing to scroll under it, and a shadow past it would make the table scroll.
+    const pinnedStart = table.getStartVisibleLeafColumns();
+    const startEdge = pinnedStart.length < columns.length ? pinnedStart.at(-1)?.id : undefined;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
         () => ({
@@ -334,6 +335,11 @@ export function DataTableGrid({
                     grouped && 'h-8',
                     rowSpan && 'align-bottom',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
+                    // The first of the header's second row, but not of its table, whose cells keep their own padding.
+                    grouped &&
+                        !rowSpan &&
+                        (reordering || header.column.id !== pinnedOrder[0]?.id) &&
+                        'first:ps-(--cell-padding)',
                     column?.wrapHeader && 'whitespace-normal',
                     pinnedClassName(header.column, 'z-4', ''),
                 )}
@@ -467,7 +473,7 @@ export function DataTableGrid({
                 <TableHeader ref={head} data-halogen-table-header="" hidden={headless} className={HEADER}>
                     {grouped && (
                         <TableRow className="hover:bg-transparent">
-                            {reordering && <ReorderHead rowSpan={2} />}
+                            {reordering && <ReorderHead rowSpan={2} className={HEAD_SURFACE} />}
                             {groupSpans.map((span) =>
                                 span.group ? (
                                     <TableHead
@@ -492,7 +498,7 @@ export function DataTableGrid({
                     )}
                     {table.getHeaderGroups().map((group) => (
                         <TableRow key={group.id} className="hover:bg-transparent">
-                            {reordering && !grouped && <ReorderHead />}
+                            {reordering && !grouped && <ReorderHead className={HEAD_SURFACE} />}
                             {group.headers
                                 .filter((header) => !grouped || columnGroups.has(header.column.id))
                                 .map((header) => headCell(header))}
@@ -510,11 +516,12 @@ export function DataTableGrid({
                                 <RowContext value={stateOf(row)}>
                                     {rowCells(
                                         row.getVisibleCells(),
-                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned'),
                                         cellLayout,
                                     )}
                                 </RowContext>
                             )}
+                            tint={(row) => rows.tint(row.original, rowIndexes.get(row.id) ?? 0, 'pinned')}
                             instructions={instructions}
                             className={cn(loading && 'opacity-60 transition-opacity duration-100')}
                         />
@@ -630,6 +637,7 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
     };
 }
 
+// `tint` is the row's, drawn over each pinned cell's own surface.
 function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayout) {
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(layout);
     return cells.map((cell) => {
@@ -679,7 +687,7 @@ const RecordTableRow = memo(
         const tint = rows.tint(state.record, index);
         const expansion = rows.expansion(state);
         const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
-        const cells = rowCells(row.getVisibleCells(), tint, cellLayout);
+        const cells = rowCells(row.getVisibleCells(), rows.tint(state.record, index, 'pinned'), cellLayout);
         return (
             <RowContext value={state}>
                 <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
