@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { TICK_GAP, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
 import { cartesianShape, isListed } from '@halogenhq/core/chart-shape';
 import { computed, shallowRef } from 'vue';
 import AreaMarks from './area-marks.vue';
 import AxisLabel from './axis-label.vue';
 import BarMarks from './bar-marks.vue';
-import { cartesianLayout, totalOf } from './cartesian-layout';
 import type { Hover, Tip } from './hover';
 import HoverLayer from './hover-layer.vue';
 import LineMarks from './line-marks.vue';
 import type { SizedProps } from './props';
-import { TICK_GAP, type Point } from './scale';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws

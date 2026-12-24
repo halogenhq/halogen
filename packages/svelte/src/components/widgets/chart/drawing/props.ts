@@ -1,6 +1,6 @@
 import type { Chart } from '@halogenhq/core';
 import type { ChartFormats } from '@halogenhq/core/chart';
-import type { Measure, Size } from './scale';
+import type { Measure, Size } from '@halogenhq/core/chart-layout';
 
 export type DrawingProps = {
     data: Chart;

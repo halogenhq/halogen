@@ -39,10 +39,10 @@
 
 <script lang="ts">
     import { chosenOptionLabel, isPresented, type FieldSnapshot } from '@halogenhq/core';
+    import { controlProps, showsReadOnly } from '@halogenhq/core/form-control';
     import { untrack } from 'svelte';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import type { FormContext } from './context';
-    import { controlProps, showsReadOnly } from './control-props';
 
     let { component, field, context }: { component: BuiltinControl; field: FieldSnapshot; context: FormContext } =
         $props();

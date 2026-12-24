@@ -1,9 +1,9 @@
 <script lang="ts">
     import { errorId, type FieldProps, type Radio } from '@halogenhq/core';
+    import { toKey } from '@halogenhq/core/choices';
     import { gridColumns } from '@halogenhq/core/grid';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { ChoiceGrid } from '@/components/fields/grid';
-    import { toKey } from '@/components/fields/select-parts';
     import { FieldError, FieldSet } from '@/components/ui/field';
     import { RadioGroup } from '@/components/ui/radio-group';
     import { useTranslator } from '@/lib/i18n';

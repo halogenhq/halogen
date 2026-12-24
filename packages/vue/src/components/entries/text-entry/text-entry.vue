@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import { forValue, isBlank } from '@halogenhq/core/table';
 import { computed, ref } from 'vue';
 import TextValues from './text-values.vue';
-import { forValue } from '@/components/columns/color';
-import { isBlank } from '@/components/columns/placeholder';
 import Icon from '@/components/icon.vue';
 import { Button } from '@/components/patterns/button';
 import { SharedTips } from '@/components/patterns/tip';

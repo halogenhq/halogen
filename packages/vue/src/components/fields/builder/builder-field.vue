@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { errorId, initialValues, isObject, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
+import { listAbilities } from '@halogenhq/core/list-fields';
 import { PlusIcon } from '@lucide/vue';
 import { computed, mergeProps, shallowRef, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -8,7 +9,6 @@ import {
     AddButton,
     ItemList,
     itemsOf,
-    listAbilities,
     ListItem,
     useItemKeys,
     useListEdits,

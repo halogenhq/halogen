@@ -22,6 +22,7 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
 
 <script setup lang="ts">
 import { colorClass, failed, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
+import { actionLabel } from '@halogenhq/core/action-items';
 import { runBody, runUrl } from '@halogenhq/core/action-run';
 import {
     computed,
@@ -38,7 +39,7 @@ import {
 } from 'vue';
 import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
 import { alignmentOf, optimistically } from '@/components/actions/action-modal-header';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import InfolistRenderer from '@/components/infolist-renderer.vue';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';

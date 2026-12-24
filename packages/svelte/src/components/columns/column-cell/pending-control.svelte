@@ -8,8 +8,8 @@
 
 <script lang="ts">
     import { cellState, type ResourceRecord } from '@halogenhq/core';
+    import { isBlank } from '@halogenhq/core/table';
     import type { EditableColumn } from '@/components/columns/editable-cell.svelte';
-    import { isBlank } from '@/components/columns/placeholder';
     import { Skeleton } from '@/components/ui/skeleton';
     import { cn } from '@/lib/cn';
 

@@ -1,10 +1,11 @@
 <script lang="ts">
     import { errorId, type Builder, type BuilderBlock, type FormValues } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
+    import type { ListAbilities } from '@halogenhq/core/list-fields';
     import PencilIcon from '@lucide/svelte/icons/pencil';
     import { untrack } from 'svelte';
     import ItemButton from '@/components/fields/item-button.svelte';
-    import { ItemActions, useItem, type ListAbilities, type ListEdits } from '@/components/fields/item-list';
+    import { ItemActions, useItem, type ListEdits } from '@/components/fields/item-list';
     import { RepeaterItem } from '@/components/fields/repeater';
     import { SortableHandle } from '@/components/fields/sortable';
     import type { FormContext } from '@/components/form/form-field';

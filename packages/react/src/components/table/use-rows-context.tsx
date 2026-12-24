@@ -10,20 +10,14 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { hasShownAction, recordActionRun, rowSlots, type SelectedRecords } from '@halogenhq/core/action-items';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import {
-    isShown,
-    recordActionRun,
-    RowActions,
-    RowMenuItems,
-    rowSlots,
-    type SelectedRecords,
-} from '@/components/actions/record-actions';
+import { RowActions, RowMenuItems } from '@/components/actions/record-actions';
 import { RenderHook } from '@/components/render-hook';
 import {
     forwardToRowLink,
@@ -35,6 +29,7 @@ import type { EmbeddedTable } from '@/components/table/data-table-props';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { ListFeatures } from '@/lib/table-features';
 
 const ROW_ACTIONS_LABELED_FROM: ContainerSize = '4xl';
@@ -152,7 +147,7 @@ export function useRowsContext({
         return [...new Set(items.flatMap(menusOf))];
     }, [slots]);
     const fills = (item: ActionItem | undefined) =>
-        !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
+        !!item && records.data.some((record) => hasShownAction(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
     const hasMenu = fills(slots.menu);
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
@@ -190,7 +185,7 @@ export function useRowsContext({
         const row = shownRows.find(({ id }) => id === key);
         const { keys } = selection.getSnapshot();
         const selected = { isEmpty: keys.size === 0, keys: () => [...keys] };
-        return row ? recordActionRun(runOf(stateOf(row), selected), t) : null;
+        return row ? recordActionRun(runOf(stateOf(row), selected), t, toast) : null;
     });
 
     const rows = useMemo((): RowsContextValue => {
@@ -210,7 +205,7 @@ export function useRowsContext({
             focusableLinks: cards,
             columnAction: (row, name, selected) => {
                 const action = tableActions.find((candidate) => candidate.name === name);
-                const { states, run } = recordActionRun(runOf(row, selected), t);
+                const { states, run } = recordActionRun(runOf(row, selected), t, toast);
                 if (!action || !states[name] || states[name].disabled) return null;
                 return { label: action.label, run: (trigger) => run(action, trigger) };
             },

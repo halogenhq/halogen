@@ -1,5 +1,6 @@
 <script lang="ts">
     import { colorClass, modalWidth } from '@halogenhq/core';
+    import { modalText } from '@halogenhq/core/action-items';
     import { postRun } from '@halogenhq/core/action-run';
     import { isTypedCount } from '@halogenhq/core/table';
     import type { ModalProps } from '@/components/actions/action-modal';
@@ -7,7 +8,6 @@
         alignmentOf,
         DescriptionSkeleton,
         ModalIcon,
-        modalText,
         optimistically,
     } from '@/components/actions/action-modal-header';
     import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';

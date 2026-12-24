@@ -7,12 +7,12 @@
 </script>
 
 <script lang="ts">
+    import { anchorBeside, onCircle, type Point } from '@halogenhq/core/chart-layout';
     import { chartSlices } from '@halogenhq/core/chart-shape';
     import { Arc, Group } from 'layerchart/svg';
     import type { Hover, Tip } from './hover';
     import HoverLayer from './hover-layer.svelte';
     import type { SizedProps } from './props';
-    import { anchorBeside, onCircle, type Point } from './scale';
 
     let { data, name, marks, format, size }: SizedProps = $props();
 

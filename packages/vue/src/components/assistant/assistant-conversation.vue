@@ -1,17 +1,9 @@
 <script lang="ts">
-import type { ApprovalsWrite, ConversationMessage, ConversationMessageWrite } from '@halogenhq/core';
-
-// The newest part of an answer that shows how it goes: its text as it comes, or a call that runs.
-function showsProgress(message: ConversationMessage | undefined): boolean {
-    const part = message?.role === 'assistant' ? message.parts.at(-1) : undefined;
-    return (
-        (part?.type === 'text' && part.state === 'streaming') ||
-        (part?.type === 'dynamic-tool' && (part.state === 'input-available' || part.state === 'approval-responded'))
-    );
-}
+import type { ApprovalsWrite, ConversationMessageWrite } from '@halogenhq/core';
 </script>
 
 <script setup lang="ts">
+import { showsProgress } from '@halogenhq/core/assistant';
 import { SquarePenIcon } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import Composer from '@/components/assistant/composer.vue';

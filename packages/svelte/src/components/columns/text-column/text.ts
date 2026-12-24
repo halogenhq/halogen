@@ -1,15 +1,5 @@
-import {
-    cellState,
-    type Column,
-    type FontFamily,
-    type FontWeight,
-    type Records,
-    type ResourceRecord,
-    type TextColumn,
-    type TextSize,
-} from '@halogenhq/core';
+import type { FontFamily, FontWeight, Records, TextColumn, TextSize } from '@halogenhq/core';
 import { getContext } from 'svelte';
-import { isBlank } from '@/components/columns/placeholder';
 
 // How a text column or a text entry shows each of its values.
 export type TextFormat = Pick<
@@ -75,14 +65,3 @@ export const CELL_ITEMS =
 // A crowded table would squeeze a description to its longest word, so it keeps to the title's measure.
 export const CELL_DESCRIPTION =
     'whitespace-normal group-data-fluid/cell:w-max group-data-fluid/cell:max-w-48 @3xl:group-data-fluid/cell:max-w-80';
-
-// The muted line under a cell's value: the server's own for the record, or another of its fields.
-export function cellDescription(column: Column, record: ResourceRecord) {
-    const field = 'description' in column && typeof column.description === 'string' ? column.description : undefined;
-    const description = cellState(record, column.name)?.description ?? (field && record[field]);
-    return isBlank(description) ? undefined : valueText(description);
-}
-
-export function valueText(value: unknown) {
-    return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}

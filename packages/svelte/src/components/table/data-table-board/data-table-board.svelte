@@ -17,6 +17,7 @@
         laneOf,
         leavesList,
         movedOrder,
+        tellLeft,
         withMovedCard,
         type BoardMove,
         type BoardOptions,
@@ -32,7 +33,6 @@
     import { useNavigation } from '@/lib/use-row-navigation.svelte';
     import BoardItem from './board-item.svelte';
     import BoardLane from './board-lane.svelte';
-    import { tellLeft } from './flash';
     import { provideBoard } from './parts';
 
     type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };

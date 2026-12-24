@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Action, ActionItem, RecordActionState, Resource } from '@halogenhq/core';
+    import { linkedOnNone, type PrimaryChoice } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import type { Snippet } from 'svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
@@ -9,7 +10,6 @@
     import { useActionLink } from '@/lib/use-action-link.svelte';
     import HeaderActionBar from './header-action-bar.svelte';
     import ResourceDialogs from './resource-dialogs.svelte';
-    import { linkedOnNone, type PrimaryChoice } from './slots';
     import { useResourceActions } from './use-resource-actions.svelte';
 
     // An action that the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.

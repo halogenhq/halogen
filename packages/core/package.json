@@ -93,6 +93,11 @@
             "types": "./dist/chart-shape.d.ts",
             "import": "./dist/chart-shape.js"
         },
+        "./chart-layout": {
+            "@halogenhq/source": "./src/chart-layout.ts",
+            "types": "./dist/chart-layout.d.ts",
+            "import": "./dist/chart-layout.js"
+        },
         "./formatted-date": {
             "@halogenhq/source": "./src/formatted-date.ts",
             "types": "./dist/formatted-date.d.ts",
@@ -107,6 +112,11 @@
             "@halogenhq/source": "./src/files.ts",
             "types": "./dist/files.d.ts",
             "import": "./dist/files.js"
+        },
+        "./fit": {
+            "@halogenhq/source": "./src/fit.ts",
+            "types": "./dist/fit.d.ts",
+            "import": "./dist/fit.js"
         },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",
@@ -198,6 +208,11 @@
             "types": "./dist/action-run.d.ts",
             "import": "./dist/action-run.js"
         },
+        "./action-items": {
+            "@halogenhq/source": "./src/action-items.ts",
+            "types": "./dist/action-items.d.ts",
+            "import": "./dist/action-items.js"
+        },
         "./action-link": {
             "@halogenhq/source": "./src/action-link.ts",
             "types": "./dist/action-link.d.ts",
@@ -217,6 +232,21 @@
             "@halogenhq/source": "./src/form-layout.ts",
             "types": "./dist/form-layout.d.ts",
             "import": "./dist/form-layout.js"
+        },
+        "./form-control": {
+            "@halogenhq/source": "./src/form-control.ts",
+            "types": "./dist/form-control.d.ts",
+            "import": "./dist/form-control.js"
+        },
+        "./list-fields": {
+            "@halogenhq/source": "./src/list-fields.ts",
+            "types": "./dist/list-fields.d.ts",
+            "import": "./dist/list-fields.js"
+        },
+        "./choices": {
+            "@halogenhq/source": "./src/choices.ts",
+            "types": "./dist/choices.d.ts",
+            "import": "./dist/choices.js"
         },
         "./content-locales": {
             "@halogenhq/source": "./src/content-locales.ts",
@@ -248,10 +278,25 @@
             "types": "./dist/markdown.d.ts",
             "import": "./dist/markdown.js"
         },
+        "./markdown-edit": {
+            "@halogenhq/source": "./src/markdown-edit.ts",
+            "types": "./dist/markdown-edit.d.ts",
+            "import": "./dist/markdown-edit.js"
+        },
         "./multi-factor-authentication": {
             "@halogenhq/source": "./src/multi-factor-authentication.ts",
             "types": "./dist/multi-factor-authentication.d.ts",
             "import": "./dist/multi-factor-authentication.js"
+        },
+        "./ai-access": {
+            "@halogenhq/source": "./src/ai-access.ts",
+            "types": "./dist/ai-access.d.ts",
+            "import": "./dist/ai-access.js"
+        },
+        "./activity": {
+            "@halogenhq/source": "./src/activity.ts",
+            "types": "./dist/activity.d.ts",
+            "import": "./dist/activity.js"
         },
         "./number-input": {
             "@halogenhq/source": "./src/number-input.ts",

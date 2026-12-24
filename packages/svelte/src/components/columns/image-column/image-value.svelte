@@ -1,6 +1,6 @@
 <script module lang="ts">
-    import type { ImageColumn, Translator } from '@halogenhq/core';
-    import { canShow, isFileDetails, type ShownFile } from '@halogenhq/core/files';
+    import type { ImageColumn } from '@halogenhq/core';
+    import { imagesOf, openLabel } from '@halogenhq/core/files';
 
     export type ImageFormat = Pick<
         ImageColumn,
@@ -29,20 +29,6 @@
 
     export const OPENS_IMAGE =
         'block cursor-zoom-in outline-none focus-visible:relative focus-visible:ring-2 focus-visible:ring-ring';
-
-    // An openable image that the server checked is its details, and any other its URL.
-    export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
-        return (Array.isArray(value) ? value : [value]).flatMap((image: unknown) => {
-            if (typeof image === 'string' && image !== '') return [{ url: image }];
-            return isFileDetails(image) && canShow(image) ? [{ url: image.url, file: image }] : [];
-        });
-    }
-
-    export function openLabel(t: Translator, label: string, index: number, total: number) {
-        return total > 1
-            ? t('files.open_image', { label, current: index + 1, total })
-            : t('files.open', { name: label });
-    }
 </script>
 
 <script lang="ts">

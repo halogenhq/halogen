@@ -1,6 +1,4 @@
 <script module lang="ts">
-    import type { Plot, Point } from './scale';
-
     // Between the pointer and the tooltip.
     const OFFSET = 10;
 
@@ -12,6 +10,7 @@
 </script>
 
 <script lang="ts">
+    import type { Plot, Point } from '@halogenhq/core/chart-layout';
     import { getChartContext } from 'layerchart';
     import { untrack } from 'svelte';
     import { ChartTooltipContent } from '@/components/ui/chart';

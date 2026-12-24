@@ -1,8 +1,8 @@
 import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
+import { toKey } from '@halogenhq/core/choices';
 import { gridColumns } from '@halogenhq/core/grid';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
-import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/cn';

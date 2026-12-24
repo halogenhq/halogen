@@ -4,12 +4,11 @@
 
 <script lang="ts">
     import type { QueryConstraint } from '@halogenhq/core';
-    import { newRule, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
+    import { newRule, operatorWords, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
     import XIcon from '@lucide/svelte/icons/x';
     import { Button } from '@/components/patterns/button';
     import { Input } from '@/components/ui/input';
     import { useTranslator } from '@/lib/i18n';
-    import { operatorWords } from './operators';
     import OptionsValue from './options-value.svelte';
     import WordSelect from './word-select.svelte';
 

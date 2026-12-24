@@ -1,6 +1,6 @@
 <script lang="ts">
     import { colorClass, type FormAction } from '@halogenhq/core';
-    import { actionLabel } from '@/components/actions/builtin-actions';
+    import { actionLabel } from '@halogenhq/core/action-items';
     import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
     import {
         AlertDialog,

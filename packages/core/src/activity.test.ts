@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { activityLabel, actorName } from './activity';
+import type { ActivityEntry } from './contract.gen';
+import type { Translator } from './i18n';
+
+const t = ((key: string, values: Record<string, unknown> = {}) =>
+    [key, ...Object.values(values)].join(' ')) as unknown as Translator;
+
+describe('activityLabel', () => {
+    it("counts a bulk run's records", () => {
+        const entry = { label: 'Publish', batchSize: 3 } as ActivityEntry;
+        expect(activityLabel(entry, t)).toBe('activity.batch Publish 3');
+        expect(activityLabel({ ...entry, batchSize: undefined }, t)).toBe('Publish');
+    });
+});
+
+describe('actorName', () => {
+    it('names the client that acted as the actor', () => {
+        const entry = { actor: { name: 'Minh' } } as ActivityEntry;
+        expect(actorName(entry, t)).toBe('Minh');
+        expect(actorName({ ...entry, origin: { kind: 'mcp', client: 'Claude' } }, t)).toBe('activity.via Minh Claude');
+        expect(actorName({ ...entry, origin: { kind: 'api', client: 'Zapier' } }, t)).toBe('activity.via_api Minh');
+        expect(actorName({ ...entry, origin: { kind: 'assistant' } }, t)).toBe('activity.via_assistant Minh');
+        expect(actorName({} as ActivityEntry, t)).toBe('activity.system');
+    });
+});

@@ -8,9 +8,9 @@
 
 <script lang="ts">
     import type { FieldState } from '@halogenhq/core';
+    import { isControlDisabled } from '@halogenhq/core/form-control';
     import Suspense from '@/components/suspense.svelte';
     import type { FormContext, ListComponent } from './context';
-    import { isControlDisabled } from './control-props';
     import FieldPlaceholder from './field-placeholder.svelte';
 
     // Each item follows its own values, so the list draws again only as its items come, go or move.

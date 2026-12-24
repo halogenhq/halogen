@@ -1,6 +1,7 @@
 <script lang="ts">
+    import { onPage } from '@halogenhq/core/form-control';
     import { untrack } from 'svelte';
-    import { inGroup, ListField, onPage, type ListComponent } from '@/components/form/form-field';
+    import { inGroup, ListField, type ListComponent } from '@/components/form/form-field';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
     import FieldBox from './field-box.svelte';
     import type { ItemProps } from './props';

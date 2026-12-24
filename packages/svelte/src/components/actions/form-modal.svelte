@@ -1,8 +1,9 @@
 <script lang="ts">
     import { focusFirstEmpty, modalWidth, shownFields, type FormStore } from '@halogenhq/core';
+    import { modalText } from '@halogenhq/core/action-items';
     import { untrack } from 'svelte';
     import type { ModalProps } from '@/components/actions/action-modal';
-    import { alignmentOf, DescriptionSkeleton, ModalIcon, modalText } from '@/components/actions/action-modal-header';
+    import { alignmentOf, DescriptionSkeleton, ModalIcon } from '@/components/actions/action-modal-header';
     import {
         DIALOG_BODY,
         PHONE_FOOTER,

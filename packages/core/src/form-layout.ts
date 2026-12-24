@@ -17,6 +17,8 @@ import type { FormStore } from './form-store';
 import type { FormValues } from './form-values';
 import type { PageCard } from './page-cards';
 
+export { flexColumn, flexItem, flexRow } from './flex';
+
 // A component with conditions, over the values that the form submits.
 function isHiddenByConditions(component: Component, values: FormValues): boolean {
     return 'visibleWhen' in component || 'hiddenWhen' in component

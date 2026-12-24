@@ -1,6 +1,6 @@
 <script lang="ts">
     import { colorClass } from '@halogenhq/core';
-    import { forValue } from '@/components/columns/color';
+    import { forValue } from '@halogenhq/core/table';
     import Icon from '@/components/icon.svelte';
     import StatusBadge from '@/components/patterns/status-badge.svelte';
     import FormattedText from './formatted-text.svelte';

@@ -1,5 +1,4 @@
 export { default as DockedActions } from './docked-actions.svelte';
-export { fitActions } from './fit-actions';
 export { default as PageActionsBar } from './page-actions-bar.svelte';
 export { default as PageActionsRegion } from './page-actions-region.svelte';
 export { default as PageActionsSlot } from './page-actions-slot.svelte';

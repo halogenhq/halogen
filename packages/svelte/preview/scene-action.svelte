@@ -1,13 +1,14 @@
 <script lang="ts">
-    import type { ActionScene } from '@halogenhq/conformance/scene';
     import { recordTitle, recordUrl, type Action } from '@halogenhq/core';
+    import { recordActionRun } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
+    import type { ActionScene } from '@halogenhq/conformance/scene';
     import { onMount } from 'svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
     import { HeaderActionBar, ResourceDialogs, useResourceActions } from '@/components/actions/header-actions';
-    import { recordActionRun } from '@/components/actions/record-actions';
     import AppLayout from '@/layouts/app-layout.svelte';
     import { useTranslator } from '@/lib/i18n';
+    import { toast } from '@/lib/toast';
     import { allowed } from './scene-page';
 
     // Clicks the trigger of `open`, as its modal opens. The page grows to hold the modal, which the document's height
@@ -29,7 +30,7 @@
         const { actions: items, resource, record } = scene;
         if (!record) return resourceActions.run(action, trigger);
         const url = recordUrl(base, resource, record);
-        recordActionRun({ items, states, resource, record, recordUrl: url, resourceUrl: base, runner }, t).run(
+        recordActionRun({ items, states, resource, record, recordUrl: url, resourceUrl: base, runner }, t, toast).run(
             action,
             trigger,
         );

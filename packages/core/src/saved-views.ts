@@ -1,4 +1,5 @@
-import type { Column, SavedView, TableLayout } from './contract.gen';
+import { router } from '@inertiajs/core';
+import type { Column, SavedView, SavedViewWrite, TableLayout } from './contract.gen';
 import { sameLayout } from './table-layout';
 
 // A view doesn't keep the list's page, nor how far a board's columns loaded.
@@ -58,4 +59,29 @@ export function viewGroups(views: SavedView[]): { mine: SavedView[]; shared: Sav
 // Whether the server opens the bare list with one of the user's views.
 export function opensDefaultView(views: SavedView[]): boolean {
     return views.some((view) => view.isOwn && view.isDefault && view.state.query !== '');
+}
+
+export type SavedViewNaming =
+    | { kind: 'save' }
+    | { kind: 'copy'; view: SavedView }
+    | { kind: 'rename'; view: SavedView };
+
+export type SavedViewErrors = Record<string, string> | undefined;
+
+// A partial reload also keeps the server from opening the list with the user's default view.
+export function writeSavedView(method: 'post' | 'patch' | 'delete', url: string, data: SavedViewWrite) {
+    return new Promise<SavedViewErrors>((resolve) => {
+        let failed: SavedViewErrors;
+        router.visit(url, {
+            method,
+            data: { ...data, layout: data.layout && { ...data.layout } },
+            only: ['savedViews'],
+            preserveState: true,
+            preserveScroll: true,
+            onError: (errors) => {
+                failed = errors;
+            },
+            onFinish: () => resolve(failed),
+        });
+    });
 }

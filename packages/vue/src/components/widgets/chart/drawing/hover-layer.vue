@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { Plot, Point } from '@halogenhq/core/chart-layout';
 import { ref } from 'vue';
 import ChartTip from './chart-tip.vue';
 import type { Hover, Tip } from './hover';
-import type { Plot, Point } from './scale';
 
 // The drawing with its tooltip. The arrow keys step through a chart's categories, `rows` of them. A chart without them
 // is a picture, whose values the table lists.

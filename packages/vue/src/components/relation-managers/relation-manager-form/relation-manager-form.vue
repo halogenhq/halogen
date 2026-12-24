@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { focusFirstEmpty, modalWidth, recordTitle } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { computed, ref, useTemplateRef, watch } from 'vue';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import DiscardDialog from '@/components/actions/discard-dialog.vue';
 import {
     DIALOG_BODY,

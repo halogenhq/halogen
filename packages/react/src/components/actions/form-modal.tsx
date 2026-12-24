@@ -11,6 +11,7 @@ import {
     modalWidth,
     focusFirstEmpty,
 } from '@halogenhq/core';
+import { actionLabel, modalText } from '@halogenhq/core/action-items';
 import { runBody, runUrl } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import {
@@ -25,17 +26,11 @@ import {
     type RefObject,
 } from 'react';
 import { ActionModal, succeeded, type ModalProps } from '@/components/actions/action-modal';
-import {
-    alignmentOf,
-    DescriptionSkeleton,
-    ModalIcon,
-    modalText,
-    optimistically,
-} from '@/components/actions/action-modal-header';
+import { alignmentOf, DescriptionSkeleton, ModalIcon, optimistically } from '@/components/actions/action-modal-header';
 import type { UploadOwner } from '@/components/actions/action-runner';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';

@@ -7,6 +7,7 @@ import {
     hintId,
     showsRequiredMark,
 } from '@halogenhq/core';
+import { hasHelperText } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { createContext, use } from 'react';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
@@ -229,14 +230,6 @@ export function FieldHelperText({
             )}
         </>
     );
-}
-
-export function hasHelperText(component: FieldBase) {
-    return !!(component.helperText || component.helperTextHtml);
-}
-
-export function hasHint(component: FieldBase) {
-    return !!(component.hint || component.hintHtml || component.hintIcon);
 }
 
 function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }) {

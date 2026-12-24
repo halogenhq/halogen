@@ -15,6 +15,7 @@
         type Resource,
         type TableQuery,
     } from '@halogenhq/core';
+    import { actionLabel, isDestructive, linkedOnNone } from '@halogenhq/core/action-items';
     import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
     import { offerContext } from '@halogenhq/core/assistant-context';
     import {
@@ -30,13 +31,7 @@
     import { ActionGroupMenu } from '@/components/actions/action-group-menu';
     import type { RunnerState } from '@/components/actions/action-runner';
     import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-    import { actionLabel } from '@/components/actions/builtin-actions';
-    import {
-        isDestructive,
-        linkedOnNone,
-        ResourceDialogs,
-        useResourceActions,
-    } from '@/components/actions/header-actions';
+    import { ResourceDialogs, useResourceActions } from '@/components/actions/header-actions';
     import SelectionBar from '@/components/patterns/selection-bar.svelte';
     import { Toolbar } from '@/components/patterns/toolbar';
     import Portal from '@/components/portal.svelte';

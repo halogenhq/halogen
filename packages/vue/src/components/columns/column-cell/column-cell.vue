@@ -6,10 +6,9 @@ const EditableCell = lazyPart(() => import('@/components/columns/editable-cell.v
 
 <script setup lang="ts">
 import { isBuiltinColumn, type Column, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-import { isCustomColumn } from '@halogenhq/core/table';
+import { cellDescription, isCustomColumn, type CellEdit } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import CellLink from '@/components/columns/cell-link.vue';
-import type { CellEdit } from '@/components/columns/cell-write';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import HostColumnCell from './host-column.vue';
 import { IconColumnCell } from '@/components/columns/icon-column';
@@ -17,7 +16,7 @@ import { ImageColumnCell } from '@/components/columns/image-column';
 import PendingControl from './pending-control.vue';
 import { ProgressColumnCell } from '@/components/columns/progress-column';
 import { SparklineColumnCell } from '@/components/columns/sparkline-column';
-import { cellDescription, TextColumnCell } from '@/components/columns/text-column';
+import { TextColumnCell } from '@/components/columns/text-column';
 import PartSuspense from '@/components/suspense.vue';
 
 // The `link` slot wraps a text or a progress cell's value, which its description and buttons stay out of, and any other

@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import type { Column } from '@halogenhq/core';
+import { cardImage, cardPlaces, cellDescription, factKind, hasSwatch } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { cellDescription } from '@/components/columns/text-column';
 import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.vue';
 import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
 import BoardHandle from '@/components/table/data-table-board/board-handle.vue';
-import {
-    CardBox,
-    CardCell,
-    cardImage,
-    CardImage,
-    DescriptionCell,
-    hasSwatch,
-    placesOf,
-} from '@/components/table/data-table-cards';
+import { CardBox, CardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
 import {
     ExpandCell,
     RowExpansionPanel,
@@ -23,7 +15,6 @@ import {
     type RowState,
 } from '@/components/table/data-table-cells';
 import CardFact from './card-fact.vue';
-import { kindOf } from './facts';
 
 // The corner at the end of the facts' line, whose room the line keeps. A mouse finds the checkbox there and drags the
 // whole card, the keyboard finds the handle, and a finger has the handle until it selects cards.
@@ -51,7 +42,7 @@ const { state, columns, linkColumn, isFixed } = defineProps<{
 }>();
 const rows = useRows();
 const record = computed(() => state.record);
-const places = computed(() => placesOf(columns, linkColumn, rows.linkColumns, record.value));
+const places = computed(() => cardPlaces(columns, linkColumn, rows.linkColumns, record.value));
 // As on the cards of a phone, a swatch leads the line under the title.
 const under = computed(() => places.value.title && cellDescription(places.value.title, record.value));
 const lead = computed(() =>
@@ -62,9 +53,9 @@ const lead = computed(() =>
 const image = computed(() => cardImage(columns, linkColumn));
 const facts = computed(() => {
     const { badge, meta } = places.value;
-    const kinds = columns.filter((column) => column.card === 'meta' && column !== lead.value).map(kindOf);
+    const kinds = columns.filter((column) => column.card === 'meta' && column !== lead.value).map(factKind);
     const isLabelled = (column: Column) => {
-        const kind = kindOf(column);
+        const kind = factKind(column);
         return (
             kind === null ||
             typeof record.value[column.name] === 'boolean' ||

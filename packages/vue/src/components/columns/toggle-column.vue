@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ResourceRecord, ToggleColumn } from '@halogenhq/core';
-import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+import type { CellWrite } from '@halogenhq/core/table';
+import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import { ToggleSwitch } from '@/components/fields/toggle';
 
 const { column, value, write } = defineProps<{

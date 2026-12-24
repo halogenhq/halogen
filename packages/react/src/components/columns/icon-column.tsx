@@ -7,11 +7,11 @@ import {
     iconLabel,
     type IconSize,
 } from '@halogenhq/core';
+import { forValue, isBlank } from '@halogenhq/core/table';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { forValue } from '@/components/columns/color';
-import { isBlank, Placeholder } from '@/components/columns/placeholder';
+import { Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Tip } from '@/components/patterns/tip';
 import { cn } from '@/lib/cn';

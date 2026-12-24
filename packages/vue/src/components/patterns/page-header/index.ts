@@ -1,5 +1,4 @@
 export { default as DockedActions } from './docked-actions.vue';
-export { fitActions } from './fit-actions';
 export { default as PageActionsBar } from './page-actions-bar.vue';
 export { default as PageActionsRegion } from './page-actions-region.vue';
 export { default as PageActionsSlot } from './page-actions-slot.vue';

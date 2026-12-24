@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CheckboxColumn, ResourceRecord } from '@halogenhq/core';
-import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+import type { CellWrite } from '@halogenhq/core/table';
+import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const { column, value, write } = defineProps<{

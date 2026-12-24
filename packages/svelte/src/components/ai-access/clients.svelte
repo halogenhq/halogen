@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { AiAccessState, AiClientItem } from '@halogenhq/core';
+    import { grantText } from '@halogenhq/core/ai-access';
     import { router } from '@inertiajs/svelte';
     import BotIcon from '@lucide/svelte/icons/bot';
     import ConfirmDialog from '@/components/confirm-dialog.svelte';
@@ -8,7 +9,7 @@
     import { FieldLegend, FieldSet } from '@/components/ui/field';
     import { useTranslator } from '@/lib/i18n';
     import { useDay } from '@/lib/use-day';
-    import { grantText, VISIT } from './grants';
+    import { VISIT } from './grants';
 
     let { state: access, url }: { state: AiAccessState; url: string } = $props();
     const t = useTranslator();

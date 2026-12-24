@@ -1,6 +1,6 @@
 <script lang="ts">
 import { isBuiltin, type Component } from '@halogenhq/core';
-import { hasHint } from '@/components/fields/field-label';
+import { hasHint } from '@halogenhq/core/form-control';
 
 // The plain login form that the page draws before the bundle runs, which posts without it.
 const FRAME = 'form[data-halogen-login]';

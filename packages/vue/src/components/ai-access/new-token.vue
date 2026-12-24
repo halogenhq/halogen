@@ -7,10 +7,10 @@ import {
     type CreatedAccessToken,
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
+import { scopeText } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/vue3';
 import { ref, shallowRef, useId } from 'vue';
 import CreatedToken from '@/components/ai-access/created-token.vue';
-import { scopeText } from '@/components/ai-access/grants';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
 import { Button } from '@/components/patterns/button';

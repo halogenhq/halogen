@@ -14,7 +14,15 @@ import {
     type TransferLists,
     type TransferMessage,
 } from '@ui-sdk/core';
-import type { Board, BoardColumn, BoardColumnRecords, Filter, FilterValue, ResourceRecord } from './contract.gen';
+import type {
+    Board,
+    BoardColumn,
+    BoardColumnRecords,
+    Filter,
+    FilterValue,
+    Flash,
+    ResourceRecord,
+} from './contract.gen';
 import { EMPTY_OPTION } from './filters';
 import { guardDrag } from './drag-guard';
 import type { MessageKey, Translator } from './i18n';
@@ -373,4 +381,14 @@ function placeIn(data: ResourceRecord[], keyName: string, { value, to, index }: 
     const at = (key: string | undefined) => data.findIndex((record) => String(record[keyName]) === key);
     const next = at(value[to][index + 1]);
     return next >= 0 ? next : at(value[to][index - 1]) + 1 || data.length;
+}
+
+// The save's own toast says it in place of the record's name. One in the host's words stays as it is, beside another.
+export function tellLeft(flash: Flash, label: string, body: string) {
+    const toasts = flash.toasts ?? [];
+    if (toasts.some(({ status }) => status === 'danger')) return;
+    const own = toasts.find((toast) => toast.body === label);
+    flash.toasts = own
+        ? toasts.map((toast) => (toast === own ? { ...own, body } : toast))
+        : [...toasts, { status: 'info', title: body }];
 }

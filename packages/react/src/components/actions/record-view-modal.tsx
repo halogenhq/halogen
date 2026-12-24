@@ -1,6 +1,6 @@
 import { recordTitle, type RecordView as View, modalWidth } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { useRef } from 'react';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import type { ViewModalProps } from '@/components/actions/view-modal';
 import {
     DIALOG_BODY,

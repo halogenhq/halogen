@@ -1,6 +1,5 @@
+import type { CartesianLayout, Plot, Size } from '@halogenhq/core/chart-layout';
 import { computed } from 'vue';
-import type { CartesianLayout } from './cartesian-layout';
-import type { Plot, Size } from './scale';
 
 const NO_BLEED = { top: 0, bottom: 0, left: 0, right: 0 };
 

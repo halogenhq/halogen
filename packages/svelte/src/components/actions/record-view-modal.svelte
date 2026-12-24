@@ -1,6 +1,6 @@
 <script lang="ts">
     import { modalWidth, recordTitle, type RecordView as View } from '@halogenhq/core';
-    import { recordHeading } from '@/components/actions/builtin-actions';
+    import { recordHeading } from '@halogenhq/core/action-items';
     import type { ViewModalProps } from '@/components/actions/view-modal.svelte';
     import {
         DIALOG_BODY,

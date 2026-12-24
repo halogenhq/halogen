@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { colorClass } from '@halogenhq/core';
+import { forValue } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { forValue } from '@/components/columns/color';
 import FormattedText from './formatted-text.vue';
 import type { TextFormat } from './text';
 import Icon from '@/components/icon.vue';

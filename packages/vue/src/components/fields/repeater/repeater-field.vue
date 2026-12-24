@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
+import { listAbilities } from '@halogenhq/core/list-fields';
 import { computed, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
 import {
     AddButton,
     ItemList,
     itemsOf,
-    listAbilities,
     useItemKeys,
     useListEdits,
     type ListFieldProps,

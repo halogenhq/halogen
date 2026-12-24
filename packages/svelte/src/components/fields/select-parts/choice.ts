@@ -89,17 +89,3 @@ export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
 export const hasPrefix = ({ affixes }: Choice) => !!(affixes?.prefix || affixes?.prefixIcon);
 
 export const hasSuffix = ({ affixes }: Choice) => !!(affixes?.suffix || affixes?.suffixIcon);
-
-export function toKey(value: unknown) {
-    return value === null || value === undefined || value === '' ? null : String(value);
-}
-
-// `null` when one of the values has no key.
-export function toKeys(values: unknown): string[] | null {
-    const keys = Array.isArray(values) ? values.map(toKey) : [];
-    return keys.length > 0 && keys.every((key) => key !== null) ? (keys as string[]) : null;
-}
-
-export function toList(value: unknown) {
-    return Array.isArray(value) ? value.map(String) : [];
-}

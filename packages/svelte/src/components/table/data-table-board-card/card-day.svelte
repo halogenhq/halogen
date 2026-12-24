@@ -1,9 +1,9 @@
 <script lang="ts">
     import { formatDate, formatDay } from '@halogenhq/core/formatted-date';
+    import type { PlainColumn } from '@halogenhq/core/table';
     import { Tip } from '@/components/patterns/tip';
     import { CardCell } from '@/components/table/data-table-cards';
     import { useFormattingLocale, useTimeZone } from '@/lib/format';
-    import type { PlainColumn } from './facts';
 
     let { column, value, labelled }: { column: PlainColumn; value: string; labelled: boolean } = $props();
     const locale = useFormattingLocale();

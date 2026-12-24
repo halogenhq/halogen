@@ -1,6 +1,10 @@
-import { cellState, isBuiltinColumn, type Column, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-import { awaitsLazyState, isEditableColumn, recordLinkColumn } from '@halogenhq/core/table';
-import { isBlank } from '@/components/columns/placeholder';
+import { forValue, isBlank } from './cell-values';
+import { isBuiltinColumn } from './components';
+import type { Column, ResourceRecord, TextColumn } from './contract.gen';
+import { cellState } from './record';
+import { isEditableColumn } from './table-columns';
+import { awaitsLazyState } from './table-lazy';
+import { recordLinkColumn } from './table-rows';
 
 export type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
 
@@ -12,10 +16,11 @@ export const WITHOUT_TEXT = new Set<Column['component']>([
     'CheckboxColumn',
 ]);
 
-export const isControl = ({ component }: Column) => component === 'SelectColumn' || component === 'TextInputColumn';
+export const isControlColumn = ({ component }: Column) =>
+    component === 'SelectColumn' || component === 'TextInputColumn';
 
 // A date without its end reads as another one, so it wraps.
-export const isDate = (column: Column) => column.component === 'TextColumn' && !!(column as TextColumn).format;
+export const isDateColumn = (column: Column) => column.component === 'TextColumn' && !!(column as TextColumn).format;
 
 export function hasSwatch(column: Column, record: ResourceRecord) {
     return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
@@ -35,7 +40,7 @@ export function cardImage(columns: Column[], linkColumn: string | undefined) {
 }
 
 // A column without a place stays off the card, but for the one that titles it and the one that holds the link.
-export function placesOf(
+export function cardPlaces(
     columns: Column[],
     linkColumn: string | undefined,
     linkColumns: string[],
@@ -57,8 +62,8 @@ export function placesOf(
 }
 
 // The one on the card's first line.
-export function firstColumn(...card: Parameters<typeof placesOf>) {
-    const { title, badge, description, meta } = placesOf(...card);
+export function firstColumn(...card: Parameters<typeof cardPlaces>) {
+    const { title, badge, description, meta } = cardPlaces(...card);
     return title ?? description ?? badge ?? meta[0];
 }
 
@@ -70,5 +75,37 @@ function hasValue(column: Column, record: ResourceRecord) {
         isEditableColumn(column) ||
         awaitsLazyState(column, record) ||
         ![record[column.name], placeholder, value, defaultUrl].every(isBlank)
+    );
+}
+
+export type PlainColumn = Extract<Column, { component: 'TextColumn' }>;
+
+// What a value says of itself, so that two of a kind on a card need their labels, and `null` for one that says nothing
+// alone, such as a bare number.
+export function factKind(column: Column): string | null {
+    if (WITHOUT_TEXT.has(column.component)) return null;
+    if (column.component !== 'TextColumn') return column.component === 'SelectColumn' ? 'text' : null;
+    const { format, numeric, prefix, suffix } = column as PlainColumn;
+    if (format) return 'date';
+    if (!numeric) return 'text';
+    return numeric.currency || prefix || suffix ? 'number' : null;
+}
+
+// The label that the card doesn't print, with the value that it may cut.
+export function factTip(column: Column, value: unknown) {
+    if (typeof value !== 'string' || ('tooltip' in column && column.tooltip) || column.component !== 'TextColumn')
+        return undefined;
+    const { labels, nameOf } = column as PlainColumn;
+    const shown = forValue(labels, value)?.label ?? (nameOf ? undefined : value);
+    return shown === undefined ? undefined : `${column.label}: ${shown}`;
+}
+
+// A date whose format the host left to the panel.
+export function isPlainDate(column: Column): column is PlainColumn {
+    if (column.component !== 'TextColumn') return false;
+    const { format, dateStyle, timeStyle, badge, prefix, suffix, list, separator } = column as PlainColumn;
+    return (
+        (format === 'date' || format === 'dateTime') &&
+        !(dateStyle || timeStyle || badge || prefix || suffix || list || separator)
     );
 }

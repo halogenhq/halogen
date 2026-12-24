@@ -8,23 +8,19 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { hasShownAction, recordActionRun, rowSlots, type SelectedRecords } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/vue-table';
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import {
-    isShown,
-    recordActionRun,
-    rowSlots,
-    type RecordRunProps,
-    type SelectedRecords,
-} from '@/components/actions/record-actions';
+import type { RecordRunProps } from '@/components/actions/record-actions';
 import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { ListFeatures } from '@/lib/table-features';
 import { useRowKeyBindings } from '@/lib/use-action-key-bindings';
 import { useSnapshot } from '@/lib/use-snapshot';
@@ -149,7 +145,9 @@ export function useRowsContext(
     });
     const fills = (item: ActionItem | undefined) =>
         !!item &&
-        props.records.data.some((record) => isShown(item, props.recordActions[rules.value.key(record)] ?? NO_STATES));
+        props.records.data.some((record) =>
+            hasShownAction(item, props.recordActions[rules.value.key(record)] ?? NO_STATES),
+        );
     const hasPrimary = computed(() => fills(slots.value.primary));
     const hasMenu = computed(() => fills(slots.value.menu));
     const reserved = computed(() => ({ primary: hasPrimary.value, menu: hasMenu.value }));
@@ -187,7 +185,7 @@ export function useRowsContext(
     );
     useRowKeyBindings(keyed, list, (key) => {
         const row = shownRows.value.find(({ id }) => id === key);
-        return row ? recordActionRun(runOf(stateOf(row), chosen), t) : null;
+        return row ? recordActionRun(runOf(stateOf(row), chosen), t, toast) : null;
     });
 
     const selectableRows = () =>
@@ -249,7 +247,11 @@ export function useRowsContext(
         columnAction: (row, name) => {
             const action = tableActions.value.find((candidate) => candidate.name === name);
             if (!action) return null;
-            const { states, run } = recordActionRun(runOf(row, action.selectedRecordsField ? chosen : undefined), t);
+            const { states, run } = recordActionRun(
+                runOf(row, action.selectedRecordsField ? chosen : undefined),
+                t,
+                toast,
+            );
             if (!states[name] || states[name].disabled) return null;
             return { label: action.label, run: (trigger) => run(action, trigger) };
         },

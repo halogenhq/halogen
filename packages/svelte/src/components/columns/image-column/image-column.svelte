@@ -5,10 +5,11 @@
 
 <script lang="ts">
     import type { ImageColumn, ResourceRecord } from '@halogenhq/core';
+    import { imagesOf } from '@halogenhq/core/files';
     import ImageIcon from '@lucide/svelte/icons/image';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
-    import ImageValue, { imagesOf } from './image-value.svelte';
+    import ImageValue from './image-value.svelte';
 
     let { column, value }: { column: ImageColumn; value: unknown; record: ResourceRecord } = $props();
     const t = useTranslator();

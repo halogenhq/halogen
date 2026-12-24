@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { colorClass, type FormAction } from '@halogenhq/core';
+import { actionLabel } from '@halogenhq/core/action-items';
 import { computed, useId } from 'vue';
-import { actionLabel } from '@/components/actions/builtin-actions';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,

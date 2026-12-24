@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ResourceRecord, SelectColumn } from '@halogenhq/core';
-import type { CellWrite } from '@/components/columns/cell-write';
+import type { CellWrite } from '@halogenhq/core/table';
 import OptionsCell from './options-cell.vue';
 import RelationshipCell from './relationship-cell.vue';
 

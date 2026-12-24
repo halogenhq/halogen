@@ -10,10 +10,10 @@
 
 <script lang="ts">
     import { errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
+    import { recordHeading } from '@halogenhq/core/action-items';
     import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
     import { router } from '@inertiajs/svelte';
     import DownloadIcon from '@lucide/svelte/icons/download';
-    import { recordHeading } from '@/components/actions/builtin-actions';
     import FileDropZone from '@/components/fields/file-drop-zone.svelte';
     import { Button } from '@/components/patterns/button';
     import DescriptionList from '@/components/patterns/description-list.svelte';

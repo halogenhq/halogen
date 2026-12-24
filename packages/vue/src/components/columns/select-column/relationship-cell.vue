@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { cellState, type ResourceRecord, type SelectColumn } from '@halogenhq/core';
+import type { CellWrite } from '@halogenhq/core/table';
 import { computed, ref, shallowRef, useTemplateRef, watch, watchPostEffect, type ComponentPublicInstance } from 'vue';
-import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import CellTrigger from './cell-trigger.vue';
 
 import { POPUP, useChoice } from './choice';

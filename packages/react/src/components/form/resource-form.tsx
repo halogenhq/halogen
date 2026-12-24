@@ -22,6 +22,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { fieldOf, focusError } from '@halogenhq/core/form-control';
 import { cardsWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
@@ -37,8 +38,7 @@ import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
-import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
-import { focusError } from '@/hooks/use-focus-first-error';
+import { useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';

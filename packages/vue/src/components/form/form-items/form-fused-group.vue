@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { hasError, type BuiltinComponent } from '@halogenhq/core';
 import { fieldNames } from '@halogenhq/core/form-layout';
+import { isBlank } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { isBlank } from '@/components/columns/placeholder';
 import type { FormContext } from '@/components/form/form-field';
 import { FusedGroupLayout, rowColumns } from '@/components/layouts/fused-group';
 import { useFormSelector } from '@/lib/use-form-store';

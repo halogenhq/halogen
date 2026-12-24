@@ -1,8 +1,9 @@
 import { cellState, formatNumber, type ProgressColumn } from '@halogenhq/core';
 import { ownMaxValue, progressBar, type ProgressFormat } from '@halogenhq/core/progress';
+import { isBlank } from '@halogenhq/core/table';
 import { Progress, ProgressValue } from '@ui-sdk/react/progress';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
-import { isBlank, Placeholder } from '@/components/columns/placeholder';
+import { Placeholder } from '@/components/columns/placeholder';
 import { CELL_DESCRIPTION, CELL_ITEMS } from '@/components/columns/text-column';
 import { BarTrack } from '@/components/patterns/progress-bar';
 import { Tip } from '@/components/patterns/tip';

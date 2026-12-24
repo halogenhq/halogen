@@ -1,18 +1,10 @@
 <script lang="ts">
     import type { Column } from '@halogenhq/core';
-    import { cellDescription } from '@/components/columns/text-column';
+    import { cardImage, cardPlaces, cellDescription, factKind, hasSwatch } from '@halogenhq/core/table';
     import CardMenuTrigger from '@/components/table/data-table-board-menu/card-menu-trigger.svelte';
     import type { CardMenuController } from '@/components/table/data-table-board-menu/controller';
     import BoardHandle from '@/components/table/data-table-board/board-handle.svelte';
-    import {
-        CardBox,
-        CardCell,
-        cardImage,
-        CardImage,
-        DescriptionCell,
-        hasSwatch,
-        placesOf,
-    } from '@/components/table/data-table-cards';
+    import { CardBox, CardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
     import {
         ExpandCell,
         RowExpansionPanel,
@@ -22,7 +14,6 @@
         type RowState,
     } from '@/components/table/data-table-cells';
     import CardFact from './card-fact.svelte';
-    import { kindOf } from './facts';
 
     // The corner at the end of the facts' line, whose room the line keeps. A mouse finds the checkbox there and drags the
     // whole card, the keyboard finds the handle, and a finger has the handle until it selects cards.
@@ -60,7 +51,7 @@
     } = $props();
     const rows = useRows();
     const record = $derived(row.record);
-    const places = $derived(placesOf(columns, linkColumn, rows.linkColumns, record));
+    const places = $derived(cardPlaces(columns, linkColumn, rows.linkColumns, record));
     // As on the cards of a phone, a swatch leads the line under the title.
     const under = $derived(places.title && cellDescription(places.title, record));
     const lead = $derived(
@@ -69,9 +60,9 @@
     const image = $derived(cardImage(columns, linkColumn));
     const facts = $derived.by(() => {
         const { badge, meta } = places;
-        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(kindOf);
+        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(factKind);
         const isLabelled = (column: Column) => {
-            const kind = kindOf(column);
+            const kind = factKind(column);
             return (
                 kind === null ||
                 typeof record[column.name] === 'boolean' ||

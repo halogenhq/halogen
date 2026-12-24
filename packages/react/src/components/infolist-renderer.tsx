@@ -19,8 +19,9 @@ import {
     type ResponsiveCount,
 } from '@halogenhq/core';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
-import { listCount, mainColumn, pageCards } from '@halogenhq/core/page-cards';
+import { flexColumn, flexItem } from '@halogenhq/core/form-layout';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
+import { listCount, mainColumn, pageCards } from '@halogenhq/core/page-cards';
 import { WhenVisible } from '@inertiajs/react';
 import { use, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
@@ -30,7 +31,7 @@ import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
 import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
-import { FlexLayout, flexColumn, flexItem } from '@/components/layouts/flex';
+import { FlexLayout } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';

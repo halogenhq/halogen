@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Action, ActionItem, RecordActionState, Resource } from '@halogenhq/core';
+import { linkedOnNone, type PrimaryChoice } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { computed, type HTMLAttributes } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -9,7 +10,6 @@ import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
 import { useActionLink } from '@/lib/use-action-link';
 import HeaderActionBar from './header-action-bar.vue';
 import { useResourceActions } from './resource-actions';
-import { linkedOnNone, type PrimaryChoice } from './slots';
 
 // An action that the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
 const {

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ResourceRecord, SelectColumn } from '@halogenhq/core';
+import type { CellWrite } from '@halogenhq/core/table';
 import { ChevronDownIcon } from '@lucide/vue';
 import { SelectTrigger } from '@ui-sdk/vue/select';
 import { computed, ref, shallowRef, useTemplateRef, watchPostEffect, type ComponentPublicInstance } from 'vue';
 import CellButton from './cell-button.vue';
-import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import CellTrigger from './cell-trigger.vue';
 
 import { POPUP, useChoice } from './choice';

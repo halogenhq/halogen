@@ -1,6 +1,7 @@
 // `@halogenhq/core/files`: how a stored file reads and opens over the page. A list, an infolist and a form import it, so
 // it is an entry of its own, which the panel's shell leaves out.
-import type { FileDetails, FileViewer } from './contract.gen';
+import type { FileDetails, FileUpload, FileViewer } from './contract.gen';
+import type { Translator } from './i18n';
 import { isSafeUrl } from './url';
 
 export { formatBytes } from './formatted-value';
@@ -63,4 +64,27 @@ export const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 export function zoomBy(zoom: number, step: 1 | -1): number {
     const levels = step === 1 ? ZOOMS : [...ZOOMS].reverse();
     return levels.find((level) => (level - zoom) * step > 0) ?? zoom;
+}
+
+// An openable image that the server checked is its details, and any other its URL.
+export function imagesOf(value: unknown): { url: string; file?: ShownFile }[] {
+    return (Array.isArray(value) ? value : [value]).flatMap((image: unknown) => {
+        if (typeof image === 'string' && image !== '') return [{ url: image }];
+        return isFileDetails(image) && canShow(image) ? [{ url: image.url, file: image }] : [];
+    });
+}
+
+export function openLabel(t: Translator, label: string, index: number, total: number) {
+    return total > 1 ? t('files.open_image', { label, current: index + 1, total }) : t('files.open', { name: label });
+}
+
+// Why a file is refused before it uploads. The limits are in kilobytes.
+export function sizeProblem(file: File, { minSize, maxSize }: FileUpload) {
+    if (maxSize != null && file.size > maxSize * 1024) {
+        return { message: 'forms.fields.file_upload.too_large', size: maxSize } as const;
+    }
+    if (minSize != null && file.size < minSize * 1024) {
+        return { message: 'forms.fields.file_upload.too_small', size: minSize } as const;
+    }
+    return undefined;
 }

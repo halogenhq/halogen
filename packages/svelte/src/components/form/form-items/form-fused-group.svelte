@@ -1,8 +1,8 @@
 <script lang="ts">
     import { hasError, type BuiltinComponent } from '@halogenhq/core';
     import { fieldNames } from '@halogenhq/core/form-layout';
+    import { isBlank } from '@halogenhq/core/table';
     import { untrack } from 'svelte';
-    import { isBlank } from '@/components/columns/placeholder';
     import type { FormContext } from '@/components/form/form-field';
     import { FusedGroupLayout, rowColumns } from '@/components/layouts/fused-group';
     import { useFormSelector } from '@/lib/use-form-store.svelte';

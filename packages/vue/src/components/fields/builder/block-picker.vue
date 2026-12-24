@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Builder, BuilderBlock } from '@halogenhq/core';
+import { blockGroups } from '@halogenhq/core/list-fields';
 import { computed, ref } from 'vue';
 import Icon from '@/components/icon.vue';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -14,7 +15,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
-import { blockGroups } from './groups';
 
 // The trigger adds the builder's only type, or opens the types. One that the list holds its `maxItems` of shows, but
 // can't be picked.

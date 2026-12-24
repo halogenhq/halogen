@@ -24,10 +24,10 @@
         type Records,
         type Resource,
     } from '@halogenhq/core';
+    import { recordHeading } from '@halogenhq/core/action-items';
     import { recordsTotal } from '@halogenhq/core/table';
     import { router, usePage } from '@inertiajs/svelte';
     import { untrack } from 'svelte';
-    import { recordHeading } from '@/components/actions/builtin-actions';
     import { Button } from '@/components/patterns/button';
     import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
     import Suspense from '@/components/suspense.svelte';

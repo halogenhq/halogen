@@ -1,9 +1,9 @@
 import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
+import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { toKey } from '@/components/fields/select';
 import { ClearButton } from '@/components/fields/select-parts';
 import { SelectButton } from '@/components/patterns/select';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
@@ -41,7 +41,7 @@ export function TreeSelectField({
         `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`,
         relationship.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
     );
-    const items = useMemo(() => nest(options.items), [options.items]);
+    const items = useMemo(() => nestOptions(options.items), [options.items]);
     const chosen = toKey(value);
     const label =
         chosen === null
@@ -87,7 +87,7 @@ export function TreeSelectField({
                                 aria-label={component.label}
                                 items={items}
                                 value={chosen}
-                                defaultExpanded={expanded ? branches(items) : ancestors(options.items, chosen)}
+                                defaultExpanded={expanded ? branches(items) : optionAncestors(options.items, chosen)}
                                 expandOnPress={false}
                                 onValueChange={(next: string | null) => {
                                     onChange(next);
@@ -142,38 +142,8 @@ function Items({ items }: { items: TreeItemData[] }) {
     ));
 }
 
-// Each option goes under the one whose value is its `parent`.
-export function nest(options: SelectOption[]): TreeItemData[] {
-    const children = new Map<string | null, SelectOption[]>();
-    for (const option of options) {
-        const parent = option.parent ?? null;
-        children.set(parent, [...(children.get(parent) ?? []), option]);
-    }
-    // Only what hangs from the root shows, so an option whose parent is missing leaves with its own children.
-    const under = (parent: string | null): TreeItemData[] =>
-        (children.get(parent) ?? []).map((option) => {
-            const nested = under(option.value);
-            return nested.length > 0
-                ? { value: option.value, label: option.label, children: nested }
-                : { value: option.value, label: option.label };
-        });
-    return under(null);
-}
-
 function branches(items: TreeItemData[]): string[] {
     return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
-}
-
-// They start expanded, so that the chosen option shows.
-function ancestors(options: SelectOption[], value: string | null): string[] {
-    const parents = new Map(options.map((option) => [option.value, option.parent ?? null]));
-    const above: string[] = [];
-    let parent = value === null ? null : (parents.get(value) ?? null);
-    while (parent !== null && !above.includes(parent)) {
-        above.push(parent);
-        parent = parents.get(parent) ?? null;
-    }
-    return above;
 }
 
 function useTreeOptions(url: string, params: Record<string, string>) {

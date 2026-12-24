@@ -6,18 +6,24 @@ import {
     type CustomColumnProps,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { awaitsLazyState, isCustomColumn } from '@halogenhq/core/table';
-import { type ReactNode } from 'react';
+import {
+    awaitsLazyState,
+    cellDescription,
+    isBlank,
+    isCustomColumn,
+    type CellEdit,
+    type CellWrite,
+} from '@halogenhq/core/table';
+import type { ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
 import type { EditableColumn } from '@/components/columns/editable-cell';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
-import { isBlank, LazyPlaceholder } from '@/components/columns/placeholder';
+import { LazyPlaceholder } from '@/components/columns/placeholder';
 import { ProgressColumnCell } from '@/components/columns/progress-column';
 import { SparklineColumnCell } from '@/components/columns/sparkline-column';
-import { CELL_DESCRIPTION, CELL_ITEMS, cellDescription, TextColumnCell } from '@/components/columns/text-column';
+import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
 import { Tip } from '@/components/patterns/tip';
 import { Skeleton } from '@/components/ui/skeleton';

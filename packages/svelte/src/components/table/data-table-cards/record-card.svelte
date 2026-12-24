@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Column, ColumnLayout } from '@halogenhq/core';
+    import { cardImage, firstColumn, isControlColumn } from '@halogenhq/core/table';
     import {
         ActionsCell,
         ExpandCell,
@@ -14,7 +15,6 @@
     import CardImage from './card-image.svelte';
     import CardPart from './card-part.svelte';
     import CardPlaces from './card-places.svelte';
-    import { cardImage, firstColumn, isControl } from './places';
 
     const LINE =
         'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
@@ -43,7 +43,7 @@
     // On the middle of a control that starts the card, which is higher than a line of text.
     const startsWithControl = $derived.by(() => {
         const first = laidOut ? undefined : firstColumn(columns, linkColumn, rows.linkColumns, row.record);
-        return !!first && isControl(first) && !!rows.edit(row, first.name);
+        return !!first && isControlColumn(first) && !!rows.edit(row, first.name);
     });
 </script>
 

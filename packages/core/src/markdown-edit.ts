@@ -1,4 +1,5 @@
-import type { MarkdownEditorTool } from '@halogenhq/core';
+// `@halogenhq/core/markdown-edit`: what a tool of the Markdown editor writes into its text.
+import type { MarkdownEditorTool } from './contract.gen';
 
 // `insert` replaces `from..to`, then the selection is `select`.
 export type Edit = { from: number; to: number; insert: string; select: [number, number] };

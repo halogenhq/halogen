@@ -12,11 +12,12 @@ import {
     isPanelUrl,
     pathOf,
 } from '@halogenhq/core';
+import { actionLabel, onRecord } from '@halogenhq/core/action-items';
 import { Link } from '@inertiajs/react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
 import { StatusBadge } from '@/components/patterns/status-badge';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { Spinner } from '@/components/patterns/spinner';
 import { Reason, Tip } from '@/components/patterns/tip';
@@ -81,17 +82,6 @@ const ICON_UNTIL: Record<ContainerSize, string> = {
     '6xl': '@6xl:hidden',
     '7xl': '@7xl:hidden',
 };
-
-function onRecord(action: Action, state: RecordActionState | undefined): Action {
-    if (!state) return action;
-    return {
-        ...action,
-        label: state.label ?? action.label,
-        icon: state.icon ?? action.icon,
-        color: state.color ?? action.color,
-        badge: state.badge ?? action.badge,
-    };
-}
 
 export function TriggerContent({
     view,

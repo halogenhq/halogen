@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { formatDate, formatDay } from '@halogenhq/core/formatted-date';
+import type { PlainColumn } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import { Tip } from '@/components/patterns/tip';
 import { CardCell } from '@/components/table/data-table-cards';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
-import type { PlainColumn } from './facts';
 
 const { column, value, labelled } = defineProps<{ column: PlainColumn; value: string; labelled: boolean }>();
 const locale = useFormattingLocale();

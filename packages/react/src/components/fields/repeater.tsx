@@ -1,5 +1,4 @@
 import {
-    isBlankText,
     errorId,
     initialValues,
     shownFields,
@@ -8,9 +7,9 @@ import {
     type FormValues,
     type Repeater,
     type RepeaterColumn,
-    type Translator,
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
+import { itemHeading, itemLabel, listAbilities, type ListAbilities } from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -22,8 +21,6 @@ import {
     ItemActions,
     ItemList,
     itemsOf,
-    type ListAbilities,
-    listAbilities,
     type ListEdits,
     type ListFieldProps,
     ListItem,
@@ -151,8 +148,8 @@ type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'>
 function useRow({ component, context, id, index, count, can, edit, clone, itemKey, instructions }: RowProps) {
     const t = useTranslator();
     const { item, error, invalid } = useItem(context.store, component.name, index);
-    const label = useFormSelector(item, (form) => itemLabelOf(form.values, component));
-    const heading = headingOf(component, index, label, t);
+    const label = useFormSelector(item, (form) => itemLabel(form.values, component));
+    const heading = itemHeading(component, index, label, t);
     return {
         context: useItemContext(context, item, `${id}.`, `${context.fieldPath ?? ''}${component.name}.`),
         heading,
@@ -470,15 +467,4 @@ function SimpleItem({
             {error && <FieldError id={errorId}>{error}</FieldError>}
         </div>
     );
-}
-
-function itemLabelOf(item: FormValues, { itemLabel }: Repeater) {
-    const value = itemLabel ? item[itemLabel] : undefined;
-    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
-}
-
-// An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
-function headingOf({ itemNumbers }: Repeater, index: number, label: string | undefined, t: Translator) {
-    if (label === undefined) return t('forms.fields.repeater.item', { position: index + 1 });
-    return itemNumbers ? t('forms.fields.repeater.numbered', { position: index + 1, label }) : label;
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
+import { rowSlots } from '@halogenhq/core/action-items';
 import type { RunOptions } from '@halogenhq/core/action-run';
 import { http, router } from '@inertiajs/svelte';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
@@ -13,7 +14,7 @@ import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
+import { RecordActions, RowActions } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';
 
 vi.mock('@/lib/toast', async (original) => ({
@@ -89,31 +90,6 @@ async function renderActions(
 async function openMenu(trigger: HTMLElement) {
     await fireEvent.click(trigger);
 }
-
-describe('rowSlots', () => {
-    const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
-    const view: Action = { name: 'view', label: 'View', requiresConfirmation: false };
-
-    it('shows the first action that is no danger and no page the row opens inline, and the rest in a menu', () => {
-        expect(rowSlots([edit, feature, archive, destroy], true)).toEqual({
-            primary: feature,
-            menu: { group: [edit, archive, destroy] },
-        });
-        expect(rowSlots([destroy], true)).toEqual({ menu: { group: [destroy] } });
-    });
-
-    it('shows the built-in Edit inline in a table whose rows open nothing', () => {
-        expect(rowSlots([edit, destroy], false).primary).toBe(edit);
-        expect(rowSlots([view, edit], true).primary).toBeUndefined();
-    });
-
-    it('keeps a single group as the menu, and shows joined buttons inline', () => {
-        const group = { group: [edit, destroy], label: 'More' };
-        const joined = { group: [archive, feature], buttonGroup: true };
-        expect(rowSlots([group], true)).toEqual({ menu: group });
-        expect(rowSlots([joined, group], true)).toEqual({ primary: joined, menu: group });
-    });
-});
 
 describe('RowActions', () => {
     async function renderRow(states: Record<string, RecordActionState>, selected: string[] = []) {

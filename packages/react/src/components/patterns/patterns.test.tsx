@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
+import { isWindowBottomCovered } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isWindowBottomCovered } from '@halogenhq/core';
 import translations from '@halogenhq/core/lang/en.json';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Combobox, ComboboxContent, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
@@ -23,7 +23,7 @@ import { Section } from '@/components/patterns/section';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
-import { fittingCount, takenWidth, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 
 afterEach(() => {
@@ -56,16 +56,6 @@ function outOfRow() {
 }
 
 describe('Toolbar', () => {
-    it('keeps every control that fits, and reserves the "More" button only when some do not', () => {
-        expect(fittingCount([40, 40, 40], 140, 8, 32)).toBe(3);
-        expect(fittingCount([40, 40, 40], 120, 8, 32)).toBe(1);
-        expect(fittingCount([40, 40, 40], 30, 8, 32)).toBe(0);
-        expect(fittingCount([], 0, 8, 32)).toBe(0);
-        expect(fittingCount([40, 40, 40], 88, 8, 0)).toBe(2);
-        expect(fittingCount([40, 40, 40], 87, 8, 0)).toBe(1);
-        expect(fittingCount([72.4], 72, 8, 32)).toBe(1);
-    });
-
     it('moves the controls that do not fit into its "More" menu, by their measured widths', () => {
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -153,15 +143,6 @@ describe('Toolbar', () => {
         expect(
             [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((item) => item.textContent || '—'),
         ).toEqual(['Schedule', 'Archive', '—', 'Delete']);
-    });
-});
-
-describe('takenWidth', () => {
-    it('is what fits of the controls with their menu, and no more than a short row needs', () => {
-        expect(takenWidth([80, 90], 300, 8, 36, false), 'all of them, without a menu').toBe(178);
-        expect(takenWidth([80, 90, 100], 220, 8, 36, false), 'one and the menu').toBe(124);
-        expect(takenWidth([80, 90], 60, 8, 36, true), 'the menu alone').toBe(36);
-        expect(takenWidth([], 300, 8, 36, false)).toBe(0);
     });
 });
 

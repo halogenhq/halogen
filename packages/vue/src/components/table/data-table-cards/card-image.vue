@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { imagesOf, openLabel } from '@halogenhq/core/files';
+import type { ImageColumn } from '@halogenhq/core/table';
 import { computed, ref } from 'vue';
-import { imagesOf, openLabel, OPENS_IMAGE } from '@/components/columns/image-column';
+import { OPENS_IMAGE } from '@/components/columns/image-column';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { ImageColumn } from './places';
 
 // The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card start
 // at one place, with no broken image's glyph.

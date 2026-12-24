@@ -11,6 +11,7 @@
         type MarkdownEditorTool,
         type UploadTarget,
     } from '@halogenhq/core';
+    import { markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
     import { markdownImage } from '@halogenhq/core/rich-content';
     import { matchesShortcut } from '@ui-sdk/core';
     import type { ChangeEventHandler } from 'svelte/elements';
@@ -23,7 +24,6 @@
     import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
     import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
     import { useTranslator } from '@/lib/i18n';
-    import { markdownEdit, type Edit } from './edit';
     import MarkdownPreview from './markdown-preview.svelte';
     import { TOOLS } from './tools';
 

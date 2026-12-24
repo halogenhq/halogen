@@ -8,6 +8,7 @@ import {
     type FormValues,
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
+import { blockGroups, listAbilities, type ListAbilities } from '@halogenhq/core/list-fields';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -17,8 +18,6 @@ import {
     ItemActions,
     ItemList,
     itemsOf,
-    type ListAbilities,
-    listAbilities,
     type ListEdits,
     type ListFieldProps,
     ListItem,
@@ -353,19 +352,4 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
             </PopoverContent>
         </Popover>
     );
-}
-
-// In the order that the groups first come, the types of no group first.
-export function blockGroups(blocks: BuilderBlock[]): { heading?: string; blocks: BuilderBlock[] }[] {
-    const groups: { heading?: string; blocks: BuilderBlock[] }[] = [{ blocks: [] }];
-    for (const block of blocks) {
-        const heading = block.group ?? undefined;
-        let group = groups.find((candidate) => candidate.heading === heading);
-        if (!group) {
-            group = { heading, blocks: [] };
-            groups.push(group);
-        }
-        group.blocks.push(block);
-    }
-    return groups.filter((group) => group.blocks.length > 0);
 }

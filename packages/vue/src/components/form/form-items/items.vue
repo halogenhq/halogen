@@ -26,13 +26,12 @@ import {
     type Component,
     type Flex,
 } from '@halogenhq/core';
-import { isToggleRow } from '@halogenhq/core/form-layout';
+import { flexItem, isToggleRow } from '@halogenhq/core/form-layout';
 import { gridItem, type PerSize } from '@halogenhq/core/grid';
 import { sharedZone } from '@halogenhq/core/page-cards';
 import { computed, provide, type StyleValue } from 'vue';
 import { ZONE_CONTEXT } from '@/components/fields/zone-context';
 import { ZoneItem, type FormContext } from '@/components/form/form-field';
-import { flexItem } from '@/components/layouts/flex';
 import { cn } from '@/lib/cn';
 
 // Each spans its `columnSpan`, or else `fallback`, from its `columnStart`. In a `flex`'s row, or one that wraps, each

@@ -1,16 +1,3 @@
-<script module lang="ts">
-    import { isBlankText } from '@halogenhq/core';
-
-    export function isBlank(value: unknown) {
-        return (
-            value === null ||
-            value === undefined ||
-            (typeof value === 'string' && isBlankText(value)) ||
-            (Array.isArray(value) && value.length === 0)
-        );
-    }
-</script>
-
 <script lang="ts">
     import { useTranslator } from '@/lib/i18n';
 

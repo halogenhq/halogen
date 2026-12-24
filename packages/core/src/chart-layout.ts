@@ -1,13 +1,7 @@
-import type { Chart } from '@halogenhq/core';
-import type { ChartFormats } from '@halogenhq/core/chart';
-import {
-    categoryRoom,
-    progressKey,
-    seriesKey,
-    TOTAL,
-    type CartesianShape,
-    type ChartRow,
-} from '@halogenhq/core/chart-shape';
+// `@halogenhq/core/chart-layout`: where the marks, the ticks and the labels of a drawing go. Only a drawing whose library
+// doesn't place them imports it.
+import type { ChartFormats } from './chart';
+import { categoryRoom, progressKey, seriesKey, TOTAL, type CartesianShape, type ChartRow } from './chart-shape';
 import {
     AXIS,
     extentOf,
@@ -23,7 +17,27 @@ import {
     type Point,
     type Size,
     type Tick,
-} from './scale';
+} from './chart-scale';
+import type { Chart } from './contract.gen';
+
+export {
+    anchorBeside,
+    AXIS,
+    extentOf,
+    fitted,
+    isWithin,
+    LINE,
+    niceTicks,
+    onCircle,
+    scaleOf,
+    shownTicks,
+    TICK_GAP,
+    type Measure,
+    type Plot,
+    type Point,
+    type Size,
+    type Tick,
+} from './chart-scale';
 
 // Where a series starts and ends over a row, which is the ends of its part of a stack. None where it has no figure.
 type Span = { from: number; to: number };

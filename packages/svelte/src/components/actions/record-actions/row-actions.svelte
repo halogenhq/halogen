@@ -1,13 +1,15 @@
 <script lang="ts">
     import { recordKey, recordTitle, type ActionItem } from '@halogenhq/core';
+    import { hasShownAction, recordActionRun } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { useTranslator } from '@/lib/i18n';
+    import { toast } from '@/lib/toast';
     import ItemTrigger from './item-trigger.svelte';
-    import { isShown, recordActionRun, type RowActionsProps } from './run';
+    import type { RowActionsProps } from './run';
 
     let { slots, reserved, only, view, inline, ...props }: RowActionsProps = $props();
     const t = useTranslator();
-    const shown = $derived(recordActionRun(props, t));
+    const shown = $derived(recordActionRun(props, t, toast));
 
     // A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
     // fills the button that confirms it.
@@ -21,7 +23,7 @@
     function slotOf(name: 'primary' | 'menu') {
         const item = slots[name];
         if (!item || (only && only !== name)) return [];
-        if (isShown(item, shown.states)) {
+        if (hasShownAction(item, shown.states)) {
             return [{ name, item: name === 'primary' ? quiet(item) : item, shown, isHeld: false }];
         }
         if (!reserved[name] || only) return [];

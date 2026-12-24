@@ -1,10 +1,11 @@
 <script lang="ts">
     import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
+    import { linkedOnNone } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { usePage } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
-    import { DockedActionBar, linkedOnNone } from '@/components/actions/header-actions';
+    import { DockedActionBar } from '@/components/actions/header-actions';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { toast } from '@/lib/toast';
     import { useActionKeyBindings } from '@/lib/use-action-key-bindings.svelte';

@@ -1,8 +1,9 @@
 <script lang="ts">
     import { formatNumber } from '@halogenhq/core';
     import { progressBar, type ProgressFormat } from '@halogenhq/core/progress';
+    import { isBlank } from '@halogenhq/core/table';
     import { Progress, ProgressValue } from '@ui-sdk/svelte/progress';
-    import { isBlank, Placeholder } from '@/components/columns/placeholder';
+    import { Placeholder } from '@/components/columns/placeholder';
     import { BarTrack } from '@/components/patterns/progress-bar';
     import { cn } from '@/lib/cn';
     import { useFormattingLocale } from '@/lib/format';

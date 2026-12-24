@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { listOf, recordUrl, type ActionItem, type RecordActionState, type Resource } from '@halogenhq/core';
-import type { ResourceRecord } from '@halogenhq/core';
+import {
+    listOf,
+    recordUrl,
+    type ActionItem,
+    type RecordActionState,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
+import { recordActionRun, type PrimaryChoice } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { recordActionRun } from '@/components/actions/record-actions';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import { usePanel } from '@/lib/panel-context';
 import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
 import DockedActionBar from './docked-action-bar.vue';
-import type { PrimaryChoice } from './slots';
 
 // The page's address may name an action's modal as a deep link.
 const {
@@ -53,6 +59,7 @@ const shown = computed(() =>
             runner: { run: runner.run, running: runner.running.value },
         },
         t,
+        toast,
     ),
 );
 useActionKeyBindings(() => actionsOf(actions), shown);

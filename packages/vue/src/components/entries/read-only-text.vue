@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PresentedField } from '@halogenhq/core';
+import { isBlank } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { isBlank } from '@/components/columns/placeholder';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { cn } from '@/lib/cn';
 

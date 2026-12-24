@@ -5,10 +5,10 @@ export interface ToolbarItem {
 </script>
 
 <script setup lang="ts" generic="Item extends ToolbarItem">
+import { fitActions, fittingCount, takenWidth } from '@halogenhq/core/fit';
 import { EllipsisIcon } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch, type HTMLAttributes } from 'vue';
 import { Button } from '@/components/patterns/button';
-import { fitActions } from '@/components/patterns/page-header';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fittingCount, takenWidth } from './fit';
 
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
 const {

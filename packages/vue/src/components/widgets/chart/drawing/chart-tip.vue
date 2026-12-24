@@ -1,6 +1,4 @@
 <script lang="ts">
-import type { Plot, Point } from './scale';
-
 // Between the pointer and the tooltip.
 const OFFSET = 10;
 
@@ -12,6 +10,7 @@ function placed(at: number, size: number, start: number, length: number) {
 </script>
 
 <script setup lang="ts">
+import type { Plot, Point } from '@halogenhq/core/chart-layout';
 import { computed, shallowRef, useTemplateRef, watchPostEffect } from 'vue';
 import type { Tip } from './hover';
 import { ChartTooltipContent } from '@/components/ui/chart';

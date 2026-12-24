@@ -18,10 +18,11 @@
 
 <script lang="ts">
     import { shownComponents, type LayoutComponent, type Tab } from '@halogenhq/core';
+    import { flexColumn, flexItem } from '@halogenhq/core/form-layout';
     import { listCount, mainColumn } from '@halogenhq/core/page-cards';
     import SectionLayout from '@/components/fields/section.svelte';
     import FieldsetLayout from '@/components/layouts/fieldset.svelte';
-    import { flexColumn, flexItem, FlexLayout } from '@/components/layouts/flex';
+    import { FlexLayout } from '@/components/layouts/flex';
     import TabsLayout from '@/components/layouts/tabs.svelte';
     import { cn } from '@/lib/cn';
     import type { InfolistContext } from './context';

@@ -6,7 +6,7 @@ import { cleanup, draw } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import FieldValue from '@/components/entries/field-value.vue';
-import TreeSelectField, { nest } from '@/components/fields/tree-select.vue';
+import TreeSelectField from '@/components/fields/tree-select.vue';
 import { base } from '@/test/fields';
 import { serveOptions } from '@/test/combobox';
 
@@ -26,18 +26,6 @@ describe('TreeSelectField', () => {
         { value: '3', label: 'Async', parent: '2' },
         { value: '4', label: 'Culture' },
     ];
-
-    it('nests the options under their parents, leaving out those whose parent is missing', () => {
-        expect(nest(categories.filter((category) => category.value !== '2'))).toEqual([
-            { value: '1', label: 'Engineering' },
-            { value: '4', label: 'Culture' },
-        ]);
-        expect(nest(categories)[0]).toEqual({
-            value: '1',
-            label: 'Engineering',
-            children: [{ value: '2', label: 'Rust', children: [{ value: '3', label: 'Async' }] }],
-        });
-    });
 
     it('opens the tree, with the chosen record shown, and writes the record chosen in it', async () => {
         const request = serveOptions(categories);

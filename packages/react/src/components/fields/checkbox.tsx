@@ -1,6 +1,7 @@
 import { errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
+import { hasHelperText, hasHint } from '@halogenhq/core/form-control';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
-import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 

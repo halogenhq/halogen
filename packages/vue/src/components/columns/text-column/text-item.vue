@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { avatarClass, initials } from '@halogenhq/core';
+import { forValue, valueText } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { forValue } from '@/components/columns/color';
-import { valueText, type TextFormat } from './text';
+import type { TextFormat } from './text';
 import TextValue from './text-value.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/cn';

@@ -29,7 +29,9 @@ import {
     type RelatedLayout,
     type ResponsiveCount,
 } from '@halogenhq/core';
+import { onPage } from '@halogenhq/core/form-control';
 import {
+    flexItem,
     fieldNames,
     isCardHidden,
     isHidden,
@@ -37,11 +39,11 @@ import {
     sectionHeadings,
     tabCount,
 } from '@halogenhq/core/form-layout';
-import { CARD_WIDTH, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
+import { CARD_WIDTH, pageCards, sharedZone, type PageCard } from '@halogenhq/core/page-cards';
+import { isBlank } from '@halogenhq/core/table';
 import { router } from '@inertiajs/react';
 import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
-import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { LabelsInside } from '@/components/fields/field-label';
@@ -55,7 +57,6 @@ import {
     inGroup,
     inlineLabel,
     ListField,
-    onPage,
     RangeField,
     ZoneItem,
     type FormContext,
@@ -67,7 +68,7 @@ import * as callout from '@/components/layouts/callout';
 import * as content from '@/components/layouts/content';
 import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import * as fieldset from '@/components/layouts/fieldset';
-import * as flex from '@/components/layouts/flex';
+import { FlexLayout } from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { InCard, SectionBody, SectionCard } from '@/components/patterns/section';
@@ -255,7 +256,7 @@ const Items = memo(function Items({
 }) {
     const placeOf = (component: Component): Place => {
         if (wraps) return { className: 'max-w-full' };
-        if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
+        if (row) return { className: flexItem(row, component as { grow?: boolean | null }) };
         const { className, style } = gridItem(
             columns,
             isBuiltin(component) ? placement(component) : component,
@@ -548,7 +549,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             return <OwnColumns components={component.children} columns={component.columns} context={context} />;
         case 'Flex':
             return (
-                <flex.FlexLayout component={component} className="controls-fill">
+                <FlexLayout component={component} className="controls-fill">
                     <Items
                         components={component.children}
                         columns={context.columns}
@@ -556,7 +557,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                         context={context}
                         flex={component}
                     />
-                </flex.FlexLayout>
+                </FlexLayout>
             );
         case 'Fieldset':
             return (

@@ -1,16 +1,18 @@
-import {
-    cellState,
-    isBuiltinColumn,
-    type Alignment,
-    type Column,
-    type ColumnLayout,
-    type ContainerSize,
-    type ResourceRecord,
-    type ResponsiveCount,
-    type TextColumn,
-} from '@halogenhq/core';
+import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
+import { imagesOf, openLabel } from '@halogenhq/core/files';
 import { gridColumns } from '@halogenhq/core/grid';
-import { awaitsLazyState, isEditableColumn, recordLinkColumn } from '@halogenhq/core/table';
+import {
+    WITHOUT_TEXT,
+    cardImage,
+    cardPlaces,
+    cellDescription,
+    firstColumn,
+    hasSwatch,
+    isControlColumn,
+    isDateColumn,
+    showsMark,
+    type ImageColumn,
+} from '@halogenhq/core/table';
 import { memo, use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
@@ -20,9 +22,7 @@ import {
     SelectRowCheckbox,
     type RowState,
 } from '@/components/table/data-table-cells';
-import { imagesOf, openLabel, OPENS_IMAGE } from '@/components/columns/image-column';
-import { isBlank } from '@/components/columns/placeholder';
-import { cellDescription } from '@/components/columns/text-column';
+import { OPENS_IMAGE } from '@/components/columns/image-column';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
@@ -56,16 +56,6 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
-
-type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
-
-// A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
-export const WITHOUT_TEXT = new Set<Column['component']>([
-    'IconColumn',
-    'ImageColumn',
-    'ToggleColumn',
-    'CheckboxColumn',
-]);
 
 type CardProps = {
     state: RowState;
@@ -181,7 +171,7 @@ export const RecordCard = memo(
         const image = laidOut ? undefined : cardImage(columns, linkColumn);
         // On the middle of a control that starts the card, which is higher than a line of text.
         const first = laidOut ? undefined : firstColumn(columns, linkColumn, rows.linkColumns, record);
-        const startsWithControl = !!first && isControl(first) && !!rows.edit(state, first.name);
+        const startsWithControl = !!first && isControlColumn(first) && !!rows.edit(state, first.name);
         const checkbox = state.canSelect ? (
             <SelectRowCheckbox />
         ) : (
@@ -241,17 +231,6 @@ export const RecordCard = memo(
         sameRow(previous.state, next.state),
 );
 
-const isControl = ({ component }: Column) => component === 'SelectColumn' || component === 'TextInputColumn';
-
-// An image that titles its card, as its only column does, holds the card's link and shows there alone.
-export function cardImage(columns: Column[], linkColumn: string | undefined) {
-    const image = columns.find(
-        (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
-    );
-    const titles = image?.name === linkColumn && !columns.some((column) => column.card === 'title');
-    return titles ? undefined : image;
-}
-
 // The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card
 // start at one place, with no broken image's glyph.
 export function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
@@ -295,34 +274,6 @@ export function CardImage({ column, value }: { column: ImageColumn; value: unkno
     );
 }
 
-// A column without a place stays off the card, but for the one that titles it and the one that holds the link.
-export function placesOf(
-    columns: Column[],
-    linkColumn: string | undefined,
-    linkColumns: string[],
-    record: ResourceRecord,
-) {
-    const recordLink = recordLinkColumn(linkColumns, record);
-    const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
-    // A card's only column titles it, and takes no second place beside or under itself.
-    const badge = columns.find((column) => column !== title && column.card === 'badge' && hasValue(column, record));
-    const description = columns.find((column) => column !== title && column.card === 'description');
-    const meta = columns.filter(
-        (column) =>
-            column !== title &&
-            (column.name === recordLink
-                ? !column.card || column.card === 'meta'
-                : column.card === 'meta' && hasValue(column, record)),
-    );
-    return { title, badge, description, meta };
-}
-
-// The one on the card's first line.
-function firstColumn(...card: Parameters<typeof placesOf>) {
-    const { title, badge, description, meta } = placesOf(...card);
-    return title ?? description ?? badge ?? meta[0];
-}
-
 function Placed({
     columns,
     linkColumn,
@@ -336,7 +287,7 @@ function Placed({
 }) {
     const rows = use(RowsContext)!;
     const { record } = state;
-    const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+    const { title, badge, description, meta } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
     if (isBrief && title && badge) {
         return (
             <div className="flex min-w-0 items-center gap-3">
@@ -449,7 +400,7 @@ function Placed({
                                 </dt>
                                 {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                                 <dd data-column={column.name} className="flex min-w-0">
-                                    {cardCell(column, record, { truncate: !isDate(column) })}
+                                    {cardCell(column, record, { truncate: !isDateColumn(column) })}
                                 </dd>
                             </div>
                         ))}
@@ -460,34 +411,12 @@ function Placed({
     );
 }
 
-// A date without its end reads as another one, so it wraps.
-const isDate = (column: Column) => column.component === 'TextColumn' && !!(column as TextColumn).format;
-
 export function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
     return (
         <span data-column={column.name} className="flex min-w-0">
             <span className="sr-only">{column.label}: </span>
-            {cardCell(column, record, { truncate: !isDate(column) })}
+            {cardCell(column, record, { truncate: !isDateColumn(column) })}
         </span>
-    );
-}
-
-export function hasSwatch(column: Column, record: ResourceRecord) {
-    return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
-}
-
-function showsMark(column: Column, record: ResourceRecord) {
-    return hasSwatch(column, record) || (column.component === 'TextColumn' && !!(column as TextColumn).avatar);
-}
-
-// A card names what its record holds, so a blank value stays off it unless its column stands something in for the blank.
-function hasValue(column: Column, record: ResourceRecord) {
-    const { placeholder, default: value, defaultUrl } = column as Partial<Record<string, unknown>>;
-    return (
-        !isBuiltinColumn(column) ||
-        isEditableColumn(column) ||
-        awaitsLazyState(column, record) ||
-        ![record[column.name], placeholder, value, defaultUrl].every(isBlank)
     );
 }
 

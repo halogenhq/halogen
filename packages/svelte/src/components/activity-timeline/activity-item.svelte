@@ -14,6 +14,7 @@
         type ActivityEntry,
         type ActivityRestorePreview,
     } from '@halogenhq/core';
+    import { activityLabel, actorName } from '@halogenhq/core/activity';
     import { formatDate } from '@halogenhq/core/formatted-date';
     import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
     import { Button } from '@/components/patterns/button';
@@ -24,7 +25,6 @@
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
     import ActivityChanges from './activity-changes.svelte';
-    import { activityLabel, actorName } from './labels';
 
     let { entry }: { entry: ActivityEntry } = $props();
     const t = useTranslator();

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { errorId, initialValues, isObject, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
+    import { listAbilities } from '@halogenhq/core/list-fields';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -8,7 +9,6 @@
         AddButton,
         ItemList,
         itemsOf,
-        listAbilities,
         ListItem,
         useItemKeys,
         useListEdits,

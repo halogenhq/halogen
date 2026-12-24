@@ -8,22 +8,23 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import {
+    hasShownAction,
+    recordActionRun,
+    rowSlots,
+    type SelectedRecords,
+    type RecordRunOptions,
+} from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/svelte-table';
 import { menusOf } from '@/components/actions/action-group-menu';
 import type { RunnerState } from '@/components/actions/action-runner';
-import {
-    isShown,
-    recordActionRun,
-    rowSlots,
-    type RecordRunProps,
-    type SelectedRecords,
-} from '@/components/actions/record-actions';
 import { forwardToRowLink, sameRow, type RowsContext, type RowState } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { RowExpansion } from '@/components/table/use-row-expansion.svelte';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import type { ListFeatures } from '@/lib/table-features';
 import { useRowKeyBindings } from '@/lib/use-action-key-bindings.svelte';
 import { useSnapshot } from '@/lib/use-snapshot.svelte';
@@ -128,7 +129,9 @@ export function useRowsContext(
     });
     const fills = (item: ActionItem | undefined) =>
         !!item &&
-        props.records.data.some((record) => isShown(item, props.recordActions[options.rules.key(record)] ?? NO_STATES));
+        props.records.data.some((record) =>
+            hasShownAction(item, props.recordActions[options.rules.key(record)] ?? NO_STATES),
+        );
     const hasPrimary = $derived(fills(slots.primary));
     const hasMenu = $derived(fills(slots.menu));
     const reserved = $derived({ primary: hasPrimary, menu: hasMenu });
@@ -145,7 +148,7 @@ export function useRowsContext(
     };
     const readsSelection = $derived(tableActions.some((action) => action.selectedRecordsField));
 
-    const runOf = ({ actions, record, url, running }: RowState, given?: SelectedRecords): RecordRunProps => ({
+    const runOf = ({ actions, record, url, running }: RowState, given?: SelectedRecords): RecordRunOptions => ({
         items: rowItems,
         states: actions,
         resource: options.resource,
@@ -169,7 +172,7 @@ export function useRowsContext(
         () => options.list,
         (key) => {
             const row = options.shownRows.find(({ id }) => id === key);
-            return row ? recordActionRun(runOf(stateOf(row), chosen), t) : null;
+            return row ? recordActionRun(runOf(stateOf(row), chosen), t, toast) : null;
         },
     );
 
@@ -232,7 +235,11 @@ export function useRowsContext(
         columnAction: (row, name) => {
             const action = tableActions.find((candidate) => candidate.name === name);
             if (!action) return null;
-            const { states, run } = recordActionRun(runOf(row, action.selectedRecordsField ? chosen : undefined), t);
+            const { states, run } = recordActionRun(
+                runOf(row, action.selectedRecordsField ? chosen : undefined),
+                t,
+                toast,
+            );
             if (!states[name] || states[name].disabled) return null;
             return { label: action.label, run: (trigger) => run(action, trigger) };
         },

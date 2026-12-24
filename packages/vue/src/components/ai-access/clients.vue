@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { AiAccessState, AiClientItem } from '@halogenhq/core';
+import { grantText } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/vue3';
 import { BotIcon } from '@lucide/vue';
 import { ref, shallowRef } from 'vue';
-import { grantText, VISIT } from '@/components/ai-access/grants';
+import { VISIT } from '@/components/ai-access/grants';
 import ConfirmDialog from '@/components/confirm-dialog.vue';
 import CredentialRow from '@/components/credential-row.vue';
 import EmptyState from '@/components/patterns/empty-state.vue';

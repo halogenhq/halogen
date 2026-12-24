@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { recordKey, recordTitle, type ActionItem } from '@halogenhq/core';
+import { hasShownAction, recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { computed } from 'vue';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import ItemTrigger from './item-trigger.vue';
-import { isShown, recordActionRun, type RowActionsProps } from './run';
+import type { RowActionsProps } from './run';
 
 const props = defineProps<RowActionsProps>();
 const t = useTranslator();
-const shown = computed(() => recordActionRun(props, t));
+const shown = computed(() => recordActionRun(props, t, toast));
 
 // A row's one button has no frame or color, so that a page of them stays quieter than its titles. The action's color
 // fills the button that confirms it.
@@ -20,7 +22,7 @@ function quiet(item: ActionItem): ActionItem {
 const slotOf = (name: 'primary' | 'menu') => {
     const item = props.slots[name];
     if (!item || (props.only && props.only !== name)) return [];
-    if (isShown(item, shown.value.states)) {
+    if (hasShownAction(item, shown.value.states)) {
         return [{ name, item: name === 'primary' ? quiet(item) : item, shown: shown.value, isHeld: false }];
     }
     if (!props.reserved[name] || props.only) return [];

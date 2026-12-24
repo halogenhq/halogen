@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ImageColumn, ResourceRecord } from '@halogenhq/core';
+import { imagesOf } from '@halogenhq/core/files';
 import { ImageIcon } from '@lucide/vue';
-import ImageValue, { imagesOf } from './image-value.vue';
+import ImageValue from './image-value.vue';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 

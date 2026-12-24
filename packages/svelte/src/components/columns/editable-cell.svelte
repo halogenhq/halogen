@@ -9,7 +9,7 @@
 
 <script lang="ts">
     import type { ResourceRecord } from '@halogenhq/core';
-    import { cellWrite, type CellEdit } from '@/components/columns/cell-write';
+    import { cellWrite, type CellEdit } from '@halogenhq/core/table';
     import CheckboxColumnCell from '@/components/columns/checkbox-column.svelte';
     import { SelectColumnCell } from '@/components/columns/select-column';
     import TextInputColumnCell from '@/components/columns/text-input-column.svelte';

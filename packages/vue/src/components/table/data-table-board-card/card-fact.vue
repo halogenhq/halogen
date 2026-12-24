@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { cellState, type Column, type ResourceRecord } from '@halogenhq/core';
+import { WITHOUT_TEXT, factTip, isBlank, isPlainDate } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { isBlank } from '@/components/columns/placeholder';
 import { Tip } from '@/components/patterns/tip';
-import { CardCell, WITHOUT_TEXT } from '@/components/table/data-table-cards';
+import { CardCell } from '@/components/table/data-table-cards';
 import { cn } from '@/lib/cn';
 import CardDay from './card-day.vue';
-import { isPlainDate, tipOf } from './facts';
 
 const { column, record, labelled } = defineProps<{ column: Column; record: ResourceRecord; labelled: boolean }>();
 const own = computed(() => cellState(record, column.name));
@@ -17,7 +16,7 @@ const day = computed(() =>
         : undefined,
 );
 const tip = computed(() =>
-    labelled || day.value || own.value?.peek || own.value?.tooltip ? undefined : tipOf(column, value.value),
+    labelled || day.value || own.value?.peek || own.value?.tooltip ? undefined : factTip(column, value.value),
 );
 </script>
 

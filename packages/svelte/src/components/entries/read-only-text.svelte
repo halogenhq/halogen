@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { PresentedField } from '@halogenhq/core';
-    import { isBlank } from '@/components/columns/placeholder';
+    import { isBlank } from '@halogenhq/core/table';
     import { ENTRY_LABEL } from '@/components/entries/entry-label';
     import { cn } from '@/lib/cn';
 

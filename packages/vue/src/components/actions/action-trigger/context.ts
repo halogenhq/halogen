@@ -1,12 +1,4 @@
-import {
-    builtinName,
-    isSafeUrl,
-    pathOf,
-    type Action,
-    type ActionGroup,
-    type ContainerSize,
-    type RecordActionState,
-} from '@halogenhq/core';
+import { builtinName, isSafeUrl, pathOf, type Action, type ActionGroup, type ContainerSize } from '@halogenhq/core';
 import { Link } from '@inertiajs/vue3';
 import type { Component, InjectionKey } from 'vue';
 
@@ -44,17 +36,6 @@ export const ICON_UNTIL: Record<ContainerSize, string> = {
     '6xl': '@6xl:hidden',
     '7xl': '@7xl:hidden',
 };
-
-export function onRecord(action: Action, state: RecordActionState | undefined): Action {
-    if (!state) return action;
-    return {
-        ...action,
-        label: state.label ?? action.label,
-        icon: state.icon ?? action.icon,
-        color: state.color ?? action.color,
-        badge: state.badge ?? action.badge,
-    };
-}
 
 // What draws the link of an action, with its attributes. A link in a new tab gets no access to the panel's window.
 export function linkOf(

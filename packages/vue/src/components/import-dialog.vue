@@ -10,11 +10,11 @@ const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedo
 
 <script setup lang="ts">
 import { errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/vue3';
 import { DownloadIcon } from '@lucide/vue';
 import { computed, ref, shallowRef, useId } from 'vue';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import FileDropZone from '@/components/fields/file-drop-zone.vue';
 import { Button } from '@/components/patterns/button';
 import DescriptionList from '@/components/patterns/description-list.vue';

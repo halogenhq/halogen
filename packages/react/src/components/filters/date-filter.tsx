@@ -1,13 +1,12 @@
-import { type MessageKey } from '@halogenhq/core';
 import {
     DATE_PRESETS,
+    PRESET_LABELS,
     dateRange,
     joinEnd,
     presetRange,
     splitEnd,
     toDateRange,
     todayIn,
-    type DatePreset,
 } from '@halogenhq/core/date-filter';
 import type { FilterOf } from '@halogenhq/core/filters';
 import {
@@ -29,16 +28,6 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-
-const PRESET_LABELS: Record<DatePreset, MessageKey> = {
-    today: 'table.filters.date.today',
-    yesterday: 'table.filters.date.yesterday',
-    last_7_days: 'table.filters.date.last_7_days',
-    last_30_days: 'table.filters.date.last_30_days',
-    this_month: 'table.filters.date.this_month',
-    last_month: 'table.filters.date.last_month',
-    this_year: 'table.filters.date.this_year',
-};
 
 // The calendar picks both ends, so a range that the query string leaves open at one shows in the filter's chip alone.
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps<FilterOf<'DateFilter'>>) {

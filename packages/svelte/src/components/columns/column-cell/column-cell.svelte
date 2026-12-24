@@ -6,15 +6,14 @@
 
 <script lang="ts">
     import { isBuiltinColumn, type Column, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-    import { isCustomColumn } from '@halogenhq/core/table';
+    import { cellDescription, isCustomColumn, type CellEdit } from '@halogenhq/core/table';
     import CellLink, { type CellLinkSnippet } from '@/components/columns/cell-link.svelte';
-    import type { CellEdit } from '@/components/columns/cell-write';
     import { ColorColumnCell } from '@/components/columns/color-column';
     import { IconColumnCell } from '@/components/columns/icon-column';
     import { ImageColumnCell } from '@/components/columns/image-column';
     import { ProgressColumnCell } from '@/components/columns/progress-column';
     import { SparklineColumnCell } from '@/components/columns/sparkline-column';
-    import { cellDescription, TextColumnCell } from '@/components/columns/text-column';
+    import { TextColumnCell } from '@/components/columns/text-column';
     import Suspense from '@/components/suspense.svelte';
     import HostColumnCell from './host-column.svelte';
     import PendingControl from './pending-control.svelte';

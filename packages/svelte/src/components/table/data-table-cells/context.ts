@@ -5,10 +5,9 @@ import {
     type RecordActionState,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { isRowClick, type RowTarget, type Selection } from '@halogenhq/core/table';
+import type { RowSlots, RecordRunOptions } from '@halogenhq/core/action-items';
+import { isRowClick, type CellEdit, type RowTarget, type Selection } from '@halogenhq/core/table';
 import { getContext, type Snippet } from 'svelte';
-import type { RecordRunProps, RowSlots } from '@/components/actions/record-actions';
-import type { CellEdit } from '@/components/columns/cell-write';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
 // the row's actions, which read their record through `ROW` and what the rows share through `ROWS`.
@@ -57,7 +56,7 @@ export type RowsContext = {
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     readonly withoutLinks: boolean;
     // What a row's actions run with, whose place on the row the slots say, and which of those any row of the page fills.
-    actionsOf: (row: RowState) => RecordRunProps;
+    actionsOf: (row: RowState) => RecordRunOptions;
     readonly slots: RowSlots;
     readonly reserved: { primary: boolean; menu: boolean };
     // Whether the host's render hooks put anything beside the rows' actions.

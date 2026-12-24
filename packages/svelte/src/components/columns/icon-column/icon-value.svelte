@@ -29,9 +29,8 @@
 
 <script lang="ts">
     import { colorClass, iconLabel, type CellState, type Icon as IconName } from '@halogenhq/core';
-    import { forValue } from '@/components/columns/color';
-    import { isBlank, Placeholder } from '@/components/columns/placeholder';
-    import { valueText } from '@/components/columns/text-column';
+    import { forValue, isBlank, valueText } from '@halogenhq/core/table';
+    import { Placeholder } from '@/components/columns/placeholder';
     import { Tip } from '@/components/patterns/tip';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';

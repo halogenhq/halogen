@@ -1,8 +1,9 @@
 import type { AiAccessState, AiClientItem, Translator } from '@halogenhq/core';
+import { grantText } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/react';
 import { BotIcon } from 'lucide-react';
 import { useState } from 'react';
-import { grantText, VISIT } from '@/components/ai-access/grants';
+import { VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
 import { FieldLegend, FieldSet } from '@/components/ui/field';

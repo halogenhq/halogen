@@ -4,13 +4,5 @@ export { default as ExtraActions } from './extra-actions.svelte';
 export { default as ItemActions } from './item-actions.svelte';
 export { default as ItemList } from './item-list.svelte';
 export { default as ListItem } from './list-item.svelte';
-export {
-    itemsOf,
-    listAbilities,
-    useItemKeys,
-    useListEdits,
-    type ListAbilities,
-    type ListEdits,
-    type ListFieldProps,
-} from './edits.svelte';
+export { itemsOf, useItemKeys, useListEdits, type ListEdits, type ListFieldProps } from './edits.svelte';
 export { useItem } from './use-item.svelte';

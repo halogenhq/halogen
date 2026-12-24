@@ -9,6 +9,7 @@
 
 <script lang="ts">
     import { colorClass, hintId, showsRequiredMark, type FieldBase } from '@halogenhq/core';
+    import { hasHint } from '@halogenhq/core/form-control';
     import { ENTRY_LABEL } from '@/components/entries/entry-label';
     import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
     import Icon from '@/components/icon.svelte';
@@ -16,7 +17,7 @@
     import { FieldLabel, FieldLegend } from '@/components/ui/field';
     import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
     import { cn } from '@/lib/cn';
-    import { ASTERISK, hasHint, MARK } from './context';
+    import { ASTERISK, MARK } from './context';
     import LabelSlot from './label-slot.svelte';
     import LiveIndicators from './live-indicators.svelte';
     import NoteHtml from './note-html.svelte';

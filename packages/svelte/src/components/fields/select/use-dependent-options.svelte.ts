@@ -1,8 +1,8 @@
 import type { SelectOption } from '@halogenhq/core';
+import { toKey } from '@halogenhq/core/choices';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/svelte/async-options';
 import { untrack } from 'svelte';
-import { toKey } from '@/components/fields/select-parts';
 import { getJson } from '@/lib/http.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 

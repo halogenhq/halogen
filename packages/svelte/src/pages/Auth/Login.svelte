@@ -1,6 +1,6 @@
 <script module lang="ts">
     import { isBuiltin, translator, type Component, type SharedProps } from '@halogenhq/core';
-    import { hasHint } from '@/components/fields/field-label';
+    import { hasHint } from '@halogenhq/core/form-control';
     import AuthLayout from '@/layouts/auth-layout.svelte';
     import type { PageLayout } from '@/types';
 

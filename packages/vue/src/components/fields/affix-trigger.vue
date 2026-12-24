@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { FormAction, RecordActionState } from '@halogenhq/core';
+import { actionLabel } from '@halogenhq/core/action-items';
 import { computed, mergeProps } from 'vue';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import { PendingLabel } from '@/components/patterns/button';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';

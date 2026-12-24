@@ -8,9 +8,9 @@ import {
     formatKilobytes,
     initials,
 } from '@halogenhq/core';
-import { canShow } from '@halogenhq/core/files';
-import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
+import { canShow, sizeProblem } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
+import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
@@ -77,8 +77,7 @@ let nextKey = 0;
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { target, path, urls, downloadUrls, details, names, person, trackUpload } = props;
-    const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
-        component;
+    const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, maxSize, maxFiles } = component;
     const panel = usePanel();
     const t = useTranslator();
     const locale = useFormattingLocale();
@@ -130,7 +129,7 @@ export function FileUploadField(props: Props) {
         const end = trackUpload?.();
         try {
             const prepared = await prepareImage(file, component, crop);
-            const problem = sizeProblem(prepared, minSize, maxSize);
+            const problem = sizeProblem(prepared, component);
             if (problem) {
                 update(key, { error: t(problem.message, { size: formatKilobytes(problem.size, locale) }) });
                 return;
@@ -395,22 +394,6 @@ export function FileUploadField(props: Props) {
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
-}
-
-function sizeProblem(file: File, minSize?: number | null, maxSize?: number | null) {
-    if (maxSize != null && file.size > maxSize * 1024) {
-        return {
-            message: 'forms.fields.file_upload.too_large',
-            size: maxSize,
-        } as const;
-    }
-    if (minSize != null && file.size < minSize * 1024) {
-        return {
-            message: 'forms.fields.file_upload.too_small',
-            size: minSize,
-        } as const;
-    }
-    return undefined;
 }
 
 function toValues(value: FormDataConvertible): string[] {

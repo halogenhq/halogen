@@ -1,25 +1,23 @@
 import { cellState, type Column, type ResourceRecord } from '@halogenhq/core';
 import { formatDate, formatDay } from '@halogenhq/core/formatted-date';
-import { memo, use, type ReactNode } from 'react';
-import { forValue } from '@/components/columns/color';
-import { isBlank } from '@/components/columns/placeholder';
-import { cellDescription } from '@/components/columns/text-column';
-import { Tip } from '@/components/patterns/tip';
 import {
-    CardBox,
-    cardCell,
-    cardImage,
-    CardImage,
-    DescriptionCell,
-    hasSwatch,
-    placesOf,
     WITHOUT_TEXT,
-} from '@/components/table/data-table-cards';
+    cardImage,
+    cardPlaces,
+    cellDescription,
+    factKind,
+    factTip,
+    hasSwatch,
+    isBlank,
+    isPlainDate,
+    type PlainColumn,
+} from '@halogenhq/core/table';
+import { memo, use, type ReactNode } from 'react';
+import { Tip } from '@/components/patterns/tip';
+import { CardBox, cardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
 import { RowsContext, sameRow, SelectRowCheckbox, type RowState } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
-
-type PlainColumn = Extract<Column, { component: 'TextColumn' }>;
 
 type Props = {
     state: RowState;
@@ -47,16 +45,16 @@ export const BoardCard = memo(
     function BoardCard({ state, factsId, columns, linkColumn, menu, handle }: Props) {
         const rows = use(RowsContext)!;
         const { record } = state;
-        const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
+        const { title, badge, description, meta } = cardPlaces(columns, linkColumn, rows.linkColumns, record);
         // As on the cards of a phone, a swatch leads the line under the title.
         const under = title && cellDescription(title, record);
         const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
         const facts = meta.filter((column) => column !== lead);
         const image = cardImage(columns, linkColumn);
         const hooks = rows.hooks(state);
-        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(kindOf);
+        const kinds = columns.filter((column) => column.card === 'meta' && column !== lead).map(factKind);
         const isLabelled = (column: Column) => {
-            const kind = kindOf(column);
+            const kind = factKind(column);
             return (
                 kind === null ||
                 typeof record[column.name] === 'boolean' ||
@@ -145,17 +143,6 @@ export const BoardCard = memo(
         sameRow(previous.state, next.state),
 );
 
-// What a value says of itself, so that two of a kind on a card need their labels, and `null` for one that says nothing
-// alone, such as a bare number.
-function kindOf(column: Column): string | null {
-    if (WITHOUT_TEXT.has(column.component)) return null;
-    if (column.component !== 'TextColumn') return column.component === 'SelectColumn' ? 'text' : null;
-    const { format, numeric, prefix, suffix } = column as PlainColumn;
-    if (format) return 'date';
-    if (!numeric) return 'text';
-    return numeric.currency || prefix || suffix ? 'number' : null;
-}
-
 function Fact({ column, record, labelled }: { column: Column; record: ResourceRecord; labelled: boolean }) {
     const own = cellState(record, column.name);
     const value = record[column.name];
@@ -163,7 +150,7 @@ function Fact({ column, record, labelled }: { column: Column; record: ResourceRe
         <Day column={column} value={value} labelled={labelled} />
     );
     const shown = day || cardCell(column, record, { truncate: true });
-    const tip = !labelled && !day && !own?.peek && !own?.tooltip && tipOf(column, value);
+    const tip = !labelled && !day && !own?.peek && !own?.tooltip && factTip(column, value);
     return (
         <div
             className={cn(
@@ -187,25 +174,6 @@ function Fact({ column, record, labelled }: { column: Column; record: ResourceRe
                 )}
             </dd>
         </div>
-    );
-}
-
-// The label that the card doesn't print, with the value that it may cut.
-function tipOf(column: Column, value: unknown) {
-    if (typeof value !== 'string' || ('tooltip' in column && column.tooltip) || column.component !== 'TextColumn')
-        return;
-    const { labels, nameOf } = column as PlainColumn;
-    const shown = forValue(labels, value)?.label ?? (nameOf ? undefined : value);
-    return shown === undefined ? undefined : `${column.label}: ${shown}`;
-}
-
-// A date whose format the host left to the panel.
-function isPlainDate(column: Column): column is PlainColumn {
-    if (column.component !== 'TextColumn') return false;
-    const { format, dateStyle, timeStyle, badge, prefix, suffix, list, separator } = column as PlainColumn;
-    return (
-        (format === 'date' || format === 'dateTime') &&
-        !(dateStyle || timeStyle || badge || prefix || suffix || list || separator)
     );
 }
 

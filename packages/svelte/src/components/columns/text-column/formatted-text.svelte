@@ -8,12 +8,12 @@
     import { formatNumber } from '@halogenhq/core';
     import { codeName } from '@halogenhq/core/codes';
     import { formatDate } from '@halogenhq/core/formatted-date';
-    import { forValue } from '@/components/columns/color';
+    import { forValue, valueText } from '@halogenhq/core/table';
     import Suspense from '@/components/suspense.svelte';
     import { useFormattingLocale, useTimeZone } from '@/lib/format';
     import { useLanguage, useTranslator } from '@/lib/i18n';
     import Cut from './cut.svelte';
-    import { useRecords, valueText, type TextFormat } from './text';
+    import { useRecords, type TextFormat } from './text';
 
     // A value in its column's or its entry's format, without its color, its prefix and its suffix.
     let { format, item }: { format: TextFormat; item: unknown } = $props();

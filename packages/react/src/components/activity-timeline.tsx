@@ -12,6 +12,7 @@ import {
     previewRestore,
     restorableFields,
 } from '@halogenhq/core';
+import { activityLabel, actorName, isLongChange } from '@halogenhq/core/activity';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
@@ -33,9 +34,6 @@ import { toast } from '@/lib/toast';
 import { useIsWriting } from '@/lib/writes';
 
 const RestoreDialog = lazyExport(() => import('@/components/activity/restore-dialog'), 'RestoreDialog');
-
-// In characters. A longer value shows behind a toggle.
-const LONG_TEXT = 120;
 
 // Loads as the section scrolls into view, and then a page at a time.
 export function ActivitySection({ url }: { url?: string | null }) {
@@ -159,26 +157,6 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
     );
 }
 
-// With the client that acted as them: "Minh Nguyen via Claude".
-export function actorName(entry: ActivityEntry, t: ReturnType<typeof useTranslator>): string {
-    const name = entry.actor?.name ?? t('activity.system');
-    switch (entry.origin?.kind) {
-        case 'mcp':
-            return entry.origin.client ? t('activity.via', { name, client: entry.origin.client }) : name;
-        case 'api':
-            return t('activity.via_api', { name });
-        case 'assistant':
-            return t('activity.via_assistant', { name });
-        default:
-            return name;
-    }
-}
-
-// With a bulk run's record count.
-export function activityLabel(entry: ActivityEntry, t: ReturnType<typeof useTranslator>): string {
-    return entry.batchSize == null ? entry.label : t('activity.batch', { label: entry.label, count: entry.batchSize });
-}
-
 function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
     return (
         <Avatar>
@@ -227,7 +205,7 @@ export function ActivityChanges({
                     <dd className="min-w-0">
                         {change.masked ? (
                             <span className="text-muted-foreground italic">{t('activity.changed')}</span>
-                        ) : isLong(change) ? (
+                        ) : isLongChange(change) ? (
                             <Collapsible>
                                 <CollapsibleTrigger render={<Button variant="link" size="sm" className="h-auto p-0" />}>
                                     {t('activity.show_change')}
@@ -252,19 +230,6 @@ export function ActivityChanges({
             ))}
         </dl>
     );
-}
-
-function isLong(change: ActivityChange): boolean {
-    switch (change.component?.component) {
-        case 'Textarea':
-        case 'RichEditor':
-        case 'MarkdownEditor':
-        case 'CodeEditor':
-        case 'KeyValue':
-            return true;
-        default:
-            return [change.old, change.new].some((value) => typeof value === 'string' && value.length > LONG_TEXT);
-    }
 }
 
 function Value({ change, value, old = false }: { change: ActivityChange; value: unknown; old?: boolean }) {

@@ -5,9 +5,10 @@ const RESUME = 'new_token';
 
 <script setup lang="ts">
 import type { AccessTokenItem, AiAccessState } from '@halogenhq/core';
+import { grantText } from '@halogenhq/core/ai-access';
 import { router } from '@inertiajs/vue3';
 import { ref, shallowRef } from 'vue';
-import { grantText, VISIT } from '@/components/ai-access/grants';
+import { VISIT } from '@/components/ai-access/grants';
 import NewToken from '@/components/ai-access/new-token.vue';
 import ConfirmDialog from '@/components/confirm-dialog.vue';
 import CredentialRow from '@/components/credential-row.vue';

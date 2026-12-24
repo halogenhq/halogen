@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { cellState, splitList, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-import { awaitsLazyState } from '@halogenhq/core/table';
+import { awaitsLazyState, isBlank, valueText } from '@halogenhq/core/table';
 import { CopyIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import CellLink from '@/components/columns/cell-link.vue';
-import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
-import { valueText } from './text';
+import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import TextBlock from './text-block.vue';
 import Icon from '@/components/icon.vue';
 import { Button } from '@/components/patterns/button';

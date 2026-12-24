@@ -7,6 +7,7 @@ import {
     isPanelUrl,
     sameJson,
 } from '@halogenhq/core';
+import type { SelectedRecords } from '@halogenhq/core/action-items';
 import {
     cellUrl,
     isEditableColumn,
@@ -14,6 +15,7 @@ import {
     isWithoutClick,
     leadsToRecord,
     recordLinkColumn,
+    type CellEdit,
     type RowTarget,
     type Selection,
 } from '@halogenhq/core/table';
@@ -22,8 +24,6 @@ import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/check
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { MenuTarget } from '@/components/actions/action-group-menu';
-import type { SelectedRecords } from '@/components/actions/record-actions';
-import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { Checkbox } from '@/components/ui/checkbox';
 import { WithSnapshot } from '@/hooks/use-snapshot';

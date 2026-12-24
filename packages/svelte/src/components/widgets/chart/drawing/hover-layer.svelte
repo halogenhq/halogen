@@ -1,9 +1,9 @@
 <script lang="ts">
+    import type { Plot, Point, Size } from '@halogenhq/core/chart-layout';
     import { Chart, Svg } from 'layerchart/svg';
     import type { Snippet } from 'svelte';
     import ChartTip from './chart-tip.svelte';
     import type { Hover, Tip } from './hover';
-    import type { Plot, Point, Size } from './scale';
 
     // The drawing with its tooltip. The arrow keys step through a chart's categories, `rows` of them. A chart without them
     // is a picture, whose values the table lists.

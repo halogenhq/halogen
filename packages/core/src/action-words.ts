@@ -1,11 +1,7 @@
-import {
-    builtinLabel,
-    builtinName,
-    type Action,
-    type BuiltinActionName,
-    type MessageKey,
-    type Translator,
-} from '@halogenhq/core';
+import { builtinLabel, builtinName } from './builtin-actions';
+import type { RunOptions } from './action-run';
+import type { Action, ActionModal, BuiltinActionName } from './contract.gen';
+import type { MessageKey, Translator } from './i18n';
 
 // On the selected records.
 const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = {
@@ -28,4 +24,18 @@ export function recordHeading(action: Action, t: Translator, record?: string, mo
     if (builtinLabel(action, t, modelLabel) !== undefined) return undefined;
     const { label } = action;
     return record === undefined ? label : t('actions.modal.heading_record', { label, record });
+}
+
+// The record's wording wins over the action's, and the action's over the page's.
+export function modalText(action: Action, options: RunOptions, t: Translator, modal?: ActionModal) {
+    const label = actionLabel(action, t, options.selection !== undefined);
+    return {
+        heading:
+            modal?.heading ??
+            action.modalHeading ??
+            options.heading ??
+            (options.record ? t('actions.modal.heading_record', { label, record: options.record }) : label),
+        description: modal?.description ?? action.modalDescription ?? options.description,
+        submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
+    };
 }

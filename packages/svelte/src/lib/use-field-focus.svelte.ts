@@ -31,21 +31,3 @@ export function useFieldFocus(
 
     return { snapshot, member: presence.member, focus: (name) => presence.focus(fields(), name) };
 }
-
-// A field, or the group of controls of one such as a radio's.
-const FIELD = '[data-slot="field"], [data-slot="field-set"]';
-
-// The nearest field around `target` whose heading names one of `names` by its control's id (`data-field-control`), so
-// that a field of a repeater's item tells the repeater's own name. A heading precedes its field's control, so the first
-// heading in a field's box is its own.
-export function fieldOf(target: Element, root: Element, names: ReadonlySet<string>): string | null {
-    for (
-        let node = target.closest(FIELD);
-        node && root.contains(node);
-        node = node.parentElement?.closest(FIELD) ?? null
-    ) {
-        const id = node.querySelector('[data-field-control]')?.getAttribute('data-field-control');
-        if (id && names.has(id)) return id;
-    }
-    return null;
-}

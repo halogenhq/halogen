@@ -1,10 +1,11 @@
 <script lang="ts">
     import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+    import { toKey, toKeys, toList } from '@halogenhq/core/choices';
     import { codeName, codeOptions } from '@halogenhq/core/codes';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { booleanOptions } from '@/components/fields/boolean-options';
     import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
-    import { toKey, toKeys, toList, type Choice } from '@/components/fields/select-parts';
+    import type { Choice } from '@/components/fields/select-parts';
     import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
     import { Field, FieldDescription, FieldError } from '@/components/ui/field';
     import { useLanguage, useTranslator } from '@/lib/i18n';

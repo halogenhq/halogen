@@ -24,6 +24,7 @@
         type FormEndpoint,
         type FormValues,
     } from '@halogenhq/core';
+    import { fieldOf, focusError } from '@halogenhq/core/form-control';
     import { cardsWidth } from '@halogenhq/core/page-cards';
     import { usePage } from '@inertiajs/svelte';
     import { setContext, untrack } from 'svelte';
@@ -42,8 +43,7 @@
     import { formWidth } from '@/lib/form-width';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
-    import { fieldOf, useFieldFocus } from '@/lib/use-field-focus.svelte';
-    import { focusError } from '@/lib/use-focus-first-error.svelte';
+    import { useFieldFocus } from '@/lib/use-field-focus.svelte';
     import { useFormStatus } from '@/lib/use-form-status.svelte';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
     import { useKeyBindings } from '@/lib/use-key-bindings.svelte';

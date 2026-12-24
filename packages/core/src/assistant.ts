@@ -27,6 +27,7 @@ import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
 import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
 
+export { blocksOf, showsProgress } from './assistant-blocks';
 export { createMessageReader, readChunks, requestStream } from './assistant-stream';
 
 // The longest message that the server takes, in characters.

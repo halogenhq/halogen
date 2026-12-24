@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { isCustomField, type CustomField } from '@halogenhq/core';
+import { onPage } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
-import {
-    BuiltinField,
-    HostField,
-    inGroup,
-    onPage,
-    type BuiltinControl,
-    type FormContext,
-} from '@/components/form/form-field';
+import { BuiltinField, HostField, inGroup, type BuiltinControl, type FormContext } from '@/components/form/form-field';
 import { useFormField } from '@/lib/use-form-store';
 import FieldBox from './field-box.vue';
 

@@ -5,6 +5,7 @@ const previews = new Map<string, string>();
 
 <script setup lang="ts">
 import { errorId, type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
+import { markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage } from '@halogenhq/core/rich-content';
 import { matchesShortcut } from '@ui-sdk/core';
 import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
@@ -19,7 +20,6 @@ import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
-import { markdownEdit, type Edit } from './edit';
 import MarkdownPreview from './markdown-preview.vue';
 import { TOOLS } from './tools';
 

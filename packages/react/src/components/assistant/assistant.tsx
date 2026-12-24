@@ -1,4 +1,5 @@
 import type { ConversationMessage } from '@halogenhq/core';
+import { showsProgress } from '@halogenhq/core/assistant';
 import { answerText } from '@halogenhq/core/markdown';
 import { announce } from '@ui-sdk/core';
 import { ArrowRightIcon, SquarePenIcon } from 'lucide-react';
@@ -188,15 +189,6 @@ function Start({ onAsk }: { onAsk: (text: string) => void }) {
                 </ul>
             )}
         </div>
-    );
-}
-
-// The newest part of an answer that shows how it goes: its text as it comes, or a call that runs.
-function showsProgress(message: ConversationMessage | undefined): boolean {
-    const part = message?.role === 'assistant' ? message.parts.at(-1) : undefined;
-    return (
-        (part?.type === 'text' && part.state === 'streaming') ||
-        (part?.type === 'dynamic-tool' && (part.state === 'input-available' || part.state === 'approval-responded'))
     );
 }
 

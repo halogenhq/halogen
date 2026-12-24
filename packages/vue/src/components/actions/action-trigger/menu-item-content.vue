@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Action, RecordActionState } from '@halogenhq/core';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { actionLabel } from '@halogenhq/core/action-items';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import Spinner from '@/components/patterns/spinner.vue';
 import { useTranslator } from '@/lib/i18n';
 import LoadedMenuBadge from './loaded-menu-badge.vue';
