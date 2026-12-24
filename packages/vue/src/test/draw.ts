@@ -6,17 +6,30 @@ import { render as mount } from '@/test/render';
 
 let mounted: (() => void)[] = [];
 
-// Mounts what `draw` gives, which `rerender` replaces, and waits for what the mount changes, such as a phone's layout.
-export async function render(draw: () => VNodeChild) {
-    const drawn = shallowRef(draw);
+// Mounts what `node` gives, which `rerender` replaces.
+export function draw(node: () => VNodeChild) {
+    const drawn = shallowRef(node);
     const { container, unmount } = mount(() => () => drawn.value());
     mounted.push(unmount);
     const rerender = (next: () => VNodeChild) => {
         drawn.value = next;
         return nextTick();
     };
-    await nextTick();
     return { container, unmount, rerender };
+}
+
+// Waits for what the mount changes too, such as a phone's layout.
+export async function render(node: () => VNodeChild) {
+    const drawn = draw(node);
+    await nextTick();
+    return drawn;
+}
+
+// Runs what changes the page, and waits until it shows.
+export async function act<Result>(run: () => Result): Promise<Awaited<Result>> {
+    const result = await run();
+    await nextTick();
+    return result;
 }
 
 // Takes away what the test has mounted so far, which the end of the test does by itself.
