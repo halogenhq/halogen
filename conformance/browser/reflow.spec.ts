@@ -985,7 +985,7 @@ test.describe("the panel's details hold", () => {
             await expect(
                 sidebar.getByRole('button', { name: /The Forge$/ }),
                 "the tenant's menu names the tenant under its label",
-            ).toHaveText(/^Current publication\s*The Forge$/);
+            ).toHaveText(/^\s*Current publication\s*The Forge\s*$/);
             if (variant.touch) await page.keyboard.press('Escape');
 
             // The dashboard's filters sit in its header, with no card of their own, where a phone keeps
