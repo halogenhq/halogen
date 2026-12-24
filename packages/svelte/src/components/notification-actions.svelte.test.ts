@@ -73,6 +73,17 @@ describe('NotificationActions', () => {
         }
     });
 
+    it('leaves the visit to a callback that prevents it, as one that marks the notification as read first', async () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        draw({
+            actions: [action('view', 'View', '/admin/posts/1')],
+            panelPath: '/admin',
+            onAction: (_action, event) => event.preventDefault(),
+        });
+        await fireEvent.click(screen.getByRole('link', { name: 'View' }));
+        expect(visit).not.toHaveBeenCalled();
+    });
+
     it('leaves out an action whose URL could run script', async () => {
         draw({ actions: [action('view', 'View', '/admin/posts/1'), action('open', 'Open', 'javascript:alert(1)')] });
         expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/admin/posts/1');

@@ -12,7 +12,9 @@ import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import { tick } from 'svelte';
 import { shortcuts } from '@ui-sdk/svelte/shortcuts';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -88,11 +90,11 @@ async function renderTable(
     position?: RecordActionsPosition,
     table: Partial<Resource['table']> = {},
     props: Partial<DataTableProps> = {},
-    slots: Parameters<typeof node>[2] = {},
+    slots: Parameters<typeof part>[2] = {},
 ) {
     const keys = Object.fromEntries(data.map((record) => [String(record.id), record]));
     await render(() =>
-        node(
+        part(
             DataTable,
             {
                 resource: resource(position, table),
@@ -124,14 +126,14 @@ const t = (key: keyof typeof translations) => translations[key];
 it("links each row and its Edit to the record's page with the list that the page shows", async () => {
     const recordActions = { '1': { edit: { url: '/admin/posts/1/edit' } }, '2': { edit: { url: '/elsewhere' } } };
     const shown = { recordActions, query: { ...query, search: 'rust' } };
-    const edits = () => screen.getAllByRole('link', { name: 'Edit' }).map((link) => link.getAttribute('href'));
+    const edits = () => screen.getAllByRole('link', { name: 'Edit' }).map((link) => pathOf(link));
     const table = await renderTable(undefined, { recordClick: 'select' }, shown);
     expect(edits()).toEqual(['/admin/posts/1/edit?list=search%3Drust', '/elsewhere']);
     expect(within(table).queryByRole('link', { name: 'Rust in production' })).toBeNull();
 
     cleanup();
     const opening = await renderTable(undefined, {}, shown);
-    expect(within(opening).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
+    expect(pathOf(within(opening).getByRole('link', { name: 'Rust in production' }))).toBe(
         '/admin/posts/1/edit?list=search%3Drust',
     );
 });
@@ -276,9 +278,9 @@ describe('the table’s chrome', () => {
         const line = link.querySelector('.truncate')!;
         expect(line.className).toMatch(/(^|\s)block truncate/);
         const triggers = table.querySelectorAll('[data-slot="tooltip-trigger"]');
-        expect(Array.from(triggers, (trigger) => trigger.textContent)).toEqual(['Rust in production']);
+        expect(Array.from(triggers, (trigger) => textOf(trigger))).toEqual(['Rust in production']);
         await fireEvent.pointerEnter(triggers[0]);
-        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Rust in production');
+        expect(textOf(screen.getByRole('tooltip', { hidden: true }))).toBe('Rust in production');
     });
 
     it('stripes every other row', async () => {
@@ -293,7 +295,7 @@ describe('the table’s chrome', () => {
         const heads = (table: HTMLElement) =>
             within(table)
                 .getAllByRole('columnheader')
-                .map((head) => head.textContent);
+                .map((head) => textOf(head));
         expect(heads(await renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
         cleanup();
 
@@ -309,13 +311,13 @@ describe('the table’s chrome', () => {
 
     it('moves the actions before the checkboxes, or between them and the columns', async () => {
         const before = within(await renderTable('beforeCells')).getAllByRole('columnheader');
-        expect(before[0].textContent).toBe(t('table.actions.label'));
+        expect(textOf(before[0])).toBe(t('table.actions.label'));
         expect(before.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', 'start', null]);
         cleanup();
 
         const between = within(await renderTable('beforeColumns')).getAllByRole('columnheader');
         expect(within(between[0]).queryByRole('checkbox')).not.toBeNull();
-        expect(between[1].textContent).toBe(t('table.actions.label'));
+        expect(textOf(between[1])).toBe(t('table.actions.label'));
     });
 });
 
@@ -369,8 +371,8 @@ describe('cards', () => {
         const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         expect(cards).toHaveLength(2);
         expect(within(cards[0]).getByRole('link', { name: 'Rust in production' })).not.toBeNull();
-        expect(within(cards[0]).getByRole('term').textContent).toBe('Status');
-        expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
+        expect(textOf(within(cards[0]).getByRole('term'))).toBe('Status');
+        expect(textOf(within(cards[0]).getByRole('definition'))).toBe('published');
         expect(within(cards[0]).queryByText('Body')).toBeNull();
         expect(within(cards[0]).getByRole('checkbox', { name: /^Select (?!page)/ })).not.toBeNull();
         // On the first line alone, so the lines under it take the card's width.
@@ -504,7 +506,7 @@ describe('cards', () => {
         expect(meta.parentElement!.className.split(' ')).toContain('items-baseline');
         expect(icon.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
-        expect(meta.querySelector('.truncate')?.textContent).toBe('published');
+        expect(textOf(meta.querySelector('.truncate'))).toBe('published');
     });
 
     // A table selects its page from its header's checkbox, which cards have no header to hold.
@@ -536,7 +538,7 @@ describe('cards', () => {
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
         const terms = within(card).getAllByRole('term');
-        expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
+        expect(terms.map((term) => textOf(term))).toEqual(['Status', 'ID']);
         expect(terms[0].className).toBe('sr-only');
     });
 
@@ -578,19 +580,19 @@ describe('cards', () => {
         const [first, second] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         await within(first).findByText('News');
         const line = first.querySelector('[data-cell-description]')!.parentElement!;
-        expect(line.textContent).toBe('Section: NewsWhy it matters');
+        expect(textOf(line)).toBe('Section: News Why it matters');
         expect(within(first).getByRole('link', { name: 'Rust in production' })).toBeTruthy();
         const terms = (card: HTMLElement) =>
             within(card)
                 .getAllByRole('term')
-                .map((term) => term.textContent);
+                .map((term) => textOf(term));
         expect(terms(first)).toEqual(['Author']);
         const facts = within(first).getByRole('term').closest('dl')!.parentElement!;
         expect(facts.contains(within(first).getByRole('button', { name: 'Publish' }))).toBe(true);
         // The facts flow around the action, so that a line under it keeps the card's whole width.
         const action = facts.firstElementChild!;
         expect(action.classList).toContain('float-end');
-        expect(action.textContent).toBe('Publish');
+        expect(textOf(action)).toBe('Publish');
         expect(action.nextElementSibling!.classList).not.toContain('flex');
         // Without a line under its title, the swatch is a fact as any other.
         expect(terms(second)).toEqual(['Author', 'Section']);
@@ -639,7 +641,7 @@ describe('cards', () => {
         expect(
             within(card)
                 .getAllByRole('term')
-                .map((term) => term.textContent),
+                .map((term) => textOf(term)),
         ).toEqual(['Views', 'Likes']);
     });
 
@@ -706,7 +708,7 @@ describe('table options', () => {
         expect(
             within(labels)
                 .getAllByRole('columnheader')
-                .map((head) => head.textContent),
+                .map((head) => textOf(head)),
         ).toEqual(['Status']);
         cleanup();
 
@@ -763,9 +765,7 @@ describe('table options', () => {
             },
         );
         const [first] = within(table).getAllByRole('row').slice(1);
-        expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
-            '/admin/posts?edit=1',
-        );
+        expect(pathOf(within(first).getByRole('link', { name: 'Rust in production' }))).toBe('/admin/posts?edit=1');
     });
 
     it("pins the record's title column where it has no link of its own, and links the row from the next", async () => {
@@ -773,10 +773,10 @@ describe('table options', () => {
             columns: [{ ...column('title', 'Title'), copyable: true }, column('status', 'Status')],
         } as Partial<Resource['table']>);
         const heads = within(table).getAllByRole('columnheader');
-        expect(heads.map((head) => head.textContent).slice(1, 3)).toEqual(['Title', 'Status']);
+        expect(heads.map((head) => textOf(head)).slice(1, 3)).toEqual(['Title', 'Status']);
         expect(heads[1].dataset.pinned).toBe('start');
         const [first] = within(table).getAllByRole('row').slice(1);
-        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
+        expect(textOf(first.querySelector('[data-row-link]'))).toBe('published');
     });
 
     it('keeps a row’s link in its next column where its title links to a URL of its own', async () => {
@@ -787,15 +787,15 @@ describe('table options', () => {
         expect(link.getAttribute('href')).toBe('https://partners.example/rust');
         // A line of text high, its target reaches past it, since a press beside it follows the row's own link.
         expect([...link.classList]).toEqual(expect.arrayContaining(['relative', 'hit-area']));
-        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
-        expect(second.querySelector('[data-row-link]')?.textContent).toBe('Draft: async traits');
+        expect(textOf(first.querySelector('[data-row-link]'))).toBe('published');
+        expect(textOf(second.querySelector('[data-row-link]'))).toBe('Draft: async traits');
     });
 
     it('keeps a row’s link in a cell whose URL has a scheme that the panel doesn’t link to', async () => {
         const linked = [{ ...data[0], $cells: { title: { url: 'ftp://partners.example/rust' } } }, data[1]];
         const table = await renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
         const [first] = within(table).getAllByRole('row').slice(1);
-        expect(first.querySelector('[data-row-link]')?.textContent).toBe('Rust in production');
+        expect(textOf(first.querySelector('[data-row-link]'))).toBe('Rust in production');
         expect(first.querySelector('a[href^="ftp:"]')).toBeNull();
     });
 
@@ -821,7 +821,7 @@ describe('table options', () => {
             { type: 'action', name: 'other', label: 'Other', requiresConfirmation: false },
         ] as unknown as DataTableProps['headerActions'];
         await render(() =>
-            node(DataTable, {
+            part(DataTable, {
                 resource: resource(undefined, { emptyStateActions: ['sync'] }),
                 records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
                 can: {},
@@ -861,7 +861,7 @@ describe('filters', () => {
         );
         const dialog = await openFilters();
         expect(within(dialog).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
-        expect(within(dialog).getByRole('combobox', { name: 'Stage' }).textContent).toContain('2 selected');
+        expect(textOf(within(dialog).getByRole('combobox', { name: 'Stage' }))).toContain('2 selected');
         await fireEvent.click(within(dialog).getByRole('button', { name: t('table.filters.reset') }));
         expect(router.get).toHaveBeenCalled();
     });
@@ -892,7 +892,7 @@ describe('filters', () => {
         const group = await screen.findByRole('group', { name: t('table.filters.label') });
         const grid = within(group).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('[style]')!;
         expect(grid.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
-        expect(within(group).getByRole('combobox', { name: 'Stage' }).textContent).toContain(t('table.filters.all'));
+        expect(textOf(within(group).getByRole('combobox', { name: 'Stage' }))).toContain(t('table.filters.all'));
     });
 
     const toggle = (name: string, label: string) => ({ component: 'QueryFilter', name, label });
@@ -906,7 +906,7 @@ describe('filters', () => {
         const apply = within(dialog).getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) });
         for (const label of ['Mine', 'Long reads', 'Old']) await fireEvent.click(within(dialog).getByLabelText(label));
         expect(router.get).not.toHaveBeenCalled();
-        expect(apply.textContent).toContain('3');
+        expect(textOf(apply)).toContain('3');
         await fireEvent.click(apply);
         expect(router.get).toHaveBeenCalledTimes(1);
         expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({
@@ -1078,7 +1078,7 @@ describe('the table’s query', () => {
         const [title, status] = within(sorted).getAllByRole('columnheader').slice(1, 3);
         expect(status.getAttribute('aria-sort')).toBe('ascending');
         expect(title.getAttribute('aria-sort')).toBe('none');
-        expect(within(title).getByRole('button').textContent).toBe('Title2');
+        expect(textOf(within(title).getByRole('button'))).toBe('Title 2');
     });
 
     it("ends an end-aligned header's label at its values' end, its arrows before it", async () => {
@@ -1105,10 +1105,10 @@ describe('the table’s query', () => {
         });
         const [title, stage] = within(table).getAllByRole('columnheader').slice(1, 3);
         expect(stage.getAttribute('aria-sort')).toBe('descending');
-        expect(stage.textContent).toBe('Stage1');
+        expect(textOf(stage)).toBe('Stage 1');
         expect(within(stage).queryByRole('button')).toBeNull();
         expect(title.getAttribute('aria-sort')).toBe('none');
-        expect(title.textContent).toBe('Title2');
+        expect(textOf(title)).toBe('Title 2');
     });
 
     it('numbers a second level though the column of the first is hidden', async () => {
@@ -1121,7 +1121,7 @@ describe('the table’s query', () => {
                 ],
             },
         });
-        expect(within(table).getAllByRole('columnheader')[1].textContent).toBe('Title2');
+        expect(textOf(within(table).getAllByRole('columnheader')[1])).toBe('Title 2');
     });
 
     it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
@@ -1140,7 +1140,7 @@ describe('the table’s query', () => {
         expect(
             within(table)
                 .getAllByRole('row')
-                .map((row) => row.textContent),
+                .map((row) => textOf(row)),
         ).toEqual([
             expect.anything(),
             'Published',
@@ -1326,7 +1326,7 @@ describe('pages and selection', () => {
         const three = [...data, { id: 3, title: 'Zero-cost futures', status: 'draft' }];
         const keys = three.map((record) => String(record.id));
         await render(() =>
-            node(DataTable, {
+            part(DataTable, {
                 resource: resource(),
                 records: { ...records, data: three, total: 3, to: 3 } as unknown as Records,
                 can: Object.fromEntries(keys.map((key) => [key, ['view']])) as RecordAbilities,
@@ -1400,7 +1400,7 @@ describe('pages and selection', () => {
         await renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
         const pause = await screen.findByRole('button', { name: t('table.polling.pause') });
         // U10: the icon is named, and tooltipped, by what it does.
-        const tooltips = screen.getAllByRole('tooltip', { hidden: true }).map((tooltip) => tooltip.textContent);
+        const tooltips = screen.getAllByRole('tooltip', { hidden: true }).map((tooltip) => textOf(tooltip));
         expect(tooltips).toContain(t('table.polling.pause'));
         await fireEvent.click(pause);
         expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
@@ -1506,18 +1506,18 @@ describe('the toolbar', () => {
             { name: 'title', descending: true },
         ];
         await renderTable(undefined, defaults, { query: { ...query, sort: levels } });
-        expect((await sortBy()).textContent).toBe('Default (Status, then Title)');
+        expect(textOf(await sortBy())).toBe('Default (Status, then Title)');
         cleanup();
 
         await renderTable(undefined, defaults, { query: { ...query, sort: [levels[1]] } });
-        expect((await sortBy()).textContent).toBe('Title, descending');
+        expect(textOf(await sortBy())).toBe('Title, descending');
         cleanup();
 
         await renderTable(undefined, defaults, {
             query: { ...query, sort: [levels[1], { name: 'status', descending: true }] },
         });
         const select = await sortBy();
-        expect(select.textContent).toBe('Title, descending, then Status, descending');
+        expect(textOf(select)).toBe('Title, descending, then Status, descending');
         await fireEvent.click(select);
         await fireEvent.click(screen.getByRole('option', { name: 'Default (Status, then Title)' }));
         expect(visited().sort).toBeUndefined();
@@ -1662,7 +1662,7 @@ describe('what a list lines up', () => {
             recordUrl: () => '/admin/staff/1/posts/1',
             runnerFor: () => ({ run: () => {}, running: null }),
         } as unknown as DataTableProps['embedded'];
-        await renderTable(undefined, {}, { embedded }, { actions: () => node('button', { type: 'button' }, 'Attach') });
+        await renderTable(undefined, {}, { embedded }, { actions: () => part('button', { type: 'button' }, 'Attach') });
         const [above, inside] = screen.getAllByRole('button', { name: 'Attach' });
         expect(above.parentElement!.className).toBe('@xl/list:hidden');
         expect(inside.closest<HTMLElement>('.group\\/toolbar')!.className).toMatch(/hidden @xl\/list:grid/);
@@ -1792,7 +1792,7 @@ describe('the query that the browser remembers', () => {
 
     it('is forgotten as the user clears it, and by a list that keeps none', async () => {
         const at = (query: TableQuery, table: Partial<Resource['table']> = {}) =>
-            node(DataTable, { resource: resource(undefined, table), records, can: {}, query });
+            part(DataTable, { resource: resource(undefined, table), records, can: {}, query });
         arriveAt('/admin/posts?search=rust');
         const { rerender } = await render(() => at(query));
         expect(localStorage.getItem(KEY)).toBe('search=rust');
@@ -1809,12 +1809,12 @@ describe('the query that the browser remembers', () => {
     });
 
     it("gives way to the user's default view, which the server opens the bare list with", async () => {
-        const { rerender } = await render(() => node(DataTable, { resource: resource(), records, can: {}, query }));
+        const { rerender } = await render(() => part(DataTable, { resource: resource(), records, can: {}, query }));
         arriveAt('/admin/posts?search=rust');
-        await rerender(() => node(DataTable, { resource: resource(), records, can: {}, query: { ...query } }));
+        await rerender(() => part(DataTable, { resource: resource(), records, can: {}, query: { ...query } }));
         expect(localStorage.getItem(KEY)).toBe('search=rust');
         const savedViews = defaultView('tab=drafts');
-        await rerender(() => node(DataTable, { resource: resource(), records, can: {}, query, savedViews }));
+        await rerender(() => part(DataTable, { resource: resource(), records, can: {}, query, savedViews }));
         expect(localStorage.getItem(KEY)).toBeNull();
         expect(visits()).toEqual([]);
         cleanup();
@@ -2006,7 +2006,7 @@ describe('the rows’ actions and measures', () => {
         const button = within(first).getByRole('button', { name: 'Feature' });
         expect(button.getAttribute('aria-label')).toBe('Feature');
         expect(within(button).getByText('Feature').className).toBe('hidden @4xl:inline');
-        expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Feature');
+        expect(textOf(document.getElementById(button.getAttribute('aria-describedby') ?? ''))).toBe('Feature');
     });
 
     // B1: the list's table stays mounted as its tabs' code loads, measured where its pinned columns stick.
@@ -2192,9 +2192,9 @@ describe('the footer', () => {
         // The actions and the selection keep their own cells, and the heading spans the columns before Fee, which holds
         // the sum.
         const heading = cells.findIndex((cell) => cell.tagName === 'TH');
-        expect(heading).toBe(heads.findIndex((head) => head.textContent === 'Title'));
+        expect(heading).toBe(heads.findIndex((head) => textOf(head) === 'Title'));
         expect(cells[heading].colSpan).toBe(1);
-        expect(cells[heading + 1].textContent).toContain('Fees');
+        expect(textOf(cells[heading + 1])).toContain('Fees');
     });
 
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
@@ -2234,7 +2234,7 @@ describe('the footer', () => {
         await vi.dynamicImportSettled();
         await tick();
         const all = (await screen.findByRole('rowheader', { name: 'All posts' })).closest('tr') as HTMLElement;
-        expect(all.textContent).toContain('150');
+        expect(textOf(all)).toContain('150');
         expect(screen.queryByRole('rowheader', { name: 'This page' })).toBeNull();
         cleanup();
 
@@ -2247,7 +2247,7 @@ describe('the footer', () => {
         await vi.dynamicImportSettled();
         await tick();
         const page = (await screen.findByRole('rowheader', { name: 'This page' })).closest('tr') as HTMLElement;
-        expect(page.textContent).toContain('190');
+        expect(textOf(page)).toContain('190');
         expect(screen.queryByRole('rowheader', { name: 'All posts' })).toBeNull();
     });
 
@@ -2387,7 +2387,7 @@ describe('the summaries of a group', () => {
 
     it("end the group's heading when a single column sums up, and take a row of their own otherwise", async () => {
         const heading = await renderGroups([summed('title', 'Title')], { title: { count: 2 } });
-        expect(within(heading).getByRole('definition').textContent).toBe('2');
+        expect(textOf(within(heading).getByRole('definition'))).toBe('2');
         expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
         cleanup();
 
@@ -2405,12 +2405,12 @@ describe('the summaries of a group', () => {
         expect(
             within(heading)
                 .getAllByRole('definition')
-                .map((value) => value.textContent),
+                .map((value) => textOf(value)),
         ).toEqual(['2', '3']);
         expect(
             within(heading)
                 .getAllByRole('term')
-                .map((term) => term.textContent),
+                .map((term) => textOf(term)),
         ).toEqual(['Title (Count)', 'Status (Count)']);
         expect(screen.queryByRole('rowheader', { name: 'Draft' })).toBeNull();
     });
@@ -2523,17 +2523,17 @@ describe('a reorderable table', () => {
             records,
             can: { '1': ['view', 'update'], '2': ['view', 'update'] },
         };
-        const { rerender } = await render(() => node(DataTable, { ...props, query }));
+        const { rerender } = await render(() => part(DataTable, { ...props, query }));
         await fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
         expect(await screen.findByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
 
-        await rerender(() => node(DataTable, { ...props, query: { ...query, search: 'rust' } }));
+        await rerender(() => part(DataTable, { ...props, query: { ...query, search: 'rust' } }));
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
         expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
             'true',
         );
 
-        await rerender(() => node(DataTable, { ...props, query }));
+        await rerender(() => part(DataTable, { ...props, query }));
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
         expect(
             screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled'),
@@ -2604,7 +2604,7 @@ describe('the list’s quiet chrome', () => {
         const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
         const names = within(pager)
             .getAllByRole('button')
-            .map((button) => [button.textContent || button.ariaLabel, button.getAttribute('aria-current')]);
+            .map((button) => [textOf(button) || button.ariaLabel, button.getAttribute('aria-current')]);
         expect(names).toEqual([
             ['First', null],
             ['Previous', null],

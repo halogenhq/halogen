@@ -2,7 +2,8 @@
 import type { Action, UploadTarget } from '@halogenhq/core';
 import type { RunOptions } from '@halogenhq/core/action-run';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { cleanup, component, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { component, part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionRunnerModal, useActionRunner, type UploadOwner } from '@/components/actions/action-runner';
 
@@ -36,7 +37,7 @@ async function open(resourceUrl: string, url: string, uploads?: UploadOwner, opt
     const Runner = component(() => {
         const runner = useActionRunner(() => ({ slug: 'meetups', resourceUrl, uploads }));
         return () => [
-            node(
+            part(
                 'button',
                 {
                     type: 'button',
@@ -45,10 +46,10 @@ async function open(resourceUrl: string, url: string, uploads?: UploadOwner, opt
                 },
                 'Run',
             ),
-            node(ActionRunnerModal, { runner }),
+            part(ActionRunnerModal, { runner }),
         ];
     });
-    await render(() => node(Runner));
+    await render(() => part(Runner));
     await fireEvent.click(screen.getByRole('button', { name: 'Run' }));
     await vi.dynamicImportSettled();
     await waitFor(() => expect(targets).toHaveBeenCalled());

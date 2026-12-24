@@ -2,7 +2,9 @@
 import type { DiscussionMessage as Message } from '@halogenhq/core';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DiscussionButton from '@/components/discussions/discussion-button.svelte';
@@ -61,13 +63,13 @@ describe('DiscussionButton', () => {
     it('counts the unread messages after its label', async () => {
         requests.fetchThread.mockResolvedValue({ unread: 3 });
         await render(() =>
-            node(DiscussionButton, {
+            part(DiscussionButton, {
                 discussion: { url: '/admin/posts/1/discussion', latest: '01K7XRWX0E4CMFRGZ8F5T0XFJN' },
             }),
         );
         const button = await screen.findByRole('button', { name: 'Discussion, 3 unread messages' });
         const count = button.lastElementChild!;
-        expect(count.textContent).toBe('3');
+        expect(textOf(count)).toBe('3');
     });
 });
 
@@ -75,7 +77,7 @@ describe('DiscussionMessage', () => {
     it('shows a <script> in a message as the text it is', async () => {
         // The server renders raw HTML in Markdown as text, which this is.
         const { container } = await render(() =>
-            node(DiscussionMessage, { message: message({ bodyHtml: '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>' }) }),
+            part(DiscussionMessage, { message: message({ bodyHtml: '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>' }) }),
         );
         expect(screen.getByText('<script>alert(1)</script>')).toBeTruthy();
         expect(container.querySelector('script')).toBeNull();
@@ -83,7 +85,7 @@ describe('DiscussionMessage', () => {
 
     it('drops a javascript: link, and a script, that reached the page', async () => {
         const { container } = await render(() =>
-            node(DiscussionMessage, {
+            part(DiscussionMessage, {
                 message: message({
                     bodyHtml: '<p><a href="javascript:alert(1)">click</a><script>alert(2)</script></p>',
                 }),
@@ -95,7 +97,7 @@ describe('DiscussionMessage', () => {
     });
 
     it("keeps a deleted message's place without its text", async () => {
-        await render(() => node(DiscussionMessage, { message: message({ deleted: true, bodyHtml: '' }) }));
+        await render(() => part(DiscussionMessage, { message: message({ deleted: true, bodyHtml: '' }) }));
         expect(screen.getByText('This message was deleted')).toBeTruthy();
     });
 });
@@ -112,9 +114,9 @@ describe('DiscussionSheet', () => {
             unread: 0,
             canPost: true,
         });
-        await render(() => node(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        await render(() => part(DiscussionSheet, { discussion, seenKey: 'seen' }));
         expect(await screen.findByText('Cut the intro?')).toBeTruthy();
-        expect(screen.getByRole('list', { name: '1 reply' }).textContent).toContain('Yes');
+        expect(textOf(screen.getByRole('list', { name: '1 reply' }))).toContain('Yes');
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
             rules: { 'color-contrast': { enabled: false } },
@@ -128,7 +130,7 @@ describe('DiscussionSheet', () => {
             message: message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJQ', isOwn: true, bodyHtml: '<p>Ship it</p>' }),
             unnotified: [9],
         });
-        await render(() => node(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        await render(() => part(DiscussionSheet, { discussion, seenKey: 'seen' }));
         expect(await screen.findByText('No messages yet')).toBeTruthy();
         const composer = screen.getByRole('textbox', { name: 'Message' });
         await fireEvent.input(composer, { target: { value: 'Ship it' } });
@@ -147,7 +149,7 @@ describe('DiscussionSheet', () => {
 
     it("reads out the others' new messages as the discussion reloads", async () => {
         requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], unread: 0, canPost: true });
-        const { rerender } = await render(() => node(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        const { rerender } = await render(() => part(DiscussionSheet, { discussion, seenKey: 'seen' }));
         await screen.findByText('Cut the intro?');
         expect(requests.announce).not.toHaveBeenCalled();
 
@@ -156,7 +158,7 @@ describe('DiscussionSheet', () => {
             unread: 0,
             canPost: true,
         });
-        await rerender(() => node(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
+        await rerender(() => part(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
         await screen.findByText('Done');
         await waitFor(() => expect(requests.announce).toHaveBeenCalledWith('New message from Minh Nguyen'));
     });
@@ -165,7 +167,7 @@ describe('DiscussionSheet', () => {
         const old = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJA', bodyHtml: '<p>Keep the benchmarks</p>' });
         const gone = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJB', bodyHtml: '<p>Typo in the title</p>' });
         requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], before: message().id, canPost: true });
-        const { rerender } = await render(() => node(DiscussionSheet, { discussion, seenKey: 'seen' }));
+        const { rerender } = await render(() => part(DiscussionSheet, { discussion, seenKey: 'seen' }));
         await screen.findByText('Cut the intro?');
         expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, null, expect.anything());
 
@@ -183,7 +185,7 @@ describe('DiscussionSheet', () => {
             ],
             canPost: true,
         });
-        await rerender(() => node(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
+        await rerender(() => part(DiscussionSheet, { discussion: { ...discussion }, seenKey: 'seen' }));
         await screen.findByText('Cut the benchmarks');
         expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, old.id, expect.anything());
         expect(screen.queryByText('Typo in the title')).toBeNull();

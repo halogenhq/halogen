@@ -8,7 +8,8 @@ import {
     type TableQuery,
 } from '@halogenhq/core';
 import { screen, within } from '@testing-library/svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RelationManagerTable from '@/components/relation-managers/relation-manager-table.svelte';
 import { english } from '@/test/catalog';
@@ -69,7 +70,7 @@ async function renderManager(heading?: string) {
         },
     });
     await render(() =>
-        node(
+        part(
             RelationManagerTable,
             {
                 name: 'tags',
@@ -77,7 +78,7 @@ async function renderManager(heading?: string) {
                 record: { id: 1 } as ResourceRecord,
                 readOnly: false,
             },
-            heading ? { heading: () => node('h2', [heading]) } : {},
+            heading ? { heading: () => part('h2', null, heading) } : {},
         ),
     );
     return screen.getAllByRole('group', { name: 'Actions' });

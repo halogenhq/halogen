@@ -3,7 +3,9 @@ import type { FilterValue } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { box, component, draw, node } from '@/test/nodes.svelte';
+import { box, draw } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import { QueryBuilderFilter } from '@/components/filters/query-builder';
 import translations from '@halogenhq/core/lang/en.json';
 
@@ -37,21 +39,21 @@ function builder(initial?: FilterValue) {
     const Built = component(() => {
         const value = box(initial);
         return () => [
-            node('span', { id: 'label' }, 'Segment'),
-            node(QueryBuilderFilter, {
+            part('span', { id: 'label' }, 'Segment'),
+            part(QueryBuilderFilter, {
                 filter: segment,
-                value: value.value,
+                value: value.current,
                 labels: {},
                 optionsUrl: '/admin/subscribers',
                 labelId: 'label',
                 onChange: (next: FilterValue | undefined) => {
                     onChange(next);
-                    value.value = next;
+                    value.current = next;
                 },
             }),
         ];
     });
-    draw(() => node(Built));
+    draw(() => part(Built));
     return onChange;
 }
 
@@ -63,9 +65,9 @@ describe('the query builder', () => {
 
         await fireEvent.click(screen.getByRole('button', { name: t('table.filters.query_builder.add_rule') }));
         const rule = screen.getByRole('group', { name: 'Email' });
-        expect(
-            within(rule).getByRole('combobox', { name: t('table.filters.query_builder.operator') }).textContent,
-        ).toBe(t('table.filters.query_builder.contains'));
+        expect(textOf(within(rule).getByRole('combobox', { name: t('table.filters.query_builder.operator') }))).toBe(
+            t('table.filters.query_builder.contains'),
+        );
         expect(onChange).not.toHaveBeenCalled();
 
         await fireEvent.input(within(rule).getByRole('textbox', { name: t('table.filters.query_builder.value') }), {
@@ -85,10 +87,10 @@ describe('the query builder', () => {
             '1': { or: { '0': { '0': { constraint: 'status', operator: 'is', value: ['pending'] } } } },
         });
         const confirmed = screen.getByRole('group', { name: 'Confirmed' });
-        expect(within(confirmed).getAllByRole('combobox')[1].textContent).toBe(
+        expect(textOf(within(confirmed).getAllByRole('combobox')[1])).toBe(
             t('table.filters.query_builder.is_filled_inverse'),
         );
-        expect(within(screen.getByRole('group', { name: 'Status' })).getAllByRole('combobox')[2].textContent).toBe(
+        expect(textOf(within(screen.getByRole('group', { name: 'Status' })).getAllByRole('combobox')[2])).toBe(
             'Pending',
         );
         for (const button of screen.getAllByRole('button', { name: t('table.filters.query_builder.add_rule') }))

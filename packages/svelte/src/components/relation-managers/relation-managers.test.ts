@@ -3,11 +3,12 @@ import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/co
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RelationManagers from '@/components/relation-managers/relation-managers.svelte';
 import { english } from '@/test/catalog';
-import { html } from '@/test/events';
+import { html, textOf } from '@/test/events';
 
 afterEach(() => {
     cleanup();
@@ -37,15 +38,15 @@ const reviews = { name: 'reviewed_posts', label: 'Reviews' } as RelationManagerT
 
 describe('RelationManagers', () => {
     it('shows a lone manager as a section under its heading, with its badge', async () => {
-        await render(() => node(RelationManagers, { tabs: [posts], resource, record }));
+        await render(() => part(RelationManagers, { tabs: [posts], resource, record }));
         expect(screen.queryByRole('tablist')).toBeNull();
         const section = screen.getByRole('region', { name: /^Posts\s*12$/ });
-        expect(within(section).getByRole('heading', { level: 2 }).textContent).toBe('Posts12');
+        expect(textOf(within(section).getByRole('heading', { level: 2 }))).toBe('Posts12');
         expect(within(section).getByText('Loading Posts…')).toBeTruthy();
     });
 
     it('gives each manager a tab with its badge, whose tooltip assistive technology reads', async () => {
-        await render(() => node(RelationManagers, { tabs: [posts, reviews], resource, record }));
+        await render(() => part(RelationManagers, { tabs: [posts, reviews], resource, record }));
         expect(screen.getByRole('tab', { name: /^Posts\s*12$/ }).getAttribute('aria-selected')).toBe('true');
         expect(screen.getByRole('tab', { name: /^Reviews\s*3\s*Awaiting review$/ })).toBeTruthy();
         expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe('line');
@@ -57,7 +58,7 @@ describe('RelationManagers', () => {
 
     it("stacks a group's managers in its tab, each under its heading", async () => {
         const group = { name: 'writing', label: 'Writing', managers: [posts, reviews] } as RelationManagerTab;
-        await render(() => node(RelationManagers, { tabs: [group], resource, record }));
+        await render(() => part(RelationManagers, { tabs: [group], resource, record }));
         expect(screen.getByRole('tab', { name: 'Writing' })).toBeTruthy();
         expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
         expect(screen.getByRole('heading', { name: /^Posts\s*12$/ })).toBeTruthy();
@@ -68,7 +69,7 @@ describe('RelationManagers', () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const written: (() => void)[] = [];
         vi.spyOn(router, 'replace').mockImplementation((visit) => void written.push(() => visit.onFinish?.(visit)));
-        await render(() => node(RelationManagers, { tabs: [posts, reviews], resource, record }));
+        await render(() => part(RelationManagers, { tabs: [posts, reviews], resource, record }));
         expect(reload).not.toHaveBeenCalled();
         await fireEvent.click(screen.getByRole('tab', { name: /^Reviews/ }));
         expect(written).toHaveLength(1);
@@ -94,7 +95,7 @@ describe('RelationManagers', () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const written: (() => void)[] = [];
         vi.spyOn(router, 'replace').mockImplementation((visit) => void written.push(() => visit.onFinish?.(visit)));
-        await render(() => node(RelationManagers, { tabs: [posts, reviews], resource, record }));
+        await render(() => part(RelationManagers, { tabs: [posts, reviews], resource, record }));
         await waitFor(() =>
             expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['relationManager:posts'] })),
         );
@@ -114,7 +115,7 @@ describe('RelationManagers', () => {
 
     it("opens on the record's own tab when the managers' tabs follow it", async () => {
         await render(() =>
-            node(RelationManagers, {
+            part(RelationManagers, {
                 tabs: [posts],
                 resource,
                 record,

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/svelte';
 import { screen } from '@testing-library/svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataTableLive from '@/components/table/data-table-live.svelte';
@@ -38,7 +39,7 @@ function write(keys: number[]) {
 
 describe('DataTableLive', () => {
     it("counts each of the host's events that the list follows in its pill, and each record that a write changed", async () => {
-        await render(() => node(DataTableLive, { resource: 'comments', auto: false, only }));
+        await render(() => part(DataTableLive, { resource: 'comments', auto: false, only }));
         expect(await hear('CommentPosted', ['tabCounts', 'records'], { publication: 'forge', comment: 7 })).toBe(false);
         expect(await hear('CommentPosted', ['tabCounts', 'records'], { publication: 'forge', comment: 8 })).toBe(false);
         expect(screen.getByRole('button', { name: '2 updated · Refresh' })).toBeTruthy();
@@ -57,7 +58,7 @@ describe('DataTableLive', () => {
     });
 
     it("reloads a list that refreshes on its own from its first page on the host's event", async () => {
-        await render(() => node(DataTableLive, { resource: 'comments', auto: true, only, reset: ['records'] }));
+        await render(() => part(DataTableLive, { resource: 'comments', auto: true, only, reset: ['records'] }));
         expect(await hear('CommentPosted', ['tabCounts'], { publication: 'forge', comment: 7 })).toBe(false);
         vi.advanceTimersByTime(0);
         expect(router.reload).toHaveBeenCalledWith({ only, reset: ['records'], preserveErrors: true });
@@ -65,7 +66,7 @@ describe('DataTableLive', () => {
     });
 
     it('reloads a list that refreshes on its own at most once every two seconds, with the other props it feeds', async () => {
-        await render(() => node(DataTableLive, { resource: 'comments', auto: true, only, reset: ['records'] }));
+        await render(() => part(DataTableLive, { resource: 'comments', auto: true, only, reset: ['records'] }));
         await hear(RECORDS_CHANGED, ['records'], write([1]));
         vi.advanceTimersByTime(0);
         expect(router.reload).toHaveBeenCalledTimes(1);

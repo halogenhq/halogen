@@ -14,7 +14,9 @@ import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { setContext, tick } from 'svelte';
 import { createAttachmentKey } from 'svelte/attachments';
-import { box, cleanup, component, node, render, showPage } from '@/test/nodes.svelte';
+import { box, cleanup, render, showPage } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -100,12 +102,12 @@ describe('ResourceHeaderActions', () => {
         vi.spyOn(router, 'replace').mockImplementation(() => {});
         window.history.replaceState({}, '', '/admin/posts?action=sync-partner-feed');
         const states = { 'sync-partner-feed': {} };
-        await render(() => node(ResourceHeaderActions, { resource, actions: [sync], states }));
+        await render(() => part(ResourceHeaderActions, { resource, actions: [sync], states }));
         await tick();
         expect(screen.queryByRole('alertdialog')).toBeNull();
         cleanup();
 
-        await render(() => node(ResourceHeaderActions, { resource, actions: [sync], states, deepLinks: true }));
+        await render(() => part(ResourceHeaderActions, { resource, actions: [sync], states, deepLinks: true }));
         const dialog = await screen.findByRole('alertdialog', { name: 'Sync partner feed' });
         expect(post).not.toHaveBeenCalled();
         await fireEvent.click(within(dialog).getByRole('button', { name: 'Sync partner feed' }));
@@ -115,7 +117,7 @@ describe('ResourceHeaderActions', () => {
     it("runs the resource's own action under the resource, and hides one the user may not run", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await render(() =>
-            node(ResourceHeaderActions, { resource, actions: [sync, exporting], states: { 'sync-partner-feed': {} } }),
+            part(ResourceHeaderActions, { resource, actions: [sync, exporting], states: { 'sync-partner-feed': {} } }),
         );
         expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
         await fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
@@ -125,7 +127,7 @@ describe('ResourceHeaderActions', () => {
     it("posts an action beside the list's deferred props, after a visit in flight", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await render(() =>
-            node(ResourceHeaderActions, { resource, actions: [sync], states: { 'sync-partner-feed': {} } }),
+            part(ResourceHeaderActions, { resource, actions: [sync], states: { 'sync-partner-feed': {} } }),
         );
         const deferred = { detail: { visit: { method: 'get', async: true, only: ['tabCounts'] } } };
         const detail = { visit: { method: 'get' } };
@@ -145,7 +147,7 @@ describe('ResourceHeaderActions', () => {
 
     it("exports the checked columns of every record that the list's query selects, rather than its page", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await render(() => node(ResourceHeaderActions, { resource, actions: [exporting], states: { export: {} } }));
+        await render(() => part(ResourceHeaderActions, { resource, actions: [exporting], states: { export: {} } }));
         await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
         expect(within(dialog).getByRole('checkbox', { name: 'Reading time' }).getAttribute('aria-checked')).toBe(
@@ -170,7 +172,7 @@ describe('ResourceHeaderActions', () => {
             table: { ...resource.table, exporter: { ...exporter, options } },
         } as unknown as Resource;
         await render(() =>
-            node(ResourceHeaderActions, { resource: asking, actions: [exporting], states: { export: {} } }),
+            part(ResourceHeaderActions, { resource: asking, actions: [exporting], states: { export: {} } }),
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
@@ -192,7 +194,7 @@ describe('HeaderActions', () => {
     it("runs an action that runs on no record under the resource, from a record page's header", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await render(() =>
-            node(HeaderActions, {
+            part(HeaderActions, {
                 resource,
                 record: { id: 1, title: 'Hello' },
                 actions: [sync],
@@ -234,12 +236,12 @@ describe("A page header's actions (U8)", () => {
 
     it("fills the View page's declared action in the primary, before Edit, and keeps Delete at the menu's end", async () => {
         const view = (actions: Action[]) =>
-            node(
+            part(
                 PageHeader,
                 { title: 'Hello' },
                 {
                     actions: () =>
-                        node(HeaderActions, {
+                        part(HeaderActions, {
                             resource,
                             record: { id: 1, title: 'Hello' },
                             actions,
@@ -263,7 +265,7 @@ describe("A page header's actions (U8)", () => {
         expect(
             within(menu)
                 .getAllByRole('menuitem')
-                .map((item) => item.textContent),
+                .map((item) => textOf(item)),
         ).toEqual(['Delete']);
     });
 
@@ -272,12 +274,12 @@ describe("A page header's actions (U8)", () => {
         const pin: Action = { name: 'pin', label: 'Pin', color: 'info', requiresConfirmation: false };
         const drop: Action = { name: 'drop', label: 'Drop', color: 'danger', requiresConfirmation: true };
         await render(() =>
-            node(
+            part(
                 PageHeader,
                 { title: 'Hello' },
                 {
                     actions: () =>
-                        node(HeaderActions, {
+                        part(HeaderActions, {
                             resource,
                             record: { id: 1, title: 'Hello' },
                             actions: [revoke, archive, { group: [pin, drop] }],
@@ -306,22 +308,22 @@ describe("A page header's actions (U8)", () => {
         const row = () => screen.getByRole('group', { name: 'Page actions' });
         const controls = () =>
             [...row().querySelectorAll('button, a')]
-                .filter((control) => !control.closest('[inert]'))
-                .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+                .filter((control) => !control.closest('[data-overflow]'))
+                .map((control) => control.getAttribute('aria-label') ?? textOf(control));
         const menuItems = async () => {
             await fireEvent.click(within(row()).getByRole('button', { name: 'More' }));
             const menu = await screen.findByRole('menu');
             return within(menu)
                 .getAllByRole('menuitem')
-                .map((item) => item.textContent);
+                .map((item) => textOf(item));
         };
         const header = (actions: Action[], choice: PrimaryChoice) =>
-            node(
+            part(
                 PageHeader,
                 { title: 'Hello' },
                 {
                     actions: () =>
-                        node(
+                        part(
                             HeaderActions,
                             {
                                 resource,
@@ -330,14 +332,14 @@ describe("A page header's actions (U8)", () => {
                                 states: { edit: { url: '/admin/posts/1/edit' }, publish: {}, archive: {}, delete: {} },
                                 choice,
                             },
-                            { controls: () => node('button', { type: 'button' }, 'Discussion') },
+                            { controls: () => part('button', { type: 'button' }, 'Discussion') },
                         ),
                 },
             );
 
         it("docks a record's main action beside the others' menu, and leaves the page's controls by the title", async () => {
             await render(() =>
-                node(PageDockProvider, null, () => [header([publish, archive, edit], 'edit'), node(PageActionsRegion)]),
+                part(PageDockProvider, null, () => [header([publish, archive, edit], 'edit'), part(PageActionsRegion)]),
             );
             expect(row().closest('[data-page-actions-bar]')).toBeTruthy();
             expect(screen.getByRole('button', { name: 'Discussion' }).closest('[data-page-actions-bar]')).toBeNull();
@@ -346,16 +348,16 @@ describe("A page header's actions (U8)", () => {
         });
 
         it('keeps the actions by the title when none is the main one', async () => {
-            await render(() => node(PageDockProvider, null, () => [header([archive], 'edit')]));
+            await render(() => part(PageDockProvider, null, () => [header([archive], 'edit')]));
             expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
             expect(controls()).toEqual(['More', 'Discussion']);
         });
 
         it("puts them all in the menu of the form's bar, whose Save is the main one", async () => {
             await render(() =>
-                node(PageDockProvider, null, () => [
+                part(PageDockProvider, null, () => [
                     header([publish, archive, remove], 'none'),
-                    node(FormActionsBar, { sticky: true }, () => [node('button', { type: 'button' }, 'Save')]),
+                    part(FormActionsBar, { sticky: true }, () => [part('button', { type: 'button' }, 'Save')]),
                 ]),
             );
             const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
@@ -365,15 +367,15 @@ describe("A page header's actions (U8)", () => {
 
         it("keeps a list's New beside its menu", async () => {
             await render(() =>
-                node(
+                part(
                     PageHeader,
                     { title: 'Posts' },
                     {
                         actions: () =>
-                            node(
+                            part(
                                 ResourceHeaderActions,
                                 { resource, actions: [sync], states: { 'sync-partner-feed': {} } },
-                                { primary: () => node('a', { href: '/admin/posts/create' }, 'New post') },
+                                { primary: () => part('a', { href: '/admin/posts/create' }, 'New post') },
                             ),
                     },
                 ),
@@ -386,7 +388,7 @@ describe("A page header's actions (U8)", () => {
         const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
         const pin: Action = { name: 'pin', label: 'Pin', requiresConfirmation: false };
         await render(() =>
-            node(HeaderActions, {
+            part(HeaderActions, {
                 resource,
                 record: { id: 1, title: 'Hello' },
                 actions: [archive, { group: [feature] }, { label: 'Tools', group: [pin] }, remove],
@@ -404,14 +406,14 @@ describe("A page header's actions (U8)", () => {
         expect(
             within(menu)
                 .getAllByRole('menuitem')
-                .map((item) => item.textContent),
+                .map((item) => textOf(item)),
         ).toEqual(['Feature', 'Delete']);
         expect(within(menu).getAllByRole('separator')).toHaveLength(1);
     });
 
     it("sits the page's own controls in the actions' row, before the primary action", async () => {
         await render(() =>
-            node(
+            part(
                 HeaderActions,
                 {
                     resource,
@@ -420,7 +422,7 @@ describe("A page header's actions (U8)", () => {
                     states: { edit: { url: '/admin/posts/1/edit' }, archive: {} },
                     choice: 'edit',
                 },
-                { controls: () => node('button', { type: 'button' }, 'Discussion') },
+                { controls: () => part('button', { type: 'button' }, 'Discussion') },
             ),
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
@@ -434,14 +436,14 @@ describe("A page header's actions (U8)", () => {
 
     it("ends a list's header with its New button, after the resource's own actions", async () => {
         await render(() =>
-            node(
+            part(
                 ResourceHeaderActions,
                 { resource, actions: [{ ...sync, color: 'primary' }], states: { 'sync-partner-feed': {} } },
-                { primary: () => node('a', { href: '/admin/posts/create' }, 'New post') },
+                { primary: () => part('a', { href: '/admin/posts/create' }, 'New post') },
             ),
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
-        expect(row.lastElementChild?.textContent).toBe('New post');
+        expect(textOf(row.lastElementChild)).toBe('New post');
         expect(within(row).getByRole('button', { name: 'Sync partner feed' }).className).toContain(
             colorClass('primary', 'outline'),
         );
@@ -456,7 +458,7 @@ describe('A badge that loads after the page', () => {
     }
 
     function trigger(action = pending, view: ActionView = 'button') {
-        return node(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} });
+        return part(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} });
     }
 
     function count() {
@@ -470,7 +472,7 @@ describe('A badge that loads after the page', () => {
         expect(count().className.split(' ')).toContain('w-6');
         page('/admin/comments', { pending: { label: '40', color: 'warning' } });
         await rerender(() => trigger());
-        expect(count().textContent).toBe('40');
+        expect(textOf(count())).toBe('40');
         expect(count().className.split(' ')).toContain('min-w-6');
         expect(count().className).toContain('color-warning');
     });
@@ -480,10 +482,10 @@ describe('A badge that loads after the page', () => {
         const { rerender } = await render(() => trigger());
         page('/admin/comments?tab=spam');
         await rerender(() => trigger());
-        expect(count().textContent).toBe('40');
+        expect(textOf(count())).toBe('40');
         page('/admin/comments?tab=spam', { pending: { label: '39' } });
         await rerender(() => trigger());
-        expect(count().textContent).toBe('39');
+        expect(textOf(count())).toBe('39');
         page('/admin/posts');
         await rerender(() => trigger());
         expect(count().getAttribute('aria-hidden')).toBe('true');
@@ -492,9 +494,9 @@ describe('A badge that loads after the page', () => {
     it('gives up its room when the server has none, or shows the fixed one', async () => {
         page('/admin/comments', {});
         const { rerender } = await render(() => trigger());
-        expect(count().textContent).toBe('Pending');
+        expect(textOf(count())).toBe('Pending');
         await rerender(() => trigger({ ...pending, badge: { label: 'New' } }));
-        expect(count().textContent).toBe('New');
+        expect(textOf(count())).toBe('New');
     });
 
     it("sits on an icon button's corner, which keeps no room for it", async () => {
@@ -509,7 +511,7 @@ describe('A badge that loads after the page', () => {
     it("shows at the end of a menu's item", async () => {
         page('/admin/posts', { pending: { label: '40' } });
         await render(() =>
-            node(ResourceHeaderActions, {
+            part(ResourceHeaderActions, {
                 resource,
                 actions: [{ label: 'Queue', group: [pending] }],
                 states: { pending: {} },
@@ -517,7 +519,7 @@ describe('A badge that loads after the page', () => {
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
         const item = await screen.findByRole('menuitem');
-        expect(item.lastElementChild?.textContent).toBe('40');
+        expect(textOf(item.lastElementChild)).toBe('40');
     });
 });
 
@@ -543,7 +545,7 @@ describe('DataTableBulkBar', () => {
             const place = box<HTMLElement | null>(null);
             setContext<SelectionPlace>(SELECTION_PLACE, {
                 get element() {
-                    return place.value;
+                    return place.current;
                 },
                 shows: true,
             });
@@ -552,7 +554,7 @@ describe('DataTableBulkBar', () => {
             if (allMatching) selection.selectAll();
             else selection.togglePage(true);
             return () => [
-                node(DataTableBulkBar, {
+                part(DataTableBulkBar, {
                     selection,
                     resource: { ...resource, table, lens },
                     records: allMatching ? { ...records, total: 40 } : records,
@@ -563,8 +565,8 @@ describe('DataTableBulkBar', () => {
                     onClear: () => {},
                     onDeselected: () => {},
                 }),
-                node('div', { [createAttachmentKey()]: (element: HTMLElement) => void (place.value = element) }),
-                node(ActionRunnerModal, { runner }),
+                part('div', { [createAttachmentKey()]: (element: HTMLElement) => void (place.current = element) }),
+                part(ActionRunnerModal, { runner }),
             ];
         },
     );
@@ -572,7 +574,7 @@ describe('DataTableBulkBar', () => {
     // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
     it('shows the bulk actions only once records are selected, and runs its other actions at once', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const { container } = await render(() => node(Toolbar, { selected: [] }));
+        const { container } = await render(() => part(Toolbar, { selected: [] }));
         expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
         expect(container.querySelector('.invisible')).toBeNull();
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
@@ -583,7 +585,7 @@ describe('DataTableBulkBar', () => {
     it("exports the selected records' keys through the export's dialog", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const table = { ...resource.table, toolbarActions: [exportSelected] };
-        await render(() => node(Toolbar, { selected: ['1', '3'], table }));
+        await render(() => part(Toolbar, { selected: ['1', '3'], table }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         await fireEvent.click(within(bar).getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
@@ -600,7 +602,7 @@ describe('DataTableBulkBar', () => {
     it('runs what the list asks for under the lens that it shows', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const lens = 'top-posts';
-        await render(() => node(Toolbar, { selected: ['1'], lens }));
+        await render(() => part(Toolbar, { selected: ['1'], lens }));
         await fireEvent.click(screen.getByRole('button', { name: 'Publish selected' }));
         expect(post).toHaveBeenLastCalledWith(
             '/admin/posts/lenses/top-posts/bulk-actions/publish-selected',
@@ -610,7 +612,7 @@ describe('DataTableBulkBar', () => {
         cleanup();
 
         await render(() =>
-            node(Toolbar, { selected: ['1'], table: { ...resource.table, toolbarActions: [exportSelected] }, lens }),
+            part(Toolbar, { selected: ['1'], table: { ...resource.table, toolbarActions: [exportSelected] }, lens }),
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
@@ -622,7 +624,7 @@ describe('DataTableBulkBar', () => {
         );
         cleanup();
 
-        await render(() => node(Toolbar, { selected: [], lens }));
+        await render(() => part(Toolbar, { selected: [], lens }));
         await fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenLastCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
@@ -636,7 +638,7 @@ describe('DataTableBulkBar', () => {
             '/admin/posts?tab=draft&action=publish-selected&records[]=1&records[]=7&versions[1]=3',
         );
         const table = { ...resource.table, toolbarActions: [{ ...publishSelected, requiresVersion: true }] };
-        await render(() => node(Toolbar, { selected: [], table }));
+        await render(() => part(Toolbar, { selected: [], table }));
         const dialog = await screen.findByRole('alertdialog', { name: 'Publish selected (2 posts)' });
         expect(screen.getByText('2 selected')).not.toBeNull();
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?tab=draft' }));
@@ -653,7 +655,7 @@ describe('DataTableBulkBar', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         vi.spyOn(router, 'replace').mockImplementation(() => {});
         window.history.replaceState({}, '', '/admin/posts?action=sync-partner-feed');
-        await render(() => node(Toolbar, { selected: [] }));
+        await render(() => part(Toolbar, { selected: [] }));
         const dialog = await screen.findByRole('alertdialog', { name: 'Sync partner feed' });
         expect(post).not.toHaveBeenCalled();
         await fireEvent.click(within(dialog).getByRole('button', { name: 'Sync partner feed' }));
@@ -661,7 +663,7 @@ describe('DataTableBulkBar', () => {
     });
 
     it('enables the bulk actions once records are selected', async () => {
-        await render(() => node(Toolbar, { selected: ['1'] }));
+        await render(() => part(Toolbar, { selected: ['1'] }));
         expect(screen.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).not.toBe('true');
         expect(screen.getByText('1 selected')).not.toBeNull();
     });
@@ -670,7 +672,7 @@ describe('DataTableBulkBar', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const reviewed = { ...publishSelected, requiresVersion: true };
         const table = { ...resource.table, toolbarActions: [reviewed] };
-        await render(() => node(Toolbar, { selected: ['1', '3'], table }));
+        await render(() => part(Toolbar, { selected: ['1', '3'], table }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         await fireEvent.click(within(bar).getByRole('button', { name: 'Publish selected' }));
         expect(post).toHaveBeenCalledWith(
@@ -680,7 +682,7 @@ describe('DataTableBulkBar', () => {
         );
         cleanup();
 
-        await render(() => node(Toolbar, { selected: ['1', '2'], table, allMatching: true }));
+        await render(() => part(Toolbar, { selected: ['1', '2'], table, allMatching: true }));
         const all = within(screen.getByRole('region', { name: 'Selected posts' }));
         expect(all.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).toBe('true');
     });
@@ -703,7 +705,7 @@ describe('DataTableBulkBar', () => {
             (patched as typeof page).records.data.map((record) => `${record.id}:${record.status}`);
         const table = { ...resource.table, toolbarActions: [approve] };
         const allowed = { '1': ['approve'], '2': ['approve'], '3': [] };
-        await render(() => node(Toolbar, { selected: ['1', '3'], table, allowed }));
+        await render(() => part(Toolbar, { selected: ['1', '3'], table, allowed }));
         await fireEvent.click(
             within(screen.getByRole('region', { name: 'Selected posts' })).getByRole('button', { name: 'Approve' }),
         );
@@ -715,7 +717,7 @@ describe('DataTableBulkBar', () => {
         cleanup();
         post.mockClear();
 
-        await render(() => node(Toolbar, { selected: ['1', '2'], table, allowed, allMatching: true }));
+        await render(() => part(Toolbar, { selected: ['1', '2'], table, allowed, allMatching: true }));
         await fireEvent.click(
             within(screen.getByRole('region', { name: 'Selected posts' })).getByRole('button', { name: 'Approve' }),
         );
@@ -732,7 +734,7 @@ describe('DataTableBulkBar', () => {
             searchColumns: { email: 'example.com' },
             filters: { status: ['published'] },
         };
-        await render(() => node(Toolbar, { selected: ['1', '2'], allMatching: true, narrowed }));
+        await render(() => part(Toolbar, { selected: ['1', '2'], allMatching: true, narrowed }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         await fireEvent.click(within(bar).getByRole('button', { name: 'Publish selected' }));
         const [url, data] = post.mock.calls[0] ?? [];
@@ -749,14 +751,14 @@ describe('DataTableBulkBar', () => {
             label,
             requiresConfirmation: false,
         }));
-        await render(() => node(Toolbar, { selected: ['1', '2'], table: { ...resource.table, toolbarActions: bulk } }));
+        await render(() => part(Toolbar, { selected: ['1', '2'], table: { ...resource.table, toolbarActions: bulk } }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         expect(within(bar).getByText('2 selected')).not.toBeNull();
         const actions = within(bar).getByRole('group', { name: 'Bulk actions' });
         expect(
             within(actions)
                 .getAllByRole('button')
-                .map((button) => button.textContent || button.ariaLabel),
+                .map((button) => textOf(button) || button.ariaLabel),
         ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete', 'More']);
         expect(within(actions).getByRole('button', { name: 'Approve' }).dataset.halogenButton).toBe('link');
         expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
@@ -767,7 +769,7 @@ describe('DataTableBulkBar', () => {
 describe("A page header's control height", () => {
     it('draws the actions, a group and the More button one control high', async () => {
         await render(() =>
-            node(ResourceHeaderActions, {
+            part(ResourceHeaderActions, {
                 resource,
                 actions: [sync, { view: 'iconButton', group: [{ ...exporting, name: 'report', label: 'Report' }] }],
                 states: { 'sync-partner-feed': {}, report: {} },

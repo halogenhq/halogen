@@ -2,7 +2,8 @@
 import type { Action } from '@halogenhq/core';
 import { http } from '@inertiajs/svelte';
 import { waitFor } from '@testing-library/svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ActionModal } from '@/components/actions/action-modal';
 import ViewModal from '@/components/actions/view-modal.svelte';
@@ -32,7 +33,7 @@ afterEach(() => {
 it("asks for its record's modal as it opens, before its code has loaded", async () => {
     const publish = { name: 'publish', label: 'Publish', requiresConfirmation: true, recordModal: true } as Action;
     await render(() =>
-        node(ActionModal, {
+        part(ActionModal, {
             action: publish,
             name: 'publish',
             url: '/admin/posts/12/actions/publish',
@@ -48,7 +49,7 @@ it("asks for its record's modal as it opens, before its code has loaded", async 
 });
 
 it('asks for the record that it views as it opens, before its code has loaded', async () => {
-    await render(() => node(ViewModal, { resourceUrl: '/admin/posts', recordKey: '12', ...modal }));
+    await render(() => part(ViewModal, { resourceUrl: '/admin/posts', recordKey: '12', ...modal }));
     await waitFor(() =>
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/12/record-view' })),
     );

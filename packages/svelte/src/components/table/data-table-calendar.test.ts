@@ -2,7 +2,8 @@
 import type { Resource } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen } from '@testing-library/svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataTable from '@/components/table/data-table.svelte';
 
@@ -43,7 +44,7 @@ async function renderCalendar(view: string, width: number, color?: string) {
         },
     } as unknown as Resource;
     await render(() =>
-        node(DataTable, {
+        part(DataTable, {
             resource,
             url: `/admin/meetups?calendar=${view}`,
             records: { data: meetups, per_page: 10, total: 2 } as never,

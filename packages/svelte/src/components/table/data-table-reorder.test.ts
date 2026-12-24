@@ -3,14 +3,16 @@ import { withRecordOrder, type Resource, type ResourceRecord } from '@halogenhq/
 import { router } from '@inertiajs/svelte';
 import type { Row } from '@tanstack/svelte-table';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTableReorder } from '@/components/table/data-table-reorder';
 import ReorderToggle from '@/components/table/reorder-controls/reorder-toggle.svelte';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { Table, TableCell } from '@/components/ui/table';
-import type { RowStateOf } from '@/components/table/use-rows-context';
+import type { RowStateOf } from '@/components/table/use-rows-context.svelte';
 import type { ListFeatures } from '@/lib/table-features';
 
 afterEach(() => {
@@ -39,24 +41,24 @@ const stateOf = ((row) => ({ key: row.id, record: row.original, title: String(ro
 
 async function renderRows() {
     return await render(() => [
-        node(Table, null, () => [
-            node(
+        part(Table, null, () => [
+            part(
                 DataTableReorder,
                 {
                     resource,
                     base: '/admin/forge/categories',
                     rows,
                     stateOf,
-                    tint: (row) => (row.original.slug === 'news' ? 'from-muted to-muted' : undefined),
+                    tint: (row: (typeof rows)[number]) =>
+                        row.original.slug === 'news' ? 'from-muted to-muted' : undefined,
                     instructions: 'reorder-keys',
                 },
                 {
-                    cells: ({ row }: { row: (typeof rows)[number] }) =>
-                        node(TableCell, null, () => String(row.original.name)),
+                    cells: (row: (typeof rows)[number]) => part(TableCell, null, () => String(row.original.name)),
                 },
             ),
         ]),
-        node(SortableInstructions, { id: 'reorder-keys' }),
+        part(SortableInstructions, { id: 'reorder-keys' }),
     ]);
 }
 
@@ -107,22 +109,22 @@ describe('ReorderToggle', () => {
     it('turns the rows into ones that move, and back', async () => {
         const onToggle = vi.fn();
         const { rerender } = await render(() =>
-            node(ReorderToggle, { reordering: false, onToggle, inTableOrder: true }),
+            part(ReorderToggle, { reordering: false, onToggle, inTableOrder: true }),
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Reorder records' }));
         expect(onToggle).toHaveBeenCalledWith(true);
-        await rerender(() => node(ReorderToggle, { reordering: true, onToggle, inTableOrder: true }));
+        await rerender(() => part(ReorderToggle, { reordering: true, onToggle, inTableOrder: true }));
         await fireEvent.click(screen.getByRole('button', { name: 'Finish reordering' }));
         expect(onToggle).toHaveBeenLastCalledWith(false);
     });
 
     it("says why it can't while a search, filter or sort leaves records or their order out", async () => {
         const onToggle = vi.fn();
-        await render(() => node(ReorderToggle, { reordering: false, onToggle, inTableOrder: false }));
+        await render(() => part(ReorderToggle, { reordering: false, onToggle, inTableOrder: false }));
         const button = screen.getByRole('button', { name: 'Reorder records' });
         expect(button.getAttribute('aria-disabled')).toBe('true');
         const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
-        expect(reason?.textContent).toBe('Clear the search, filters and sort to reorder');
+        expect(textOf(reason)).toBe('Clear the search, filters and sort to reorder');
         await fireEvent.click(button);
         expect(onToggle).not.toHaveBeenCalled();
     });

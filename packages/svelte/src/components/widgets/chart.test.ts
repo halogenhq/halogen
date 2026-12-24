@@ -3,7 +3,9 @@ import { type Chart } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { box, component, draw as mount, node } from '@/test/nodes.svelte';
+import { box, draw as mount } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import { tick } from 'svelte';
 import ChartWidget from '@/components/widgets/chart.svelte';
 import ChartControls from '@/components/widgets/chart/chart-controls.svelte';
@@ -40,23 +42,27 @@ function draw(data: Chart, heading: string | null = 'Posts') {
     const Drawn = component(() => {
         const withData = box(false);
         return () => [
-            node(ChartTools, {
+            part(ChartTools, {
                 data,
                 heading,
-                withData: withData.value,
-                'onUpdate:withData': (next: boolean) => (withData.value = next),
+                get withData() {
+                    return withData.current;
+                },
+                set withData(next) {
+                    withData.current = next;
+                },
             }),
-            node(ChartWidget, { data, heading, withData: withData.value }),
+            part(ChartWidget, { data, heading, withData: withData.current }),
         ];
     });
-    ({ unmount } = mount(() => node(Drawn)));
+    ({ unmount } = mount(() => part(Drawn)));
 }
 
 const showData = () => fireEvent.click(screen.getByRole('button', { name: 'Show the data' }));
 
 function legend() {
     const list = within(screen.getByRole('list', { name: 'Posts legend' }));
-    return list.getAllByRole('listitem').map((item) => item.textContent.trim());
+    return list.getAllByRole('listitem').map((item) => textOf(item));
 }
 
 function fire(name: 'start' | 'finish', method: string) {
@@ -82,7 +88,7 @@ describe('ChartWidget', () => {
     it('lists its values with each bucket in full, and says that the last one is still in progress', async () => {
         draw(weekly);
         await showData();
-        const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);
+        const rows = screen.getAllByRole('rowheader').map((header) => textOf(header));
         expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
     });
 
@@ -105,12 +111,12 @@ describe('ChartWidget', () => {
             },
         });
         expect(screen.getByText('No posts yet')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Write a post' }).getAttribute('href')).toBe('/admin/posts/create');
+        expect(pathOf(screen.getByRole('link', { name: 'Write a post' }))).toBe('/admin/posts/create');
         expect(screen.queryByRole('img')).toBeNull();
     });
 
     it('holds the height that the chart takes', async () => {
-        const { container } = render(() => () => node(ChartWidget, { data: weekly, size: 'compact' }));
+        const { container } = mount(() => part(ChartWidget, { data: weekly, size: 'compact' }));
         expect(container.querySelector<HTMLElement>('[style*="block-size"]')!.style.blockSize).toBe('160px');
     });
 
@@ -123,15 +129,14 @@ describe('ChartWidget', () => {
                 { value: 'year', label: 'This year' },
             ],
         };
-        render(
-            () => () =>
-                node(ChartControls, {
-                    data: { ...weekly, filter },
-                    name: 'posts-per-week',
-                    prop: 'widget:posts-per-week',
-                    heading: 'Posts',
-                    open: true,
-                }),
+        mount(() =>
+            part(ChartControls, {
+                data: { ...weekly, filter },
+                name: 'posts-per-week',
+                prop: 'widget:posts-per-week',
+                heading: 'Posts',
+                open: true,
+            }),
         );
         await fire('start', 'patch');
         await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), {

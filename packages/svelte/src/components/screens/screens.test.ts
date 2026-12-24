@@ -3,16 +3,17 @@ import type { SavedScreen, ScreenPartData, ScreenView as View, TableWidgetData }
 import { http, router } from '@inertiajs/svelte';
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { tick, type Snippet } from 'svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ScreenActions from '@/components/screens/screen-actions.svelte';
 import ScreenOutput from '@/components/screens/screen-output.svelte';
 import ScreenView from '@/components/screens/screen-view.svelte';
-import Show from '@/pages/Screens/Show.svelte';
+import { layout } from '@/pages/Screens/Show.svelte';
 import Drawn from '@/test/drawn.svelte';
 import { page } from '@/test/page.svelte';
-import type { PageLayout } from '@/types';
 
 const titles = ['Rust in production', 'Lifetimes in practice', 'Async traits'];
 
@@ -144,7 +145,7 @@ afterEach(() => {
 
 describe('a screen', () => {
     it('draws each part by its type, at its width, with the data of its own URL', async () => {
-        await render(() => node(ScreenView, { view, place: 'page' }));
+        await render(() => part(ScreenView, { view, place: 'page' }));
         const desk = await screen.findByRole('region', { name: 'Desk' });
         expect(await within(desk).findByText('Waiting for a reviewer')).toBeTruthy();
         expect(within(desk).getByRole('heading', { level: 2, name: 'Desk' })).toBeTruthy();
@@ -152,7 +153,7 @@ describe('a screen', () => {
         expect(screen.getByText('wait').tagName).toBe('STRONG');
         expect(document.querySelector('img')).toBeNull();
         expect(screen.queryByRole('link', { name: 'elsewhere' })).toBeNull();
-        expect(screen.getByRole('link', { name: 'here' }).getAttribute('href')).toBe('/admin/posts');
+        expect(pathOf(screen.getByRole('link', { name: 'here' }))).toBe('/admin/posts');
         expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         expect(request.mock.calls.map(([call]) => call.url).sort()).toEqual([
             '/admin/screens/s1/0',
@@ -162,11 +163,11 @@ describe('a screen', () => {
 
     it('pages a table in place, by its own URL, and opens the list with its query', async () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
-        await render(() => node(ScreenView, { view: { ...view, parts: [view.parts[2]] }, place: 'page' }));
+        await render(() => part(ScreenView, { view: { ...view, parts: [view.parts[2]] }, place: 'page' }));
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         // The toolbar draws its actions in a row of their own on a narrow list, and beside the search on a wide one.
         for (const link of screen.getAllByRole('link', { name: 'Open the list' })) {
-            expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
+            expect(pathOf(link)).toBe('/admin/posts?tab=needs_review');
         }
         await fireEvent.click(screen.getByRole('button', { name: /Next/ }));
         expect(await screen.findByRole('rowheader', { name: 'Async traits' })).toBeTruthy();
@@ -180,9 +181,9 @@ describe('a screen', () => {
     it('names the pager of each table after its table, beside a page that has its own', async () => {
         const featured = { ...view.parts[2], heading: 'Featured', dataUrl: '/admin/screens/s1/4' };
         await render(() =>
-            node('main', [
-                node('nav', { 'aria-label': 'Pagination' }),
-                node(ScreenView, { view: { ...view, parts: [view.parts[2], featured] }, place: 'page' }),
+            part('main', {}, [
+                part('nav', { 'aria-label': 'Pagination' }),
+                part(ScreenView, { view: { ...view, parts: [view.parts[2], featured] }, place: 'page' }),
             ]),
         );
         expect(await screen.findByRole('navigation', { name: 'Page through To review' })).toBeTruthy();
@@ -196,17 +197,17 @@ describe('a screen', () => {
             throw new Error('down');
         });
         await render(() =>
-            node(ScreenView, { view: { ...view, parts: [view.parts[0], view.parts[3]] }, place: 'page' }),
+            part(ScreenView, { view: { ...view, parts: [view.parts[0], view.parts[3]] }, place: 'page' }),
         );
         const failed = await screen.findByRole('alert');
-        expect(failed.textContent).toContain("Couldn't load this");
+        expect(textOf(failed)).toContain("Couldn't load this");
         expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         await fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('Waiting for a reviewer')).toBeTruthy();
     });
 
     it('passes axe', async () => {
-        await render(() => node('main', [node(ScreenView, { view, place: 'page' })]));
+        await render(() => part('main', {}, [part(ScreenView, { view, place: 'page' })]));
         await screen.findByRole('rowheader', { name: 'Rust in production' });
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
@@ -219,7 +220,7 @@ describe('a screen', () => {
 describe("a screen's page", () => {
     it('saves a screen of a conversation by its call, as a visit that opens the saved one', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        await render(() => node(ScreenActions, { source: { conversationId: 'c1', toolCallId: 't1' } }));
+        await render(() => part(ScreenActions, { source: { conversationId: 'c1', toolCallId: 't1' } }));
         await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(post).toHaveBeenCalledWith(
             '/admin/screens',
@@ -231,13 +232,13 @@ describe("a screen's page", () => {
     it('lets a user who may no longer share a screen stop sharing it, and share none', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         onPage(undefined, { panel: { assistant: { ...assistant, canShareScreens: false } } });
-        const { unmount } = await render(() => node(ScreenActions, { saved: { ...saved, shared: true } }));
+        const { unmount } = await render(() => part(ScreenActions, { saved: { ...saved, shared: true } }));
         await fireEvent.click(screen.getByRole('button', { name: 'More' }));
         await fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Share with the team' }));
         expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { shared: false }, expect.anything());
         unmount();
 
-        await render(() => node(ScreenActions, { saved }));
+        await render(() => part(ScreenActions, { saved }));
         await fireEvent.click(screen.getByRole('button', { name: 'More' }));
         await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' });
         expect(screen.queryByRole('menuitemcheckbox', { name: 'Share with the team' })).toBeNull();
@@ -245,7 +246,7 @@ describe("a screen's page", () => {
 
     it("gives its owner the share, the pin, the title and the delete, and another user's a copy of it", async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        const { unmount } = await render(() => node(ScreenActions, { saved }));
+        const { unmount } = await render(() => part(ScreenActions, { saved }));
         await fireEvent.click(screen.getByRole('button', { name: 'More' }));
         await fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' }));
         expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { pinned: true }, expect.anything());
@@ -253,7 +254,7 @@ describe("a screen's page", () => {
 
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await render(() =>
-            node(ScreenActions, { saved: { ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } } }),
+            part(ScreenActions, { saved: { ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } } }),
         );
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         await fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
@@ -265,22 +266,22 @@ describe("a screen's page", () => {
 
 describe("another user's screen", () => {
     it("says in its header that its words are its owner's, as saved, and its figures the viewer's", async () => {
-        const { layout } = Show as unknown as { layout: (props: object) => PageLayout };
         const header = async (shown: SavedScreen) => {
-            const [, props] = layout({ view: { ...view, description: 'What waits' }, saved: shown }) as [
+            onPage('Halogen/Screens/Show', { view: { ...view, description: 'What waits' }, saved: shown });
+            const [, props] = layout(page.props as unknown as Parameters<typeof layout>[0]) as [
                 unknown,
                 { description?: string | Snippet },
             ];
             const { container } = await render(() =>
                 typeof props.description === 'string'
                     ? props.description
-                    : node(Drawn, { snippet: props.description!, given: undefined }),
+                    : part(Drawn, { snippet: props.description!, given: undefined }),
             );
-            return container.textContent;
+            return textOf(container);
         };
         const shared = { ...saved, isOwn: false, shared: true };
         expect(await header({ ...shared, owner: { id: 2, name: 'Grace' } })).toBe(
-            'What waitsBy Grace, saved Dec 17, 2026. You see only the data you have access to.',
+            'What waits By Grace, saved Dec 17, 2026. You see only the data you have access to.',
         );
         cleanup();
         expect(await header(shared)).toContain('By a former user, saved Dec 17, 2026.');
@@ -295,9 +296,9 @@ describe('a screen in a conversation', () => {
             .spyOn(router, 'post')
             .mockImplementation((_url, _data, options) => void options?.onSuccess?.({} as never));
         await render(() =>
-            node(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't1' }),
+            part(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't1' }),
         );
-        expect(screen.getByRole('link', { name: 'Open as a page' }).getAttribute('href')).toBe('/admin/screens/s1');
+        expect(pathOf(screen.getByRole('link', { name: 'Open as a page' }))).toBe('/admin/screens/s1');
         expect(screen.queryByRole('button', { name: /Replace/ })).toBeNull();
         await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(await screen.findByRole('button', { name: 'Screen saved' })).toBeTruthy();
@@ -309,9 +310,9 @@ describe('a screen in a conversation', () => {
     });
 
     it("draws an answer's records as lines while its panel is narrow", async () => {
-        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
+        const table = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
         await render(() =>
-            node(ScreenOutput, { view: { ...view, parts: [part] }, conversation: 'c1', toolCall: 't1' }),
+            part(ScreenOutput, { view: { ...view, parts: [table] }, conversation: 'c1', toolCall: 't1' }),
         );
         const title = await screen.findByText('Rust in production');
         expect(title.closest('li')).toBeTruthy();
@@ -323,9 +324,9 @@ describe('a screen in a conversation', () => {
 
     it("keeps a wide answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
-        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
+        const table = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
         await render(() =>
-            node(ScreenOutput, { view: { ...view, parts: [part] }, conversation: 'c1', toolCall: 't1' }),
+            part(ScreenOutput, { view: { ...view, parts: [table] }, conversation: 'c1', toolCall: 't1' }),
         );
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         await vi.dynamicImportSettled();
@@ -343,7 +344,7 @@ describe('a screen in a conversation', () => {
         expect(screen.getByRole('heading', { name: 'To review' }).tagName).toBe('H5');
         cleanup();
 
-        await render(() => node(ScreenView, { view: { ...view, parts: [part] }, place: 'page' }));
+        await render(() => part(ScreenView, { view: { ...view, parts: [table] }, place: 'page' }));
         expect(await screen.findByRole('rowheader', { name: 'Rust in production' })).toBeTruthy();
         await vi.dynamicImportSettled();
         await tick();
@@ -356,13 +357,13 @@ describe('a screen in a conversation', () => {
 
     it('keeps its title alone while the page shows its screen, opened or saved', async () => {
         onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
-        const { rerender } = await render(() => node(ScreenOutput, { view, conversation: 'c1', toolCall: 't1' }));
+        const { rerender } = await render(() => part(ScreenOutput, { view, conversation: 'c1', toolCall: 't1' }));
         const answer = screen.getByRole('region', { name: 'Review desk' });
         expect(within(answer).getByRole('heading', { name: 'Review desk' })).toBeTruthy();
         expect(within(answer).queryByRole('link', { name: 'Open as a page' })).toBeNull();
         expect(within(answer).queryByRole('button', { name: 'Save' })).toBeNull();
         expect(request).not.toHaveBeenCalled();
-        await rerender(() => node(ScreenOutput, { view, conversation: 'c1', toolCall: 't2' }));
+        await rerender(() => part(ScreenOutput, { view, conversation: 'c1', toolCall: 't2' }));
         expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
 
         vi.spyOn(router, 'post').mockImplementation(
@@ -374,7 +375,7 @@ describe('a screen in a conversation', () => {
             { saved: { ...saved, id: 's2', url: '/admin/screens/s2' }, view },
             '/admin/screens/s2',
         );
-        await rerender(() => node(ScreenOutput, { view, conversation: 'c1', toolCall: 't2' }));
+        await rerender(() => part(ScreenOutput, { view, conversation: 'c1', toolCall: 't2' }));
         expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
         expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
     });
@@ -382,7 +383,7 @@ describe('a screen in a conversation', () => {
     it('stays whole while the page that shows its screen lies under the panel', async () => {
         const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
         onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
-        await render(() => node(ScreenOutput, { view, conversation: 'c1', toolCall: 't1' }));
+        await render(() => part(ScreenOutput, { view, conversation: 'c1', toolCall: 't1' }));
         expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
         width.mockRestore();
     });
@@ -391,7 +392,7 @@ describe('a screen in a conversation', () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         onPage('Halogen/Screens/Show', { saved, view });
         await render(() =>
-            node(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't2' }),
+            part(ScreenOutput, { view: { ...view, parts: [view.parts[3]] }, conversation: 'c1', toolCall: 't2' }),
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Replace Review desk' }));
         expect(patch).toHaveBeenCalledWith(

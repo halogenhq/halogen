@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
+import type { ComponentProps } from 'svelte';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, within } from '@testing-library/svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedViewsMenu } from '@/components/table/saved-views-menu';
 
@@ -31,9 +33,9 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-async function open(props: Partial<InstanceType<typeof SavedViewsMenu>['$props']> = {}) {
+async function open(props: Partial<ComponentProps<typeof SavedViewsMenu>> = {}) {
     await render(() =>
-        node(SavedViewsMenu, {
+        part(SavedViewsMenu, {
             views,
             shown: undefined,
             url: '/admin/posts',

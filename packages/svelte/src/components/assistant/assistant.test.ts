@@ -10,7 +10,9 @@ import { offerContext } from '@halogenhq/core/assistant-context';
 import { http, router } from '@inertiajs/svelte';
 import { createEvent, fireEvent, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { box, cleanup, component, node, render, showPage, type Node } from '@/test/nodes.svelte';
+import { box, cleanup, render, showPage } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { type Drawn, component, part } from '@/test/parts';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Assistant from '@/components/assistant/assistant.svelte';
@@ -45,7 +47,7 @@ function showList(panel: object = {}) {
 
 async function composer(props: { status?: MessageStatus; reading?: boolean } = {}) {
     const handlers = { onSend: vi.fn(), onStop: vi.fn() };
-    await render(() => node(Composer, { status: undefined, reading: false, ...handlers, ...props }));
+    await render(() => part(Composer, { status: undefined, reading: false, ...handlers, ...props }));
     return { ...handlers, box: screen.getByRole('textbox', { name: 'Message' }) };
 }
 
@@ -129,18 +131,18 @@ describe('the composer', () => {
     });
 
     it('keeps its state line in the accessibility tree while it is empty, so that a state that comes is read', async () => {
-        await render(() => node(StateLine, { status: undefined, working: false, onRetry: () => {} }));
+        await render(() => part(StateLine, { status: undefined, working: false, onRetry: () => {} }));
         const line = screen.getByRole('status');
-        expect(line.textContent).toBe('');
+        expect(textOf(line)).toBe('');
         expect(line.classList).not.toContain('empty:hidden');
     });
 
     it('keeps the focus on its button as Stop turns into Send at the end of the answer', async () => {
         const handlers = { onSend: vi.fn(), onStop: vi.fn() };
-        const { rerender } = await render(() => node(Composer, { status: 'running', reading: true, ...handlers }));
+        const { rerender } = await render(() => part(Composer, { status: 'running', reading: true, ...handlers }));
         const stop = screen.getByRole('button', { name: 'Stop' });
         stop.focus();
-        await rerender(() => node(Composer, { status: 'stopped', reading: false, ...handlers }));
+        await rerender(() => part(Composer, { status: 'stopped', reading: false, ...handlers }));
         const send = screen.getByRole('button', { name: 'Send' });
         expect(document.activeElement).toBe(send);
         expect(send.getAttribute('aria-disabled')).toBe('true');
@@ -155,15 +157,15 @@ describe('the composer', () => {
         cleanup();
 
         const line = { working: false, onRetry: vi.fn() };
-        const { rerender } = await render(() => node(StateLine, { ...line, status: 'running', working: true }));
-        expect(screen.getByRole('status').textContent).toBe('');
+        const { rerender } = await render(() => part(StateLine, { ...line, status: 'running', working: true }));
+        expect(textOf(screen.getByRole('status'))).toBe('');
         const failure = { message: 'You have sent 10 messages in a minute.', retryAfter: 42 };
-        await rerender(() => node(StateLine, { ...line, status: undefined, failure }));
-        expect(screen.getByRole('status').textContent).toBe(
+        await rerender(() => part(StateLine, { ...line, status: undefined, failure }));
+        expect(textOf(screen.getByRole('status'))).toBe(
             'You have sent 10 messages in a minute. Try again in 42 seconds',
         );
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-        await rerender(() => node(StateLine, { ...line, status: 'failed' }));
+        await rerender(() => part(StateLine, { ...line, status: 'failed' }));
         await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(line.onRetry).toHaveBeenCalledOnce();
     });
@@ -192,8 +194,8 @@ describe('the composer', () => {
     it('leaves Escape to the dialog that it lies in over the page, which closes', async () => {
         const handlers = { onSend: vi.fn(), onStop: vi.fn() };
         await render(() =>
-            node('div', { role: 'dialog', 'aria-label': 'Assistant' }, [
-                node(Composer, { status: undefined, reading: false, ...handlers }),
+            part('div', { role: 'dialog', 'aria-label': 'Assistant' }, [
+                part(Composer, { status: undefined, reading: false, ...handlers }),
             ]),
         );
         const box = screen.getByRole('textbox', { name: 'Message' });
@@ -227,7 +229,7 @@ describe('a proposal', () => {
     it("shows the server's words, a field from its old value to the new one, and answers all at once", async () => {
         const onAnswer = vi.fn();
         await render(() =>
-            node(ProposalCard, { calls: [proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')], onAnswer }),
+            part(ProposalCard, { calls: [proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')], onAnswer }),
         );
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
         expect(screen.getByText('Publish “Rust in production”')).toBeTruthy();
@@ -236,7 +238,7 @@ describe('a proposal', () => {
         expect(
             screen.getByRole('button', { name: 'Decline', description: 'Publish “Rust in production”' }),
         ).toBeTruthy();
-        expect(card.textContent).toContain('ready → published');
+        expect(textOf(card)).toContain('ready → published');
         await fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
         expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
             { id: 'a1', approved: true },
@@ -247,7 +249,7 @@ describe('a proposal', () => {
     it("keeps each proposal's answer until the last one, and sends them together, as the step goes on once all are answered", async () => {
         const onAnswer = vi.fn();
         await render(() =>
-            node(ProposalCard, { calls: [proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')], onAnswer }),
+            part(ProposalCard, { calls: [proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')], onAnswer }),
         );
         const [, second] = screen.getAllByRole('button', { name: 'Decline' });
         await fireEvent.click(second);
@@ -267,17 +269,17 @@ describe('a proposal', () => {
             changes: [{ field: 'api_token', label: 'API token', old: null, new: 'tok_51', masked: true }],
             input: [{ field: 'published_at', label: 'Publish at', value: '2027-01-05T02:00:00Z' }],
         };
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
-        expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
-        expect(card.textContent).toContain('tok_51, replaces a hidden value');
+        expect(textOf(card)).toContain('Publish at 2027-01-05T02:00:00Z');
+        expect(textOf(card)).toContain('tok_51, replaces a hidden value');
     });
 
     it('counts the records that its approval writes beyond those it names', async () => {
         const call = proposal('a4', 'First pending comment');
         call.approval!.descriptor = { ...call.approval!.descriptor!, count: 40 };
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
-        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        const items = screen.getAllByRole('listitem').map((item) => textOf(item));
         expect(items).toEqual(['First pending comment', 'and 39 more records']);
         // A save says nothing of an undo, which another save gives.
         expect(screen.queryByText('You can undo this')).toBeNull();
@@ -285,14 +287,14 @@ describe('a proposal', () => {
     });
 
     it('names its one record in its summary alone, under which it keeps the line that tells it apart', async () => {
-        await render(() => node(ProposalCard, { calls: [proposal('a6', 'Rust in production')], onAnswer: vi.fn() }));
+        await render(() => part(ProposalCard, { calls: [proposal('a6', 'Rust in production')], onAnswer: vi.fn() }));
         expect(screen.queryByRole('list')).toBeNull();
         expect(screen.getAllByText(/Rust in production/)).toHaveLength(1);
         cleanup();
 
         const call = proposal('a7', 'Comment by Thu Ha Nguyen');
         call.approval!.descriptor!.records = [{ title: 'Comment by Thu Ha Nguyen', description: 'Great read.' }];
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
         expect(screen.queryByRole('list')).toBeNull();
         expect(screen.getByText('Great read.')).toBeTruthy();
     });
@@ -308,9 +310,9 @@ describe('a proposal', () => {
                 { title: 'Go 1.27', url: '/admin/posts/2' },
             ],
         };
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
         await fireEvent.click(screen.getByRole('link', { name: 'Go 1.27' }));
-        expect(visit.mock.calls[0][0]).toBe('/admin/posts/2');
+        expect(new URL(String(visit.mock.calls[0][0])).pathname).toBe('/admin/posts/2');
         visit.mockRestore();
     });
 
@@ -327,16 +329,16 @@ describe('a proposal', () => {
             count: 12,
             undoable: true,
         };
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
-        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        const items = screen.getAllByRole('listitem').map((item) => textOf(item));
         expect(items).toHaveLength(6);
-        expect(items[0]).toBe('Comment by Thu Ha Nguyen 1Line 1 of the comment');
+        expect(items[0]).toBe('Comment by Thu Ha Nguyen 1 Line 1 of the comment');
         expect(items[5]).toBe('and 7 more records');
         expect(screen.getByText('You can undo this')).toBeTruthy();
         cleanup();
 
         call.approval!.descriptor = { ...call.approval!.descriptor, undoable: false };
-        await render(() => node(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
+        await render(() => part(ProposalCard, { calls: [call], onAnswer: vi.fn() }));
         expect(screen.getByText("This can't be undone")).toBeTruthy();
     });
 });
@@ -352,7 +354,7 @@ describe('a message', () => {
         const Answering = component(() => {
             const message = box(waiting);
             const answer = ([{ approved }]: { approved: boolean }[]) => {
-                message.value = {
+                message.current = {
                     ...waiting,
                     metadata: { ...waiting.metadata, status: 'running' },
                     parts: waiting.parts.map((part) =>
@@ -363,19 +365,19 @@ describe('a message', () => {
                 };
             };
             return () =>
-                node(Message, {
-                    message: message.value,
+                part(Message, {
+                    message: message.current,
                     conversation: 'c1',
                     conversationsUrl: '/c',
                     onAnswer: answer,
                 });
         });
-        await render(() => node(Answering));
+        await render(() => part(Answering));
         const decline = screen.getByRole('button', { name: 'Decline' });
         decline.focus();
         await fireEvent.click(decline);
         expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).toBeNull();
-        expect(document.activeElement?.textContent).toBe('You declined: Publish “Rust in production”');
+        expect(textOf(document.activeElement)).toBe('You declined: Publish “Rust in production”');
     });
 
     it("draws the assistant's Markdown with links within the panel alone, and a line for each call", async () => {
@@ -400,7 +402,7 @@ describe('a message', () => {
             ],
         };
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message,
                 conversation: 'c1',
                 conversationsUrl: '/admin/assistant/conversations',
@@ -409,7 +411,7 @@ describe('a message', () => {
         );
         expect(screen.getByRole('heading', { name: 'Assistant' })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Listed 2 posts/ })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
+        expect(pathOf(screen.getByRole('link', { name: 'one' }))).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
@@ -422,7 +424,7 @@ describe('a message', () => {
             parts: [{ type: 'text', text: ' ', state: 'done' }],
         };
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message,
                 conversation: 'c1',
                 conversationsUrl: '/admin/assistant/conversations',
@@ -437,7 +439,7 @@ describe('a message', () => {
         const again = { ...(step as ToolMessagePart), toolCallId: 't2' };
         const later = { ...(step as ToolMessagePart), toolCallId: 't3' };
         const { container } = await render(() =>
-            node(Message, {
+            part(Message, {
                 message: { ...answer('completed'), parts: [step, { type: 'step-start' }, again, text, later] },
                 conversation: 'c1',
                 conversationsUrl: '/c',
@@ -456,7 +458,7 @@ describe('a message', () => {
             parts: [{ ...call, state: 'input-available' }],
         });
         const drawn = (shown: ConversationMessage) =>
-            node(Message, { message: shown, conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} });
+            part(Message, { message: shown, conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} });
         const { rerender, container } = await render(() => drawn(message('running')));
         expect(screen.getByText('List posts')).toBeTruthy();
         expect(container.querySelector('[data-status="running"]')).toBeTruthy();
@@ -484,7 +486,7 @@ describe('a message', () => {
             ],
         };
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message,
                 conversation: undefined,
                 conversationsUrl: '/admin/assistant/conversations',
@@ -493,7 +495,7 @@ describe('a message', () => {
         );
         await fireEvent.click(screen.getByRole('button', { name: /Listed 2 posts/ }));
         const terms = await screen.findAllByRole('term');
-        expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+        expect(terms.map((term) => [textOf(term), textOf(term.nextElementSibling)])).toEqual([
             ['resource', 'posts'],
             ['filters.stage', 'review'],
             ['columns', 'title, stage'],
@@ -522,7 +524,7 @@ describe('a message', () => {
             ],
         };
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message,
                 conversation: undefined,
                 conversationsUrl: '/admin/assistant/conversations',
@@ -542,7 +544,7 @@ describe('a message', () => {
         });
         const drawn = async (shown: ConversationMessage, reading: boolean) => {
             const { container } = await render(() =>
-                node(Message, {
+                part(Message, {
                     message: shown,
                     reading,
                     conversation: 'c1',
@@ -554,11 +556,11 @@ describe('a message', () => {
         };
         const streaming = await drawn(message('streaming'), true);
         expect(streaming.querySelector('strong')).toBeNull();
-        expect(streaming.querySelector('p')?.textContent).toBe('**Two** wait');
+        expect(textOf(streaming.querySelector('p'))).toBe('**Two** wait');
         cleanup();
-        expect((await drawn(message('done'), true)).querySelector('strong')?.textContent).toBe('Two');
+        expect(textOf((await drawn(message('done'), true)).querySelector('strong'))).toBe('Two');
         cleanup();
-        expect((await drawn(message('streaming'), false)).querySelector('strong')?.textContent).toBe('Two');
+        expect(textOf((await drawn(message('streaming'), false)).querySelector('strong'))).toBe('Two');
     });
 
     it("offers the Undo of an action that ran in its step, once, and links the step's records", async () => {
@@ -595,7 +597,7 @@ describe('a message', () => {
             ],
         };
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message,
                 conversation: 'c1',
                 conversationsUrl: '/admin/assistant/conversations',
@@ -603,7 +605,7 @@ describe('a message', () => {
             }),
         );
         await fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
-        expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
+        expect(pathOf(screen.getByRole('link', { name: 'Great read' }))).toBe('/admin/comments/4/edit');
         expect(screen.getByText('Thanks').tagName).toBe('LI');
         const undo = screen.getByRole('button', { name: 'Undo' });
         undo.focus();
@@ -652,7 +654,7 @@ describe('a message', () => {
         ],
     });
     const drawn = (message: ConversationMessage) =>
-        node(Message, { message, conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} });
+        part(Message, { message, conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} });
 
     it('says that its run was undone and announces it once, but not for a run that was undone before', async () => {
         vi.useFakeTimers({ now: new Date('2026-12-17T08:01:00Z') });
@@ -694,7 +696,7 @@ function withAssistant(suggestions = ['What waits for a review?']) {
 describe('the assistant', () => {
     it("opens from the top bar's message icon", async () => {
         withAssistant();
-        await render(() => node(AssistantButton));
+        await render(() => part(AssistantButton));
         const icon = screen.getByRole('button', { name: 'Open the assistant' }).querySelector('svg');
         expect(icon?.classList.contains('lucide-message-square-text')).toBe(true);
     });
@@ -702,9 +704,9 @@ describe('the assistant', () => {
     it('offers its suggestions, which ask their question', async () => {
         withAssistant(['What waits for a review?', 'Publish the ready ones']);
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
-        await render(() => node(Assistant));
+        await render(() => part(Assistant, { onComposer: () => {} }));
         const rows = within(screen.getByRole('list', { name: 'Questions to start with' })).getAllByRole('button');
-        expect(rows.map((row) => row.textContent)).toEqual(['What waits for a review?', 'Publish the ready ones']);
+        expect(rows.map((row) => textOf(row))).toEqual(['What waits for a review?', 'Publish the ready ones']);
         rows[1].focus();
         await fireEvent.click(rows[1]);
         expect(document.activeElement, 'the composer takes the focus from the question that left').toBe(
@@ -730,16 +732,16 @@ describe('the assistant', () => {
             },
         });
         const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
-        await render(() => node(Assistant));
+        await render(() => part(Assistant, { onComposer: () => {} }));
         const box = screen.getByRole('textbox', { name: 'Message' });
         await fireEvent.input(box, { target: { value: 'Which posts wait?' } });
         await fireEvent.keyDown(box, { key: 'Enter' });
         const thread = screen.getByRole('log');
-        expect(within(thread).getByRole('article').textContent).toContain('Which posts wait?');
+        expect(textOf(within(thread).getByRole('article'))).toContain('Which posts wait?');
         expect(within(thread).getByText('Working…')).toBeTruthy();
         // The answer is announced as a whole, so the log itself stays quiet.
         expect(thread.getAttribute('aria-live')).toBe('off');
-        expect(document.querySelector('[data-halogen-assistant] [role="status"]')?.textContent).toBe('');
+        expect(textOf(document.querySelector('[data-halogen-assistant] [role="status"]'))).toBe('');
 
         const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' };
         write({ type: 'start', messageId: 'm2', messageMetadata: metadata });
@@ -776,7 +778,7 @@ describe('the assistant', () => {
         );
         const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
         const tools = document.body.appendChild(document.createElement('div'));
-        await render(() => node(Assistant, { tools }));
+        await render(() => part(Assistant, { tools, onComposer: () => {} }));
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/assistant/conversations/c1' }));
         expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
 
@@ -812,7 +814,7 @@ describe('the assistant', () => {
     it('holds the thread in a named region that the keyboard scrolls', async () => {
         withAssistant();
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
-        await render(() => node(Assistant));
+        await render(() => part(Assistant, { onComposer: () => {} }));
         const box = screen.getByRole('textbox', { name: 'Message' });
         await fireEvent.input(box, { target: { value: 'And last quarter?' } });
         await fireEvent.keyDown(box, { key: 'Enter' });
@@ -828,13 +830,13 @@ describe("the assistant's place", () => {
         withAssistant();
         window.innerWidth = 1440;
         await render(() =>
-            node(SidebarProvider, null, () => [
-                node(SidePanelProvider, null, () => [
-                    node(SidePanelDock, null, () => [
-                        node('button', { type: 'button' }, 'On the page'),
-                        node(AssistantButton),
+            part(SidebarProvider, null, () => [
+                part(SidePanelProvider, null, () => [
+                    part(SidePanelDock, null, () => [
+                        part('button', { type: 'button' }, 'On the page'),
+                        part(AssistantButton),
                     ]),
-                    node(AssistantOwner),
+                    part(AssistantOwner),
                 ]),
             ]),
         );
@@ -906,19 +908,19 @@ describe('an answered proposal', () => {
 
     it('stays as a line of what the user approved, which opens to the records that it named', async () => {
         await render(() =>
-            node(Message, { message: answered(true), conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} }),
+            part(Message, { message: answered(true), conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} }),
         );
         expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).toBeNull();
         expect(screen.queryByText('Comment by Thu Ha Nguyen')).toBeNull();
         await fireEvent.click(screen.getByRole('button', { name: 'You approved: Approve 10 comments' }));
-        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
-        expect(items).toEqual(['Comment by Thu Ha NguyenGreat read.', 'and 9 more records']);
+        const items = screen.getAllByRole('listitem').map((item) => textOf(item));
+        expect(items).toEqual(['Comment by Thu Ha Nguyen Great read.', 'and 9 more records']);
         expect(screen.getByRole('button', { name: /Ran Approve/ })).toBeTruthy();
     });
 
     it('says what the user declined', async () => {
         await render(() =>
-            node(Message, { message: answered(false), conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} }),
+            part(Message, { message: answered(false), conversation: 'c1', conversationsUrl: '/c', onAnswer: () => {} }),
         );
         expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
     });
@@ -927,7 +929,7 @@ describe('an answered proposal', () => {
 describe('a failed step', () => {
     it('keeps its error out of its name, and describes it with the error', async () => {
         await render(() =>
-            node(Message, {
+            part(Message, {
                 message: answer('failed'),
                 conversation: 'c1',
                 conversationsUrl: '/c',
@@ -962,24 +964,24 @@ const answer = (status: 'completed' | 'failed'): ConversationMessage => ({
 const noop = () => {};
 
 describe('each state of the assistant', () => {
-    it.each<[string, () => Node]>([
-        ['empty', () => node(Composer, { status: undefined, reading: false, onSend: noop, onStop: noop })],
-        ['working', () => node(Composer, { status: 'running', reading: true, onSend: noop, onStop: noop })],
+    it.each<[string, () => Drawn]>([
+        ['empty', () => part(Composer, { status: undefined, reading: false, onSend: noop, onStop: noop })],
+        ['working', () => part(Composer, { status: 'running', reading: true, onSend: noop, onStop: noop })],
         [
             'waiting for an answer',
             () => [
-                node(ProposalCard, {
+                part(ProposalCard, {
                     calls: [proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')],
                     onAnswer: noop,
                 }),
-                node(StateLine, { status: 'awaitingApproval', working: false, onRetry: noop }),
-                node(Composer, { status: 'awaitingApproval', reading: false, onSend: noop, onStop: noop }),
+                part(StateLine, { status: 'awaitingApproval', working: false, onRetry: noop }),
+                part(Composer, { status: 'awaitingApproval', reading: false, onSend: noop, onStop: noop }),
             ],
         ],
         [
             'answered',
             () =>
-                node(Message, {
+                part(Message, {
                     message: answer('completed'),
                     conversation: 'c1',
                     conversationsUrl: '/c',
@@ -989,20 +991,20 @@ describe('each state of the assistant', () => {
         [
             'failed',
             () => [
-                node(Message, {
+                part(Message, {
                     message: answer('failed'),
                     conversation: 'c1',
                     conversationsUrl: '/c',
                     onAnswer: noop,
                 }),
-                node(StateLine, { status: 'failed', working: false, onRetry: noop }),
-                node(Composer, { status: 'failed', reading: false, onSend: noop, onStop: noop }),
+                part(StateLine, { status: 'failed', working: false, onRetry: noop }),
+                part(Composer, { status: 'failed', reading: false, onSend: noop, onStop: noop }),
             ],
         ],
         [
             'over the limit',
             () =>
-                node(StateLine, {
+                part(StateLine, {
                     status: undefined,
                     working: false,
                     failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 },
@@ -1010,7 +1012,7 @@ describe('each state of the assistant', () => {
                 }),
         ],
     ])('passes axe %s', async (_, ui) => {
-        await render(() => node('section', { 'aria-label': 'Assistant' }, [ui()]));
+        await render(() => part('section', { 'aria-label': 'Assistant' }, [ui()]));
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
             rules: { 'color-contrast': { enabled: false } },

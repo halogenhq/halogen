@@ -14,7 +14,9 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import { settle } from '@ui-sdk/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import DataTable from '@/components/table/data-table.svelte';
 import type { DataTableProps } from '@/components/table/data-table-props';
 import TableWidget from '@/components/widgets/table.svelte';
@@ -121,7 +123,7 @@ const reload = (page: Shown, props: Record<string, unknown>): Shown => ({ props:
 
 // The list as its page draws it, with what an answer leaves out as `null` left out.
 const on = ({ props: { pageSummaries, allSummaries, ...props } }: Shown) =>
-    node(DataTable, {
+    part(DataTable, {
         ...Object.fromEntries(Object.entries(props).map(([name, value]) => [name, value ?? undefined])),
         summaries: allSummaries === null ? undefined : { page: pageSummaries, all: allSummaries },
         url: '/admin/posts',
@@ -153,10 +155,10 @@ describe("a list's changes", () => {
         const { rerender } = await render(() => on(page));
         await vi.dynamicImportSettled();
         await tick();
-        expect(screen.getByRole('tab', { name: 'Drafts' }).textContent).toBe('Drafts');
+        expect(textOf(screen.getByRole('tab', { name: 'Drafts' }))).toBe('Drafts');
         takeChanges();
         await rerender(() => on(reload(page, { tabCounts: { drafts: 2 } })));
-        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts2');
+        expect(textOf(screen.getByRole('tab', { name: /^Drafts/ }))).toBe('Drafts2');
         expect(takeChanges()).toEqual([]);
     });
 
@@ -184,7 +186,7 @@ describe("a list's changes", () => {
         await tick();
         takeChanges();
         const search = screen.getByRole<HTMLInputElement>('textbox', { name: translations['table.search'] });
-        for (const typed of ['r', 'ru', 'rust']) await fireEvent.update(search, typed);
+        for (const typed of ['r', 'ru', 'rust']) await fireEvent.input(search, { target: { value: typed } });
         expect(search.value).toBe('rust');
         expect(takeChanges()).toEqual([]);
         expect(router.get).not.toHaveBeenCalled();
@@ -270,7 +272,8 @@ describe("a list's changes", () => {
             on(reload(page, recordProps(posts.map((post) => (post.id === 3 ? { ...post, title: 'Forms' } : post))))),
         );
         expect(screen.getByText('Forms')).toBeTruthy();
-        expect(takeChanges()).toEqual(['cell 3 title']);
+        // Its checkbox is named after the title.
+        expect(takeChanges()).toEqual(['cell 3 title', 'row 3']);
     });
 
     it("are none of a widget's rows as its poll brings the same table anew", async () => {
@@ -281,7 +284,7 @@ describe("a list's changes", () => {
                 query: { ...query },
                 paginated: true,
             }) as unknown as TableWidgetData;
-        const widget = (data: TableWidgetData) => node(TableWidget, { data, name: 'latest', prop: 'widget:latest' });
+        const widget = (data: TableWidgetData) => part(TableWidget, { data, name: 'latest', prop: 'widget:latest' });
         const { rerender } = await render(() => widget(data()));
         takeChanges();
         await rerender(() => widget(data()));
@@ -312,7 +315,7 @@ describe("the rows' popups", () => {
     const rows = () => screen.getAllByRole('row').slice(1);
     const buttons = (row: HTMLElement) => within(row).getAllByRole('button');
     const descriptionOf = (trigger: HTMLElement) =>
-        document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent;
+        textOf(document.getElementById(trigger.getAttribute('aria-describedby') ?? ''));
 
     async function renderRows(table: Partial<Resource['table']>, states: Record<string, RecordActionState>[]) {
         const pageOf = (states: Record<string, RecordActionState>[]) =>
@@ -343,7 +346,7 @@ describe("the rows' popups", () => {
             for (const [place, text] of ['Where it stands', texts[index]].entries()) {
                 const trigger = buttons(row)[place];
                 await fireEvent.pointerEnter(trigger);
-                expect(tooltip.textContent).toBe(text);
+                expect(textOf(tooltip)).toBe(text);
                 await fireEvent.pointerLeave(trigger);
             }
         }
@@ -362,7 +365,7 @@ describe("the rows' popups", () => {
         );
         const tooltip = screen.getByRole('tooltip', { hidden: true });
         let text: string | null = null;
-        requestAnimationFrame(() => (text = tooltip.textContent));
+        requestAnimationFrame(() => (text = textOf(tooltip) ?? null));
         await fireEvent.pointerEnter(buttons(rows()[0])[1]);
         await new Promise(requestAnimationFrame);
         expect(text).toBe(texts[0]);
@@ -404,7 +407,7 @@ describe("the rows' popups", () => {
             expect(rows().map((row) => menuOf(row).getAttribute('aria-expanded'))).toEqual(
                 rows().map((_, at) => String(at === index)),
             );
-            expect(within(screen.getByRole('menu')).getByRole('menuitem').textContent).toBe(label);
+            expect(textOf(within(screen.getByRole('menu')).getByRole('menuitem'))).toBe(label);
             await press(screen.getByRole('menuitem'));
             await settle();
             await tick();
@@ -421,6 +424,6 @@ describe("the rows' popups", () => {
         const answer = await renderRows(withMenu, [{ feature: {} }, { feature: {} }]);
         await press(menuOf(rows()[0]));
         await answer([{ archive: {}, feature: { label: 'Unfeature' } }, { feature: {} }]);
-        expect(screen.getByRole('menuitem').textContent).toBe('Unfeature');
+        expect(textOf(screen.getByRole('menuitem'))).toBe('Unfeature');
     });
 });

@@ -5,7 +5,9 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { http } from '@inertiajs/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { box, component, draw, node } from '@/test/nodes.svelte';
+import { box, draw } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import type { Component } from 'svelte';
 import DateFilter from '@/components/filters/date-filter.svelte';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
@@ -18,7 +20,7 @@ import { FilterButton } from '@/components/patterns/filter-button';
 import { catalogOf } from '@/test/catalog';
 import { page } from '@/test/page.svelte';
 
-const render = (part: Component<any>, props: object) => draw(() => node(part, props));
+const render = (view: Component<any>, props: object) => draw(() => part(view, props));
 
 type Filtered = { filter: Filter; control: Component<any>; initial?: FilterValue; given?: object };
 
@@ -27,19 +29,19 @@ function renderFiltered({ filter, control, initial, given }: Filtered) {
     const Filtered = component(() => {
         const value = box(initial);
         return () => [
-            node('span', { id: 'label' }, filter.label),
-            node(control, {
+            part('span', { id: 'label' }, filter.label),
+            part(control, {
                 ...given,
                 filter,
-                value: value.value,
+                value: value.current,
                 labels: {},
                 optionsUrl: '/admin/posts',
                 labelId: 'label',
-                onChange: (next: FilterValue | undefined) => (value.value = next),
+                onChange: (next: FilterValue | undefined) => (value.current = next),
             }),
         ];
     });
-    draw(() => node(Filtered));
+    draw(() => part(Filtered));
 }
 
 describe('DateFilter', () => {
@@ -56,7 +58,7 @@ describe('DateFilter', () => {
         for (const label of ['From', 'To']) {
             const input = screen.getByRole<HTMLInputElement>('textbox', { name: label });
             expect(input.placeholder).toBe('MM/DD/YYYY');
-            expect(input.labels?.[0]?.textContent).toBe(label);
+            expect(textOf(input.labels?.[0])).toBe(label);
         }
         await fireEvent.click(screen.getByRole('button', { name: 'Choose a date for To' }));
         expect(await screen.findByRole('grid')).toBeTruthy();
@@ -129,7 +131,7 @@ describe('FilterCombobox', () => {
         renderFiltered({ filter: stage, control: FilterCombobox, given: { options } });
         await fireEvent.click(screen.getByText('All'));
         const search = await screen.findByRole('combobox', { name: 'Search Stage' });
-        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
+        const announced = () => screen.queryAllByRole('status').map((region) => textOf(region) ?? '');
         await fireEvent.input(search, { target: { value: 'pub' } });
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         await fireEvent.input(search, { target: { value: 'zz' } });
@@ -149,7 +151,7 @@ describe('FilterButton', () => {
         const { unmount } = render(FilterButton, { count: 2 });
         // The name holds the label and the count as they show (WCAG 2.5.3).
         const button = screen.getByRole('button', { name: 'Filters 2' });
-        expect(button.querySelector('[data-slot="badge"]')?.textContent).toBe('2');
+        expect(textOf(button.querySelector('[data-slot="badge"]'))).toBe('2');
         unmount();
         render(FilterButton, { count: 0 });
         expect(screen.getByRole('button', { name: 'Filters' }).querySelector('[data-slot="badge"]')).toBeNull();

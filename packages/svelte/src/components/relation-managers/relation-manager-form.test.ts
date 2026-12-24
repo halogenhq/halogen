@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RelationManagerForm from '@/components/relation-managers/relation-manager-form/form-modal.svelte';
 import { english } from '@/test/catalog';
@@ -25,7 +27,7 @@ const record = { id: 7, title: 'Ownership, explained' } as ResourceRecord;
 
 async function open(lockedForm?: Form) {
     await render(() =>
-        node(RelationManagerForm, {
+        part(RelationManagerForm, {
             resource,
             managerUrl: '/admin/staff/1/relations/posts',
             record,
@@ -81,7 +83,7 @@ describe('RelationManagerForm', () => {
             active: 'en',
         };
         await render(() =>
-            node(RelationManagerForm, {
+            part(RelationManagerForm, {
                 resource: {
                     ...resource,
                     form: { components: [{ ...title, translatable: true }], locales },
@@ -106,7 +108,7 @@ describe('RelationManagerForm', () => {
                 { ...title, disabled: true },
             ] as Component[],
         } as Form);
-        expect(screen.getByRole('note').textContent).toContain('The post is published.');
+        expect(textOf(screen.getByRole('note'))).toContain('The post is published.');
         const field = await screen.findByRole('textbox', { name: 'Title' });
         expect(field.getAttribute('aria-readonly')).toBe('true');
         const form = within(field.closest('form')!);
@@ -122,7 +124,7 @@ describe('RelationManagerForm', () => {
             only: ['relationManagers.posts'],
             onClosed: vi.fn(),
         };
-        const { rerender } = await render(() => node(RelationManagerForm, { ...props, record, status: 'loading' }));
+        const { rerender } = await render(() => part(RelationManagerForm, { ...props, record, status: 'loading' }));
         const dialog = screen.getByRole('dialog', { name: 'Edit Ownership, explained' });
         const heading = within(dialog).getByRole('heading');
         await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -130,7 +132,7 @@ describe('RelationManagerForm', () => {
         expect(within(dialog).queryByRole('textbox')).toBeNull();
         expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', true);
 
-        await rerender(() => node(RelationManagerForm, { ...props, record: { ...record, note: null } }));
+        await rerender(() => part(RelationManagerForm, { ...props, record: { ...record, note: null } }));
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' })));
         expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false);
     });
@@ -138,18 +140,23 @@ describe('RelationManagerForm', () => {
     it('closes once its record failed to load', async () => {
         const onClosed = vi.fn();
         const props = { resource, managerUrl: '/x', record, only: ['posts'], onClosed };
-        const { rerender } = await render(() => node(RelationManagerForm, { ...props, status: 'loading' }));
-        await rerender(() => node(RelationManagerForm, { ...props, status: 'failed' }));
+        const { rerender } = await render(() => part(RelationManagerForm, { ...props, status: 'loading' }));
+        await rerender(() => part(RelationManagerForm, { ...props, status: 'failed' }));
         await waitFor(() => expect(onClosed).toHaveBeenCalled());
     });
 
     it("draws a wizard's buttons in the modal's footer, inside its form", async () => {
-        const step = (label: string, field: object) => ({ component: 'Step', label, children: [field] });
+        const step = (label: string, field: object) => ({
+            component: 'Step',
+            key: label.toLowerCase(),
+            label,
+            children: [field],
+        });
         const body = { component: 'TextInput', name: 'body', label: 'Body', required: false };
         const children = [step('Post', title), step('Text', body)];
         const steps = [{ component: 'Wizard', children }] as unknown as Component[];
         await render(() =>
-            node(RelationManagerForm, {
+            part(RelationManagerForm, {
                 resource: { ...resource, form: { components: steps }, table: {} } as unknown as Resource,
                 managerUrl: '/x',
                 only: ['posts'],
@@ -161,7 +168,7 @@ describe('RelationManagerForm', () => {
         const names = () =>
             within(footer)
                 .getAllByRole('button')
-                .map((button) => button.textContent);
+                .map((button) => textOf(button));
         expect(names()).toEqual(['Cancel', 'Next']);
         expect(next.closest('form')).toBe((await screen.findByLabelText(/Title/)).closest('form'));
         expect(next).toHaveProperty('type', 'submit');

@@ -32,3 +32,6 @@ export const html = (markup: string) => createRawSnippet(() => ({ render: () => 
 
 // What an element says, without the spaces that its component's markup leaves between its parts.
 export const textOf = (element: Element | null | undefined) => element?.textContent?.replaceAll(/\s+/g, ' ').trim();
+
+// Where a link leads within the page's origin, which Inertia writes into the address of each of its links.
+export const pathOf = (link: Element) => link.getAttribute('href')?.replace(window.location.origin, '');

@@ -2,7 +2,8 @@
 import type { ActivityEntry } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen } from '@testing-library/svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ActivityChanges } from '@/components/activity-timeline';
 import RestoreDialog from '@/components/activity/restore-dialog.svelte';
@@ -29,7 +30,7 @@ const entry = {
 
 it('offers Restore on each change that the viewer may restore', async () => {
     const restore = vi.fn();
-    await render(() => node(ActivityChanges, { changes: entry.changes, canRestore: true, onRestore: restore }));
+    await render(() => part(ActivityChanges, { changes: entry.changes, canRestore: true, onRestore: restore }));
     expect(screen.queryByRole('button', { name: 'Restore Tags' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Restore Excerpt' }));
     expect(restore).toHaveBeenCalledExactlyOnceWith('excerpt');
@@ -44,7 +45,7 @@ it('chooses the earlier values, and restores those the user keeps chosen at the 
         ],
         version: 4,
     };
-    await render(() => node(RestoreDialog, { entry, preview, onClose: () => {} }));
+    await render(() => part(RestoreDialog, { entry, preview, onClose: () => {} }));
     expect(await screen.findByRole('alertdialog', { name: 'Restore earlier values' })).toBeTruthy();
     const earlier = screen.getAllByRole('radio', { name: 'Restore earlier' });
     expect(earlier.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'true']);
@@ -58,7 +59,7 @@ it("shows a field's refusal under it", async () => {
         options?.onError?.({ title: "You can't change Title" }),
     );
     const preview = { changes: [{ field: 'title', label: 'Title', old: 'TS6!!', new: 'TypeScript 6 in practice' }] };
-    await render(() => node(RestoreDialog, { entry, preview, onClose: () => {} }));
+    await render(() => part(RestoreDialog, { entry, preview, onClose: () => {} }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
     expect(await screen.findByText("You can't change Title")).toBeTruthy();
 });

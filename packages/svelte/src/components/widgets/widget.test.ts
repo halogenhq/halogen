@@ -4,7 +4,9 @@ import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draw, node } from '@/test/nodes.svelte';
+import { draw } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import { tick, type Component } from 'svelte';
 import StatsOverviewWidget from '@/components/widgets/stats-overview.svelte';
 import { Widgets } from '@/components/widgets/widget';
@@ -20,8 +22,8 @@ vi.mock('@inertiajs/svelte', async (original) => {
 let mounted: (() => void)[] = [];
 
 // What the mount changes, such as a phone's layout, shows in the next tick.
-async function render(part: Component<any>, props: object) {
-    const { container, unmount } = draw(() => node(part, props));
+async function render(view: Component<any>, props: object) {
+    const { container, unmount } = draw(() => part(view, props));
     mounted.push(unmount);
     await tick();
     return { container };
@@ -172,7 +174,7 @@ describe('Widgets', () => {
             widgets: [{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }],
         });
         const hide = await screen.findByRole('button', { name: 'Hide Posts' });
-        expect(hide.closest('[data-halogen-card]')?.querySelector('h2')?.textContent).toBe('Posts');
+        expect(textOf(hide.closest('[data-halogen-card]')?.querySelector('h2'))).toBe('Posts');
         expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
         await fireEvent.click(hide);
         expect(screen.queryByRole('application')).toBeNull();
@@ -191,7 +193,7 @@ describe('Widgets', () => {
 
 const figureOf = (label: string) =>
     screen.getByText(label).closest('[data-halogen-stat]')!.querySelector<HTMLElement>('[role="definition"]')!;
-const shown = (label: string) => figureOf(label).textContent;
+const shown = (label: string) => textOf(figureOf(label));
 
 describe('StatsOverviewWidget', () => {
     it('shows an amount of money in its currency, and a missing figure as a dash', async () => {
@@ -286,7 +288,7 @@ describe('StatsOverviewWidget', () => {
             },
         });
         const published = screen.getByRole('link', { name: 'Published' });
-        expect(published.getAttribute('href')).toBe('/admin/posts?tab=published');
+        expect(pathOf(published)).toBe('/admin/posts?tab=published');
         const tile = published.closest('[data-halogen-stat]')!;
         expect(tile.querySelector('[role="term"] svg')).toBeTruthy();
         expect(within(tile as HTMLElement).getByText('+12% vs the previous 30 days')).toBeTruthy();
@@ -329,10 +331,10 @@ describe('StatsOverviewWidget', () => {
             },
         });
         expect(figureOf('New subscribers').getAttribute('role')).toBe('definition');
-        expect(figureOf('New subscribers').firstElementChild?.textContent).toBe('38');
+        expect(textOf(figureOf('New subscribers').firstElementChild)).toBe('38');
         expect(figureOf('New subscribers').querySelector('svg')).not.toBeNull();
         expect(figureOf('Upcoming meetups').getAttribute('role')).toBe('definition');
-        expect(figureOf('Upcoming meetups').firstElementChild?.textContent).toBe('3');
+        expect(textOf(figureOf('Upcoming meetups').firstElementChild)).toBe('3');
         expect(figureOf('Upcoming meetups').querySelector('svg')).toBeNull();
     });
 
@@ -351,11 +353,11 @@ describe('StatsOverviewWidget', () => {
             prop: 'widget:audience-overview',
         });
         const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
-        expect(picker.textContent).toBe('Last 30 days');
+        expect(textOf(picker)).toBe('Last 30 days');
         expect(screen.getByText('+12% vs the previous 30 days')).toBeTruthy();
         await fire('start', 'patch');
         await fireEvent.keyDown(picker, { key: 'ArrowDown' });
-        expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        expect(screen.getAllByRole('option').map((option) => textOf(option))).toEqual([
             'Last 7 days',
             'Last 30 days',
             'Last 90 days',
@@ -404,7 +406,7 @@ describe('StatsOverviewWidget', () => {
             prop: 'widget:audience-overview',
         });
         const link = screen.getByRole('link', { name: 'New subscribers' });
-        expect(link.getAttribute('href')).toBe('/admin/forge/subscribers');
+        expect(pathOf(link)).toBe('/admin/forge/subscribers');
         const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
         expect(link.contains(picker)).toBe(false);
     });

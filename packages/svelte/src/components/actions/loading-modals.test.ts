@@ -3,7 +3,9 @@ import type { Action, Component } from '@halogenhq/core';
 import { http } from '@inertiajs/svelte';
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { cleanup, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionModal } from '@/components/actions/action-modal';
 import ViewModal from '@/components/actions/view-modal.svelte';
@@ -38,7 +40,7 @@ const modal = { open: true, finalFocus: () => null, onClosed: () => {} };
 
 async function show(action: Action) {
     await render(() =>
-        node(ActionModal, {
+        part(ActionModal, {
             action,
             name: action.name,
             url: `/admin/posts/12/actions/${action.name}`,
@@ -78,7 +80,7 @@ describe('a modal that reads its record', () => {
         await tick();
         await waitFor(() => expect(dialog.querySelector('[data-slot=skeleton]')).toBeNull());
         expect(dialog.getAttribute('aria-describedby')).toBe(within(dialog).getByRole('heading').id);
-        expect(dialog.textContent).not.toContain('Are you sure');
+        expect(textOf(dialog)).not.toContain('Are you sure');
     });
 
     it("is described by the record's own words once they arrive", async () => {
@@ -92,7 +94,7 @@ describe('a modal that reads its record', () => {
 
     it('names the record that it views while the record loads', async () => {
         await render(() =>
-            node(ViewModal, { resourceUrl: '/admin/posts', recordKey: '12', record: 'Hello', ...modal }),
+            part(ViewModal, { resourceUrl: '/admin/posts', recordKey: '12', record: 'Hello', ...modal }),
         );
         await vi.dynamicImportSettled();
         await tick();

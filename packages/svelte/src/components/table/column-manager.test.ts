@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { defaultLayout, type Column, type TableLayout } from '@halogenhq/core';
 import { fireEvent, screen, within } from '@testing-library/svelte';
-import { box, cleanup, component, node, render } from '@/test/nodes.svelte';
+import { box, cleanup, render } from '@/test/draw.svelte';
+import { textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColumnManager } from '@/components/table/column-manager';
 
@@ -19,19 +21,19 @@ async function manager(title?: string, shown = columns) {
     const Managed = component(() => {
         const layout = box(defaultLayout(shown));
         return () =>
-            node(ColumnManager, {
+            part(ColumnManager, {
                 columns: shown,
-                layout: layout.value,
+                layout: layout.current,
                 defaultLayout: defaultLayout(shown),
                 measure: () => 120,
                 title,
                 onLayout: (next: TableLayout) => {
                     onChange(next);
-                    layout.value = next;
+                    layout.current = next;
                 },
             });
     });
-    await render(() => node(Managed));
+    await render(() => part(Managed));
     const list = within(screen.getByRole('list', { name: 'Columns' }));
     return { list, onChange, order: () => list.getAllByRole('listitem').map((item) => item.dataset.column) };
 }
@@ -93,7 +95,7 @@ describe('ColumnManager', () => {
         expect(order()).toEqual(['column_7']);
         expect(list.queryByRole('button', { name: 'Reorder Column 7' })).toBeNull();
         await fireEvent.input(search, { target: { value: 'nothing' } });
-        expect(screen.getByRole('status').textContent).toBe('No column matches');
+        expect(textOf(screen.getByRole('status'))).toBe('No column matches');
     });
 
     it("shows each icon's name in a tooltip (UX-073)", async () => {
@@ -102,7 +104,7 @@ describe('ColumnManager', () => {
             const button = list.getByRole('button', { name });
             const tooltip = document.getElementById(button.getAttribute('aria-labelledby') ?? '');
             expect(tooltip?.getAttribute('role')).toBe('tooltip');
-            expect(tooltip?.textContent).toBe(name);
+            expect(textOf(tooltip)).toBe(name);
         }
     });
 });

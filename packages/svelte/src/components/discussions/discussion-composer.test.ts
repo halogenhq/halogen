@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from '@testing-library/svelte';
-import { box, cleanup, component, node, render } from '@/test/nodes.svelte';
+import { box, cleanup, render } from '@/test/draw.svelte';
+import { component, part } from '@/test/parts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DiscussionComposer from '@/components/discussions/discussion-composer.svelte';
@@ -46,10 +47,14 @@ type Send = (body: string, mentions: Array<number | string>) => Promise<boolean>
 const Composer = component(({ send }: { send: Send }) => {
     const value = box('');
     return () =>
-        node(DiscussionComposer, {
+        part(DiscussionComposer, {
             url: '/admin/posts/1/discussion',
-            modelValue: value.value,
-            'onUpdate:modelValue': (next: string) => (value.value = next),
+            get value() {
+                return value.current;
+            },
+            set value(next) {
+                value.current = next;
+            },
             send,
             label: 'Message',
             placeholder: 'Write a message',
@@ -61,7 +66,7 @@ describe('DiscussionComposer', () => {
     it('mentions a user the server finds after @, inserts the name, and sends whom it mentions', async () => {
         const user = userEvent.setup();
         const send = vi.fn(async () => true);
-        await render(() => node(Composer, { send }));
+        await render(() => part(Composer, { send }));
         const box = screen.getByRole('textbox', { name: 'Message' });
         await user.click(box);
         expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled')).toBe('true');
@@ -85,7 +90,7 @@ describe('DiscussionComposer', () => {
     it('closes the list on Escape, keeps the text, and leaves Enter to the text box', async () => {
         const user = userEvent.setup();
         const send = vi.fn(async () => true);
-        await render(() => node(Composer, { send }));
+        await render(() => part(Composer, { send }));
         const box = screen.getByRole('textbox', { name: 'Message' });
         await user.click(box);
         await user.keyboard('@mi');
@@ -100,7 +105,7 @@ describe('DiscussionComposer', () => {
 
     it('says when nobody who can see the discussion matches', async () => {
         const user = userEvent.setup();
-        await render(() => node(Composer, { send: vi.fn(async () => true) }));
+        await render(() => part(Composer, { send: vi.fn(async () => true) }));
         await user.click(screen.getByRole('textbox', { name: 'Message' }));
         await user.keyboard('@zz');
         expect(await screen.findByText('No match among people who can see this')).toBeTruthy();

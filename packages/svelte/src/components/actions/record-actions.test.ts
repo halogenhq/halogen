@@ -5,7 +5,9 @@ import { http, router } from '@inertiajs/svelte';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { cleanup, component, node, render } from '@/test/nodes.svelte';
+import { cleanup, render } from '@/test/draw.svelte';
+import { pathOf, textOf } from '@/test/events';
+import { component, part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
@@ -68,7 +70,7 @@ async function renderActions(
     const Row = component(() => {
         const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts', defaults }));
         return () => [
-            node(RecordActions, {
+            part(RecordActions, {
                 items,
                 states,
                 resource,
@@ -78,10 +80,10 @@ async function renderActions(
                 view: 'link',
                 tableProp,
             }),
-            node(ActionRunnerModal, { runner }),
+            part(ActionRunnerModal, { runner }),
         ];
     });
-    await render(() => node(Row));
+    await render(() => part(Row));
 }
 
 async function openMenu(trigger: HTMLElement) {
@@ -119,7 +121,7 @@ describe('RowActions', () => {
         const Row = component(() => {
             const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts' }));
             return () => [
-                node(RowActions, {
+                part(RowActions, {
                     items,
                     states,
                     resource,
@@ -131,16 +133,16 @@ describe('RowActions', () => {
                     reserved: { primary: true, menu: true },
                     selected: { isEmpty: selected.length === 0, keys: () => selected },
                 }),
-                node(ActionRunnerModal, { runner }),
+                part(ActionRunnerModal, { runner }),
             ];
         });
-        await render(() => node(Row));
+        await render(() => part(Row));
     }
 
     it('keeps the room of an action that the row leaves out, which another row shows', async () => {
         await renderRow({ edit: {}, delete: {} });
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-        expect(document.querySelector('.invisible[aria-hidden]')?.textContent).toBe('Publish');
+        expect(textOf(document.querySelector('.invisible[aria-hidden]'))).toBe('Publish');
         expect(screen.getByRole('button', { name: 'Open actions for Hello' })).not.toBeNull();
     });
 
@@ -150,7 +152,7 @@ describe('RowActions', () => {
         const Row = component((props: { selected: string[] }) => {
             const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts' }));
             return () =>
-                node(RowActions, {
+                part(RowActions, {
                     items: [copy],
                     states: { copy: {} },
                     resource,
@@ -163,9 +165,9 @@ describe('RowActions', () => {
                     selected: { isEmpty: props.selected.length === 0, keys: () => props.selected },
                 });
         });
-        const { rerender } = await render(() => node(Row, { selected: [] }));
+        const { rerender } = await render(() => part(Row, { selected: [] }));
         expect(screen.getByRole('button', { name: 'Copy' }).getAttribute('aria-disabled')).toBe('true');
-        await rerender(() => node(Row, { selected: ['2', '3'] }));
+        await rerender(() => part(Row, { selected: ['2', '3'] }));
         await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/copy', { posts: ['2', '3'] }, expect.anything());
     });
@@ -195,7 +197,7 @@ describe('RecordActions', () => {
         const trigger = screen.getByRole('button', { name: 'Archive' });
         await fireEvent.click(trigger);
         expect(trigger.getAttribute('aria-busy')).toBe('true');
-        expect(trigger.textContent).toBe('Archive');
+        expect(textOf(trigger)).toBe('Archive');
         expect(trigger.querySelector('svg')!.classList).toContain('absolute');
     });
 
@@ -323,7 +325,7 @@ describe('RecordActions', () => {
         expect(screen.getByText('Hand the post over')).not.toBeNull();
         expect(screen.getByText('The new author can edit it.')).not.toBeNull();
         expect(screen.getByLabelText(/Reason/)).not.toBeNull();
-        expect(dialog.querySelector('button[type="submit"]')?.textContent).toBe('Change author');
+        expect(textOf(dialog.querySelector('button[type="submit"]'))).toBe('Change author');
     });
 
     it('names an icon button by its label and keeps a disabled action focusable', async () => {
@@ -331,7 +333,7 @@ describe('RecordActions', () => {
             archive: { disabled: true, tooltip: 'Archived notes stay.' },
         });
         const button = screen.getByRole('button', { name: 'Archive' });
-        expect(button.textContent).toBe('');
+        expect(textOf(button)).toBe('');
         expect(button.getAttribute('aria-disabled')).toBe('true');
     });
 
@@ -339,9 +341,7 @@ describe('RecordActions', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         await renderActions([archive], { archive: { disabled: true, tooltip: 'Archived notes stay.' } });
         const button = screen.getByRole('button', { name: 'Archive' });
-        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(
-            'Archived notes stay.',
-        );
+        expect(textOf(document.getElementById(button.getAttribute('aria-describedby')!))).toBe('Archived notes stay.');
         await fireEvent.click(button);
         expect(await screen.findByRole('dialog')).toHaveProperty('textContent', 'Archived notes stay.');
         expect(post).not.toHaveBeenCalled();
@@ -355,7 +355,7 @@ describe('RecordActions', () => {
         expect(screen.getAllByRole('button', { name: 'Open actions' })).toHaveLength(1);
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         const items = await screen.findAllByRole('menuitem');
-        expect(items.map((item) => item.textContent)).toEqual(['Open original']);
+        expect(items.map((item) => textOf(item))).toEqual(['Open original']);
         expect(items[0].getAttribute('href')).toBe('https://example.com/hello');
         expect(items[0].getAttribute('target')).toBe('_blank');
         expect(items[0].getAttribute('rel')).toBe('noopener noreferrer');
@@ -373,8 +373,8 @@ describe('RecordActions', () => {
         });
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         const items = await screen.findAllByRole('menuitem');
-        expect(items.map((item) => item.textContent)).toEqual(['Edit', 'Delete']);
-        expect(items[0].getAttribute('href')).toBe('/admin/posts/1/edit');
+        expect(items.map((item) => textOf(item))).toEqual(['Edit', 'Delete']);
+        expect(pathOf(items[0])).toBe('/admin/posts/1/edit');
     });
 
     it('shows a disabled page action as a disabled button, in a row or a menu', async () => {
@@ -395,11 +395,11 @@ describe('RecordActions', () => {
     it('shows a bulk group as a "Bulk actions" button, with the labels of actions on the selection', async () => {
         const onRun = vi.fn();
         await render(() =>
-            node(ActionGroupMenu, { group: { group: [destroy] }, states: { delete: {} }, onRun, bulk: true }),
+            part(ActionGroupMenu, { group: { group: [destroy] }, states: { delete: {} }, onRun, bulk: true }),
         );
         await openMenu(screen.getByRole('button', { name: 'Bulk actions' }));
         const [item] = await screen.findAllByRole('menuitem');
-        expect(item.textContent).toBe('Delete');
+        expect(textOf(item)).toBe('Delete');
         await fireEvent.click(item);
         expect(onRun).toHaveBeenCalledWith(destroy, expect.anything());
     });
@@ -409,7 +409,7 @@ describe('RecordActions', () => {
         await renderActions([destroy], { delete: {} });
         await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
-        expect(dialog.textContent).toContain("This can't be undone");
+        expect(textOf(dialog)).toContain("This can't be undone");
         // So that Enter deletes nothing before the user reads what goes.
         await waitFor(() =>
             expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),
@@ -437,7 +437,7 @@ describe('RecordActions', () => {
             },
         );
         await fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-        expect((await screen.findByRole('alertdialog', { name: 'Discard this post?' })).textContent).toContain(
+        expect(textOf(await screen.findByRole('alertdialog', { name: 'Discard this post?' }))).toContain(
             'Its comments stay.',
         );
     });
@@ -464,7 +464,7 @@ describe('RecordActions', () => {
         await renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
         await fireEvent.click(screen.getByRole('button', { name: 'Look inside' }));
         const dialog = await screen.findByRole('dialog', { name: 'The post' });
-        expect(dialog.textContent).toContain('As readers see it.');
+        expect(textOf(dialog)).toContain('As readers see it.');
         expect(dialog.getAttribute('data-side')).toBe('right');
     });
 
@@ -574,7 +574,7 @@ describe('RecordActions', () => {
         const dialog = await screen.findByRole('dialog');
         const row = dialog.querySelector('[data-toolbar-item]')!.parentElement!;
         const items = [...row.querySelectorAll('[data-toolbar-item]')];
-        expect(items.map((item) => item.textContent)).toEqual(['Cancel', 'Preview']);
+        expect(items.map((item) => textOf(item))).toEqual(['Cancel', 'Preview']);
         expect(items.map((item) => item.hasAttribute('data-overflow'))).toEqual([false, true]);
         expect(row.lastElementChild?.hasAttribute('data-toolbar-primary')).toBe(true);
         expect(within(row.lastElementChild as HTMLElement).getByRole('button', { name: 'Change author' })).toBeTruthy();
@@ -612,7 +612,7 @@ describe('RecordActions', () => {
         const disabled = within(dialog).getByRole('button', { name: 'Schedule instead' });
         expect(disabled.getAttribute('aria-disabled')).toBe('true');
         const reason = document.getElementById(disabled.getAttribute('aria-describedby') ?? '');
-        expect(reason?.textContent).toBe('Only editors schedule posts.');
+        expect(textOf(reason)).toBe('Only editors schedule posts.');
         await fireEvent.click(disabled);
         expect(request).toHaveBeenCalledTimes(1);
         await fireEvent.click(within(dialog).getByRole('button', { name: 'Feature instead' }));
@@ -629,7 +629,7 @@ describe('RecordActions', () => {
         await fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
         const footerBand = (await screen.findByRole('dialog')).querySelector('[data-slot="dialog-footer"]')!;
         expect(footerBand.querySelector('[data-toolbar-item]')).toBeNull();
-        expect([...footerBand.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+        expect([...footerBand.querySelectorAll('button')].map((button) => textOf(button))).toEqual([
             'Cancel',
             'Preview',
             'Change author',
@@ -642,7 +642,7 @@ function windowWidth(px: number) {
 }
 
 async function triggerClasses(action: Action, view: ActionView) {
-    await render(() => node(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} }));
+    await render(() => part(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} }));
     const trigger = screen.getByRole('button', { name: action.label ?? '' });
     cleanup();
     return trigger.className;
@@ -654,7 +654,7 @@ describe('ActionTrigger', () => {
     it.each(COLORS)('fills a button in %s, or outlines it with `outlined`', async (color) => {
         const look = async (action: Action) => {
             await render(() =>
-                node(ActionTrigger, { action, state: {}, view: 'button', running: false, onRun: () => {} }),
+                part(ActionTrigger, { action, state: {}, view: 'button', running: false, onRun: () => {} }),
             );
             const { halogenButton, halogenColor } = screen.getByRole('button', { name: 'Archive' }).dataset;
             cleanup();
@@ -674,7 +674,7 @@ describe('ActionTrigger', () => {
     // P72 audit 6: a row's action recedes unless its color means something.
     it('draws a link without a color as a neutral ghost button, which names no color', async () => {
         await render(() =>
-            node(ActionTrigger, { action: archive, state: {}, view: 'link', running: false, onRun: () => {} }),
+            part(ActionTrigger, { action: archive, state: {}, view: 'link', running: false, onRun: () => {} }),
         );
         const trigger = screen.getByRole('button', { name: 'Archive' });
         expect(trigger.className).not.toMatch(/(^|\s)color-|underline-offset|(^|\s)px-0(\s|$)/);
@@ -685,7 +685,7 @@ describe('ActionTrigger', () => {
     // P72 audit 14: a built-in's icon stands for its label or marks a menu's item; beside a label it says nothing more.
     it("draws a built-in's icon on an icon button and in a menu, never beside its label, and a host's everywhere", async () => {
         const icon = async (view: ActionView, action: Action = edit) => {
-            await render(() => node(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} }));
+            await render(() => part(ActionTrigger, { action, state: {}, view, running: false, onRun: () => {} }));
             const svg = screen.getByRole('button', { name: action.label }).querySelector('svg');
             cleanup();
             return svg !== null;
@@ -706,7 +706,7 @@ describe('ActionTrigger', () => {
         const Card = component((props: { action: Action }) => {
             const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts' }));
             return () =>
-                node(RowActions, {
+                part(RowActions, {
                     items: [props.action],
                     states: { [props.action.name]: {} },
                     resource,
@@ -719,16 +719,16 @@ describe('ActionTrigger', () => {
                     inline: true,
                 });
         });
-        const { rerender } = await render(() => node(Card, { action: { ...archive, view: 'link' } }));
+        const { rerender } = await render(() => part(Card, { action: { ...archive, view: 'link' } }));
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes.filter((name) => name.startsWith('color-'))).toEqual([]);
-        await rerender(() => node(Card, { action: { ...archive, view: 'link', color: 'success' } }));
+        await rerender(() => part(Card, { action: { ...archive, view: 'link', color: 'success' } }));
         expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('color-success');
     });
 
     it('sizes a trigger, puts its icon after its label, and shows a count after them', async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: {
                     ...archive,
                     icon: 'pencil',
@@ -744,10 +744,10 @@ describe('ActionTrigger', () => {
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
         expect(trigger.dataset.size).toBe('lg');
-        expect(trigger.firstElementChild?.textContent).toBe('Archive');
+        expect(textOf(trigger.firstElementChild)).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;
-        expect(badge.textContent).toBe('3 Three waiting');
+        expect(textOf(badge)).toBe('3 Three waiting');
         expect(badge.className).toContain('color-warning');
         expect(badge.className).not.toContain('absolute');
         expect(badge.className).toContain('text-xs font-medium');
@@ -756,7 +756,7 @@ describe('ActionTrigger', () => {
     // P72: on a labelled button the corner's ring met the next button and covered the label's descender.
     it("shows an icon button's count on its corner, where it has no room after a label", async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: { ...archive, icon: 'pencil', badge: { label: '3', color: 'warning' } },
                 state: {},
                 view: 'iconButton',
@@ -765,13 +765,13 @@ describe('ActionTrigger', () => {
             }),
         );
         const badge = screen.getByRole('button', { name: 'Archive' }).lastElementChild as HTMLElement;
-        expect(badge.textContent).toBe('3');
+        expect(textOf(badge)).toBe('3');
         expect(badge.className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'ring-card']));
     });
 
     it('shows the count of a badge after its label, where it covers none of it', async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: { ...archive, label: 'Pending', icon: 'clock', badge: { label: '40', color: 'warning' } },
                 state: {},
                 view: 'badge',
@@ -781,8 +781,8 @@ describe('ActionTrigger', () => {
         );
         const trigger = screen.getByRole('button', { name: /Pending/ });
         const [, label, count] = trigger.children;
-        expect(label.textContent).toBe('Pending');
-        expect(count.textContent).toBe('40');
+        expect(textOf(label)).toBe('Pending');
+        expect(textOf(count)).toBe('40');
         expect(count.className).not.toContain('absolute');
         expect(count.className).toContain('text-xs font-medium');
         expect(count.className).toContain('color-warning');
@@ -790,7 +790,7 @@ describe('ActionTrigger', () => {
 
     it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: { ...archive, icon: 'pencil', labeledFrom: 'md' },
                 state: {},
                 view: 'button',
@@ -804,7 +804,7 @@ describe('ActionTrigger', () => {
 
     it('shows the label of an action without an icon at every width, with no tooltip to stand for it', async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: { ...publish, labeledFrom: '4xl' },
                 state: {},
                 view: 'link',
@@ -813,7 +813,7 @@ describe('ActionTrigger', () => {
             }),
         );
         const trigger = screen.getByRole('button', { name: 'Publish' });
-        expect(trigger.textContent).toBe('Publish');
+        expect(textOf(trigger)).toBe('Publish');
         expect(trigger.querySelector('span')?.className).toBe('');
         expect(trigger.hasAttribute('aria-label')).toBe(false);
         expect(trigger.querySelector('svg')).toBeNull();
@@ -821,7 +821,7 @@ describe('ActionTrigger', () => {
 
     it("swaps a built-in's icon for its label from `labeledFrom`, never drawing both", async () => {
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: { ...edit, labeledFrom: '4xl' },
                 state: {},
                 view: 'link',
@@ -837,7 +837,7 @@ describe('ActionTrigger', () => {
     it("words, draws and colors the trigger as the record's state says", async () => {
         const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false, icon: 'pin' };
         await render(() =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action: feature,
                 state: { label: 'Unfeature', icon: 'pin-off', color: 'gray', badge: { label: '1' } },
                 view: 'button',
@@ -846,13 +846,13 @@ describe('ActionTrigger', () => {
             }),
         );
         const trigger = screen.getByRole('button', { name: /Unfeature/ });
-        expect(trigger.textContent).toBe('Unfeature1');
+        expect(textOf(trigger)).toBe('Unfeature 1');
     });
 
     it("names a relation manager's create by the model it makes", async () => {
         const create: Action = { name: 'create', label: 'New review', requiresConfirmation: false, icon: 'plus' };
         const trigger = (action: Action) =>
-            node(ActionTrigger, {
+            part(ActionTrigger, {
                 action,
                 state: {},
                 view: 'button',
@@ -870,7 +870,7 @@ describe('ActionTrigger', () => {
 describe('ActionGroupMenu', () => {
     it('sets its sections apart, headed by their labels, and opens where the group places it', async () => {
         await render(() =>
-            node(ActionGroupMenu, {
+            part(ActionGroupMenu, {
                 group: {
                     group: [archive, { group: [publish], label: 'Review' }, destroy],
                     dropdownPlacement: 'top-start',
@@ -887,17 +887,13 @@ describe('ActionGroupMenu', () => {
         expect(menu.getAttribute('data-align')).toBe('start');
         expect(screen.getAllByRole('separator')).toHaveLength(2);
         expect(screen.getByText('Review')).not.toBeNull();
-        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-            'Archive',
-            'Publish',
-            'Delete',
-        ]);
+        expect(screen.getAllByRole('menuitem').map((item) => textOf(item))).toEqual(['Archive', 'Publish', 'Delete']);
     });
 
     it("aligns a section's label with its items at the start, in a cell that aligns at the end (B11)", async () => {
         await render(() =>
-            node('div', { class: 'text-end' }, [
-                node(ActionGroupMenu, {
+            part('div', { class: 'text-end' }, [
+                part(ActionGroupMenu, {
                     group: { group: [archive, { group: [publish], label: 'Review' }] },
                     states: { archive: {}, publish: {} },
                     onRun: () => {},
@@ -913,7 +909,7 @@ describe('ActionGroupMenu', () => {
 
     it('leaves out a section whose actions the record shows none of', async () => {
         await render(() =>
-            node(ActionGroupMenu, {
+            part(ActionGroupMenu, {
                 group: { group: [archive, { group: [publish], label: 'Review' }] },
                 states: { archive: {} },
                 onRun: () => {},
@@ -929,7 +925,7 @@ describe('ActionGroupMenu', () => {
         const onRun = vi.fn();
         const approve: Action = { ...archive, icon: 'check', view: 'iconButton', color: 'success' };
         await render(() =>
-            node(ActionGroupMenu, {
+            part(ActionGroupMenu, {
                 group: { group: [approve, publish], buttonGroup: true },
                 states: { archive: {}, publish: {} },
                 onRun,
@@ -947,7 +943,7 @@ describe('ActionGroupMenu', () => {
     it("renders a button group's tooltips and menus beside it, so its last button keeps its corner (UX-036, U9)", async () => {
         const approve: Action = { ...archive, icon: 'check', view: 'iconButton' };
         await render(() =>
-            node(ActionGroupMenu, {
+            part(ActionGroupMenu, {
                 group: { group: [approve, publish, { group: [edit], label: 'More' }], buttonGroup: true },
                 states: { archive: {}, publish: {}, edit: {} },
                 onRun: () => {},
@@ -1046,9 +1042,9 @@ describe('Deep links', () => {
         window.history.replaceState({}, '', address);
         const List = component(() => {
             const runner = useActionRunner(() => ({ slug: 'posts', resourceUrl: '/admin/posts', deepLinks: actions }));
-            return () => node(ActionRunnerModal, { runner });
+            return () => part(ActionRunnerModal, { runner });
         });
-        await render(() => node(List));
+        await render(() => part(List));
     }
 
     it("opens the action's modal on the record once the server authorizes it, and drops the link", async () => {

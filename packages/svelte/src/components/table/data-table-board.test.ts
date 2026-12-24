@@ -2,7 +2,8 @@
 import type { Column, Resource, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { cleanup, node, render, showPage } from '@/test/nodes.svelte';
+import { cleanup, render, showPage } from '@/test/draw.svelte';
+import { part } from '@/test/parts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataTable from '@/components/table/data-table.svelte';
 import type { DataTableProps } from '@/components/table/data-table-props';
@@ -45,7 +46,7 @@ async function renderBoard(columns: Column[], props: Partial<DataTableProps> = {
         },
     } as unknown as Resource;
     const board = (data: ResourceRecord[]) =>
-        node(DataTable, {
+        part(DataTable, {
             resource,
             records: { data, per_page: 10, total: 1 } as never,
             boardColumns: [
