@@ -803,7 +803,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 // allTags opens the tags' list, where an editor deletes a tag and reads how
 // many posts carry it.
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
-	return action.NewResourceURLAction("Tags").Label("Tags").Icon(schema.IconTags).
+	return action.NewResourceURLAction("Tags").Label("Tags").
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return widgets.NewListURL(tags).URL(ctx)
 		}).
@@ -954,7 +954,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").Icon(schema.IconRefreshCw).PastLabel("Synced the partner feed").
+	return d.Label("Sync partner feed").PastLabel("Synced the partner feed").
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

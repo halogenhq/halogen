@@ -11,7 +11,6 @@ use Halogen\Action\Definition;
 use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\ResourceAction;
-use Halogen\Schema\Icon;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -33,7 +32,6 @@ final class SyncPartnerFeed extends ResourceAction
     {
         return $action
             ->label(__('Sync partner feed'))
-            ->icon(Icon::RefreshCw)
             ->pastLabel(__('Synced the partner feed'))
             ->requiresConfirmation()
             ->modalDescription(__("New articles become drafts, and those already filed take the feed's title and teaser."));

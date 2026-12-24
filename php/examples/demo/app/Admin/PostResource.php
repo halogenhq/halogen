@@ -569,7 +569,7 @@ class PostResource extends Resource
         return [
             SyncPartnerFeed::class,
             ImportAction::make(),
-            UrlAction::make('Tags')->label(__('Tags'))->icon(Icon::Tags)->url('tags')->visibleFor('viewAny', Tag::class),
+            UrlAction::make('Tags')->label(__('Tags'))->url('tags')->visibleFor('viewAny', Tag::class),
         ];
     }
 
