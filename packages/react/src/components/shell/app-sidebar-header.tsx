@@ -119,7 +119,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
                 />
             )}
             {/* On a coarse pointer the gaps keep the hit areas of the bar's 28 px buttons from overlapping. */}
-            <div className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4">
+            <div className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4 max-md:has-data-[slot=render-hook]:min-w-0 max-md:has-data-[slot=render-hook]:shrink">
                 {/* A phone's bar keeps its room for the page's name: the sidebar over the page shows the badge. */}
                 <EnvironmentBadge chip="max-sm:hidden" className="max-sm:absolute" />
                 <RenderHook hook="globalSearchBefore" />
@@ -240,7 +240,7 @@ export function PageBreadcrumbs({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-11 pointer-coarse:min-w-11"
+                    className="min-w-7 shrink-999 flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-11 pointer-coarse:min-w-11"
                     aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >

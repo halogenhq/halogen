@@ -11,7 +11,8 @@ export function fitActions(cell: HTMLElement, toolbar: HTMLElement, taken: (room
         .filter((child) => child !== toolbar && !child.hasAttribute('popover'))
         .map((child) => child.getBoundingClientRect().width)
         .reduce((sum, width) => sum + (width && width + gap), 0);
+    const own = taken(row.clientWidth * ACTIONS_SHARE - beside);
     // A pixel more, since the toolbar reads its room in whole pixels.
-    const width = Math.ceil(beside + taken(row.clientWidth * ACTIONS_SHARE - beside)) + 1;
-    row.style.setProperty('--actions-width', `${width}px`);
+    row.style.setProperty('--actions-width', `${Math.ceil(beside + own) + 1}px`);
+    row.style.setProperty('--toolbar-width', `${Math.ceil(own)}px`);
 }

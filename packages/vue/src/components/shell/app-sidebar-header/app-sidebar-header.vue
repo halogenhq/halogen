@@ -72,7 +72,9 @@ const isSidebarHidden = computed(
             :with-title="isHeadingPast && isSidebarHidden"
         />
         <!-- On a coarse pointer the gaps keep the hit areas of the bar's 28 px buttons from overlapping. -->
-        <div class="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4">
+        <div
+            class="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4 max-md:has-data-[slot=render-hook]:min-w-0 max-md:has-data-[slot=render-hook]:shrink"
+        >
             <!-- A phone's bar keeps its room for the page's name: the sidebar over the page shows the badge. -->
             <EnvironmentBadge chip="max-sm:hidden" class="max-sm:absolute" />
             <RenderHook hook="globalSearchBefore" />

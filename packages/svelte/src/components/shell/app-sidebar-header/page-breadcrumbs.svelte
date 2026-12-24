@@ -82,7 +82,7 @@
         <Button
             variant="ghost"
             size="sm"
-            class="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-11 pointer-coarse:min-w-11"
+            class="min-w-7 shrink-999 flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-11 pointer-coarse:min-w-11"
             aria-label={t('layout.back', { title: back.title })}
         >
             {#snippet render({ props })}

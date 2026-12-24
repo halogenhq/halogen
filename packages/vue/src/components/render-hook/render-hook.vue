@@ -3,6 +3,9 @@ import type { RenderHook as Hook } from '@halogenhq/core';
 import { cn } from '@/lib/cn';
 
 const BAR = 'flex items-center gap-2 *:contents';
+// A phone's top bar keeps its own buttons in view: the name of the page above gives way first, then the place at the
+// bar's start, then the others, each of which scrolls sideways.
+const TOPBAR = cn(BAR, 'max-md:no-scrollbar max-md:-m-1 max-md:min-w-0 max-md:overflow-x-auto max-md:p-1');
 const COLUMN = 'flex flex-col gap-2';
 const FIELDS = 'flex flex-col gap-4';
 const SECTIONS = 'flex flex-col gap-3 sm:gap-5';
@@ -24,12 +27,12 @@ const PLACES: Record<Hook, string | null> = {
     sidebarNavEnd: cn(COLUMN, 'p-2'),
     userMenuBefore: COLUMN,
     userMenuAfter: COLUMN,
-    topbarStart: BAR,
-    topbarEnd: BAR,
+    topbarStart: cn(TOPBAR, 'max-md:shrink-99'),
+    topbarEnd: TOPBAR,
     tenantMenuBefore: TENANT,
     tenantMenuAfter: TENANT,
-    globalSearchBefore: BAR,
-    globalSearchAfter: BAR,
+    globalSearchBefore: TOPBAR,
+    globalSearchAfter: TOPBAR,
     contentBefore: SECTIONS,
     contentAfter: SECTIONS,
     pageHeaderHeadingBefore: cn(COLUMN, 'mb-1'),

@@ -49,7 +49,7 @@ const hasDescription = () => !!description || !!slots.description;
                     cn(
                         'grid min-w-0 gap-x-4 gap-y-0.5 sm:gap-y-1',
                         $slots.actions &&
-                            'grid-cols-[minmax(0,1fr)_fit-content(50%)] sm:grid-cols-[minmax(0,max-content)_minmax(var(--actions-width,30%),1fr)]',
+                            'grid-cols-[minmax(0,1fr)_fit-content(50%)] sm:grid-cols-[minmax(0,max-content)_minmax(min(var(--actions-width,30%),70%),1fr)]',
                     )
                 "
             >
@@ -65,7 +65,7 @@ const hasDescription = () => !!description || !!slots.description;
                     data-slot="page-actions"
                     :class="
                         cn(
-                            'flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden max-sm:flex-wrap sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end',
+                            'flex max-w-full min-w-0 items-center justify-end gap-2 flex-wrap empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto sm:[&>[role=group]]:basis-(--toolbar-width) [&>[role=group]]:justify-end',
                             hasDescription() && 'sm:min-h-15',
                         )
                     "
