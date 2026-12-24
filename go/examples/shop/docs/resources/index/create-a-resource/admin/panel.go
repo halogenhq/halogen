@@ -2,7 +2,6 @@
 // over Shop's customers, of the page "Resources" (docs/resources/index.md).
 package admin
 
-//#region resources/index/create-a-resource-4
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -15,10 +14,10 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region resources/index/create-a-resource-4
 		Resources(Customers())
+	//#endregion resources/index/create-a-resource-4
 }
-
-//#endregion resources/index/create-a-resource-4
 
 var panels = halogen.For[models.User]()
 

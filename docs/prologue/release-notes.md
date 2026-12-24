@@ -14,10 +14,6 @@ This page lists the features of each minor release, with links to the pages that
 
 Before you move to another minor release, follow its [upgrade guide](upgrade/index.md). [Support Policy](support-policy.md) tells you which releases receive fixes.
 
-:::php
-Halogen for Laravel PHP has no release yet. The releases on this page are those of Laravel Rust and Laravel Go. The development version for PHP is built to the same design, and the linked pages say what it has.
-:::
-
 ## Halogen 0.6
 
 Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:

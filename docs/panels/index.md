@@ -24,7 +24,7 @@ A panel is the admin area of your application. It has an address, a login page a
 
 ::include[../../php/examples/shop/docs/app/Panels/Smallest/AdminPanelProvider.php#panels/configuration/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Halogen comes with a renderer built on React, and your server delivers it without Node.
+A panel needs two things. :rust[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:go[The first is a rule that decides who may open it, which is usually a method of a [policy](../users/authorization.md).]:php[The first is an ability that decides who may open it, which you [define with Laravel's gate](../users/index.md#panel-access).] The second is a renderer, which draws the pages in the browser. Your server delivers its files, so you don't need Node.
 
 :rust[To make the panel available, register it with your application:]:go[To make the panel available, register it with your application:]
 
@@ -165,13 +165,13 @@ laravel make:halogen-panel Warehouse
 
 :::go
 ```bash
-laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/react
+laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/{renderer}
 ```
 :::
 
 :::php
 ```bash
-php artisan halogen:install warehouse --renderer='Halogen\React\React'
+php artisan halogen:install warehouse --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 :::
 

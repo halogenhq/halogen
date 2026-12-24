@@ -14,10 +14,10 @@ final class Snippets
 {
     public static function ownHost(): Panel
     {
-        // #region panels/index/multiple-panels-5
         return Panel::make('warehouse')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/multiple-panels-5
             ->domain('warehouse.example.com')
             ->path('/');
         // #endregion panels/index/multiple-panels-5
@@ -25,20 +25,20 @@ final class Snippets
 
     public static function elsewhere(): Panel
     {
-        // #region panels/index/home-url
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/home-url
             ->homeUrl('https://shop.example.com');
         // #endregion panels/index/home-url
     }
 
     public static function linked(): Panel
     {
-        // #region panels/index/multiple-panels-4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/multiple-panels-4
             ->resources([OrderResource::class])
             ->navigationItems([
                 NavigationItem::make('Packing table')
@@ -51,30 +51,30 @@ final class Snippets
 
     public static function rates(): Panel
     {
-        // #region panels/index/multiple-panels-7
         return Panel::make('warehouse')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/multiple-panels-7
             ->pages([RatesPage::class]);
         // #endregion panels/index/multiple-panels-7
     }
 
     public static function timed(): Panel
     {
-        // #region panels/index/middleware-2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/middleware-2
             ->middleware([ServerTiming::class]);
         // #endregion panels/index/middleware-2
     }
 
     public static function uncached(): Panel
     {
-        // #region panels/index/middleware-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/middleware-3
             ->middleware(['cache.headers:private;no_cache'])
             ->authMiddleware(['cache.headers:private;no_store']);
         // #endregion panels/index/middleware-3
@@ -82,10 +82,10 @@ final class Snippets
 
     public static function large(): Panel
     {
-        // #region panels/index/errors-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/errors-1
             ->errorNotification(
                 413,
                 title: 'Too large to save',
@@ -96,20 +96,20 @@ final class Snippets
 
     public static function errorPages(): Panel
     {
-        // #region panels/index/without-error-notifications
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/without-error-notifications
             ->withoutErrorNotifications();
         // #endregion panels/index/without-error-notifications
     }
 
     public static function refusal(): Panel
     {
-        // #region panels/index/errors-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/errors-3
             ->translations('en', resource_path('messages/en.json'));
         // #endregion panels/index/errors-3
     }

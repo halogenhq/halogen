@@ -242,27 +242,11 @@ If none of the kinds fits, you may write the component yourself. :rust[Implement
 
 The component receives this data as `data`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
 
-```tsx {title="resources/js/halogen/components/packing-line.tsx"}
-import type { CustomWidgetProps } from '@halogenhq/core';
-
-type PackingLineData = { pending: number; processing: number };
-
-export default function PackingLine({ data }: CustomWidgetProps<PackingLineData>) {
-    return (
-        <p>
-            {data.pending} waiting, {data.processing} on the packing table
-        </p>
-    );
-}
-```
+::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title="resources/js/halogen/components/packing-line.{ext}"'}
 
 Then, register the component under the same name:
 
-```ts {title="resources/js/halogen-extensions.ts"}
-import { registerHalogenComponent } from '@halogenhq/core/registry';
-
-registerHalogenComponent('PackingLine', () => import('./halogen/components/packing-line'));
-```
+::include[../../packages/{renderer}/samples/widgets/index/halogen-extensions.{ext}]{meta='title="resources/js/halogen-extensions.{ext}"'}
 
 :::php
 Name the component in the `components` method of the panel's [asset module](../panels/custom-pages.md#draw-a-custom-page) too. If no module names it, the panel doesn't start.

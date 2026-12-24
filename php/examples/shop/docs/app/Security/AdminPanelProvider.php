@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Security;
 
-// #region test-and-deploy/security/csp-1
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -17,7 +16,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region test-and-deploy/security/csp-1
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.shop.example.com']);
+        // #endregion test-and-deploy/security/csp-1
     }
 }
-// #endregion test-and-deploy/security/csp-1

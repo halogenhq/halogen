@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Tables\Views;
 
-// #region tables/saved-views/3
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -16,7 +15,8 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region tables/saved-views/3
             ->savedViews();
+        // #endregion tables/saved-views/3
     }
 }
-// #endregion tables/saved-views/3

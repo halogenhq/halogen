@@ -38,7 +38,7 @@ Create the application and add Halogen. When the command asks for a language, ch
 ```sh
 laravel new shop
 cd shop
-cargo add halogen halogen-react
+cargo add halogen halogen-{renderer}
 ```
 
 Enable the `database-postgres` feature of `laravel-rust` in `Cargo.toml`. Then set the name and the connection in `.env`:
@@ -153,7 +153,7 @@ Register Halogen's commands inside `configure()`, and keep what the starter has 
 In `bootstrap/app.go`, import `halogenhq.dev/halogen/console` and add Halogen's commands to `Packages`, as `console.New[models.User]()`. Then run the installer:
 
 ```sh
-laravel halogen:install --renderer halogenhq.dev/halogen/react
+laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 go mod tidy
 ```
 
@@ -178,7 +178,7 @@ It writes the panel, a dashboard, a policy and a test, and registers the panel. 
 Run the installer:
 
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React'
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 It writes the panel in `app/Providers/AdminPanelProvider.php` and a test, and registers the provider in `bootstrap/providers.php`.

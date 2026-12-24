@@ -15,10 +15,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region resources/listing-records/placements
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region resources/listing-records/placements
             ->databaseNotifications()
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions
                 ->addHeaderActions([RequestReview::class])

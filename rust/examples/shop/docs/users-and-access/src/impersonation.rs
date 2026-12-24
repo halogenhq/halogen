@@ -131,7 +131,6 @@ pub mod add_action {
 pub mod enable_action_feature {
     pub use super::add_action::TeamResource;
 
-    //#region users-and-access/impersonation/panel
     use halogen::Panel;
     use halogen_react::React;
 
@@ -141,8 +140,9 @@ pub mod enable_action_feature {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/impersonation/panel
             .impersonation()
             .resource::<TeamResource>()
+        //#endregion users-and-access/impersonation/panel
     }
-    //#endregion users-and-access/impersonation/panel
 }

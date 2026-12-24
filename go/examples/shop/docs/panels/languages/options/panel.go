@@ -14,18 +14,18 @@ import (
 
 // Vietnamese is the panel of the vietnamese sample.
 func Vietnamese() *halogen.Panel[models.User] {
-	//#region panels/languages/vietnamese
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/vietnamese
 		Locale("vi")
 	//#endregion panels/languages/vietnamese
 }
 
 // Preferring is the panel of the preferred-locale sample.
 func Preferring() *halogen.Panel[models.User] {
-	//#region panels/languages/preferred-locale
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/languages/preferred-locale
 		PreferredLocaleFunc(func(_ context.Context, user *models.User) string {
 			if user.Locale == nil {
 				return ""

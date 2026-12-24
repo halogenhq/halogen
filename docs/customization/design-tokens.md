@@ -71,13 +71,9 @@ Colors with a meaning come in groups. They are `--primary`, `--success`, `--warn
 
 If you [added a color](../panels/appearance.md#adding-a-color) to the panel, it has the same five tokens with `custom-` in front. The color `teal` gives you `--custom-teal` and `--custom-teal-text`. A theme that you share can't use these, because another panel may not have the color.
 
-Your component may also receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it:
+Your component may also receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it. This column receives the color in its props:
 
-```tsx {title="resources/js/halogen/columns/stock-level.tsx"}
-import { colorClass } from '@halogenhq/core';
-
-<span className={colorClass('success', 'subtle')}>In stock</span>
-```
+::include[../../packages/{renderer}/samples/customization/design-tokens/halogen/components/stock-badge.{ext}]{meta='title="resources/js/halogen/components/stock-badge.{ext}"'}
 
 The second value says how the color is used, such as `solid`, `subtle` or `text`. These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
 
@@ -232,7 +228,7 @@ If you compile a stylesheet, you may import a part of Halogen's CSS:
 
 | File | Holds |
 |---|---|
-| `@halogenhq/react/app.css` | The whole stylesheet of the panel. A [theme](themes.md#compiling-your-own-stylesheet) starts with it. |
+| `app.css`, from the npm package of your renderer | The whole stylesheet of the panel. A [theme](themes.md#compiling-your-own-stylesheet) starts with it. |
 | `@halogenhq/core/plugin.css` | The Tailwind classes that read the tokens, and nothing else. Use it for the [stylesheet of a plugin](../plugins/build-a-plugin.md#styling-the-plugin). |
 | `@halogenhq/core/preset.css` | The mapping of the tokens to Tailwind, for another renderer. |
 | `@halogenhq/core/tokens.css` | The values of the tokens, for another renderer. Import it after the preset. |

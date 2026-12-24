@@ -79,7 +79,7 @@
             }
         },
         {
-            "files": ["src/test/**", "preview/**"],
+            "files": ["src/test/**", "preview/**", "samples/**"],
             "rules": { "i18next/no-literal-string": "off" }
         },
         {

@@ -12,10 +12,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region panels/index/path
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/path
             ->path('staff');
         // #endregion panels/index/path
     }

@@ -1,7 +1,6 @@
 //! The samples of docs/users/tenant-domains-and-billing.md.
 
 pub mod switch_tenants_tenant_menu {
-    //#region users-and-access/tenant-pages/1
     use halogen::{Icon, MenuItem, Panel};
     use halogen_react::React;
 
@@ -11,13 +10,14 @@ pub mod switch_tenants_tenant_menu {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/1
             .tenant::<Store>()
             .tenant_menu_items([MenuItem::new("Storefront")
                 .url("https://shop.example.com")
                 .open_url_in_new_tab()
                 .icon(Icon::Store)])
+        //#endregion users-and-access/tenant-pages/1
     }
-    //#endregion users-and-access/tenant-pages/1
 }
 
 pub mod run_action_from_menu {
@@ -45,7 +45,6 @@ pub mod run_action_from_menu {
         }
     }
 
-    //#region users-and-access/tenant-pages/menu-action
     use halogen::{MenuItem, Panel};
     use halogen_react::React;
 
@@ -55,10 +54,11 @@ pub mod run_action_from_menu {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/menu-action
             .tenant::<Store>()
             .tenant_menu_items([MenuItem::action::<RefreshStorefront>()])
+        //#endregion users-and-access/tenant-pages/menu-action
     }
-    //#endregion users-and-access/tenant-pages/menu-action
 }
 
 pub mod label_current_tenant {
@@ -86,7 +86,6 @@ pub mod label_current_tenant {
 }
 
 pub mod hide_switcher {
-    //#region users-and-access/tenant-pages/without-tenant-switcher
     use halogen::Panel;
     use halogen_react::React;
 
@@ -96,14 +95,14 @@ pub mod hide_switcher {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/without-tenant-switcher
             .tenant::<Store>()
             .without_tenant_switcher()
+        //#endregion users-and-access/tenant-pages/without-tenant-switcher
     }
-    //#endregion users-and-access/tenant-pages/without-tenant-switcher
 }
 
 pub mod hide_menu {
-    //#region users-and-access/tenant-pages/without-tenant-menu
     use halogen::Panel;
     use halogen_react::React;
 
@@ -113,14 +112,14 @@ pub mod hide_menu {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/without-tenant-menu
             .tenant::<Store>()
             .without_tenant_menu()
+        //#endregion users-and-access/tenant-pages/without-tenant-menu
     }
-    //#endregion users-and-access/tenant-pages/without-tenant-menu
 }
 
 pub mod register_both_lifecycle_pages {
-    //#region users-and-access/tenant-pages/6
     use halogen::Panel;
     use halogen_react::React;
 
@@ -131,15 +130,15 @@ pub mod register_both_lifecycle_pages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/6
             .tenant::<Store>()
             .tenant_registration::<RegisterStorePage>()
             .tenant_profile::<EditStoreProfilePage>()
+        //#endregion users-and-access/tenant-pages/6
     }
-    //#endregion users-and-access/tenant-pages/6
 }
 
 pub mod set_tenant_host_pattern {
-    //#region users-and-access/tenant-pages/domains-1
     use halogen::Panel;
     use halogen_react::React;
 
@@ -149,10 +148,11 @@ pub mod set_tenant_host_pattern {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/domains-1
             .tenant::<Store>()
             .tenant_domain("{tenant}.shop.example.com")
+        //#endregion users-and-access/tenant-pages/domains-1
     }
-    //#endregion users-and-access/tenant-pages/domains-1
 }
 
 pub mod share_session_across_intended {
@@ -169,7 +169,6 @@ pub mod share_session_across_intended {
 }
 
 pub mod add_billing_page {
-    //#region users-and-access/tenant-pages/billing-page
     use halogen::Panel;
     use halogen_react::React;
 
@@ -180,14 +179,14 @@ pub mod add_billing_page {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/billing-page
             .tenant::<Store>()
             .tenant_billing_provider(Subscriptions)
+        //#endregion users-and-access/tenant-pages/billing-page
     }
-    //#endregion users-and-access/tenant-pages/billing-page
 }
 
 pub mod implement_billing_adapter_2 {
-    //#region users-and-access/tenant-pages/billing-2
     use halogen::Panel;
     use halogen_react::React;
 
@@ -198,15 +197,15 @@ pub mod implement_billing_adapter_2 {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/billing-2
             .tenant::<Store>()
             .tenant_billing_provider(Subscriptions)
             .requires_tenant_subscription()
+        //#endregion users-and-access/tenant-pages/billing-2
     }
-    //#endregion users-and-access/tenant-pages/billing-2
 }
 
 pub mod name_billing_page {
-    //#region users-and-access/tenant-pages/billing-slug
     use halogen::Panel;
     use halogen_react::React;
 
@@ -217,11 +216,12 @@ pub mod name_billing_page {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/tenant-pages/billing-slug
             .tenant::<Store>()
             .tenant_billing_provider(Subscriptions)
             .tenant_billing_route_slug("subscription")
+        //#endregion users-and-access/tenant-pages/billing-slug
     }
-    //#endregion users-and-access/tenant-pages/billing-slug
 }
 
 pub mod override_resource_page {

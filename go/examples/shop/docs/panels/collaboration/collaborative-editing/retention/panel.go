@@ -13,15 +13,13 @@ import (
 	"shop/policies"
 )
 
-//#region panels/collaboration/4
-
 // Panel prunes a draft left idle for a week.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/collaboration/4
 		Broadcasting().
 		CollaborationDrafts(collaborative.CollaborationDrafts).
 		CollaborationDraftRetention(7 * 24 * time.Hour)
+	//#endregion panels/collaboration/4
 }
-
-//#endregion panels/collaboration/4

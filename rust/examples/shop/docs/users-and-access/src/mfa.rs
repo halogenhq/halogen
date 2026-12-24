@@ -1,7 +1,6 @@
 //! The samples of docs/users/multi-factor-authentication.md.
 
 pub mod turn_on {
-    //#region users-and-access/mfa/turn-on
     use halogen::Panel;
     use halogen::accounts::{AppAuthentication, MultiFactorAuthentication};
     use halogen_react::React;
@@ -13,12 +12,13 @@ pub mod turn_on {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/mfa/turn-on
             .profile::<ProfilePage>()
             .multi_factor_authentication(
                 MultiFactorAuthentication::new().app(AppAuthentication::new()),
             )
+        //#endregion users-and-access/mfa/turn-on
     }
-    //#endregion users-and-access/mfa/turn-on
 }
 
 pub mod require_everyone {
@@ -60,7 +60,6 @@ pub mod require_admins {
 }
 
 pub mod sign_in_with_passkey {
-    //#region users-and-access/mfa/passkey-login
     use halogen::Panel;
     use halogen::accounts::{MultiFactorAuthentication, PasskeyAuthentication};
     use halogen_react::React;
@@ -72,13 +71,14 @@ pub mod sign_in_with_passkey {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/mfa/passkey-login
             .profile::<ProfilePage>()
             .multi_factor_authentication(
                 MultiFactorAuthentication::new().passkeys(PasskeyAuthentication::new()),
             )
             .passkey_login()
+        //#endregion users-and-access/mfa/passkey-login
     }
-    //#endregion users-and-access/mfa/passkey-login
 }
 
 pub mod add_storage_user_model {
@@ -344,7 +344,6 @@ pub mod add_provider {
 pub mod add_provider_to_panel {
     use super::write_provider::KeyFobs;
 
-    //#region users-and-access/mfa/panel-provider
     use halogen::Panel;
     use halogen_react::React;
 
@@ -355,10 +354,11 @@ pub mod add_provider_to_panel {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/mfa/panel-provider
             .profile::<ProfilePage>()
             .multi_factor_authentication_provider(KeyFobs)
+        //#endregion users-and-access/mfa/panel-provider
     }
-    //#endregion users-and-access/mfa/panel-provider
 }
 
 pub mod ask_in_own_page {

@@ -12,10 +12,10 @@ final class Snippets
 {
     public static function saving(): Panel
     {
-        // #region panels/configuration/2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/configuration/2
             ->resourceCreatePageRedirect(RedirectPage::Index)
             ->resourceEditPageRedirect(RedirectPage::Index);
         // #endregion panels/configuration/2
@@ -23,10 +23,10 @@ final class Snippets
 
     public static function files(): Panel
     {
-        // #region panels/configuration/3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/configuration/3
             ->maxPendingUploadBytes(64 * 1024 * 1024)
             ->filesDisk('local')
             ->exportsRetention(days: 2);

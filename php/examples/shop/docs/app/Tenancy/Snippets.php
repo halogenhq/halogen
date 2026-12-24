@@ -18,10 +18,10 @@ final class Snippets
 {
     public static function prefixed(): Panel
     {
-        // #region users-and-access/tenancy/set-up-3
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenancy/set-up-3
             ->tenant(Store::class, fn (Columns $store) => $store->slug)
             ->tenantRoutePrefix('store');
         // #endregion users-and-access/tenancy/set-up-3
@@ -29,10 +29,10 @@ final class Snippets
 
     public static function logged(): Panel
     {
-        // #region users-and-access/tenancy/tenant-middleware
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenancy/tenant-middleware
             ->tenant(Store::class)
             ->tenantMiddleware([LogStore::class]);
         // #endregion users-and-access/tenancy/tenant-middleware
@@ -40,10 +40,10 @@ final class Snippets
 
     public static function links(): Panel
     {
-        // #region users-and-access/tenant-pages/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/1
             ->tenant(Store::class)
             ->tenantMenuItems([
                 MenuItem::make('Storefront')
@@ -56,10 +56,10 @@ final class Snippets
 
     public static function runs(): Panel
     {
-        // #region users-and-access/tenant-pages/menu-action
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/menu-action
             ->tenant(Store::class)
             ->tenantMenuItems([MenuItem::action(RefreshStorefront::class)]);
         // #endregion users-and-access/tenant-pages/menu-action
@@ -67,10 +67,10 @@ final class Snippets
 
     public static function single(): Panel
     {
-        // #region users-and-access/tenant-pages/without-tenant-switcher
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/without-tenant-switcher
             ->tenant(Store::class)
             ->withoutTenantSwitcher();
         // #endregion users-and-access/tenant-pages/without-tenant-switcher
@@ -78,10 +78,10 @@ final class Snippets
 
     public static function bare(): Panel
     {
-        // #region users-and-access/tenant-pages/without-tenant-menu
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/without-tenant-menu
             ->tenant(Store::class)
             ->withoutTenantMenu();
         // #endregion users-and-access/tenant-pages/without-tenant-menu
@@ -89,10 +89,10 @@ final class Snippets
 
     public static function pages(): Panel
     {
-        // #region users-and-access/tenant-pages/6
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/6
             ->tenant(Store::class)
             ->tenantRegistration(RegisterStorePage::class)
             ->tenantProfile(EditStoreProfilePage::class);
@@ -101,10 +101,10 @@ final class Snippets
 
     public static function hosts(): Panel
     {
-        // #region users-and-access/tenant-pages/domains-1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/domains-1
             ->tenant(Store::class)
             ->tenantDomain('{tenant}.shop.example.com');
         // #endregion users-and-access/tenant-pages/domains-1
@@ -112,10 +112,10 @@ final class Snippets
 
     public static function billed(): Panel
     {
-        // #region users-and-access/tenant-pages/billing-page
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/billing-page
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class);
         // #endregion users-and-access/tenant-pages/billing-page
@@ -123,10 +123,10 @@ final class Snippets
 
     public static function billedAt(): Panel
     {
-        // #region users-and-access/tenant-pages/billing-slug
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/billing-slug
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class)
             ->tenantBillingRouteSlug('subscription');
@@ -135,10 +135,10 @@ final class Snippets
 
     public static function closed(): Panel
     {
-        // #region users-and-access/tenant-pages/billing-2
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/tenant-pages/billing-2
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class)
             ->requiresTenantSubscription();

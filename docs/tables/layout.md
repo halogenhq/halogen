@@ -283,7 +283,7 @@ To offer more than one, pass each action to the method.
 
 ### Using your own component
 
-You may also draw the empty state with a React component.
+You may also draw the empty state with a [component of your own](../customization/custom-components.md).
 
 :::rust
 First describe the values that the component receives:

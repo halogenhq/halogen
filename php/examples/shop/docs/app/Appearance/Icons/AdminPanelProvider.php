@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docs\Appearance\Icons;
 
-// #region panels/branding/icons-1
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -19,12 +18,13 @@ final class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/branding/icons-1
             ->navigationGroups([
                 NavigationGroup::make('Sales')->icon(Icon::ShoppingCart),
                 NavigationGroup::make('Catalog')->icon(Icon::Store),
             ])
             ->icon(IconAlias::DashboardNavigationItem, Icon::ChartNoAxesColumn)
             ->icon(IconAlias::TablesSearchField, Icon::TextSearch);
+        // #endregion panels/branding/icons-1
     }
 }
-// #endregion panels/branding/icons-1

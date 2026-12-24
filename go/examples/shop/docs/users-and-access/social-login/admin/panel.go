@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/social-login.md.
 package admin
 
-//#region users-and-access/social-login/1
 import (
 	"go.laravel.com/auth/social"
 
@@ -16,7 +15,7 @@ import (
 // Panel lets team members sign in with GitHub or Google.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		//#region users-and-access/social-login/1
 		SocialLogin(accounts.NewProvider(social.GitHub), accounts.NewProvider(social.Google))
+	//#endregion users-and-access/social-login/1
 }
-
-//#endregion users-and-access/social-login/1

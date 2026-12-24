@@ -13,10 +13,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region widgets/dashboards/register
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region widgets/dashboards/register
             ->pages([ShopDashboard::class, ReportsDashboard::class]);
         // #endregion widgets/dashboards/register
     }

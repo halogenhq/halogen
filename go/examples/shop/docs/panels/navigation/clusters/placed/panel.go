@@ -17,9 +17,9 @@ var CatalogCluster = catalog.CatalogCluster
 
 // Panel puts the plugin's list in the catalog.
 func Panel() *halogen.Panel[models.User] {
-	//#region panels/navigation/plugin-cluster
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/navigation/plugin-cluster
 		Plugins(new(plugins.LowStock).Cluster(CatalogCluster))
 	//#endregion panels/navigation/plugin-cluster
 }

@@ -15,16 +15,16 @@ related:
 
 ## Introduction
 
-A custom element is an HTML tag that you define yourself in JavaScript. The browser supports them without any library, so you don't need React or a build step.
+A custom element is an HTML tag that you define yourself in JavaScript. The browser supports them without any library, so you don't need a framework or a build step.
 
-You may use one wherever you would use a [React component](custom-components.md): as a field, a column, an entry, a filter, a layout, a widget, a page, or the content of a [render hook](render-hooks.md). The server half is the same for both. Only the file that draws the component is different.
+You may use one wherever you would use a [custom component](custom-components.md): as a field, a column, an entry, a filter, a layout, a widget, a page, or the content of a [render hook](render-hooks.md). The server half is the same for both. Only the file that draws the component is different.
 
 Choose a custom element when:
 
-- you write a plugin for others, because it works in a panel that isn't drawn with React,
+- you write a plugin for others, because it works in every panel, whichever renderer draws it,
 - the component is small, and you don't want to set up a build for it.
 
-If the component needs the panel's own buttons and menus, write it in React.
+If the component needs the panel's own [buttons and menus](panel-controls.md), write a custom component instead.
 
 ## Creating an element
 
@@ -127,7 +127,7 @@ registerHalogenElement('StockStepper', 'app-stock-stepper',
     () => import('./components/stock-stepper.js'));
 ```
 
-The first value is the name from the server. React components and custom pages share the same names, so each one may only be used once. A name can't start with `Halogen/` or be the name of a built-in component.
+The first value is the name from the server. Custom components and custom pages share the same names, so each one may only be used once. A name can't start with `Halogen/` or be the name of a built-in component.
 
 The second value is the tag. It is in lowercase, starts with a letter, has a hyphen and can't start with `halogen-`. The browser loads the file when a page first uses the element.
 
@@ -177,7 +177,7 @@ this.dispatchEvent(new CustomEvent('halogen-layout', {
 }));
 ```
 
-`options` and `upload` work as they do in React. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
+`options` and `upload` work as they do in a custom component. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
 
 `@halogenhq/core` has a TypeScript type for each kind, such as `HalogenFieldElement`. The [element contract](../shared/element-contract.md) has the full list of properties and events.
 

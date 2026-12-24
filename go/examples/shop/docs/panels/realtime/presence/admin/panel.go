@@ -1,7 +1,6 @@
 // Package admin identifies participants in docs/panels/realtime.md.
 package admin
 
-//#region panels/realtime/presence-1
 import (
 	"context"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/realtime/presence-1
 		Broadcasting().
 		UserNameFunc(func(_ context.Context, user *models.User) string {
 			return fmt.Sprintf("%s (%s)", user.Name, user.Role)
@@ -24,6 +24,5 @@ func Panel() *halogen.Panel[models.User] {
 		UserAvatarFunc(func(user *models.User) *string {
 			return new(fmt.Sprintf("/avatars/%d.png", user.ID))
 		})
+	//#endregion panels/realtime/presence-1
 }
-
-//#endregion panels/realtime/presence-1

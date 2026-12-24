@@ -1,6 +1,6 @@
 ---
 title: Project Status
-description: Find out who maintains Halogen, how changes are checked, what the security reviews found and what is still missing.
+description: Find out who maintains Halogen, how changes are checked, what the security reviews found and what to expect before 1.0.
 type: explanation
 related:
   - prologue/support-policy
@@ -67,21 +67,23 @@ You wouldn't receive fixes any more, or a version for the next release of Larave
 
 A few features do reach other servers, and only if you use them. The [assistant](../ai-and-api/assistant.md) calls the AI provider you choose. The `halogen:doctor` command downloads a list of plugin problems from GitHub when you [ask for it](../production/health-checks.md#running-the-checks-in-a-release).
 
-## What isn't there yet
+## Before version 1.0
 
-:::php
-- **A release for Laravel PHP.** You install the [development version](../getting-started/installation.md), which may change from one day to the next. Don't build a product on it yet.
-:::
+Halogen follows the rules of the [support policy](support-policy.md#what-a-release-may-change). A few things are worth knowing before you choose it:
 
-- **Version 1.0.** Until then, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
-- **Many users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
-- **A reliable nightly run.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/ci.yml?query=event%3Aschedule).
+- **Breaking changes.** Until 1.0, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
+- **Few users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
+- **Nightly checks.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/ci.yml?query=event%3Aschedule).
 :::rust
-- **A measured edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
 :::
 
 :::go
-- **A measured edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+- **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+:::
+
+:::php
+- **The time of an edit.** PHP reads your code on each request, so a change to a resource shows when you reload the page.
 :::
 
 The [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) shows what comes next, and what has to happen before 1.0.

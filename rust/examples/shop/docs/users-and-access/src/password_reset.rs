@@ -1,7 +1,6 @@
 //! The samples of docs/users/password-reset.md.
 
 pub mod enable_recovery_pages {
-    //#region users-and-access/password-reset/password-reset
     use halogen::Panel;
     use halogen_react::React;
 
@@ -11,9 +10,10 @@ pub mod enable_recovery_pages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/password-reset/password-reset
             .password_reset()
+        //#endregion users-and-access/password-reset/password-reset
     }
-    //#endregion users-and-access/password-reset/password-reset
 }
 
 pub mod give_mail_address {
@@ -89,7 +89,6 @@ pub mod customize_reset_page {
 pub mod register_recovery_pages {
     use super::customize_request_page as forgot_password;
     use super::customize_reset_page as new_password;
-    //#region users-and-access/password-reset/password-reset-pages
     use halogen::Panel;
     use halogen_react::React;
 
@@ -99,12 +98,13 @@ pub mod register_recovery_pages {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region users-and-access/password-reset/password-reset-pages
             .password_reset_pages::<
                 forgot_password::ForgotPassword,
                 new_password::NewPassword,
             >()
+        //#endregion users-and-access/password-reset/password-reset-pages
     }
-    //#endregion users-and-access/password-reset/password-reset-pages
 }
 
 pub mod check_reset_request {

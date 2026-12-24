@@ -1,6 +1,5 @@
 package admin
 
-//#region users-and-access/tenancy/set-up-3
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -13,9 +12,9 @@ import (
 func PrefixedPanel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenancy/set-up-3
 		Tenant[models.Store]().
 		TenantSlugAttribute(func(s *models.Store) *string { return &s.Slug }).
 		TenantRoutePrefix("store")
+	//#endregion users-and-access/tenancy/set-up-3
 }
-
-//#endregion users-and-access/tenancy/set-up-3

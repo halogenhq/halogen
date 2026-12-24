@@ -2,7 +2,6 @@
 // boundary for docs/panels/index.md.
 package admin
 
-//#region panels/index/middleware-3
 import (
 	"go.laravel.com/middleware"
 
@@ -18,8 +17,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/index/middleware-3
 		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
 		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true})
+	//#endregion panels/index/middleware-3
 }
-
-//#endregion panels/index/middleware-3

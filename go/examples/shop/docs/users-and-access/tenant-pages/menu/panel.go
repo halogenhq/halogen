@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/tenant-domains-and-billing.md.
 package admin
 
-//#region users-and-access/tenant-pages/1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
@@ -16,11 +15,11 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/1
 		Tenant[models.Store]().
 		TenantMenuItems(navigation.NewMenuItem("Storefront").
 			URL("https://shop.example.com").
 			OpenURLInNewTab().
 			Icon(schema.IconStore))
+	//#endregion users-and-access/tenant-pages/1
 }
-
-//#endregion users-and-access/tenant-pages/1

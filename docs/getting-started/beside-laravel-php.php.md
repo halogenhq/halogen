@@ -21,7 +21,7 @@ This page is for an application that is already in use. If you start from an emp
 [Install Halogen](installation.md) in your application. If something else already answers at `/admin`, give the panel another name. The name also becomes its address:
 
 ```sh
-php artisan halogen:install office --renderer='Halogen\React\React'
+php artisan halogen:install office --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 This panel opens at `/office`. The panel's `path` and `domain` methods move it somewhere else.

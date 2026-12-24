@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/tenant-domains-and-billing.md.
 package admin
 
-//#region users-and-access/tenant-pages/billing-2
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -15,9 +14,9 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/tenant-pages/billing-2
 		Tenant[models.Store]().
 		TenantBillingProvider(billing.Subscriptions{}).
 		RequiresTenantSubscription()
+	//#endregion users-and-access/tenant-pages/billing-2
 }
-
-//#endregion users-and-access/tenant-pages/billing-2

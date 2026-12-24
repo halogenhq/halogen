@@ -13,10 +13,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        // #region panels/index/register
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region panels/index/register
             ->resources([OrderResource::class]);
         // #endregion panels/index/register
     }

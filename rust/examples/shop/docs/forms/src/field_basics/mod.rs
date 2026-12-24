@@ -461,7 +461,6 @@ pub mod prefix_client_action {
 }
 
 pub mod panels_form_defaults {
-    //#region forms/field-basics/31
     use halogen::Panel;
     use halogen::form::FormDefaults;
     use halogen_react::React;
@@ -472,14 +471,15 @@ pub mod panels_form_defaults {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
+            //#region forms/field-basics/31
             .form_defaults(
                 FormDefaults::new()
                     .without_trim()
                     .without_seconds()
                     .live_validation(),
             )
+        //#endregion forms/field-basics/31
     }
-    //#endregion forms/field-basics/31
 }
 
 pub mod guidance {

@@ -6,6 +6,7 @@
     "design-tokens",
     "render-hooks",
     "custom-components",
+    "panel-controls",
     "custom-elements"
   ]
 }

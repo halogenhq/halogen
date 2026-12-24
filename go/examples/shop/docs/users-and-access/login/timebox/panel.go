@@ -1,7 +1,6 @@
 // Package admin holds the samples for docs/users/login.md.
 package admin
 
-//#region users-and-access/login/2
 import (
 	"time"
 
@@ -16,7 +15,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region users-and-access/login/2
 		Timebox(800 * time.Millisecond)
+	//#endregion users-and-access/login/2
 }
-
-//#endregion users-and-access/login/2

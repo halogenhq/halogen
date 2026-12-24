@@ -2,7 +2,6 @@
 // replaced for docs/panels/appearance.md.
 package admin
 
-//#region panels/branding/icons-1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
@@ -18,6 +17,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
+		//#region panels/branding/icons-1
 		NavigationGroups(
 			navigation.NewGroup("Sales").Icon(schema.IconShoppingCart),
 			navigation.NewGroup("Catalog").Icon(schema.IconStore),
@@ -26,6 +26,5 @@ func Panel() *halogen.Panel[models.User] {
 			schema.IconAliasDashboardNavigationItem: schema.IconChartNoAxesColumn,
 			schema.IconAliasTablesSearchField:       schema.IconTextSearch,
 		})
+	//#endregion panels/branding/icons-1
 }
-
-//#endregion panels/branding/icons-1

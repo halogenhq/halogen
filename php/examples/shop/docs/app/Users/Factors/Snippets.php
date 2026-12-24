@@ -15,10 +15,10 @@ final class Snippets
 {
     public static function app(): Panel
     {
-        // #region users-and-access/mfa/turn-on
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/turn-on
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -29,10 +29,10 @@ final class Snippets
 
     public static function required(): Panel
     {
-        // #region users-and-access/mfa/required
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/required
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -44,10 +44,10 @@ final class Snippets
 
     public static function requiredForAdmins(): Panel
     {
-        // #region users-and-access/mfa/1
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/1
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -59,10 +59,10 @@ final class Snippets
 
     public static function brandName(): Panel
     {
-        // #region users-and-access/mfa/brand-name
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/brand-name
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -73,10 +73,10 @@ final class Snippets
 
     public static function recoveryCodes(): Panel
     {
-        // #region users-and-access/mfa/4
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/4
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -87,10 +87,10 @@ final class Snippets
 
     public static function keptCodes(): Panel
     {
-        // #region users-and-access/mfa/without-recovery-code-regeneration
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/without-recovery-code-regeneration
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -101,10 +101,10 @@ final class Snippets
 
     public static function email(): Panel
     {
-        // #region users-and-access/mfa/code-expiry
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/code-expiry
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -115,10 +115,10 @@ final class Snippets
 
     public static function passkeys(): Panel
     {
-        // #region users-and-access/mfa/passkeys
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/passkeys
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -129,10 +129,10 @@ final class Snippets
 
     public static function passkeyLogin(): Panel
     {
-        // #region users-and-access/mfa/passkey-login
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/passkey-login
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
@@ -144,10 +144,10 @@ final class Snippets
 
     public static function keyFobs(): Panel
     {
-        // #region users-and-access/mfa/provider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            // #region users-and-access/mfa/provider
             ->profile(ProfilePage::class)
             ->multiFactorAuthentication(
                 MultiFactorAuthentication::make()
