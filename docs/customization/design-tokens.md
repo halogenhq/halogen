@@ -1,6 +1,6 @@
 ---
 title: Design Tokens & CSS
-description: Find the CSS variable that sets a color, a size or a space, and the attribute that selects each part of the panel.
+description: Find the CSS variable that sets a color, a corner or a space, and the attribute that selects each part of the panel.
 type: reference
 related:
   - customization/themes
@@ -23,6 +23,8 @@ A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`
 
 This page lists both. You write them in a [theme](themes.md), and you may use the tokens in your [own components](custom-components.md) too. If you only want another color or font, set it [on the panel](../panels/appearance.md) without CSS.
 
+The tokens have the names that [shadcn/ui](https://ui.shadcn.com/docs/theming) uses, so a palette made for it fits a panel. Halogen adds a few of its own, such as `--success` and `--warning`.
+
 ## Changing a token
 
 Write your values after Halogen's stylesheet, so that they win. Use `:root` for light mode and `.dark` for dark mode:
@@ -37,43 +39,86 @@ Write your values after Halogen's stylesheet, so that they win. Use `:root` for 
 }
 ```
 
-Always set a color for both modes. A color that you only set under `:root` also applies in dark mode, because your rule comes after Halogen's. Sizes such as `--radius` are the same in both modes, so set them once.
+Always set a color for both modes. A color that you only set under `:root` also applies in dark mode, because your rule comes after Halogen's. The corners and the fonts are the same in both modes, so set them once.
 
-Some tokens change with the [density](#density) or the width of the window. If you change one of those, set it again at each place where it differs.
+## Surfaces and text
 
-## Colors
+Each of these is the background of a part of the panel. The second token is the color of the text on it. Use the two together, so that the text stays easy to read:
 
-[tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css) has the value of every color in both modes.
+| Background | Text | Part |
+|---|---|---|
+| `--background` | `--foreground` | The page |
+| `--card` | `--card-foreground` | A card, such as a list or a section of a form |
+| `--popover` | `--popover-foreground` | An open menu or a dialog |
+| `--muted` | `--muted-foreground` | A shaded area, such as the row of column names |
+| `--accent` | `--accent-foreground` | A menu item under the pointer |
+| `--secondary` | `--secondary-foreground` | A gray button or badge |
 
-| Tokens | Color |
-|---|---|
-| `--background`, `--inset`, `--card`, `--popover` | The page, a shaded area in it, a card and an open menu |
-| `--sidebar` | The sidebar, with `--sidebar-accent` for the item under the pointer |
-| `--accent` | A button or a menu item under the pointer |
-| `--row-hover` | A table row under the pointer |
-| `--overlay` | The shade over the page behind a dialog |
-| `--foreground`, `--muted-foreground` | Text, and less important text |
-| `--border`, `--border-strong` | Lines between parts of the page. `--border` is also the edge of a button and of a field that can't change. |
-| `--input` | The edge of a field |
-| `--control` | The edge of a checkbox, a radio or a switch that is off |
-| `--ring` | The ring around the focused control |
-| `--chart-1` to `--chart-5` | The series of a chart |
+`--muted-foreground` is also the color of less important text on the page and on a card, such as a description.
 
-A surface with its own text color has a second token that ends in `-foreground`, such as `--card-foreground`. Use the two together, so that the text stays easy to read.
-
-Colors with a meaning come in groups. They are `--primary`, `--success`, `--warning`, `--danger`, `--info` and `--gray`, and each has five tokens:
+The sidebar has colors of its own:
 
 | Token | Use |
 |---|---|
-| `--success` | The background of a solid button or badge |
-| `--success-foreground` | Text on that background |
-| `--success-hover` | The background under the pointer |
-| `--success-subtle` | A pale background |
-| `--success-text` | Colored text, on the page or on the pale background |
+| `--sidebar`, `--sidebar-foreground` | The sidebar and its text |
+| `--sidebar-accent`, `--sidebar-accent-foreground` | The link of the current page, and a link under the pointer |
+| `--sidebar-primary`, `--sidebar-primary-foreground` | A solid mark, for a component that you put in the sidebar |
+| `--sidebar-border`, `--sidebar-ring` | Its lines, and the ring around its focused link |
 
-If you [added a color](../panels/appearance.md#adding-a-color) to the panel, it has the same five tokens with `custom-` in front. The color `teal` gives you `--custom-teal` and `--custom-teal-text`. A theme that you share can't use these, because another panel may not have the color.
+[tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css) has the value of every color in both modes.
 
-Your component may also receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it:
+## Lines and focus
+
+| Token | Draws |
+|---|---|
+| `--border` | The lines between parts of the page, and the edge of a card or a button |
+| `--input` | The edge of a field |
+| `--control` | The edge of a checkbox, a radio or a switch that is off |
+| `--ring` | The ring around the focused control |
+
+Why does `--control` exist? A field has a label and text that show where it is, so its edge may be soft. An empty checkbox has only its edge, so that edge must be easy to see.
+
+Some users ask their system for more contrast. For them, `--border`, `--input` and `--sidebar-border` take the color of `--control`. If your theme sets one of the three, repeat the rule after it:
+
+```css {title="resources/css/halogen/theme.css"}
+:root {
+    --input: #d6cfbf;
+}
+
+.dark {
+    --input: #575042;
+}
+
+@media (prefers-contrast: more) {
+    :root,
+    .dark {
+        --input: var(--control);
+    }
+}
+```
+
+## Colors with a meaning [#colors]
+
+An action, a badge or a toast has a color that says something, such as `success`. Each color has up to three tokens:
+
+| Color | Background | Text on it | Colored text |
+|---|---|---|---|
+| `primary` | `--primary` | `--primary-foreground` | `--primary-text` |
+| `success` | `--success` | `--success-foreground` | `--success-text` |
+| `warning` | `--warning` | `--warning-foreground` | `--warning-text` |
+| `info` | `--info` | `--info-foreground` | `--info-text` |
+| `gray` | `--gray` | `--gray-foreground` | `--gray-text` |
+| `danger` | `--destructive` | `--background` | `--destructive` |
+
+The third token is for text on the page or on a card. It is often darker than the background color, which is made for a solid button. Yellow is a good example: a yellow button is easy to see, but yellow text on white isn't.
+
+Halogen mixes the pale background of a badge from the first token, so you don't set it.
+
+If you [added a color](../panels/appearance.md#adding-a-color) to the panel, it has the same three tokens with `custom-` in front. The color `teal` gives you `--custom-teal`, `--custom-teal-foreground` and `--custom-teal-text`. A theme that you share can't use these, because another panel may not have the color.
+
+### Coloring your own component
+
+Your component may receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it:
 
 ```tsx {title="resources/js/halogen/columns/stock-level.tsx"}
 import { colorClass } from '@halogenhq/core';
@@ -81,31 +126,67 @@ import { colorClass } from '@halogenhq/core';
 <span className={colorClass('success', 'subtle')}>In stock</span>
 ```
 
-The second value says how the color is used, such as `solid`, `subtle` or `text`. These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
+The second value says how the color is used:
 
-After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Edges of fields, focus rings and charts need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) :rust[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:go[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:php[names the pairs to check].
+| Value | Draws |
+|---|---|
+| `text` | Text or an icon in the color |
+| `solidText` | A mark in the background color, such as an icon on a switch |
+| `subtle` | A pale background with colored text, as a badge |
+| `tint` | The pale background alone, as a row of a table |
+| `surface` | A pale background with an edge and colored text, as a callout |
+| `solid` | A filled button |
+| `outline` | A button with a colored edge |
+| `pressed` | A toggle button while it is on |
+| `checked`, `unchecked` | The track of a switch while it is on or off |
+| `chart` | A line or a bar of a chart. It returns a CSS color instead of classes. |
+
+These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
+
+## Charts
+
+`--chart-1` to `--chart-5` are the series of a chart, in order. A sixth series starts again with the first color. A chart whose series has a [color of its own](../widgets/charts.md) uses that color instead.
+
+Choose five colors that a person who is color-blind can tell apart, and check them on `--card` in both modes.
+
+## Checking the contrast
+
+After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Focus rings, charts and the edge of an empty checkbox need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) :rust[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:go[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:php[names the pairs to check].
+
+## Corners, fonts and the top bar
+
+| Token | Sets | Default |
+|---|---|---|
+| `--radius` | The corners. Smaller and larger corners are computed from it. | `0.625rem` |
+| `--font-sans` | The font of text | Inter |
+| `--font-mono` | The font of code | JetBrains Mono |
+| `--font-serif` | The font of serif text | The system's |
+| `--header-height` | The height of the bar at the top | `3.5rem` |
+
+The panel also has methods for the [fonts](../panels/appearance.md#changing-the-fonts) and for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
 
 ## Density
 
-These tokens change when the panel is comfortable or compact:
+Every height, gap and padding of the panel is a multiple of one token, `--spacing`. A button is 8 times that size, for example. When you change it, the whole panel gets tighter or looser at once.
 
-| Token | Size of | Comfortable | Compact |
-|---|---|---|---|
-| `--control-h-sm` | Small buttons and fields | 1.75rem | 1.5rem |
-| `--control-h` | Buttons and fields | 2rem | 1.75rem |
-| `--control-h-lg` | Large buttons and fields | 2.25rem | 2rem |
-| `--nav-item-h` | A link in the sidebar | 2rem | 1.75rem |
-| `--row-h` | A table row | 3rem | 2.5rem |
-| `--section-padding` | The space inside a section | 1.5rem | 1rem |
-| `--field-gap-y` | The space between two rows of fields | 1.5rem | 1rem |
+The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it:
 
-To change one of them for a single density, use its attribute:
+| Density | `--spacing` | A button |
+|---|---|---|
+| Comfortable | `0.25rem` | 2rem high |
+| Compact | `0.21875rem` | 1.75rem high |
+
+To change it for a single density, use its attribute:
 
 ```css {title="resources/css/halogen/theme.css"}
-[data-halogen-density='compact'] {
-    --section-padding: 0.875rem;
+@media (pointer: fine) {
+    [data-halogen-density='compact'] {
+        --spacing: 0.2rem;
+    }
 }
 ```
+
+On a device whose main pointer is a finger, such as a phone, a compact panel keeps the comfortable size. Buttons and fields are 2.75rem high there. The `@media` rule above leaves that as it is, so that controls stay easy to press.
 
 The closest `data-halogen-density` attribute decides. You may use it on an element of your own, to give one area another density than the page:
 
@@ -113,11 +194,9 @@ The closest `data-halogen-density` attribute decides. You may use it on an eleme
 <div data-halogen-density="comfortable">…</div>
 ```
 
-On a device whose main pointer is a finger, such as a phone, controls are 2.75rem high and rows are 3.25rem, whatever the density. If you change a height, put it in `@media (pointer: fine)` to keep them easy to press.
+### Fields on a phone
 
-Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a small control that reacts to a press, and is 1.5rem with a mouse. `--section-links-height` is the height of the bar that links to the sections of a long form.
-
-An iPhone zooms the page when its user presses a field whose text is smaller than 1rem. The panel therefore sets `--text-xs` and `--text-sm` to 1rem inside every field of such a device. If your component or plugin has its own field, take its size from them:
+An iPhone zooms the page when its user presses a field whose text is smaller than 1rem. The panel therefore shows the text of every field at 1rem or more on such a device. This works for the fields of your components and plugins too, as long as you size them with the Tailwind classes `text-xs` and `text-sm`, or with their variables:
 
 ```css {title="ui/plugin.css"}
 .stock-alerts input {
@@ -125,36 +204,9 @@ An iPhone zooms the page when its user presses a field whose text is smaller tha
 }
 ```
 
-## Sizes and spaces
-
-| Tokens | Set |
-|---|---|
-| `--radius` | The corners. Smaller and larger corners are computed from it. |
-| `--page-padding` | The space around the page. It grows from 1rem to 2rem with the window. |
-| `--region-gap`, `--section-gap`, `--field-gap-x` | The space between areas, sections and fields side by side |
-| `--content-width`, `--aside-width` | The widest that a page may be, and the column at its side |
-| `--form-width` | The widest that a form's sections may be, unless they sit side by side |
-| `--sidebar-width-open`, `--sidebar-width-rail` | The sidebar when open and collapsed |
-| `--topbar-height` | The bar at the top |
-| `--column-min` | The narrowest that a column of a form may be |
-| `--field-width-number`, `--field-width-money`, `--field-width-code`, `--field-width-time`, `--field-width-date-time` | Fields whose value has a known length |
-| `--field-width-select` | The widest that a select without a search may be |
-
-The panel also has methods for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
-
-## Text, shadows and motion
-
-| Tokens | Set |
-|---|---|
-| `--font-sans`, `--font-mono`, `--font-serif` | The fonts of text, code and serif text |
-| `--elevation-xs` to `--elevation-lg` | The shadows of cards, menus and dialogs |
-| `--duration-fast` | How long a change of color takes: 100 ms |
-| `--control-transition` | What fades when the pointer moves over a control |
-| `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay`, `--layer-toast` | Which part is on top of another, from the lowest to the highest |
+## Motion
 
 When the user's system asks for less motion, menus and dialogs only fade, and nothing slides or spins. If you animate something yourself, follow the same setting.
-
-Your components may also use the text sizes of the panel as Tailwind classes. They are `text-count`, `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`.
 
 ## CSS hooks [#css-hooks]
 
@@ -162,7 +214,7 @@ A CSS hook selects a part of the panel. Some hooks have a value, such as the nam
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-field='TextInput'][data-halogen-state='invalid'] {
-    border-inline-start: 2px solid var(--danger);
+    border-inline-start: 2px solid var(--destructive);
 }
 ```
 
@@ -240,4 +292,4 @@ If you compile a stylesheet, you may import a part of Halogen's CSS:
 | `@halogenhq/core/tokens.css` | The values of the tokens, for another renderer. Import it after the preset. |
 | `@halogenhq/core/fonts.css` | The fonts. |
 
-With the first two, `bg-card` is the background of a card and `text-muted-foreground` is the color of less important text. Both follow the panel's colors and dark mode.
+With the first two, `bg-card` is the background of a card and `text-muted-foreground` is the color of less important text. Every color token has such classes. For example, `border-control` draws an edge in `--control`, and `p-4` is four times `--spacing`. They follow the panel's colors, density and dark mode.
