@@ -332,7 +332,9 @@ export function TextItem(props: ItemProps) {
         <span className="inline-flex max-w-full items-center gap-2 align-middle">
             {/* Decorative: the name follows it. */}
             <Avatar size="sm" aria-hidden="true">
-                <AvatarFallback className={cn('text-[0.625rem] font-semibold', avatarClass(name))}>
+                <AvatarFallback className={cn(
+'font-semibold group-data-[size=sm]/avatar:text-[0.625rem]',
+avatarClass(name))}>
                     {initials(name)}
                 </AvatarFallback>
             </Avatar>

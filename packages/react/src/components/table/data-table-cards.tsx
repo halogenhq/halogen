@@ -333,6 +333,8 @@ function Placed({
                                 key={column.name}
                                 className={cn(
                                     'flex max-w-full min-w-0 gap-1',
+                                    // Its control's target reaches past a line that stays near its text's height.
+                                    column.component === 'SelectColumn' && '-my-2',
                                     WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
                                 )}
                             >

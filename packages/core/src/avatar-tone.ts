@@ -13,11 +13,13 @@ export function avatarClass(name: string): string {
     return TONES[avatarTone(name)];
 }
 
+// A panel may name its user with more in brackets, such as their role, so what a name ends with in them doesn't count.
 // Names differ by a few letters, so the polynomial hash of the bytes takes the finalizer of MurmurHash3, which spreads
 // them over the tones.
 export function avatarTone(name: string): number {
+    const person = name.normalize('NFC').replace(/\s*\([^()]*\)\s*$/, '');
     let hash = 0;
-    for (const byte of new TextEncoder().encode(name.normalize('NFC').trim().toLowerCase())) {
+    for (const byte of new TextEncoder().encode(person.trim().toLowerCase())) {
         hash = (Math.imul(hash, 31) + byte) | 0;
     }
     hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);

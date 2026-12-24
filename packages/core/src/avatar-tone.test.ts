@@ -15,6 +15,10 @@ describe('the tone of an avatar', () => {
         expect(avatarTone('Trần Hà'.normalize('NFD'))).toBe(avatarTone('Trần Hà'));
     });
 
+    it("doesn't count a role that a panel names its user with", () => {
+        expect(avatarTone('Linh Tran (Admin)')).toBe(avatarTone('Linh Tran'));
+    });
+
     it('gives a name without letters a tone too', () => {
         expect(avatarClass('')).toContain('bg-');
     });
