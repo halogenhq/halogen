@@ -120,7 +120,29 @@ const corpora = Object.entries(
 const index = scenePage(resourcePage({ resourcePage: 'index' })).props;
 const list = resourcePage({ resourcePage: 'index' });
 
+const rowMenus = {
+    ...base,
+    table: {
+        ...base.table,
+        columnsLayout: [{ type: 'column', name: 'title' }],
+        recordActions: ['edit', 'archive', 'delete'].map((name) => ({
+            name,
+            label: name,
+            requiresConfirmation: false,
+        })),
+    },
+} as unknown as Resource;
+
 const pages: [string, Page][] = [
+    [
+        // The first page, whose parts the server still has to load.
+        'cards whose rows share a menu',
+        page(
+            'Halogen/Resources/Index',
+            { ...list, resource: rowMenus },
+            { recordActions: { 1: { edit: {}, archive: {}, delete: {} } } },
+        ),
+    ],
     ...corpora.flatMap(([path, { cases }]) =>
         cases.map((scene): [string, Page] => [`${path.split('/').pop()} ${scene.name}`, pageOf(scene)]),
     ),
@@ -263,6 +285,8 @@ async function hydrate({ body }: InertiaAppSSRResponse) {
         setup: (options) => void (app = setup(options)),
     });
     await vi.waitFor(() => expect(whenLoaded()).toBeUndefined(), 10_000);
+    // A part takes its markup over once its code loads, with no fallback that counts as loading.
+    await vi.dynamicImportSettled();
     await nextTick();
     for (const spy of spies) spy.mockRestore();
     return problems;

@@ -1,9 +1,10 @@
 import type { FieldSnapshot, FormSnapshot, FormStore } from '@halogenhq/core';
 import { createFormSession, type FormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
-import { toValue, watchEffect, watchPostEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
+import { toValue, watchEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { useSnapshot } from '@/lib/use-snapshot';
+import { useWhileMounted } from '@/lib/use-while-mounted';
 
 export type UseFormStoreOptions = Omit<FormSessionOptions, 't' | 'notify'>;
 
@@ -15,7 +16,7 @@ export function useFormStore(options: () => UseFormStoreOptions): FormStore {
     const session: FormSession = createFormSession(all());
     watchEffect(() => session.setOptions(all()));
     // A session that nothing follows sends no change and keeps no draft.
-    watchPostEffect((onCleanup) => onCleanup(session.subscribe(() => {})));
+    useWhileMounted(() => session.subscribe(() => {}));
     return session;
 }
 

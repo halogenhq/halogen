@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { Action, DatabaseNotification } from '@halogenhq/core';
+import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { computed, h } from 'vue';
-import { cleanup, render } from '@/test/draw';
+import { cleanup, render, showPage } from '@/test/draw';
 import DatabaseNotifications from '@/components/database-notifications/database-notifications.vue';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useDatabaseNotifications } from '@/lib/use-database-notifications';
@@ -32,7 +33,10 @@ async function draw(notifications: DatabaseNotification[], count = 1) {
     );
 }
 
-beforeEach(() => void vi.clearAllMocks());
+beforeEach(() => {
+    vi.clearAllMocks();
+    showPage('/admin', { panel: { path: '/admin' } });
+});
 afterEach(cleanup);
 
 it("shows every action by its label, in a group that the notification's title names", async () => {
@@ -40,8 +44,10 @@ it("shows every action by its label, in a group that the notification's title na
     await draw([stored([link, file])]);
     const actions = within(screen.getByRole('group', { name: /Published/ })).getAllByRole('link');
     expect(actions.map((element) => element.textContent)).toEqual(['Open the post', 'Download']);
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     session.open.mockImplementation((_target, _action, event) => event.preventDefault());
     await fireEvent.click(actions[0]);
+    expect(visit, 'the session opens it, once the notification is read').not.toHaveBeenCalled();
     expect(session.open).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'n1' }),
         link,

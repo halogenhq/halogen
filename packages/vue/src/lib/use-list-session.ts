@@ -1,7 +1,8 @@
 import { createListSession, type ListSession, type ListSessionOptions } from '@halogenhq/core/table';
-import { watchEffect, watchPostEffect } from 'vue';
+import { watchEffect } from 'vue';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
+import { useWhileMounted } from '@/lib/use-while-mounted';
 
 // One object for the list's life.
 export function useListSession(options: () => Omit<ListSessionOptions, 'owner' | 't'>): ListSession {
@@ -11,6 +12,6 @@ export function useListSession(options: () => Omit<ListSessionOptions, 'owner' |
     const all = (): ListSessionOptions => ({ ...options(), owner: { auth: auth.value, panel: panel.value }, t });
     const session = createListSession(all());
     watchEffect(() => session.setOptions(all()));
-    watchPostEffect((onCleanup) => onCleanup(session.start()));
+    useWhileMounted(session.start);
     return session;
 }

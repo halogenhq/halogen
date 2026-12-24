@@ -8,6 +8,7 @@ import Icon from '@/components/icon.vue';
 import ActionButton from '@/components/patterns/action-button.vue';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { elementOf } from '@/lib/element-of';
+import { useIsHydrated } from '@/lib/use-hydrated';
 import type { MenuTarget } from './context';
 
 const { group, view, label, onElement } = defineProps<{
@@ -20,6 +21,8 @@ const { group, view, label, onElement } = defineProps<{
     payload?: MenuTarget;
     onElement: (element: HTMLElement | null) => void;
 }>();
+// The server draws a trigger of no menu, whose place comes after the rows, as the browser first does.
+const isHydrated = useIsHydrated();
 const button = useTemplateRef('button');
 const note = () => onElement(elementOf(button.value));
 onMounted(note);
@@ -28,7 +31,7 @@ onBeforeUnmount(() => onElement(null));
 </script>
 
 <template>
-    <DropdownMenuTrigger :controller="controller" :payload="payload">
+    <DropdownMenuTrigger :controller="isHydrated ? controller : undefined" :payload="payload">
         <template #render="{ props, children }">
             <ActionButton
                 ref="button"
