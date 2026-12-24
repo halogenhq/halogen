@@ -1,3 +1,9 @@
+<script lang="ts">
+import { lazyPart } from '@/lib/lazy';
+
+const EditableCell = lazyPart(() => import('@/components/columns/editable-cell.vue'));
+</script>
+
 <script setup lang="ts">
 import { isBuiltinColumn, type Column, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { isCustomColumn } from '@halogenhq/core/table';
@@ -13,9 +19,6 @@ import { ProgressColumnCell } from '@/components/columns/progress-column';
 import { SparklineColumnCell } from '@/components/columns/sparkline-column';
 import { cellDescription, TextColumnCell } from '@/components/columns/text-column';
 import PartSuspense from '@/components/suspense.vue';
-import { lazyPart } from '@/lib/lazy';
-
-const EditableCell = lazyPart(() => import('@/components/columns/editable-cell.vue'));
 
 // The `link` slot wraps a text or a progress cell's value, which its description and buttons stay out of, and any other
 // cell whole. A card draws its title's description itself, so its cell is `withoutDescription`.

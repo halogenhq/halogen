@@ -24,7 +24,7 @@ const { error, save, disabled } = useCellWrite(() => write);
             :off-color="column.offColor"
             :aria-label="column.label"
             :aria-invalid="!!error"
-            @checked-change="save"
+            @update:checked="save"
         />
     </CellControl>
 </template>
