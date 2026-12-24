@@ -38,14 +38,21 @@
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
-        // No page imports the parts yet, so each is an entry.
+        // As React's.
         "packages/vue": {
-            "entry": ["cn.config.mjs", "src/lib/*.ts", "src/components/*.vue", "src/components/ui/*/index.ts"],
-            "vite": { "config": ["vite.preview.config.ts"] }
+            "entry": [
+                "vite.config.ts",
+                "cn.config.mjs",
+                "src/app.ts",
+                "src/lib/browser-only.ts"
+            ],
+            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
+            "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
-            "project": ["resources/js/**/*.{ts,tsx}"],
+            "project": ["resources/js/**/*.{ts,tsx}", "resources/vue/**/*.{ts,vue}"],
+            "vite": { "config": ["vite.halogen.config.ts", "resources/vue/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
         // The plugin's crate embeds its module and its stylesheet from `dist`.

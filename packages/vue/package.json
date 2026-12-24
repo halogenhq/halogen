@@ -1,7 +1,6 @@
 {
     "name": "@halogenhq/vue",
     "version": "0.6.0",
-    "private": true,
     "description": "Vue renderer for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
@@ -17,6 +16,15 @@
         "url": "git+https://github.com/halogenhq/halogen.git",
         "directory": "packages/vue"
     },
+    "files": [
+        "dist",
+        "!dist/panel",
+        "!dist/ssr",
+        "src",
+        "!src/test",
+        "!src/**/*.test.ts",
+        "!src/**/*.test-d.ts"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -24,6 +32,9 @@
             "import": "./dist/index.js"
         },
         "./app.css": "./src/css/app.css"
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "build": "vite build && vite build --config vite.ssr.config.ts",
@@ -34,7 +45,8 @@
         "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
         "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts",
         "test": "vitest run",
-        "preview": "vite build --config vite.preview.config.ts && vite build --config vite.preview.config.ts --mode react && vite preview --config vite.preview.config.ts"
+        "preview": "vite build --config vite.preview.config.ts && vite build --config vite.preview.config.ts --mode react && vite preview --config vite.preview.config.ts",
+        "prepublishOnly": "npm run build:lib"
     },
     "dependencies": {
         "@codemirror/lang-json": "^6.0.2",
@@ -102,6 +114,7 @@
     "peerDependencies": {
         "@inertiajs/core": "^3.11.0",
         "@inertiajs/vue3": "^3.11.0",
+        "typescript": "^5.0.0 || ^6.0.0",
         "vue": "^3.5.47"
     },
     "engines": {
