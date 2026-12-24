@@ -19,12 +19,12 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/mcp"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
 	"demo/models"
 	"demo/policies"
+	"demo/renderers"
 	"demo/resources"
 	"demo/themes/forge"
 )
@@ -55,12 +55,12 @@ const Path = "/write"
 // client reads their drafts and the meetups through the portal's MCP server, with a token
 // from their portal profile that the newsroom refuses.
 func Panel() *halogen.Panel[models.User] {
-	renderer := react.New()
+	renderer := renderers.Chosen()
 	drafts := Drafts()
 
 	return halogen.NewPanel("write", policies.ViewPortal).
 		Path(Path).
-		Renderer(renderer).
+		Renderer(renderer.Renderer).
 		Favicon("/favicon.ico").
 		// A staff writer works in both panels, and tells the portal by its
 		// blue.
@@ -98,7 +98,7 @@ func Panel() *halogen.Panel[models.User] {
 		AccessTokens(admin.AccessTokens).
 		MCP(mcp.New()).
 		Resources(drafts, Meetups()).
-		Theme("/build/halogen/theme.css").
+		Theme(renderer.Theme).
 		ThemePreset(forge.Theme())
 }
 

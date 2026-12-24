@@ -7,6 +7,7 @@ pub mod invitations;
 pub mod jobs;
 pub mod models;
 pub mod policies;
+mod renderer;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;

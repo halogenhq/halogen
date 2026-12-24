@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\ForgeRenderer;
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
@@ -57,7 +58,6 @@ use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
-use Halogen\React\React;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\RedirectResource;
 use Halogen\Redirects\Redirects;
@@ -80,8 +80,10 @@ final class AdminPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
+        $renderer = ForgeRenderer::chosen();
+
         return Panel::make('admin')
-            ->renderer(React::class)
+            ->renderer($renderer->renderer())
             ->accessFor('view-panel')
             ->tenant(Publication::class)
             ->tenantRegistration(RegisterPublication::class)
@@ -235,10 +237,10 @@ final class AdminPanelProvider extends PanelProvider
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             // The month grid and the map need utilities that no component of the renderer uses.
-            ->theme('/build/halogen/theme.css')
+            ->theme($renderer->theme())
             ->themePreset(ForgeTheme::make())
             ->assetModules([
-                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
+                AssetModule::make($renderer->extensions())->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);
     }
 

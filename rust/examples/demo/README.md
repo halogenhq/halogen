@@ -2,7 +2,7 @@
 
 [The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. Follow a pitch through review and publication, moderate its comments or plan a meetup. The [coverage map](#coverage-map) connects each feature to the work it does and the tests in each language.
 
-This directory runs on [Laravel Rust](https://laravel.com/rust) with `halogen-react`. The [Go Forge](../../../go/examples/demo/README.md) and the [PHP Forge](../../../php/examples/demo/README.md) share the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
+This directory runs on [Laravel Rust](https://laravel.com/rust). React draws its panels, and `FORGE_RENDERER=vue` draws them with Vue. The [Go Forge](../../../go/examples/demo/README.md) and the [PHP Forge](../../../php/examples/demo/README.md) share the domain, seed and frontend. See `LICENSE.md` for the skeleton's MIT license.
 
 ## The domain
 
@@ -94,6 +94,7 @@ Run `npm run build` in this directory to produce the files the panels load from 
 
 - `resources/css/halogen/theme.css` imports the renderer stylesheet and compiles the application's utilities into `halogen/theme.css`.
 - `resources/js/halogen-extensions.ts` builds the module in `halogen-extensions/`. It registers the map picker, location column and entry and the next meetup.
+- `resources/vue` holds the same stylesheet and components for Vue, built into `vue/`.
 
 CI commits `public/build` with the repository's other copies, which [`scripts/copies.json`](../../../scripts/copies.json) lists.
 
@@ -142,7 +143,7 @@ The pull request runs on PostgreSQL 19. The nightly workflow in `.github/workflo
 
 ## Running the browser scenarios
 
-[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go Forge with `HALOGEN_LANGUAGE=go` and [the PHP Forge](../../../php/examples/demo/README.md#running-the-browser-scenarios) with `HALOGEN_LANGUAGE=php`. Set up `.env` with an application key, start Docker and use a database the suite can empty.
+[Playwright](https://playwright.dev) drives the app from `conformance/browser`. Each `*.spec.ts` describes its scenarios. Select the Go Forge with `HALOGEN_LANGUAGE=go` and [the PHP Forge](../../../php/examples/demo/README.md#running-the-browser-scenarios) with `HALOGEN_LANGUAGE=php`. A run draws the panels with one renderer, React unless `FORGE_RENDERER` names another. Set up `.env` with an application key, start Docker and use a database the suite can empty.
 
 ```sh
 npm ci
@@ -152,6 +153,7 @@ npx playwright install chromium
 export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test
 npx playwright test reactivity
+FORGE_RENDERER=vue npx playwright test
 E2E_PORT=8011 npx playwright test
 npm run trace
 ```
@@ -213,7 +215,7 @@ See [Test helpers](#test-helpers) for assertions, [Planned phases](#planned-phas
 | Login with a GitHub account that verified the staff address, through the second factor | The newsroom's developers and writers live on GitHub. It never creates an account. The public demo has no OAuth app, so it shows no button. | `social_login([Provider::github()])`, `HasSocialLogin`. Tests in `tests/panel/social_login.rs` | `SocialLogin(accounts.NewProvider("github"))`. Tests in `tests/panel/accounts_test.go` | `socialLogin([SocialProvider::make('github')])`, `HasSocialLogin` on `User`. Tests in `tests/AccountsTest.php` | [Connect social login](../../../docs/users/social-login.md) |
 | Impersonation, with its banner, its way back and its security events | A writer who can't find their draft gets an admin who sees exactly their panel. In a staff row's menu, on anyone but an admin. Case `accounts/impersonation`, `impersonation.spec.ts`. | `impersonation()`, `ImpersonateAction`, `HasImpersonation`. Tests in `tests/staff/impersonation.rs` | `Impersonation()`, `accounts.NewImpersonateAction` in `admin/staff.go`. Tests in `tests/panel/accounts_test.go` | `impersonation()`, `ImpersonateAction` in `app/Admin/StaffResource.php`, `HasImpersonation` on `User`. Tests in `tests/AccountsTest.php` | [Impersonate users](../../../docs/users/impersonation.md) |
 | Account deletion from the profile, after a recent confirmation, with the policy's reason in its place | A freelance writer who leaves the magazine deletes their account from their portal profile, and their posts, drafts and published alike, pass to an editor of the title each was written for. The newsroom's profile says why staff don't delete their own accounts: an admin closes them from Staff. Case `authentication/account-deletion`. | `account_deletion_for(ability!(PortalPolicy::delete_own_account))` in `src/write/mod.rs`, `account_deletion_for(ability!(AdminPolicy::delete_own_account))`, `HasAccountDeletion` on `User`. Tests in `tests/portal/account_deletion.rs` | `AccountDeletionFor(policies.DeleteOwnPortalAccount)` and `OnAccountDeletion` with `User.HandOverPosts` in `write/panel.go`, `AccountDeletionFor(policies.DeleteOwnAccount)` in `admin/panel.go`. Tests in `tests/panel/account_deletion_test.go` | `accountDeletionFor`, `onAccountDeletion` in `app/Providers/WritePanelProvider.php`, `User::handOverPosts()`. Tests in `tests/AccountsTest.php` | [Provide a profile and account page](../../../docs/users/profile.md#delete-the-account) |
-| The React renderer, whose bundle the panel serves at `/vendor/halogen-react/` | The map picker and the next meetup are React components. | `renderer::<React>()`. Tests in `tests/panel/routes.rs` | `Renderer(react.New())` on each panel, in `admin/panel.go` and `write/panel.go`. Tests in `tests/panel/theme_test.go` | `renderer(React::class)` | [Declarations, the schema and the renderer](../../../docs/getting-started/how-it-works.md#schema-and-renderers) |
+| Each renderer, whose bundle the panel serves at `/vendor/halogen-<renderer>/` | The Forge runs on every renderer that ships, on one build of the application. `FORGE_RENDERER` picks it, React by default, and the map picker and the next meetup are written for each. The browser suite. | `renderer::<R>()` in `src/renderer.rs`. Tests in `tests/panel/routes.rs` | `Renderer`, from `renderers/renderers.go`. Tests in `tests/panel/theme_test.go` | `renderer`, from `app/ForgeRenderer.php` | [Declarations, the schema and the renderer](../../../docs/getting-started/how-it-works.md#schema-and-renderers) |
 | An asset module at its content hash, which lists the components it registers | The newsroom's components, `/build/halogen-extensions/extensions.js`. A component that no module lists fails the boot. | `asset_module`, `resources/js/halogen-extensions.ts`. Tests in `tests/panel/boot_check.rs` | `AssetModules`, `halogen.NewAssetModule` with `Components`. Tests in `tests/panel/theme_test.go` | `assetModules`, `AssetModule` in `app/Providers/AdminPanelProvider.php`, on the build that every Forge shares. Tests in `tests/ResourcesTest.php` | [Register and serve asset modules](../../../docs/customization/custom-components.md) |
 | A theme compiled from the renderer's stylesheet and loaded in its place | The month grid and the map need utilities that no Halogen component uses. `/build/halogen/theme.css`. | `theme`, `resources/css/halogen/theme.css`. Tests in `tests/panel/shell.rs` | `Theme`. Tests in `tests/panel/theme_test.go` | `theme` in both panel providers. Tests in `tests/AppearanceTest.php` and the case `assets/theme` | [Load a custom theme](../../../docs/customization/themes.md) |
 | A theme crate, layered over that stylesheet | The publisher's two panels share one house style: corners close to the straight edges of the mark's anvil, and figures that line up in the desks' tables and stats. It sets the contract's tokens and hooks alone. `/vendor/forge-theme/theme.css`, `custom-components.spec.ts`. | `theme_preset::<Forge>()`, the crate `themes/forge`. Tests in `tests/panel/shell.rs`, `themes/forge/tests/theme.rs` | `ThemePreset(forge.Theme())`, the package `themes/forge`. Tests in `tests/panel/theme_test.go`, `themes/forge/theme_test.go` | `themePreset(ForgeTheme::make())`, the package `themes/forge`. Tests in `tests/AppearanceTest.php` | [Load a custom theme](../../../docs/customization/themes.md#write-a-theme-crate) |

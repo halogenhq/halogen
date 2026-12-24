@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\ForgeRenderer;
 use App\Models\Publication;
 use App\Models\User;
 use App\Write\DraftResource;
@@ -15,7 +16,6 @@ use Halogen\I18n\ChosenLocale;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
-use Halogen\React\React;
 use Illuminate\Http\Request;
 use Themes\Forge\ForgeTheme;
 
@@ -24,8 +24,10 @@ final class WritePanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
+        $renderer = ForgeRenderer::chosen();
+
         return Panel::make('write')
-            ->renderer(React::class)
+            ->renderer($renderer->renderer())
             ->accessFor('view-portal')
             ->favicon('/favicon.ico')
             // A staff writer works in both panels, and tells the portal by its blue.
@@ -57,7 +59,7 @@ final class WritePanelProvider extends PanelProvider
             ->resources([DraftResource::class, MeetupResource::class])
             ->accessTokens()
             ->mcp(Mcp::make())
-            ->theme('/build/halogen/theme.css')
+            ->theme($renderer->theme())
             ->themePreset(ForgeTheme::make());
     }
 }

@@ -26,14 +26,13 @@ import (
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/imports/xlsx"
 	"halogenhq.dev/halogen/mcp"
-	"halogenhq.dev/halogen/react"
-	"halogenhq.dev/halogen/react/ssr"
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
+	"demo/renderers"
 	"demo/resources"
 	"demo/themes/forge"
 	"redirects"
@@ -82,10 +81,10 @@ func Panel() *halogen.Panel[models.User] {
 	// Beside it, the newsletter's issues that announce the meetup.
 	meetups.RelationManagers(halogen.NewResourceRelationManager(agenda).HiddenOn(schema.OperationEdit), MeetupIssues())
 
-	renderer := react.New()
+	renderer := renderers.Chosen()
 
 	panel := halogen.NewPanel("admin", policies.ViewPanel).
-		Renderer(renderer).
+		Renderer(renderer.Renderer).
 		// The sections' swatches, as the theme's chart colors draw their series,
 		// and the logo's color, which draws the meetups on their calendar.
 		Colors(halogen.NewColors().Register("teal", "#1d9999").Register("orange", "#d27908").Register("chlorine", "#c9f31d")).
@@ -157,7 +156,7 @@ func Panel() *halogen.Panel[models.User] {
 		ReadinessRoute().
 		// An editor opens the posts from a link many times a day, so a
 		// deploy that sets INERTIA_SSR sends the rows with the page.
-		SSR(ssr.Module()).
+		SSR(renderer.SSR).
 		// A tenant is a publication, in English as in Vietnamese.
 		Translations("en", resources.OverridesEn).
 		Translations("vi", resources.OverridesVi).
@@ -234,9 +233,9 @@ func Panel() *halogen.Panel[models.User] {
 		// components' utilities, which the repository keeps built. The module
 		// lists what it registers, and the boot fails on a component that it
 		// leaves out.
-		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
+		AssetModules(halogen.NewAssetModule(renderer.Renderer, renderer.Extensions).
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup")).
-		Theme("/build/halogen/theme.css").
+		Theme(renderer.Theme).
 		ThemePreset(forge.Theme()).
 		// The plugin keeps the old links of the posts, which it lists with
 		// its Check a link page in the Website cluster, beside the

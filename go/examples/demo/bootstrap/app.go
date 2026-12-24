@@ -1,5 +1,5 @@
 // Package bootstrap configures The Forge: its database, its seed, its admin
-// panel and its contributors' portal, which React draws.
+// panel and its contributors' portal.
 package bootstrap
 
 import (

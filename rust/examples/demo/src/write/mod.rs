@@ -11,7 +11,6 @@ use halogen::ai::Mcp;
 use halogen::i18n::chosen_locale;
 use halogen::{Colors, Panel, PanelId, ResourcePage, ability};
 use halogen_forge_theme::Forge;
-use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
 pub use self::drafts::DraftResource;
@@ -40,10 +39,11 @@ pub const PATH: &str = "/write";
 /// wait for an editor. A writer's AI client reads their drafts and the meetups through the portal's MCP server, with a token from
 /// their portal profile that the newsroom refuses.
 pub fn panel() -> Panel<User, Write> {
-    Panel::new(ability!(PortalPolicy::view_portal))
+    let renderer = ForgeRenderer::chosen();
+    renderer
+        .draw(Panel::new(ability!(PortalPolicy::view_portal)))
         .id::<Write>()
         .path(PATH)
-        .renderer::<React>()
         .favicon("/favicon.ico")
         // A staff writer works in both panels, and tells the portal by its blue.
         .colors(Colors::new().primary("#1447e6"))
@@ -88,7 +88,7 @@ pub fn panel() -> Panel<User, Write> {
         .mcp(Mcp::new())
         .resource::<DraftResource>()
         .resource::<MeetupResource>()
-        .theme("/build/halogen/theme.css")
+        .theme(renderer.theme())
         .theme_preset::<Forge>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
