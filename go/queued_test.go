@@ -194,7 +194,7 @@ func TestAnInRequestBulkRunStopsBetweenRecordsAfterTwentySeconds(t *testing.T) {
 			}
 		}
 		toast := panel.engine.bulkSummary(request, "Publish", false, answer.outcomes, "", "").toast
-		if toast.Status != schema.StatusWarning || toast.Title != "Publish: done for 2, skipped 2." || toast.Body == nil || *toast.Body != "2 not attempted: out of time." {
+		if toast.Status != schema.StatusWarning || toast.Title != "Publish: done for 2, skipped 2" || toast.Body == nil || *toast.Body != "2 not attempted: out of time." {
 			t.Errorf("the summary is %+v", toast)
 		}
 	})

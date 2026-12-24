@@ -154,7 +154,7 @@ describe('DataTableBoard', () => {
                     {
                         status: 'success',
                         title: 'Post saved',
-                        body: 'Rust in production moved to Ready. The list leaves it out because of its search, tab or filters.',
+                        body: 'Rust in production moved to Ready, hidden by the current filters',
                     },
                 ],
             }),

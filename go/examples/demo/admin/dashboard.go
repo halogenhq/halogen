@@ -79,7 +79,7 @@ type RemoveBouncedReaders struct{}
 func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Remove bounced readers").PastLabel("Removed bounced readers").
 		RequiresConfirmation().
-		ModalDescription("The readers whose address bounced leave the mailing list for good.")
+		ModalDescription("Readers with bounced addresses are removed for good")
 }
 
 // Authorize admits the staff who manage subscribers.
@@ -97,5 +97,5 @@ func (RemoveBouncedReaders) Handle(ctx context.Context, _ *models.User, _ struct
 	if err != nil {
 		return nil, err
 	}
-	return action.Success(lang.Choice(ctx, int(removed), "One bounced reader was removed.", ":count bounced readers were removed.")), nil
+	return action.Success(lang.Choice(ctx, int(removed), "One bounced reader was removed", ":count bounced readers were removed")), nil
 }

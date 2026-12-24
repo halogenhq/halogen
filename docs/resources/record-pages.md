@@ -43,11 +43,11 @@ If you leave out `submit`, the form is read-only.
 :::
 
 :::go
-If you return no message, your team sees "Saved." If you leave out `SubmitFunc`, the form is read-only.
+If you return no message, your team sees "Saved". If you leave out `SubmitFunc`, the form is read-only.
 :::
 
 :::php
-If you return `null`, your team sees "Saved." To show a form that is read-only, extend `RecordPage`, which has no `submit`.
+If you return `null`, your team sees "Saved". To show a form that is read-only, extend `RecordPage`, which has no `submit`.
 :::
 
 Like the Edit page, a record page refuses to save over [someone else's change](editing-records.md#stale-saves).

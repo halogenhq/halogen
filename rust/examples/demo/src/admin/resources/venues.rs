@@ -110,10 +110,7 @@ impl halogen::ResourceHooks for VenueResource {
                 .value_label("Value")
                 .key_placeholder("Door code")
                 .value_placeholder("2468#")
-                .helper_text(
-                    "What organisers need on the night, in the order that they need it: the door code, the \
-                     Wi-Fi, a contact.",
-                )
+                .helper_text("For example, door code, Wi-Fi, contact")
                 .column_span_full(),
             // The first photo leads on the website, whose gallery shows ten at most.
             FileUpload::new(Venue::photos)

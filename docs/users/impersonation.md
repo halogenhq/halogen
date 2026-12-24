@@ -87,11 +87,11 @@ A click opens the panel as the colleague. It does so through a signed link that 
 
 ## Working as a colleague
 
-While an admin acts as a colleague, a banner on every page says **You're acting as Sam Rivera**. The panel shows what the colleague sees: their policies, their records and their menu.
+While an admin acts as a colleague, a banner on every page says **Acting as Sam Rivera**. The panel shows what the colleague sees: their policies, their records and their menu.
 
 The admin isn't asked for the colleague's [second factor](multi-factor-authentication.md) in this panel. Actions that [ask who the user is](profile.md) still ask for the colleague's second factor, or their password if they have none, so the admin can't run them. :rust[They also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).]:go[They also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).]:php[They also can't delete the colleague's account.]
 
-To go back, the admin presses **Stop impersonating** in the banner, in the panel where they started. Logging out instead ends the whole session.
+To go back, the admin presses **Return to your account** in the banner, in the panel where they started. Logging out instead ends the whole session.
 
 Halogen also checks the admin's own account on every request. If their password changes, or they may no longer open the panel or impersonate, the session ends.
 

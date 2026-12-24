@@ -240,7 +240,7 @@
                                 "method": "elicitation/create",
                                 "params": {
                                     "mode": "form",
-                                    "message": "Detach “Rust” (Post “Rust 1.92 in practice”, Tags)?",
+                                    "message": "Remove “Rust” (Post “Rust 1.92 in practice”, Tags)?",
                                     "$etc": true
                                 },
                                 "$etc": true

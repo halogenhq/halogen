@@ -41,7 +41,6 @@ export function UpdatePasswordForm() {
                     id={sectionId(t('auth.profile.password.title'))}
                     aside
                     title={t('auth.profile.password.title')}
-                    description={t('auth.profile.password.description')}
                     footer={
                         <SubmitButton variant="outline" pending={processing}>
                             {t('auth.profile.password.action')}

@@ -58,7 +58,7 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
         .header("accept", "application/json")
         .await;
     json.assert_status(503).assert_header("retry-after", "60");
-    assert_eq!(json.json()["message"], "Service unavailable");
+    assert_eq!(json.json()["message"], "Temporarily unavailable");
     app.get("/admin/ready")
         .await
         .assert_status(503)

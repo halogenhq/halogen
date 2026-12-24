@@ -60,7 +60,7 @@ async fn github_finds_no_staff_member_for_a_stranger(app: Application) -> larave
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "No account matches this login.");
+        .assert_notified(Status::Danger, "No account uses this login. Try another way to log in.");
     app.get("/admin/forge")
         .with_cookies_from(&refused)
         .await
@@ -80,7 +80,7 @@ async fn github_finds_no_staff_member_for_a_stranger(app: Application) -> larave
         .with_cookies_from(&cancelled)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The login was cancelled.");
+        .assert_notified(Status::Danger, "Login cancelled");
     Ok(())
 }
 

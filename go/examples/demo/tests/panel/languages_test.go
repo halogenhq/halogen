@@ -48,7 +48,7 @@ func TestAPageNamesItsLocaleAndTheModuleOfItsMessages(t *testing.T) {
 	// hash.
 	module := client.Get(page.Prop[string]("panel.catalogUrl")).AssertOK().
 		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")
-	for _, want := range []string{`"resources.created":"Đã tạo."`, `"tenancy.menu.label":"Chuyển ấn phẩm"`} {
+	for _, want := range []string{`"resources.created":"Đã tạo"`, `"tenancy.menu.label":"Chuyển ấn phẩm"`} {
 		if !strings.Contains(module.Body, want) {
 			t.Errorf("the editor's messages don't hold %s", want)
 		}
@@ -77,7 +77,7 @@ func TestAGuestGetsTheBrowsersLanguage(t *testing.T) {
 	client.WithHeader("Accept-Language", "vi").
 		PostJSON("/admin/login", map[string]any{"email": "editor@example.com", "password": "wrong"}).
 		AssertUnprocessable().
-		AssertInvalidMessage("email", "Thông tin đăng nhập không khớp với dữ liệu của chúng tôi.")
+		AssertInvalidMessage("email", "Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại.")
 }
 
 // Vietnamese counts with other alone, so a message's one form needs none.

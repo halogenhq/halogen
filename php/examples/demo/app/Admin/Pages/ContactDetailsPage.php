@@ -45,12 +45,11 @@ final class ContactDetailsPage extends RecordFormPage
                 ->required()
                 ->maxLength(255)
                 ->uniqueIn($staff->email)
-                ->validationMessage(RuleKind::Unique, __('A colleague already has this address.')),
+                ->validationMessage(RuleKind::Unique, __('This email is already in use')),
             Select::timeZone($contact->timezone)
                 ->label(__('Time zone'))
                 ->nullable()
-                ->placeholder(__("Hanoi, the newsroom's"))
-                ->helperText(__('The panel shows them times in this zone.')),
+                ->placeholder(__("Hanoi, the newsroom's")),
         ]);
     }
 

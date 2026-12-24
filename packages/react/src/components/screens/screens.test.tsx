@@ -98,7 +98,7 @@ const view: View = {
             dataUrl: '/admin/screens/s1/2',
             listUrl: '/admin/posts?tab=needs_review',
         },
-        { type: 'notice', text: "This part isn't available to you." },
+        { type: 'notice', text: "You don't have access to this part" },
     ],
 };
 
@@ -157,7 +157,7 @@ describe('a screen', () => {
         expect(document.querySelector('img')).toBeNull();
         expect(screen.queryByRole('link', { name: 'elsewhere' })).toBeNull();
         expect(screen.getByRole('link', { name: 'here' }).getAttribute('href')).toBe('/admin/posts');
-        expect(screen.getByText("This part isn't available to you.")).toBeTruthy();
+        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         expect(request.mock.calls.map(([call]) => call.url).sort()).toEqual([
             '/admin/screens/s1/0',
             '/admin/screens/s1/2',
@@ -201,8 +201,8 @@ describe('a screen', () => {
         });
         render(<ScreenView view={{ ...view, parts: [view.parts[0], view.parts[3]] }} place="page" />);
         const failed = await screen.findByRole('alert');
-        expect(failed.textContent).toContain('This widget could not be loaded.');
-        expect(screen.getByText("This part isn't available to you.")).toBeTruthy();
+        expect(failed.textContent).toContain("Couldn't load this");
+        expect(screen.getByText("You don't have access to this part")).toBeTruthy();
         fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('Waiting for a reviewer')).toBeTruthy();
     });
@@ -277,10 +277,10 @@ describe("another user's screen", () => {
         };
         const shared = { ...saved, isOwn: false, shared: true };
         expect(header({ ...shared, owner: { id: 2, name: 'Grace' } })).toBe(
-            'What waitsWritten by Grace, saved Dec 17, 2026. The figures show what you may see.',
+            'What waitsBy Grace, saved Dec 17, 2026. You see only the data you have access to.',
         );
         cleanup();
-        expect(header(shared)).toContain('Written by a former user, saved Dec 17, 2026.');
+        expect(header(shared)).toContain('By a former user, saved Dec 17, 2026.');
         cleanup();
         expect(header(saved)).toBe('What waits');
     });

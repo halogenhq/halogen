@@ -52,7 +52,7 @@ it('writes and reads no workbook with an older release', function () {
     $book = workbook([['Reference', 'Email'], ['F-2', 'a@example.com']]);
     app()->instance(OpenSpout::class, new OpenSpout('4.33.0.0'));
 
-    import($book, name: 'orders.xlsx')->assertSessionHasErrors(['file' => "The file isn't a CSV file or an Excel workbook that can be read."]);
+    import($book, name: 'orders.xlsx')->assertSessionHasErrors(['file' => "Couldn't read this file. Choose a CSV or Excel file."]);
     expect(Order::query()->pluck('reference')->all())->toBe(['F-1']);
     export(['format' => 'xlsx']);
     expect(told($editor))->toMatchArray(['title' => 'Export failed', 'status' => 'danger'])->and(Storage::disk('local')->allFiles())->toBe([]);

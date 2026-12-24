@@ -121,15 +121,15 @@ func TestStaffHearOnceOfAPasswordGuessedAtEitherLogin(t *testing.T) {
 	notifications := notificationtest.New(client)
 	author, moderator := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleModerator)
 
-	for _, guessed := range []struct{ path, email, ip string }{
-		{"/login", author.Email, "203.0.113.7"},
-		{"/admin/login", moderator.Email, "203.0.113.8"},
-		{"/login", "nobody@example.com", "203.0.113.9"},
+	for _, guessed := range []struct{ path, email, ip, refusal string }{
+		{"/login", author.Email, "203.0.113.7", "credentials"},
+		{"/admin/login", moderator.Email, "203.0.113.8", "login details"},
+		{"/login", "nobody@example.com", "203.0.113.9", "credentials"},
 	} {
 		guest := client.Client.NewBrowser().WithIP(guessed.ip)
 		for range 5 {
 			guest.PostJSON(guessed.path, map[string]any{"email": guessed.email, "password": "guess"}).
-				AssertInvalidMessage("email", "credentials")
+				AssertInvalidMessage("email", guessed.refusal)
 		}
 		// The right password waits too, and a second attempt sends no second warning.
 		for range 2 {

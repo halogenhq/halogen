@@ -118,7 +118,7 @@
                 "props": {
                     "error": {
                         "status": 403,
-                        "message": "Biên tập viên duyệt bài trước khi bài sẵn sàng."
+                        "message": "Biên tập viên duyệt bài trước khi bài sẵn sàng"
                     },
                     "$etc": true
                 }
@@ -152,7 +152,7 @@
                 "props": {
                     "error": {
                         "status": 403,
-                        "message": "Bài viết đang được duyệt."
+                        "message": "Bài viết đang được duyệt"
                     },
                     "$etc": true
                 }

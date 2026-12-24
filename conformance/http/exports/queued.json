@@ -27,7 +27,7 @@
                         {
                             "status": "info",
                             "title": "Export started",
-                            "body": "You'll get a notification with the file once it's ready."
+                            "body": "You'll get a notification when it's ready"
                         }
                     ]
                 },

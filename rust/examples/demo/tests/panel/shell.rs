@@ -128,7 +128,7 @@ async fn a_policys_refusal_is_no_expired_page(app: Application) -> laravel::Resu
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors keep the sections.");
+        .assert_notified(Status::Danger, "The editors keep the sections");
     let kept = Category::first_where(Category::slug.eq("kept")).await?.expect("kept");
     assert_eq!(kept.name, "Kept");
     Ok(())
@@ -316,7 +316,7 @@ async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> lara
             "panel.errorNotifications.413",
             json!({
                 "title": "Too large to save",
-                "body": "Images must be under 16 MB: export a smaller one and try again.",
+                "body": "Images must be under 16 MB: export a smaller one and try again",
             }),
         )
         .missing("panel.withoutErrorNotifications")
@@ -347,7 +347,7 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
         .with_cookies_from(&cleared)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2 drafts.");
+        .assert_notified(Status::Success, "Deleted 2 drafts");
     for draft in &mine {
         app.assert_database_missing("posts", json!({ "id": draft.id })).await;
     }

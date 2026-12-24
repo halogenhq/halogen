@@ -399,7 +399,7 @@ async fn each_reader_hears_of_a_message_in_their_own_language(app: Application) 
         assert_eq!(notification.actions[0].label, action);
     }
     for (reader, title, reason) in [
-        (&reviewer, "đã nhắc tới bạn trong", "Bạn nhận được email này vì"),
+        (&reviewer, "đã nhắc tới bạn trong", "Bạn nhận email này vì"),
         (&colleague, "mentioned you in", "You get this email because"),
     ] {
         mails.assert_sent_where::<DiscussionEmail>(|email| {

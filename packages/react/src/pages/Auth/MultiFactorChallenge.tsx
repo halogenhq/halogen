@@ -13,11 +13,11 @@ import type { PageLayout } from '@/types';
 
 type Props = AuthMultiFactorChallengeProps;
 
-// Of each built-in provider. A host's provider gets the general wording.
-const DESCRIPTIONS: Record<string, MessageKey> = {
+// Of each built-in provider. A passkey needs none, and a host's provider gets the general wording.
+const DESCRIPTIONS: Record<string, MessageKey | undefined> = {
     app: 'auth.multi_factor.challenge.app',
     email: 'auth.multi_factor.challenge.email',
-    passkey: 'auth.multi_factor.challenge.passkey',
+    passkey: undefined,
 };
 
 // The second step of a login, or of a session that logged in elsewhere. The way out leads back to the login, or logs
@@ -134,5 +134,5 @@ MultiFactorChallenge.layout = (props: Props & SharedProps): PageLayout => {
     const description = Object.hasOwn(DESCRIPTIONS, props.provider)
         ? DESCRIPTIONS[props.provider]
         : 'auth.multi_factor.challenge.code';
-    return [AuthLayout, { title: t('auth.multi_factor.challenge.title'), description: t(description) }];
+    return [AuthLayout, { title: t('auth.multi_factor.challenge.title'), description: description && t(description) }];
 };

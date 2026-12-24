@@ -65,7 +65,7 @@ func (ChangeRole) Definition(d *action.Definition[models.User, RoleChange]) *act
 		return []form.Component{form.NewSelect(&p.Role).EnumOptions(roles...).Required()}
 	}).
 		FillFunc(func(_ context.Context, member *models.User) (RoleChange, error) { return RoleChange{member.Role}, nil }).
-		ModalHeading("Change their role").ModalDescription("Their role decides what they can open and change in the panel.").
+		ModalHeading("Change their role").
 		ModalSubmitActionLabel("Change role").ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
 }
 
@@ -77,9 +77,9 @@ func (ChangeRole) Authorize(_ context.Context, user, member *models.User) error 
 // Handle saves the role if it changed.
 func (ChangeRole) Handle(ctx context.Context, member, _ *models.User, input RoleChange) (*action.Result, error) {
 	if input.Role == member.Role {
-		return nil, web.Errorf(409, "%s", lang.Get(ctx, ":name already has this role.", "name", member.Name))
+		return nil, web.Errorf(409, "%s", lang.Get(ctx, ":name already has this role", "name", member.Name))
 	}
-	return action.Success(lang.Get(ctx, "Role changed.")), model.Update(ctx, member, db.Values{"role": input.Role})
+	return action.Success(lang.Get(ctx, "Role changed")), model.Update(ctx, member, db.Values{"role": input.Role})
 }
 
 // InviteStaff invites a group of colleagues to the current title.
@@ -112,7 +112,7 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 // Authorize reserves invitations for admins.
 func (InviteStaff) Authorize(ctx context.Context, user *models.User) error {
 	if !user.IsAdmin() {
-		return auth.Deny(lang.Get(ctx, "Only admins invite staff."))
+		return auth.Deny(lang.Get(ctx, "Only admins invite staff"))
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 		if seen[address] || exists {
-			invalid.Add(fmt.Sprintf("staff.%d.email", i), lang.Get(ctx, "This colleague already has an account."))
+			invalid.Add(fmt.Sprintf("staff.%d.email", i), lang.Get(ctx, "Already has an account"))
 		}
 		seen[address] = true
 	}
@@ -141,7 +141,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 			return nil, err
 		}
 	}
-	return action.Success(lang.Choice(ctx, len(input.Staff.V), ":count colleague invited.", ":count colleagues invited.")), nil
+	return action.Success(lang.Choice(ctx, len(input.Staff.V), ":count colleague invited", ":count colleagues invited")), nil
 }
 
 // Nobody knows the password of the new account: the invitee sets their own through the reset link.

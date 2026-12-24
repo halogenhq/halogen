@@ -501,7 +501,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
             "location": null,
             "calendarUrl": null,
             "words": {
-                "none": "No meetup is planned.",
+                "none": "No meetup is planned",
                 "inPerson": "In person",
                 "online": "Online",
                 "when": "When",
@@ -823,7 +823,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Comment approved.");
+        .assert_notified(Status::Success, "Comment approved");
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
     Ok(())
 }
@@ -1007,7 +1007,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "2 bounced readers were removed.");
+        .assert_notified(Status::Success, "2 bounced readers were removed");
     let left: Vec<i64> = Subscriber::query()
         .get()
         .await?

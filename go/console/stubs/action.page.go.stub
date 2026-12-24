@@ -34,5 +34,5 @@ func ({{.Action}}) Authorize(ctx context.Context, user *models.User) error {
 
 // Handle runs the action.
 func ({{.Action}}) Handle(context.Context, *models.User, {{.InputType}}) (*action.Result, error) {
-	return action.Success("Done."), nil
+	return action.Success("Done"), nil
 }

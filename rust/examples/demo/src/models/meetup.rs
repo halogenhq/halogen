@@ -79,16 +79,14 @@ pub enum Level {
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
     #[label("Beginners")]
-    #[description("New to the meetup's stack.")]
+    #[description("New to the topic")]
     Beginners,
     #[label("Experts")]
-    #[description("Shipping it in production.")]
+    #[description("Shipping it in production")]
     Experts,
     #[label("Students")]
-    #[description("At university or a bootcamp.")]
     Students,
     #[label("Teams")]
-    #[description("Companies that send a group.")]
     Teams,
 }
 
@@ -215,12 +213,12 @@ impl MeetupPolicy {
         let agenda = AgendaItem::query().filter(AgendaItem::meetup_id.eq(meetup.id));
         if agenda.clone().filter(AgendaItem::confirmed.eq(true)).exists().await? {
             return Ok(Access::deny(
-                "Its agenda has a confirmed slot, which can't be removed, only rescheduled.",
+                "Its agenda has a confirmed slot, which can't be removed, only rescheduled",
             ));
         }
         if !user.role.can_edit() && agenda.exists().await? {
             return Ok(Access::deny(
-                "The editors set the programme: they clear its agenda first.",
+                "The editors set the programme: they clear its agenda first",
             ));
         }
         Ok(Access::allow())
@@ -248,7 +246,7 @@ fn organises(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The community team organises meetups."))
+        Access::deny(lang::get!("The community team organises meetups"))
     }
 }
 

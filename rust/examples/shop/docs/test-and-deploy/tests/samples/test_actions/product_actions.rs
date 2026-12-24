@@ -105,7 +105,7 @@ mod run_queued_action {
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Info, "Archive is running in the background.");
+            .assert_notified(Status::Info, "Archive is running in the background");
         queue
             .assert_action_queued::<ArchiveSelected>()
             .assert_bulk_batch(1);
@@ -120,7 +120,7 @@ mod run_queued_action {
         let archived = Product::find_or_fail(product.id).await?;
         assert_eq!(archived.status, ProductStatus::Archived);
         notifications.assert_database_notification_sent::<Notification>(&admin, |sent| {
-            sent.title == "Archive: done for 1."
+            sent.title == "Archive: done for 1"
         });
         Ok(())
     }

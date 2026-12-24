@@ -76,5 +76,5 @@ func (s ScheduleMeetup) Handle(ctx context.Context, venue *models.Venue, _ *mode
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Meetup scheduled.")).Redirect(edit), nil
+	return action.Success(lang.Get(ctx, "Meetup scheduled")).Redirect(edit), nil
 }

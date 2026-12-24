@@ -93,7 +93,7 @@ export function RelationManagerForm({ action, readOnly = false, finalFocus, onCl
     const [asking, setAsking] = useState(false);
     const store = useRef<FormStore>(null);
     const alerts = !usePanel().withoutUnsavedChangesAlerts;
-    // Each "Create & create another" starts the form over in the same modal.
+    // Each "Create and add another" starts the form over in the same modal.
     const [round, setRound] = useState(0);
     const recordName = record && recordTitle(resource, record);
     const title =

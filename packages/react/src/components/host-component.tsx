@@ -52,9 +52,7 @@ export function HostBoundary({ name, children }: { name: string; children: React
         <ErrorBoundary
             resetKey={name}
             fallback={(redraw) => (
-                <FailedNotice retry={redraw}>
-                    {t('errors.descriptions.component_threw', { component: name })}
-                </FailedNotice>
+                <FailedNotice retry={redraw}>{t('errors.descriptions.component_threw')}</FailedNotice>
             )}
         >
             <RetryContext value={retry}>

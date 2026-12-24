@@ -40,14 +40,14 @@ describe('the password reset pages', () => {
         } as unknown as AuthRequestPasswordResetProps & SharedProps;
         render(<RequestPasswordReset {...props} />);
         fireEvent.change(await screen.findByLabelText(/^Email address/), { target: { value: 'ada@example.com' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Email password reset link' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
 
-        const answer = await screen.findByText(/^If an account matches ada@example\.com/);
+        const answer = await screen.findByText(/^If ada@example\.com has an account/);
         expect(document.activeElement, 'the answer takes the focus of the form that left').toBe(answer);
         expect(screen.queryByLabelText(/^Email address/)).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
-        await screen.findByText("We've sent the link again, if an account matches.");
+        await screen.findByText('Link sent again, if the account exists');
         expect(post.mock.calls.map(([, data]) => data)).toEqual([
             { email: 'ada@example.com' },
             { email: 'ada@example.com' },
@@ -59,7 +59,7 @@ describe('the password reset pages', () => {
         });
         fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
         expect(await screen.findByText('Too many attempts. Try again in 40 seconds.')).toBeTruthy();
-        expect(screen.queryByText("We've sent the link again, if an account matches.")).toBeNull();
+        expect(screen.queryByText('Link sent again, if the account exists')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Use another address' }));
         expect((await screen.findByLabelText<HTMLInputElement>(/^Email address/)).value).toBe('ada@example.com');

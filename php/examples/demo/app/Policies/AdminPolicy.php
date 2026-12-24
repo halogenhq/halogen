@@ -25,19 +25,19 @@ final class AdminPolicy
     public function deleteOwnAccount(User $user): Response
     {
         return Response::deny($user->role === Role::Contributor
-            ? __("A freelance writer deletes their account in the writers' portal.")
-            : __('An admin closes a staff account from the Staff list.'));
+            ? __("A freelance writer deletes their account in the writers' portal")
+            : __('An admin closes a staff account from the Staff list'));
     }
 
     /** Launching a title, and its profile. */
     public function managePublications(User $user): Response
     {
-        return $user->role === Role::Admin ? Response::allow() : Response::deny(__("The publisher's admins look after its titles."));
+        return $user->role === Role::Admin ? Response::allow() : Response::deny(__("The publisher's admins look after its titles"));
     }
 
     public function viewAnalytics(User $user): Response
     {
-        return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors read the analytics.'));
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors read the analytics'));
     }
 
     /** The editor-in-chief and the board review the newsroom's changes. */
@@ -56,12 +56,12 @@ final class AdminPolicy
     {
         return $user->role->canEdit() || $user->role === Role::Viewer || $user->role === Role::Author
             ? Response::allow()
-            : Response::deny(__("The editors keep the publication's settings."));
+            : Response::deny(__("The editors keep the publication's settings"));
     }
 
     public function updateSettings(User $user): Response
     {
-        return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings.'));
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('Only editors change the settings'));
     }
 
     /** The editors and the admins share a saved screen with the newsroom. */
@@ -72,11 +72,11 @@ final class AdminPolicy
 
     public function inviteStaff(User $user): Response
     {
-        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff.'));
+        return $user->isAdmin() ? Response::allow() : Response::deny(__('Only admins invite staff'));
     }
 
     public function clearDrafts(User $user): Response
     {
-        return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here.'));
+        return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here'));
     }
 }

@@ -98,7 +98,7 @@ func TestAQueuedAtomicRunPastItsTimeoutPublishesNothing(t *testing.T) {
 		}
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
-		return n.Title == "Publish: done for 0, skipped 2." && n.Body != nil && *n.Body == "2 failed: out of time." &&
+		return n.Title == "Publish: done for 0, skipped 2" && n.Body != nil && *n.Body == "2 failed: out of time." &&
 			n.Status == schema.StatusDanger
 	})
 }
@@ -143,7 +143,7 @@ func TestAQueuedRunPastItsTimeoutTellsWhichPostsItPublished(t *testing.T) {
 		t.Errorf("the run published %t, %t and %t", client.Find[models.Post](5).Published, client.Find[models.Post](6).Published, client.Find[models.Post](7).Published)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
-		return n.Title == "Publish: done for 1, skipped 2." && n.Body != nil && *n.Body == "1 failed: out of time. 1 not attempted: out of time."
+		return n.Title == "Publish: done for 1, skipped 2" && n.Body != nil && *n.Body == "1 failed: out of time. 1 not attempted: out of time."
 	})
 }
 
@@ -175,7 +175,7 @@ func TestAKilledRunTellsWhichPostsItPublished(t *testing.T) {
 		t.Errorf("the run published %t, %t and %t", client.Find[models.Post](5).Published, client.Find[models.Post](6).Published, client.Find[models.Post](7).Published)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
-		return n.Title == "Publish: done for 1, skipped 2." && n.Body != nil && *n.Body == "1 failed: out of time. 1 not attempted: out of time."
+		return n.Title == "Publish: done for 1, skipped 2" && n.Body != nil && *n.Body == "1 failed: out of time. 1 not attempted: out of time."
 	})
 }
 

@@ -37,7 +37,7 @@
                         },
                         {
                             "name": "detach",
-                            "label": "Detach",
+                            "label": "Remove",
                             "icon": "link-off",
                             "color": "danger",
                             "requiresConfirmation": true,
@@ -54,7 +54,7 @@
                         },
                         {
                             "name": "attach",
-                            "label": "Attach",
+                            "label": "Add existing",
                             "icon": "link",
                             "requiresConfirmation": false
                         }
@@ -170,7 +170,7 @@
                         },
                         {
                             "name": "dissociate",
-                            "label": "Dissociate",
+                            "label": "Remove",
                             "icon": "link-off",
                             "color": "danger",
                             "requiresConfirmation": true,
@@ -181,7 +181,7 @@
                     "headerActions": [
                         {
                             "name": "associate",
-                            "label": "Associate",
+                            "label": "Add existing",
                             "icon": "link",
                             "requiresConfirmation": false
                         }

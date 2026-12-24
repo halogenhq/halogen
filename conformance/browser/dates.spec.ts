@@ -59,7 +59,7 @@ test("the dates' rings and ranges", async ({ page }) => {
     await filters.getByRole('textbox', { name: 'From' }).fill('12/01/2026');
     await filters.getByRole('button', { name: 'Apply' }).click();
     await expect(
-        filters.getByText('Enter both dates: To is empty.'),
+        filters.getByText('Enter both dates: To is empty'),
         'Apply with From alone says that To is empty',
     ).toBeVisible();
     await expect(filters.getByRole('textbox', { name: 'To' })).toHaveAttribute('aria-invalid', 'true');

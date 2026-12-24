@@ -175,7 +175,10 @@ async fn a_relationship_s_card_names_the_record_that_it_writes_to(app: Applicati
         .await;
     asked.assert_status(MessageStatus::AwaitingApproval);
     let proposal = &proposals(&asked)[0];
-    assert_eq!(proposal.summary, "Attach “Rust” (Post “Pinning in practice”, Tags)");
+    assert_eq!(
+        proposal.summary,
+        "Add existing “Rust” (Post “Pinning in practice”, Tags)"
+    );
     Ok(())
 }
 
@@ -400,7 +403,7 @@ async fn an_approved_run_over_a_post_changed_since_names_it_and_runs_on_none(app
         .assert_status(MessageStatus::Completed)
         .assert_tool_error(
             Tool::RunAction,
-            "“Edited since” changed since it was read, so nothing ran.",
+            "“Edited since” changed since it was read, so nothing ran",
         );
     for post in &ready {
         assert!(!Post::find_or_fail(post.id).await?.published);
@@ -574,7 +577,7 @@ async fn a_proposal_lapses_after_an_hour(app: Application) -> laravel::Result<()
         .approve(&asked)
         .await
         .assert_status(MessageStatus::Completed)
-        .assert_tool_error(Tool::UpdateRecord, "lapsed");
+        .assert_tool_error(Tool::UpdateRecord, "request expired");
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Unsafe, carefully");
     Ok(())
 }

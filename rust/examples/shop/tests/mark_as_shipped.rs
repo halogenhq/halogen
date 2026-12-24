@@ -64,7 +64,7 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Mark as shipped: done for 1, skipped 1.");
+        .assert_notified(Status::Warning, "Mark as shipped: done for 1, skipped 1");
 
     assert_eq!(
         Order::find_or_fail(pending.id).await?.status,

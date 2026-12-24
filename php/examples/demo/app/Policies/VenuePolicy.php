@@ -53,6 +53,6 @@ final class VenuePolicy
     {
         return $user->role->canModerate()
             ? Response::allow()
-            : Response::deny(__('The community team books venues.'));
+            : Response::deny(__('The community team books venues'));
     }
 }

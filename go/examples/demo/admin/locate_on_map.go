@@ -53,7 +53,7 @@ func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venu
 	street, _ := state.Get(&v.Address)
 	city, _ := state.Get(&v.City)
 	if strings.TrimSpace(street) == "" || strings.TrimSpace(city) == "" {
-		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Enter the address and the city first."))
+		return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Enter the address and the city first"))
 	}
 	search := url.Values{"street": {street}, "city": {city}, "format": {"jsonv2"}, "limit": {"1"}}
 	if postcode, _ := state.Get(&v.PostalCode); postcode != nil {
@@ -77,7 +77,7 @@ func (LocateOnMap) Handle(ctx context.Context, state *form.State, v *models.Venu
 		Lon string `json:"lon"`
 	}]()
 	if err != nil {
-		return nil, web.Errorf(http.StatusBadGateway, "%s", lang.Get(ctx, "OpenStreetMap answered with something unexpected."))
+		return nil, web.Errorf(http.StatusBadGateway, "%s", lang.Get(ctx, "Couldn't find the address. Place the pin by hand."))
 	}
 	if len(places) > 0 {
 		lat, latErr := strconv.ParseFloat(places[0].Lat, 64)

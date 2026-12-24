@@ -54,7 +54,7 @@ it('names each secret of a list\'s items that a save sets, over a value that sta
         ['field' => 'contracts.0.guests.0.code', 'label' => 'Contracts 1 · Guests 1 · Code', 'masked' => true, 'new' => 'new-code', 'old' => null],
     ])->and(heldIn($asked->chunks, 'old-pin', 'old-code'))->toBe([])->and(heldIn($changes, 'kept-pin'))->toBe([]);
 
-    $fake->script(Reply::text('Done.'));
+    $fake->script(Reply::text('Done'));
     $chat->approve($asked);
     expect(heldIn(DB::table('halogen_activity_log')->get(), 'new-pin', 'new-code'))->toBe([]);
 });
@@ -90,13 +90,13 @@ it('counts the related records that a save deletes and unlinks', function (array
         ->and(data_get($card, 'destructive'))->toBeTrue()
         ->and(heldIn($card, '"value":[]'))->toBe([]);
 
-    $fake->script(Reply::text('Done.'));
+    $fake->script(Reply::text('Done'));
     $chat->approve($asked);
     expect($festival->slots()->count())->toBe(count($kept))->and($festival->bands()->count())->toBe(0);
 })->with([
-    'all of them' => [[], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 3 slots'], ['Slots', 'Delete 3 cues']]],
-    'all but one' => [['Opening' => true], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 2 slots'], ['Slots', 'Delete 2 cues']]],
-    'one cue' => [['Opening' => false, 'Main' => true, 'Late' => true], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 1 cue']]],
+    'all of them' => [[], [['Bands', 'Remove 2 bands'], ['Slots', 'Delete 3 slots'], ['Slots', 'Delete 3 cues']]],
+    'all but one' => [['Opening' => true], [['Bands', 'Remove 2 bands'], ['Slots', 'Delete 2 slots'], ['Slots', 'Delete 2 cues']]],
+    'one cue' => [['Opening' => false, 'Main' => true, 'Late' => true], [['Bands', 'Remove 2 bands'], ['Slots', 'Delete 1 cue']]],
 ]);
 
 it('says nothing of a deletion where a save keeps each related record', function () {
@@ -120,7 +120,7 @@ it('shows what a save changes of a value that no column holds', function (?int $
         ->and(data_get($changes, '0'))->toMatchArray(['label' => 'Allowance', 'old' => 40, 'new' => $new])
         ->and(Allowance::$kept[$festival->id])->toBe(40);
 
-    $fake->script(Reply::text('Done.'));
+    $fake->script(Reply::text('Done'));
     $chat->approve($asked);
     expect(Allowance::$kept[$festival->id])->toBe($new);
 })->with([60, null]);

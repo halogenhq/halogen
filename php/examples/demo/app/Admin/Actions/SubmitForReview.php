@@ -31,13 +31,13 @@ final class SubmitForReview extends Action
             ->label(__('Submit for review'))
             ->pastLabel(__('Submitted it for review'))
             ->requiresConfirmation()
-            ->modalDescriptionUsing(fn (Post $post): string => __('The editors review “:title” before it\'s published.', ['title' => $post->title]));
+            ->modalDescriptionUsing(fn (Post $post): string => __('The editors review “:title” before it\'s published', ['title' => $post->title]));
     }
 
     public function handle(Model $record, Input $input): ActionResult
     {
         $record->forceFill(['stage' => Stage::InReview])->save();
 
-        return ActionResult::notify(Notification::make(__('Sent for review.'))->body($record->title)->status(Status::Success));
+        return ActionResult::notify(Notification::make(__('Sent for review'))->body($record->title)->status(Status::Success));
     }
 }

@@ -23,7 +23,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     Field,
-    FieldContent,
     FieldDescription,
     FieldError,
     FieldGroup,
@@ -197,7 +196,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
         <>
             <DialogHeader>
                 <DialogTitle>{t('ai.tokens.new')}</DialogTitle>
-                <DialogDescription>{t('ai.tokens.new_description')}</DialogDescription>
             </DialogHeader>
             <form
                 noValidate
@@ -234,16 +232,10 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                                     id={`${id}-scope-${scope}`}
                                     checked={scopes.includes(scope)}
                                     onCheckedChange={(on) => setScopes(toggled(scopes, scope, on === true))}
-                                    aria-describedby={`${id}-scope-${scope}-description`}
                                 />
-                                <FieldContent>
-                                    <FieldLabel htmlFor={`${id}-scope-${scope}`} className="font-normal">
-                                        {scopeText(t, scope)}
-                                    </FieldLabel>
-                                    <FieldDescription id={`${id}-scope-${scope}-description`}>
-                                        {scopeText(t, scope, 1)}
-                                    </FieldDescription>
-                                </FieldContent>
+                                <FieldLabel htmlFor={`${id}-scope-${scope}`} className="font-normal">
+                                    {scopeText(t, scope)}
+                                </FieldLabel>
                             </Field>
                         ))}
                         <FieldError>{errors.scopes}</FieldError>

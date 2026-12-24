@@ -58,6 +58,6 @@ test("a writer gets the panel's 403 and no Media item", async ({ browser, errors
     errors.allow(/403/);
     const response = await page.goto('/admin/forge/media');
     expect(response?.status()).toBe(403);
-    await expect(page.getByRole('heading', { level: 1, name: 'Forbidden' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'No access' })).toBeVisible();
     await context.close();
 });

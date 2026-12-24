@@ -23,7 +23,6 @@ export function EmailAuthentication({ base, email }: { base: string; email: Emai
         <Factor
             icon={<MailIcon className="size-4" />}
             title={t('auth.multi_factor.email.label')}
-            description={t('auth.multi_factor.email.description')}
             isEnabled={email.isEnabled}
         >
             {email.isEnabled ? (
@@ -66,7 +65,6 @@ export function EmailAuthentication({ base, email }: { base: string; email: Emai
                 open={dialog === 'disable'}
                 onClose={close}
                 title={t('auth.multi_factor.email.disable_heading')}
-                description={t('auth.multi_factor.email.disable_description')}
                 submit={t('auth.multi_factor.disable')}
                 danger
                 onConfirm={() => router.delete(`${base}/email`, VISIT)}

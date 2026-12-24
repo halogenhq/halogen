@@ -49,7 +49,7 @@ func TestADeployHoldsThePanelInMaintenanceUntilItIsUp(t *testing.T) {
 	author.GetJSON("/admin/forge/posts").
 		AssertServiceUnavailable().
 		AssertHeader("Retry-After", "60").
-		AssertJSONPath("message", "Service unavailable")
+		AssertJSONPath("message", "Temporarily unavailable")
 	rename("users_migrating", "users")
 
 	// A save gets the page rather than a 419 or the login page.

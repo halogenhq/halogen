@@ -358,7 +358,7 @@ func TestEachReaderHearsOfAMessageInTheirOwnLanguage(t *testing.T) {
 		user          models.User
 		title, reason string
 	}{
-		{reviewer, "đã nhắc tới bạn trong", "Bạn nhận được email này vì"},
+		{reviewer, "đã nhắc tới bạn trong", "Bạn nhận email này vì"},
 		{colleague, "mentioned you in", "You get this email because"},
 	} {
 		emails.AssertSent(func(_ halogen.DiscussionEmail, email *mail.Email) bool {

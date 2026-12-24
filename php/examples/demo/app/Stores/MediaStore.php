@@ -119,10 +119,10 @@ final class MediaStore extends RecordStore implements ChecksExistence, DeletesRe
                 return $current;
             }
             if (! self::isImageName($name) || self::extension($name) !== self::extension($key)) {
-                throw ValidationException::withMessages(['name' => __('Give the image a file name without slashes that keeps its extension.')]);
+                throw ValidationException::withMessages(['name' => __('Give the image a file name without slashes that keeps its extension')]);
             }
             if (self::disk()->exists(self::path($name))) {
-                throw ValidationException::withMessages(['name' => __('Another image of the library has this name.')]);
+                throw ValidationException::withMessages(['name' => __('Another image of the library has this name')]);
             }
             self::disk()->move(self::path($key), self::path($name));
             try {

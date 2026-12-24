@@ -106,7 +106,7 @@ it("leads from the panel's own path to the user's tenant", function () {
 it('tells a user of no tenant to wait for one', function () {
     actingAs(editor());
 
-    expect(data_get(wire(pageOf(get('/newsroom')->assertForbidden())), 'props.error.message'))->toStartWith("You aren't a member of any tenant yet.");
+    expect(data_get(wire(pageOf(get('/newsroom')->assertForbidden())), 'props.error.message'))->toStartWith("You're not in a tenant yet.");
 });
 
 it("answers another's tenant as one that doesn't exist", function () {

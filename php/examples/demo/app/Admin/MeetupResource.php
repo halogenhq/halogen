@@ -178,7 +178,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ->timezone(self::TIMEZONE)
                     ->minutesStep(15)
                     ->beforeOrEqual($meetup->starts_at)
-                    ->helperText(__('Registration closes by the start.')),
+                    ->helperText(__('No later than the start')),
             ]),
             Toggle::make($meetup->online),
             Select::relationship($meetup->venue->name)
@@ -196,7 +196,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     }
                 }),
             Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
-                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream.'))->status(Status::Info)->footerActions([TestStream::class]),
+                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream'))->status(Status::Info)->footerActions([TestStream::class]),
                 TextInput::make($meetup->stream_url)
                     ->label(__('Stream URL'))
                     ->url()
@@ -216,7 +216,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled())->columnSpan(1),
             // The organiser sees at once when the sponsors leave no seat for public registration.
             Callout::make(__('Sponsors hold every seat'))
-                ->description(__('Public registration has no seats left until the capacity grows.'))
+                ->description(__('Public registration has no seats left until the capacity grows'))
                 ->status(Status::Warning)
                 ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
                 ->columnSpanFull(),
@@ -237,7 +237,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ->color(Color::Info)
                     ->maxItems(6)
                     ->tagRules('alpha_dash', 'max:30'),
-                TagsInput::separated($meetup->keywords, ',')->helperText(__("The event page's meta keywords.")),
+                TagsInput::separated($meetup->keywords, ','),
             ]),
             // The first language is the one that the meetup is held in.
             Select::make($meetup->languages)
@@ -276,7 +276,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->storeFileNamesIn($meetup->slide_names)
                 ->downloadable()
                 ->openable()
-                ->helperText(__("The speakers' decks, after the meetup."))
                 ->columnSpanFull(),
             Hidden::make($meetup->slide_names),
             $this->speakers($meetup),
@@ -380,7 +379,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         ->minValue(1)
                         ->maxValue(1000)
                         ->suffix('km')
-                        ->helperText(__('To each side of the pin, so a corner reaches a little farther.')),
+                        ->helperText(__('Measured from the pin')),
                 ])
                     ->label(__('Near a place'))
                     ->queryUsing(self::near(...))
@@ -504,7 +503,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     {
         return ReplicateAction::make()
             ->label(__("Duplicate as next month's meetup"))
-            ->modalDescription(__("The copy starts a month later, without this meetup's slides, photos and agenda."))
+            ->modalDescription(__("Slides, photos and agenda aren't copied"))
             ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
                 ...$values,
                 'starts_at' => $meetup->starts_at->addMonthNoOverflow(),

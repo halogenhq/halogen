@@ -13,7 +13,7 @@ import (
 // spanish is the team's Spanish messages of Halogen's catalog, in the order
 // that they meet them.
 var spanish = []byte(`{
-	"resources.created": "Creado.",
+	"resources.created": "Creado",
 	"auth.throttled.one": "Reinténtalo en :count segundo.",
 	"auth.throttled.other": "Reinténtalo en :count segundos."
 }`)

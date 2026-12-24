@@ -52,7 +52,7 @@ describe('MultiFactorAuthentication', () => {
                 })}
             />,
         );
-        expect(screen.getByText('This panel requires at least one of these.', { exact: false })).toBeTruthy();
+        expect(screen.getByText('Turn on at least one', { exact: false })).toBeTruthy();
         const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
         expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
@@ -73,7 +73,7 @@ describe('MultiFactorAuthentication', () => {
 
     it('is a section named for the factors it groups', () => {
         render(<MultiFactorAuthentication state={state()} />);
-        const section = screen.getByRole('group', { name: 'Multi-factor authentication' });
+        const section = screen.getByRole('group', { name: 'Two-factor authentication' });
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
         expect(section.className).not.toContain('max-w-');
     });

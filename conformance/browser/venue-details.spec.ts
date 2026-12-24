@@ -26,11 +26,11 @@ test("a venue's details keep the order that the keyboard gives them", async ({ p
         /Press Space or Enter to pick it up/,
     );
 
-    await move(page, 'Contact', 'ArrowUp', 'Dropped Contact at position 2 of 3.');
+    await move(page, 'Contact', 'ArrowUp', 'Dropped Contact at position 2 of 3');
     await page.reload();
     await expect.poll(order, 'the save keeps the order').toEqual(['Door code', 'Contact', 'Wi-Fi']);
 
-    await move(page, 'Contact', 'ArrowDown', 'Dropped Contact at position 3 of 3.');
+    await move(page, 'Contact', 'ArrowDown', 'Dropped Contact at position 3 of 3');
     await page.reload();
     await expect.poll(order).toEqual(['Door code', 'Wi-Fi', 'Contact']);
 });

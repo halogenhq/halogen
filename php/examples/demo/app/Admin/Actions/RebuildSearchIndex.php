@@ -31,7 +31,7 @@ final class RebuildSearchIndex extends PageAction
             ->pastLabel(__('Rebuilt the search index'))
             ->icon(Icon::ScanSearch)
             ->requiresConfirmation()
-            ->modalDescription(__("Every post of the title goes into the website's search again, in the background."))
+            ->modalDescription(__("Runs in the background"))
             ->queue('search')
             ->timeout(30 * 60)
             ->withoutOverlapping()
@@ -46,6 +46,6 @@ final class RebuildSearchIndex extends PageAction
         $count = $posts->count();
         $posts->lazyById()->each(fn (Post $post) => ReindexPost::dispatch($post, $user));
 
-        return ActionResult::success(Plural::of($count, "The search index holds the title's one post.", "The search index holds the title's :count posts."));
+        return ActionResult::success(Plural::of($count, "The search index holds the title's one post", "The search index holds the title's :count posts"));
     }
 }

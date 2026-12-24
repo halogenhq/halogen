@@ -17,13 +17,13 @@ impl ImagePolicy {
         if user.role.can_edit() || user.role == Role::Viewer {
             Access::allow()
         } else {
-            Access::deny(lang::get!("The editors keep the articles' images."))
+            Access::deny(lang::get!("The editors keep the articles' images"))
         }
     }
 
     /// Images arrive through the rich editor of the article that shows them.
     pub fn create(_user: &User) -> Access {
-        Access::deny(lang::get!("Attach an image to an article from its editor."))
+        Access::deny(lang::get!("Attach an image to an article from its editor"))
     }
 
     pub fn update(user: &User, _image: &MediaFile) -> Access {
@@ -37,7 +37,7 @@ impl ImagePolicy {
         }
         Ok(if image.is_shown().await? {
             Access::deny(lang::get!(
-                "An article shows this image: take it out of the article first."
+                "An article shows this image: take it out of the article first"
             ))
         } else {
             Access::allow()
@@ -49,6 +49,6 @@ fn keeps(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors keep the articles' images."))
+        Access::deny(lang::get!("The editors keep the articles' images"))
     }
 }

@@ -28,7 +28,7 @@ impl Action<IssueResource> for SendIssue {
             .past_label("Sent the issue")
             .requires_confirmation()
             .modal_description_with(|issue| {
-                lang::get!("Every subscribed reader receives #:number now.", number = issue.number)
+                lang::get!("Every subscribed reader receives #:number now", number = issue.number)
             })
             .queued()
             .visible_with(|issue| issue.status != IssueStatus::Sent)
@@ -56,7 +56,7 @@ impl Action<IssueResource> for SendIssue {
             .reached(Some(0))
             .await?;
         if claimed == 0 {
-            return Err(laravel::abort_with(403, lang::get!("The issue is already sent.")));
+            return Err(laravel::abort_with(403, lang::get!("Already sent")));
         }
         issue.refresh().await?;
         for reader in &readers {
@@ -69,8 +69,8 @@ impl Action<IssueResource> for SendIssue {
         }
         Ok(ActionResult::success(lang::choice!(
             readers.len(),
-            "Sent to 1 reader.",
-            "Sent to :count readers."
+            "Sent to 1 reader",
+            "Sent to :count readers"
         )))
     }
 }

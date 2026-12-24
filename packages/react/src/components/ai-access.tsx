@@ -24,7 +24,7 @@ export function AiAccess({ state }: { state: AiAccessState }) {
             role="region"
             aside={state.isOwn}
             title={t('ai.title')}
-            description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
+            description={state.isOwn ? t('ai.description') : undefined}
         >
             <div
                 className={cn(

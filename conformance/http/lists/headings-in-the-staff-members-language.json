@@ -16,7 +16,7 @@
                                 {
                                     "kind": "section",
                                     "heading": "Phân nhóm",
-                                    "description": "Độc giả khớp mọi quy tắc, hoặc bất kỳ quy tắc nào của một nhóm Hoặc.",
+                                    "description": "$absent",
                                     "$etc": true
                                 }
                             ],
@@ -55,7 +55,7 @@
                                 {
                                     "kind": "section",
                                     "heading": "Segment",
-                                    "description": "Readers who match every rule, or any rule of an Or group.",
+                                    "description": "$absent",
                                     "$etc": true
                                 }
                             ],

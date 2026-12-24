@@ -67,7 +67,6 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				// A settings page reads down its headings, each beside the
 				// fields it describes.
 				form.NewSection("Publication").
-					Description("The magazine's name, and where readers write to.").
 					Aside().
 					Columns(2).
 					Schema(
@@ -76,13 +75,13 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 						form.NewTextInput(&s.ContactEmail).
 							Email().
 							Required().
-							HelperText("Where readers write to, and the sender of the magazine's mail.").
+							HelperText("Also the sender of the magazine's emails").
 							HintAction(action.NewFormAction(SendTestEmail{})).
 							ColumnSpanFull(),
 						form.NewToggle(&s.CommentsEnabledByDefault).Label("Open new posts for comments").ColumnSpanFull(),
 					),
 				form.NewSection("Search engines").
-					Description("The publisher's JSON-LD, which the website embeds in every page.").
+					Description("Helps search engines show the magazine").
 					Aside().
 					Schema(form.NewCodeEditor(&s.StructuredData).Language(schema.LanguageJSON)),
 			)
@@ -113,7 +112,7 @@ func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.D
 	return d.Label("Purge the website's cache").PastLabel("Purged the website's cache").
 		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
-		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
+		ModalDescription("The website will be slower for a while").
 		AuthorizationTooltip()
 }
 
@@ -128,7 +127,7 @@ func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*acti
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "The website's cache was purged.")), nil
+	return action.Success(lang.Get(ctx, "The website's cache was purged")), nil
 }
 
 // RebuildSearchIndex puts every post of the title into the website's search
@@ -143,7 +142,7 @@ func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *
 	return d.Label("Rebuild the search index").PastLabel("Rebuilt the search index").
 		Icon(schema.IconScanSearch).
 		RequiresConfirmation().
-		ModalDescription("Every post of the title goes into the website's search again, in the background.").
+		ModalDescription("Runs in the background").
 		Queue("search").
 		Timeout(30 * time.Minute).
 		WithoutOverlapping().
@@ -167,7 +166,7 @@ func (RebuildSearchIndex) Handle(ctx context.Context, user *models.User, _ struc
 			return nil, err
 		}
 	}
-	return action.Success(lang.Choice(ctx, len(posts), "The search index holds the title's one post.", "The search index holds the title's :count posts.")), nil
+	return action.Success(lang.Choice(ctx, len(posts), "The search index holds the title's one post", "The search index holds the title's :count posts")), nil
 }
 
 // SendTestEmail sends the editor an email from the contact address as the
@@ -181,7 +180,7 @@ func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *actio
 	return d.Label("Send a test email").PastLabel("Sent a test email").Icon(schema.IconSend).RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Five test emails an hour").
-				Body(i18n.LabelWith("Send the next one in :minutes minutes.", "minutes", math.Ceil(wait.Minutes()))).
+				Body(i18n.LabelWith("Send the next one in :minutes minutes", "minutes", math.Ceil(wait.Minutes()))).
 				Status(schema.StatusWarning)
 		})
 }
@@ -218,7 +217,7 @@ func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings,
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Test email sent to :email.", "email", user.Email)), nil
+	return action.Success(lang.Get(ctx, "Test email sent to :email", "email", user.Email)), nil
 }
 
 // TestEmail is the email that SendTestEmail sends from the contact address,

@@ -24,6 +24,6 @@ fn publishes(user: &User) -> Access {
     if user.is_admin() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The publisher's admins look after its titles."))
+        Access::deny(lang::get!("The publisher's admins look after its titles"))
     }
 }

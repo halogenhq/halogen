@@ -43,7 +43,7 @@ impl Action<IssueResource> for SendTestIssue {
         let subject = lang::get!("[Test] :subject", subject = issue.subject);
         mail::to(user).send(message.subject(subject)).await?;
         Ok(ActionResult::success(lang::get!(
-            "Test sent to :email.",
+            "Test sent to :email",
             email = user.email
         )))
     }

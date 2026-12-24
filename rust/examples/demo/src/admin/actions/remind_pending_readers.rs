@@ -22,7 +22,7 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
             .past_label("Reminded pending readers")
             .icon(Icon::MailCheck)
             .requires_confirmation()
-            .modal_description("Each reader who hasn't confirmed their address gets the link again.")
+            .modal_description("Emails every reader who hasn't confirmed")
             .queue("mail")
             .without_overlapping()
     }
@@ -42,8 +42,8 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
         }
         Ok(ActionResult::success(lang::choice!(
             pending.len(),
-            "One pending reader was reminded.",
-            ":count pending readers were reminded."
+            "One pending reader was reminded",
+            ":count pending readers were reminded"
         )))
     }
 }

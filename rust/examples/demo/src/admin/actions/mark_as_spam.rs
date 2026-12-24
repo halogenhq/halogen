@@ -37,7 +37,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
             .status(CommentStatus::Spam)
             .lock_version(lock_version)
             .await?;
-        Ok(ActionResult::success(lang::get!("Comment marked as spam.")))
+        Ok(ActionResult::success(lang::get!("Comment marked as spam")))
     }
 }
 

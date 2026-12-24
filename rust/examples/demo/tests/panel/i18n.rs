@@ -83,7 +83,7 @@ async fn a_page_names_its_locale_and_the_module_of_its_messages(app: Application
         .strip_prefix("export default ")
         .and_then(|rest| rest.strip_suffix(";\n"));
     let messages: serde_json::Value = serde_json::from_str(messages.expect("a default export"))?;
-    assert_eq!(messages["resources.created"], "Đã tạo.");
+    assert_eq!(messages["resources.created"], "Đã tạo");
     assert_eq!(messages["tenancy.menu.label"], "Chuyển ấn phẩm");
 
     // Linh Tran reads English, in which a tenant is a publication too.
@@ -135,7 +135,7 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["email"][0],
-        "Thông tin đăng nhập không khớp với dữ liệu của chúng tôi."
+        "Thông tin đăng nhập không đúng. Kiểm tra rồi thử lại."
     );
     Ok(())
 }
@@ -154,10 +154,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
         .await
         .assert_halogen()
         .flash("toasts.0.title", "Đã bắt đầu nhập")
-        .flash(
-            "toasts.0.body",
-            "Đang nhập 1 dòng. Bạn sẽ nhận được thông báo khi hoàn tất.",
-        );
+        .flash("toasts.0.body", "1 dòng. Bạn sẽ nhận thông báo khi xong.");
     // Vietnamese has no plural, so one row reads as any other count does.
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Đã nhập xong" && notification.body.as_deref() == Some("Đã nhập 1 dòng.")

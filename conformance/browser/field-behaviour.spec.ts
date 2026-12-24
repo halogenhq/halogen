@@ -16,7 +16,7 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await name.pressSequentially(`Rust News ${run}`);
     await expect(slug, 'the slug follows the name').toHaveValue(`rust-news-${run}`);
     await expect(
-        page.getByText('Follows the name until you edit it'),
+        page.getByText('Created from the name'),
         "the slug's hint shows beside its label",
     ).toHaveCount(1);
     await slug.fill(`rust-${run}`);
@@ -97,7 +97,7 @@ test('a select with a search says why it shows no option, and typing replaces it
     await category.click();
     await page.keyboard.type('zzz');
     await expect(category, 'what is typed replaces the chosen name').toHaveValue('zzz');
-    await expect(page.getByText('No options found.'), 'a search without a match says so').toBeVisible();
+    await expect(page.getByText('No options found'), 'a search without a match says so').toBeVisible();
     await page.keyboard.press('Escape');
     await expect(category, 'Escape puts the choice back').toHaveValue(chosen);
 
@@ -111,7 +111,7 @@ test('a select with a search says why it shows no option, and typing replaces it
     await category.click();
     await expect(page.getByText('Searching…'), 'the first load says that it runs').toBeVisible();
     answer();
-    await expect(page.getByText("The options couldn't be loaded."), 'and that it failed').toBeVisible();
+    await expect(page.getByText("Couldn't load the options. Try again."), 'and that it failed').toBeVisible();
 });
 
 test('the focus follows a speaker added or deleted by keyboard, whom Undo puts back', async ({ page }) => {

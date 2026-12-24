@@ -120,7 +120,7 @@ final class VenueResource extends Resource
                 ->valueLabel(__('Value'))
                 ->keyPlaceholder(__('Door code'))
                 ->valuePlaceholder('2468#')
-                ->helperText(__('What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.'))
+                ->helperText(__('For example, door code, Wi-Fi, contact'))
                 ->reorderable()
                 ->columnSpanFull(),
             // The first photo leads on the website, whose gallery shows ten at most.

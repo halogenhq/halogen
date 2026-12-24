@@ -47,7 +47,7 @@ function openSheet(page?: ReactNode) {
 describe('ShortcutSheet', () => {
     it('lists the shortcuts that can run as it opens, with their keys as UI SDK writes them', () => {
         const sheet = openSheet();
-        const panel = within(sheet).getByRole('region', { name: 'Panel' });
+        const panel = within(sheet).getByRole('region', { name: 'Everywhere' });
         expect(within(panel).getByText('Open the command palette')).toBeTruthy();
         expect([...panel.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)).toEqual([
             '⁦Ctrl+K⁩',

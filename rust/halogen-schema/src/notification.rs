@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{Action, Color, Icon, IconNodes};
 
-/// A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
+/// A message shown to the user as a toast, such as "Saved", or kept in their notifications.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -193,7 +193,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Only admins invite staff.");
+        .assert_notified(Status::Danger, "Only admins invite staff");
     app.assert_database_missing("users", json!({ "email": "new@example.com" }))
         .await;
 
@@ -219,7 +219,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Only admins edit another admin.");
+        .assert_notified(Status::Danger, "Only admins edit another admin");
     app.assert_database_has(
         "users",
         json!({ "id": admin.id, "name": admin.name, "email": admin.email }),

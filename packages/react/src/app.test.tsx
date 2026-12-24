@@ -163,7 +163,7 @@ describe("a page's layout", () => {
     it("is the panel's on a member's error page, and none on anyone else's", async () => {
         const error = { status: 404, message: '' };
         const { own, fallback } = await visit('Halogen/Error', { error, auth: { user: { name: 'Ada' } } });
-        expect(own).toMatchObject({ title: 'Not found' });
+        expect(own).toMatchObject({ title: 'Page not found' });
         expect(fallback).toBe(AppLayout);
 
         expect((await visit('Halogen/Error', { error, auth: { user: null } })).fallback).toBeNull();
@@ -237,22 +237,20 @@ describe("a host's page that doesn't render", () => {
         return panelLayout(Component.layout(props));
     }
 
-    it('is the panel’s error page, which names the page and the asset module that failed to load', async () => {
+    it('is the panel’s error page, which offers to reload a page whose asset module failed to load', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const layout = await missingPage('ReportsPage', [{ url: '/build/missing-extensions.js' }]);
 
         expect(layout.title).toBe("This page didn't load");
-        expect(layout.description).toBe(
-            "ReportsPage can't show, since the asset module /build/missing-extensions.js failed to load.",
-        );
-        expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+        expect(layout.description).toBe("This part didn't load. Reload the page.");
+        expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
     });
 
-    it('names the page that no asset module registers', async () => {
+    it('is not found for a page that no asset module registers', async () => {
         const layout = await missingPage('ReportsPage', []);
 
-        expect(layout.title).toBe('Not found');
-        expect(layout.description).toBe('No asset module registers ReportsPage, since the panel loads none.');
+        expect(layout.title).toBe('Page not found');
+        expect(layout.description).toBe("This part didn't load. Reload the page.");
         expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toBeTruthy();
     });
 
@@ -262,13 +260,11 @@ describe("a host's page that doesn't render", () => {
         const layout = await missingPage('BrokenPage', []);
 
         expect(layout.title).toBe("This page didn't load");
-        expect(layout.description).toBe(
-            'The code of BrokenPage failed to load. Check your connection, then try again.',
-        );
+        expect(layout.description).toBe("This part didn't load. Check your connection and try again.");
         expect(screen.queryByRole('link', { name: 'Go to Dashboard' })).toBeNull();
         const reload = vi.fn();
         vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
-        fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
         expect(reload).toHaveBeenCalledOnce();
     });
 });
@@ -294,7 +290,7 @@ it("loads the code of a page's custom element again on request", async () => {
             </PanelProvider>,
         ),
     );
-    expect(screen.getByRole('alert').textContent).toContain('The code of MapPage failed to load.');
+    expect(screen.getByRole('alert').textContent).toContain("This part didn't load.");
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(container.querySelector('forge-map')).not.toBeNull();
 });

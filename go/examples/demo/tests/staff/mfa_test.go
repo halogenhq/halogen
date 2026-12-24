@@ -305,7 +305,7 @@ func TestAnEmailedCodeIsInItsReadersLanguage(t *testing.T) {
 	}
 	passwordStep(client, author).WithHeader("Accept-Language", "en").Get(challenge).AssertOK()
 	emails.AssertQueued(func(_ accounts.EmailAuthenticationCode, email mail.QueuedEmail) bool {
-		return email.Subject == "Mã đăng nhập của bạn" && strings.Contains(email.Text, "Nhập mã này để hoàn tất đăng nhập") && strings.Contains(email.Text, "Mã hết hạn sau 4 phút.")
+		return email.Subject == "Mã đăng nhập của bạn" && strings.Contains(email.Text, "Nhập mã này để đăng nhập") && strings.Contains(email.Text, "Mã hết hạn sau 4 phút.")
 	})
 }
 

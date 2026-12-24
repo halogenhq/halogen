@@ -90,7 +90,7 @@ final class RedirectResource extends Resource
                 ->label(__('Redirect status'))
                 ->required()
                 ->default(Status::MovedPermanently)
-                ->helperText(__('301 unless the old link comes back.')),
+                ->helperText(__('301 unless the old link comes back')),
         ]);
     }
 

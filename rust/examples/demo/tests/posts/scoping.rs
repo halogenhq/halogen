@@ -56,7 +56,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved");
 
     app.halogen()
         .tenant(&forge)
@@ -66,7 +66,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1");
     app.assert_database_has("posts", json!({ "id": bobs.id })).await;
     app.assert_database_missing("posts", json!({ "id": anns.id })).await;
 
@@ -79,7 +79,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1.");
+        .assert_notified(Status::Success, "Deleted 1");
     app.assert_database_missing("posts", json!({ "id": ann_draft.id }))
         .await;
     app.assert_database_has("posts", json!({ "id": bobs.id })).await;
@@ -320,7 +320,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "An editor changes a post once it's published.");
+        .assert_notified(Status::Danger, "An editor changes a post once it's published");
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Out");
     app.halogen()
         .tenant(&forge)

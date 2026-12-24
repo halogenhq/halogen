@@ -61,7 +61,7 @@
                         },
                         {
                             "name": "force-delete",
-                            "label": "Force delete",
+                            "label": "Delete permanently",
                             "icon": "trash",
                             "color": "danger",
                             "requiresConfirmation": true,

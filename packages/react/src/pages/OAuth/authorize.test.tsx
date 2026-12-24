@@ -47,7 +47,7 @@ afterEach(() => {
 describe('the consent page', () => {
     it('names the server that the client asks for', () => {
         render(<Authorize {...props()} />);
-        expect(screen.getByText('It asks for access to the HTTP API of The Forge.')).toBeTruthy();
+        expect(screen.getByText('It asks for access to the HTTP API of The Forge')).toBeTruthy();
     });
 
     it('lets a client work wherever the user does unless they pick tenants', () => {

@@ -31,7 +31,7 @@ impl halogen::Page for {{ page }} {
             TextInput::new(Profile::current_password)
                 .label("Current password")
                 .password()
-                .hint("Needed to change your email address."),
+                .hint("Required to change your email"),
             AiAccess::new(),
         ))
     }

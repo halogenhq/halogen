@@ -35,7 +35,7 @@ final class ResetDemo extends PageAction
             ->icon(Icon::RotateCcw)
             ->color(Color::Danger)
             ->requiresConfirmation()
-            ->modalDescription(__("Every visitor's changes and uploads are deleted, the sample data comes back, and everyone signs in again."))
+            ->modalDescription(__("Everyone's changes and uploads are deleted, and everyone is logged out"))
             ->rateLimit(Limit::perMinute(1));
     }
 

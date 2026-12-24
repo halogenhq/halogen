@@ -164,7 +164,7 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
             .label("Remove bounced readers")
             .past_label("Removed bounced readers")
             .requires_confirmation()
-            .modal_description("The readers whose address bounced leave the mailing list for good.")
+            .modal_description("Readers with bounced addresses are removed for good")
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -179,8 +179,8 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
             .await?;
         Ok(ActionResult::success(lang::choice!(
             removed,
-            "One bounced reader was removed.",
-            ":count bounced readers were removed."
+            "One bounced reader was removed",
+            ":count bounced readers were removed"
         )))
     }
 }

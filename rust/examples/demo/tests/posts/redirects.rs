@@ -215,7 +215,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "/about-us leads to /about, with a 308.");
+        .assert_notified(Status::Success, "/about-us leads to /about, with a 308");
     for from in ["about-us/", "/rss"] {
         let refused = app
             .halogen()
@@ -245,7 +245,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors keep the website's links.");
+        .assert_notified(Status::Danger, "The editors keep the website's links");
     app.assert_database_missing("redirects", json!({ "from_path": "/sponsors" }))
         .await;
     Ok(())
@@ -273,16 +273,13 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     .assert_halogen()
     .assert_notified(
         Status::Success,
-        "/posts/rust-in-2026 leads to /posts/rust-in-2027, with a 301.",
+        "/posts/rust-in-2026 leads to /posts/rust-in-2027, with a 301",
     );
     check("/posts/rust-in-2027", &masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(
-            Status::Info,
-            "/posts/rust-in-2027 has no redirect: the website serves it as it is.",
-        );
+        .assert_notified(Status::Info, "/posts/rust-in-2027 has no redirect");
 
     app.halogen()
         .tenant(&forge)
@@ -292,10 +289,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .await
         .assert_halogen()
         .equals("record.link", "/posts/rust-in-2027")
-        .equals(
-            "record.answer",
-            "/posts/rust-in-2027 has no redirect: the website serves it as it is.",
-        )
+        .equals("record.answer", "/posts/rust-in-2027 has no redirect")
         .equals("record.post_links", "/posts/{slug}")
         .equals("record.kept", 1)
         .equals("page.submitLabel", "Check");

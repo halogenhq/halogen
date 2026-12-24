@@ -333,7 +333,7 @@ This only changes what the form offers. If the server must refuse an empty value
 
 ### Changing the empty message
 
-When a list has no options, or a search finds none, it says "No options found." You may change this text using the :rust[`empty_message`]:go[`EmptyMessage`]:php[`emptyMessage`] method:
+When a list has no options, or a search finds none, it says "No options found". You may change this text using the :rust[`empty_message`]:go[`EmptyMessage`]:php[`emptyMessage`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/empty-message]{meta='title="src/admin/resources/customers.rs" preview="An open Region select saying Addresses in this country have no region."'}
 

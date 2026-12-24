@@ -33,7 +33,7 @@ final class RemoveBouncedReaders extends PageAction
             ->label(__('Remove bounced readers'))
             ->pastLabel(__('Removed bounced readers'))
             ->requiresConfirmation()
-            ->modalDescription(__('The readers whose address bounced leave the mailing list for good.'));
+            ->modalDescription(__('Readers with bounced addresses are removed for good'));
     }
 
     public function handle(Input $input): ActionResult
@@ -44,6 +44,6 @@ final class RemoveBouncedReaders extends PageAction
             ->toBase()
             ->delete();
 
-        return ActionResult::success(Plural::of($removed, 'One bounced reader was removed.', ':count bounced readers were removed.'));
+        return ActionResult::success(Plural::of($removed, 'One bounced reader was removed', ':count bounced readers were removed'));
     }
 }

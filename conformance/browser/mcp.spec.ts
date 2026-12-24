@@ -71,7 +71,7 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     await enterRecoveryCode(panel, 'editor', 'vi');
     await panel.waitForURL((url) => url.pathname === '/admin/forge/profile');
     await modal.getByLabel('Tên').fill(name);
-    await modal.getByRole('checkbox', { name: 'Thao tác' }).check();
+    await modal.getByRole('checkbox', { name: 'Chạy thao tác' }).check();
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
     const created = panel.getByRole('dialog', { name: 'Đã tạo mã' });
     const token = await created.getByLabel('Mã', { exact: true }).inputValue();
@@ -116,10 +116,10 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
     if (asked.mode !== 'url') throw new Error('A client that opens links alone was asked in a form.');
     await panel.goto(asked.url);
     const question = panel.getByRole('dialog', { name: 'Xuất bản' });
-    await expect(question.getByText(`Độc giả sẽ thấy “${inPanel}” trên trang web.`)).toBeVisible();
+    await expect(question).toBeVisible();
     expect([...(await inReview()).keys()]).toEqual([inPanel]);
     await question.getByRole('button', { name: 'Xuất bản', exact: true }).click();
-    await toast(panel, 'Đã xuất bản.', 'Thông báo').waitFor();
+    await toast(panel, 'Đã xuất bản', 'Thông báo').waitFor();
     expect((await inReview()).size).toBe(0);
 
     await panel.goto('/admin/forge/profile');

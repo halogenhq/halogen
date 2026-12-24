@@ -92,7 +92,7 @@ async fn a_profile_whose_listener_fails_is_saved_with_its_logo(app: Application)
         .await
         .assert_reported::<AfterCommitError>()
         .assert_halogen()
-        .assert_notified(Status::Success, "Publication saved.");
+        .assert_notified(Status::Success, "Publication saved");
 
     let saved = Publication::find_or_fail(forge.id).await?;
     assert_eq!(saved.name, "The New Forge");

@@ -67,7 +67,7 @@ it('tells nothing apart between a wrong password, an unknown address and a user 
 
     foreach ([['ada@example.com', 'wrong'], ['nobody@example.com', 'secret-password'], ['reader@example.com', 'secret-password']] as [$email, $password]) {
         login($email, $password)->assertRedirect('/admin/login')
-            ->assertSessionHasErrors(['email' => 'These credentials do not match our records.'])
+            ->assertSessionHasErrors(['email' => 'Your login details are wrong. Check them and try again.'])
             ->assertSessionMissing('_old_input.password');
         assertGuest();
     }
@@ -88,7 +88,7 @@ it('refuses the right password after five failures of a login on a network', fun
     Event::fake([Lockout::class]);
     user();
     foreach (['ada@example.com', 'ADA@example.com', ' ada@example.com', 'àda@example.com', 'ada@example.com'] as $login) {
-        login($login, 'wrong')->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
+        login($login, 'wrong')->assertSessionHasErrors(['email' => 'Your login details are wrong. Check them and try again.']);
     }
 
     login()->assertSessionHasErrors(['email' => 'Too many attempts. Try again in 60 seconds.']);

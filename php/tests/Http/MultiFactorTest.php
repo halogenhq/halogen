@@ -116,7 +116,7 @@ describe('the challenge at the login', function () {
             ->and(json_encode($props))->not->toContain(APP_SECRET)
             ->and(json_encode(Session::all()))->not->toContain((string) $ada->password);
 
-        answers('multi-factor-authentication/challenge', ['code' => wrongCode($ada)])->assertJsonValidationErrors(['code' => 'This code is invalid or has expired.']);
+        answers('multi-factor-authentication/challenge', ['code' => wrongCode($ada)])->assertJsonValidationErrors(['code' => 'Wrong or expired code. Try again.']);
         assertGuest();
         post('/vault/multi-factor-authentication/challenge', ['provider' => 'app', 'code' => ' '.appCode($ada).' '])->assertRedirect('/vault/profile');
         assertAuthenticatedAs($ada);
@@ -169,7 +169,7 @@ describe('the challenge at the login', function () {
         passesPassword();
         expect(wire(propsOf(get('/vault/multi-factor-authentication/challenge'), 'AuthMultiFactorChallengeProps'))['hasRecovery'])->toBeFalse();
         post('/vault/multi-factor-authentication/challenge', ['recovery_code' => 'one-recovery-code'])
-            ->assertSessionHasErrors(['recovery_code' => 'This recovery code is invalid or has been used.']);
+            ->assertSessionHasErrors(['recovery_code' => 'Wrong or used code. Try another one.']);
         Event::assertDispatched(SecondFactorFailed::class, fn (SecondFactorFailed $event): bool => $event->factor === 'recovery_code' && $event->actor === $ada->id);
     });
 
@@ -188,7 +188,7 @@ describe('the challenge at the login', function () {
         actingAs($ada);
 
         get('/vault/profile?tab=1')->assertRedirect('/vault/multi-factor-authentication/challenge');
-        getJson('/vault/profile')->assertForbidden()->assertJson(['message' => 'Confirm it\'s you before you go on.']);
+        getJson('/vault/profile')->assertForbidden()->assertJson(['message' => 'Confirm it\'s you to continue']);
         deleteJson('/vault/multi-factor-authentication/app')->assertForbidden();
         $props = propsOf(get('/vault/multi-factor-authentication/challenge'), 'AuthMultiFactorChallengeProps');
         expect(wire($props)['isLoggedIn'])->toBeTrue()->and(Arr::has(wire($props), 'panel.navigation'))->toBeFalse();
@@ -376,7 +376,7 @@ describe('a panel that requires a second factor', function () {
         get('/vault/profile');
         passesPassword()->assertRedirect('/vault/profile');
         get('/vault/profile')->assertRedirect('/vault/multi-factor-authentication/set-up');
-        getJson('/vault/profile')->assertForbidden()->assertJson(['message' => 'Set up multi-factor authentication before you go on.']);
+        getJson('/vault/profile')->assertForbidden()->assertJson(['message' => 'Set up two-factor authentication to continue']);
         $props = wire(propsOf(get('/vault/multi-factor-authentication/set-up'), 'AuthSetUpRequiredMultiFactorAuthenticationProps'));
         expect(data_get($props, 'multiFactorAuthentication.isRequired'))->toBeTrue()->and($props['continueUrl'])->toBeNull()->and(Arr::has($props, 'panel.navigation'))->toBeFalse();
 
@@ -403,7 +403,7 @@ describe('a panel that requires a second factor', function () {
 describe('whoever has not finished with the second factor', function () {
     dataset('unfinished', [
         'a login that has not passed the challenge' => [fn () => actingAs(keeper()), 'Enter the code of your second factor'],
-        'a user who has to set one up' => [fn () => actingAs(Keeper::join(with: ['role' => 'admin'])), 'Set up multi-factor authentication before you go on.'],
+        'a user who has to set one up' => [fn () => actingAs(Keeper::join(with: ['role' => 'admin'])), 'Set up two-factor authentication to continue'],
     ]);
 
     it('sends no file', function (Closure $logIn) {
@@ -503,7 +503,7 @@ describe('passkeys', function () {
         $laptop = new FakeAuthenticator;
         $options = (string) getJson('/vault/multi-factor-authentication/passkeys/create')->getContent();
         $credential = $change($laptop, $options);
-        postJson('/vault/multi-factor-authentication/passkeys', ['name' => 'Laptop', 'credential' => $credential])->assertJsonValidationErrors(['credential' => 'This passkey couldn\'t be checked. Try again.']);
+        postJson('/vault/multi-factor-authentication/passkeys', ['name' => 'Laptop', 'credential' => $credential])->assertJsonValidationErrors(['credential' => 'Couldn\'t check this passkey. Try again.']);
         expect($ada->refresh()->passkeys)->toBeNull();
     })->with('answers to another ceremony');
 

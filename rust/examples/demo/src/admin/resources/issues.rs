@@ -98,54 +98,48 @@ impl halogen::ResourceHooks for IssueResource {
         form.components((Wizard::new()
             .skippable_on(Operation::Edit)
             .step(
-                Step::new("Compose")
-                    .description("The subject line and the editor's note.")
-                    .icon(Icon::PenLine)
-                    .schema((
-                        TextInput::new(Issue::number)
-                            .required()
-                            .min_value(1)
-                            .unique()
-                            .disabled_on(Operation::Edit),
-                        TextInput::new(Issue::subject).required().max_length(150),
-                        TextInput::new(Issue::preheader)
-                            .translatable()
-                            .max_length(150)
-                            .helper_text(
-                                "The line that email clients show after the subject, in each reader's language.",
-                            ),
-                        // The week opens with an article, or with the meetup that comes up.
-                        MorphToSelect::new(
-                            Issue::lead_type,
-                            Issue::lead_id,
-                            (
-                                // The editor weighs the week's articles by section and date before one leads.
-                                MorphToSelectType::new(Post::title).label("Post").table_select(),
-                                MorphToSelectType::new(Meetup::title)
-                                    .label("Meetup")
-                                    .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
-                                    .option_description_with(meetup_time),
-                            ),
+                Step::new("Compose").icon(Icon::PenLine).schema((
+                    TextInput::new(Issue::number)
+                        .required()
+                        .min_value(1)
+                        .unique()
+                        .disabled_on(Operation::Edit),
+                    TextInput::new(Issue::subject).required().max_length(150),
+                    TextInput::new(Issue::preheader)
+                        .translatable()
+                        .max_length(150)
+                        .helper_text("Shown after the subject in the inbox"),
+                    // The week opens with an article, or with the meetup that comes up.
+                    MorphToSelect::new(
+                        Issue::lead_type,
+                        Issue::lead_id,
+                        (
+                            // The editor weighs the week's articles by section and date before one leads.
+                            MorphToSelectType::new(Post::title).label("Post").table_select(),
+                            MorphToSelectType::new(Meetup::title)
+                                .label("Meetup")
+                                .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
+                                .option_description_with(meetup_time),
                         ),
-                        // The note greets each reader by name, which the send fills in. Email clients
-                        // mangle tables, so its toolbar has none.
-                        RichEditor::new(Issue::intro)
-                            .label("Editor's note")
-                            .toolbar_buttons::<RichEditorTool>(&[
-                                &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
-                                &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
-                                &[RichEditorTool::MergeTags],
-                                &[RichEditorTool::Undo, RichEditorTool::Redo],
-                            ])
-                            .merge_tags([
-                                (SubscriberTag::FirstName, "First name"),
-                                (SubscriberTag::Email, "Email"),
-                            ]),
-                    )),
+                    ),
+                    // The note greets each reader by name, which the send fills in. Email clients
+                    // mangle tables, so its toolbar has none.
+                    RichEditor::new(Issue::intro)
+                        .label("Editor's note")
+                        .toolbar_buttons::<RichEditorTool>(&[
+                            &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                            &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                            &[RichEditorTool::MergeTags],
+                            &[RichEditorTool::Undo, RichEditorTool::Redo],
+                        ])
+                        .merge_tags([
+                            (SubscriberTag::FirstName, "First name"),
+                            (SubscriberTag::Email, "Email"),
+                        ]),
+                )),
             )
             .step(
                 Step::new("Sections")
-                    .description("The headings, stories and sponsors, in order.")
                     .icon(Icon::LayoutList)
                     // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
                     // between the sections around it, and a written story is only deleted once confirmed.
@@ -161,7 +155,7 @@ impl halogen::ResourceHooks for IssueResource {
                             story.components((
                                 Select::relationship(StoryBlock::post_id, Post::title)
                                     .label("Post")
-                                    .helper_text("The magazine's post that the story is, if it is one.")
+                                    .helper_text("Only if the magazine published it")
                                     .after_state_updated(fill_story),
                                 TextInput::new(StoryBlock::title).required().max_length(150),
                                 Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
@@ -199,45 +193,42 @@ impl halogen::ResourceHooks for IssueResource {
                         .collapsed(),)),
             )
             .step(
-                Step::new("Sending time")
-                    .description("When the issue goes out.")
-                    .icon(Icon::CalendarClock)
-                    .schema((
-                        Callout::new("Issues go out on Hanoi time")
-                            .description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.")
-                            .status(Status::Warning),
-                        // What the editor checks before scheduling, since a sent issue can't be taken back.
-                        UnorderedList::new([
-                            "Send a test issue to yourself and read it on a phone.",
-                            "Check that every story's link opens.",
-                            "Confirm the sponsor's blurb with them.",
-                        ]),
-                        ToggleButtons::new(Issue::track_opens)
-                            .boolean()
-                            .required()
-                            .default(false),
-                        // An issue is sent by the mailing, never by hand: the editor sees where the
-                        // issue ends up, but can't choose it.
-                        Radio::new(Issue::status)
-                            .enum_options()
-                            .disabled_options_with(|status| status == "sent")
-                            .inline()
-                            .required()
-                            .default(IssueStatus::Draft),
-                        // The newsletter goes out on Monday mornings.
-                        DateTimePicker::new(Issue::send_at)
-                            .timezone(SEND_ZONE)
-                            .default_with(|_: &User| next_monday_morning())
-                            .after_date(Date::Now)
-                            .visible_when(field(Issue::status).eq("scheduled"))
-                            .required_when(field(Issue::status).eq("scheduled")),
-                    )),
+                Step::new("Sending time").icon(Icon::CalendarClock).schema((
+                    Callout::new("Sent on Hanoi time")
+                        .description("Not your own time zone")
+                        .status(Status::Warning),
+                    // What the editor checks before scheduling, since a sent issue can't be taken back.
+                    UnorderedList::new([
+                        "Send a test issue to yourself and read it on a phone",
+                        "Check that every story's link opens",
+                        "Confirm the sponsor's blurb with them",
+                    ]),
+                    ToggleButtons::new(Issue::track_opens)
+                        .boolean()
+                        .required()
+                        .default(false),
+                    // An issue is sent by the mailing, never by hand: the editor sees where the
+                    // issue ends up, but can't choose it.
+                    Radio::new(Issue::status)
+                        .enum_options()
+                        .disabled_options_with(|status| status == "sent")
+                        .inline()
+                        .required()
+                        .default(IssueStatus::Draft),
+                    // The newsletter goes out on Monday mornings.
+                    DateTimePicker::new(Issue::send_at)
+                        .timezone(SEND_ZONE)
+                        .default_with(|_: &User| next_monday_morning())
+                        .after_date(Date::Now)
+                        .visible_when(field(Issue::status).eq("scheduled"))
+                        .required_when(field(Issue::status).eq("scheduled")),
+                )),
             ),))
     }
 
     /// The readers already have a sent issue, so its form no longer changes it.
     async fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
-        (issue.status == IssueStatus::Sent).then(|| lang::get!("This issue has been sent, so it can't change."))
+        (issue.status == IssueStatus::Sent).then(|| lang::get!("This issue has been sent, so it can't change"))
     }
 
     fn table(table: Table<Issue>) -> Table<Issue> {

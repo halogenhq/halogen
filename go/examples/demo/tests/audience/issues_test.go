@@ -55,7 +55,7 @@ func contested() *halogen.Panel[models.User] {
 					return "", err
 				}
 				if issue.Status == models.IssueStatusSent {
-					return "Số bản tin này đã được gửi, nên không thể thay đổi.", nil
+					return "Số bản tin này đã được gửi, nên không thể thay đổi", nil
 				}
 				return "", nil
 			}).
@@ -85,7 +85,7 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 	// offers no save to press, nor its shortcut.
 	writer.Get(edit+"/edit").AssertOK().
 		AssertProp("resource.form.components.0.component", "Callout").
-		AssertProp("resource.form.components.0.heading", "Số bản tin này đã được gửi, nên không thể thay đổi.").
+		AssertProp("resource.form.components.0.heading", "Số bản tin này đã được gửi, nên không thể thay đổi").
 		AssertProp("resource.form.components.0.status", "warning").
 		AssertProp("resource.form.locked", true)
 	halogentest.ReadFormPage(t, writer.Get(edit+"/edit").AssertOK()).
@@ -97,7 +97,7 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 	writer.WithoutRedirects().From(edit+"/edit").
 		PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
 		AssertRedirect(edit + "/edit")
-	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "Số bản tin này đã được gửi, nên không thể thay đổi.")
+	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "Số bản tin này đã được gửi, nên không thể thay đổi")
 	if issue := client.Find[models.Issue](sent.ID); issue.Subject != "Sent" {
 		t.Errorf("the sent issue is %q", issue.Subject)
 	}
@@ -130,7 +130,7 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 	edit := "/desk/forge/contested-issues/" + strconv.FormatInt(draft.ID, 10)
 	editor.From(edit+"/edit").
 		PatchJSON(edit, map[string]any{"subject": "Changed"}).
-		AssertFlash("toasts.0.title", "Số bản tin này đã được gửi, nên không thể thay đổi.")
+		AssertFlash("toasts.0.title", "Số bản tin này đã được gửi, nên không thể thay đổi")
 	issue := client.Find[models.Issue](draft.ID)
 	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
 		t.Errorf("the raced save left the issue %q and %s, not the draft's subject, sent", issue.Subject, issue.Status)
@@ -180,7 +180,7 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 
 	halogentest.CallAction(minh.From(view), view, "send-test-issue", nil).
 		AssertRedirect(view).
-		AssertFlash("toasts.0.title", "Đã gửi bản thử đến "+editor.Email+".").
+		AssertFlash("toasts.0.title", "Đã gửi bản thử đến "+editor.Email).
 		AssertFlash("toasts.0.status", "success")
 	// The note greets the editor, as it will greet each reader.
 	firstName := strings.Fields(editor.Name)[0]

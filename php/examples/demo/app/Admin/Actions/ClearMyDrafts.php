@@ -53,6 +53,6 @@ final class ClearMyDrafts extends PageAction
             return $drafts->count();
         }, attempts: 3);
 
-        return ActionResult::success(Plural::of($count, 'Deleted :count draft.', 'Deleted :count drafts.'));
+        return ActionResult::success(Plural::of($count, 'Deleted :count draft', 'Deleted :count drafts'));
     }
 }

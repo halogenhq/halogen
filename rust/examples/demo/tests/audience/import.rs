@@ -151,7 +151,7 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["file"][0],
-        "The file has more than 10000 rows, the most that an import holds."
+        "The file has over 10000 rows. Split it and import each part."
     );
     queue.assert_nothing_batched();
     assert_eq!(Subscriber::query().count().await?, 0);
@@ -385,7 +385,7 @@ async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["file"][0],
-        "Your last import here is still running. Import this file once it has finished."
+        "Your last import is still running. Wait for it to finish."
     );
     // Another member's import runs beside it.
     import(&colleague).await.assert_redirect();
@@ -579,7 +579,7 @@ async fn a_sheet_that_stopped_waits_for_the_one_imported_since(app: Application)
             .header("accept", "application/json")
             .await
     };
-    let running = serde_json::json!(["Your last import here is still running. Import this file once it has finished."]);
+    let running = serde_json::json!(["Your last import is still running. Wait for it to finish."]);
 
     import().await.assert_redirect();
     let refused = try_again().await;

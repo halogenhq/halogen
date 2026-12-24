@@ -412,7 +412,7 @@ async fn the_expiry_is_a_calendar_date(app: Application) -> laravel::Result<()> 
     let expires = page.form_field(Post::expires_on);
     assert_eq!(expires["component"], "DateTimePicker");
     assert_eq!(expires["withoutTime"], true);
-    assert_eq!(expires["helperText"], "The last day the post is shown.");
+    assert_eq!(expires["helperText"], "Last day on the website");
 
     app.halogen()
         .tenant(&forge)
@@ -527,7 +527,7 @@ async fn editors_feature_a_post_with_a_checkbox(app: Application) -> laravel::Re
     assert_eq!(featured["label"], "Featured");
     assert_eq!(featured["required"], false);
     assert_eq!(featured["default"], false);
-    assert_eq!(featured["helperText"], "Pin the post to the top of the home page.");
+    assert_eq!(featured["helperText"], "Shown at the top of the home page");
     assert!(featured.get("accepted").is_none());
 
     app.halogen()
@@ -603,9 +603,8 @@ async fn the_visibility_is_one_of_three_described_choices(app: Application) -> l
     assert_eq!(
         visibility["descriptions"],
         json!({
-            "public": "Anyone on the website.",
-            "members": "Readers who are signed in.",
-            "private": "Only the staff.",
+            "members": "Logged-in readers",
+            "private": "Only the staff",
         })
     );
     assert_eq!(visibility["inline"], true);
@@ -804,7 +803,7 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
     );
     assert_eq!(
         canonical["hintIconTooltip"],
-        "An imported post points search engines at the address where it first ran."
+        "An imported post points search engines at the address where it first ran"
     );
     edit.assert_form_field_disabled(Post::canonical_url)
         .equals("record.canonical_url", "https://old.test/a");

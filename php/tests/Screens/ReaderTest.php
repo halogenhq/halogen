@@ -212,7 +212,7 @@ it('reads a screen as its viewer each time, and computes a part once its data is
     getJson("{$url}/0")->assertJsonPath('stats.stats.0.value', 4);
     getJson("{$url}/1")->assertNotFound();
     $page = $this->panel('aide', $desk->forge)->get("assistant/conversations/{$chat->conversation()}/calls/call-1-0/screen");
-    expect($page->prop('view.parts.1'))->toBe(['type' => 'notice', 'text' => 'This part isn\'t available to you.'])
+    expect($page->prop('view.parts.1'))->toBe(['type' => 'notice', 'text' => 'You don\'t have access to this part'])
         ->and($page->prop('source'))->toBe(['conversationId' => $chat->conversation(), 'toolCallId' => 'call-1-0']);
 
     Session::flush();

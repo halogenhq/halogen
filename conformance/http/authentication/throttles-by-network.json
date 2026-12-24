@@ -123,7 +123,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect"] } }
             }
         },
         {
@@ -136,7 +136,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect"] } }
             }
         },
         {
@@ -149,7 +149,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect"] } }
             }
         },
         {
@@ -162,7 +162,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect"] } }
             }
         },
         {
@@ -175,7 +175,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "password": ["This password is incorrect."] } }
+                "json": { "message": "$any", "errors": { "password": ["This password is incorrect"] } }
             }
         },
         {
@@ -207,7 +207,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
@@ -219,7 +219,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
@@ -231,7 +231,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
@@ -243,7 +243,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
@@ -255,7 +255,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {

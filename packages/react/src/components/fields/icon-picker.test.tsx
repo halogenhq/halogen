@@ -83,7 +83,7 @@ describe('IconPickerField', () => {
         expect(document.activeElement).toBe(cat);
         request.mockResolvedValue(answer([]));
         fireEvent.change(search, { target: { value: 'zzz' } });
-        expect(await screen.findByText('No icons found.')).toBeTruthy();
+        expect(await screen.findByText('No icons found')).toBeTruthy();
     });
 
     it('loads the next page as its last rows show', async () => {
@@ -100,7 +100,7 @@ describe('IconPickerField', () => {
         request.mockRejectedValue(new Error('offline'));
         draw(null);
         fireEvent.click(screen.getByRole('button', { name: 'Title' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The icons couldn’t be loaded.'.replace('’', "'"));
+        expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load the icons. Try again.");
     });
 
     it('opens nothing while it is disabled', () => {

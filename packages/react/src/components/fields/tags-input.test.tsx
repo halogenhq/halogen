@@ -42,7 +42,7 @@ describe('TagsInputField', () => {
         fireEvent.keyDown(handle, { key: 'Home' });
         fireEvent.keyDown(handle, { key: ' ' });
         expect(onChange).toHaveBeenLastCalledWith(['inertia', 'rust', 'laravel']);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped inertia at position 1 of 3.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped inertia at position 1 of 3'));
         cleanup();
         const buttons = controlled(['rust', 'laravel'], (props) => (
             <TagsInputField component={{ ...component, reorderableWithButtons: true }} {...props} />

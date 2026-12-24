@@ -184,7 +184,7 @@ pub fn panel() -> Panel<User> {
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
             "Too large to save",
-            "Images must be under 16 MB: export a smaller one and try again.",
+            "Images must be under 16 MB: export a smaller one and try again",
         )
         .database_notifications::<DatabaseNotification>()
         // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in

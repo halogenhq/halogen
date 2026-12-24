@@ -37,7 +37,7 @@ final class RegenerateApiToken extends FormAction
             ->iconButton()
             ->requiresConfirmation()
             ->modalHeading(__('Regenerate the API token'))
-            ->modalDescription(__('Apps that use the current token stop working once you save.'));
+            ->modalDescription(__('Apps that use the current token stop working once you save'));
     }
 
     public function handle(FormState $state, Columns $columns): ?ActionResult

@@ -48,7 +48,7 @@ func wordsOf(ctx context.Context) NextMeetupWords {
 	word := func(text string) string { return lang.Get(ctx, text) }
 
 	return NextMeetupWords{
-		None: word("No meetup is planned."), InPerson: word("In person"), Online: word("Online"),
+		None: word("No meetup is planned"), InPerson: word("In person"), Online: word("Online"),
 		When: word("When"), Where: word("Where"), Calendar: word("See the month on the calendar"), OpenMap: word("Open the map at :place"),
 	}
 }

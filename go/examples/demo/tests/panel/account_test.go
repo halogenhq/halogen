@@ -73,7 +73,7 @@ func TestTheProfileLeadsTheUserMenuAndSavesTheStaffMembersOwnDetails(t *testing.
 	saved := author.WithHeader("Referer", "/admin/forge/profile").PatchJSON("/admin/forge/profile", map[string]any{
 		"name": "An Pham Thi", "email": "someone@example.com", "current_password": "password", "avatar": nil, "bio": "Writes about Rust.", "locale": "vi",
 	}).AssertOK()
-	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Profile saved.")
+	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Profile saved")
 	user, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestAPasswordUpdateKeepsThisSessionAndEndsTheOthers(t *testing.T) {
 	updated := this.WithHeader("Referer", "/admin/forge/profile").PutJSON("/admin/forge/password", map[string]any{
 		"current_password": "password", "password": "new-password", "password_confirmation": "new-password",
 	}).AssertOK()
-	halogentest.AssertNotified(t, updated, schema.StatusSuccess, "Password updated.")
+	halogentest.AssertNotified(t, updated, schema.StatusSuccess, "Password updated")
 	this.Get("/admin/forge").AssertOK()
 	other.WithoutRedirects().Get("/admin/forge").AssertRedirect("/admin/login")
 
@@ -184,7 +184,7 @@ func TestAnInviteeVerifiesTheirAddressAndGoesBackToThePageTheyAskedFor(t *testin
 		t.Errorf("the prompt names %s", email)
 	}
 	browser.WithHeader("Referer", "/admin/verify-email").PostJSON("/admin/verify-email", map[string]any{}).AssertRedirect("/admin/verify-email")
-	halogentest.AssertNotified(t, browser.Get("/admin/verify-email").AssertOK(), schema.StatusSuccess, "We've emailed you a new verification link.")
+	halogentest.AssertNotified(t, browser.Get("/admin/verify-email").AssertOK(), schema.StatusSuccess, "New link sent")
 
 	links := mail.Queued[auth.VerificationEmail]()
 	if len(links) != 1 || !links[0].HasTo(uma.Email) {

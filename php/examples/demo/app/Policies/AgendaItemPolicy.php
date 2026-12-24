@@ -29,12 +29,12 @@ final class AgendaItemPolicy
     public function delete(User $user, AgendaItem $item): Response
     {
         return $item->confirmed
-            ? Response::deny(__("A confirmed slot can't be removed, only rescheduled."))
+            ? Response::deny(__("A confirmed slot can't be removed, only rescheduled"))
             : $this->programmes($user);
     }
 
     private function programmes(User $user): Response
     {
-        return $user->role->canEdit() ? Response::allow() : Response::deny(__('The editors set the programme.'));
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('The editors set the programme'));
     }
 }

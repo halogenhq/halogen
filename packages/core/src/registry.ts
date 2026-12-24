@@ -235,13 +235,16 @@ export function retryHostPart(name: string, modules: AssetModule[]): Promise<voi
     return loadAssetModules(broken);
 }
 
+const reported = new Set<string>();
+
 // What the notice or the error page in the place of the host's component says. `isBroken` means that its own code
-// failed to load.
+// failed to load. The console names the component and its modules, for the developer alone.
 export function describeMissing(t: Translator, name: string, modules: AssetModule[], isBroken = false): string {
-    if (isBroken) return t('errors.descriptions.component_failed', { component: name });
-    const urls = modules.map((module) => module.url);
-    const broken = urls.filter((url) => failed.has(url));
-    if (broken.length) return t('errors.descriptions.module_failed', { component: name, module: broken.join(', ') });
-    if (urls.length) return t('errors.descriptions.unregistered', { component: name, module: urls.join(', ') });
-    return t('errors.descriptions.no_asset_modules', { component: name });
+    if (isBroken) return t('errors.descriptions.component_failed');
+    if (!modules.some((module) => failed.has(module.url)) && !reported.has(name)) {
+        reported.add(name);
+        const urls = modules.map((module) => module.url).join(', ');
+        console.error(`halogen: no asset module registers ${name}. The panel loads ${urls || 'none'}.`);
+    }
+    return t('errors.descriptions.module_failed');
 }

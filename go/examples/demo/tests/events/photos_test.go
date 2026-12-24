@@ -229,7 +229,7 @@ func TestSlidesWhoseActionsListenerFailsStayWithTheirMeetup(t *testing.T) {
 		AssertOK().
 		AssertReported(errIndexDown)
 
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Slides uploaded.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Slides uploaded")
 	saved := client.Find[models.Meetup](rust.ID)
 	if len(saved.Slides.V) != 1 {
 		t.Fatalf("the meetup holds the decks %v", saved.Slides.V)

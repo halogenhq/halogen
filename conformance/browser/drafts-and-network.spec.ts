@@ -24,7 +24,7 @@ async function createPost(page: Page, name: string) {
 }
 
 const discard = (page: Page) =>
-    page.getByRole('alertdialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
+    page.getByRole('alertdialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard changes' }).click();
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
@@ -58,7 +58,7 @@ test("a post's draft comes back through the history, and is discarded", async ({
         `Draft ${run}, rewritten`,
     );
 
-    await restored(page).getByRole('button', { name: 'Discard' }).click();
+    await restored(page).getByRole('button', { name: 'Discard changes' }).click();
     await expect(title(page), "discarding starts over from the post's title").toHaveValue(`Draft ${run}`);
     await expect(restored(page), 'and hides the bar').toHaveCount(0);
     await sidebarLink(page, 'Categories').click();
@@ -115,14 +115,14 @@ test('offline, the banner, a failed visit and a save that waits for the network'
     await sidebarLink(page, 'Categories').click();
     const failed = toast(page, "The page couldn't load.");
     await expect(failed, 'a failed visit toasts').toBeVisible();
-    await expect(failed.getByRole('button', { name: 'Retry' }), 'with Retry').toBeVisible();
+    await expect(failed.getByRole('button', { name: 'Try again' }), 'with Retry').toBeVisible();
     await expect(page, 'and stays on the page').toHaveURL(edit);
 
     await title(page).fill(`Offline ${run}, saved later`);
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     const notSaved = page.getByRole('alert').filter({ hasText: "Not saved, you're offline" });
     await expect(notSaved, 'an offline save says that nothing was saved').toBeInViewport();
-    await expect(notSaved.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(notSaved.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(title(page), 'and keeps the form').toHaveValue(`Offline ${run}, saved later`);
 
     const saved = page.waitForRequest((request) => request.method() === 'PATCH');
@@ -156,7 +156,7 @@ test('an editable cell and an action that the network drops roll back and say so
     await page.route('**/admin/forge/comments/**', (route) =>
         route.request().method() === 'GET' ? route.continue() : route.abort(),
     );
-    const dropped = toast(page, "The server couldn't be reached, so nothing was saved.");
+    const dropped = toast(page, "The server couldn't be reached, so nothing was saved");
     await row.getByRole('combobox').click();
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
     await expect(dropped, "the cell's dropped write toasts").toBeVisible();

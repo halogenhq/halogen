@@ -148,12 +148,12 @@ it('invites a group of colleagues to the title that the admin works in', functio
     postJson($invite, ['staff' => []])->assertJsonValidationErrors('staff');
     postJson($invite, ['staff' => [[...$hoa, 'role' => 'owner']]])->assertJsonValidationErrors('staff.0.role');
     postJson($invite, ['staff' => [$hoa, [...$hoa, 'email' => 'hoa@example.test'], [...$hoa, 'email' => 'AUTHOR@example.com']]])
-        ->assertJsonValidationErrors(['staff.1.email' => 'This colleague already has an account.', 'staff.2.email' => 'This colleague already has an account.'])
+        ->assertJsonValidationErrors(['staff.1.email' => 'Already has an account', 'staff.2.email' => 'Already has an account'])
         ->assertJsonMissingValidationErrors('staff.0.email');
     expect(User::query()->count())->toBe($accounts);
     Notification::assertNothingSent();
 
-    postJson($invite, ['staff' => [$hoa, ['name' => 'Gia Huynh', 'email' => 'gia@example.test', 'role' => 'moderator']]])->assertInertiaFlash('toasts.0.title', '2 colleagues invited.');
+    postJson($invite, ['staff' => [$hoa, ['name' => 'Gia Huynh', 'email' => 'gia@example.test', 'role' => 'moderator']]])->assertInertiaFlash('toasts.0.title', '2 colleagues invited');
     foreach (['hoa@example.test' => Role::Author, 'gia@example.test' => Role::Moderator] as $email => $role) {
         $colleague = User::query()->where('email', $email)->sole();
         expect($colleague->role)->toBe($role)->and($colleague->hasVerifiedEmail())->toBeFalse()->and($colleague->publications()->pluck('slug')->all())->toBe(['forge']);
@@ -204,7 +204,7 @@ it('changes a colleague\'s role once the admin confirms with their app', functio
 
     postJson("/admin/forge/staff/{$an->id}/actions/change-role", ['role' => 'editor'])->assertStatus(423);
     post('/admin/confirm-password', ['code' => TestCase::appAuthenticationCode($admin)]);
-    post("/admin/forge/staff/{$an->id}/actions/change-role", ['role' => 'editor'])->assertInertiaFlash('toasts.0.title', 'Role changed.');
+    post("/admin/forge/staff/{$an->id}/actions/change-role", ['role' => 'editor'])->assertInertiaFlash('toasts.0.title', 'Role changed');
     expect($an->refresh()->role)->toBe(Role::Editor);
 });
 

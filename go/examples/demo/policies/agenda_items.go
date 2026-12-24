@@ -29,7 +29,7 @@ var UpdateAgendaItem = ability.NewRecord("AgendaItemPolicy", "update", func(ctx 
 // confirmed.
 var DeleteAgendaItem = ability.NewRecord("AgendaItemPolicy", "delete", func(ctx context.Context, user *models.User, item *models.AgendaItem) error {
 	if item.Confirmed {
-		return auth.Deny(lang.Get(ctx, "A confirmed slot can't be removed, only rescheduled."))
+		return auth.Deny(lang.Get(ctx, "A confirmed slot can't be removed, only rescheduled"))
 	}
 
 	return programmes(ctx, user)
@@ -40,5 +40,5 @@ func programmes(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "The editors set the programme."))
+	return auth.Deny(lang.Get(ctx, "The editors set the programme"))
 }

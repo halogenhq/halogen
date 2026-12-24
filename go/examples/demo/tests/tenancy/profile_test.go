@@ -70,7 +70,7 @@ func TestAProfileWhoseListenerFailsIsSavedWithItsLogo(t *testing.T) {
 		AssertOK().
 		AssertReported(errCacheDown)
 
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Publication saved.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Publication saved")
 	saved := client.Find[models.Publication](forge.ID)
 	if saved.Name != "The New Forge" || saved.Logo == nil {
 		t.Fatalf("the title is %s with the logo %v", saved.Name, saved.Logo)

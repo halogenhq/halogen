@@ -54,7 +54,7 @@
 //!         .follow_redirects()
 //!         .await
 //!         .assert_halogen()
-//!         .assert_notified(Status::Success, "Created.");
+//!         .assert_notified(Status::Success, "Created");
 //!     Ok(())
 //! }
 //! ```

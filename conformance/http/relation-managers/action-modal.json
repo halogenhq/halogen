@@ -13,7 +13,7 @@
             "response": {
                 "status": 200,
                 "headers": { "Cache-Control": "no-store" },
-                "json": { "description": "Độc giả sẽ thấy “TypeScript 6 in practice” trên trang web.", "$etc": true }
+                "json": { "description": "$absent", "$etc": true }
             }
         },
         {
@@ -23,7 +23,7 @@
                 "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác." } }
+            "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác" } }
         }
     ]
 }

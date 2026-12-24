@@ -26,7 +26,7 @@ impl Widget for VenueActivity {
         };
         let Some(last) = held().order_by(Meetup::starts_at.desc()).first().await? else {
             let empty = EmptyState::new("No meetups held yet")
-                .description("The meetups that the venue hosts show here once they have taken place.")
+                .description("The meetups that the venue hosts show here once they have taken place")
                 .icon(Icon::CalendarDays);
             let empty = if MeetupResource::check_create(context.user()).await?.allowed() {
                 empty.action("Plan a meetup", MeetupResource::url(ResourcePage::Create)?)

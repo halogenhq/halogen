@@ -70,7 +70,7 @@ describe('the error page', () => {
     it("says a member's message under the panel's title, with only the ways on in the page", () => {
         const error = { status: 403, message: 'Only editors publish posts.' };
         const { container, layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error);
-        expect(layout).toMatchObject({ title: 'Forbidden', description: 'Only editors publish posts.' });
+        expect(layout).toMatchObject({ title: 'No access', description: 'Only editors publish posts.' });
         expect(container.textContent).toBe('Go to Dashboard');
         expect(container.firstElementChild?.classList).not.toContain('justify-center');
     });

@@ -359,7 +359,7 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 	}
 
 	stale := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=2%3A2048", map[string]any{}).AssertOK()
-	halogentest.AssertNotified(t, stale, schema.StatusDanger, "The clipping changed since you opened it.")
+	halogentest.AssertNotified(t, stale, schema.StatusDanger, "The clipping has changed. Reload and try again.")
 	current := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=3%3A2048", map[string]any{}).AssertOK()
 	halogentest.AssertNotNotified(t, current)
 }

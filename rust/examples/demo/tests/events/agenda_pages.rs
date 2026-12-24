@@ -138,7 +138,7 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved");
     assert_eq!(AgendaItem::find_or_fail(doors).await?.title, "Doors open");
 
     // Under its own meetup, the slot's pages open, and its save stays under the meetup.

@@ -64,25 +64,21 @@ impl halogen::Page for SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
-            Section::new("Publication")
-                .description("The magazine's name, and where readers write to.")
-                .aside()
-                .columns(2)
-                .schema((
-                    TextInput::new(Settings::site_name).required().max_length(100),
-                    TextInput::new(Settings::tagline).max_length(255),
-                    TextInput::new(Settings::contact_email)
-                        .email()
-                        .required()
-                        .helper_text("Where readers write to, and the sender of the magazine's mail.")
-                        .hint_action::<SendTestEmail>()
-                        .column_span_full(),
-                    Toggle::new(Settings::comments_enabled_by_default)
-                        .label("Open new posts for comments")
-                        .column_span_full(),
-                )),
+            Section::new("Publication").aside().columns(2).schema((
+                TextInput::new(Settings::site_name).required().max_length(100),
+                TextInput::new(Settings::tagline).max_length(255),
+                TextInput::new(Settings::contact_email)
+                    .email()
+                    .required()
+                    .helper_text("Also the sender of the magazine's emails")
+                    .hint_action::<SendTestEmail>()
+                    .column_span_full(),
+                Toggle::new(Settings::comments_enabled_by_default)
+                    .label("Open new posts for comments")
+                    .column_span_full(),
+            )),
             Section::new("Search engines")
-                .description("The publisher's JSON-LD, which the website embeds in every page.")
+                .description("Helps search engines show the magazine")
                 .aside()
                 .schema((CodeEditor::new(Settings::structured_data).language(Language::Json),)),
         ))
@@ -125,7 +121,7 @@ impl PageAction<SettingsPage> for PurgeCache {
             .past_label("Purged the website's cache")
             .icon(Icon::RefreshCw)
             .requires_confirmation()
-            .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
+            .modal_description("The website will be slower for a while")
             .authorization_tooltip()
     }
 
@@ -135,7 +131,7 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
-        Ok(ActionResult::success(lang::get!("The website's cache was purged.")))
+        Ok(ActionResult::success(lang::get!("The website's cache was purged")))
     }
 }
 
@@ -154,7 +150,7 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
             .past_label("Rebuilt the search index")
             .icon(Icon::ScanSearch)
             .requires_confirmation()
-            .modal_description("Every post of the title goes into the website's search again, in the background.")
+            .modal_description("Runs in the background")
             .queue("search")
             .timeout(30.minutes())
             .without_overlapping()
@@ -175,8 +171,8 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
         }
         Ok(ActionResult::success(lang::choice!(
             posts.len(),
-            "The search index holds the title's one post.",
-            "The search index holds the title's :count posts."
+            "The search index holds the title's one post",
+            "The search index holds the title's :count posts"
         )))
     }
 }
@@ -199,7 +195,7 @@ impl FormAction<Settings> for SendTestEmail {
             .rate_limited_notification_with(|wait| {
                 Notification::new(lang::get!("Five test emails an hour"))
                     .body(lang::get!(
-                        "Send the next one in :minutes minutes.",
+                        "Send the next one in :minutes minutes",
                         minutes = wait.as_millis().div_ceil(60_000)
                     ))
                     .status(Status::Warning)
@@ -232,7 +228,7 @@ impl FormAction<Settings> for SendTestEmail {
             .text(lang::get!("The publication's mail settings work."));
         mail::to(user).send(message).await?;
         Ok(ActionResult::success(lang::get!(
-            "Test email sent to :email.",
+            "Test email sent to :email",
             email = user.email
         )))
     }
@@ -242,7 +238,7 @@ fn editors(user: &User) -> Access {
     if AdminPolicy::update_settings(user) {
         Access::allow()
     } else {
-        Access::deny(lang::get!("Only editors change the settings."))
+        Access::deny(lang::get!("Only editors change the settings"))
     }
 }
 
@@ -308,10 +304,7 @@ impl PageAction<SettingsPage> for InviteStaff {
                 .iter()
                 .any(|earlier| earlier.email.trim().eq_ignore_ascii_case(&email));
             if repeated || User::query().filter(User::email.eq(email.as_str())).exists().await? {
-                errors.add(
-                    format!("staff.{index}.email"),
-                    lang::get!("This colleague already has an account."),
-                );
+                errors.add(format!("staff.{index}.email"), lang::get!("Already has an account"));
             }
         }
         if !errors.is_empty() {
@@ -327,8 +320,8 @@ impl PageAction<SettingsPage> for InviteStaff {
         .await?;
         Ok(ActionResult::success(lang::choice!(
             invitees.len(),
-            ":count colleague invited.",
-            ":count colleagues invited."
+            ":count colleague invited",
+            ":count colleagues invited"
         )))
     }
 }

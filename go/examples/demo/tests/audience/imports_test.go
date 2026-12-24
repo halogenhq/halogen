@@ -59,7 +59,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	halogentest.Import(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers").
 		AssertFlash("toasts.0.title", "Import started").
-		AssertFlash("toasts.0.body", "2 rows are being imported. You'll get a notification once they're done.")
+		AssertFlash("toasts.0.body", "2 rows. You'll get a notification when they're done.")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
 	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 	for _, job := range batch.Jobs {
@@ -136,14 +136,14 @@ func TestAnImportRefusesAFileItCantTakeAndAMappingWithoutItsRequiredColumns(t *t
 
 	halogentest.Import(admin, list, "empty.csv", []byte("Email,First name\r\n"), nil).
 		AssertUnprocessable().
-		AssertJSONPath("errors.file.0", "The file has no rows to import.")
+		AssertJSONPath("errors.file.0", "The file is empty. Choose another one.")
 	wide := strings.Repeat("a,", 200) + "a\r\n" + strings.Repeat("b,", 200) + "b\r\n"
 	halogentest.Import(admin, list, "wide.csv", []byte(wide), nil).
 		AssertUnprocessable().
-		AssertJSONPath("errors.file.0", "A row of the file has more than 200 columns.")
+		AssertJSONPath("errors.file.0", "The file has over 200 columns. Remove some.")
 	halogentest.Import(admin, list, "names.csv", []byte("Email,Name\r\nann@example.com,Ann\r\n"), nil).
 		AssertUnprocessable().
-		AssertInvalidMessage("mapping.first_name", "Choose the file's column for First name.")
+		AssertInvalidMessage("mapping.first_name", "Choose the file's column for First name")
 	fake.AssertNothingBatched()
 
 	// The example sheet holds a reader in each column.
@@ -493,7 +493,7 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 		AssertProp("queuedRuns.0.isFinished", false)
 	halogentest.Import(linh.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
 		AssertUnprocessable().
-		AssertJSONPath("errors.file.0", "Your last import here is still running. Import this file once it has finished.")
+		AssertJSONPath("errors.file.0", "Your last import is still running. Wait for it to finish.")
 	halogentest.Import(tests.As(t, client, models.RoleModerator).From(list), list, "meetup.csv", sheet, nil).
 		AssertRedirect(list)
 
@@ -613,7 +613,7 @@ func TestASheetThatStoppedWaitsForTheOneImportedSince(t *testing.T) {
 	run, retry := stoppedImport(t, client, member)
 	moderator, list := tests.AsUser(client.NewBrowser(), member), "/admin/forge/subscribers"
 	sheet := []byte("Email,First name\r\nan.nguyen@example.com,An\r\n")
-	running := "Your last import here is still running. Import this file once it has finished."
+	running := "Your last import is still running. Wait for it to finish."
 
 	// A run that stopped shows once.
 	moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", true)

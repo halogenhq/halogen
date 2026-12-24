@@ -167,7 +167,7 @@ describe('a date range', () => {
         fireEvent.change(start, { target: { value: '12/01/2026' } });
         expect(screen.queryByText(/Enter both dates/)).toBeNull();
         fireEvent.blur(start);
-        expect(screen.getByText('Enter both dates: Ends at is empty.').id).toBe('ends_at-error');
+        expect(screen.getByText('Enter both dates: Ends at is empty').id).toBe('ends_at-error');
         expect(end.getAttribute('aria-invalid')).toBe('true');
         expect(end.getAttribute('aria-describedby')).toContain('ends_at-error');
         expect(start.getAttribute('aria-invalid')).not.toBe('true');

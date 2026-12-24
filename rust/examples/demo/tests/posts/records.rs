@@ -52,7 +52,7 @@ async fn a_writer_s_script_files_a_post_and_never_saves_over_another_save(app: A
         let Err(ResourceError::Stale(stale)) = overtaken else {
             panic!("the post moved on: {overtaken:?}");
         };
-        assert_eq!(stale.to_string(), "The post changed since you opened it.");
+        assert_eq!(stale.to_string(), "The post has changed. Reload and try again.");
         assert_eq!(
             stale.values.expect("the post's values")["title"],
             "Pinning, in practice"
@@ -106,12 +106,12 @@ async fn each_refusal_says_why_and_writes_nothing(app: Application) -> laravel::
     reached(&app, &author, async |posts| {
         let locked = posts.update(&key, None, values(json!({ "title": "Changed" }))).await;
         assert!(
-            matches!(&locked, Err(ResourceError::Refused(reason)) if reason == "An editor changes a post once it's published."),
+            matches!(&locked, Err(ResourceError::Refused(reason)) if reason == "An editor changes a post once it's published"),
             "{locked:?}"
         );
         for denied in [posts.check_delete(&key, None).await, posts.delete(&key, None).await] {
             assert!(
-                matches!(&denied, Err(ResourceError::Forbidden(Some(reason))) if reason == "Unpublish the post before deleting it."),
+                matches!(&denied, Err(ResourceError::Forbidden(Some(reason))) if reason == "Unpublish the post before deleting it"),
                 "{denied:?}"
             );
         }

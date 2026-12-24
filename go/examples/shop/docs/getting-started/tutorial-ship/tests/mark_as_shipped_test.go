@@ -42,7 +42,7 @@ func TestShipSelection(t *testing.T) {
 
 	keys := []any{pending.Number, delivered.Number}
 	response := halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", keys, nil)
-	halogentest.AssertNotified(t, response, schema.StatusWarning, "Mark as shipped: done for 1, skipped 1.")
+	halogentest.AssertNotified(t, response, schema.StatusWarning, "Mark as shipped: done for 1, skipped 1")
 
 	for id, want := range map[int64]models.OrderStatus{
 		pending.ID:   models.OrderStatusShipped,

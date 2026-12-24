@@ -24,7 +24,7 @@
                 "component": "Halogen/Resources/Index",
                 "flash": {
                     "toasts": [
-                        { "status": "danger", "title": "Still in use by other records, so it can't be deleted." }
+                        { "status": "danger", "title": "Other records use it. Change those first." }
                     ]
                 },
                 "props": { "$etc": true }
@@ -50,7 +50,7 @@
                         {
                             "status": "$any",
                             "title": "$any",
-                            "body": "The Forge Loft failed: Still in use by other records, so it can't be deleted.",
+                            "body": "The Forge Loft failed: Other records use it. Change those first.",
                             "$etc": true
                         }
                     ]

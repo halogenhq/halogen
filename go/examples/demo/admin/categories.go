@@ -47,10 +47,10 @@ func Categories() *Resource[models.Category] {
 					UniqueWhere(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 						return query.WhereNull("parent_id")
 					}).
-					ValidationMessage(form.RuleKindUnique, "A top-level category already has this :attribute."),
+					ValidationMessage(form.RuleKindUnique, "Another category already uses this :attribute"),
 				form.NewTextInput(&c.Slug).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
-					Hint("Follows the name until you edit it").
+					Hint("Created from the name").
 					// A renamed section takes a slug of its new name again.
 					HintAction(action.NewSetClientAction("Generate from name", &c.Slug, &c.Name, schema.DeriveTransformSlug)).
 					Prefix("/categories/").
@@ -72,9 +72,8 @@ func Categories() *Resource[models.Category] {
 				// The website's theme holds a palette of accents, which a new
 				// section picks from.
 				form.NewColorPicker(&c.Color).
-					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777").
-					HelperText("The section's accent on the website."),
-				form.NewIconPicker(&c.Icon).HelperText("Shown beside the section in the website's menu."),
+					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777"),
+				form.NewIconPicker(&c.Icon).HelperText("Shown in the website's menu"),
 			)
 		}).
 		// The section's icon leads its row, as in the website's menu. Its
