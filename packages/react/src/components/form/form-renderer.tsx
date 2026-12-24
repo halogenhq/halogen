@@ -441,6 +441,9 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
     );
 }
 
+// A form's own `maxWidth` lifts it (`formWidth`).
+const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
+
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
 // its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
@@ -458,7 +461,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
                     columns={columns}
                     fallback="full"
                     context={context}
-                    className={card.fills ? undefined : 'max-w-3xl'}
+                    className={card.fills ? undefined : CARD_WIDTH}
                 />
             ) : (
                 <Card card={card} context={nested} />
@@ -481,7 +484,7 @@ function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { store, columns } = context;
     const hidden = useFormSelector(store, () => isEmpty(card, context));
     return (
-        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-3xl')}>
+        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && CARD_WIDTH)}>
             <SectionCard>
                 <SectionBody>
                     <GridLayout columns={columns}>

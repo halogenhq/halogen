@@ -20,7 +20,7 @@ const SHORT_CODE = 8;
 // The longest placeholder that a number's width shows whole, at the size that a phone draws it.
 const SHORT_PLACEHOLDER = 10;
 
-// The class that narrows a text input to what it holds, from the tokens `--field-width-*`: a number, an amount of money
+// The class that narrows a text input to what it holds, as a number, an amount of money
 // or a short code. Any other text spans its column, and a narrower column narrows these too.
 export function fieldWidth(
     input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix' | 'placeholder'>,
