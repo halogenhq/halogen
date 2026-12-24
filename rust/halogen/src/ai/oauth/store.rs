@@ -32,12 +32,27 @@ pub struct OauthClient {
 }
 
 impl OauthClient {
-    pub(crate) fn host(&self) -> String {
-        if self.is_registered {
-            self.redirect_uris.first().map(|uri| host_of(uri)).unwrap_or_default()
+    // Where the user knows the client from, for a consent that goes to `redirect_uri`.
+    pub(crate) fn host_at(&self, redirect_uri: &str) -> String {
+        host_of(if self.is_registered {
+            redirect_uri
         } else {
-            host_of(&self.client_id)
+            &self.client_id
+        })
+    }
+
+    // Every host that a registered client may send its user to, since the consent doesn't keep which one it was for.
+    pub(crate) fn host(&self) -> String {
+        if !self.is_registered {
+            return host_of(&self.client_id);
         }
+        let mut hosts: Vec<String> = Vec::new();
+        for host in self.redirect_uris.iter().map(|uri| host_of(uri)) {
+            if !host.is_empty() && !hosts.contains(&host) {
+                hosts.push(host);
+            }
+        }
+        hosts.join(", ")
     }
 }
 
@@ -223,6 +238,19 @@ pub trait OauthStore<U>: Send + Sync + 'static {
     /// which revokes it.
     fn revoke_consent(user: &U, client: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Does what [`revoke_consent`](Self::revoke_consent) does for the consents, the tokens and the
+    /// codes at the servers whose URLs `is_own` takes, since another panel may keep its rows in the
+    /// same tables. `#[derive(halogen::OauthStore)]` implements it. A store that doesn't revokes the
+    /// client at every panel.
+    fn revoke_consent_at(
+        user: &U,
+        client: &str,
+        is_own: &(dyn Fn(&str) -> bool + Sync),
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = is_own;
+        Self::revoke_consent(user, client)
+    }
+
     /// Stores an authorization code of `user`.
     fn create_code(user: &U, row: AuthorizationCodeRow) -> impl Future<Output = laravel::Result<()>> + Send;
 
@@ -260,6 +288,17 @@ pub trait OauthStore<U>: Send + Sync + 'static {
     /// refresh token asks.
     fn revoke_tokens(user: &U, client: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Does what [`revoke_tokens`](Self::revoke_tokens) does for the tokens of the servers whose
+    /// URLs `is_own` takes, as [`revoke_consent_at`](Self::revoke_consent_at) does.
+    fn revoke_tokens_at(
+        user: &U,
+        client: &str,
+        is_own: &(dyn Fn(&str) -> bool + Sync),
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = is_own;
+        Self::revoke_tokens(user, client)
+    }
+
     /// Deletes the codes and tokens that expired or were revoked before `before`, and returns how
     /// many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
@@ -278,13 +317,15 @@ pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
     fn link(identity: &EnterpriseIdentity, user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
+type IsOwn<'a> = &'a (dyn Fn(&str) -> bool + Sync);
+
 pub(crate) trait UserOauthStore<U>: Send + Sync {
     fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OauthClient>>;
     fn save_client(&self, row: OauthClientRow) -> BoxFuture<'static, OauthClient>;
     fn consent<'a>(&self, user: &'a U, client: &'a str, resource: &'a str) -> BoxFuture<'a, Option<Consent>>;
     fn save_consent<'a>(&self, user: &'a U, client: &'a str, consent: Consent) -> BoxFuture<'a, ()>;
     fn consents<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<ConnectedClient>>;
-    fn revoke_consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
+    fn revoke_consent<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()>;
     fn create_code<'a>(&self, user: &'a U, row: AuthorizationCodeRow) -> BoxFuture<'a, ()>;
     fn take_code<'a>(&self, code_hash: &'a str) -> BoxFuture<'a, Option<AuthorizationCode<U>>>;
     fn create_token<'a>(&self, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, OauthToken>;
@@ -292,7 +333,7 @@ pub(crate) trait UserOauthStore<U>: Send + Sync {
     fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OauthCredential<U>>>;
     fn revoke_token<'a>(&self, id: &'a str) -> BoxFuture<'a, bool>;
     fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, Option<OauthToken>>;
-    fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
+    fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()>;
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 }
 
@@ -319,8 +360,8 @@ impl<S: OauthStore<U>, U: Sync + 'static> UserOauthStore<U> for Store<S, U> {
         Box::pin(S::consents(user))
     }
 
-    fn revoke_consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(S::revoke_consent(user, client))
+    fn revoke_consent<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()> {
+        Box::pin(S::revoke_consent_at(user, client, is_own))
     }
 
     fn create_code<'a>(&self, user: &'a U, row: AuthorizationCodeRow) -> BoxFuture<'a, ()> {
@@ -351,8 +392,8 @@ impl<S: OauthStore<U>, U: Sync + 'static> UserOauthStore<U> for Store<S, U> {
         Box::pin(S::rotate_token(id, user, row))
     }
 
-    fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(S::revoke_tokens(user, client))
+    fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()> {
+        Box::pin(S::revoke_tokens_at(user, client, is_own))
     }
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64> {

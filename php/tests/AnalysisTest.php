@@ -43,5 +43,6 @@ it('refuses each wrong column, relation and type at the line that names it', fun
         [42, 'property.notFound', 'titel'],
         [42, 'property.notFound', 'titel'],
         [38, 'property.notFound', 'titel'],
+        [22, 'property.notFound', 'table'],
     ]);
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Schema\PageComponent;
 use LogicException;
 use Opis\JsonSchema\CompliantValidator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -31,7 +32,9 @@ final class ContractValidator
         foreach (self::FRAMEWORK_PROPS as $name) {
             unset($props->{$name});
         }
-        $definition = str_replace(['Halogen/', '/', 'OAuth'], ['', '', 'Oauth'], $page->component).'Props';
+        $definition = PageComponent::tryFrom($page->component) === null
+            ? 'HostPageProps'
+            : str_replace(['Halogen/', '/', 'OAuth'], ['', '', 'Oauth'], $page->component).'Props';
         $problems = $isPartial
             ? self::partial($definition, $props)
             : self::problems("pages.schema.json#/\$defs/{$definition}", $props, 'props');

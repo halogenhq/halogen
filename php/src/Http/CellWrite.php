@@ -11,6 +11,7 @@ use Halogen\Table\Calendar;
 use Halogen\Table\Column;
 use Halogen\Table\EditableColumn;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -77,7 +78,7 @@ final readonly class CellWrite
         }
         $to = (clone $record)->forceFill([$this->name => $attributes[$this->name]])->getAttribute($this->name);
         if ($to !== $record->getAttribute($this->name)) {
-            $this->board->answer($record, $to)->authorize();
+            $this->board->answer($record, $to, Auth::user())->authorize();
         }
     }
 

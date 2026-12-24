@@ -212,7 +212,10 @@ func (p *Panel[U]) ActivityLog(log ActivityLogStore[U]) *Panel[U] {
 }
 
 // ActivityLogPage gives the users whom the ability that ability returns
-// allows the Activity page, as ActivityLogPage(policies.ViewActivity).
+// allows the Activity page, as ActivityLogPage(policies.ViewActivity). It
+// leaves out the entries of a record that the user may not View or whose
+// ViewActivity refuses them, and under a tenant those of no record and no
+// tenant, such as a login, whose user may not access it.
 func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogPage")
 	if p.engine.activity.log == nil || ability == nil {

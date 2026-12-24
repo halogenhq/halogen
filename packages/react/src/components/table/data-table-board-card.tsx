@@ -13,6 +13,8 @@ type PlainColumn = Extract<Column, { component: 'TextColumn' }>;
 
 type Props = {
     state: RowState;
+    // Of what describes the card, which a screen reader reads after its name.
+    factsId: string;
     columns: Column[];
     // Titles a card whose columns name no title.
     linkColumn: string | undefined;
@@ -32,7 +34,7 @@ const HANDLE =
 // A card as narrow as a board's column: its title with the menu at the end of the first line, then one line for each
 // of the description and the facts, 24 px apart.
 export const BoardCard = memo(
-    function BoardCard({ state, columns, linkColumn, menu, handle }: Props) {
+    function BoardCard({ state, factsId, columns, linkColumn, menu, handle }: Props) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
@@ -48,7 +50,7 @@ export const BoardCard = memo(
             );
         };
         return (
-            <CardBox state={state} as="div" className="flex-col flex-nowrap items-stretch gap-1 bg-card">
+            <CardBox state={state} isCell className="flex-col flex-nowrap items-stretch gap-1 bg-card">
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}
                     {title && (
@@ -61,25 +63,27 @@ export const BoardCard = memo(
                     )}
                     <div className="-my-0.5 ms-auto -me-1.5 flex shrink-0">{menu(state)}</div>
                 </div>
-                {description && (
-                    <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
-                        <span className="sr-only">{description.label}: </span>
-                        {cardCell(description, record, true)}
-                    </div>
-                )}
-                <div className="flex min-h-5 min-w-0 pe-6">
-                    {(badge || meta.length > 0) && (
-                        <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 [&_a]:-my-1 [&_a]:min-h-6">
-                            {[...(badge ? [badge] : []), ...meta].map((column) => (
-                                <Fact
-                                    key={column.name}
-                                    column={column}
-                                    record={record}
-                                    labelled={column !== badge && isLabelled(column)}
-                                />
-                            ))}
-                        </dl>
+                <div id={factsId} className="contents">
+                    {description && (
+                        <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
+                            <span className="sr-only">{description.label}: </span>
+                            {cardCell(description, record, true)}
+                        </div>
                     )}
+                    <div className="flex min-h-5 min-w-0 pe-6">
+                        {(badge || meta.length > 0) && (
+                            <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 [&_a]:-my-1 [&_a]:min-h-6">
+                                {[...(badge ? [badge] : []), ...meta].map((column) => (
+                                    <Fact
+                                        key={column.name}
+                                        column={column}
+                                        record={record}
+                                        labelled={column !== badge && isLabelled(column)}
+                                    />
+                                ))}
+                            </dl>
+                        )}
+                    </div>
                 </div>
                 {(rows.expands || hooks) && (
                     <div className="flex items-center justify-end gap-1">

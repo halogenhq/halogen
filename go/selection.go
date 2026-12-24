@@ -197,7 +197,7 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, key
 		result = nil
 	}
 	for _, i := range ran {
-		outcomes[i] = pg.outcomeOf(r, keys[i], selected[keys[i]], err)
+		outcomes[i] = pg.outcomeOf(r, keys[i], outcomes[i].Title, err)
 	}
 	return outcomes, result, nil
 }

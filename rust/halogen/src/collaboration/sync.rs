@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use laravel::broadcast;
 use laravel::prelude::*;
+use laravel::{broadcast, db};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use yrs::updates::decoder::Decode;
@@ -15,7 +15,7 @@ use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 use super::drafts::{Document, Draft, PanelDrafts};
 use super::nesting;
 use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
-use crate::form::{Field, FieldAccess, FieldStates};
+use crate::form::{Field, FieldAccess, FieldStates, WaitingUpload, delete_uploads};
 use crate::panel::AnyPanel;
 use crate::resource::SavedRecord;
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
@@ -250,6 +250,7 @@ fn is_open(fields: &[&Field], values: &Map<String, Value>, access: &FieldAccess,
 pub(crate) struct Attachment {
     pub(crate) path: String,
     pub(crate) url: Option<String>,
+    pub(crate) upload: Option<WaitingUpload>,
 }
 
 pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>) {
@@ -259,7 +260,7 @@ pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>
 }
 
 // The change reaches every open editor, so that the next save sends the stored path rather than a spent token. A
-// failure is reported, as the save stands.
+// failure is reported, as the save stands, and the uploads stay for the next save, which sends their tokens again.
 pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
     let Some(documents) = laravel::context::get_hidden::<BTreeMap<String, BTreeMap<String, Attachment>>>(ATTACHED)
     else {
@@ -271,18 +272,34 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
     };
     let key = key_text(&saved.model_key);
     let place = panel.rows_place();
-    for (field, attachments) in &documents {
+    let mut settled = Vec::new();
+    for (field, attachments) in documents {
         let document = Document {
             panel: place.key(),
             resource: resource.identity().slug(),
             key: &key,
-            field,
+            field: &field,
         };
-        match settle(&*drafts.store, &document, attachments).await {
-            Ok(Some(update)) if is_connected(panel) => relay(&panel.channel_path(), &document, &update, false).await,
-            Ok(_) => {}
+        match settle(&*drafts.store, &document, &attachments).await {
+            Ok(update) => {
+                if let Some(update) = update.filter(|_| is_connected(panel)) {
+                    relay(&panel.channel_path(), &document, &update, false).await;
+                }
+                settled.extend(attachments.into_values().filter_map(|attachment| attachment.upload));
+            }
             Err(error) => laravel::report(error),
         }
+    }
+    if settled.is_empty() {
+        return;
+    }
+    // A transaction around the save may still roll the drafts back to the tokens.
+    let released = db::after_commit(async move || {
+        delete_uploads(settled).await;
+        Ok(())
+    });
+    if let Err(error) = released.await {
+        laravel::report(error);
     }
 }
 
@@ -458,6 +475,7 @@ mod tests {
                 Attachment {
                     path: "posts/a.png".into(),
                     url: Some("https://cdn.test/posts/a.png".into()),
+                    upload: None,
                 },
             ),
             (
@@ -465,6 +483,7 @@ mod tests {
                 Attachment {
                     path: "posts/b.png".into(),
                     url: None,
+                    upload: None,
                 },
             ),
         ]);
@@ -502,6 +521,7 @@ mod tests {
             Attachment {
                 path: "posts/a.png".into(),
                 url: None,
+                upload: None,
             },
         )]);
         assert_eq!(settled_images(&state, &attachments).unwrap(), None);

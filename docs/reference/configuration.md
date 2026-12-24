@@ -112,7 +112,7 @@ A plugin may read its own settings. This one reads the stock level below which i
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
-::include[../../php/examples/shop/docs/plugins/config/stock-alerts.php#reference/configuration/1]{meta='title="config/stock-alerts.php"'}
+::include[../../php/examples/shop/config/stock-alerts.php#reference/configuration/1]{meta='title="config/stock-alerts.php"'}
 
 If you leave the variable out, the level is 10.
 
@@ -125,7 +125,7 @@ Your application calls `Install` once, when it starts. The plugin reads the sett
 :::
 
 :::php
-The plugin's service provider merges this file into your configuration with `mergeConfigFrom`. The plugin then reads the level with `config('stock-alerts.threshold')`.
+The plugin reads the level with `config()->integer('stock-alerts.threshold')`. A plugin that is a package has this file too, and its service provider adds it to your configuration.
 :::
 
 The guide on [building a plugin](../plugins/build-a-plugin.md#adding-settings) shows how the plugin uses it.

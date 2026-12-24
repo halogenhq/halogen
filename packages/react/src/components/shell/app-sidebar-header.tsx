@@ -257,7 +257,12 @@ export function PageBreadcrumbs({
             {withTitle && (
                 <span
                     aria-hidden="true"
-                    className={cn('min-w-0 flex-1 truncate text-sm font-medium', crumbs.length > 0 && 'sm:hidden')}
+                    // A phone's bar has the height for two lines and little width. The room before the title is
+                    // already in the arrow's target.
+                    className={cn(
+                        'min-w-0 flex-1 text-sm font-medium max-sm:line-clamp-2 max-sm:leading-tight sm:truncate',
+                        crumbs.length > 0 && 'sm:hidden pointer-coarse:-ms-4',
+                    )}
                 >
                     {title}
                 </span>

@@ -46,14 +46,11 @@ export function CardMenuTrigger({ state, controller, selectsOnly }: TriggerProps
                     variant="ghost"
                     size="icon-xs"
                     aria-label={t('table.actions.open_for', { title: state.title })}
-                    className={cn(
-                        'text-muted-foreground group-hover/card:text-foreground focus-visible:text-foreground aria-expanded:text-foreground',
-                        selectsOnly && 'group-data-selecting/board:invisible pointer-fine:hidden',
-                    )}
+                    className={cn(selectsOnly && 'group-data-selecting/board:invisible pointer-fine:hidden')}
                 />
             }
         >
-            <MoreHorizontalIcon aria-hidden="true" />
+            <MoreHorizontalIcon aria-hidden="true" className="size-4" />
         </DropdownMenuTrigger>
     );
 }

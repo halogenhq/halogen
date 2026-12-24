@@ -1,5 +1,5 @@
-// The posts' board, which the toolbar offers beside the list: the desk drags a post from one stage to the next,
-// and a contributor hands their draft to review from the keyboard. A move that the board's rule refuses puts the card
+// The posts' board, which the toolbar offers beside the list: the desk drags a post from one stage to the next and moves
+// along the cards with the arrow keys, on one tab stop, and a contributor hands their draft to review from the keyboard. A move that the board's rule refuses puts the card
 // back and says why. Each scenario puts its post back in the stage that the seed gave it.
 import type { Locator, Page } from '@playwright/test';
 import { fill, translated, words } from './forge';
@@ -8,7 +8,7 @@ import { audit, expect, staff, test, toast } from './support';
 const BOARD = '/admin/forge/posts?layout=board';
 
 const stage = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const card = (column: Locator, title: string) => column.getByRole('listitem').filter({ hasText: title });
+const card = (column: Locator, title: string) => column.getByRole('row', { name: title, exact: true });
 const total = (column: Locator) => column.getByRole('heading').locator('span').last();
 
 const written = (page: Page) =>
@@ -18,7 +18,7 @@ const written = (page: Page) =>
 
 // Up to the release, 120 px down the column that it enters.
 async function carry(page: Page, from: Locator, to: Locator) {
-    await to.getByRole('listitem').first().scrollIntoViewIfNeeded();
+    await to.getByRole('row').first().scrollIntoViewIfNeeded();
     await from.scrollIntoViewIfNeeded();
     const [start, end] = [await from.boundingBox(), await to.boundingBox()];
     await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
@@ -124,6 +124,54 @@ test.describe('the desk', () => {
         await expect(bar).toBeHidden();
     });
 
+    test('moves along the cards with the arrow keys, on one tab stop', async ({ page }) => {
+        await page.goto(BOARD);
+        const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
+        await expect(pitches.getByRole('row').first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        const stops = await page
+            .getByRole('gridcell')
+            .getByRole('link')
+            .or(page.getByRole('gridcell').getByRole('button'))
+            .or(page.getByRole('gridcell').getByRole('checkbox'))
+            .or(page.getByRole('row'))
+            .evaluateAll((controls: HTMLElement[]) =>
+                controls.filter(({ tabIndex }) => tabIndex >= 0).map((el) => el.closest('[role=row]')!.ariaLabel),
+            );
+        expect(new Set(stops).size, 'Tab reaches one card and what it holds').toBe(1);
+
+        await pitches.getByRole('row').first().getByRole('link').first().focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(pitches.getByRole('row').nth(1), '↓ moves on from a link in a card').toBeFocused();
+        await expect(pitches.getByRole('row').nth(1), 'the focus shows').toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('Home');
+        await page.keyboard.press('ArrowRight');
+        await expect(drafts.getByRole('row').first()).toBeFocused();
+        await page.keyboard.press('ArrowLeft');
+        await expect(pitches.getByRole('row').first()).toBeFocused();
+        await page.keyboard.press('x');
+        await expect(pitches.getByRole('row', { selected: true })).toHaveCount(1);
+        await page.keyboard.press('Space');
+        await expect(pitches.getByRole('row', { selected: true })).toHaveCount(0);
+
+        const focused = await pitches.getByRole('row').first().getAttribute('aria-label');
+        await page.keyboard.press('Tab');
+        await expect(pitches.getByRole('link', { name: focused!, exact: true })).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Slash');
+        const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+        await expect(sheet.getByRole('region', { name: 'Cards of the board' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(pitches.getByRole('row').first()).toBeFocused();
+        await audit(page, 'the board with a card in focus');
+        await page.keyboard.press('Alt+Shift+KeyP');
+        await expect(page.getByRole('dialog'), "an action's keys run on the card in focus").toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(pitches.getByRole('row').first()).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('heading', { level: 1 })).toContainText(focused!);
+    });
+
     test('leaves out the columns that the filter of its value leaves out', async ({ page }) => {
         await page.goto(`${BOARD}&filter[stage][]=draft`);
         await expect(stage(page, 'Draft')).toBeVisible();
@@ -139,13 +187,13 @@ test.describe('the desk', () => {
             await page.getByRole('menuitemradio', { name: to }).click();
             await saved;
         };
-        const drafts = stage(page, 'Draft').getByRole('listitem');
+        const drafts = stage(page, 'Draft').getByRole('row');
         const place = (await drafts.allInnerTexts()).findIndex((text) => text.includes(title));
         try {
             await moveTo('Draft', 'In review');
             await expect(toast(page, `${title} moved to In review`)).toBeVisible();
             await expect(card(stage(page, 'Draft'), title)).toBeHidden();
-            await expect(drafts.nth(place).getByRole('link').first()).toBeFocused();
+            await expect(drafts.nth(place)).toBeFocused();
         } finally {
             await page.goto(BOARD);
             await expect(stage(page, 'Draft')).toBeVisible();
@@ -157,10 +205,10 @@ test.describe('the desk', () => {
     test('loads more of a column as it scrolls', async ({ page }) => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');
-        await expect(ready.getByRole('listitem')).toHaveCount(10);
+        await expect(ready.getByRole('row')).toHaveCount(10);
         const all = await total(ready).innerText();
-        await ready.getByRole('listitem').last().scrollIntoViewIfNeeded();
-        await expect(ready.getByRole('listitem')).toHaveCount(20);
+        await ready.getByRole('row').last().scrollIntoViewIfNeeded();
+        await expect(ready.getByRole('row')).toHaveCount(20);
         await expect(total(ready)).toHaveText(all);
     });
 });

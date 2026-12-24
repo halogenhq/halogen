@@ -21,7 +21,6 @@ func endpoints(t *testing.T) *laraveltest.Client {
 	e := &Endpoints{
 		Server: New(ai.NewOAuthServer("halogen_oauth").DynamicClientRegistration()),
 		Issuer: func(context.Context) string { return issuer },
-		MCP:    func(context.Context) string { return mcpURL },
 		ConsentOf: func(_ context.Context, resource string) (string, bool) {
 			return mcpURL, resource == mcpURL
 		},

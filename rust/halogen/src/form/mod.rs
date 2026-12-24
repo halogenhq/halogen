@@ -35,8 +35,9 @@ pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
     FileStorage, KeptUpload, LINK_LIFETIME_MINUTES, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS,
-    UploadTarget, detach_files, disk, download_urls, file_details, file_urls, has_uploads, is_older_than, keep_upload,
-    kept_upload, opens_files, pending_upload_bytes, record_files, store_files, upload_rules, uploads,
+    UploadTarget, WaitingUpload, delete_uploads, detach_files, disk, download_urls, file_details, file_urls,
+    has_uploads, is_older_than, keep_upload, kept_upload, opens_files, pending_upload_bytes, record_files, store_files,
+    upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;

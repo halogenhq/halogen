@@ -137,7 +137,7 @@ func TestThePaletteShowsEventDetailsAndKeepsReadersWithTheCommunityTeam(t *testi
 }
 
 func TestThePaletteThrottlesEachMemberSeparately(t *testing.T) {
-	c := tests.New(t)
+	c := tests.New(t).Freeze()
 	editor := tests.As(t, c, models.RoleEditor)
 	for range 60 {
 		halogentest.GlobalSearch(editor, "/admin/forge", " ").AssertOK()

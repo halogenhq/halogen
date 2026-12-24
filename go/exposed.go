@@ -310,6 +310,9 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	if err := json.Unmarshal(listed.page.Page["data"], &listed.rows); err != nil {
 		return nil, err
 	}
+	if err := list.withholdImages(r, seen.list.Images, listed); err != nil {
+		return nil, err
+	}
 	if query.Group != nil {
 		groups, err := list.resource.recordGroups(r, query, listing.Rows)
 		if err != nil {
@@ -334,6 +337,34 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 	}
 
 	return listed, nil
+}
+
+// withholdImages leaves the path of a private image out of each row whose record the user may not view, as the panel's
+// list does.
+func (e exposed) withholdImages(r *web.Request, images []bind.ImageColumn, listed *exposedList) error {
+	images = slices.DeleteFunc(slices.Clone(images), func(image bind.ImageColumn) bool { return image.Storage.IsPublic() })
+	if len(images) == 0 {
+		return nil
+	}
+	for i, row := range listed.rows {
+		viewed := false
+		if i < len(listed.records) && listed.records[i] != nil {
+			var err error
+			if viewed, err = isAllowed(e.authorizeView(r, listed.records[i])); err != nil {
+				return err
+			}
+		}
+		if viewed {
+			continue
+		}
+		for _, image := range images {
+			if _, ok := row[image.Name]; ok {
+				row[image.Name] = jsontext.Value("null")
+			}
+		}
+	}
+
+	return nil
 }
 
 // page answers a page of the records as the list's paginator writes it.

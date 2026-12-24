@@ -278,6 +278,12 @@ func (p *panel) refusesUnsubscribed(ctx context.Context, res *resource, operatio
 			reached = append(reached, related)
 		}
 	}
+
+	return p.refusesReached(ctx, reached...)
+}
+
+// The 402 of ctx's tenant without the subscription that one of reached needs, or nil.
+func (p *panel) refusesReached(ctx context.Context, reached ...*resource) error {
 	if !p.needsSubscription(reached...) {
 		return nil
 	}

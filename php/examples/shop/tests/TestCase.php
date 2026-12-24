@@ -18,8 +18,6 @@ abstract class TestCase extends BaseTestCase
         $app = parent::createApplication();
         $app->afterResolving('migrator', function (Migrator $migrator) use ($app): void {
             $migrator->path($app->basePath('docs/database/migrations'));
-            // Those that `halogen:install --ai` publishes.
-            $migrator->path($app->basePath('../../database/ai'));
         });
 
         return $app;

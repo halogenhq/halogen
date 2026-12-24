@@ -35,10 +35,11 @@ import { NameTip } from '@/components/patterns/tip';
 import { isSelecting } from '@/components/table/selection-strip';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { useRecordWrite } from '@/hooks/use-record-write';
+import { useNavigation } from '@/hooks/use-row-navigation';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-const parts = createParts(boardPrimitive, { column: 'ul', item: 'li', handle: 'button' });
+const parts = createParts(boardPrimitive, { column: 'div', item: 'div', handle: 'button' });
 
 type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };
 
@@ -82,6 +83,8 @@ export function DataTableBoard({
     const rows = use(RowsContext)!;
     const write = useRecordWrite(resource);
     const instructions = useId();
+    const facts = useId();
+    useNavigation('cards');
     const lanes = boardLanes(board, columns);
     const shownLanes = filteredLanes(lanes, board, resource.table.filters, query.filters);
     const actions = useMemo(() => ({ group: resource.table.recordActions }), [resource.table.recordActions]);
@@ -164,6 +167,7 @@ export function DataTableBoard({
         value: lists,
         onMove: move,
         ordered,
+        onCardToggle: (key) => byKey.get(key)?.canSelect && rows.selection.toggleRow(key),
         // A column that a filter hides has no element to name it.
         message: ({ list, ...message }) =>
             say({ ...message, list: lanes.find(({ key }) => key === list)?.label ?? list }),
@@ -189,6 +193,7 @@ export function DataTableBoard({
                             key={lane.key}
                             lane={lane}
                             shown={lists[lane.key].length}
+                            selects={cards.some(({ canSelect }) => canSelect)}
                             resource={resource}
                             query={query}
                             loading={loading}
@@ -198,28 +203,42 @@ export function DataTableBoard({
                                 const state = byKey.get(key);
                                 if (!state) return null;
                                 const movable = canMove(state);
+                                const label = recordTitle(resource, state.record);
                                 return (
-                                    <parts.Item
+                                    <WithSnapshot
                                         key={key}
-                                        value={key}
-                                        column={lane.key}
-                                        index={index}
-                                        label={recordTitle(resource, state.record)}
-                                        disabled={!movable}
-                                        fixed={editOf(state) === null}
-                                        className={cn(
-                                            'rounded-lg data-dragging:opacity-40 data-drag-preview:opacity-100 data-drag-preview:shadow-lg data-moving:outline-2 data-moving:outline-offset-1 data-moving:outline-ring',
-                                            movable && 'pointer-fine:cursor-grab pointer-fine:select-none',
-                                        )}
+                                        source={rows.selection}
+                                        select={({ keys }) => keys.has(key)}
                                     >
-                                        <BoardCard
-                                            state={state}
-                                            columns={cardColumns}
-                                            linkColumn={linkColumn}
-                                            menu={menuTrigger}
-                                            handle={handle}
-                                        />
-                                    </parts.Item>
+                                        {(selected) => (
+                                            <parts.Item
+                                                value={key}
+                                                column={lane.key}
+                                                index={index}
+                                                label={label}
+                                                disabled={!movable}
+                                                fixed={editOf(state) === null}
+                                                data-record-row={key}
+                                                aria-label={label}
+                                                aria-describedby={`${facts}-${key}`}
+                                                aria-rowindex={index + 1}
+                                                aria-selected={state.canSelect ? selected : undefined}
+                                                className={cn(
+                                                    'rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-dragging:opacity-40 data-drag-preview:opacity-100 data-drag-preview:shadow-lg data-moving:outline-2 data-moving:outline-offset-1 data-moving:outline-ring',
+                                                    movable && 'pointer-fine:cursor-grab pointer-fine:select-none',
+                                                )}
+                                            >
+                                                <BoardCard
+                                                    state={state}
+                                                    factsId={`${facts}-${key}`}
+                                                    columns={cardColumns}
+                                                    linkColumn={linkColumn}
+                                                    menu={menuTrigger}
+                                                    handle={handle}
+                                                />
+                                            </parts.Item>
+                                        )}
+                                    </WithSnapshot>
                                 );
                             })}
                         </Lane>
@@ -272,10 +291,12 @@ type LaneProps = Pick<Props, 'resource' | 'query' | 'loading' | 'onVisit'> & {
     lane: BoardLane;
     // How many of the column's records the page holds.
     shown: number;
+    // Whether a card can be selected.
+    selects: boolean;
     children: ReactNode;
 };
 
-function Lane({ lane, shown, resource, query, loading, onVisit, children }: LaneProps) {
+function Lane({ lane, shown, selects, resource, query, loading, onVisit, children }: LaneProps) {
     const t = useTranslator();
     const Heading = resource.table.heading ? 'h3' : 'h2';
     const heading = useId();
@@ -317,6 +338,9 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
                     value={lane.key}
                     label={label}
                     unloaded={Math.max(0, lane.total - shown)}
+                    aria-labelledby={heading}
+                    aria-rowcount={capped === null ? lane.total : -1}
+                    aria-multiselectable={selects || undefined}
                     className="flex min-h-16 flex-[1_0_auto] flex-col gap-2"
                 >
                     {children}

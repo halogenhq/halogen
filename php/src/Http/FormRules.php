@@ -38,7 +38,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class FormRules
 {
-    public function __construct(private PanelResources $resources, private RelatedRecords $related, private TenantOwnership $tenant, private FileSaves $files) {}
+    public function __construct(private PanelResources $resources, private RelatedRecords $related, private TenantOwnership $tenant, private FileSaves $files, private RelatedFields $relatedFields) {}
 
     /**
      * Those that a write takes. The server alone writes the names of a file field's uploads.
@@ -144,6 +144,7 @@ final readonly class FormRules
                 ...($field instanceof HoldsFiles ? [$this->fileRule($form, $field, $place.$name)] : []),
                 ...$field->rulesBeside($submitted),
                 ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($form->resource, $field, $lookup, $key), array_values($field->lookups)),
+                ...($field->related !== null && array_key_exists($name, $sent) ? [new RelatedValueRule($this->relatedFields, $form, $field)] : []),
             ];
             $items = $field->itemRules($sent[$name] ?? null);
             if ($items !== []) {

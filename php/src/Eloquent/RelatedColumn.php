@@ -25,7 +25,19 @@ final readonly class RelatedColumn
         private string $relation,
         private ?string $relationType,
         private string $name,
+        /** @internal Whether a search tells its case and its accents apart. */
+        public bool $isExact = false,
     ) {}
+
+    /**
+     * @internal
+     *
+     * @return self<TRelation, TValue>
+     */
+    public function exactly(): self
+    {
+        return new self($this->model, $this->relation, $this->relationType, $this->name, isExact: true);
+    }
 
     /** @return class-string<Model> */
     public function model(): string

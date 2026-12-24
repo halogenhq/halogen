@@ -73,7 +73,8 @@ final class ColumnsExtension implements PropertiesClassReflectionExtension
     }
 
     // Larastan gives a model's columns as properties, and an @property tag does. A property that PHP declares, such as
-    // `$exists`, is no column, and neither is one that can't be written, such as `$comments_count`.
+    // `$exists`, is no column, and neither is one that can't be written, such as `$comments_count`. One that only the model
+    // reads, such as `$connection`, hides no column from a query, so its tag names it.
     private function columnOf(Type $model, string $name): ?Type
     {
         if ((new ObjectType(Input::class))->isSuperTypeOf($model)->yes()) {
@@ -83,7 +84,9 @@ final class ColumnsExtension implements PropertiesClassReflectionExtension
         }
         foreach ($model->getObjectClassReflections() as $class) {
             if ($class->hasNativeProperty($name)) {
-                return null;
+                $tag = $class->getNativeProperty($name)->isPublic() ? null : $class->getPropertyTags()[$name] ?? null;
+
+                return $tag?->getWritableType() === null ? null : TypeCombinator::removeNull($tag->getReadableType() ?? $tag->getWritableType());
             }
         }
         if (! $model->hasInstanceProperty($name)->yes()) {
