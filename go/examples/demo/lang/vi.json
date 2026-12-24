@@ -145,6 +145,7 @@
     "Date": "Thời gian",
     "Dates, words and comments": "Ngày, số chữ và bình luận",
     "Days": "Ngày",
+    "days": "ngày",
     "Deep dives": "Chuyên sâu",
     "Delete the spam comments": "Xóa các bình luận thư rác",
     "Deleted :count drafts.": {
@@ -206,6 +207,7 @@
     "Follows the name until you edit it": "Theo tên cho đến khi bạn sửa",
     "Follows the title until edited.": "Theo tiêu đề cho đến khi được sửa.",
     "For a sponsor's report. The mailing service needs the whole addresses.": "Dành cho báo cáo gửi nhà tài trợ. Dịch vụ gửi thư cần địa chỉ đầy đủ.",
+    "For at least": "Ít nhất",
     "Free": "Miễn phí",
     "French": "Tiếng Pháp",
     "From": "Từ",
@@ -666,6 +668,7 @@
     "View": "Xem",
     "View post": "Xem bài viết",
     "Viewer": "Người xem",
+    "Waiting for review": "Đang chờ duyệt",
     "We received a request to reset the password for your :app account. Use the button below to choose a new password.": "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản :app của bạn. Dùng nút bên dưới để chọn mật khẩu mới.",
     "Website": "Trang web",
     "What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.": "Những gì ban tổ chức cần vào buổi tối, theo thứ tự họ cần: mã cửa, Wi-Fi, một người liên hệ.",
