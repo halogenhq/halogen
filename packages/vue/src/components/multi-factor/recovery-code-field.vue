@@ -2,9 +2,11 @@
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 
 const { error, disabled } = defineProps<{ error?: string; disabled: boolean }>();
 const t = useTranslator();
+useFocusOnMount(() => 'mfa-recovery-code');
 </script>
 
 <template>

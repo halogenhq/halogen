@@ -18,6 +18,7 @@ import AuthLayout from '@/layouts/auth-layout.vue';
 import { useTranslator } from '@/lib/i18n';
 import { logOut } from '@/lib/log-out';
 import { usePanel } from '@/lib/panel-context';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 import type { PageLayout } from '@/types';
 
 type Props = AuthConfirmPasswordProps;
@@ -54,6 +55,7 @@ const t = useTranslator();
 const recovery = useRecoveryCode();
 const provider = computed(() => providers.find((candidate) => candidate.id === current) ?? providers[0]);
 const others = computed(() => providers.filter((candidate) => candidate.id !== provider.value?.id));
+useFocusOnMount(() => 'confirm-password');
 </script>
 
 <template>
