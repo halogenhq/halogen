@@ -39,7 +39,7 @@ export type DrawnTrigger = {
 export function drawTrigger(
     { action: schema, state, view: fallback, bulk, joined, modelLabel, inline, hint }: ActionTriggerProps,
     t: Translator,
-    panelPath: string,
+    isPanelUrl: (url: string) => boolean,
 ): DrawnTrigger {
     const shown = onRecord(schema, state);
     const label = actionLabel(shown, t, bulk, modelLabel);
@@ -69,6 +69,6 @@ export function drawTrigger(
         // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
         tooltip: state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined),
         reason: state.disabled ? (state.tooltip ?? action.tooltip) : undefined,
-        link: state.url && !state.disabled && !action.inModal ? linkOf(state.url, action, panelPath) : undefined,
+        link: state.url && !state.disabled && !action.inModal ? linkOf(state.url, action, isPanelUrl) : undefined,
     };
 }

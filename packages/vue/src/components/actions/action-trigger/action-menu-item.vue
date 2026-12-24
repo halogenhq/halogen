@@ -3,7 +3,7 @@ import { colorClass, type Action, type RecordActionState } from '@halogenhq/core
 import { computed } from 'vue';
 import { startsAction } from '@/components/actions/action-chunks';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { usePanel } from '@/lib/panel-context';
+import { useIsPanelUrl } from '@/lib/use-is-panel-url';
 import { linkOf, onRecord } from './context';
 import MenuItemContent from './menu-item-content.vue';
 
@@ -16,7 +16,7 @@ const {
 // The menu closes on run, so the focus returns to its trigger.
 const emit = defineEmits<{ run: [] }>();
 
-const panel = usePanel();
+const isPanelUrl = useIsPanelUrl();
 const action = computed(() => onRecord(schema, state));
 const look = computed(() => {
     const { color } = action.value;
@@ -26,9 +26,7 @@ const look = computed(() => {
     };
 });
 const link = computed(() =>
-    state.url && !state.disabled && !action.value.inModal
-        ? linkOf(state.url, action.value, panel.value.path)
-        : undefined,
+    state.url && !state.disabled && !action.value.inModal ? linkOf(state.url, action.value, isPanelUrl) : undefined,
 );
 </script>
 

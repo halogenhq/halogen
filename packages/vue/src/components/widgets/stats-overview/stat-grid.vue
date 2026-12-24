@@ -4,47 +4,47 @@ const LONG = 11;
 </script>
 
 <script setup lang="ts">
-import type { Stat } from "@halogenhq/core";
-import { gridItem, statPlaces } from "@halogenhq/core/grid";
-import { computed } from "vue";
-import StatCell from "./stat-cell.vue";
-import { useWritten } from "./use-written";
-import { GridLayout } from "@/components/fields/grid";
-import type { WidgetReload } from "@/components/widgets/widget-reload";
-import { cn } from "@/lib/cn";
+import type { Stat } from '@halogenhq/core';
+import { gridItem, statPlaces } from '@halogenhq/core/grid';
+import { computed } from 'vue';
+import StatCell from './stat-cell.vue';
+import { useWritten } from './use-written';
+import { GridLayout } from '@/components/fields/grid';
+import type { WidgetReload } from '@/components/widgets/widget-reload';
+import { cn } from '@/lib/cn';
 
 const { stats, reload } = defineProps<{
-  stats: Stat[];
-  reload?: WidgetReload;
-  isHeaded: boolean;
+    stats: Stat[];
+    reload?: WidgetReload;
+    isHeaded: boolean;
 }>();
 
 const written = useWritten();
 const figures = computed(() => stats.map((stat) => written(stat, stat.value) ?? stat.value));
 const places = computed(() =>
-  statPlaces(
-    stats.map((stat, index) => ({
-      isWide: (!!reload && !!stat.ranges && !!stat.range) || (stat.chart?.length ?? 0) > 1,
-      isLong: String(figures.value[index] ?? "").length > LONG,
-    })),
-  ),
+    statPlaces(
+        stats.map((stat, index) => ({
+            isWide: (!!reload && !!stat.ranges && !!stat.range) || (stat.chart?.length ?? 0) > 1,
+            isLong: String(figures.value[index] ?? '').length > LONG,
+        })),
+    ),
 );
 const spans = computed(() => {
-  const { columns, spans } = places.value;
-  return stats.map((_, index) => gridItem(columns, { columnSpan: spans[index] }, 1));
+    const { columns, spans } = places.value;
+    return stats.map((_, index) => gridItem(columns, { columnSpan: spans[index] }, 1));
 });
 </script>
 
 <template>
-  <!-- Each figure draws the rules before and over it, which the card cuts at its own edges. -->
-  <GridLayout :columns="places.columns" :class="cn('-ms-px gap-0', !isHeaded && '-mt-px')">
-    <div
-      v-for="(stat, index) in stats"
-      :key="index"
-      :class="cn('min-w-0 border-s border-t', spans[index].className)"
-      :style="spans[index].style"
-    >
-      <StatCell :stat="stat" :figure="figures[index]" :reload="reload" />
-    </div>
-  </GridLayout>
+    <!-- Each figure draws the rules before and over it, which the card cuts at its own edges. -->
+    <GridLayout :columns="places.columns" :class="cn('-ms-px gap-0', !isHeaded && '-mt-px')">
+        <div
+            v-for="(stat, index) in stats"
+            :key="index"
+            :class="cn('min-w-0 border-s border-t', spans[index].className)"
+            :style="spans[index].style"
+        >
+            <StatCell :stat="stat" :figure="figures[index]" :reload="reload" />
+        </div>
+    </GridLayout>
 </template>

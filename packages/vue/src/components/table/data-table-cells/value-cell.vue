@@ -57,7 +57,7 @@ const cell = computed(() => ({
                 </button>
             </template>
             <template v-else-if="target" #link="{ content }">
-                <RowLink :target="target" :panel-path="rows.panelPath" :focusable="rows.focusableLinks">
+                <RowLink :target="target" :focusable="rows.focusableLinks">
                     <component :is="content" />
                 </RowLink>
             </template>

@@ -2,7 +2,7 @@
 import { computed, inject } from 'vue';
 import { Tip } from '@/components/patterns/tip';
 import { useTranslator } from '@/lib/i18n';
-import { usePanel } from '@/lib/panel-context';
+import { useIsPanelUrl } from '@/lib/use-is-panel-url';
 import { PopupContainer } from './context';
 import DisabledTrigger from './disabled-trigger.vue';
 import { drawTrigger, type ActionTriggerProps } from './draw';
@@ -15,11 +15,11 @@ const emit = defineEmits<{
     run: [trigger: HTMLElement];
 }>();
 
-const panel = usePanel();
+const isPanelUrl = useIsPanelUrl();
 const t = useTranslator();
 const popups = inject(PopupContainer, () => null);
 const container = computed(() => popups() ?? undefined);
-const trigger = computed(() => drawTrigger(props, t, panel.value.path));
+const trigger = computed(() => drawTrigger(props, t, isPanelUrl));
 const button = computed(() => ({
     action: props.action,
     trigger: trigger.value,

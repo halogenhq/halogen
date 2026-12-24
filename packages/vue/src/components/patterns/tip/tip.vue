@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { inject, useId } from 'vue';
+import { computed, inject, useId } from 'vue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useIsHydrated } from '@/lib/use-hydrated';
 import { DrawnText, SHARED_TIPS } from './context';
 
 defineOptions({ inheritAttrs: false });
 
 // The `render` slot draws the element that shows the tooltip, a button without one.
-const { text, type } = defineProps<{
+const { text, type, container } = defineProps<{
     text?: string;
     // Whether the text names its trigger, which has no name of its own, or describes it.
     type?: 'label' | 'description';
@@ -19,6 +20,9 @@ const slots = defineSlots<{
     render?: (scope: { props: Record<string, unknown>; children: () => unknown }) => unknown;
 }>();
 const shared = inject(SHARED_TIPS, null);
+// The server draws a closed tooltip in place, which the browser takes over before it moves.
+const hydrated = useIsHydrated();
+const place = computed(() => (hydrated.value ? container : undefined));
 const id = useId();
 const said = () => slots.text?.() ?? text;
 
@@ -38,7 +42,7 @@ const referring = (props: Record<string, unknown>) => ({
             </template>
             <slot />
         </TooltipTrigger>
-        <TooltipContent :container="container"><DrawnText :of="said" /></TooltipContent>
+        <TooltipContent :container="place"><DrawnText :of="said" /></TooltipContent>
     </Tooltip>
     <template v-else>
         <TooltipTrigger :controller="shared.tip" :payload="said" v-bind="$attrs">
