@@ -145,7 +145,7 @@ test("a sign-up sheet's new reader is asked to confirm", async ({ browser, run }
     await choose(page, dialog, 'sign-ups.csv', ['Email,First name', `${email},Mai`]);
     const confirms = dialog.getByRole('switch', { name: 'Send the confirmation email' });
     await expect(confirms, 'no reader gets an email that nobody asked for').not.toBeChecked();
-    await expect(confirms).toHaveAccessibleDescription(/^Each new address in the file gets an email/);
+    await expect(confirms).toHaveAccessibleDescription('Every new address gets a confirmation email');
     await confirms.click();
     await expect(confirms).toBeChecked();
     await audit(page, "the import's dialog with its options");

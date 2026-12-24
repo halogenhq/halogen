@@ -121,6 +121,20 @@ test.describe('on a phone', () => {
         expect(new Set(bottoms).size, 'the meta’s pairs share a baseline').toBe(1);
     });
 
+    test("a card's facts take the whole line under its action, and its date shows whole", async ({ page }) => {
+        await page.goto('/admin/forge/meetups');
+        const card = page.getByRole('list', { name: 'Meetups' }).getByRole('listitem').first();
+        const action = (await card.getByRole('button', { name: 'Add speakers' }).boundingBox())!;
+        const seats = (await card.locator('dd[data-column]').last().boundingBox())!;
+        expect(seats.x + seats.width, 'a line under the action passes its start').toBeGreaterThan(action.x);
+        const date = await card
+            .locator('dd:has(time)')
+            .first()
+            .evaluate((fact) => [fact, fact.querySelector('time')!].map((box) => box.getBoundingClientRect().right));
+        expect(date[1], 'the date ends inside its fact').toBeLessThanOrEqual(date[0] + 1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'nothing scrolls sideways').toBe(390);
+    });
+
     test('the filters’ sheet keeps Close and Apply in reach', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 664 });
         await page.goto('/admin/forge/posts');
@@ -139,7 +153,8 @@ test.describe('on a phone', () => {
         await expect(sheet).toBeHidden();
 
         await open.click();
-        await sheet.getByRole('switch', { name: 'My posts' }).click();
+        // The label takes the taps of its whole row.
+        await sheet.getByText('My posts', { exact: true }).click();
         await apply.click();
         await expect(sheet).toBeHidden();
         await expect(page).toHaveURL(/mine/);
@@ -150,7 +165,7 @@ test("the import's selects line up", async ({ page }) => {
     await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/at most 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
+    await expect(dialog.getByText(/up to 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
     // The label names the drop zone's browse button (54f6a94fb), which opens the picker.
     const choosing = page.waitForEvent('filechooser');
     await dialog.getByLabel('File', { exact: true }).click();

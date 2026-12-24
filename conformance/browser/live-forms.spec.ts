@@ -105,7 +105,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     const dialog = linh.getByRole('alertdialog');
     await expect(dialog.getByText('Their teaser.')).toBeVisible();
     await dialog.getByRole('radio', { name: 'Keep mine' }).click();
-    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Use this value', exact: true }).click();
     await expect(review).toHaveCount(0);
 
     // The choice adopted the saved version: the save goes through without asking again.

@@ -81,11 +81,8 @@ test("a meetup's Agenda stacks on a phone with every field in reach, and a new s
         'and nothing scrolls sideways',
     ).toBe(0);
 
-    const minutes = agenda.getByRole('textbox', { name: /Minutes/ }).or(agenda.getByRole('spinbutton')).first();
     const remove = agenda.getByRole('button', { name: /Delete/ }).first();
-    expect(await middle(remove), "a row's actions follow its last input (UX-072)").toBeGreaterThan(
-        (await middle(minutes)) - 3,
-    );
+    expect(await middle(remove), "a row's actions head its fields").toBeLessThan((await box(title)).y);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Add speaker' }).click();

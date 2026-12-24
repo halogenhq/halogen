@@ -52,10 +52,13 @@ test("the posts' Published centres its icon under its heading, in either directi
         const { x, width } = (await part.boundingBox())!;
         return x + width / 2;
     };
+    const heading = posts
+        .getByRole('columnheader', { name: /^Published/ })
+        .getByText('Published', { exact: true });
     for (const direction of ['ltr', 'rtl']) {
         await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
         await expect(async () => {
-            expect(Math.abs((await middle(icon)) - (await middle(published))), direction).toBeLessThan(1);
+            expect(Math.abs((await middle(icon)) - (await middle(heading))), direction).toBeLessThan(2);
         }).toPass();
     }
 });

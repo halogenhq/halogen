@@ -33,8 +33,8 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     // The open modal drops the query that reopened it, so a reload leaves it closed.
     await expect(page).toHaveURL((url) => url.pathname === PROFILE && !url.searchParams.has('new_token'));
 
-    await expect(modal.getByRole('checkbox', { name: 'Đọc' })).toBeChecked();
-    await expect(modal.getByRole('checkbox', { name: 'Ghi' })).not.toBeChecked();
+    await expect(modal.getByRole('checkbox', { name: 'Xem bản ghi' })).toBeChecked();
+    await expect(modal.getByRole('checkbox', { name: 'Tạo và sửa bản ghi' })).not.toBeChecked();
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('radio', { name: 'Chỉ những mục này' }).check();
     await modal.getByRole('checkbox', { name: 'Bài viết', exact: true }).check();
@@ -50,7 +50,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     // The list shows it without its plain text, which no later visit shows again.
     const item = section.getByRole('listitem').filter({ hasText: name });
-    await expect(item).toContainText('Đọc · Bài viết, Bình luận');
+    await expect(item).toContainText('Xem bản ghi · Bài viết, Bình luận');
     await expect(item).toContainText('Chưa từng dùng');
     await page.reload();
     await expect(page.getByText(/halogen_[0-9A-Za-z]{74}/)).toHaveCount(0);

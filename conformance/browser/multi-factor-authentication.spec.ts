@@ -96,8 +96,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await audit(page, 'the set-up page');
 
     // The app reads the QR code, or the setup key typed into it, and its code turns it on.
-    const app = page.getByRole('group', { name: 'Two-factor authentication' });
-    await app.getByRole('button', { name: 'Set up', exact: true }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Authenticator app' });
     await expect(dialog.getByRole('img', { name: 'QR code of the setup key' })).toBeVisible();
     const secret = await dialog.getByLabel('Setup key', { exact: true }).inputValue();

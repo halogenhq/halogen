@@ -197,7 +197,10 @@ test("an article's script never runs on its View page", async ({ page, context }
         .getAttribute('href');
     await visit(page, new URL(href!, page.url()).pathname.replace(/\/edit$/, ''));
 
-    await expect(page.getByText('Article', { exact: true }), 'the View page shows the article').toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Article', exact: true }),
+        'the View page shows the article',
+    ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Where to start' }), 'with its markup').toBeVisible();
     const embedded = await page.evaluate(() => ({
         ran: (window as { planExplorer?: boolean }).planExplorer ?? false,
