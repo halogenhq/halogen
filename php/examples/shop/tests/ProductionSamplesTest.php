@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\ServesPanel;
@@ -54,6 +55,22 @@ it('holds a session longer, and waits for it less', function () {
     $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->sessionLock;
 
     expect([$lock?->seconds, $lock?->wait])->toBe([30, 5]);
+});
+
+it('opens the panel on a host of its own', function () {
+    ServesPanel::serve(Production\OwnDomain\AdminPanelProvider::class);
+
+    get('https://admin.shop.example.com/login')->assertOk();
+    get('http://localhost/login')->assertNotFound();
+});
+
+it('asks for the first page from the server', function () {
+    config(['inertia.ssr.ensure_bundle_exists' => false]);
+    Http::fake(['127.0.0.1:13714/render' => Http::response(['head' => [], 'body' => 'Drawn on the server'])]);
+    ServesPanel::serve(Production\ServerRendering\AdminPanelProvider::class);
+    ServesPanel::signIn(Role::Admin);
+
+    get('/admin')->assertOk()->assertSee('Drawn on the server');
 });
 
 it('answers a load balancer', function () {
