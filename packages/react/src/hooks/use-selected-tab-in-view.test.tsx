@@ -81,6 +81,13 @@ describe('useSelectedTabInView', () => {
         expect(scrollBy).toHaveBeenCalledWith({ left: -80 + 50 - 195 });
     });
 
+    it("centres a selected tab that ends under the fade over the row's edge", () => {
+        selectedTab.left = 280;
+        render(<Row selected="seo" />);
+        report();
+        expect(scrollBy).toHaveBeenCalledWith({ left: 280 + 50 - 195 });
+    });
+
     it('leaves the row alone while its selected tab shows', () => {
         selectedTab.left = 120;
         render(<Row selected="edit" />);
@@ -89,7 +96,7 @@ describe('useSelectedTabInView', () => {
     });
 
     it('centres it again once a deferred badge pushes it out of the row', () => {
-        selectedTab.left = 270;
+        selectedTab.left = 260;
         render(<Row selected="seo" />);
         report();
         expect(scrollBy).not.toHaveBeenCalled();

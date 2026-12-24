@@ -33,6 +33,7 @@ describe('SelectField', () => {
         ));
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Draft');
+        expect(screen.getByText('Draft').className, 'a narrow box ends its text in an ellipsis').toContain('truncate');
         fireEvent.click(trigger);
         fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
@@ -641,6 +642,7 @@ describe('SelectField that searches the options of another field', () => {
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', true);
         expect(input.getAttribute('placeholder')).toBe('Choose Lead type first');
+        expect(input.className, 'a narrow box shows that its placeholder goes on').toContain('text-ellipsis');
         cleanup();
 
         controlled(null, (props) => (

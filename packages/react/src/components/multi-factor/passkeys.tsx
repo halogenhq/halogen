@@ -146,7 +146,6 @@ function AddPasskey({ base, confirmUrl, onDone }: { base: string; confirmUrl: st
                                 onChange={(event) => setName(event.target.value)}
                                 maxLength={255}
                                 required
-                                autoFocus
                                 aria-invalid={!!errors.name}
                             />
                             <FieldError>{errors.name ?? errors.credential}</FieldError>

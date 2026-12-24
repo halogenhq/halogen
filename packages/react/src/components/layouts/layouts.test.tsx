@@ -253,6 +253,20 @@ describe('WizardLayout', () => {
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 
+    it('gives the focus to the step that opens once the button that opened it leaves', async () => {
+        const validate = vi.fn<FormStore['validate']>();
+        render(<Form schema={wizard} overrides={{ validate }} />);
+        const next = await screen.findByRole('button', { name: 'Next' });
+        next.focus();
+        fireEvent.click(next);
+        act(() => validate.mock.calls[0][1]());
+        expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Comment' }));
+        const back = screen.getByRole('button', { name: 'Back' });
+        back.focus();
+        fireEvent.click(back);
+        expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Post' }));
+    });
+
     it("shows the server's refusal of a step's validation, such as a locked record's 409, and stays (B2)", async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValue(
             new Response(JSON.stringify({ message: 'A sent issue is locked.' }), {

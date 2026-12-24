@@ -2,7 +2,6 @@
 import type { DiscussionMessage as Message } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
@@ -23,7 +22,6 @@ vi.mock('@inertiajs/react', async (original) => ({
         url: '/admin/posts/1',
         props: { panel: { locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: { id: 1 } } },
     }),
-    useRemember: (initial: unknown) => useState(initial),
     usePoll: () => ({ start: vi.fn(), stop: vi.fn() }),
 }));
 

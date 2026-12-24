@@ -13,10 +13,9 @@ import {
 } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
-import { ArrowRightIcon, HistoryIcon, RotateCcwIcon } from 'lucide-react';
+import { ArrowRightIcon, RotateCcwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { FieldValue } from '@/components/entries/field-value';
-import { EmptyState } from '@/components/patterns/empty-state';
 import { Section } from '@/components/patterns/section';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/patterns/button';
@@ -62,9 +61,7 @@ function Timeline() {
     const t = useTranslator();
     const writing = useIsWriting();
     const activity = usePage<{ activity?: ActivityPage | null }>().props.activity;
-    if (!activity?.data.length) {
-        return <EmptyState size="compact" titleAs="p" icon={<HistoryIcon />} title={t('activity.empty')} />;
-    }
+    if (!activity?.data.length) return <p className="text-sm text-muted-foreground">{t('activity.empty')}</p>;
     return (
         // Pages through `activity` alone, leaving the page's address as it is.
         <InfiniteScroll

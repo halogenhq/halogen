@@ -91,13 +91,11 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                             {badge !== undefined && errors === 0 && (
                                 <>
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
-                                    <StatusBadge solid color={tab.badgeColor ?? undefined}>
-                                        {badge}
-                                    </StatusBadge>
+                                    <StatusBadge color={tab.badgeColor ?? undefined}>{badge}</StatusBadge>
                                 </>
                             )}
                             {errors > 0 && (
-                                <StatusBadge solid aria-hidden color="danger">
+                                <StatusBadge aria-hidden color="danger">
                                     {errors}
                                 </StatusBadge>
                             )}

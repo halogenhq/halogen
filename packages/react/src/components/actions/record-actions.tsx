@@ -71,12 +71,6 @@ export function RecordActions(props: Props) {
 
 export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
 
-// An action beside a more important one, whose fill alone names the page's main action: its outline keeps a colour that
-// means something, which the primary's doesn't.
-export function secondary(action: Action): Partial<Action> {
-    return { outlined: true, color: action.color === 'primary' ? undefined : action.color };
-}
-
 // The row opens its record, so the built-in Edit and View go in the trailing menu, unless the table's rows open
 // nothing. One action may show inline: the first that isn't a danger action, or a group that joins its buttons, so that
 // a row never shows a destructive link.

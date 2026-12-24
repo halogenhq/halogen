@@ -3,7 +3,7 @@ import { stepper } from '@halogenhq/core/stepper';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
-import { Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/icon';
 import { WizardActions } from '@/components/layouts/wizard-actions';
@@ -42,7 +42,7 @@ export function WizardLayout(props: Props) {
                     <section
                         key={step.key}
                         aria-labelledby={`${id}-${step.key}`}
-                        className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0"
+                        className="flex flex-col gap-6 py-6 first:pt-0 last:pb-0"
                     >
                         <div>
                             <h2 id={`${id}-${step.key}`} className="text-base font-medium">
@@ -78,6 +78,15 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
     const [checked, setChecked] = useState(validating);
     const body = useRef<HTMLDivElement>(null);
     useFocusFirstError(body, checking && validating, steps[index].errors > 0);
+
+    // A step takes its fields with it, and the first and the last one a button of the footer, so the focus that one of
+    // them held goes to the step that opens.
+    const shown = useRef(open);
+    useEffect(() => {
+        if (shown.current === open) return;
+        shown.current = open;
+        if (document.activeElement === document.body) body.current?.focus();
+    }, [open]);
 
     const go = (to: number) => {
         setOpen(keys[to]);
@@ -182,7 +191,14 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
                     ))}
                 </parts.Root>
             </nav>
-            <div key={open} ref={body}>
+            <div
+                key={open}
+                ref={body}
+                role="group"
+                aria-label={steps[index].step.label}
+                tabIndex={-1}
+                className="outline-none"
+            >
                 {renderStep(steps[index].step)}
             </div>
             {actions?.footer === undefined ? (

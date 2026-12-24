@@ -45,15 +45,20 @@ export const chunks = {
 export const entryChunk = () => import('@/components/entries/entry');
 export const valueChunk = () => import('@/components/entries/field-value');
 
-// On a View page, a field that shows its value loads the values' chunk rather than its control's.
-export function preload(components: Component[], operation: Operation) {
+// On a View page, a field that shows its value loads the values' chunk rather than its control's. The promise settles
+// once every chunk has loaded or failed.
+export function preload(components: Component[], operation: Operation): Promise<unknown> {
+    const started: Promise<unknown>[] = [];
     for (const component of components) {
         if (!isBuiltin(component)) continue;
-        if (isEntry(component)) void entryChunk();
+        if (isEntry(component)) started.push(entryChunk());
         else if (operation === 'view' && !isLayout(component) && !isContent(component) && isPresented(component))
-            void valueChunk();
-        else if (Object.hasOwn(chunks, component.component)) void chunks[component.component as keyof typeof chunks]();
-        if ('children' in component) preload(component.children, operation);
-        if (component.component === 'Builder') for (const block of component.blocks) preload(block.children, operation);
+            started.push(valueChunk());
+        else if (Object.hasOwn(chunks, component.component))
+            started.push(chunks[component.component as keyof typeof chunks]());
+        if ('children' in component) started.push(preload(component.children, operation));
+        if (component.component === 'Builder')
+            for (const block of component.blocks) started.push(preload(block.children, operation));
     }
+    return Promise.allSettled(started);
 }

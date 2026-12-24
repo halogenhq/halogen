@@ -84,7 +84,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     // JSON; every other action runs as a record action does, under the related record's URL. The form's controls start
     // loading with the click, as its data.
     const open = async (action: Action, related: ResourceRecord, viewing: boolean, trigger: HTMLElement | null) => {
-        preload(resource.form.components, viewing ? 'view' : 'edit');
+        void preload(resource.form.components, viewing ? 'view' : 'edit');
         const opening: Opened = { action, record: related, readOnly: viewing, trigger, status: 'loading' };
         const controller = new AbortController();
         reading.current = controller;

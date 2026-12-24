@@ -1,6 +1,6 @@
 import { isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
-import { EllipsisIcon, PencilIcon, PinIcon, RefreshCwIcon, Trash2Icon, UsersIcon } from 'lucide-react';
+import { EllipsisIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
@@ -40,6 +40,10 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
 
     return (
         <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => router.reload({ only: ['view'] })}>
+                <RefreshCwIcon aria-hidden="true" data-icon="inline-start" />
+                {t('screens.refresh')}
+            </Button>
             {source && screensUrl && (
                 <Button
                     disabled={busy}
@@ -59,56 +63,43 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                     {t('screens.copy')}
                 </Button>
             )}
-            <DropdownMenu>
-                <DropdownMenuTrigger
-                    render={<Button variant="outline" size="icon" aria-label={t('actions.more')} disabled={busy} />}
-                >
-                    <EllipsisIcon aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto min-w-48">
-                    <DropdownMenuGroup>
-                        <DropdownMenuItem onClick={() => router.reload({ only: ['view'] })}>
-                            <RefreshCwIcon aria-hidden="true" />
-                            {t('screens.refresh')}
-                        </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    {saved?.isOwn && screensUrl && (
-                        <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                                {/* A user who may no longer share still stops sharing. */}
-                                {(assistant?.canShareScreens || saved.shared) && (
-                                    <DropdownMenuCheckboxItem
-                                        checked={saved.shared === true}
-                                        onCheckedChange={(shared) => void change({ shared })}
-                                    >
-                                        <UsersIcon aria-hidden="true" />
-                                        {t('screens.share')}
-                                    </DropdownMenuCheckboxItem>
-                                )}
+            {saved?.isOwn && screensUrl && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        render={<Button variant="outline" size="icon" aria-label={t('actions.more')} disabled={busy} />}
+                    >
+                        <EllipsisIcon aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-auto min-w-48">
+                        <DropdownMenuGroup>
+                            {/* A user who may no longer share still stops sharing. */}
+                            {(assistant?.canShareScreens || saved.shared) && (
                                 <DropdownMenuCheckboxItem
-                                    checked={saved.pinned === true}
-                                    onCheckedChange={(pinned) => void change({ pinned })}
+                                    checked={saved.shared === true}
+                                    onCheckedChange={(shared) => void change({ shared })}
                                 >
-                                    <PinIcon aria-hidden="true" />
-                                    {t('screens.pin')}
+                                    {t('screens.share')}
                                 </DropdownMenuCheckboxItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem onClick={() => setDialog('rename')}>
-                                    <PencilIcon aria-hidden="true" />
-                                    {t('screens.rename')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
-                                    <Trash2Icon aria-hidden="true" />
-                                    {t('actions.delete')}
-                                </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                        </>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+                            )}
+                            <DropdownMenuCheckboxItem
+                                checked={saved.pinned === true}
+                                onCheckedChange={(pinned) => void change({ pinned })}
+                            >
+                                {t('screens.pin')}
+                            </DropdownMenuCheckboxItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem onClick={() => setDialog('rename')}>
+                                {t('screens.rename')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
+                                {t('actions.delete')}
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
             {saved && screensUrl && dialog === 'rename' && (
                 <RenameDialog title={saved.title} url={saved.url} onClose={() => setDialog(null)} />
             )}

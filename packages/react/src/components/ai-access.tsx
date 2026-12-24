@@ -25,7 +25,7 @@ export function AiAccess({ state }: { state: AiAccessState }) {
             title={t('ai.title')}
             description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-6">
                 {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
                 {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
             </div>

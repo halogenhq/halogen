@@ -215,6 +215,8 @@ describe('EntryView', () => {
             'themedark',
             'size—',
         ]);
+        // A box that scrolled sideways would hold nothing that takes the focus.
+        for (const cell of screen.getAllByRole('cell')) expect(cell.className).toContain('wrap-anywhere');
         cleanup();
         render(
             <EntryView

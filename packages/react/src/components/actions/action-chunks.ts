@@ -21,7 +21,7 @@ export function startAction(action: Action) {
     if (!opensModal(action)) return;
     if (action.inModal) return void chunks.view();
     void (hasForm(action) ? chunks.form() : chunks.confirmation());
-    preload(action.schema ?? [], 'create');
+    void preload(action.schema ?? [], 'create');
 }
 
 // For the trigger of `action`: its code starts as a pointer presses the trigger or the focus reaches it, so that the

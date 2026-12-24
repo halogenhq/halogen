@@ -1,9 +1,18 @@
 /*
- * Parts of the fields that the registry doesn't draw: the rich editor's placeholder in its empty first paragraph, as
+ * Parts of the fields that the registry doesn't draw: a colour picker's transparency slider over a checkerboard, which
+ * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as
  * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
  * its content; a field's label beside its control; and the controls of a table repeater's cells, which fill the cell that
  * their column sizes, whatever width their kind takes elsewhere.
  */
+
+@utility alpha-track {
+    background-image:
+        var(--color-slider-background), repeating-conic-gradient(var(--muted) 0 25%, var(--popover) 0 50%);
+    background-size:
+        100% 100%,
+        0.5rem 0.5rem;
+}
 
 @utility editor-placeholder {
     & p.is-editor-empty:first-child::before {
@@ -22,7 +31,7 @@
 }
 
 @utility fields-fill {
-    & :is([data-slot='input'], [data-slot='input-group']) {
+    & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
         @apply max-w-none;
     }
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */

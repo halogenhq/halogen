@@ -37,7 +37,7 @@ import {
 import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
-import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
@@ -64,7 +64,8 @@ import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
-import { SectionBody, SectionCard } from '@/components/patterns/section';
+import { InCard, SectionBody, SectionCard } from '@/components/patterns/section';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
@@ -154,9 +155,9 @@ export function FormRenderer({
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
-    useEffect(() => preload(components, operation), [components, operation]);
+    useEffect(() => void preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-5">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-6">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -170,7 +171,7 @@ export function FormRenderer({
     );
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
             <Suspense fallback={<Skeleton className="h-8 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
@@ -183,7 +184,7 @@ export function FormRenderer({
         <FormActionsProvider value={store}>
             {tableOfContents ? (
                 <div className="@container/form">
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-6">
                         <Contents store={store} />
                         {form}
                     </div>
@@ -441,31 +442,44 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
 }
 
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
-// its own, where a section is drawn flat.
+// its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
-    const { operation, columns } = context;
+    const { store, operation, columns } = context;
     const cards = useMemo(() => pageCards(components, operation), [components, operation]);
     const nested = useNested(context);
-    return cards.map((card, index) =>
-        card.framed ? (
-            <Items
-                key={index}
-                components={card.components}
-                columns={columns}
-                fallback="full"
-                context={context}
-                className={card.fills ? undefined : 'max-w-3xl'}
-            />
-        ) : (
-            <Card key={index} card={card} context={nested} />
-        ),
-    );
+    const inCard = use(InCard);
+    const first = useFormSelector(store, () => cards.findIndex((card) => !isEmpty(card, context)));
+    return cards.map((card, index) => (
+        <Fragment key={index}>
+            {inCard && index > first && <CardSeparator card={card} context={context} />}
+            {card.framed ? (
+                <Items
+                    components={card.components}
+                    columns={columns}
+                    fallback="full"
+                    context={context}
+                    className={card.fills ? undefined : 'max-w-3xl'}
+                />
+            ) : (
+                <Card card={card} context={nested} />
+            )}
+        </Fragment>
+    ));
+}
+
+function isEmpty({ components }: PageCard, { store, operation }: FormContext) {
+    return components.every((component) => isHidden(component, store, operation));
+}
+
+function CardSeparator({ card, context }: { card: PageCard; context: FormContext }) {
+    const empty = useFormSelector(context.store, () => isEmpty(card, context));
+    return empty ? null : <Separator className="col-span-full" />;
 }
 
 function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { components, fills } = card;
-    const { store, operation, columns } = context;
-    const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
+    const { store, columns } = context;
+    const hidden = useFormSelector(store, () => isEmpty(card, context));
     return (
         <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-3xl')}>
             <SectionCard>

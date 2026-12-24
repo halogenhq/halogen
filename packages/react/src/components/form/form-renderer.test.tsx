@@ -3,6 +3,7 @@ import type { Component, FormStore, FormValues, ResourceRecord, ResponsiveCount 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { FormCard } from '@/components/patterns/form-card';
 import { useFormStore } from '@/hooks/use-form-store';
 import { opened } from '@/test/form';
 
@@ -434,6 +435,31 @@ describe("FormRenderer's page template", () => {
         expect(card('Note')).toBeNull();
     });
 
+    it("parts a form card's sections by a line, but not from one that hides", () => {
+        const schema = [
+            { component: 'Toggle', name: 'published', label: 'Published', required: false },
+            { ...sections.find(({ component }) => component === 'Section')!, visibleWhen: published },
+            {
+                component: 'Section',
+                heading: 'More',
+                children: [{ component: 'TextInput', name: 'more', label: 'More', required: false }],
+            },
+        ] as Component[];
+        function Form() {
+            const store = useFormStore({ components: schema, operation: 'create' });
+            return (
+                <FormCard footer={null}>
+                    <FormRenderer store={store} resourceUrl="/admin/profile" fillsPage />
+                </FormCard>
+            );
+        }
+        render(<Form />);
+        expect(document.querySelectorAll('[data-halogen-card]').length).toBe(1);
+        expect(screen.getAllByRole('separator', { hidden: true }).length).toBe(1);
+        fireEvent.click(screen.getByLabelText('Published'));
+        expect(screen.getAllByRole('separator', { hidden: true }).length).toBe(2);
+    });
+
     it("lays a section's columns out by the section's own width: two on a page and one in a 448 px modal", () => {
         for (const place of ['page', 'modal'] as const) {
             renderIn(place);
@@ -452,7 +478,7 @@ describe("FormRenderer's page template", () => {
     it("spaces its fields by the density's field gaps", () => {
         renderIn('page');
         const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-4 gap-y-5');
+        expect(grid.className).toContain('gap-x-4 gap-y-6');
     });
 });
 
@@ -551,7 +577,7 @@ describe('FormRenderer on the View page', () => {
         expect(screen.getByText('Beats').tagName).toBe('LEGEND');
         for (const text of ['Name', 'Avatar', 'Email verified', 'Beats']) {
             const classes = screen.getByText(text).className.split(' ');
-            expect(classes, text).toContain('text-muted-foreground');
+            expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'text-muted-foreground']));
         }
     });
 });

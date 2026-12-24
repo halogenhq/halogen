@@ -116,9 +116,7 @@ export function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: s
             {state.newToken && (
                 <ResponsiveDialog open={creating} onOpenChange={setCreating} container={body}>
                     <ResponsiveDialogContent>
-                        {creating && (
-                            <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
-                        )}
+                        <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>
             )}
@@ -222,7 +220,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                             onChange={(event) => setName(event.target.value)}
                             maxLength={255}
                             required
-                            autoFocus
                             aria-invalid={!!errors.name}
                             aria-describedby={`${id}-name-hint`}
                         />

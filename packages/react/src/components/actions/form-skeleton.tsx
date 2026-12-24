@@ -80,7 +80,7 @@ function Item({
         const pages = component.component === 'Tabs' || component.component === 'Wizard';
         const own = 'columns' in component ? component.columns : undefined;
         return (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-6">
                 {(pages || component.component === 'Section') && <Skeleton className="h-5 w-1/3" />}
                 <Fields
                     components={pages ? component.children.slice(0, 1) : component.children}

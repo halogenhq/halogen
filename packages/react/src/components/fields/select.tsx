@@ -324,7 +324,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative">
+            <div data-slot="select" className="relative @md:max-w-80">
                 <Trigger choice={choice}>
                     <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>
@@ -339,7 +339,15 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
 
 // The server that renders the page may name a code otherwise than the browser.
 function ChosenValue({ choice, className }: { choice: Choice; className?: string }) {
-    return <SelectValue className={className} suppressHydrationWarning={choice.codes} />;
+    return (
+        <SelectValue className={className}>
+            {(state) => (
+                <span className="truncate" suppressHydrationWarning={choice.codes}>
+                    {state.placeholder ? choice.placeholder : state.label}
+                </span>
+            )}
+        </SelectValue>
+    );
 }
 
 function PlainMultiple({ choice, value, onChange }: ListProps) {
