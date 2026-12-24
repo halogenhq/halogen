@@ -33,7 +33,7 @@ Version 0.6.0 came out on December 23, 2026, and runs on Laravel 0.5:
 - **Cleaning up files.** When a record is deleted for good, its [uploaded files](../forms/file-upload.md) are deleted too. A file that another record still uses stays, and so do the files of a field with :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`].
 - **The name of the environment.** :rust[`environment_indicator`]:go[`EnvironmentIndicator`] shows a word such as "Staging" at the top of the [panel](../panels/appearance.md). By default, production shows nothing.
 
-Version 0.6.1 came out on December 24, 2026, and fixes security problems. Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0).
+Version 0.6.1 came out on December 24, 2026, and fixes security problems. Version 0.6.2 came out on the same day and fixes two more. Read [Moving from 0.6.0 to 0.6.1](upgrade/0-6.md#from-0-6-0) and [Moving from 0.6.1 to 0.6.2](upgrade/0-6.md#from-0-6-1).
 
 Follow [Upgrade to 0.6](upgrade/0-6.md) to move from 0.5.
 
