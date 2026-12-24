@@ -1,6 +1,6 @@
 import type { ShownFile } from '@halogenhq/core/files';
 
-export type ShownPlace = { index: number; open: boolean };
+type ShownPlace = { index: number; open: boolean };
 
 export type FileOpeners = {
     // The attributes of what opens a file.

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/svelte';
-import { onMount } from 'svelte';
+import { onMount, untrack } from 'svelte';
 
 const PAUSE = 500;
 
@@ -7,7 +7,7 @@ const PAUSE = 500;
 // a visit or as its box closes: WebKit refuses more than 100 writes to the history in 10 seconds.
 export function useRememberedDraft(key: string): { current: string } {
     let draft = $state((router.restore(key) as string | undefined) ?? '');
-    let kept = draft;
+    let kept = untrack(() => draft);
     const keep = () => {
         if (kept === draft) return;
         kept = draft;

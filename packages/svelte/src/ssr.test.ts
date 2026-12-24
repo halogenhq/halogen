@@ -353,6 +353,10 @@ describe("the server's render of a page", () => {
         document.body.innerHTML = rendered[at]!.body;
         expect(document.querySelector('[data-halogen-page-header]')!.closest('[inert]')).not.toBeNull();
         await takeOver(rendered[at]!);
-        expect(document.querySelector('[inert]')).toBeNull();
+        // Svelte sets the property, which jsdom doesn't reflect to the attribute.
+        const held = [...document.querySelectorAll<HTMLElement>('[inert]')].filter(
+            (element) => element.inert !== false,
+        );
+        expect(held).toEqual([]);
     });
 });

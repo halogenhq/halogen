@@ -11,6 +11,7 @@ node_modules/
 /packages/react/preview/dist/
 /packages/vue/dist/
 /packages/vue/preview/dist/
+/packages/svelte/.svelte-kit/
 /packages/svelte/dist/
 /packages/svelte/preview/dist/
 

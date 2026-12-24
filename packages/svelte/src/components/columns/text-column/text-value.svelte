@@ -13,6 +13,8 @@
         return format.numeric && Number(item) === 0 ? 'text-muted-foreground' : undefined;
     });
     const badgeIcon = $derived(format.badgeIcon);
+    // One expression, since the server's two that are both empty would leave no text for the browser to take over.
+    const end = $derived(`${format.suffix ?? ''}${last ? '' : ', '}`);
 </script>
 
 {#snippet icon()}
@@ -24,5 +26,5 @@
         {format.prefix}<FormattedText {format} {item} />{format.suffix}
     </StatusBadge>
 {:else}
-    <span class={textClass}>{format.prefix}<FormattedText {format} {item} />{format.suffix}{last ? '' : ', '}</span>
+    <span class={textClass}>{format.prefix}<FormattedText {format} {item} />{end}</span>
 {/if}

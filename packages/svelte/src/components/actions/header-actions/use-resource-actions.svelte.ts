@@ -3,7 +3,7 @@ import type { RunnerState } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context.svelte';
 
 // Every matching record without `keys`.
-export type ExportSelection = { action: Action; keys?: string[]; except?: string[]; count?: number };
+type ExportSelection = { action: Action; keys?: string[]; except?: string[]; count?: number };
 
 export type ResourceActionRunner = {
     run: (action: Action, trigger: HTMLElement | null) => void;
