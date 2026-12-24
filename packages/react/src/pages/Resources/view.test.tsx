@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from 'vitest';
 import View from '@/pages/Resources/View';
 import { english } from '@/test/catalog';
 
-const code = vi.hoisted(() => Promise.withResolvers<void>());
+const code = vi.hoisted(() => {
+    let resolve = () => {};
+    const promise = new Promise<void>((done) => (resolve = done));
+    return { promise, resolve: () => resolve() };
+});
 
 vi.mock('@/components/form/form-chunks', async (original) => ({
     ...(await original<typeof import('@/components/form/form-chunks')>()),
