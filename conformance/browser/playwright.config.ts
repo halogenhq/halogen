@@ -9,7 +9,7 @@ import type { RendererOptions } from './support';
 
 // The renderer that draws the run's Forge, which names the run's projects. A scenario about one renderer's internals
 // carries the renderer's tag, such as `@react`, and runs only on that one.
-const renderers = ['react', 'vue'];
+const renderers = ['react', 'vue', 'svelte'];
 export const renderer = process.env.FORGE_RENDERER || 'react';
 if (!renderers.includes(renderer)) {
     throw new Error(`FORGE_RENDERER is ${renderer}, which draws no Forge: use one of ${renderers.join(', ')}.`);

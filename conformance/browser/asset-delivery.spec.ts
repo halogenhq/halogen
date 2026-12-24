@@ -129,6 +129,7 @@ test("the host's asset module shares the panel's modules and registry", async ({
 const FRAMEWORKS: Record<string, { entry: string; adapter: string }> = {
     react: { entry: 'react', adapter: '@inertiajs/react' },
     vue: { entry: 'vue', adapter: '@inertiajs/vue3' },
+    svelte: { entry: 'svelte', adapter: '@inertiajs/svelte' },
 };
 
 test("the host's asset module shares the panel's framework and router", async ({ page, renderer }) => {
