@@ -89,7 +89,7 @@ export function FileDropZone({
             <FileInputDropzone
                 render={<Empty />}
                 className={cn(
-                    'gap-2 border data-dragging:bg-muted data-drag-reject:border-destructive',
+                    'gap-2 border border-input data-dragging:bg-muted data-drag-reject:border-destructive',
                     replacing && 'flex-row flex-wrap justify-start p-2 text-start',
                     row && 'min-h-18 flex-row flex-wrap justify-center gap-x-3 gap-y-1 px-3 py-2',
                     invalid && 'border-destructive',
