@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`make:halogen-component` imports a component that is no JavaScript or TypeScript file, such as `.vue`, with its extension in the asset module.'
+time: 2026-12-24T22:30:01.000000+07:00
