@@ -34,8 +34,8 @@ describe('the period', () => {
 
     it('is titled in the locale, a week from its first day', () => {
         expect(periodTitle('month', '2026-12-24', 0, 'en')).toBe('December 2026');
-        expect(periodTitle('week', '2026-12-30', 0, 'en')).toMatch(/^Dec 27, 2026\s–\sJan 2, 2027$/);
-        expect(periodTitle('week', '2026-12-30', 1, 'en')).toMatch(/^Dec 28, 2026\s–\sJan 3, 2027$/);
+        expect(periodTitle('week', '2026-12-30', 0, 'en')).toBe('Dec 27, 2026 – Jan 2, 2027');
+        expect(periodTitle('week', '2026-12-30', 1, 'en')).toBe('Dec 28, 2026 – Jan 3, 2027');
         expect(periodTitle('day', '2026-12-24', 1, 'en')).toBe('Thursday, December 24, 2026');
     });
 });
@@ -138,8 +138,8 @@ describe('the days of a record', () => {
         expect(spanWords(events, { ...party, end: null }, HANOI, 'en')).toMatch(
             /^Tuesday, December 29, 2026 at 1:00\sAM$/,
         );
-        expect(spanWords(days, { start: '2026-12-28', end: '2026-12-29' }, 'UTC', 'en')).toMatch(
-            /^Monday, December 28\s–\sTuesday, December 29, 2026$/,
+        expect(spanWords(days, { start: '2026-12-28', end: '2026-12-29' }, 'UTC', 'en')).toBe(
+            'Monday, December 28 – Tuesday, December 29, 2026',
         );
     });
 });
