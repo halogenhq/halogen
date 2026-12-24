@@ -2,7 +2,7 @@
 import { colorClass, isPanelUrl, isSafeUrl, type Action } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/vue3';
 import Icon from '@/components/icon.vue';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { toastErrors } from '@/lib/writes';
 
@@ -26,9 +26,8 @@ const viewOf = (action: Action) => action.view ?? 'link';
 const classOf = (action: Action) => {
     const view = viewOf(action);
     return cn(
-        // A link keeps the row's height, reaches the target size beyond its box, and takes the primary that reads as text.
+        // A link keeps the row's height and reaches the target size beyond its box.
         view === 'link' && 'px-0',
-        view === 'link' && 'text-primary-text',
         action.color && colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
     );
 };
@@ -73,7 +72,6 @@ const linkOf = (action: Action, url: string) =>
         <Button
             :variant="variantOf(action)"
             :size="viewOf(action) === 'iconButton' ? 'icon-sm' : 'sm'"
-            :data-size="viewOf(action) === 'iconButton' ? 'icon-sm' : 'sm'"
             :class="classOf(action)"
             :aria-label="viewOf(action) === 'iconButton' ? action.label : undefined"
             :title="action.tooltip ?? (viewOf(action) === 'iconButton' ? action.label : undefined)"
