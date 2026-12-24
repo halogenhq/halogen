@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Rust:** A user of Laravel''s own two-factor authentication who logs in on a panel with a password, a social login or a registration goes to the application''s challenge page, unless they turned on a factor of the panel.'
+time: 2026-12-25T18:01:00.000000+07:00

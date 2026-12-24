@@ -63,6 +63,17 @@ The user has ten minutes to answer, and five tries per minute across all their f
 The page is at `{panel}/multi-factor-authentication/challenge`. A JSON request gets a `403` until the user has answered.
 :::
 
+:::rust
+Your application may have [Laravel's own two-factor authentication](https://laravel.com/rust/docs/0.x/two-factor-authentication) too. After a password, a social login or a registration, a user answers one challenge and not two:
+
+- If they turned on a factor of the panel, the panel asks for it.
+- If they only turned on Laravel's, the panel sends them to your application's challenge page.
+
+A user who [logs in with a passkey](#sign-in-with-a-passkey) skips both. If the panel requires a factor, Laravel's doesn't count as one.
+
+In the handler that checks the code, call `halogen::accounts::record_login(&session, &user)` after `two_factor.challenge(..)`. Then return `Redirect::intended(..)`, which leads back to the panel.
+:::
+
 ## Requiring a second factor
 
 By default, each user decides whether to turn a factor on. If everyone must have one, use the :rust[`required`]:go[`Required`]:php[`required`] method:

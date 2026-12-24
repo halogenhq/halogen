@@ -1,13 +1,14 @@
 use std::net::IpAddr;
 
 use laravel::auth::events as laravel_events;
-use laravel::auth::{Auth, Authenticatable};
+use laravel::auth::{Auth, Authenticatable, TwoFactorRequired};
 use laravel::cache;
 use laravel::hash::Password;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
+use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
@@ -202,8 +203,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         return Ok(Redirect::to(panel.url(multi_factor_challenge::PATH)));
     }
 
-    auth.login(&user).remember(credentials.remember).await?;
-    confirmation::record_login(request.session()?, &user)?;
+    log_in::<P::User, I>(&auth, request.session()?, &user, credentials.remember).await?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
@@ -212,6 +212,25 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
+}
+
+// A user of Laravel's own second factor gets `TwoFactorRequired`, which leads to the application's challenge page, and
+// that page back to the intended one.
+pub(crate) async fn log_in<U: PanelUser, I: PanelId>(
+    auth: &Auth<U>,
+    session: &Session,
+    user: &U,
+    remember: bool,
+) -> laravel::Result<()> {
+    let logged_in = auth.login(user).with_two_factor().remember(remember).await;
+    if let Err(error) = &logged_in
+        && error.is::<TwoFactorRequired>()
+        && !session.has("url.intended")
+    {
+        session.put("url.intended", laravel::url::route(dashboard::show::<U, I>, ())?);
+    }
+    logged_in?;
+    confirmation::record_login(session, user)
 }
 
 pub(crate) async fn logout<U: PanelUser, I: PanelId>(

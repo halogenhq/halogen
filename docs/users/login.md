@@ -252,6 +252,8 @@ When your page has checked who the user is, log them in with `Auth::login`. Then
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
+If a login ends on your application's [challenge page](multi-factor-authentication.md#logging-in-with-a-second-factor), listen for Laravel's `LoggedIn` instead.
+
 Signing up also logs the user in, but dispatches [`Registered`](registration.md#testing-registration) instead of `LoggedIn`. The [events reference](../reference/events.md) lists what each one holds.
 :::
 

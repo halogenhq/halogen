@@ -1,11 +1,11 @@
 //! A panel's accounts, on users in memory who log in with a username and get their email elsewhere,
 //! which The Forge's staff don't: the limits that a login's other spellings and answers sent at once
 //! can't outrun, the password reset by email, Laravel's own events beside the panel's, the logins of
-//! a remember cookie, the login that confirms it's a member without a password, and the callback that
-//! each panel names for a social login.
+//! a remember cookie, the login that confirms it's a member without a password, the callback that each
+//! panel names for a social login, and the code that Laravel's own second factor asks for.
 
 use std::borrow::Cow;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
@@ -18,13 +18,14 @@ use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Panel, PanelId};
 use laravel::auth::{
-    Access, Auth, Authenticatable, ResetPasswordEmail, UserProvider, events as laravel_events, social,
+    Access, Auth, Authenticatable, ResetPasswordEmail, TwoFactor, TwoFactorAuthenticatable, TwoFactorCredentials,
+    TwoFactorUpdate, UserProvider, events as laravel_events, social,
 };
 use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use laravel::hash::{Password, PasswordHash};
 use laravel::http::Request;
 use laravel::mail::Address;
-use laravel::prelude::{Redirect, Router};
+use laravel::prelude::{Json, Redirect, Router};
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
 use laravel::testing::prelude::*;
@@ -49,6 +50,8 @@ pub struct Member {
     password: Option<PasswordHash>,
     #[serde(skip)]
     remember_token: Option<String>,
+    #[serde(skip)]
+    two_factor: Option<TwoFactorCredentials>,
 }
 
 impl Member {
@@ -60,6 +63,7 @@ impl Member {
             is_staff: true,
             password: Some(PasswordHash::from(PASSWORD)),
             remember_token: None,
+            two_factor: None,
         }
     }
 
@@ -88,10 +92,25 @@ fn sam() -> Member {
     }
 }
 
+/// A member who turned on Laravel's own second factor.
+fn mia() -> Member {
+    static CREDENTIALS: LazyLock<TwoFactorCredentials> =
+        LazyLock::new(|| TwoFactorCredentials::generate().expect("random bytes"));
+    Member {
+        two_factor: Some(CREDENTIALS.clone()),
+        ..Member::new(4, "mia")
+    }
+}
+
 impl Authenticatable for Member {
     type Id = i64;
 
     const LOGIN_FIELD: &'static str = "username";
+    const TWO_FACTOR_FIELD: Option<&'static str> = Some("two_factor");
+
+    fn two_factor(&self) -> Option<&TwoFactorCredentials> {
+        self.two_factor.as_ref()
+    }
 
     fn auth_id(&self) -> i64 {
         self.id
@@ -103,6 +122,12 @@ impl Authenticatable for Member {
 
     fn remember_token(&self) -> Option<&str> {
         self.remember_token.as_deref()
+    }
+}
+
+impl TwoFactorAuthenticatable for Member {
+    fn two_factor_account(&self) -> &str {
+        &self.username
     }
 }
 
@@ -118,6 +143,7 @@ impl HasSocialLogin for Member {
             "1" => Some(Self::new(1, "ada")),
             "2" => Some(eve()),
             "3" => Some(sam()),
+            "4" => Some(mia()),
             _ => None,
         })
     }
@@ -163,6 +189,16 @@ impl UserProvider for Members {
         self.change(user.id, |member| member.remember_token = Some(token.to_owned()));
         Ok(())
     }
+
+    async fn update_two_factor(&self, user: &Member, update: TwoFactorUpdate<'_>) -> laravel::Result<Option<Member>> {
+        self.change(user.id, |member| {
+            member.two_factor = match update {
+                TwoFactorUpdate::Store(credentials) => Some(credentials.clone()),
+                TwoFactorUpdate::Disable(_) => None,
+            }
+        });
+        self.find(&user.id).await
+    }
 }
 
 /// The website's members' area, a second panel over the same users.
@@ -179,6 +215,10 @@ impl Registration for Register {
     type Data = ();
 
     async fn register(account: NewAccount<()>, _request: &Request) -> laravel::Result<Member> {
+        // As an application does that signs up a member it already knows.
+        if account.login == "mia" {
+            return Ok(mia());
+        }
         Ok(Member {
             username: Cow::Owned(account.login),
             ..Member::new(9, "new")
@@ -213,6 +253,28 @@ async fn single_sign_on(auth: Auth<Member>, session: Session) -> laravel::Result
     Ok(Redirect::to("/admin"))
 }
 
+/// The application's page that asks for the code of Laravel's own second factor.
+#[laravel::auth::page(two_factor_challenge)]
+async fn show_two_factor_challenge(two_factor: TwoFactor<Member>) -> laravel::Result<Json<Option<i64>>> {
+    Ok(Json(two_factor.challenged_user().await?.map(|member| member.id)))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct Code {
+    code: Password,
+}
+
+async fn two_factor_challenge(
+    two_factor: TwoFactor<Member>,
+    session: Session,
+    Json(form): Json<Code>,
+) -> laravel::Result<Redirect> {
+    let member = two_factor.challenge(&form.code).await?;
+    halogen::accounts::record_login(&session, &member)?;
+    Ok(Redirect::intended(show_two_factor_challenge, ()))
+}
+
 fn admin() -> Panel<Member> {
     Panel::new(Member::is_staff)
         .renderer::<Fixture>()
@@ -238,15 +300,18 @@ fn configure(admin: Panel<Member>) -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_services(|app| {
-            app.instance(Members(Mutex::new(vec![Member::new(1, "ada"), eve(), sam()])));
+            app.instance(Members(Mutex::new(vec![Member::new(1, "ada"), eve(), sam(), mia()])));
         })
         .with_auth(|auth, _| {
+            auth.discover(env!("CARGO_CRATE_NAME"));
             auth.session::<Members>();
             auth.remember_for(30.days());
         })
         .with_routing(|routing, _| {
             routing.web(|route: &mut Router| {
                 route.get("/sso/callback", single_sign_on);
+                route.get("/two-factor-challenge", show_two_factor_challenge);
+                route.post("/two-factor-challenge", two_factor_challenge);
             });
         })
         .with_providers(|providers| {
@@ -267,7 +332,13 @@ fn staff_only() -> Application {
             app.instance(Members(Mutex::new(Vec::new())));
         })
         .with_auth(|auth, _| {
+            auth.discover(env!("CARGO_CRATE_NAME"));
             auth.session::<Members>();
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route: &mut Router| {
+                route.get("/two-factor-challenge", show_two_factor_challenge);
+            });
         })
         .with_providers(|providers| {
             providers.add(admin());
@@ -762,4 +833,62 @@ async fn each_panel_names_its_own_callback_for_a_provider_they_share(app: Applic
         assert!(location.contains(&callback), "{location}");
         assert!(location.contains("client_id=the-client"), "{location}");
     }
+}
+
+#[laravel::test(app = create)]
+async fn a_member_with_laravels_second_factor_logs_in_once_the_application_has_their_code(app: Application) {
+    let events = event::fake();
+    let social = async || {
+        let _social = social::fake().with(social::Provider::GITHUB, social::User::fake("4"));
+        app.get("/admin/auth/github/callback").await
+    };
+    let sign_up = json!({
+        "name": "Mia",
+        "username": "mia",
+        "password": "a-new-password",
+        "password_confirmation": "a-new-password",
+    });
+    for response in [
+        app.post("/admin/login")
+            .form(json!({ "username": "mia", "password": "password" }))
+            .await,
+        social().await,
+        app.post("/admin/register").form(sign_up).await,
+    ] {
+        response.assert_redirect_to("/two-factor-challenge");
+        events.assert_not_dispatched::<laravel_events::LoggedIn<Member>>();
+        events.assert_not_dispatched::<LoggedIn>();
+        app.get("/admin")
+            .with_cookies_from(&response)
+            .await
+            .assert_redirect_to("/admin/login");
+    }
+
+    let asked = app
+        .post("/admin/login")
+        .form(json!({ "username": "mia", "password": "password" }))
+        .await;
+    let code = mia().two_factor.expect("credentials").current_code();
+    let passed = app
+        .post("/two-factor-challenge")
+        .with_cookies_from(&asked)
+        .json(json!({ "code": code }))
+        .await;
+    passed.assert_redirect_to("/admin");
+    app.get("/admin").with_cookies_from(&passed).await.assert_ok();
+}
+
+#[laravel::test(app = create)]
+async fn an_inertia_login_loads_the_applications_challenge_page_whole(app: Application) {
+    let response = app
+        .post("/admin/login")
+        .header("x-inertia", "true")
+        .form(json!({ "username": "mia", "password": "password" }))
+        .await;
+    assert_eq!(response.status(), 409);
+    assert!(
+        response
+            .header("x-inertia-location")
+            .is_some_and(|url| url.ends_with("/two-factor-challenge"))
+    );
 }
