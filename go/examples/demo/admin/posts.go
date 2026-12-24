@@ -150,92 +150,94 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				// Side by side once the form has 48 rem: the aside's 320 px
 				// leave the writing column a readable measure.
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
-					form.NewSection("Content").Schema(
-						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
-						form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
-						form.NewGrid().Schema(
-							form.NewToggleButtons(&p.Stage).
-								EnumOptions(workflow...).
-								EnumColors(workflow...).
-								EnumIcons(workflow...).
-								Default(models.StageDraft).
-								Grouped(),
+					form.NewGroup().Schema(
+						form.NewSection("Content").Schema(
+							form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
+							form.NewTextarea(&p.Excerpt).
+								Rows(3).
+								Autosize().
+								MaxLength(500).
+								RequiredIf(&p.Stage, models.StageReady).
+								HelperText("The teaser under the headline, which a post needs before it's ready.").
+								BelowContent(form.NewCharacterCountSlot()).
+								ColumnSpanFull(),
+							contentEditor(p),
+							// Covers are licensed: the local disk is private, and the
+							// previews use signed URLs that expire. The website's cover
+							// slot is 16:9 and 640 pixels wide.
+							form.NewFileUpload(&p.Cover).
+								Image().
+								Disk("local").
+								Directory("covers").
+								AcceptedFileTypes("image/jpeg", "image/png", "image/webp").
+								MaxSize(2048).
+								ImageAspectRatio(form.AspectRatio{Width: 16, Height: 9}).
+								ImageDimensions(form.ImageDimensions{MinWidth: 640}).
+								ColumnSpanFull(),
+							form.NewCheckbox(&p.CoverLicensed).
+								Label("Licensed cover").
+								HelperText("The magazine holds the rights to this cover.").
+								Accepted().
+								VisibleWhen(form.Field(&p.Cover).Filled()),
+						),
+						form.NewSection("Details").Columns(2).Schema(
+							form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
 							// An editor tags a post with a topic the magazine
 							// hasn't covered yet without leaving it.
 							form.NewBelongsToManySelect(&p.Tags, "name").Label("Tags").CreateOptionForm(),
-						),
-						// An editor files a contributor's post: they see its
-						// category but list none to choose.
-						form.NewGrid().Schema(
+							// An editor files a contributor's post: they see its
+							// category but list none to choose.
 							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
+							// Writers see the reviewer an editor chose but can't
+							// change it. Only verified staff review, found by name
+							// or email, and the editor tells them apart by their
+							// portraits.
+							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+								Label("Reviewer").
+								EditableFor(policies.AssignReviewer).
+								QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+									return query.WhereNotNull("email_verified_at")
+								}).
+								SearchableColumns("name", "email").
+								OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
+									return reviewer.Name + " (" + reviewer.Email + ")"
+								}).
+								OptionImageFunc(func(reviewer *models.User) string {
+									if url := avatar(reviewer); url != nil {
+										return *url
+									}
+									return ""
+								}).
+								VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
+							form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
+							// Đồng, read and grouped as the staff member's
+							// language writes them.
+							form.NewTextInput(&p.Fee).
+								Money("VND").
+								MinValue(0).
+								HelperText("What the magazine pays a freelance writer.").
+								VisibleFor(policies.ViewFee),
+							form.NewGrid().ResponsiveColumns(always(2)).ColumnSpanFull().Schema(
+								entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
+								entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
+							),
 						),
-						// Writers see the reviewer an editor chose but can't
-						// change it. Only verified staff review, found by name
-						// or email, and the editor tells them apart by their
-						// portraits.
-						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
-							Label("Reviewer").
-							EditableFor(policies.AssignReviewer).
-							QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
-								return query.WhereNotNull("email_verified_at")
-							}).
-							SearchableColumns("name", "email").
-							OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
-								return reviewer.Name + " (" + reviewer.Email + ")"
-							}).
-							OptionImageFunc(func(reviewer *models.User) string {
-								if url := avatar(reviewer); url != nil {
-									return *url
-								}
-								return ""
-							}).
-							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
-						form.NewTextarea(&p.Excerpt).
-							Rows(3).
-							Autosize().
-							MaxLength(500).
-							RequiredIf(&p.Stage, models.StageReady).
-							HelperText("The teaser under the headline, which a post needs before it's ready.").
-							BelowContent(form.NewCharacterCountSlot()).
-							ColumnSpanFull(),
-						contentEditor(p),
-						// Covers are licensed: the local disk is private, and the
-						// previews use signed URLs that expire. The website's cover
-						// slot is 16:9 and 640 pixels wide.
-						form.NewFileUpload(&p.Cover).
-							Image().
-							Disk("local").
-							Directory("covers").
-							AcceptedFileTypes("image/jpeg", "image/png", "image/webp").
-							MaxSize(2048).
-							ImageAspectRatio(form.AspectRatio{Width: 16, Height: 9}).
-							ImageDimensions(form.ImageDimensions{MinWidth: 640}).
-							ColumnSpanFull(),
-						form.NewCheckbox(&p.CoverLicensed).
-							Label("Licensed cover").
-							HelperText("The magazine holds the rights to this cover.").
-							Accepted().
-							VisibleWhen(form.Field(&p.Cover).Filled()),
-						form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
-						// Đồng, read and grouped as the staff member's
-						// language writes them.
-						form.NewTextInput(&p.Fee).
-							Money("VND").
-							MinValue(0).
-							HelperText("What the magazine pays a freelance writer.").
-							VisibleFor(policies.ViewFee),
-						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
-						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Publishing").
-							Description("When and to whom readers see the post.").
 							Icon(schema.IconSend).
-							Compact().
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
+								// Two to a line in the aside, in the order that a
+								// post goes through them.
+								form.NewToggleButtons(&p.Stage).
+									EnumOptions(workflow...).
+									EnumColors(workflow...).
+									EnumIcons(workflow...).
+									Default(models.StageDraft).
+									ResponsiveColumns(always(2)),
 								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
@@ -255,7 +257,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							),
 						form.NewSection("Search engines").
 							Icon(schema.IconSearch).
-							Compact().
 							Collapsed().
 							Schema(
 								form.NewTextInput(&p.SEOTitle).

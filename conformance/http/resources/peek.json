@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator peeks at the post of a pending comment before approving it: its headline and stage, with no fee or word that the choice leaves out or the infolist hides, and an editor, who lists the staff, its writer too. A peek that chooses nothing gives the entries outside the lazy sections. A contributor, who may not view posts, gets the comments with no link to peek with and a 403 for its URL. A record that doesn't exist and a resource with no infolist have no peek. A meetup's View page links to the peek of its venue.",
+    "description": "A moderator peeks at the post of a pending comment before approving it: its teaser and stage, with no fee or word that the choice leaves out or the infolist hides, and an editor, who lists the staff, its writer too. A peek that chooses nothing gives the entries outside the lazy sections. A contributor, who may not view posts, gets the comments with no link to peek with and a 403 for its URL. A record that doesn't exist and a resource with no infolist have no peek. A meetup's View page links to the peek of its venue.",
     "persona": "moderator",
     "steps": [
         {
@@ -17,7 +17,7 @@
                                     "post__title": "Laravel for Rust: what changed",
                                     "$cells": {
                                         "post__title": {
-                                            "peek": "http://localhost/admin/forge/posts/38/peek?entries%5B%5D=title&entries%5B%5D=stage&entries%5B%5D=user__name"
+                                            "peek": "http://localhost/admin/forge/posts/38/peek?entries%5B%5D=excerpt&entries%5B%5D=stage&entries%5B%5D=user__name"
                                         },
                                         "$etc": true
                                     },
@@ -34,7 +34,7 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/posts/38/peek?entries%5B%5D=title&entries%5B%5D=stage&entries%5B%5D=user__name",
+                "path": "/admin/forge/posts/38/peek?entries%5B%5D=excerpt&entries%5B%5D=stage&entries%5B%5D=user__name",
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -44,13 +44,13 @@
                     "infolist": {
                         "columns": { "default": 1 },
                         "components": [
-                            { "component": "TextEntry", "name": "title", "$etc": true },
+                            { "component": "TextEntry", "name": "excerpt", "$etc": true },
                             { "component": "TextEntry", "name": "stage", "badge": true, "$etc": true },
                             { "component": "TextEntry", "name": "user__name", "suffixAction": "$absent", "$etc": true }
                         ]
                     },
                     "states": {
-                        "values": { "title": "Laravel for Rust: what changed", "stage": "ready", "user__name": null },
+                        "values": { "excerpt": "The differences that matter in Laravel for Rust, and the ones you can skip.", "stage": "ready", "user__name": null },
                         "urls": {}
                     }
                 }
@@ -89,9 +89,9 @@
                     "infolist": "$any",
                     "states": {
                         "values": {
-                            "title": "Laravel for Rust: what changed",
+                            "excerpt": "The differences that matter in Laravel for Rust, and the ones you can skip.",
                             "fee": "$absent",
-                            "word_count": "$absent",
+                            "comments": "$absent",
                             "$peeks": "$absent",
                             "$etc": true
                         },

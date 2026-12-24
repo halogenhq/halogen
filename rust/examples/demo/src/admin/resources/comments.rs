@@ -133,12 +133,12 @@ impl halogen::ResourceHooks for CommentResource {
                     .grow()
                     .card_description()
                     .summarize(Count::new().label("Comments")),
-                // What the comment answers, whose headline, stage and writer open beside it before a moderator approves it.
+                // What the comment answers, whose teaser, stage and writer open beside it before a moderator approves it.
                 TextColumn::relationship(Comment::post, Post::title)
                     .label("Post")
                     .limit(40)
                     .peek_with(|post| {
-                        post.entry(Post::title)
+                        post.entry(Post::excerpt)
                             .entry(Post::stage)
                             .relationship(Post::user, User::name)
                     })

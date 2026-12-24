@@ -85,6 +85,7 @@ use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\FontFamily;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconSize;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PageHeading;
 use Halogen\Schema\RichEditorTool;
@@ -241,64 +242,66 @@ class PostResource extends Resource
         return Form::make([
             // Side by side once the form has 48 rem, which leaves the writing column a readable measure.
             Flex::make()->from(ContainerSize::ThreeXl)->schema([
-                Section::make(__('Content'))->schema([
-                    Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
-                    TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
-                    Grid::make()->schema([
-                        ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
-                        Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
+                Group::make()->schema([
+                    Section::make(__('Content'))->schema([
+                        TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
+                        Textarea::make($post->excerpt)
+                            ->rows(3)
+                            ->autosize()
+                            ->nullable()
+                            ->maxLength(500)
+                            ->requiredIf($post->stage, Stage::Ready)
+                            ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                            ->belowContent(Slot::characterCount()),
+                        $this->content($post),
+                        // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
+                        // cover slot is 16:9 and 640 pixels wide.
+                        FileUpload::make($post->cover)
+                            ->image()
+                            ->disk('local')
+                            ->directory('covers')
+                            ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+                            ->maxSize(2_048)
+                            ->imageAspectRatio('16:9')
+                            ->imageDimensions(minWidth: 640),
+                        Checkbox::make($post->cover_licensed)
+                            ->label(__('Licensed cover'))
+                            ->helperText(__('The magazine holds the rights to this cover.'))
+                            ->accepted()
+                            ->visibleWhen(field($post->cover)->filled()),
                     ]),
-                    Grid::make()->schema([
+                    Section::make(__('Details'))->columns(2)->schema([
+                        Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
+                        Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
                         Select::relationship($post->category->name)->label(__('Category'))->nullable()->editableFor('filePosts'),
                         Select::make($post->subcategory_id)
                             ->label(__('Subcategory'))
                             ->nullable()
                             ->optionsUsing($this->subcategories(...), $post->category_id)
                             ->editableFor('filePosts'),
+                        Select::relationship($post->reviewer->name)
+                            ->label(__('Reviewer'))
+                            ->nullable()
+                            ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                            ->searchableColumns($reviewer->name, $reviewer->email)
+                            ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                            ->editableFor('assignReviewer')
+                            ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
+                        TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+                        TextInput::make($post->fee)
+                            ->money('VND')
+                            ->minValue(0)
+                            ->helperText(__('What the magazine pays a freelance writer.'))
+                            ->visibleFor('viewFee'),
+                        Grid::make()->columns(['default' => 2])->columnSpanFull()->schema([
+                            TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
+                            TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
+                        ]),
                     ]),
-                    Select::relationship($post->reviewer->name)
-                        ->label(__('Reviewer'))
-                        ->nullable()
-                        ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
-                        ->searchableColumns($reviewer->name, $reviewer->email)
-                        ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
-                        ->editableFor('assignReviewer')
-                        ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
-                    Textarea::make($post->excerpt)
-                        ->rows(3)
-                        ->autosize()
-                        ->nullable()
-                        ->maxLength(500)
-                        ->requiredIf($post->stage, Stage::Ready)
-                        ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
-                        ->belowContent(Slot::characterCount()),
-                    $this->content($post),
-                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
-                    // cover slot is 16:9 and 640 pixels wide.
-                    FileUpload::make($post->cover)
-                        ->image()
-                        ->disk('local')
-                        ->directory('covers')
-                        ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
-                        ->maxSize(2_048)
-                        ->imageAspectRatio('16:9')
-                        ->imageDimensions(minWidth: 640),
-                    Checkbox::make($post->cover_licensed)
-                        ->label(__('Licensed cover'))
-                        ->helperText(__('The magazine holds the rights to this cover.'))
-                        ->accepted()
-                        ->visibleWhen(field($post->cover)->filled()),
-                    TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
-                    TextInput::make($post->fee)
-                        ->money('VND')
-                        ->minValue(0)
-                        ->helperText(__('What the magazine pays a freelance writer.'))
-                        ->visibleFor('viewFee'),
-                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
-                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                 ]),
                 Group::make()->withoutGrow()->schema([
-                    Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
+                    Section::make(__('Publishing'))->icon(Icon::Send)->collapsible()->headerActions([PublishNow::class])->schema([
+                        ToggleButtons::enum($post->stage)->default(Stage::Draft)->columns(['default' => 2]),
                         Checkbox::make($post->published)->editableFor('publishPosts'),
                         DateTimePicker::make($post->published_at)
                             ->minDate(Carbon::parse(self::FOUNDED_ON))
@@ -309,7 +312,7 @@ class PostResource extends Resource
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
                         Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
                     ]),
-                    Section::make(__('Search engines'))->icon(Icon::Search)->compact()->collapsed()->schema([
+                    Section::make(__('Search engines'))->icon(Icon::Search)->collapsed()->schema([
                         TextInput::make($post->seo_title)
                             ->label(__('SEO title'))
                             ->deriveFrom($post->title, Derive::Copy)
@@ -376,61 +379,77 @@ class PostResource extends Resource
     public function infolist(Columns $post): Infolist
     {
         return Infolist::make([
-            TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
-            // The post's short facts read across the page.
-            Grid::make()->columns(3)->columnSpanFull()->schema([
-                TextEntry::relationship($post->user->name)->label(__('Author'))->avatar()->suffixAction(ChangeAuthor::class),
-                TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
-                TextEntry::relationship($post->tags->handle)
-                    ->label(__('Tags'))
-                    ->badge()
-                    ->prefix('#')
-                    ->limitList(5)
-                    ->expandableLimitedList()
-                    ->placeholder(__('No tags')),
-                IconEntry::boolean($post->published),
-                IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options()),
-            ]),
-            TextEntry::make($post->excerpt)->lineClamp(3)->placeholder(__('No excerpt yet'))->columnSpanFull(),
-            // The article as readers get it, whose photos stay on the private disk.
-            TextEntry::make($post->content)
-                ->html()
-                ->customBlocks(MeetupCard::class)
-                ->fileAttachmentsDisk('local')
-                ->label(__('Article'))
-                ->placeholder(__('Not written yet'))
-                ->columnSpanFull(),
-            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
-            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
-            Grid::make()->columns(3)->columnSpanFull()->schema([
-                TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title')),
-                TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->copyable(),
-                TextEntry::make($post->canonical_url)
-                    ->label(__('Canonical URL'))
-                    ->placeholder(__('Written here'))
-                    ->copyable()
-                    ->suffixAction($this->openOriginal()),
-            ]),
-            Section::make(__('Fee'))->description(__('What the magazine pays the writer, in đồng.'))->visibleFor('viewFee')->schema([
-                TextEntry::make($post->fee)->money('VND')->placeholder(__('No fee')),
-            ]),
-            Section::make(__('Publishing'))->headerActions([Publish::class])->columns(3)->schema([
-                TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
-                TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
-                TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
-            ]),
-            Section::make(__('Dates, words and comments'))->lazy()->key('dates-words-and-comments')->collapsible()->schema([
-                TextEntry::make($post->created_at)->label(__('Created'))->since(),
-                TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
-                TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
-                RepeatableEntry::relationship($post->comments)
-                    ->label(__('Comments'))
-                    ->placeholder(__('No comments yet'))
-                    ->schema(Comment::class, fn (Columns $comment): array => [
-                        TextEntry::make($comment->body)->hiddenLabel()->columnSpanFull(),
-                        TextEntry::make($comment->created_at)->label(__('Written'))->since(),
-                    ])
-                    ->columnSpanFull(),
+            Flex::make()->from(ContainerSize::ThreeXl)->schema([
+                Group::make()->schema([
+                    Section::make(__('Article'))->schema([
+                        TextEntry::make($post->excerpt)->lineClamp(3)->placeholder(__('No excerpt yet'))->columnSpanFull(),
+                        // The article as readers get it, whose photos stay on the private disk.
+                        TextEntry::make($post->content)
+                            ->html()
+                            ->customBlocks(MeetupCard::class)
+                            ->fileAttachmentsDisk('local')
+                            ->label(__('Article'))
+                            ->hiddenLabel()
+                            ->placeholder(__('Not written yet'))
+                            ->columnSpanFull(),
+                        // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
+                        ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
+                    ]),
+                    Section::make(__('Comments'))->lazy()->key('comments')->schema([
+                        RepeatableEntry::relationship($post->comments)
+                            ->label(__('Comments'))
+                            ->hiddenLabel()
+                            ->placeholder(__('No comments yet'))
+                            ->columns(['default' => 1, 'md' => 4])
+                            ->schema(Comment::class, fn (Columns $comment): array => [
+                                TextEntry::make($comment->body)->hiddenLabel()->columnSpan(3),
+                                TextEntry::make($comment->created_at)
+                                    ->label(__('Written'))
+                                    ->hiddenLabel()
+                                    ->since()
+                                    ->size(TextSize::Xs)
+                                    ->color(Color::Gray)
+                                    ->alignment(Alignment::End),
+                            ])
+                            ->columnSpanFull(),
+                    ]),
+                ]),
+                Group::make()->withoutGrow()->schema([
+                    // Where the post stands comes first on a phone too.
+                    Section::make(__('Publishing'))->columns(['default' => 2, 'lg' => 3])->columnOrder(-1)->schema([
+                        TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+                        IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options())->size(IconSize::Sm),
+                        IconEntry::boolean($post->published)->size(IconSize::Sm),
+                        TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
+                        TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
+                        TextEntry::make($post->fee)->money('VND')->placeholder(__('No fee'))->visibleFor('viewFee'),
+                    ]),
+                    Section::make(__('Details'))->columns(['default' => 2])->schema([
+                        TextEntry::relationship($post->user->name)->label(__('Author'))->avatar()->suffixAction(ChangeAuthor::class)->columnSpanFull(),
+                        TextEntry::relationship($post->tags->handle)
+                            ->label(__('Tags'))
+                            ->badge()
+                            ->prefix('#')
+                            ->limitList(5)
+                            ->expandableLimitedList()
+                            ->placeholder(__('No tags'))
+                            ->columnSpanFull(),
+                        TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
+                        TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
+                        TextEntry::make($post->created_at)->label(__('Created'))->since(),
+                        TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
+                    ]),
+                    Section::make(__('Search engines'))->schema([
+                        TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title'))->columnSpanFull(),
+                        TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->copyable()->columnSpanFull(),
+                        TextEntry::make($post->canonical_url)
+                            ->label(__('Canonical URL'))
+                            ->placeholder(__('Written here'))
+                            ->copyable()
+                            ->suffixAction($this->openOriginal())
+                            ->columnSpanFull(),
+                    ]),
+                ]),
             ]),
         ]);
     }

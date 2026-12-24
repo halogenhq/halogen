@@ -797,14 +797,19 @@ test.describe("the panel's details hold", () => {
             // The compact density's sizes are fractions of a pixel.
             expect(Math.abs(clear! - other!), "the clear sits where a select's clear sits").toBeLessThanOrEqual(1);
 
-            // A number field is as wide as its kind, not as its column.
-            const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
-            const frame = (name: string) =>
-                page
-                    .getByRole('spinbutton', { name, exact: true })
-                    .evaluate((input) => (input.closest('[role="group"]') ?? input).getBoundingClientRect().width);
-            expect(await frame('Reading time'), 'a reading time takes at most 8rem').toBeLessThanOrEqual(8 * rem);
-            expect(await frame('Fee'), 'a fee takes at most 13rem').toBeLessThanOrEqual(13 * rem);
+            // Beside an aside, each field fills its column, a number's too.
+            const widths = await Promise.all(
+                [
+                    page.getByRole('spinbutton', { name: 'Reading time', exact: true }),
+                    page.getByRole('spinbutton', { name: 'Fee', exact: true }),
+                    page.getByRole('combobox', { name: 'Category', exact: true }),
+                ].map((control) =>
+                    control.evaluate((element) =>
+                        (element.closest('[data-slot="input-group"]') ?? element).getBoundingClientRect().width,
+                    ),
+                ),
+            );
+            expect(Math.max(...widths) - Math.min(...widths), 'the fields of a column are as wide').toBeLessThanOrEqual(1);
 
             // The form's single-line fields and its toggles share one height, and with its buttons reach 44 px on touch.
             // A search or a box of chips is as high as the frame around its input.
@@ -878,14 +883,15 @@ test.describe("the panel's details hold", () => {
             // The View page's comments are rows in their card, not cards inside it.
             await page.goto('/admin/forge/posts/1');
             await page.waitForLoadState('networkidle');
-            const dates = page.getByRole('group', { name: 'Dates, words and comments', exact: true });
-            await dates.scrollIntoViewIfNeeded();
-            // The section is lazy: its entries load once it shows.
-            await dates.getByRole('group', { name: 'Comments', exact: true }).waitFor();
+            const comments = page.getByRole('group', { name: /^Comments/ }).first();
+            await comments.scrollIntoViewIfNeeded();
+            // The section is lazy: its entries load once it shows, and its heading then counts them.
+            await comments.getByRole('group', { name: 'Comments', exact: true }).waitFor();
+            await expect(comments.getByRole('heading', { name: /^Comments \d+$/ })).toBeVisible();
             expect(
-                await dates.evaluate((section) =>
+                await comments.evaluate((section) =>
                     [...section.querySelectorAll('*')]
-                        .filter((part) => !part.matches('button, a, input, [role="button"]') && (part as HTMLElement).checkVisibility())
+                        .filter((part) => !part.matches('button, a, input, [role="button"], [data-halogen-badge]') && (part as HTMLElement).checkVisibility())
                         .filter((part) => {
                             const style = getComputedStyle(part);
                             return (
@@ -899,7 +905,7 @@ test.describe("the panel's details hold", () => {
                 'nothing in the section is a bordered, rounded box',
             ).toEqual([]);
             // And each hairline between two comments sits as far from the one above as from the one below.
-            const hairlines = await dates.evaluate((section) =>
+            const hairlines = await comments.evaluate((section) =>
                 [...section.querySelectorAll('*')]
                     .filter((list) => {
                         const rows = [...list.children];

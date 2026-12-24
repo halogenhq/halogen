@@ -1,9 +1,8 @@
 //! A post's View page: its infolist rather than the form, the article that the server sanitizes, the
-//! fee section that only admins receive, Publish in the publishing section's header, the actions
-//! that follow the author and the canonical URL, the lazy section of its dates, words and comments,
-//! and the licensed cover that shows by a signed URL.
+//! fee that only admins receive, the actions that follow the author and the canonical URL, the lazy
+//! section of its comments, and the licensed cover that shows by a signed URL.
 
-use app::admin::actions::{ChangeAuthor, Publish};
+use app::admin::actions::ChangeAuthor;
 use app::admin::resources::PostResource;
 use app::models::{Comment, Post, Role};
 use halogen::action::ActionName;
@@ -15,6 +14,20 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::{forge, staff};
+
+/// The infolist's component whose `key` is `value`, wherever its layouts put it.
+fn component<R>(page: &AssertableHalogenPage<R>, key: &str, value: &str) -> Value {
+    fn find(components: &Value, key: &str, value: &str) -> Option<Value> {
+        components.as_array()?.iter().find_map(|component| {
+            if component[key] == value {
+                return Some(component.clone());
+            }
+            find(&component["children"], key, value)
+        })
+    }
+    let components = page.prop("resource.infolist.components").expect("the infolist");
+    find(components, key, value).unwrap_or_else(|| panic!("no component has the {key} {value}"))
+}
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
@@ -38,29 +51,26 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .assert_halogen()
         .resource::<PostResource>();
     view.component("Halogen/Resources/View")
-        .equals("resource.infolist.components.0.name", "title")
-        .equals("resource.infolist.components.7.lazy", "dates-words-and-comments")
         .equals("record.id", post.id)
-        .assert_infolist_entry_state(Post::title, "Hello")
+        .equals("record.title", "Hello")
         .assert_infolist_entry_state(Post::content, "<p>One <em>two</em> three</p>")
-        .assert_infolist_entry_exists(EntryName::computed("word_count"))
+        .assert_infolist_entry_state(EntryName::computed("word_count"), 3)
         // The record holds the infolist's entries alone: no form field, version or option label.
         .missing("record.user_id")
         .missing("record.version")
         .missing("optionLabels")
         // A lazy section's entries wait until it shows.
-        .missing("lazyEntries.dates-words-and-comments")
-        .missing("record.word_count");
+        .missing("lazyEntries.comments")
+        .missing("record.comments");
+    assert_eq!(component(&view, "heading", "Comments")["lazy"], "comments");
+    // Where the post stands comes first on a phone.
+    assert_eq!(
+        component(&view, "heading", "Publishing")["columnOrder"],
+        json!({ "default": -1 })
+    );
 
-    // The visibility's icon shows beside its name, in the grid of the post's short facts.
-    let facts = view
-        .prop("resource.infolist.components.1.children")
-        .expect("the facts")
-        .clone();
-    let visibility = facts
-        .as_array()
-        .and_then(|facts| facts.iter().find(|entry| entry["name"] == "visibility"))
-        .expect("the visibility entry");
+    // The visibility's icon shows beside its name.
+    let visibility = component(&view, "name", "visibility");
     assert_ne!(visibility["iconOnly"], true);
     assert!(
         visibility["labels"]
@@ -68,12 +78,10 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
             .is_some_and(|labels| labels.iter().any(|label| label["label"] == "Private"))
     );
 
-    let activity = view.reload_only(&["lazyEntries.dates-words-and-comments"]).await;
-    activity
-        .equals("lazyEntries.dates-words-and-comments.values.word_count", 3)
-        .has("lazyEntries.dates-words-and-comments.values.created_at")
-        .has("lazyEntries.dates-words-and-comments.values.updated_at")
-        .equals("lazyEntries.dates-words-and-comments.urls", json!({}));
+    view.reload_only(&["lazyEntries.comments"])
+        .await
+        .has("lazyEntries.comments.values.comments")
+        .equals("lazyEntries.comments.urls", json!({}));
 
     // The edit page still shows the form, with its version.
     app.halogen()
@@ -107,23 +115,17 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.equals("resource.infolist.components.7.children.3.component", "RepeatableEntry")
-        .equals("resource.infolist.components.7.children.3.name", "comments")
-        .equals("resource.infolist.components.7.children.3.children.0.name", "body")
-        .missing("record.comments");
-    view.reload_only(&["lazyEntries.dates-words-and-comments"])
+    let comments = component(&view, "name", "comments");
+    assert_eq!(comments["component"], "RepeatableEntry");
+    assert_eq!(comments["children"][0]["name"], "body");
+    view.missing("record.comments");
+    view.reload_only(&["lazyEntries.comments"])
         .await
-        .equals(
-            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
-            "First!",
-        )
-        .equals(
-            "lazyEntries.dates-words-and-comments.values.comments.1.values.body",
-            "Second",
-        )
-        .has("lazyEntries.dates-words-and-comments.values.comments.0.values.created_at")
-        .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.post_id")
-        .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.author_email");
+        .equals("lazyEntries.comments.values.comments.0.values.body", "First!")
+        .equals("lazyEntries.comments.values.comments.1.values.body", "Second")
+        .has("lazyEntries.comments.values.comments.0.values.created_at")
+        .missing("lazyEntries.comments.values.comments.0.values.post_id")
+        .missing("lazyEntries.comments.values.comments.0.values.author_email");
     Ok(())
 }
 
@@ -144,8 +146,11 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.equals("resource.infolist.components.4.component", "ImageEntry")
-        .equals("resource.infolist.components.4.alt", "Cover");
+    let cover = component(&view, "name", "cover");
+    assert_eq!(
+        (&cover["component"], &cover["alt"]),
+        (&json!("ImageEntry"), &json!("Cover"))
+    );
     let url = view
         .prop("record.cover")
         .and_then(|url| url.as_str().map(str::to_owned))
@@ -164,14 +169,15 @@ async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> larav
         .recycle(&forge)
         .await?;
 
-    app.halogen()
+    let view = app
+        .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
         .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen()
-        .equals("resource.infolist.components.4.placeholder", "No cover")
-        .equals("record.cover", json!(null));
+        .assert_halogen();
+    view.equals("record.cover", json!(null));
+    assert_eq!(component(&view, "name", "cover")["placeholder"], "No cover");
     Ok(())
 }
 
@@ -193,8 +199,7 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.equals("resource.infolist.components.3.name", "content")
-        .equals("resource.infolist.components.3.html", true);
+    assert_eq!(component(&view, "name", "content")["html"], true);
     let article = view
         .prop("record.content")
         .and_then(Value::as_str)
@@ -248,54 +253,36 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
 
-    app.halogen()
+    let view = app
+        .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
-        .resource::<PostResource>()
-        .equals("resource.infolist.components.6.heading", "Fee")
-        .equals("resource.infolist.components.6.children.0.name", "fee")
-        .equals("resource.infolist.components.6.children.0.numeric.currency", "VND")
-        .equals("resource.infolist.components.6.children.0.numeric.locale", "vi-VN")
-        .assert_infolist_entry_state(Post::fee, 1_500_000);
+        .resource::<PostResource>();
+    view.assert_infolist_entry_state(Post::fee, 1_500_000);
+    let numeric = &component(&view, "name", "fee")["numeric"];
+    assert_eq!(
+        (&numeric["currency"], &numeric["locale"]),
+        (&json!("VND"), &json!("vi-VN"))
+    );
 
-    let view = app
-        .halogen()
+    // Neither the entry nor the value reaches the editor.
+    app.halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
-        .resource::<PostResource>();
-    // Neither the section, its entry nor the value reaches the editor, whose infolist goes on with
-    // Publishing.
-    view.missing("record.fee")
-        .assert_infolist_entry_hidden(Post::fee)
-        .equals("resource.infolist.components.6.component", "Section")
-        .equals("resource.infolist.components.6.heading", "Publishing");
-    let infolist = view.prop("resource.infolist.components").expect("the infolist");
-    let mut headings = Vec::new();
-    collect_headings(infolist, &mut headings);
-    assert!(!headings.contains(&"Fee".to_owned()), "{headings:?}");
+        .resource::<PostResource>()
+        .missing("record.fee")
+        .assert_infolist_entry_hidden(Post::fee);
     Ok(())
 }
 
-/// The headings of the sections in `components` and in the layouts inside them.
-fn collect_headings(components: &Value, headings: &mut Vec<String>) {
-    for component in components.as_array().into_iter().flatten() {
-        if let Some(heading) = component["heading"].as_str() {
-            headings.push(heading.to_owned());
-        }
-        collect_headings(&component["children"], headings);
-    }
-}
-
 #[laravel::test]
-async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the_post_offers_them(
-    app: Application,
-) -> laravel::Result<()> {
+async fn the_actions_beside_the_entries_show_as_the_post_offers_them(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let draft = create!(Post::factory() {
@@ -313,27 +300,13 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    view.equals(
-        "resource.infolist.components.5.children.2.suffixAction.action.name",
-        "open-original",
-    )
-    .equals(
-        "resource.infolist.components.5.children.2.suffixAction.state.url",
-        "https://example.com/original",
-    )
-    .equals(
-        "resource.infolist.components.1.children.0.suffixAction.action.name",
-        ChangeAuthor::NAME,
-    )
-    .equals("resource.infolist.components.6.heading", "Publishing")
-    .equals(
-        "resource.infolist.components.6.headerActions.0.action.name",
-        Publish::NAME,
-    )
-    .equals("resource.infolist.components.6.headerActions.0.state.version", 0)
-    .missing("resource.infolist.components.6.children.0.suffixAction");
+    let original = &component(&view, "name", "canonical_url")["suffixAction"];
+    assert_eq!(original["action"]["name"], "open-original");
+    assert_eq!(original["state"]["url"], "https://example.com/original");
+    let author = &component(&view, "label", "Author")["suffixAction"];
+    assert_eq!(author["action"]["name"], ChangeAuthor::NAME);
 
-    // A published post offers no Publish, and a URL it may not open offers no original.
+    // A URL that the post may not open offers no original.
     let published = create!(Post::factory() {
         user: &editor,
         published: true,
@@ -342,15 +315,17 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
     })
     .recycle(&forge)
     .await?;
-    app.halogen()
+    let view = app
+        .halogen()
         .tenant(&forge)
         .show::<PostResource>(published.id)
         .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen()
-        .has("resource.infolist.components.5.children.2.suffixAction.action")
-        .missing("resource.infolist.components.5.children.2.suffixAction.state")
-        .has("resource.infolist.components.6.headerActions.0.action")
-        .missing("resource.infolist.components.6.headerActions.0.state");
+        .assert_halogen();
+    let original = &component(&view, "name", "canonical_url")["suffixAction"];
+    assert!(
+        original["action"].is_object() && original["state"].is_null(),
+        "{original}"
+    );
     Ok(())
 }
