@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`user-round-exclamation-point`,size:24,node:[[`path`,{d:`M19.99 13v4`}],[`path`,{d:`M19.99 21H20`}],[`path`,{d:`M4 21a8 8 0 0 1 11.99-6.934`}],[`circle`,{cx:`12`,cy:`8`,r:`5`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`loader-pinwheel`,size:24,node:[[`path`,{d:`M17 3.34A5 5 0 1 1 12 12a5 5 0 1 0-5 8.66`}],[`path`,{d:`M22 12a5 5 0 0 1-10 0 5 5 0 0 0-10 0`}],[`path`,{d:`M7 3.34A5 5 0 1 1 12 12a5 5 0 1 0 5 8.66`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]]};e.node;export{e as __iconData};

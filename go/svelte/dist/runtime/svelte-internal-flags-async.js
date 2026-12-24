@@ -1,0 +1,1 @@
+import{ya as e}from"../assets/svelte-BsVf1Cz3.js";e();

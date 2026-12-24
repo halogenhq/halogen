@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`grid-lines-vertical`,size:24,node:[[`path`,{d:`M9 3v18`}],[`path`,{d:`M15 3v18`}]]};e.node;export{e as __iconData};

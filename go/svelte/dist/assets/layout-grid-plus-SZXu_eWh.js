@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`layout-grid-plus`,size:24,node:[[`path`,{d:`M15 18h6`}],[`path`,{d:`M18 15v6`}],[`rect`,{x:`14`,y:`3`,width:`7`,height:`7`,rx:`1`}],[`rect`,{x:`3`,y:`14`,width:`7`,height:`7`,rx:`1`}],[`rect`,{x:`3`,y:`3`,width:`7`,height:`7`,rx:`1`}]]};e.node;export{e as __iconData};

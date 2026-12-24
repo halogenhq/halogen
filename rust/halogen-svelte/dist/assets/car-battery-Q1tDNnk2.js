@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`car-battery`,size:24,node:[[`path`,{d:`M14 13h4`}],[`path`,{d:`M16 15v-4`}],[`path`,{d:`M18 5v2`}],[`path`,{d:`M6 13h4`}],[`path`,{d:`M6 5v2`}],[`rect`,{x:`2`,y:`7`,width:`20`,height:`12`,rx:`2`}]]};e.node;export{e as __iconData};

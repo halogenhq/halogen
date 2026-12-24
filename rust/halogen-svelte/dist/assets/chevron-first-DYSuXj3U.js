@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chevron-first`,size:24,node:[[`path`,{d:`m17 18-6-6 6-6`}],[`path`,{d:`M7 6v12`}]]};e.node;export{e as __iconData};

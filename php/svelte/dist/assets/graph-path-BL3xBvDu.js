@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`graph-path`,size:24,node:[[`path`,{d:`m10.628 11.163 3.744 2.674`}],[`path`,{d:`m16.895 13.21 2.21-4.42`}],[`path`,{d:`m5.163 15.372 2.674-3.744`}],[`circle`,{cx:`16`,cy:`15`,r:`2`}],[`circle`,{cx:`20`,cy:`7`,r:`2`}],[`circle`,{cx:`4`,cy:`17`,r:`2`}],[`circle`,{cx:`9`,cy:`10`,r:`2`}]]};e.node;export{e as __iconData};

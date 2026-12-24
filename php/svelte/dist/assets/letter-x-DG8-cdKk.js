@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`letter-x`,size:24,node:[[`path`,{d:`M18 4 6 20`}],[`path`,{d:`m6 4 12 16`}]]};e.node;export{e as __iconData};

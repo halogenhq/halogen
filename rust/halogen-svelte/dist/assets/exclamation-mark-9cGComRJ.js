@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`exclamation-mark`,size:24,node:[[`path`,{d:`M12 15V4`}],[`path`,{d:`M12 20h.01`}]]};e.node;export{e as __iconData};

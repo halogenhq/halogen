@@ -1,0 +1,29 @@
+// Builds the asset module `{{ entry }}` into `{{ out_dir }}`, with the Vite manifest that the panel reads beside it:
+// `npm run {{ build_script }}` once, or `npm run {{ watch_script }}` on each change. The panel loads the module as
+// `{{ file_name }}`, and each component's chunk, named by its content's hash, with its first use.
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+// The modules that the panel's import map resolves to its own stay external, so that the components share the panel's
+// core, router and Svelte. UI SDK stays external too, so that a direct import of it fails as the module loads rather
+// than bundling a second copy of its core: compose the primitives that `@halogenhq/svelte` exports.
+export default defineConfig({
+    plugins: [svelte()],
+    // The build may write into the public directory, so it copies none of it there.
+    publicDir: false,
+    build: {
+        outDir: '{{ out_dir }}',
+        // The directory is the module's own, so no chunk of an earlier build stays behind.
+        emptyOutDir: true,
+        // The panel versions the module by this manifest and loads the chunks that it lists.
+        manifest: 'manifest.json',
+        lib: {
+            entry: '{{ entry }}',
+            formats: ['es'],
+            fileName: () => '{{ file_name }}',
+        },
+        rolldownOptions: {
+            external: [{{ external }}, /^@ui-sdk\//],
+        },
+    },
+});

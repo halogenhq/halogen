@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`beach-ball`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`}],[`path`,{d:`M19.07 4.93A10 4 135 0 0 4.93 19.07 10 4 135 0 0 19.07 4.93`}]]};e.node;export{e as __iconData};

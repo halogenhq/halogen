@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`door-closed`,size:24,node:[[`path`,{d:`M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16`}],[`path`,{d:`M2 21h20`}],[`path`,{d:`M9 12h.01`}]]};e.node;export{e as __iconData};

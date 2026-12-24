@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`face-slightly-smiling-plus`,size:24,node:[[`path`,{d:`M13.267 2.08a10 10 0 1 0 8.653 8.653`}],[`path`,{d:`M15 10V9`}],[`path`,{d:`M16 5h6`}],[`path`,{d:`M16.472 15a6 6 0 0 1-8.943 0`}],[`path`,{d:`M19 2v6`}],[`path`,{d:`M9 10V9`}]],aliases:[`smile-plus`]};e.node;export{e as __iconData};

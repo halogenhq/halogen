@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`zodiac-taurus`,size:24,node:[[`circle`,{cx:`12`,cy:`15`,r:`6`}],[`path`,{d:`M18 3A6 6 0 0 1 6 3`}]]};e.node;export{e as __iconData};

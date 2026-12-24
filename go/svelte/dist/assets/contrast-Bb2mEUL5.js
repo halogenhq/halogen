@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`contrast`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`}],[`path`,{d:`M12 18a6 6 0 0 0 0-12z`}]]};e.node;export{e as __iconData};

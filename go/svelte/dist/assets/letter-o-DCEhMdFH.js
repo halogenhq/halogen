@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`letter-o`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`8`}]]};e.node;export{e as __iconData};

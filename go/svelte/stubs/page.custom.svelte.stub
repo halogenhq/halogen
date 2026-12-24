@@ -1,0 +1,9 @@
+<script lang="ts">
+    import type { CustomPageProps } from '@halogenhq/core';
+    import type { {{ name }}Props } from '../{{ kebab }}.schema';
+
+    // The `{{ name }}` page, inside the panel's layout, which shows its title.
+    let { props }: CustomPageProps<{{ name }}Props> = $props();
+</script>
+
+<div class="rounded-lg border bg-card p-6">{JSON.stringify(props)}</div>

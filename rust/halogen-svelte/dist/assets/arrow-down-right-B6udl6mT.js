@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`arrow-down-right`,size:24,node:[[`path`,{d:`m7 7 10 10`}],[`path`,{d:`M17 7v10H7`}]]};e.node;export{e as __iconData};

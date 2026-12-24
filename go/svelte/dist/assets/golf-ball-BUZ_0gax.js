@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`golf-ball`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`}],[`path`,{d:`M10 16h.01`}],[`path`,{d:`M13 13h.01`}],[`path`,{d:`M14 17h.01`}],[`path`,{d:`M16 10h.01`}],[`path`,{d:`M17 14h.01`}]]};e.node;export{e as __iconData};

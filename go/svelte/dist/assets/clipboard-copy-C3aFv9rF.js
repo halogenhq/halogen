@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`clipboard-copy`,size:24,node:[[`path`,{d:`m15 11-3 3 3 3`}],[`path`,{d:`M16 4h2a2 2 0 0 1 2 2v4`}],[`path`,{d:`M20 14h-8`}],[`path`,{d:`M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2`}],[`rect`,{x:`8`,y:`2`,width:`8`,height:`4`,rx:`1`}]]};e.node;export{e as __iconData};

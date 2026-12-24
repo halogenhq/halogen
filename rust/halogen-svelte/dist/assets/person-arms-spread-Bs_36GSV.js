@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`person-arms-spread`,size:24,node:[[`path`,{d:`M12 8v6`}],[`path`,{d:`m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21`}],[`path`,{d:`M5 6s3.5 2 7 2 7-2 7-2`}],[`circle`,{cx:`12`,cy:`4`,r:`1`,fill:`currentColor`}]],aliases:[`person-standing`]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`fish-symbol`,size:24,node:[[`path`,{d:`M2 16s9-15 20-4C11 23 2 8 2 8`}]]};e.node;export{e as __iconData};

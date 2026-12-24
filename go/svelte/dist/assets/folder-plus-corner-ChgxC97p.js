@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`folder-plus-corner`,size:24,node:[[`path`,{d:`M16 17h6`}],[`path`,{d:`M19 14v6`}],[`path`,{d:`M22 11.354V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9.354`}]]};e.node;export{e as __iconData};

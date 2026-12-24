@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`webcam`,size:24,node:[[`circle`,{cx:`12`,cy:`10`,r:`8`}],[`circle`,{cx:`12`,cy:`10`,r:`3`}],[`path`,{d:`M7 22h10`}],[`path`,{d:`M12 22v-4`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`letter-q`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`8`}],[`path`,{d:`m20 20-5-5`}]]};e.node;export{e as __iconData};

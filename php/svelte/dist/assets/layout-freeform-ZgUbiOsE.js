@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`layout-freeform`,size:24,node:[[`rect`,{width:`7`,height:`7`,x:`3`,y:`3`,rx:`1`}],[`rect`,{width:`7`,height:`7`,x:`14`,y:`4`,rx:`1`}],[`rect`,{width:`7`,height:`7`,x:`4`,y:`14`,rx:`1`}]]};e.node;export{e as __iconData};

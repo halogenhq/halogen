@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`stroke-line-cap-square`,size:24,node:[[`path`,{d:`M13.99 12H14`}],[`path`,{d:`M2 12h2`}],[`path`,{d:`M2 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2`}],[`path`,{d:`M8 12h2`}]]};e.node;export{e as __iconData};

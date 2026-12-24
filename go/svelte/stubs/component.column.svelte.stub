@@ -1,0 +1,9 @@
+<script lang="ts">
+    import type { CustomColumnProps } from '@halogenhq/core';
+    import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
+
+    // A cell of the `{{ name }}` column.
+    let { value }: CustomColumnProps<{{ name }}Props, {{ name }}Value> = $props();
+</script>
+
+<span>{value ?? ''}</span>

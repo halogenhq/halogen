@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`display-port`,size:24,node:[[`path`,{d:`M2 12.167a2 2 0 0 0 .59 1.421`}],[`path`,{d:`m2.708 13.706 1.588 1.588`}],[`path`,{d:`M4.414 15.412a2 2 0 0 0 1.42.588`}],[`path`,{d:`M6 16h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v3`}],[`path`,{d:`M7 12h10`}]]};e.node;export{e as __iconData};
