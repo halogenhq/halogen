@@ -232,7 +232,7 @@ func TestALoginsOtherSpellingsShareItsLimit(t *testing.T) {
 	if sixth := logIn(guest, "admin", "ada", "password", false); !isThrottled(sixth) {
 		t.Errorf("the sixth attempt answers %d: %s", sixth.Status, sixth.Body)
 	}
-	logIn(guest, "admin", "eve", "wrong", false).AssertInvalidMessage("username", "These credentials do not match our records.")
+	logIn(guest, "admin", "eve", "wrong", false).AssertInvalidMessage("username", "Your login details are wrong. Check them and try again.")
 }
 
 func TestAResetsAndASignUpsOtherSpellingsShareTheirLimit(t *testing.T) {

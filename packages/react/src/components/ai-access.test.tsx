@@ -81,12 +81,12 @@ describe('AiAccess', () => {
         render(<AiAccess state={state()} />);
         fireEvent.click(screen.getByRole('button', { name: 'New token' }));
 
-        expect((screen.getByRole('checkbox', { name: 'Read' }) as HTMLButtonElement).getAttribute('aria-checked')).toBe(
-            'true',
-        );
-        expect(screen.queryByRole('checkbox', { name: 'Write' })).toBeNull();
+        expect(
+            (screen.getByRole('checkbox', { name: 'View records' }) as HTMLButtonElement).getAttribute('aria-checked'),
+        ).toBe('true');
+        expect(screen.queryByRole('checkbox', { name: 'Create and edit records' })).toBeNull();
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Claude Code' } });
-        fireEvent.click(screen.getByRole('radio', { name: 'Chosen resources' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Only these' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Posts' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Comments' }));
         fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
@@ -106,7 +106,7 @@ describe('AiAccess', () => {
             }),
         );
         expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe(created.plainText);
-        expect((screen.getByLabelText('MCP server URL') as HTMLInputElement).value).toBe(created.mcpUrl);
+        expect((screen.getByLabelText('Address for AI apps') as HTMLInputElement).value).toBe(created.mcpUrl);
         expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
     });
 
@@ -126,13 +126,13 @@ describe('AiAccess', () => {
                 })}
             />,
         );
-        expect(screen.getByText('Read · All resources · The Anvil')).toBeTruthy();
+        expect(screen.getByText('View records · Everything you can open · The Anvil')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'New token' }));
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Digest script' } });
         fireEvent.click(screen.getByRole('radio', { name: 'Chosen tenants' }));
         fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
-        expect(screen.getByText('Choose at least one tenant, or all of them.')).toBeTruthy();
+        expect(screen.getByText('Choose at least one tenant')).toBeTruthy();
         expect(request).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByRole('checkbox', { name: 'The Forge' }));
@@ -143,7 +143,7 @@ describe('AiAccess', () => {
         );
     });
 
-    it('shows the token of a panel that serves its HTTP API alone without an MCP server URL', async () => {
+    it('shows the token of a panel that serves its HTTP API alone without an address for AI apps', async () => {
         const apiOnly = { plainText: created.plainText, token: created.token };
         const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(apiOnly) }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -154,7 +154,7 @@ describe('AiAccess', () => {
 
         await waitFor(() => expect(screen.getByRole('heading', { name: 'Token created' })).toBeTruthy());
         expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe(created.plainText);
-        expect(screen.queryByLabelText('MCP server URL')).toBeNull();
+        expect(screen.queryByLabelText('Address for AI apps')).toBeNull();
     });
 
     it("marks New token's Name required and closes it from Cancel", async () => {
@@ -295,11 +295,11 @@ describe('AiAccess', () => {
             connectedAt: '2026-12-09T03:00:00Z',
         };
         render(<AiAccess state={state({ tokensUrl: undefined, newToken: undefined, clients: [claude] })} />);
-        expect(screen.queryByText('Personal access tokens')).toBeNull();
+        expect(screen.queryByText('Access tokens')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
         expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
-        expect(screen.getByText('MCP server · Read', { exact: false })).toBeTruthy();
-        expect(screen.getByText('HTTP API · Read, Write', { exact: false })).toBeTruthy();
+        expect(screen.getByText('MCP server · View records', { exact: false })).toBeTruthy();
+        expect(screen.getByText('HTTP API · View records, Create and edit records', { exact: false })).toBeTruthy();
         expect(screen.getByText('Connected 9 Dec 2026', { exact: false })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Revoke Claude' }));
         fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));

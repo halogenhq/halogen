@@ -59,8 +59,14 @@ pub fn panel() -> Panel<User> {
     // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
     let panel = Panel::new(ability!(AdminPolicy::view_panel))
         .renderer::<React>()
-        // The sections' swatches, as the theme's chart colors draw their series.
-        .colors(Colors::new().register("teal", "#1d9999").register("orange", "#d27908"))
+        // The sections' swatches, as the theme's chart colors draw their series, and the logo's color, which draws the
+        // meetups on their calendar.
+        .colors(
+            Colors::new()
+                .register("teal", "#1d9999")
+                .register("orange", "#d27908")
+                .register("chlorine", "#c9f31d"),
+        )
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -178,7 +184,7 @@ pub fn panel() -> Panel<User> {
         .error_notification(
             StatusCode::PAYLOAD_TOO_LARGE,
             "Too large to save",
-            "Images must be under 16 MB: export a smaller one and try again.",
+            "Images must be under 16 MB: export a smaller one and try again",
         )
         .database_notifications::<DatabaseNotification>()
         // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in

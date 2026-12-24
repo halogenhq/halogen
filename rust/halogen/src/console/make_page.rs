@@ -656,7 +656,7 @@ mod tests {
             "{test}"
         );
         assert!(
-            test.contains(r#".assert_notified(Status::Success, "Saved.");"#),
+            test.contains(r#".assert_notified(Status::Success, "Saved");"#),
             "{test}"
         );
         assert!(!test.contains("{{"), "{test}");

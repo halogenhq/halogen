@@ -21,7 +21,7 @@ it('shows an editor why they can\'t change an admin\'s', function () {
     actAs(Role::Editor);
     $admin = User::query()->where('role', Role::Admin)->firstOrFail();
 
-    get("/admin/forge/staff/{$admin->id}/contact-details")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('page.submitDenial', 'Only admins edit another admin.'));
+    get("/admin/forge/staff/{$admin->id}/contact-details")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('page.submitDenial', 'Only admins edit another admin'));
     patchJson("/admin/forge/staff/{$admin->id}/contact-details", ['email' => 'moved@example.com'])->assertForbidden();
 });
 

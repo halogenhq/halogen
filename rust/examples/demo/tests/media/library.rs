@@ -472,7 +472,7 @@ async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<(
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "The editors keep the articles' images.");
+            .assert_notified(Status::Danger, "The editors keep the articles' images");
         app.halogen()
             .tenant(&forge)
             .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())

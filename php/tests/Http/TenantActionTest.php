@@ -56,9 +56,9 @@ it("runs a bulk action on the open tenant's records alone", function () {
     $in = fn (int $issue): array => Article::query()->where('issue_id', $issue)->orderBy('id')->pluck('id')->all();
 
     runIn('articles/bulk-actions/move-selected', ['keys' => [(string) $their[0], (string) $own[0]], 'input' => ['issue_id' => $autumn->id]])->assertStatus(302);
-    expect(toasted()['title'])->toBe('Move selected: done for 1, skipped 1.')->and($in($autumn->id))->toBe([$own[0]])->and($in($theirs->id))->toBe($their);
+    expect(toasted()['title'])->toBe('Move selected: done for 1, skipped 1')->and($in($autumn->id))->toBe([$own[0]])->and($in($theirs->id))->toBe($their);
     runIn('articles/bulk-actions/move-selected', ['all' => true, 'input' => ['number' => $theirs->id]]);
-    expect(toasted()['title'])->toBe('Move selected: done for 0, skipped 2.')->and($in($theirs->id))->toBe($their)->and($in($spring->id))->toBe([$own[1]]);
+    expect(toasted()['title'])->toBe('Move selected: done for 0, skipped 2')->and($in($theirs->id))->toBe($their)->and($in($spring->id))->toBe([$own[1]]);
 });
 
 it('gives a copy to the open tenant', function () {

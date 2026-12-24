@@ -276,7 +276,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Lets the users whom [`HasImpersonation::can_impersonate`] allows act as others through
     /// [`ImpersonateAction`](crate::action::ImpersonateAction), on a resource of the panel's users:
-    /// the session keeps the impersonator's key, every page shows a banner with "Stop impersonating",
+    /// the session keeps the impersonator's key, every page shows a banner with "Return to your account",
     /// and starting and stopping dispatch [`ImpersonationStarted`](crate::events::ImpersonationStarted)
     /// and [`ImpersonationStopped`](crate::events::ImpersonationStopped).
     pub fn impersonation(mut self) -> Self

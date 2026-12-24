@@ -320,7 +320,7 @@ async fn a_logins_other_spellings_share_its_limit(app: Application) {
     assert!(is_throttled(&sixth, "username"), "{}", sixth.text());
     login(&app, "eve", "wrong")
         .await
-        .assert_invalid_messages(&[("username", "These credentials do not match our records.")]);
+        .assert_invalid_messages(&[("username", "Your login details are wrong. Check them and try again.")]);
 }
 
 #[laravel::test(app = create)]

@@ -24,7 +24,7 @@ impl BulkAction<PostResource> for PublishSelected {
             .label("Publish")
             .past_label("Published")
             .requires_confirmation()
-            .modal_description("Readers see the selected posts that are ready at once.")
+            .modal_description("Only posts that are ready are published")
             .deselect_records_after_completion()
             .rate_limit(Limit::per_minute(10))
             .visible_with(|post| !post.published)

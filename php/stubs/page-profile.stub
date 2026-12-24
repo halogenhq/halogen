@@ -38,7 +38,7 @@ class {{ class }} extends FormPage
             TextInput::make($data->input('current_password'))
                 ->password()
                 ->currentPassword()
-                ->hint(__('Needed to change your email address.'))
+                ->hint(__('Required to change your email'))
                 ->requiredWhen(field($data->email)->eq($this->user->email ?? '')->not()),
         ]);
     }

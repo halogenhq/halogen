@@ -139,7 +139,7 @@ type GlobalSearch struct {
 // Impersonation is another user's acting as the logged-in user, which every page's banner shows
 // with a way to stop.
 type Impersonation struct {
-	// StopURL is where "Stop impersonating" sends its `DELETE`.
+	// StopURL is where "Return to your account" sends its `DELETE`.
 	StopURL string `json:"stopUrl"`
 }
 

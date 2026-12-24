@@ -72,7 +72,7 @@ func TestAWritersScriptFilesAPostAndNeverSavesOverAnotherSave(t *testing.T) {
 
 	_, err = posts.Update(ctx, filed.Key, read.Version, map[string]any{"title": "Pin"})
 	stale, ok := errors.AsType[*halogen.StaleRecordError](err)
-	if !ok || web.StatusOf(err) != http.StatusConflict || err.Error() != "The post changed since you opened it." {
+	if !ok || web.StatusOf(err) != http.StatusConflict || err.Error() != "The post has changed. Reload and try again." {
 		t.Fatalf("a save over another answers %v", err)
 	}
 	if title := string(stale.Values["title"]); title != `"Pinning, in practice"` || stale.Version == read.Version {
@@ -148,7 +148,7 @@ func TestEachRefusalSaysWhyAndWritesNothing(t *testing.T) {
 		posts.CheckDelete(ctx, key, schema.RecordVersion{}),
 		posts.Delete(ctx, key, schema.RecordVersion{}),
 	} {
-		if denial, ok := errors.AsType[*auth.Denial](err); !ok || denial.Message != "Unpublish the post before deleting it." {
+		if denial, ok := errors.AsType[*auth.Denial](err); !ok || denial.Message != "Unpublish the post before deleting it" {
 			t.Errorf("a delete of a published post answers %v", err)
 		}
 	}

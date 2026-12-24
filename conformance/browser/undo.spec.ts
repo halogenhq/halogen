@@ -44,7 +44,7 @@ test('a moderator approves the selected comments, then undoes it from the toast'
         'both rows show the comments approved before the server answers',
     ).toHaveCount(2);
     release();
-    const approved = toast(page, 'Duyệt: đã xong 2.', 'Thông báo');
+    const approved = toast(page, 'Duyệt: đã xong 2', 'Thông báo');
     await approved.waitFor();
     await expect(
         page.getByText('Không có bình luận nào khớp'),
@@ -52,7 +52,7 @@ test('a moderator approves the selected comments, then undoes it from the toast'
     ).toBeVisible();
 
     await approved.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
-    await toast(page, 'Đã hoàn tác.', 'Thông báo').waitFor();
+    await toast(page, 'Đã hoàn tác', 'Thông báo').waitFor();
     await expect(approved, 'the undo closes the toast that offered it').toHaveCount(0);
     await expect(rows(page), 'the comments are pending again').toHaveCount(2);
 });

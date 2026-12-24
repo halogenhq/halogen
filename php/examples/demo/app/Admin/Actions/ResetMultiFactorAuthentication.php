@@ -31,12 +31,12 @@ final class ResetMultiFactorAuthentication extends Action
     public function definition(Definition $action): Definition
     {
         return $action
-            ->label(__('Reset multi-factor authentication'))
-            ->pastLabel(__('Reset their multi-factor authentication'))
+            ->label(__('Reset two-factor authentication'))
+            ->pastLabel(__('Reset their two-factor authentication'))
             ->icon(Icon::ShieldOff)
             ->color(Color::Danger)
             ->requiresConfirmation()
-            ->modalDescription(__('They set up a new second factor as they next log in.'))
+            ->modalDescription(__('They set it up again at their next login'))
             ->visibleUsing(fn (User $member): bool => $member->hasSecondFactor());
     }
 
@@ -44,6 +44,6 @@ final class ResetMultiFactorAuthentication extends Action
     {
         $record->resetMultiFactorAuthentication();
 
-        return ActionResult::success(__(":name's multi-factor authentication is off.", ['name' => $record->name]));
+        return ActionResult::success(__("Two-factor authentication reset for :name", ['name' => $record->name]));
     }
 }

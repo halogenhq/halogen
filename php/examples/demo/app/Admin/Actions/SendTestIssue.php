@@ -44,6 +44,6 @@ final class SendTestIssue extends Action
         assert($user instanceof User);
         $user->notify((new IssueEmail($record))->afterCommit());
 
-        return ActionResult::success(__('Test sent to :email.', ['email' => $user->email]));
+        return ActionResult::success(__('Test sent to :email', ['email' => $user->email]));
     }
 }

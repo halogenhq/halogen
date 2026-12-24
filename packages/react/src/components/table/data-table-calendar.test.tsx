@@ -27,7 +27,7 @@ beforeEach(() => {
     } as unknown as ReturnType<typeof usePage>);
 });
 
-function renderCalendar(view: string, width: number) {
+function renderCalendar(view: string, width: number, color?: string) {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     const resource = {
         version: 1,
@@ -38,7 +38,7 @@ function renderCalendar(view: string, width: number) {
         recordRouteKeyName: 'id',
         recordTitleAttribute: 'title',
         table: {
-            calendar: { start: 'starts_at', end: 'ends_at' },
+            calendar: { start: 'starts_at', end: 'ends_at', color },
             columns: [{ component: 'TextColumn', name: 'title', label: 'Title', sortable: false, toggleable: false }],
             filters: [],
             filtersLayout: 'dropdown',
@@ -77,6 +77,19 @@ describe('DataTableCalendar', () => {
         renderCalendar('month', 1100);
         expect((await screen.findByText('Async Rust in anger')).className).toContain('whitespace-normal');
         expect(screen.getByText('6:00pm')).toBeTruthy();
+    });
+
+    it("draws the events and a narrow month's dots in the calendar's colour, the primary unless it has one", async () => {
+        const event = async () => (await screen.findByText('Async Rust in anger')).closest('[data-event]')!;
+        renderCalendar('month', 1100);
+        expect((await event()).className).toContain('color-primary');
+        cleanup();
+        renderCalendar('month', 1100, 'custom:chlorine');
+        expect((await event()).className).toContain('custom-color-chlorine');
+        cleanup();
+        renderCalendar('month', 366, 'custom:chlorine');
+        const day = await screen.findByRole('link', { name: /December 31, 2026/ });
+        expect(day.querySelector('[data-dot]')!.className).toContain('custom-color-chlorine');
     });
 
     it("marks a narrow month's days, and a press opens the day in the agenda", async () => {

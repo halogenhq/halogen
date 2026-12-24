@@ -19,7 +19,7 @@ import {
     useZoneNote,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { FieldHeading } from '@/components/fields/field-label';
+import { FieldHeading, InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
@@ -59,10 +59,12 @@ export function DateRangePickerField({
     const lone = typed.shown === shown && range === null && typed.start !== typed.end;
     const note = () => setTyped({ shown, start: !!inputs.current.start?.value, end: !!inputs.current.end?.value });
     const disabled = start.disabled && end.disabled;
+    const startInside = useLabelInside(start.component);
+    const endInside = useLabelInside(end.component);
     const readOnly = start.component.readOnly ?? undefined;
     const ends = [
-        { field: start, parts: startParts, change: changeStart, isEnd: false },
-        { field: end, parts: endParts, change: changeEnd, isEnd: true },
+        { field: start, parts: startParts, change: changeStart, isEnd: false, labelInside: startInside },
+        { field: end, parts: endParts, change: changeEnd, isEnd: true, labelInside: endInside },
     ];
 
     return (
@@ -92,7 +94,7 @@ export function DateRangePickerField({
                 controller={controller}
             >
                 <div ref={setRow} data-slot="date-range" className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                    {ends.map(({ field, parts, change, isEnd }) => {
+                    {ends.map(({ field, parts, change, isEnd, labelInside }) => {
                         // Each end's button is named by its own field, as its input is: the range's label heads both.
                         const chooseLabel = t('forms.fields.date.choose', { label: field.component.label });
                         const empty = lone && (isEnd ? typed.start : typed.end);
@@ -110,9 +112,10 @@ export function DateRangePickerField({
                                 data-halogen-state={error ? 'invalid' : 'valid'}
                                 className="flex min-w-0 flex-col gap-2"
                             >
-                                <FieldHeading component={field.component} id={field.id} />
+                                {!labelInside && <FieldHeading component={field.component} id={field.id} />}
                                 <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
                                     <InputGroup className="max-w-(--input-width)" style={inputWidth(field.component)}>
+                                        {labelInside && <InsideLabel label={field.component.label} id={field.id} />}
                                         <DateInput
                                             end={isEnd}
                                             ref={(input) => {

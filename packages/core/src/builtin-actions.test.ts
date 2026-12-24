@@ -20,8 +20,8 @@ describe('the words of a built-in action', () => {
         expect(builtinLabel(action('delete'), t)).toBe('Xóa');
         expect(builtinLabel(action('delete', { label: 'Xóa' }), t)).toBe('Xóa');
         expect(builtinLabel(action('delete', { label: 'Thanh lý' }), t)).toBeUndefined();
-        expect(builtinLabel(action('replicate', { label: 'Replicate' }), t)).toBe('Nhân bản');
-        expect(builtinLabel(action('replicate', { label: 'Duplicate' }), t)).toBeUndefined();
+        expect(builtinLabel(action('replicate', { label: 'Duplicate' }), t)).toBe('Nhân bản');
+        expect(builtinLabel(action('replicate', { label: 'Copy to June' }), t)).toBeUndefined();
         expect(builtinLabel(action('publish'), t)).toBeUndefined();
         expect(builtinLabel(action('create', { label: 'New order' }), t, 'order')).toBe(
             t('resources.actions.new', { label: 'order' }),

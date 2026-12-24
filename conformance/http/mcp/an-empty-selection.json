@@ -94,7 +94,7 @@
                         "isError": true,
                         "structuredContent": {
                             "error": "empty",
-                            "message": "Không có bản ghi nào được chọn, nên không có gì chạy."
+                            "message": "Chưa chọn gì. Chọn một bản ghi trước."
                         },
                         "$etc": true
                     }
@@ -141,7 +141,7 @@
                         "isError": true,
                         "structuredContent": {
                             "error": "empty",
-                            "message": "Không có bản ghi nào được chọn, nên không có gì chạy."
+                            "message": "Chưa chọn gì. Chọn một bản ghi trước."
                         },
                         "$etc": true
                     }
@@ -189,7 +189,7 @@
                         "isError": true,
                         "structuredContent": {
                             "error": "empty",
-                            "message": "Không có bản ghi nào được chọn, nên không có gì chạy."
+                            "message": "Chưa chọn gì. Chọn một bản ghi trước."
                         },
                         "$etc": true
                     }

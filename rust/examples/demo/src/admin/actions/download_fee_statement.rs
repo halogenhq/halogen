@@ -28,7 +28,7 @@ impl Action<StaffResource> for DownloadFeeStatement {
         Ok(if PostPolicy::view_fee(user) {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins see what the magazine pays."))
+            Access::deny(lang::get!("Only admins see what the magazine pays"))
         })
     }
 

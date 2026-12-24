@@ -125,7 +125,7 @@ it('threads replies one level deep, and refuses one to a message that is gone', 
     $first = idOf(says(threadOf($dispatch)));
     $reply = idOf(says(threadOf($dispatch), to: $first));
     says(threadOf($dispatch), to: $reply)->assertCreated()->assertJsonPath('message.parentId', $first);
-    says(threadOf($other), to: $first)->assertUnprocessable()->assertJsonPath('message', 'The message that this replies to is gone.');
+    says(threadOf($other), to: $first)->assertUnprocessable()->assertJsonPath('message', 'The message you\'re replying to was deleted');
     deleteJson(threadOf($dispatch)."/{$first}")->assertNoContent();
     says(threadOf($dispatch), to: $first)->assertUnprocessable();
 

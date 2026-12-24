@@ -89,7 +89,7 @@ final class MediaResource extends Resource
             // The editor of an article alone uploads the picture.
             FileUpload::make($image->image)->label(__('Image'))->image()->disk('local')->panelLayout(PanelLayout::Grid)->openable()->disabled()->withoutDeletingFilesWithRecord(),
             TextInput::make($image->name)->label(__('File name'))
-                ->helperText(__('Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.'))
+                ->helperText(__('For example, hanoi-meetup-stage.jpg'))
                 ->required()->maxLength(255),
         ]);
     }

@@ -120,5 +120,5 @@ impl halogen::RelationManagerHooks for MeetupIssuesRelationManager {
 
 /// The readers have a sent issue already, so its lead stays as it went out.
 fn sent(issue: &Issue) -> Option<String> {
-    (issue.status == IssueStatus::Sent).then(|| lang::get!("This issue has been sent, so it can't change."))
+    (issue.status == IssueStatus::Sent).then(|| lang::get!("This issue has been sent, so it can't change"))
 }

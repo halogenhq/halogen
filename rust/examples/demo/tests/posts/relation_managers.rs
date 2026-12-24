@@ -74,7 +74,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Attached.");
+        .assert_notified(Status::Success, "Added");
     let page = tags.page().acting_as_past_challenge(&editor).await.assert_halogen();
     let mut shown = titles(&page, &tags.prop(), "name");
     shown.sort();
@@ -298,14 +298,14 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors curate the tags.");
+        .assert_notified(Status::Danger, "The editors curate the tags");
     tags.link::<AttachAction>([laravel.id])
         .acting_as_past_challenge(&author)
         .from(&from)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The editors curate the tags.");
+        .assert_notified(Status::Danger, "The editors curate the tags");
     assert_eq!(linked(&post).await?, ["Rust"], "the join table is unchanged");
     events.assert_not_dispatched::<ActionRan>();
     Ok(())

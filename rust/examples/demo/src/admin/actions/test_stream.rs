@@ -36,7 +36,7 @@ impl FormAction<Meetup> for TestStream {
         else {
             return Err(laravel::abort_with(
                 422,
-                lang::get!("Enter the stream's https:// address first."),
+                lang::get!("Enter the stream's https:// address first"),
             ));
         };
         let answers = client::head(url)
@@ -45,7 +45,7 @@ impl FormAction<Meetup> for TestStream {
             .await
             .is_ok_and(|response| response.successful());
         let notification = if answers {
-            Notification::new(lang::get!("The stream answers.")).status(Status::Success)
+            Notification::new(lang::get!("The stream answers")).status(Status::Success)
         } else {
             Notification::new(lang::get!(
                 "The stream doesn't answer. Check its address, or start the broadcast."

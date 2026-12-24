@@ -41,13 +41,13 @@ final class SubscriberPolicy
     {
         return in_array($user->role, [Role::Admin, Role::Moderator], true)
             ? Response::allow()
-            : Response::deny(__('Only admins and moderators export the mailing list.'));
+            : Response::deny(__('Only admins and moderators export the mailing list'));
     }
 
     private function manages(User $user): Response
     {
         return $user->role->canModerate()
             ? Response::allow()
-            : Response::deny(__("Readers' addresses are private."));
+            : Response::deny(__("Readers' addresses are private"));
     }
 }

@@ -99,7 +99,7 @@ func Meetups() *Resource[models.Meetup] {
 								Timezone(meetupZone).
 								MinutesStep(15).
 								BeforeOrEqual(&m.StartsAt).
-								HelperText("Registration closes by the start."),
+								HelperText("No later than the start"),
 							form.NewToggle(&m.Online).Default(false).ColumnSpanFull(),
 							form.NewSelect(&m.VenueID).
 								Relationship(&m.Venue, "name").
@@ -120,7 +120,7 @@ func Meetups() *Resource[models.Meetup] {
 								// The organiser checks the stream answers before sharing
 								// its address.
 								form.NewCallout("Online meetups are recorded").
-									Description("Attendees agree to the recording when they join the stream.").
+									Description("Attendees agree to the recording when they join the stream").
 									Status(schema.StatusInfo).
 									FooterActions(action.NewFormAction(TestStream{})),
 								form.NewTextInput(&m.StreamURL).
@@ -153,8 +153,7 @@ func Meetups() *Resource[models.Meetup] {
 								MaxSize(20_480).
 								StoreFileNamesIn(&m.SlideNames).
 								Downloadable().
-								Openable().
-								HelperText("The speakers' decks, after the meetup."),
+								Openable(),
 							form.NewHidden(&m.SlideNames),
 							// The night's photos, which the event page shows after the
 							// meetup, in the organiser's order.
@@ -174,7 +173,7 @@ func Meetups() *Resource[models.Meetup] {
 							// The organiser sees at once when the sponsors' seats leave none
 							// for public registration.
 							form.NewCallout("Sponsors hold every seat").
-								Description("Public registration has no seats left until the capacity grows.").
+								Description("Public registration has no seats left until the capacity grows").
 								Status(schema.StatusWarning).
 								VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
 								ColumnSpanFull(),
@@ -209,7 +208,7 @@ func Meetups() *Resource[models.Meetup] {
 								Default([]string{"vi"}),
 							form.NewCheckboxList(&m.Audiences).
 								EnumOptions(models.Audiences...).
-								Descriptions(byValue(models.Audiences, models.Audience.Description)).
+								Descriptions(descriptionsOf(models.Audiences, models.Audience.Description)).
 								BulkToggleable(),
 						),
 						form.NewSection("Discovery").Schema(
@@ -225,7 +224,7 @@ func Meetups() *Resource[models.Meetup] {
 								Color(schema.ColorInfo).
 								MaxItems(6).
 								TagRules(rule.AlphaDash, rule.Max(30)),
-							form.NewSeparatedTagsInput(&m.Keywords, ",").HelperText("The event page's meta keywords."),
+							form.NewSeparatedTagsInput(&m.Keywords, ","),
 						),
 					),
 				),
@@ -437,7 +436,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		Searchable(table.NewRelatedSearch(&m.Venue, "city"), table.NewRelatedSearch(&m.AgendaItems, "title")).
 		// Organisers spread the nights over the month, and drag one to the
 		// day that the venue has free.
-		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title)).
+		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
 }
 
@@ -480,7 +479,7 @@ func nearForm(n *Near) *form.Form {
 			MinValue(1).
 			MaxValue(1000).
 			Suffix("km").
-			HelperText("To each side of the pin, so a corner reaches a little farther."),
+			HelperText("Measured from the pin"),
 	)
 }
 
@@ -565,13 +564,15 @@ func agenda(m *models.Meetup) *form.Repeater {
 
 // byValue gives each of values what of says of it, keyed as a field's
 // colors, icons and descriptions are.
-func byValue[E ~string, V any](values []E, of func(E) V) map[string]V {
-	keyed := make(map[string]V, len(values))
+func descriptionsOf[E ~string](values []E, of func(E) string) map[string]string {
+	descriptions := make(map[string]string, len(values))
 	for _, value := range values {
-		keyed[string(value)] = of(value)
+		if description := of(value); description != "" {
+			descriptions[string(value)] = description
+		}
 	}
 
-	return keyed
+	return descriptions
 }
 
 func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {
@@ -604,7 +605,7 @@ func nextMonth() *action.ReplicateAction {
 
 	return action.NewReplicateAction().
 		Label("Duplicate as next month's meetup").
-		ModalDescription("The copy starts a month later, without this meetup's slides, photos and agenda.").
+		ModalDescription("Slides, photos and agenda aren't copied").
 		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Photos} }).
 		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()

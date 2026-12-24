@@ -18,7 +18,7 @@ import (
 // a token that they send.
 func apiAccess(u *models.User) form.Component {
 	return form.NewSection("API access").
-		Description("The magazine's API reads the token.").
+		Description("The magazine's API reads the token").
 		Icon(schema.IconLock).
 		VisibleFor(policies.ManageAPITokens).
 		Schema(
@@ -26,7 +26,7 @@ func apiAccess(u *models.User) form.Component {
 				Label("API token").
 				MinLength(32).
 				MaxLength(255).
-				HelperText("A regenerated token takes effect once saved.").
+				HelperText("A regenerated token takes effect once saved").
 				SuffixAction(action.NewFormAction(RegenerateAPIToken{})).
 				SuffixAction(action.NewCopyClientAction("Copy", &u.APIToken).Icon(schema.IconCopy)),
 		)
@@ -45,7 +45,7 @@ func (RegenerateAPIToken) Definition(d *action.Definition[models.User, struct{}]
 		IconButton().
 		RequiresConfirmation().
 		ModalHeading("Regenerate the API token").
-		ModalDescription("Apps that use the current token stop working once you save.")
+		ModalDescription("Apps that use the current token stop working once you save")
 }
 
 // Authorize lets the admins alone replace a token.

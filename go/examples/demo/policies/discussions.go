@@ -19,5 +19,5 @@ var DiscussPost = ability.NewRecord("PostPolicy", "discuss", func(ctx context.Co
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "The post's writer and the editors discuss it."))
+	return auth.Deny(lang.Get(ctx, "The post's writer and the editors discuss it"))
 })

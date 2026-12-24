@@ -191,7 +191,7 @@ impl halogen::ResourceHooks for CommentResource {
             // tab holds, those that the moderator hasn't reached yet too.
             .default_group(Group::date(Comment::created_at).label("Received").descending())
             .empty_state_heading("No comments yet")
-            .empty_state_description("Comments show here once a reader writes one.")
+            .empty_state_description("Comments show here once a reader writes one")
             .empty_state_icon(Icon::MessageSquare)
             .live_on_channel::<CommentPosted>("comments.{tenant}")
             .poll(Duration::from_secs(30))

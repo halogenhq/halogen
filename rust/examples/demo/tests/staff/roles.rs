@@ -80,7 +80,7 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(halogen::Status::Success, "Role changed.");
+        .assert_notified(halogen::Status::Success, "Role changed");
     assert_eq!(User::find_or_fail(writer.id).await?.role, Role::Editor);
     Ok(())
 }

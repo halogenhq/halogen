@@ -77,7 +77,7 @@ A user may try five times a minute. This stops someone at an unlocked computer f
 
 Some fields of your form may deserve the same care, such as the email address. Add a password field and call :rust[`current_password`]:go[`CurrentPassword`]:php[`currentPassword`] on it. Halogen then compares what the user types with their password:
 
-::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs" preview="A profile form with Name holding Olivia Martin, Email holding admin@example.com and an empty Current password field with the hint Needed to change your email address."'}
+::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs" preview="A profile form with Name holding Olivia Martin, Email holding admin@example.com and an empty Current password field with the hint Required to change your email"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/email-change/admin/profile.go#users-and-access/profile/2]{meta='title="admin/profile.go"'}
 

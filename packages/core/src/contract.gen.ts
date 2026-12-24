@@ -1522,7 +1522,7 @@ export interface Flash {
      */
     recoveryCodes?: string[];
     /**
-     * The toasts to show, in the order the request sent them, such as a save's "Created." and the
+     * The toasts to show, in the order the request sent them, such as a save's "Created" and the
      * toast of the resource's `after_create` hook beside it.
      */
     toasts?: Notification[];
@@ -13315,6 +13315,10 @@ export interface QueryConstraint {
  */
 export interface Calendar {
     /**
+     * The color of the records on the days, `primary` unless set.
+     */
+    color?: Color;
+    /**
      * The view that opens when the query names none, the month unless set.
      */
     defaultView?: CalendarView;
@@ -14091,7 +14095,7 @@ export interface FormStatePatch {
     };
 }
 /**
- * A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
+ * A message shown to the user as a toast, such as "Saved", or kept in their notifications.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Notification".
@@ -14563,7 +14567,7 @@ export interface Table {
      */
     countLimit?: number;
     /**
-     * Whether the create page offers "Create & create another".
+     * Whether the create page offers "Create and add another".
      */
     createAnother?: boolean;
     /**
@@ -15929,7 +15933,7 @@ export interface Auth {
  */
 export interface Impersonation {
     /**
-     * Where "Stop impersonating" sends its `DELETE`.
+     * Where "Return to your account" sends its `DELETE`.
      */
     stopUrl: string;
 }

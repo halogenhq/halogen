@@ -62,6 +62,7 @@ use Halogen\Resource;
 use Halogen\ResourceRelationManager;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
@@ -184,7 +185,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->timezone(self::TIMEZONE)
                             ->minutesStep(15)
                             ->beforeOrEqual($meetup->starts_at)
-                            ->helperText(__('Registration closes by the start.')),
+                            ->helperText(__('No later than the start')),
                         Toggle::make($meetup->online)->columnSpanFull(),
                         Select::relationship($meetup->venue->name)
                             ->label(__('Venue'))
@@ -202,7 +203,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             })
                             ->columnSpanFull(),
                         Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
-                            Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream.'))->status(Status::Info)->footerActions([TestStream::class]),
+                            Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream'))->status(Status::Info)->footerActions([TestStream::class]),
                             TextInput::make($meetup->stream_url)
                                 ->label(__('Stream URL'))
                                 ->url()
@@ -233,7 +234,6 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->storeFileNamesIn($meetup->slide_names)
                             ->downloadable()
                             ->openable()
-                            ->helperText(__("The speakers' decks, after the meetup."))
                             ->columnSpanFull(),
                         Hidden::make($meetup->slide_names),
                     ]),
@@ -244,7 +244,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled())->columnSpanFull(),
                         // The organiser sees at once when the sponsors leave no seat for public registration.
                         Callout::make(__('Sponsors hold every seat'))
-                            ->description(__('Public registration has no seats left until the capacity grows.'))
+                            ->description(__('Public registration has no seats left until the capacity grows'))
                             ->status(Status::Warning)
                             ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
                             ->columnSpanFull(),
@@ -293,7 +293,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->color(Color::Info)
                             ->maxItems(6)
                             ->tagRules('alpha_dash', 'max:30'),
-                        TagsInput::separated($meetup->keywords, ',')->helperText(__("The event page's meta keywords.")),
+                        TagsInput::separated($meetup->keywords, ','),
                     ]),
                 ]),
             ]),
@@ -396,7 +396,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         ->minValue(1)
                         ->maxValue(1000)
                         ->suffix('km')
-                        ->helperText(__('To each side of the pin, so a corner reaches a little farther.')),
+                        ->helperText(__('Measured from the pin')),
                 ])
                     ->label(__('Near a place'))
                     ->queryUsing(self::near(...))
@@ -405,7 +405,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ]),
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
-            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title))
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine')))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
@@ -520,7 +520,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     {
         return ReplicateAction::make()
             ->label(__("Duplicate as next month's meetup"))
-            ->modalDescription(__("The copy starts a month later, without this meetup's slides, photos and agenda."))
+            ->modalDescription(__("Slides, photos and agenda aren't copied"))
             ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
                 ...$values,
                 'starts_at' => $meetup->starts_at->addMonthNoOverflow(),

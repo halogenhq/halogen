@@ -39,7 +39,7 @@ final class ProfilePage extends FormPage
             TextInput::make($data->input('current_password'))
                 ->password()
                 ->currentPassword()
-                ->hint('Needed to change your email address.')
+                ->hint('Required to change your email')
                 ->requiredWhen(field($data->email)->eq($this->user->email ?? '')->not()),
         ]);
     }

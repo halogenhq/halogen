@@ -41,7 +41,7 @@ impl AdminPolicy {
         if user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
             Access::allow()
         } else {
-            Access::deny(lang::get!("The editors keep the publication's settings."))
+            Access::deny(lang::get!("The editors keep the publication's settings"))
         }
     }
 
@@ -59,7 +59,7 @@ impl AdminPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins invite staff."))
+            Access::deny(lang::get!("Only admins invite staff"))
         }
     }
 
@@ -68,10 +68,10 @@ impl AdminPolicy {
     pub fn delete_own_account(user: &User) -> Access {
         if user.role == Role::Contributor {
             Access::deny(lang::get!(
-                "A freelance writer deletes their account in the writers' portal."
+                "A freelance writer deletes their account in the writers' portal"
             ))
         } else {
-            Access::deny(lang::get!("An admin closes a staff account from the Staff list."))
+            Access::deny(lang::get!("An admin closes a staff account from the Staff list"))
         }
     }
 }

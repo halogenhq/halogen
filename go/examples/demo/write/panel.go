@@ -123,8 +123,8 @@ type byline struct {
 
 func signUpForm(p *byline) *form.Form {
 	return form.New(
-		form.NewCallout("Write for us").Description("Once you verify your email address, an editor adds you to the publications you write for.").Status(schema.StatusInfo),
-		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText("Printed under your articles."),
+		form.NewCallout("Write for us").Description("Once you verify your email address, an editor adds you to the publications you write for").Status(schema.StatusInfo),
+		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText("Shown under your articles"),
 		form.NewTextInput(&p.Email).Label("Địa chỉ email").Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername),
 	).Columns(1)
 }

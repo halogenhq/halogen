@@ -632,6 +632,7 @@ var scenes = map[string]func() resource{
 	"tables/calendar/1":                                         func() resource { return products().Form(calendar.ProductForm).Table(calendar.ProductsTable) },
 	"tables/calendar/end":                                       func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesTable) },
 	"tables/calendar/title":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesBySKUTable) },
+	"tables/calendar/color":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.GreenSalesTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),

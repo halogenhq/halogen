@@ -132,7 +132,7 @@ describe('ResourceForm', () => {
         const title = () => screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
         expect(title().value).toBe('Spring, rewritten');
 
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard' })));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard changes' })));
         expect(title().value).toBe('Spring');
         expect(remembered.get(key)).toBeNull();
 

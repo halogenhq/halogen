@@ -54,6 +54,6 @@ final class UploadSlides extends Action
             'slide_names' => [...$record->slide_names, ...$input->slide_names],
         ])->save();
 
-        return ActionResult::success(__('Slides uploaded.'));
+        return ActionResult::success(__('Slides uploaded'));
     }
 }

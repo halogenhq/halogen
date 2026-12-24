@@ -29,7 +29,7 @@ func (SubmitForReview) Definition(d *action.Definition[models.Post, struct{}]) *
 	return d.Label("Submit for review").PastLabel("Submitted it for review").
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
-			return i18n.LabelWith("The editors review “:title” before it's published.", "title", post.Title)
+			return i18n.LabelWith("The editors review “:title” before it's published", "title", post.Title)
 		})
 }
 
@@ -40,12 +40,12 @@ func (SubmitForReview) Authorize(ctx context.Context, user *models.User, post *m
 	case models.StageDraft:
 		return policies.UpdatePost(post)(ctx, user)
 	case models.StageInReview:
-		return auth.Deny(lang.Get(ctx, "The post is already in review."))
+		return auth.Deny(lang.Get(ctx, "The post is already in review"))
 	case models.StagePitch:
-		return auth.Deny(lang.Get(ctx, "An editor commissions a pitch before it's written."))
+		return auth.Deny(lang.Get(ctx, "An editor commissions a pitch before it's written"))
 	}
 
-	return auth.Deny(lang.Get(ctx, "The post is already reviewed."))
+	return auth.Deny(lang.Get(ctx, "The post is already reviewed"))
 }
 
 // Handle moves the draft to review.
@@ -54,5 +54,5 @@ func (SubmitForReview) Handle(ctx context.Context, post *models.Post, _ *models.
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Sent for review.")).Body(post.Title).Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Sent for review")).Body(post.Title).Status(schema.StatusSuccess)), nil
 }

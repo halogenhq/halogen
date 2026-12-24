@@ -98,12 +98,12 @@ describe('RepeaterField', () => {
         const handle = screen.getByRole('button', { name: 'Reorder Grace' });
         expect(document.getElementById(handle.getAttribute('aria-describedby')!)?.textContent).toMatch(/^Press Space/);
         fireEvent.keyDown(handle, { key: ' ' });
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Picked up Grace, position 2 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Picked up Grace, position 2 of 2'));
         fireEvent.keyDown(handle, { key: 'ArrowUp' });
         expect(store.current.values.members).toEqual([ada, grace]);
         fireEvent.keyDown(handle, { key: ' ' });
         expect(store.current.values.members).toEqual([grace, ada]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Grace at position 1 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Grace at position 1 of 2'));
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
     });
 
@@ -114,7 +114,7 @@ describe('RepeaterField', () => {
         fireEvent.keyDown(handle, { key: 'End' });
         fireEvent.keyDown(handle, { key: 'Escape' });
         expect(store.current.values.members).toEqual([ada, grace]);
-        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Moved Ada back to position 1 of 2.'));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Moved Ada back to position 1 of 2'));
     });
 
     it('moves, clones and deletes items with its buttons', async () => {
@@ -123,7 +123,7 @@ describe('RepeaterField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Move Grace up' }));
         expect(store.current.values.members).toEqual([grace, ada]);
         expect((document.getElementById('members.0.name') as HTMLInputElement).value).toBe('Grace');
-        fireEvent.click(screen.getByRole('button', { name: 'Clone Ada' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Duplicate Ada' }));
         expect(store.current.values.members).toEqual([grace, ada, ada]);
         expect(screen.queryByRole('button', { name: /^Clone/ })).toBeNull();
         fireEvent.click(screen.getAllByRole('button', { name: 'Delete Ada' })[0]);
@@ -140,7 +140,7 @@ describe('RepeaterField', () => {
         const instructions = document.activeElement?.getAttribute('aria-describedby');
         expect(document.getElementById(instructions!)?.textContent, 'the handle keeps its instructions').toBeTruthy();
         const { title, button } = vi.mocked(toast).mock.lastCall![0];
-        expect([title, button?.label]).toEqual(['Deleted Ada.', 'Undo']);
+        expect([title, button?.label]).toEqual(['Deleted Ada', 'Undo']);
         act(() => button!.onClick());
         expect(store.current.values.members).toMatchObject([ada, grace, { name: 'New member' }]);
         await waitFor(() => expect(document.activeElement?.id).toBe('members.0.name'));

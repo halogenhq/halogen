@@ -32,7 +32,7 @@ final class Feature extends Action
             ->iconUsing(fn (Post $post): Icon => $post->featured ? Icon::PinOff : Icon::Pin)
             ->colorUsing(fn (Post $post): Color => $post->featured ? Color::Gray : Color::Primary)
             ->authorizationNotification()
-            ->authorizationMessage(__('An editor features posts on the home page.'))
+            ->authorizationMessage(__('An editor features posts on the home page'))
             ->visibleUsing(fn (Post $post): bool => $post->published || $post->featured);
     }
 
@@ -40,6 +40,6 @@ final class Feature extends Action
     {
         $record->forceFill(['featured' => ! $record->featured])->save();
 
-        return ActionResult::success($record->featured ? __('Featured on the home page.') : __('Taken off the home page.'));
+        return ActionResult::success($record->featured ? __('Featured on the home page') : __('Taken off the home page'));
     }
 }

@@ -672,9 +672,9 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .await;
     emailed
         .assert_halogen()
-        .assert_notified(Status::Info, "Email is running in the background.");
+        .assert_notified(Status::Info, "Email is running in the background");
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.title == "Emailed 2 readers." && notification.status == Status::Success
+        notification.title == "Emailed 2 readers" && notification.status == Status::Success
     });
     mail.assert_queued_times::<Message>(1);
     mail.assert_queued_where::<Message>(|queued| {
@@ -734,7 +734,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Unsubscribe is running in the background.")
+        .assert_notified(Status::Info, "Unsubscribe is running in the background")
         .equals("queuedRuns.0.label", "Unsubscribe")
         .equals("queuedRuns.0.records", 250)
         .equals("queuedRuns.0.progress", 0)
@@ -759,7 +759,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
     assert_eq!(unsubscribed().await?, 250);
     assert_eq!(crate::records_told(&broadcasts), [100, 99, 50]);
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.title == "Unsubscribe: done for 249, skipped 1." && notification.status == Status::Warning
+        notification.title == "Unsubscribe: done for 249, skipped 1" && notification.status == Status::Warning
     });
     Ok(())
 }
@@ -849,7 +849,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     app.callback(finished).total_jobs(3).cancelled().finally().await?;
     assert_eq!(unsubscribed().await?, 100);
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.title == "Unsubscribe: done for 100, skipped 150."
+        notification.title == "Unsubscribe: done for 100, skipped 150"
             && notification
                 .body
                 .as_deref()
@@ -890,13 +890,13 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
     remind()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Remind pending readers is running in the background.")
+        .assert_notified(Status::Info, "Remind pending readers is running in the background")
         .equals("queuedRuns.0.label", "Remind pending readers")
         .equals("queuedRuns.0.records", 0);
     remind()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Remind pending readers is running already.");
+        .assert_notified(Status::Warning, "Remind pending readers is running already");
     queue
         .assert_action_queued::<RemindPendingReaders>()
         .assert_bulk_batch(1);
@@ -913,13 +913,13 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
         queued.has_to("waiting@example.com") && queued.subject() == "Confirm your subscription to The Forge"
     });
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.title == "One pending reader was reminded." && notification.status == Status::Success
+        notification.title == "One pending reader was reminded" && notification.status == Status::Success
     });
 
     remind()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Remind pending readers is running in the background.");
+        .assert_notified(Status::Info, "Remind pending readers is running in the background");
     assert_eq!(queue.batches().len(), 2);
     Ok(())
 }

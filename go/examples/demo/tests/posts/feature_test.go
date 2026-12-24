@@ -50,7 +50,7 @@ func TestOneActionFeaturesAPostOrUnfeaturesIt(t *testing.T) {
 		post     models.Post
 		featured bool
 		toast    string
-	}{{post, true, "Đã đưa lên trang chủ."}, {pinned, false, "Đã gỡ khỏi trang chủ."}} {
+	}{{post, true, "Đã đưa lên trang chủ"}, {pinned, false, "Đã gỡ khỏi trang chủ"}} {
 		ran := halogentest.CallAction(browser.From("/admin/forge/posts"), "/admin/forge/posts/"+key(run.post), "feature", nil)
 		halogentest.AssertNotified(t, ran, schema.StatusSuccess, run.toast)
 		if stored := client.Find[models.Post](run.post.ID); stored.Featured != run.featured {
@@ -80,7 +80,7 @@ func TestAWriterLearnsWhoFeaturesPosts(t *testing.T) {
 	// The policy's refusal has no words of its own, so the action's
 	// fallback tells the writer.
 	browser.Get("/admin/forge/posts?per_page=100").AssertOK().
-		AssertProp("recordActions."+key+".feature.authorizationNotification", "An editor features posts on the home page.")
+		AssertProp("recordActions."+key+".feature.authorizationNotification", "An editor features posts on the home page")
 	halogentest.CallAction(browser, "/admin/forge/posts/"+key, "feature", nil).AssertForbidden()
 	if client.Find[models.Post](post.ID).Featured {
 		t.Error("the author featured their post")

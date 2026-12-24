@@ -73,7 +73,7 @@ Halogen never creates an account from a social login. Your user model says which
 
 ::include[../../php/examples/shop/app/Models/User.php#users-and-access/social-login/3]{meta='title="app/Models/User.php"'}
 
-If nobody matches, return :rust[`Ok(None)`]:go[`nil, nil`]:php[`null`]. The user returns to the login page with "No account matches this login.":rust[ Return an error only if the search itself failed.]:go[ Return an error only if the search itself failed.]
+If nobody matches, return :rust[`Ok(None)`]:go[`nil, nil`]:php[`null`]. The user returns to the login page with "No account uses this login. Try another way to log in.":rust[ Return an error only if the search itself failed.]:go[ Return an error only if the search itself failed.]
 
 :::warning
 Only match an address that the provider has verified, using :rust[`verified_email()`]:go[`VerifiedEmail()`]:php[`$account->verifiedEmail`]. With an unverified address, anyone could type a colleague's and log in as them. The safest choice is to store the provider's name and its user ID on your user, and match those.:php[ `SocialAccount` has them as `provider` and `id`.]

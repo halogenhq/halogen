@@ -114,14 +114,17 @@ async fn an_approved_attach_and_detach_change_the_section_that_the_card_names(ap
     };
     let _provider = app.fake_assistant().script([
         Reply::call("run-action", change("attach", json!(section.id))),
-        Reply::text("Attached."),
+        Reply::text("Added"),
         Reply::call("run-action", change("detach", json!("compilers"))),
-        Reply::text("Detached."),
+        Reply::text("Removed"),
     ]);
     let assistant = app.halogen().tenant(&forge).assistant(&admin);
     for (summary, linked) in [
-        ("Attach “Compilers” (Correspondent “Lan Phan”, Beats)", vec![section.id]),
-        ("Detach “Compilers” (Correspondent “Lan Phan”, Beats)", vec![]),
+        (
+            "Add existing “Compilers” (Correspondent “Lan Phan”, Beats)",
+            vec![section.id],
+        ),
+        ("Remove “Compilers” (Correspondent “Lan Phan”, Beats)", vec![]),
     ] {
         let asked = assistant.send("Go on").await;
         asked.assert_status(MessageStatus::AwaitingApproval);
@@ -177,7 +180,7 @@ async fn an_attachs_card_shows_the_join_rows_values(app: Application) -> laravel
         "input": { "lead_editor": true },
     });
     let (summary, shown) = inputs(&app, &staff(Role::Admin).await?, "run-action", arguments).await?;
-    assert_eq!(summary, "Attach “Compilers” (Correspondent “Lan Phan”, Beats)");
+    assert_eq!(summary, "Add existing “Compilers” (Correspondent “Lan Phan”, Beats)");
     assert_eq!(shown[0]["field"], "lead_editor", "{shown}");
     assert_eq!(shown[0]["value"], true, "{shown}");
     Ok(())

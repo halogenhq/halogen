@@ -166,14 +166,14 @@ func (s MediaStore) rename(ctx context.Context, key, version string, data *form.
 		return halogen.Stored[MediaFile]{Record: current}, nil
 	}
 	if !isImageName(name) || extension(name) != extension(current.Name) {
-		return halogen.Stored[MediaFile]{}, invalidName("Give the image a file name without slashes that keeps its extension.")
+		return halogen.Stored[MediaFile]{}, invalidName("Give the image a file name without slashes that keeps its extension")
 	}
 	taken, err := disk.Exists(ctx, mediaPath(name))
 	if err != nil {
 		return halogen.Stored[MediaFile]{}, err
 	}
 	if taken {
-		return halogen.Stored[MediaFile]{}, invalidName("Another image of the library has this name.")
+		return halogen.Stored[MediaFile]{}, invalidName("Another image of the library has this name")
 	}
 	if err := disk.Move(ctx, mediaPath(current.Name), mediaPath(name)); err != nil {
 		return halogen.Stored[MediaFile]{}, err

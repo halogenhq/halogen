@@ -23,7 +23,7 @@ it('launches a title and leads its admin there', function () {
     $admin = persona(Role::Admin);
     actingAs($admin);
 
-    foreach (['forge' => 'The slug has already been taken.', 'New' => 'The panel uses this address for a page of its own.', 'login' => 'The panel uses this address for a page of its own.'] as $slug => $message) {
+    foreach (['forge' => 'The slug has already been taken.', 'New' => 'This address is taken. Choose another.', 'login' => 'This address is taken. Choose another.'] as $slug => $message) {
     }
     patch('/admin/new', ['name' => 'Bellows', 'slug' => 'bellows', 'tagline' => 'Air for the fire'])->assertRedirect('/admin/bellows');
     expect(Publication::query()->where('slug', 'bellows')->sole()->users()->pluck('users.id')->all())->toBe([$admin->id]);

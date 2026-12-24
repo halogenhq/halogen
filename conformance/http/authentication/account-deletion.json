@@ -11,7 +11,7 @@
                 "props": {
                     "accountDeletion": {
                         "url": "http://localhost/admin/forge/profile",
-                        "denial": "An admin closes a staff account from the Staff list."
+                        "denial": "An admin closes a staff account from the Staff list"
                     },
                     "$etc": true
                 }
@@ -19,7 +19,7 @@
         },
         {
             "request": { "method": "DELETE", "path": "/admin/forge/profile", "persona": "author", "headers": { "Accept": "application/json" } },
-            "response": { "status": 403, "json": { "message": "An admin closes a staff account from the Staff list." } }
+            "response": { "status": 403, "json": { "message": "An admin closes a staff account from the Staff list" } }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/profile" },
@@ -29,7 +29,7 @@
                 "props": {
                     "accountDeletion": {
                         "url": "http://localhost/admin/forge/profile",
-                        "denial": "Người viết tự do xóa tài khoản của mình trong cổng người viết."
+                        "denial": "Người viết tự do tự xóa tài khoản trong cổng người viết"
                     },
                     "$etc": true
                 }

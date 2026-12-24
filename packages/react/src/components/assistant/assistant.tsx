@@ -166,7 +166,7 @@ function Start({ onAsk }: { onAsk: (text: string) => void }) {
     const { assistant } = usePanel();
     return (
         <div className="flex flex-col gap-4 overflow-y-auto px-4 py-10">
-            <p className="text-muted-foreground">{assistant?.description ?? t('assistant.empty')}</p>
+            {assistant?.description && <p className="text-muted-foreground">{assistant.description}</p>}
             {assistant?.suggestions && assistant.suggestions.length > 0 && (
                 <ul className="-mx-2 flex flex-col" aria-label={t('assistant.suggestions')}>
                     {assistant.suggestions.map((suggestion) => (

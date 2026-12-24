@@ -72,9 +72,10 @@ export const BoardCard = memo(
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}
                     {title && (
+                        // Over the target of the control under it, and 24 px high where the title takes one line.
                         <div
                             data-column={title.name}
-                            className="flex min-w-0 flex-1 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0"
+                            className="relative z-1 flex min-w-0 flex-1 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_a]:-my-0.5 [&_a]:py-0.5"
                         >
                             {cardCell(title, record, { withoutDescription: true })}
                         </div>

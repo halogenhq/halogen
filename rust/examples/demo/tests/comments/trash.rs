@@ -199,7 +199,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1.")
+        .assert_notified(Status::Success, "Deleted 1")
         .assert_no_toast_action("undo");
 
     let undo = app
@@ -211,7 +211,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2.")
+        .assert_notified(Status::Success, "Deleted 2")
         .undo_url();
     app.post(&undo)
         .acting_as_past_challenge(&moderator)
@@ -223,7 +223,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notification(Notification::new("Undone.").status(Status::Success));
+        .assert_notification(Notification::new("Undone").status(Status::Success));
     for id in [second, third] {
         assert_eq!(Comment::find_or_fail(id).await?.deleted_at, None);
     }
@@ -238,7 +238,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Restore: done for 1, skipped 1.");
+        .assert_notified(Status::Warning, "Restore: done for 1, skipped 1");
     assert_eq!(Comment::find_or_fail(first).await?.deleted_at, None);
     Ok(())
 }

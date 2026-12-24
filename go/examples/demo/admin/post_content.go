@@ -87,7 +87,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
 		Collaborative().
 		DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
-		Hint("Locked while the post is Ready.").
+		Hint("Locked while the post is Ready").
 		ToolbarItems(
 			[]form.ToolbarItem{
 				form.Tool(schema.RichEditorToolBold),

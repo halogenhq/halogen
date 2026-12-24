@@ -1113,7 +1113,7 @@ type NavigationBadge struct {
 	Tooltip *string `json:"tooltip,omitzero"`
 }
 
-// Notification is a message shown to the user as a toast, such as "Saved.", or kept in their
+// Notification is a message shown to the user as a toast, such as "Saved", or kept in their
 // notifications.
 type Notification struct {
 	// Actions is the links under the body, such as "View" for the record that the notification is
@@ -1544,6 +1544,8 @@ type BoardColumn struct {
 // `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that
 // they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
 type Calendar struct {
+	// Color is the color of the records on the days, primary unless set.
+	Color Color `json:"color,omitzero"`
 	// DefaultView is the view that opens when the query names none, the month unless set.
 	DefaultView CalendarView `json:"defaultView,omitzero"`
 	// End is the model's column that holds when a record ends, which may be null: the moment itself,
@@ -1590,7 +1592,7 @@ type Table struct {
 	// CountLimit is the most records that the list counts: past it, the total reads as this many and
 	// more, and the list has no last page.
 	CountLimit *int64 `json:"countLimit,omitzero"`
-	// CreateAnother is whether the create page offers "Create & create another".
+	// CreateAnother is whether the create page offers "Create and add another".
 	CreateAnother *bool `json:"createAnother,omitzero"`
 	// DefaultGroup is the group of a list whose query names none.
 	DefaultGroup *DefaultSort `json:"defaultGroup,omitzero"`

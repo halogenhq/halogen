@@ -19,7 +19,7 @@ func TestANameIsUniqueAmongTheTopLevelSections(t *testing.T) {
 
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "News", "slug": "more-news"}).
 		AssertUnprocessable().
-		AssertInvalidMessage("name", "Một chuyên mục cấp cao nhất đã có tên này.")
+		AssertInvalidMessage("name", "Chuyên mục khác đã dùng tên này")
 
 	// Releases is a subsection of News, whose name a top-level section may take.
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "Releases", "slug": "all-releases"}).AssertFound()
@@ -161,7 +161,7 @@ func TestARenamedSectionTakesASlugOfItsNewNameInTheBrowser(t *testing.T) {
 	client := tests.New(t)
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
 
-	page.AssertProp("resource.form.components.1.hint", "Theo tên cho đến khi bạn sửa").
+	page.AssertProp("resource.form.components.1.hint", "Tạo từ tên").
 		AssertProp("resource.form.components.1.hintActions.0.label", "Tạo từ tên").
 		AssertProp("resource.form.components.1.hintActions.0.transform", map[string]any{"type": "set", "field": "slug", "from": "name", "using": "slug"})
 }

@@ -51,6 +51,18 @@ func SalesBySKUTable(p *models.Product) *table.Table {
 
 //#endregion tables/calendar/title
 
+//#region tables/calendar/color
+
+// GreenSalesTable draws the sales in green.
+func GreenSalesTable(p *models.Product) *table.Table {
+	return table.New(table.NewTextColumn(&p.Name)).
+		Calendar(table.NewCalendar(&p.SaleStartsAt).
+			End(&p.SaleEndsAt).
+			Color(schema.ColorSuccess))
+}
+
+//#endregion tables/calendar/color
+
 //#region tables/calendar/default-view
 
 // OrdersByWeekTable shows when customers order, by week.

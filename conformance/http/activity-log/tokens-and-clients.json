@@ -215,7 +215,7 @@
                                     "entry": {
                                         "kind": "security",
                                         "event": "ai_client_revoked",
-                                        "label": "Disconnected a client",
+                                        "label": "Disconnected an app",
                                         "actor": {
                                             "name": "Linh Tran (Admin)",
                                             "$etc": true
@@ -225,13 +225,13 @@
                                         "changes": [
                                             {
                                                 "field": "client",
-                                                "label": "Client",
+                                                "label": "App",
                                                 "old": null,
                                                 "new": "Claude"
                                             },
                                             {
                                                 "field": "client_id",
-                                                "label": "Client ID",
+                                                "label": "App ID",
                                                 "old": null,
                                                 "new": "$any"
                                             },
@@ -291,7 +291,7 @@
                                     "entry": {
                                         "kind": "security",
                                         "event": "ai_scope_elevated",
-                                        "label": "Gave a client more access",
+                                        "label": "Gave an app more access",
                                         "actor": {
                                             "name": "An Pham (Author)",
                                             "$etc": true
@@ -301,19 +301,19 @@
                                         "changes": [
                                             {
                                                 "field": "client",
-                                                "label": "Client",
+                                                "label": "App",
                                                 "old": null,
                                                 "new": "Claude"
                                             },
                                             {
                                                 "field": "client_id",
-                                                "label": "Client ID",
+                                                "label": "App ID",
                                                 "old": null,
                                                 "new": "$any"
                                             },
                                             {
                                                 "field": "scopes",
-                                                "label": "Scopes",
+                                                "label": "Permissions",
                                                 "old": null,
                                                 "new": "write"
                                             },
@@ -332,7 +332,7 @@
                                     "entry": {
                                         "kind": "security",
                                         "event": "ai_client_authorized",
-                                        "label": "Connected a client",
+                                        "label": "Connected an app",
                                         "actor": {
                                             "name": "An Pham (Author)",
                                             "$etc": true
@@ -342,19 +342,19 @@
                                         "changes": [
                                             {
                                                 "field": "client",
-                                                "label": "Client",
+                                                "label": "App",
                                                 "old": null,
                                                 "new": "Claude"
                                             },
                                             {
                                                 "field": "client_id",
-                                                "label": "Client ID",
+                                                "label": "App ID",
                                                 "old": null,
                                                 "new": "$any"
                                             },
                                             {
                                                 "field": "scopes",
-                                                "label": "Scopes",
+                                                "label": "Permissions",
                                                 "old": null,
                                                 "new": "read"
                                             },
@@ -389,7 +389,7 @@
                                             },
                                             {
                                                 "field": "scopes",
-                                                "label": "Scopes",
+                                                "label": "Permissions",
                                                 "old": null,
                                                 "new": "read"
                                             },

@@ -41,6 +41,7 @@ import { Fragment, memo, type CSSProperties, type ReactNode, use, useEffect, use
 import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
+import { LabelsInside } from '@/components/fields/field-label';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { ZoneContext } from '@/components/fields/zone-context';
@@ -187,16 +188,18 @@ export function FormRenderer({
     );
     return (
         <FormActionsProvider value={store}>
-            {tableOfContents ? (
-                <div className="@container/form">
-                    <div className="flex flex-col gap-3 sm:gap-5">
-                        <Contents store={store} />
-                        {form}
+            <LabelsInside value={row}>
+                {tableOfContents ? (
+                    <div className="@container/form">
+                        <div className="flex flex-col gap-3 sm:gap-5">
+                            <Contents store={store} />
+                            {form}
+                        </div>
                     </div>
-                </div>
-            ) : (
-                form
-            )}
+                ) : (
+                    form
+                )}
+            </LabelsInside>
         </FormActionsProvider>
     );
 }

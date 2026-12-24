@@ -35,7 +35,7 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     await bar.getByRole('button', { name: 'Unsubscribe' }).click();
     const confirmation = page.getByRole('alertdialog', { name: `Unsubscribe (${run} subscribers)` });
     await confirmation.getByRole('button', { name: 'Unsubscribe' }).click();
-    await toast(page, 'Unsubscribe is running in the background.').waitFor();
+    await toast(page, 'Unsubscribe is running in the background').waitFor();
     const progress = page.getByRole('list', { name: 'Running in the background' });
     await expect(progress.getByRole('progressbar', { name: `Unsubscribe on ${run} records` })).toHaveAttribute(
         'aria-valuenow',

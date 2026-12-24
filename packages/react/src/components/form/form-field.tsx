@@ -37,11 +37,11 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
-import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, hasHelperText, hasHint, useLabelInside } from '@/components/fields/field-label';
 import * as textInput from '@/components/fields/text-input';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
-import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
+import { ControlPlaceholder, LabelledPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
@@ -527,6 +527,14 @@ function showsReadOnly(component: FieldComponent) {
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {
+    const labelInside = useLabelInside(component);
+    if (labelInside && (component.component === 'Select' || component.component === 'DateTimePicker')) {
+        return (
+            <Field>
+                <LabelledPlaceholder label={component.label} />
+            </Field>
+        );
+    }
     return (
         <Field>
             <FieldHeading component={component} id={id} />

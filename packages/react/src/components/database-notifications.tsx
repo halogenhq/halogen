@@ -104,7 +104,6 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                         icon={<BellOffIcon />}
                         title={t('notifications.empty.heading')}
                         titleAs="p"
-                        description={t('notifications.empty.description')}
                     />
                 ) : (
                     <SharedTips>

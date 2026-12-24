@@ -326,7 +326,7 @@ async fn an_unsubscribed_tenants_visit_goes_to_its_billing_with_a_toast(app: App
         .with_cookies_from(&visit)
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "The Anvil has no active subscription.");
+        .assert_notified(Status::Warning, "The Anvil has no active subscription");
     for path in ["/admin/anvil", "/admin/anvil/masthead", "/admin/anvil/pitches/draft"] {
         app.get(path)
             .acting_as(&PUBLISHER)

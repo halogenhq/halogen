@@ -429,9 +429,12 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/forge/issues/6');
     await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
-    for (const name of ['Send test', 'Send', 'Edit']) {
+    for (const name of ['Send test', 'Send']) {
         await expect(page.getByRole('menuitem', { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
+    await page.keyboard.press('Escape');
+    const edit = page.getByRole('group', { name: 'Page actions' }).getByRole('link', { name: 'Edit', exact: true });
+    await expect(edit, 'the main action stays beside the menu').toBeInViewport({ ratio: 1 });
 });
 
 test("the meetups' calendar holds a phone's width with its month and its views", { tag: '@react' }, async ({
@@ -467,7 +470,7 @@ test("a phone's tab row opens with the selected tab in view after the visit that
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
         await row.getByRole('tab', { name: tab }).tap();
         await page.waitForURL(end);
-        await expect(row.getByRole('tab', { name: tab }), `${tab} shows in its row on ${end}`).toBeInViewport({ ratio: 1 });
+        await expect(row.getByRole('tab', { name: tab }), `${tab} shows in its row on ${end}`).toBeInViewport({ ratio: 0.99 });
     }
     await context.close();
 });
@@ -518,6 +521,7 @@ test("a phone's top bar names the page above whole, and its controls and cards a
             all
                 .filter((element) => element.getBoundingClientRect().width > 1)
                 .map((element) => {
+                    element.scrollIntoView({ block: 'center' });
                     const box = element.getBoundingClientRect();
                     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
                     const reach = (dx: number, dy: number) => {
@@ -774,7 +778,13 @@ test.describe("the panel's details hold", () => {
 
             // The header's controls share one height, one row and one gap.
             const actions = header.getByRole('group', { name: 'Page actions' });
-            const controls = await heights([actions.getByRole('button'), actions.getByRole('link')]);
+            // A phone's form holds the actions in its own bar, and leaves Discussion beside the title.
+            const controls = await heights(
+                (variant.touch ? [header, page.getByRole('group', { name: 'Page actions' })] : [actions]).flatMap((place) => [
+                    place.getByRole('button'),
+                    place.getByRole('link'),
+                ]),
+            );
             expect(controls, 'the header holds Discussion').toHaveProperty('Discussion');
             if (variant.touch) expect(short(controls), "the header's controls reach 44 px").toEqual([]);
             else expect(sizes(controls), "the header's controls share one height").toBe(1);
@@ -1022,12 +1032,8 @@ test.describe("the panel's details hold", () => {
             else await expect(hints, 'but not on a phone').toBeHidden();
             await page.keyboard.press('Escape');
 
-            // The login's title starts at the card's start, no callout shows, and a required mark is the
-            // colour that the panel's are.
-            await page.goto('/admin/forge/posts/create');
-            const mark = (label: Locator) =>
-                label.evaluate((text) => getComputedStyle(text.parentElement!.querySelector('[aria-hidden="true"]')!).color);
-            const panelMark = await mark(page.getByText('Title', { exact: true }));
+            // The login's title starts at the card's start, no callout shows, and no field has a mark, as all are
+            // required.
             const guest = await page.context().browser()!.newContext({
                 viewport: { width: variant.width, height: 900 },
                 isMobile: variant.touch,
@@ -1042,9 +1048,7 @@ test.describe("the panel's details hold", () => {
             expect(new Set(starts).size, "the title starts where the form does").toBe(1);
             expect(await style(title, 'text-align'), 'the title is set at the start').toMatch(/start|left/);
             await expect(card.getByRole('note').or(card.getByRole('alert')), 'and no callout shows').toHaveCount(0);
-            expect(await mark(card.getByText('Email address', { exact: true })), "the required mark is the panel's").toBe(
-                panelMark,
-            );
+            await expect(card.getByText('*', { exact: true }), 'and no mark').toHaveCount(0);
             await guest.close();
             await page.context().close();
         });

@@ -731,7 +731,7 @@ impl<U: Send + Sync + 'static> Run<U> {
 
 impl<U: PanelUser> RecordAction<U> {
     /// Refuses a run when `sent`, the version that the page or a client read, isn't `current`, the
-    /// locked record's: a `409` whose message, "The post changed since you opened it.", names the
+    /// locked record's: a `409` whose message, "The post has changed. Reload and try again.", names the
     /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
     /// for an action that requires it, and an API client for any delete that its `If-Match` names. A
     /// run that sends no version passes.

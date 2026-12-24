@@ -94,7 +94,7 @@ describe('ColumnManager', () => {
         expect(order()).toEqual(['column_7']);
         expect(list.queryByRole('button', { name: 'Reorder Column 7' })).toBeNull();
         fireEvent.input(search, { target: { value: 'nothing' } });
-        expect(screen.getByRole('status').textContent).toBe('No column matches.');
+        expect(screen.getByRole('status').textContent).toBe('No column matches');
     });
 
     it("shows each icon's name in a tooltip (UX-073)", () => {

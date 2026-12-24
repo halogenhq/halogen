@@ -44,5 +44,5 @@ func books(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "The community team books venues."))
+	return auth.Deny(lang.Get(ctx, "The community team books venues"))
 }

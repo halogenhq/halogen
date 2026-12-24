@@ -102,6 +102,6 @@ describe('DiscussionComposer', () => {
         render(<Composer onSubmit={vi.fn(async () => true)} />);
         await user.click(screen.getByRole('textbox', { name: 'Message' }));
         await user.keyboard('@zz');
-        expect(await screen.findByText('Nobody who can see this matches.')).toBeTruthy();
+        expect(await screen.findByText('No match among people who can see this')).toBeTruthy();
     });
 });

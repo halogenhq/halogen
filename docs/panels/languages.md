@@ -42,7 +42,7 @@ The file holds each message by its key:
 
 ```json {title="resources/messages/es.json"}
 {
-    "resources.created": "Creado.",
+    "resources.created": "Creado",
     "auth.throttled.one": "Reinténtalo en :count segundo.",
     "auth.throttled.other": "Reinténtalo en :count segundos."
 }

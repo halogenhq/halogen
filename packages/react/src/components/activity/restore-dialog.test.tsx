@@ -54,10 +54,10 @@ it('chooses the earlier values, and restores those the user keeps chosen at the 
 
 it("shows a field's refusal under it", async () => {
     vi.spyOn(router, 'post').mockImplementation((_url, _data, options) =>
-        options?.onError?.({ title: 'You may not change Title.' }),
+        options?.onError?.({ title: "You can't change Title" }),
     );
     const preview = { changes: [{ field: 'title', label: 'Title', old: 'TS6!!', new: 'TypeScript 6 in practice' }] };
     render(<RestoreDialog entry={entry} preview={preview} onClose={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
-    expect(await screen.findByText('You may not change Title.')).toBeTruthy();
+    expect(await screen.findByText("You can't change Title")).toBeTruthy();
 });

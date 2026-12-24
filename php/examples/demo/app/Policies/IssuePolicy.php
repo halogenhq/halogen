@@ -38,13 +38,13 @@ final class IssuePolicy
 
     public function send(User $user, Issue $issue): Response
     {
-        return $issue->status === IssueStatus::Sent ? Response::deny(__('The issue is already sent.')) : $this->edits($user);
+        return $issue->status === IssueStatus::Sent ? Response::deny(__('Already sent')) : $this->edits($user);
     }
 
     private function edits(User $user): Response
     {
         return $user->role->canEdit()
             ? Response::allow()
-            : Response::deny(__('The editors write the newsletter.'));
+            : Response::deny(__('The editors write the newsletter'));
     }
 }

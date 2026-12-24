@@ -104,7 +104,7 @@ final class ActionMakeCommand extends GeneratorCommand
             '{{ model }}' => $type,
             '{{ definition }}' => $this->definition($input),
             '{{ result }}' => $isBulk ? 'void' : 'ActionResult',
-            '{{ handle }}' => $isBulk ? '//' : "return ActionResult::success('Done.');",
+            '{{ handle }}' => $isBulk ? '//' : "return ActionResult::success('Done');",
         ]);
     }
 

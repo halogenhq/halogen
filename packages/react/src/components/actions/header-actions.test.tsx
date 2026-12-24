@@ -580,7 +580,7 @@ describe('DataTableBulkBar', () => {
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         fireEvent.click(within(bar).getByRole('button', { name: 'Export' }));
         const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
-        expect(within(dialog).getByText('The file holds 2 records. Choose its columns.')).not.toBeNull();
+        expect(within(dialog).getByText('2 records')).not.toBeNull();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
         expect(post).toHaveBeenCalledWith(
             '/admin/posts/exports',

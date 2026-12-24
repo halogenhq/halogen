@@ -32,7 +32,7 @@ describe('ImportDialog', () => {
                 onOpenChange={() => {}}
             />,
         );
-        expect(screen.getByText(/at most 10,000 rows/)).toBeTruthy();
+        expect(screen.getByText(/up to 10,000 rows/)).toBeTruthy();
         const file = new File(['title,published_at\nHello,2026-12-01\n'], 'posts.csv', { type: 'text/csv' });
         fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
         const selects = await waitFor(() => {
@@ -61,7 +61,7 @@ describe('ImportDialog', () => {
             />,
         );
         expect(screen.getByRole('button', { name: 'File' })).toBeTruthy();
-        expect(screen.getByText('A CSV file or an Excel workbook (.xlsx).')).toBeTruthy();
+        expect(screen.getByText('CSV or Excel (.xlsx), up to 10,000 rows')).toBeTruthy();
         expect(screen.getByText('Columns that the file holds')).toBeTruthy();
         expect(screen.getByText('Title').nextElementSibling!.textContent).toBe(
             'Required · for example Rust in production',

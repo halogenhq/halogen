@@ -4,6 +4,7 @@ import {
     recordTitle,
     type Calendar,
     type CalendarView,
+    type Color,
     type RecordAbilities,
     type Records,
     type RecordUrls,
@@ -129,13 +130,12 @@ const appearance: CalendarOptions = {
             isInteractive && 'cursor-pointer',
             isDragging && 'shadow-lg',
         ),
-    blockEventClass: cn('border hover:brightness-97 dark:hover:brightness-110', colorClass('primary', 'surface')),
     blockEventInnerClass: 'text-xs',
-    rowEventClass: 'mx-0.5 mb-1 border-s-3 border-s-primary @5xl/calendar:mx-1',
+    rowEventClass: 'mx-0.5 mb-1 border-s-3 @5xl/calendar:mx-1',
     rowEventInnerClass: 'flex min-w-0 flex-col py-1 ps-1 @5xl/calendar:px-2',
     rowEventTimeClass: 'tabular-nums',
     rowEventTitleClass: 'min-w-0 font-medium wrap-break-word whitespace-normal',
-    columnEventClass: 'ring ring-card',
+    columnEventClass: 'border-s-3 ring ring-card',
     columnEventInnerClass: ({ isShort }) =>
         cn('flex px-1.5 py-0.5', isShort ? 'flex-row items-center gap-1' : 'flex-col'),
     columnEventTimeClass: 'overflow-hidden whitespace-nowrap tabular-nums opacity-80',
@@ -194,6 +194,7 @@ export function DataTableCalendar({
     const isOnCard = use(ListCardContext);
     const { opensNarrow, isNarrow } = useMonthRoom(frame);
     const view = query.calendar ?? calendar.defaultView ?? (opensNarrow ? 'agenda' : 'month');
+    const color = calendar.color ?? 'primary';
     const marksDays = view === 'month' && isNarrow;
     const date = query.date!;
     const timed = !calendar.withoutTime && (view === 'week' || view === 'day');
@@ -446,6 +447,10 @@ export function DataTableCalendar({
                 <FullCalendar
                     key={`${view} ${date}`}
                     {...appearance}
+                    blockEventClass={cn(
+                        'border text-foreground hover:brightness-97 dark:hover:brightness-110',
+                        colorClass(color, 'event'),
+                    )}
                     plugins={plugins}
                     headerToolbar={false}
                     initialView={!timed && view !== 'agenda' ? DAY_GRIDS[view] : FC_VIEWS[view]}
@@ -493,6 +498,7 @@ export function DataTableCalendar({
                                 number={day.dayNumberText}
                                 isToday={day.isToday}
                                 count={rowsOn(dayText(day.date)).length}
+                                color={color}
                             />
                         ) : (
                             <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
@@ -625,13 +631,23 @@ function DayNumber({ isToday, children }: { isToday: boolean; children: ReactNod
 }
 
 // A day of a month that has no room for its records' titles, with a dot for each.
-function MarkedDay({ number, isToday, count }: { number: string; isToday: boolean; count: number }) {
+function MarkedDay({
+    number,
+    isToday,
+    count,
+    color,
+}: {
+    number: string;
+    isToday: boolean;
+    count: number;
+    color: Color;
+}) {
     return (
         <>
             <DayNumber isToday={isToday}>{number}</DayNumber>
             <span className="flex h-2 items-center gap-1">
                 {Array.from({ length: Math.min(count, DOTS) }, (_, index) => (
-                    <span key={index} data-dot="" className="size-2 rounded-full bg-primary" />
+                    <span key={index} data-dot="" className={cn('size-2 rounded-full', colorClass(color, 'mark'))} />
                 ))}
             </span>
         </>

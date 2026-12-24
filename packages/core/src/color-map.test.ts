@@ -10,6 +10,8 @@ const ROLES: Parameters<typeof colorClass>[1][] = [
     'subtle',
     'tint',
     'surface',
+    'event',
+    'mark',
     'solid',
     'outline',
     'pressed',
@@ -64,6 +66,11 @@ describe('the colour map', () => {
         expect(colorClass('danger', 'outline').split(' ')).toEqual(
             expect.arrayContaining(['dark:border-(--tone)/50', 'dark:hover:bg-(--tone)/20']),
         );
+    });
+
+    it("tints a calendar's record strongly in a colour of its own, and lightly in the primary, which may be ink", () => {
+        expect(colorClass('custom:brand', 'event').split(' ')).toContain('bg-(--tone)/30');
+        expect(colorClass('primary', 'event').split(' ')).toContain('bg-(--tone)/10');
     });
 
     it("keeps a gray surface's hairline and an unchecked gray track's input boundary", () => {

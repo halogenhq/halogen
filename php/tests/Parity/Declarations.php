@@ -780,6 +780,7 @@ final class Declarations
             'calendar' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title))),
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title)->color(Color::Success))),
             ],
             'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
             'summaries' => [

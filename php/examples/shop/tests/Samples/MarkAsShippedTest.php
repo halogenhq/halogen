@@ -50,7 +50,7 @@ it('ships the open orders of a selection', function () {
 
     $this->panel()->resource(OrderResource::class)
         ->callBulkAction(MarkSelectedAsShipped::class, [$pending, $delivered])
-        ->assertNotified(Status::Warning, 'Mark as shipped: done for 1, skipped 1.');
+        ->assertNotified(Status::Warning, 'Mark as shipped: done for 1, skipped 1');
 
     expect($pending->refresh()->status)->toBe(OrderStatus::Shipped);
 });

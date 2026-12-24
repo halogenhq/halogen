@@ -130,7 +130,9 @@ describe('FormRenderer', () => {
         const code = screen.getByLabelText('Code');
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
         expect(code).toHaveProperty('disabled', true);
-        expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
+        expect(document.getElementById('code-error')?.textContent).toBe(
+            "This field can't be worked out. Tell an admin.",
+        );
     });
 
     it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', async () => {

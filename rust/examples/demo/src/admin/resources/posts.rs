@@ -159,17 +159,12 @@ impl halogen::ResourceHooks for PostResource {
         }
     }
 
-    /// The list says which shelf it shows under its title. The hook reads no post, so a post's edit and
+    /// The archive says under its title which posts it holds. The hook reads no post, so a post's edit and
     /// View pages keep their default heading and load no post for it.
     async fn page_heading(page: RecordLessPage, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
         let subheading = match (page, shelf) {
-            (RecordLessPage::Index, Shelf::All) => {
-                Some(lang::get!("Every post of the title, from pitch to publication."))
-            }
-            (RecordLessPage::Index, Shelf::Archived) => Some(lang::get!(
-                "Posts published more than 90 days ago, for corrections and search updates."
-            )),
-            (RecordLessPage::Create, _) => None,
+            (RecordLessPage::Index, Shelf::Archived) => Some(lang::get!("Published more than 90 days ago")),
+            _ => None,
         };
         Ok(PageHeading {
             subheading,
@@ -222,7 +217,7 @@ impl halogen::ResourceHooks for PostResource {
         if user.role.is_writer() && post.published {
             return Err(laravel::abort_with(
                 409,
-                lang::get!("An editor changes a post once it's published."),
+                lang::get!("An editor changes a post once it's published"),
             ));
         }
         Ok(())
@@ -264,7 +259,7 @@ impl halogen::ResourceHooks for PostResource {
     /// A save of a live post tells whoever saved it that readers see it at once.
     fn saved_notification(post: &Post) -> Option<Notification> {
         let body = if post.published {
-            lang::get!(":title is live: readers see this version now.", title = post.title)
+            lang::get!(":title is live: readers see this version now", title = post.title)
         } else {
             post.title.clone()
         };
@@ -297,7 +292,7 @@ impl halogen::ResourceHooks for PostResource {
                             .autosize()
                             .max_length(500)
                             .required_if(Post::stage, Stage::Ready)
-                            .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                            .helper_text("Required before the post is ready")
                             .below_content(Slot::character_count())
                             .column_span_full(),
                         // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
@@ -310,7 +305,7 @@ impl halogen::ResourceHooks for PostResource {
                         RichEditor::new(Post::content)
                             .collaborative()
                             .disabled_when(field(Post::stage).eq("ready"))
-                            .hint("Locked while the post is Ready.")
+                            .hint("Locked while the post is Ready")
                             .toolbar_buttons::<ToolbarItem>(&[
                                 &[
                                     RichEditorTool::Bold.into(),
@@ -390,7 +385,7 @@ impl halogen::ResourceHooks for PostResource {
                             .column_span_full(),
                         Checkbox::new(Post::cover_licensed)
                             .label("Licensed cover")
-                            .helper_text("The magazine holds the rights to this cover.")
+                            .helper_text("The magazine holds the rights to this cover")
                             .accepted()
                             .visible_when(field(Post::cover).filled()),
                     )),
@@ -429,7 +424,6 @@ impl halogen::ResourceHooks for PostResource {
                         TextInput::new(Post::fee)
                             .money("VND")
                             .min_value(0)
-                            .helper_text("What the magazine pays a freelance writer.")
                             .visible_for(ability!(PostPolicy::view_fee)),
                         Grid::new().columns(Responsive::new(2)).column_span_full().schema((
                             TextEntry::new(Post::created_at)
@@ -462,7 +456,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .min_date(Self::FOUNDED_ON)
                                 .visible_when(field(Post::published).is_true())
                                 .editable_for(ability!(PostPolicy::publish_posts)),
-                            DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+                            DatePicker::new(Post::expires_on).helper_text("Last day on the website"),
                             Radio::new(Post::visibility)
                                 .enum_options()
                                 .descriptions(Visibility::descriptions())
@@ -470,7 +464,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .inline(),
                             Checkbox::new(Post::comments_enabled).default(true).label("Comments"),
                             Checkbox::new(Post::featured)
-                                .helper_text("Pin the post to the top of the home page.")
+                                .helper_text("Shown at the top of the home page")
                                 .visible_for(ability!(PostPolicy::feature)),
                         )),
                     Section::new("Search engines").icon(Icon::Search).collapsed().schema((
@@ -478,7 +472,7 @@ impl halogen::ResourceHooks for PostResource {
                             .label("SEO title")
                             .derive_from(Post::title, Derive::Copy)
                             .max_length(255)
-                            .helper_text("Follows the title until edited."),
+                            .helper_text("Created from the title"),
                         TextInput::new(Post::canonical_url)
                             .label("Canonical URL")
                             .url()
@@ -487,7 +481,7 @@ impl halogen::ResourceHooks for PostResource {
                             .hint_color(Color::Info)
                             .hint_icon(Icon::Lock)
                             .hint_icon_tooltip(
-                                "An imported post points search engines at the address where it first ran.",
+                                "An imported post points search engines at the address where it first ran",
                             ),
                     )),
                 )),
@@ -1114,13 +1108,13 @@ fn may_move(user: &User, post: &Post, to: Stage) -> Access {
     let ready = to == Stage::Ready;
     if user.role.is_writer() {
         return if ready {
-            Access::deny(lang::get!("The editors review a post before it's ready."))
+            Access::deny(lang::get!("The editors review a post before it's ready"))
         } else {
             SubmitForReview::access(user, post)
         };
     }
     if ready && post.excerpt.as_deref().is_none_or(|excerpt| excerpt.trim().is_empty()) {
-        return Access::deny(lang::get!("A ready post needs an excerpt."));
+        return Access::deny(lang::get!("A ready post needs an excerpt"));
     }
     Access::allow()
 }

@@ -7,7 +7,7 @@ use laravel::auth::Access;
 use laravel::model::Column;
 use serde_json::{Map, Value};
 
-use super::definition::{ActionSpec, ForUser};
+use super::definition::{ActionSpec, ForUser, default_label};
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
@@ -565,14 +565,14 @@ pub(crate) fn own_ability<A: ActionName + 'static>(takes_record: bool) -> Option
 // it words one.
 pub(crate) fn builtin_label_key(name: &str, label: &str) -> Option<&'static str> {
     if name == <ReplicateAction as ActionName>::NAME {
-        return (label == "Replicate").then_some("actions.replicate");
+        return (label == "Duplicate").then_some("actions.replicate");
     }
     let builtin = BuiltinActionName::ALL
         .into_iter()
         .find(|builtin| builtin.as_str() == name)?;
     let is_default = match builtin {
         BuiltinActionName::Create => label.starts_with("New "),
-        _ => label.eq_ignore_ascii_case(&name.replace('-', " ")),
+        _ => label == default_label(name),
     };
     if !is_default {
         return None;

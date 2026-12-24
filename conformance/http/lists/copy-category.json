@@ -18,7 +18,7 @@
             "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true, "query": { "search": "PostgreSQL 18 in practice" } },
             "response": {
                 "status": 200, "component": "Halogen/Resources/Index",
-                "flash": { "toasts": [{ "status": "success", "title": "Đã chép chuyên mục sang 1 bài viết.", "$etc": true }], "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã chép chuyên mục sang 1 bài viết", "$etc": true }], "$etc": true },
                 "props": {
                     "records": { "data": [{ "id": 4, "$cells": { "category_id": { "label": "News", "$etc": true }, "$etc": true }, "$etc": true }], "$etc": true },
                     "$etc": true

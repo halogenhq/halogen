@@ -40,7 +40,7 @@ final class ProfilePage extends FormPage
     public function form(Columns $byline): Form
     {
         return Form::make([
-            TextInput::make($byline->name)->required()->maxLength(255)->helperText(__('Printed under your articles.')),
+            TextInput::make($byline->name)->required()->maxLength(255)->helperText(__('Shown under your articles')),
             AiAccess::make(),
         ]);
     }
@@ -54,6 +54,6 @@ final class ProfilePage extends FormPage
     {
         $this->user?->forceFill(['name' => $data->name])->save();
 
-        return Notification::make(__('Profile saved.'))->status(Status::Success);
+        return Notification::make(__('Profile saved'))->status(Status::Success);
     }
 }

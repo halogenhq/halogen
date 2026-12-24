@@ -112,7 +112,9 @@ async fn a_refused_plain_form_comes_back_with_its_error_and_the_login(app: Appli
         .with_cookies_from(&refused)
         .await
         .assert_see_html(r#"aria-invalid="true" aria-describedby="halogen-login-error""#)
-        .assert_see_html(r#"<p id="halogen-login-error" class="error">These credentials do not match our records.</p>"#)
+        .assert_see_html(
+            r#"<p id="halogen-login-error" class="error">Your login details are wrong. Check them and try again.</p>"#,
+        )
         .assert_see_html(&format!(r#"value="{}""#, editor.email));
     Ok(())
 }

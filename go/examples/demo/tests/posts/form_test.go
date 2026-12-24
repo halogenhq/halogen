@@ -163,7 +163,7 @@ func TestTheEditorReadsThePostsInVietnamese(t *testing.T) {
 			t.Errorf("the %s field reads %v, want %s", name, got, label)
 		}
 	}
-	if help := formField(t, form, "excerpt")["helperText"]; help != "Đoạn giới thiệu dưới tiêu đề, bài viết cần có trước khi sẵn sàng." {
+	if help := formField(t, form, "excerpt")["helperText"]; help != "Cần có thì bài mới sẵn sàng" {
 		t.Errorf("the excerpt's help reads %v", help)
 	}
 	if suffix := formField(t, form, "reading_time")["suffix"]; suffix != "phút" {
@@ -265,7 +265,7 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 	}
 	visibility := formField(t, page, "visibility")
 	if visibility["component"] != "Radio" || visibility["default"] != "public" || visibility["inline"] != true ||
-		!is(t, visibility["descriptions"], `{"public": "Anyone on the website.", "members": "Readers who are signed in.", "private": "Only the staff."}`) {
+		!is(t, visibility["descriptions"], `{"members": "Logged-in readers", "private": "Only the staff"}`) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 	comments := formField(t, page, "comments_enabled")

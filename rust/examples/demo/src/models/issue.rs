@@ -157,7 +157,7 @@ impl IssuePolicy {
     /// Sends the issue to the subscribers, once.
     pub fn send(user: &User, issue: &Issue) -> Access {
         match issue.status {
-            IssueStatus::Sent => Access::deny(lang::get!("The issue is already sent.")),
+            IssueStatus::Sent => Access::deny(lang::get!("Already sent")),
             _ => composes(user),
         }
     }
@@ -167,7 +167,7 @@ fn composes(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors write the newsletter."))
+        Access::deny(lang::get!("The editors write the newsletter"))
     }
 }
 

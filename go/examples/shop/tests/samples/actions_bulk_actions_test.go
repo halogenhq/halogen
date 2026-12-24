@@ -38,7 +38,7 @@ func TestShippingSkipsClosedOrders(t *testing.T) {
 	closed := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusCancelled })
 	const list = "/admin/orders"
 	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "mark-selected-as-shipped", []any{closed.Number, open.Number}, nil)
-	halogentest.AssertNotification(t, page, halogen.NewNotification("Mark as shipped: done for 1, skipped 1.").
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Mark as shipped: done for 1, skipped 1").
 		Body(closed.Number+" skipped: Only a pending or processing order ships.").
 		Status(schema.StatusWarning))
 }

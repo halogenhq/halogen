@@ -47,5 +47,5 @@ export default function Register({ form, url, loginUrl }: Props) {
 
 Register.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return [AuthLayout, { title: t('auth.registration.title'), description: t('auth.registration.description') }];
+    return [AuthLayout, { title: t('auth.registration.title') }];
 };

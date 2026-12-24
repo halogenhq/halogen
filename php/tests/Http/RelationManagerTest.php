@@ -128,7 +128,7 @@ it('writes to the related records alone', function () {
 
     relate("issues/{$issue->id}/relations/series", ['title' => ''])->assertSessionHasErrors(['title']);
     relate("issues/{$issue->id}/relations/series", ['title' => 'Alpha', 'issue_id' => $theirs->id, 'publication_id' => $theirs->publication_id])->assertRedirect('/newsroom/forge/issues');
-    expect(toasted()['title'])->toBe('Created.');
+    expect(toasted()['title'])->toBe('Created');
     $made = Series::query()->where('title', 'Alpha')->sole();
     expect($made->only('issue_id', 'publication_id'))->toBe(['issue_id' => $issue->id, 'publication_id' => $forge->id]);
     Event::assertDispatched(RecordCreated::class, fn (RecordCreated $event): bool => $event->resource === SeriesResource::class);
@@ -177,11 +177,11 @@ it('associates the records that the user may change, all or none', function () {
 
     Event::fake([ActionRan::class]);
     $associate($free, $moved)->assertRedirect('/newsroom/forge/issues');
-    expect(toasted()['title'])->toBe('Associated.')->and(Series::query()->where('issue_id', $issue->id)->count())->toBe(3);
+    expect(toasted()['title'])->toBe('Added')->and(Series::query()->where('issue_id', $issue->id)->count())->toBe(3);
     Event::assertDispatchedTimes(ActionRan::class, 2);
 
     relate("issues/{$issue->id}/relations/series/{$free->id}/actions/dissociate")->assertRedirect('/newsroom/forge/issues');
-    expect(toasted()['title'])->toBe('Dissociated.')->and($free->refresh()->issue_id)->toBeNull();
+    expect(toasted()['title'])->toBe('Removed')->and($free->refresh()->issue_id)->toBeNull();
     $sealed->update(['issue_id' => $issue->id]);
     relate("issues/{$issue->id}/relations/series/bulk-actions/dissociate", ['all' => true])->assertRedirect('/newsroom/forge/issues');
     expect(Series::query()->where('issue_id', $issue->id)->pluck('title')->all())->toBe(['Sealed']);
@@ -211,7 +211,7 @@ it('attaches and detaches through the join table', function () {
     getJson("/newsroom/forge/series/{$series->id}/relations/tags/{$their->id}")->assertNotFound();
     relate("series/{$series->id}/relations/tags/{$their->id}/actions/detach")->assertNotFound();
     relate("series/{$series->id}/relations/tags/{$rust->id}/actions/detach")->assertRedirect('/newsroom/forge/issues');
-    expect(toasted()['title'])->toBe('Detached.')->and(array_column($rows(), 'tag_id'))->toBe([$go->id])->and($rust->refresh()->exists)->toBeTrue();
+    expect(toasted()['title'])->toBe('Removed')->and(array_column($rows(), 'tag_id'))->toBe([$go->id])->and($rust->refresh()->exists)->toBeTrue();
     relate("series/{$series->id}/relations/tags/bulk-actions/detach", ['keys' => [(string) $go->id, (string) $their->id]]);
     expect($rows())->toBe([]);
 

@@ -33,7 +33,7 @@ func manages(ctx context.Context, user *models.User) error {
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "Readers' addresses are private."))
+	return auth.Deny(lang.Get(ctx, "Readers' addresses are private"))
 }
 
 // ExportSubscribers lets the admins and the moderators export the mailing
@@ -43,5 +43,5 @@ var ExportSubscribers = ability.New("SubscriberPolicy", "export", func(ctx conte
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "Only admins and moderators export the mailing list."))
+	return auth.Deny(lang.Get(ctx, "Only admins and moderators export the mailing list"))
 })

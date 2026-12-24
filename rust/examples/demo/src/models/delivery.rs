@@ -54,6 +54,6 @@ fn reports(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors write the newsletter."))
+        Access::deny(lang::get!("The editors write the newsletter"))
     }
 }

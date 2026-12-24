@@ -25,7 +25,7 @@ pub struct SearchListing {
 impl halogen::RecordPage for SeoPreviewPage {
     fn components(form: Form<SearchListing>) -> Form<SearchListing> {
         form.components((
-            Text::new("Engines cut a title after about 60 characters and a description after about 160."),
+            Text::new("Engines cut a title after about 60 characters and a description after about 160"),
             TextInput::new(SearchListing::title).max_length(60),
             TextInput::new(SearchListing::slug).prefix("/"),
             Textarea::new(SearchListing::description).max_length(160).autosize(),

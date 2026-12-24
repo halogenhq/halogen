@@ -47,9 +47,8 @@ enum Visibility: string implements HasColor, HasIcon, HasLabel
     public static function descriptions(): array
     {
         return [
-            self::Public->value => __('Anyone on the website.'),
-            self::Members->value => __('Readers who are signed in.'),
-            self::Private->value => __('Only the staff.'),
+            self::Members->value => __('Logged-in readers'),
+            self::Private->value => __('Only the staff'),
         ];
     }
 }

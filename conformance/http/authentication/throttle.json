@@ -6,35 +6,35 @@
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
+                "json": { "message": "$any", "errors": { "email": ["Your login details are wrong. Check them and try again."] } }
             }
         },
         {

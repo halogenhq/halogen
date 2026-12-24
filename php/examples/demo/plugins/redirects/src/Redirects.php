@@ -115,7 +115,7 @@ final class Redirects implements Plugin
         return [
             'count' => $count,
             'url' => route($route),
-            'lead' => trans_choice(':count redirect leads nowhere.|:count redirects lead nowhere.', $count),
+            'lead' => trans_choice(':count redirect leads nowhere|:count redirects lead nowhere', $count),
             'download' => __('Download the list'),
         ];
     }

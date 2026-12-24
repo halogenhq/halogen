@@ -42,7 +42,7 @@ func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.D
 			return schema.ColorPrimary
 		}).
 		AuthorizationNotification().
-		AuthorizationMessage("An editor features posts on the home page.").
+		AuthorizationMessage("An editor features posts on the home page").
 		VisibleFunc(func(post *models.Post) bool { return post.Published || post.Featured })
 }
 
@@ -58,8 +58,8 @@ func (Feature) Handle(ctx context.Context, post *models.Post, _ *models.User, _ 
 		return nil, err
 	}
 	if featured {
-		return action.Success(lang.Get(ctx, "Featured on the home page.")), nil
+		return action.Success(lang.Get(ctx, "Featured on the home page")), nil
 	}
 
-	return action.Success(lang.Get(ctx, "Taken off the home page.")), nil
+	return action.Success(lang.Get(ctx, "Taken off the home page")), nil
 }

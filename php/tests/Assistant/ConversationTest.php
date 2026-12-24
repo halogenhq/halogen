@@ -73,7 +73,7 @@ it('drops an offer that lapsed', function () {
     /** @var ConversationTestCase $this */
     $desk = new Desk;
     actingAs($desk->ada);
-    $this->fakeAssistant(Reply::call('create-record', ['resource' => 'articles', 'values' => ['title' => 'Lifetimes', 'issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id]]), Reply::text('Created.'));
+    $this->fakeAssistant(Reply::call('create-record', ['resource' => 'articles', 'values' => ['title' => 'Lifetimes', 'issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id]]), Reply::text('Created'));
     $chat = $this->panel('aide', $desk->forge)->assistant();
     $chat->approve($chat->send('Add it')->assertProposed('create-record'))->assertToolCalled('create-record');
 
@@ -159,7 +159,7 @@ it('holds the user to the day\'s tokens, which a deleted conversation doesn\'t g
     expect(DB::table('halogen_conversation_messages')->count())->toBe(0);
 
     $chat = $this->panel('aide', $desk->forge)->assistant();
-    $chat->send('Two')->assertFailed('Today\'s budget of the assistant is spent. It\'s back tomorrow.');
+    $chat->send('Two')->assertFailed('The assistant has reached today\'s limit. Try again tomorrow.');
     $chat->send('Three')->assertHttpStatus(429)->response->assertHeader('Retry-After')->assertJsonStructure(['message']);
     $this->panel('aide', $desk->anvil)->assistant()->send('Elsewhere')->assertHttpStatus(429);
     travel(1)->days();
@@ -355,7 +355,7 @@ it('holds the user to one budget in every panel that they log in to', function (
     $chat = $this->panel('aide', $desk->forge)->assistant();
     $chat->send('One')->assertText('One.');
     $spent('wire', 600);
-    $chat->send('Two')->assertHttpStatus(429)->response->assertJsonPath('message', 'Today\'s budget of the assistant is spent. It\'s back tomorrow.');
+    $chat->send('Two')->assertHttpStatus(429)->response->assertJsonPath('message', 'The assistant has reached today\'s limit. Try again tomorrow.');
 });
 
 it('takes a bounded share with a message', function (array $shared) {
@@ -366,7 +366,7 @@ it('takes a bounded share with a message', function (array $shared) {
     $this->fakeAssistant();
 
     $this->panel('aide', $desk->forge)->assistant()->share($shared)->send('Look')->assertHttpStatus(422)->response
-        ->assertJsonPath('errors.context.0', 'The request is too large for the model. Start a new conversation, or ask about fewer records.');
+        ->assertJsonPath('errors.context.0', 'Too much for one request. Ask about fewer records, or start a new conversation.');
     expect(Conversation::query()->count())->toBe(0);
 })->with([
     'a form of many bytes' => [['type' => 'form', 'resource' => 'articles', 'values' => ['title' => str_repeat('a', 1 << 18)]]],

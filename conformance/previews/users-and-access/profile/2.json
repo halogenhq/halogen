@@ -26,7 +26,7 @@
                 "autocomplete": "current-password",
                 "required": false,
                 "nullable": true,
-                "hint": "Needed to change your email address.",
+                "hint": "Required to change your email",
                 "name": "current_password",
                 "label": "Current password"
             }

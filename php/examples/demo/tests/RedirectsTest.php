@@ -54,7 +54,7 @@ it('keeps an old link as Check a link reads it', function () {
     patch('/admin/forge/website/check-link', ['link' => 'https://theforge.example/posts/Old#top'])->assertSessionHasNoErrors();
     $page = get('/admin/forge/website/check-link');
     expect(array_keys((array) $page->inertiaProps('iconNodes')))->toContain('settings', 'arrow-right-left', 'search')
-        ->and($page->inertiaProps('record.answer'))->toBe('/posts/Old dẫn đến /posts/new, với mã 302.');
+        ->and($page->inertiaProps('record.answer'))->toBe('/posts/Old dẫn đến /posts/new, với mã 302');
 });
 
 it('tells two old links apart that differ by case alone', function () {
@@ -121,8 +121,8 @@ it("says under a post's heading which old links lead to it", function () {
         ->and(hooksOf($page, 'Halogen/Resources/Edit')->json('props.renderHookProps'))->toContain([
             'postPath' => '/posts/',
             'oldLinks' => [$old],
-            'kept' => 'Bài viết đổi tên vẫn giữ các liên kết :path cũ.',
-            'oldLinksLead' => 'Các liên kết cũ của bài viết này dẫn về đây: :links.',
+            'kept' => 'Bài đổi tên vẫn giữ liên kết :path cũ.',
+            'oldLinksLead' => 'Liên kết cũ của bài này dẫn về đây: :links.',
         ]);
     get('/vendor/redirects/redirects-notice.js')->assertOk();
 });
@@ -138,7 +138,7 @@ it('counts the links that lead nowhere for the editors, who download them', func
     expect(hooksOf('/admin/forge/website/check-link', 'Halogen/Pages/Show')->json('props.renderHookProps'))->toContain([
         'count' => 1,
         'url' => 'http://localhost/admin/redirects/broken-links',
-        'lead' => '1 chuyển hướng không dẫn đến đâu.',
+        'lead' => '1 chuyển hướng không dẫn đến đâu',
         'download' => 'Tải danh sách về',
     ]);
     $list = get('/admin/redirects/broken-links')->assertOk()->assertDownload('broken-links.csv');

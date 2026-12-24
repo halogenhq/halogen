@@ -25,7 +25,7 @@ func Test{{.Action}}RunsFromItsPage(t *testing.T) {
 	page := "{{.URL}}"
 
 	ran := halogentest.CallResourceAction(client.ActingAs(&user).From(page).Client, page, "{{.Name}}", nil).AssertOK()
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done")
 }
 {{else if .Bulk}}
 // Test{{.Action}}RunsOnTheSelected{{.Plural}} runs the action on a
@@ -41,7 +41,7 @@ func Test{{.Action}}RunsOnTheSelected{{.Plural}}(t *testing.T) {
 	list := "{{.URL}}"
 
 	ran := halogentest.CallBulkAction(client.ActingAs(&user).From(list).Client, list, "{{.Name}}", []any{key}, nil).AssertOK()
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "{{.Ran}}: done for 1.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "{{.Ran}}: done for 1")
 }
 {{else}}
 // Test{{.Action}}RunsOnA{{.Model}} runs the action on a {{.Label}} from its
@@ -57,6 +57,6 @@ func Test{{.Action}}RunsOnA{{.Model}}(t *testing.T) {
 	list := "{{.URL}}"
 
 	ran := halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "{{.Name}}", nil).AssertOK()
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done")
 }
 {{end}}

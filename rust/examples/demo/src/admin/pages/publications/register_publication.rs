@@ -33,7 +33,7 @@ impl halogen::Page for RegisterPublicationPage {
                 .unique_in(Publication::slug),
             TextInput::new(NewPublication::tagline)
                 .max_length(255)
-                .helper_text("The line under the title on the website's masthead."),
+                .helper_text("Shown under the name on the website"),
         ))
     }
 
@@ -45,7 +45,7 @@ impl halogen::Page for RegisterPublicationPage {
         // A slug that is one of the panel's own paths, such as `new` or `logout`, would be shadowed by its route.
         if halogen::tenancy::is_reserved_slug(&data.slug) {
             return Err(InvalidInput::new()
-                .with("slug", lang::get!("The panel uses this address for a page of its own."))
+                .with("slug", lang::get!("This address is taken. Choose another."))
                 .into());
         }
         let publication = create!(Publication {

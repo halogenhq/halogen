@@ -10,7 +10,7 @@ use crate::action::Input;
 /// Its functions are the page's hooks of the same names, so they run as
 /// [`Page::mount`](crate::Page::mount), [`Page::version`](crate::Page::version) and
 /// [`Page::submit`](crate::Page::submit) do: `version` again in the save's transaction, and `save`
-/// with the data that the form validated, after which the page shows "Saved.".
+/// with the data that the form validated, after which the page shows "Saved".
 pub trait PageStore<U>: Send + Sync + 'static {
     /// The page's data, which its form edits.
     type Data: Input + Sync;

@@ -50,8 +50,8 @@ func checkLinkPage[U User](policy policy[U]) *halogen.Page[LinksOverview, U] {
 					Label("Link").
 					Required().
 					MaxLength(2048).
-					HelperText("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
-				entries.NewTextEntry(&o.Answer).Label("Where it leads").Placeholder("Check a link to see where it leads."),
+					HelperText("For example, https://theforge.example/posts/a-headline"),
+				entries.NewTextEntry(&o.Answer).Label("Where it leads").Placeholder("Check a link to see where it leads"),
 				entries.NewTextEntry(&o.PostLinks).Label("Post links"),
 				entries.NewTextEntry(&o.Kept).Label("Old links kept"),
 			)
@@ -96,12 +96,12 @@ func whereItLeads(ctx context.Context, link string) (string, schema.Status, erro
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
 	case db.IsNotFound(err):
-		return lang.Get(ctx, ":path has no redirect: the website serves it as it is.", "path", path), schema.StatusInfo, nil
+		return lang.Get(ctx, ":path has no redirect", "path", path), schema.StatusInfo, nil
 	case err != nil:
 		return "", "", err
 	}
 
-	answer := lang.Get(ctx, ":path leads to :to, with a :code.", "path", path, "to", redirect.ToPath, "code", redirect.Status.Code())
+	answer := lang.Get(ctx, ":path leads to :to, with a :code", "path", path, "to", redirect.ToPath, "code", redirect.Status.Code())
 
 	return answer, schema.StatusSuccess, nil
 }

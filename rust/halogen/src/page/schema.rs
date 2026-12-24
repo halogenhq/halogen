@@ -170,7 +170,7 @@ pub trait Page: PanelPage {
         actions
     }
 
-    /// Handles the form's validated `data`: the toast that the result names, or else "Saved.", and the
+    /// Handles the form's validated `data`: the toast that the result names, or else "Saved", and the
     /// page it leads to, or else the page itself. A client error such as `laravel::abort_with(409, "..")`
     /// shows its message as a danger toast, and the form keeps what the user typed. It runs in a
     /// database transaction when the panel's [`database_transactions`](crate::Panel::database_transactions)

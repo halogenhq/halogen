@@ -8,15 +8,39 @@ import {
     showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
+import { createContext, use } from 'react';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
 import { Button } from '@/components/patterns/button';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
+import { InputGroupAddon } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+
+// A row of filters names each control inside its box, in place of the line above it.
+export const LabelsInside = createContext(false);
+
+// Whether a control draws its own label, which it does for a label alone: a mark, a hint or a slot beside it needs the
+// line of `FieldHeading`.
+export function useLabelInside(component: FieldBase): boolean {
+    const { hint, hintHtml, hintIcon, hiddenLabel, hintActions, afterLabel } = component;
+    const isBare = !hint && !hintHtml && !hintIcon && !hiddenLabel && !hintActions?.length && !afterLabel?.length;
+    return use(LabelsInside) && isBare && !showsRequiredMark(component);
+}
+
+// The label at the start of an input group, tied to its input.
+export function InsideLabel({ label, id }: { label: string; id: string }) {
+    return (
+        <InputGroupAddon align="inline-start">
+            <FieldLabel htmlFor={id} className="text-foreground" data-field-control={id}>
+                {label}
+            </FieldLabel>
+        </InputGroupAddon>
+    );
+}
 
 type Props = {
     component: FieldBase;

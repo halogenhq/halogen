@@ -134,7 +134,7 @@ describe('a password reset', function () {
         Event::assertDispatched(PasswordResetLinkSent::class);
         Event::assertDispatched(PasswordReset::class);
 
-        visits('reset-password', $input, '192.0.2.2')->assertJsonValidationErrors(['email' => 'This password reset link is invalid or has expired.']);
+        visits('reset-password', $input, '192.0.2.2')->assertJsonValidationErrors(['email' => 'This link has expired. Request a new one.']);
         expect(get($url)->inertiaProps('isExpired'))->toBeTrue();
     });
 
@@ -145,7 +145,7 @@ describe('a password reset', function () {
         $input = $change($ada, Password::createToken($ada));
 
         visits('reset-password', [...$input, 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])
-            ->assertJsonValidationErrors(['email' => 'This password reset link is invalid or has expired.']);
+            ->assertJsonValidationErrors(['email' => 'This link has expired. Request a new one.']);
         expect(Hash::check('secret-password', $ada->refresh()->password))->toBeTrue();
     })->with([
         'over' => [function (Patron $ada, string $token): array {
@@ -193,7 +193,7 @@ describe('a registration', function () {
         Notification::assertCount(1);
 
         get('/lounge/patrons')->assertRedirect('/lounge/verify-email');
-        getJson('/lounge/patrons')->assertForbidden()->assertJsonPath('message', 'Your email address is not verified.');
+        getJson('/lounge/patrons')->assertForbidden()->assertJsonPath('message', 'Verify your email address to continue');
         post('/lounge/confirm-password', ['password' => 'secret-password'])->assertRedirect('/lounge/verify-email');
         $prompt = get('/lounge/verify-email')->assertOk();
         propsOf($prompt, 'AuthEmailVerificationPromptProps');
@@ -365,14 +365,14 @@ describe('a password confirmation', function () {
         $list = get('/lounge/patrons')->assertOk();
         expect($list->inertiaProps('resource.table.recordActions.0.requiresPasswordConfirmation'))->toBeTrue();
 
-        postJson("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(423)->assertJsonPath('message', 'Confirm your password before you go on.');
+        postJson("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(423)->assertJsonPath('message', 'Confirm your password to continue');
         from('http://localhost/lounge/patrons?search=ada')->post("/lounge/patrons/{$ada->id}/actions/promote")->assertStatus(303)->assertRedirect('/lounge/confirm-password');
         $page = get('/lounge/confirm-password')->assertOk();
         propsOf($page, 'AuthConfirmPasswordProps');
         $back = "http://localhost/lounge/patrons?search=ada&action=promote&record={$ada->id}";
         expect($page->inertiaProps('cancelUrl'))->toBe($back)->and($page->inertiaProps('hasPassword'))->toBeTrue();
 
-        postJson('/lounge/confirm-password', ['password' => 'wrong'])->assertJsonValidationErrors(['password' => 'This password is incorrect.']);
+        postJson('/lounge/confirm-password', ['password' => 'wrong'])->assertJsonValidationErrors(['password' => 'This password is incorrect']);
         post('/lounge/confirm-password', ['password' => 'secret-password'])->assertRedirect($back);
         Event::assertDispatchedTimes(PasswordConfirmed::class);
         Event::assertDispatchedTimes(PasswordConfirmationFailed::class);

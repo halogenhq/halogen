@@ -217,7 +217,7 @@ func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 		t.Errorf("the notice's props are %v", props)
 	}
 	// The editor reads Vietnamese.
-	if props["lead"] != "1 chuyển hướng không dẫn đến đâu." || props["download"] != "Tải danh sách về" {
+	if props["lead"] != "1 chuyển hướng không dẫn đến đâu" || props["download"] != "Tải danh sách về" {
 		t.Errorf("the notice's words are %v", props)
 	}
 

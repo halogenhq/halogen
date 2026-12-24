@@ -32,6 +32,6 @@ async fn the_{{ snake }}_page_saves_its_form(app: Application) -> laravel::Resul
         .await
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Saved");
     Ok(())
 }

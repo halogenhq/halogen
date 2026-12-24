@@ -25,7 +25,7 @@ final class VenueActivity extends StatsOverviewWidget
         $last = $held->clone()->latest('starts_at')->first();
         if ($last === null) {
             $empty = EmptyState::make(__('No meetups held yet'))
-                ->description(__('The meetups that the venue hosts show here once they have taken place.'))
+                ->description(__('The meetups that the venue hosts show here once they have taken place'))
                 ->icon(Icon::CalendarDays);
 
             return StatsOverview::make([])->emptyState(Gate::allows('create', Meetup::class) ? $empty->action(__('Plan a meetup'), MeetupResource::createUrl()) : $empty);

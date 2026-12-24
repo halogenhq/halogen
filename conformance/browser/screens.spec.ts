@@ -48,7 +48,7 @@ test.describe.serial('a screen for the team', () => {
         const screen = answer.getByRole('region', { name: TITLE, exact: true });
         await expect(screen.getByText('Published', { exact: true })).toBeVisible();
         await expect(screen.getByRole('region', { name: 'Every published post, by section', exact: true })).toBeVisible();
-        await expect(records(screen.getByRole('table')).first()).toBeVisible();
+        await expect(screen.getByRole('list', { name: 'The latest', exact: true }).getByRole('listitem').first()).toBeVisible();
 
         // Saving opens the saved screen. The seed's screen of the same title is the admin's too, so the list's link is
         // found by its address.

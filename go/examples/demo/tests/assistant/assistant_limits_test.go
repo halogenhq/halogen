@@ -252,7 +252,7 @@ func TestAProvidersRepeatedIDsNameNoCallOfThePanel(t *testing.T) {
 		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
 		halogentest.CallReply("drop-tables", map[string]any{}),
 		halogentest.CallReply("list-records", "comments"),
-		halogentest.TextReply("Done."),
+		halogentest.TextReply("Done"),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 	asked := staff.Send("Clear out that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
@@ -261,7 +261,7 @@ func TestAProvidersRepeatedIDsNameNoCallOfThePanel(t *testing.T) {
 		AssertStatus(schema.MessageStatusCompleted).
 		AssertToolCalled("delete-record").
 		AssertToolError("list-records", "must be a JSON object").
-		AssertText("Done.")
+		AssertText("Done")
 
 	var named []string
 	for _, part := range done.Message.Parts {

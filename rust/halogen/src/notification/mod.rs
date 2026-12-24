@@ -23,7 +23,7 @@ const TOASTS: &str = "halogen.toasts";
 /// that redirects, or a notification that they keep in their notifications:
 ///
 /// ```ignore
-/// Notification::new("Saved.").status(Status::Success).send()?;
+/// Notification::new("Saved").status(Status::Success).send()?;
 /// Ok(Redirect::back())
 /// ```
 ///
@@ -173,7 +173,7 @@ impl Notification {
     }
 
     /// Shows the notification as a toast on the next page, in the request's locale, beside the toasts that the
-    /// request sent before it, such as a hook's toast beside the save's "Created.". The request's toasts are flashed
+    /// request sent before it, such as a hook's toast beside the save's "Created". The request's toasts are flashed
     /// together as `toasts`, in the order they were sent.
     ///
     /// Outside a request that leads to a page, such as in an import's job, which runs the resource's
@@ -350,13 +350,13 @@ mod tests {
 
     #[test]
     fn builds_the_toast_of_the_next_page() {
-        let notification = Notification::new("Deleted 0.")
+        let notification = Notification::new("Deleted 0")
             .body("Nothing matched.")
             .status(Status::Danger)
             .color(Color::Danger);
         assert_eq!(
             serde_json::to_value(schema::Notification::from(notification)).unwrap(),
-            json!({ "title": "Deleted 0.", "body": "Nothing matched.", "status": "danger", "color": "danger" })
+            json!({ "title": "Deleted 0", "body": "Nothing matched.", "status": "danger", "color": "danger" })
         );
         assert_eq!(Notification::new("Hi").toast.status, Status::Info);
     }

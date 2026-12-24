@@ -1203,7 +1203,7 @@ async fn an_in_request_bulk_run_finishes_the_current_image_and_leaves_the_rest_n
     tokio::time::resume();
 
     response.assert_halogen().assert_notification(
-        Notification::new("Archive: done for 2, skipped 2.")
+        Notification::new("Archive: done for 2, skipped 2")
             .status(Status::Warning)
             .body("2 not attempted: out of time."),
     );

@@ -58,7 +58,7 @@ func TestAFailedSubmitGoesBackWithAToastInThePanelsWordingOfItsStatus(t *testing
 		title     string
 		body      any
 	}{
-		"a missing record":                 {web.Errorf(http.StatusNotFound, "Not Found"), false, asIs, "The record no longer exists, so nothing was saved.", nil},
+		"a missing record":                 {web.Errorf(http.StatusNotFound, "Not Found"), false, asIs, "The record no longer exists, so nothing was saved", nil},
 		"a missing record, worded":         {web.Errorf(http.StatusNotFound, "Not Found"), false, worded, "Gone", "Someone deleted it."},
 		"a server's error":                 {locked, false, asIs, "Something went wrong, so nothing was saved. Try again.", nil},
 		"a server's error, worded":         {locked, false, worded, "Broken", "We're on it."},

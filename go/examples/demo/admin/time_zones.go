@@ -43,8 +43,7 @@ var timeZones = sync.OnceValue(func() []string {
 func timeZoneSelect(zone **string) *form.Select {
 	return form.NewTimeZoneSelect(zone).
 		Label("Time zone").
-		Placeholder("Hanoi, the newsroom's").
-		HelperText("The panel shows them times in this zone.")
+		Placeholder("Hanoi, the newsroom's")
 }
 
 // timeZonesMatching returns the first 50 zones whose name holds search, as

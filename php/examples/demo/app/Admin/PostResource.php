@@ -87,7 +87,6 @@ use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconSize;
 use Halogen\Schema\Operation;
-use Halogen\Schema\PageHeading;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\Status;
@@ -135,11 +134,6 @@ class PostResource extends Resource
 
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
-
-    public function pageHeading(Page $page): ?PageHeading
-    {
-        return $page === Page::Index ? new PageHeading(subheading: __('Every post of the title, from pitch to publication.')) : null;
-    }
 
     /** Writers reach their own posts alone. */
     public function query(Builder $query): Builder
@@ -251,7 +245,7 @@ class PostResource extends Resource
                             ->nullable()
                             ->maxLength(500)
                             ->requiredIf($post->stage, Stage::Ready)
-                            ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                            ->helperText(__("Required before the post is ready"))
                             ->belowContent(Slot::characterCount()),
                         $this->content($post),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
@@ -266,7 +260,7 @@ class PostResource extends Resource
                             ->imageDimensions(minWidth: 640),
                         Checkbox::make($post->cover_licensed)
                             ->label(__('Licensed cover'))
-                            ->helperText(__('The magazine holds the rights to this cover.'))
+                            ->helperText(__('The magazine holds the rights to this cover'))
                             ->accepted()
                             ->visibleWhen(field($post->cover)->filled()),
                     ]),
@@ -291,7 +285,6 @@ class PostResource extends Resource
                         TextInput::make($post->fee)
                             ->money('VND')
                             ->minValue(0)
-                            ->helperText(__('What the magazine pays a freelance writer.'))
                             ->visibleFor('viewFee'),
                         Grid::make()->columns(['default' => 2])->columnSpanFull()->schema([
                             TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
@@ -307,10 +300,10 @@ class PostResource extends Resource
                             ->minDate(Carbon::parse(self::FOUNDED_ON))
                             ->visibleWhen(field($post->published)->isTrue())
                             ->editableFor('publishPosts'),
-                        DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+                        DatePicker::make($post->expires_on)->helperText(__('Last day on the website')),
                         Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
-                        Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
+                        Checkbox::make($post->featured)->helperText(__('Shown at the top of the home page'))->visibleFor('feature'),
                     ]),
                     Section::make(__('Search engines'))->icon(Icon::Search)->collapsed()->schema([
                         TextInput::make($post->seo_title)
@@ -318,7 +311,7 @@ class PostResource extends Resource
                             ->deriveFrom($post->title, Derive::Copy)
                             ->nullable()
                             ->maxLength(255)
-                            ->helperText(__('Follows the title until edited.')),
+                            ->helperText(__('Created from the title')),
                         TextInput::make($post->canonical_url)
                             ->label(__('Canonical URL'))
                             ->url()
@@ -327,7 +320,7 @@ class PostResource extends Resource
                             ->hint(Markdown::make(__('Set on **import**')))
                             ->hintColor(Color::Info)
                             ->hintIcon(Icon::Lock)
-                            ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
+                            ->hintIconTooltip(__('An imported post points search engines at the address where it first ran')),
                     ]),
                 ]),
             ]),
@@ -345,7 +338,7 @@ class PostResource extends Resource
             ->nullable()
             ->collaborative()
             ->disabledWhen(field($post->stage)->eq(Stage::Ready))
-            ->hint(__('Locked while the post is Ready.'))
+            ->hint(__('Locked while the post is Ready'))
             ->toolbarButtons([
                 [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Strike, RichEditorTool::Code, RichEditorTool::Highlight, RichEditorTool::Small, RichEditorTool::Link],
                 [ToolbarButtonGroup::make(__('Heading'), [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])->textualButtons(), RichEditorTool::Lead],
@@ -650,9 +643,9 @@ class PostResource extends Resource
 
         return match (true) {
             $user instanceof User && $user->role->isWriter() => $to === Stage::Ready
-                ? Response::deny(__("The editors review a post before it's ready."))
+                ? Response::deny(__("The editors review a post before it's ready"))
                 : Gate::inspect('submitForReview', $post),
-            $to === Stage::Ready && blank($post->excerpt) => Response::deny(__('A ready post needs an excerpt.')),
+            $to === Stage::Ready && blank($post->excerpt) => Response::deny(__('A ready post needs an excerpt')),
             default => Response::allow(),
         };
     }
@@ -714,7 +707,7 @@ class PostResource extends Resource
     {
         return Notification::make(__('Post saved'))
             ->status(Status::Success)
-            ->body($post->published ? __(':title is live: readers see this version now.', ['title' => $post->title]) : $post->title)
+            ->body($post->published ? __(':title is live: readers see this version now', ['title' => $post->title]) : $post->title)
             ->actions([NotificationAction::make(__('View'))->url(self::viewUrl($post))]);
     }
 
@@ -729,7 +722,7 @@ class PostResource extends Resource
     public function beforeSave(Model $post): void
     {
         $user = Auth::user();
-        abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
+        abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published'));
     }
 
     /** It leads to the page where the post's writer and its reviewer work on it. */

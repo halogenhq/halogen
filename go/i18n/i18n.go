@@ -4,7 +4,7 @@
 //
 // Every text that Halogen shows, on the server or in the renderer, is a
 // message in a catalog: a flat JSON object from keys, such as
-// resources.created, to messages, such as "Created.". A message names its
+// resources.created, to messages, such as "Created". A message names its
 // values as :name, and one that depends on a count has a form for each of
 // the locale's CLDR plural categories, under key.one, key.other and so on,
 // which the renderer picks with Intl.PluralRules and the server with the

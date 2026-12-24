@@ -95,12 +95,7 @@ export function SavedViewsMenu({
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={
-                        <Button
-                            variant={variant}
-                            className={cn('min-w-0', variant === 'ghost' && '-me-2.5', className)}
-                        />
-                    }
+                    render={<Button variant={variant} className={cn('min-w-0', className)} />}
                     aria-label={
                         selected &&
                         [t('table.views.trigger', { name: selected.name }), isEdited && t('table.views.edited')]

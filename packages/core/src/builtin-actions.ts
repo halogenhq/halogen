@@ -8,18 +8,18 @@ const DEFAULTS: Record<BuiltinActionName, { key: MessageKey; label: string; icon
     view: { key: 'actions.view', label: 'View', icon: 'eye' },
     delete: { key: 'actions.delete', label: 'Delete', icon: 'trash' },
     create: { key: 'resources.actions.new', label: 'New', icon: 'plus' },
-    attach: { key: 'actions.attach', label: 'Attach', icon: 'link' },
-    detach: { key: 'actions.detach', label: 'Detach', icon: 'link-off' },
-    associate: { key: 'actions.associate', label: 'Associate', icon: 'link' },
-    dissociate: { key: 'actions.dissociate', label: 'Dissociate', icon: 'link-off' },
+    attach: { key: 'actions.attach', label: 'Add existing', icon: 'link' },
+    detach: { key: 'actions.detach', label: 'Remove', icon: 'link-off' },
+    associate: { key: 'actions.associate', label: 'Add existing', icon: 'link' },
+    dissociate: { key: 'actions.dissociate', label: 'Remove', icon: 'link-off' },
     export: { key: 'table.export', label: 'Export', icon: 'download' },
     import: { key: 'table.import', label: 'Import', icon: 'upload' },
     restore: { key: 'actions.restore', label: 'Restore', icon: 'rotate-ccw' },
-    'force-delete': { key: 'actions.force_delete', label: 'Force delete', icon: 'trash' },
+    'force-delete': { key: 'actions.force_delete', label: 'Delete permanently', icon: 'trash' },
 };
 
 // Its name isn't kept from the host's own actions, so it's no `BuiltinActionName`.
-const REPLICATE = { name: 'replicate', key: 'actions.replicate', label: 'Replicate' } as const;
+const REPLICATE = { name: 'replicate', key: 'actions.replicate', label: 'Duplicate' } as const;
 
 // `undefined` for one of the host's.
 export function builtinName(action: Action): BuiltinActionName | undefined {

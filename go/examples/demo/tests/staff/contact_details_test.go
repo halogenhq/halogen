@@ -41,7 +41,7 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 	}
 
 	editor.From(path).PatchJSON(path, map[string]any{"email": writer.Email, "timezone": "Europe/Berlin"}).AssertRedirect(path)
-	editor.From(path).PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "Một đồng nghiệp đã dùng địa chỉ này.")
+	editor.From(path).PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "Email này đã được dùng")
 	editor.From(path).PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Europe/Berlin"}).
 		AssertRedirect(path)
 	moved := client.Find[models.User](writer.ID)

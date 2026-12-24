@@ -240,7 +240,7 @@ describe('SelectField', () => {
         } as never);
         fireEvent.input(input, { target: { value: 'B' } });
         const note = () => document.querySelector('[data-slot="combobox-status"]')?.textContent;
-        await waitFor(() => expect(note()).toBe("The options couldn't be loaded."), { timeout: 3000 });
+        await waitFor(() => expect(note()).toBe("Couldn't load the options. Try again."), { timeout: 3000 });
         expect(screen.getByRole('option', { name: 'Ann' })).toBeTruthy();
     });
 

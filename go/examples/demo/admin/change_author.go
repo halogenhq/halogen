@@ -44,8 +44,8 @@ func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInp
 		FillFunc(func(_ context.Context, post *models.Post) (ChangeAuthorInput, error) {
 			return ChangeAuthorInput{UserID: post.UserID}, nil
 		}).
-		ModalHeading("Hand the post over").
-		ModalDescription("The new author can edit, publish and delete it.").
+		ModalHeading("Change author").
+		ModalDescription("The new author can edit, publish and delete it").
 		ModalSubmitActionLabel("Change author").
 		ModalIcon(schema.IconUserPen).
 		ModalWidth(schema.WidthMD).
@@ -65,7 +65,7 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		return nil, err
 	}
 	if post.UserID == author.ID {
-		return nil, web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, ":name already writes this post.", "name", author.Name))
+		return nil, web.Errorf(http.StatusConflict, "%s", lang.Get(ctx, ":name already writes this post", "name", author.Name))
 	}
 	if err := model.Update(ctx, post, db.Values{"user_id": author.ID}); err != nil {
 		return nil, err
@@ -80,5 +80,5 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		}
 	}
 
-	return action.Success(lang.Get(ctx, "Author changed.")), nil
+	return action.Success(lang.Get(ctx, "Author changed")), nil
 }

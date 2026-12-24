@@ -48,7 +48,7 @@ func RegisterStorePage() *halogen.Page[NewStore, models.User] {
 		SubmitFunc(func(ctx context.Context, user *models.User, data NewStore) (*halogen.Notification, error) {
 			if tenancy.IsReservedSlug(data.Slug) {
 				var invalid validation.Errors
-				invalid.Add("slug", "The panel uses this address for a page of its own.")
+				invalid.Add("slug", "This address is taken. Choose another.")
 				return nil, &web.InputError{Fields: invalid}
 			}
 			store := models.Store{Name: data.Name, Slug: data.Slug}

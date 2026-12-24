@@ -113,7 +113,7 @@ func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 	events := eventtest.New(client)
 
 	posts.Store(browser.WithoutRedirects(), map[string]any{"title": "From the manager", "stage": "in_review"}).AssertFound()
-	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusSuccess, "Created.")
+	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusSuccess, "Created")
 	created, err := model.Query[models.Post]().WhereEq("title", "From the manager").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +249,7 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	}
 
 	reviews.Link(editor.WithoutRedirects(), "associate", unreviewed.ID).AssertFound()
-	halogentest.AssertNotified(t, reviews.Page(editor), schema.StatusSuccess, "Đã liên kết.")
+	halogentest.AssertNotified(t, reviews.Page(editor), schema.StatusSuccess, "Đã thêm")
 	if reviewer := client.Find[models.Post](unreviewed.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
 		t.Fatalf("the editor's associate left the reviewer %v", reviewer)
 	}

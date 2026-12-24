@@ -25,7 +25,7 @@ func TestTheQueueArchivesTheProducts(t *testing.T) {
 	queue, notifications := queuetest.New(client), notificationtest.New(client)
 
 	list := halogentest.CallBulkAction(browser, "/admin/products", "archive-selected", []any{product.Slug}, nil)
-	halogentest.AssertNotified(t, list, schema.StatusInfo, "Archive is running in the background.")
+	halogentest.AssertNotified(t, list, schema.StatusInfo, "Archive is running in the background")
 	halogentest.AssertActionQueued(t, queue, "products", "archive-selected")
 	halogentest.AssertBulkBatch(t, queue, 1)
 
@@ -40,7 +40,7 @@ func TestTheQueueArchivesTheProducts(t *testing.T) {
 		t.Errorf("the product is %s", status)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, admin, func(sent schema.Notification) bool {
-		return sent.Title == "Archive: done for 1."
+		return sent.Title == "Archive: done for 1"
 	})
 }
 

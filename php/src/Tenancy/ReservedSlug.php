@@ -25,7 +25,7 @@ final readonly class ReservedSlug implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (is_string($value) && self::isReserved($value)) {
-            $fail($this->message ?? Words::text('The panel uses this address for a page of its own.'));
+            $fail($this->message ?? Words::text('This address is taken. Choose another.'));
         }
     }
 

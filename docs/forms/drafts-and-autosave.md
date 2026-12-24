@@ -78,7 +78,7 @@ The form shows one status beside its buttons. It shows the first of these that a
 | Status | When |
 |---|---|
 | Saving… | A save is running. |
-| Not saved | The last save failed. A **Retry** button sends it again. |
+| Not saved | The last save failed. A **Try again** button sends it again. |
 | 3 errors | Three fields have a wrong value. A click goes to the next one. |
 | Unsaved changes | The form has changes that aren't saved. |
 | Saved | The last automatic save succeeded. |

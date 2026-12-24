@@ -23,7 +23,7 @@ impl halogen::Page for PortalProfilePage {
             TextInput::new(Byline::name)
                 .required()
                 .max_length(255)
-                .helper_text("Printed under your articles."),
+                .helper_text("Shown under your articles"),
             AiAccess::new(),
         ))
     }
@@ -36,6 +36,6 @@ impl halogen::Page for PortalProfilePage {
 
     async fn submit(user: &User, byline: Byline) -> laravel::Result<ActionResult> {
         user.clone().update().name(byline.name).await?;
-        Ok(ActionResult::success(lang::get!("Profile saved.")))
+        Ok(ActionResult::success(lang::get!("Profile saved")))
     }
 }

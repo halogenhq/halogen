@@ -73,7 +73,7 @@ func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
 		{Success("Exported.").Redirect("/admin/exports/1").OpenInNewTab(), "/admin/exports/1", bind.LeadsNewTab},
 		{Success("Opened.").RedirectExternal("https://forge.example").OpenInNewTab(), "https://forge.example", bind.LeadsNewTab},
 		// With no redirect, the page stays: there is no URL to open.
-		{Success("Done.").OpenInNewTab(), "", bind.LeadsVisit},
+		{Success("Done").OpenInNewTab(), "", bind.LeadsVisit},
 	} {
 		if bound := run.result.bound(t.Context()); bound.Redirect != run.url || bound.Leads != run.leads {
 			t.Errorf("the result leads to %q as %d, not %q as %d", bound.Redirect, bound.Leads, run.url, run.leads)

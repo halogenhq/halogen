@@ -30,7 +30,7 @@ impl halogen::Page for EditStoreProfilePage {
     ) -> laravel::Result<ActionResult> {
         let mut store = current().await?;
         store.update().name(profile.name).await?;
-        Ok(ActionResult::success("Saved."))
+        Ok(ActionResult::success("Saved"))
     }
 }
 

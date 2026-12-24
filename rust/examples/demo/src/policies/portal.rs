@@ -13,7 +13,7 @@ impl PortalPolicy {
         if user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("The portal is for the magazine's writers."))
+            Access::deny(lang::get!("The portal is for the magazine's writers"))
         }
     }
 
@@ -23,7 +23,7 @@ impl PortalPolicy {
         if user.role == Role::Contributor {
             Access::allow()
         } else {
-            Access::deny(lang::get!("An admin closes a staff account from the Staff list."))
+            Access::deny(lang::get!("An admin closes a staff account from the Staff list"))
         }
     }
 }

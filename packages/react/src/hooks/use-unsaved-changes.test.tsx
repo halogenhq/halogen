@@ -86,7 +86,7 @@ describe('useUnsavedChanges', () => {
         renderHook(() => useUnsavedChanges(true), { wrapper: PanelProvider });
         const url = new URL('/admin/comments', location.href);
         expect(leave({ id: 'visit-1', url, preserveScroll: true })).toBe(false);
-        fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
         expect(router.visit).toHaveBeenCalledExactlyOnceWith(
             url,
             expect.objectContaining({ method: 'get', preserveScroll: true }),

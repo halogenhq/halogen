@@ -63,7 +63,7 @@ final class InviteStaff extends PageAction
         $errors = [];
         foreach ($emails as $at => $email) {
             if (in_array($email, $taken, true) || array_search($email, $emails, true) !== $at) {
-                $errors["staff.{$at}.email"] = __('This colleague already has an account.');
+                $errors["staff.{$at}.email"] = __('Already has an account');
             }
         }
         if ($errors !== []) {
@@ -75,6 +75,6 @@ final class InviteStaff extends PageAction
             Invitation::send($colleague);
         }
 
-        return ActionResult::success(Plural::of(count($emails), ':count colleague invited.', ':count colleagues invited.'));
+        return ActionResult::success(Plural::of(count($emails), ':count colleague invited', ':count colleagues invited'));
     }
 }

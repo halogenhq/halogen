@@ -58,7 +58,7 @@ pub struct CategoryPolicy;
 impl CategoryPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Contributor => Access::deny(lang::get!("An editor files your posts.")),
+            Role::Contributor => Access::deny(lang::get!("An editor files your posts")),
             _ => Access::allow(),
         }
     }
@@ -88,7 +88,7 @@ fn edits_taxonomy(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors keep the sections."))
+        Access::deny(lang::get!("The editors keep the sections"))
     }
 }
 

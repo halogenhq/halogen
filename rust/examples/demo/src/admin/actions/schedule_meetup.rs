@@ -70,7 +70,7 @@ impl Action<VenueResource> for ScheduleMeetup {
             .ends_at(input.ends_at)
             .capacity(Some(venue.capacity))
             .await?;
-        Ok(ActionResult::success(lang::get!("Meetup scheduled."))
+        Ok(ActionResult::success(lang::get!("Meetup scheduled"))
             .redirect(MeetupResource::url(ResourcePage::Edit(&meetup.id))?))
     }
 }

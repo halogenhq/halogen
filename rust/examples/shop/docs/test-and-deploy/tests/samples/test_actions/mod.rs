@@ -106,7 +106,7 @@ mod run_bulk_action {
             .await
             .assert_halogen()
             .assert_notification(
-                Notification::new("Mark as shipped: done for 1, skipped 1.")
+                Notification::new("Mark as shipped: done for 1, skipped 1")
                     .body(format!(
                         "{} skipped: Only a pending or processing order ships.",
                         delivered.number

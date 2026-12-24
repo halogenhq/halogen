@@ -28,7 +28,7 @@ impl PanelAction<User> for ClearMyDrafts {
         Ok(if user.role.is_writer() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only writers keep drafts here."))
+            Access::deny(lang::get!("Only writers keep drafts here"))
         })
     }
 
@@ -54,8 +54,8 @@ impl PanelAction<User> for ClearMyDrafts {
         .await?;
         Ok(ActionResult::success(lang::choice!(
             count,
-            "Deleted :count draft.",
-            "Deleted :count drafts."
+            "Deleted :count draft",
+            "Deleted :count drafts"
         )))
     }
 }
