@@ -26,6 +26,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 
 - `php artisan queue:work --queue=default,mail` runs the queued actions, the imports, the exports and the broadcasts.
 - The assistant answers from its script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
+- To draw the first page on the server, run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true` and run `php artisan inertia:start-ssr`.
 - For live updates, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), and run `php artisan reverb:start`. Without Reverb the lists poll.
 
 ## Layout
