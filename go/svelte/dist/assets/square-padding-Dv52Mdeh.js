@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`square-padding`,size:24,node:[[`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`}],[`path`,{d:`M14 17h-4`}],[`path`,{d:`M14 7h-4`}],[`path`,{d:`M17 14v-4`}],[`path`,{d:`M7 14v-4`}]]};e.node;export{e as __iconData};

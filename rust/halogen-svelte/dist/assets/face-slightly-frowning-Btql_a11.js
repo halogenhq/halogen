@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`face-slightly-frowning`,size:24,node:[[`path`,{d:`M15 10V9`}],[`path`,{d:`M9 10V9`}],[`path`,{d:`M9 16a5 5 0 0 1 6 0`}],[`circle`,{cx:`12`,cy:`12`,r:`10`}]],aliases:[`frown`]};e.node;export{e as __iconData};

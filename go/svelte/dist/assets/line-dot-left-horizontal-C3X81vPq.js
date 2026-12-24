@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`line-dot-left-horizontal`,size:24,node:[[`path`,{d:`M9 12h12`}],[`circle`,{cx:`6`,cy:`12`,r:`3`}]]};e.node;export{e as __iconData};

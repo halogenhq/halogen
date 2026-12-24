@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`square-text-align-middle-left`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`}],[`path`,{d:`M7 10h8`}],[`path`,{d:`M7 14h3`}]]};e.node;export{e as __iconData};

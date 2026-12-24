@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`circle-ellipsis`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`}],[`path`,{d:`M17 12h.01`}],[`path`,{d:`M12 12h.01`}],[`path`,{d:`M7 12h.01`}]]};e.node;export{e as __iconData};

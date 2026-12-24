@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`square-chevron-down`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`}],[`path`,{d:`m16 10-4 4-4-4`}]],aliases:[`chevron-down-square`]};e.node;export{e as __iconData};

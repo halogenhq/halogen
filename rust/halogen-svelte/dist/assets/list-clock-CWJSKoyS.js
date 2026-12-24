@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`list-clock`,size:24,node:[[`path`,{d:`M17 13.5v1.7l1 .625`}],[`path`,{d:`M3 12h5.341`}],[`path`,{d:`M3 19h5.462`}],[`path`,{d:`M3 5h18`}],[`circle`,{cx:`17`,cy:`15`,r:`5`}]]};e.node;export{e as __iconData};

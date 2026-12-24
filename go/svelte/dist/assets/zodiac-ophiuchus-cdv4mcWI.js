@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`zodiac-ophiuchus`,size:24,node:[[`path`,{d:`M3 10a6.06 6.06 0 0 1 9 0 6.06 6.06 0 0 0 9 0`}],[`path`,{d:`M6 3v12a6 6 0 0 0 12 0V3`}]]};e.node;export{e as __iconData};

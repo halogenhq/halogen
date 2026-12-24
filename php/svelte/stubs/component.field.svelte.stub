@@ -1,0 +1,26 @@
+<script lang="ts">
+    import type { CustomFieldProps } from '@halogenhq/core';
+    import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
+
+    // The control of the `{{ name }}` field, which the panel shows inside the field's label and error.
+    let {
+        value,
+        onChange,
+        onBlur,
+        id,
+        ariaDescribedBy,
+        error,
+        disabled,
+    }: CustomFieldProps<{{ name }}Props, {{ name }}Value> = $props();
+</script>
+
+<input
+    {id}
+    value={value ?? ''}
+    oninput={(event) => onChange(event.currentTarget.value)}
+    onblur={() => onBlur?.()}
+    aria-describedby={ariaDescribedBy}
+    aria-invalid={!!error}
+    {disabled}
+    class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+/>

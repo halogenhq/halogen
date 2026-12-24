@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`tombstone`,size:24,node:[[`path`,{d:`M11 10h2`}],[`path`,{d:`M19 21V10a7 7 0 0 0-14 0v11`}],[`path`,{d:`M2 21h20`}],[`path`,{d:`M9 14h6`}]]};e.node;export{e as __iconData};

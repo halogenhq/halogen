@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`bot-check`,size:24,node:[[`path`,{d:`M12 8V4H8`}],[`path`,{d:`M15 13v2`}],[`path`,{d:`m16 19 2 2 4-4`}],[`path`,{d:`M2 14h2`}],[`path`,{d:`M20 13.5V10a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h6`}],[`path`,{d:`M9 13v2`}]]};e.node;export{e as __iconData};

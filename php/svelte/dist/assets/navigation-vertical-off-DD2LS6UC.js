@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`navigation-vertical-off`,size:24,node:[[`path`,{d:`m10.26 4.6.81-1.98a1 1 0 0 1 1.86 0l3.25 7.9`}],[`path`,{d:`m2 2 20 20`}],[`path`,{d:`M20 19.97a1 1 0 0 1-1.43.93l-5.28-2.5a3 3 0 0 0-2.58 0l-5.28 2.5a1 1 0 0 1-1.36-1.28L8.61 8.61`}]],aliases:[`navigation-2-off`]};e.node;export{e as __iconData};

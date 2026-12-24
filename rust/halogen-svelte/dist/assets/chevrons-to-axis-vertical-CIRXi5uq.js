@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chevrons-to-axis-vertical`,size:24,node:[[`path`,{d:`M12 2v20`}],[`path`,{d:`m21 8-4 4 4 4`}],[`path`,{d:`m3 8 4 4-4 4`}]]};e.node;export{e as __iconData};

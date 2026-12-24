@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`swiss-franc`,size:24,node:[[`path`,{d:`M10 10h7`}],[`path`,{d:`M10 20V5a1 1 0 0 1 1-1h7`}],[`path`,{d:`M6 16h9`}]]};e.node;export{e as __iconData};

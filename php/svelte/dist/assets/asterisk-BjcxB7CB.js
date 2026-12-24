@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`asterisk`,size:24,node:[[`path`,{d:`M12 5v14`}],[`path`,{d:`m18.065 8.496-12.125 7`}],[`path`,{d:`m5.94 8.504 12.125 7`}]]};e.node;export{e as __iconData};

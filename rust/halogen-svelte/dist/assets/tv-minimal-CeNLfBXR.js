@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`tv-minimal`,size:24,node:[[`path`,{d:`M7 21h10`}],[`rect`,{width:`20`,height:`14`,x:`2`,y:`3`,rx:`2`}]],aliases:[`tv-2`]};e.node;export{e as __iconData};

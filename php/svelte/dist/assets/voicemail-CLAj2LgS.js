@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`voicemail`,size:24,node:[[`circle`,{cx:`6`,cy:`12`,r:`4`}],[`circle`,{cx:`18`,cy:`12`,r:`4`}],[`line`,{x1:`6`,x2:`18`,y1:`16`,y2:`16`}]]};e.node;export{e as __iconData};

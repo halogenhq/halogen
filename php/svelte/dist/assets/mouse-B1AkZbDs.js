@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`mouse`,size:24,node:[[`rect`,{x:`5`,y:`2`,width:`14`,height:`20`,rx:`7`}],[`path`,{d:`M12 6v4`}]]};e.node;export{e as __iconData};

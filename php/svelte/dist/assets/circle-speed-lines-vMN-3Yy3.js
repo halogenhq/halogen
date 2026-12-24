@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`circle-speed-lines`,size:24,node:[[`path`,{d:`M6 12H2`}],[`path`,{d:`M7.338 17H4`}],[`path`,{d:`M7.338 7H3.5`}],[`circle`,{cx:`16`,cy:`12`,r:`6`}]]};e.node;export{e as __iconData};

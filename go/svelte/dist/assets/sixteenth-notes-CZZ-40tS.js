@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`sixteenth-notes`,size:24,node:[[`path`,{d:`M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19`}],[`path`,{d:`M21 6 9 9.5`}],[`circle`,{cx:`18`,cy:`16`,r:`3`}],[`circle`,{cx:`6`,cy:`19`,r:`3`}]],aliases:[`music-4`]};e.node;export{e as __iconData};

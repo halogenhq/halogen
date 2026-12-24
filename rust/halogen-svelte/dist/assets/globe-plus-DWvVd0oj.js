@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`globe-plus`,size:24,node:[[`path`,{d:`M15.929 10.563A14.5 14.5 0 0 1 12 22a1 1 0 0 1 0-20 15 15 0 0 1 .68.768`}],[`path`,{d:`M19 2v6`}],[`path`,{d:`M21.92 10.734A10 10 0 0 1 12 22a14.5 14.5 0 0 1 0-20 10 10 0 0 1 1.266.08`}],[`path`,{d:`M22 12H2`}],[`path`,{d:`M22 5h-6`}]]};e.node;export{e as __iconData};

@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`smartphone-charging`,size:24,node:[[`path`,{d:`M12.667 8 10 12h4l-2.667 4`}],[`rect`,{x:`6`,y:`2`,width:`12`,height:`20`,rx:`2`,ry:`2`}]]};e.node;export{e as __iconData};

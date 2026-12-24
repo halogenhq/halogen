@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`kazakh-tenge`,size:24,node:[[`path`,{d:`M12 8v12`}],[`path`,{d:`M6 4h12`}],[`path`,{d:`M6 8h12`}]]};e.node;export{e as __iconData};

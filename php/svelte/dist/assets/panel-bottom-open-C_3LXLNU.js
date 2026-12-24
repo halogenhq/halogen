@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`panel-bottom-open`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`}],[`path`,{d:`M3 15h18`}],[`path`,{d:`m9 10 3-3 3 3`}]]};e.node;export{e as __iconData};

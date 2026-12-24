@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`chevrons-down-up-offset`,size:24,node:[[`path`,{d:`m11 17 5-5 5 5`}],[`path`,{d:`m3 7 5 5 5-5`}]]};e.node;export{e as __iconData};

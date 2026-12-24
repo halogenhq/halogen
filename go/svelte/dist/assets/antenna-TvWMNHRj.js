@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`antenna`,size:24,node:[[`path`,{d:`M2 12 7 2`}],[`path`,{d:`m7 12 5-10`}],[`path`,{d:`m12 12 5-10`}],[`path`,{d:`m17 12 5-10`}],[`path`,{d:`M4.5 7h15`}],[`path`,{d:`M12 16v6`}]]};e.node;export{e as __iconData};

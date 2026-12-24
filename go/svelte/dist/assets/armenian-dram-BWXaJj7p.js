@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`armenian-dram`,size:24,node:[[`path`,{d:`M11 10h8`}],[`path`,{d:`M11 14h8`}],[`path`,{d:`M17 20V10a6 6 0 0 0-12 0`}]]};e.node;export{e as __iconData};

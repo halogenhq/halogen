@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`layout-grid-circles`,size:24,node:[[`circle`,{cx:`17.5`,cy:`17.5`,r:`3.5`}],[`circle`,{cx:`17.5`,cy:`6.5`,r:`3.5`}],[`circle`,{cx:`6.5`,cy:`17.5`,r:`3.5`}],[`circle`,{cx:`6.5`,cy:`6.5`,r:`3.5`}]]};e.node;export{e as __iconData};

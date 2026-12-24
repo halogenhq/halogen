@@ -1,0 +1,1 @@
+import"./svelte-BsVf1Cz3.js";var e={name:`calendar-1`,size:24,node:[[`path`,{d:`M11 13h1v4`}],[`path`,{d:`M16 2v3`}],[`path`,{d:`M3 9h18`}],[`path`,{d:`M8 2v3`}],[`rect`,{x:`3`,y:`3`,width:`18`,height:`18`,rx:`2`}]]};e.node;export{e as __iconData};
