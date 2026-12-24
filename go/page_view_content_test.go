@@ -27,7 +27,7 @@ func TestAModalsContentSendsTheEntriesThatTheUserSeesOnTheRecord(t *testing.T) {
 		{Name: "notes", State: column("notes"), VisibleFor: deny},
 	}}
 
-	states, err := modalContent(context.Background(), content, &review{ID: 1, Body: "great", Notes: "internal"})
+	states, err := (&resource{}).modalContent(context.Background(), content, &review{ID: 1, Body: "great", Notes: "internal"})
 	if err != nil {
 		t.Fatal(err)
 	}
