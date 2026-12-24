@@ -78,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         language: ${{ fromJSON(inputs.languages) }}
-        renderer: [react]
+        renderer: [react, vue]
         part: ${{ fromJSON(inputs.parts) }}
     # PostgreSQL's Debian image orders text by its en_US.utf8 locale, as the sorts expect (D41). Alpine's orders it by byte.
     services:

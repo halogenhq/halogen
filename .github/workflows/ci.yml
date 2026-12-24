@@ -169,32 +169,38 @@ jobs:
           cd "$RUNNER_TEMP/plugin"
           npm install "$RUNNER_TEMP"/halogenhq-*.tgz
           npm test
-      # tsc reads the packages' declarations whole, so that one that names a missing file fails.
+      # tsc and vue-tsc read the packages' declarations whole, so that one that names a missing file fails.
       - if: ${{ !cancelled() }}
-        name: Build a host's extension on the packages that npm gets
+        name: Build a host's extensions on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what a host resolves
-          npm run build:lib --workspace @halogenhq/react
+          npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue
           mkdir "$RUNNER_TEMP/host"
           cp -R rust/examples/demo/{package.json,vite.halogen.config.ts,resources} "$RUNNER_TEMP/host"
-          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --pack-destination "$RUNNER_TEMP/host"
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --pack-destination "$RUNNER_TEMP/host"
           cd "$RUNNER_TEMP/host"
-          npm install ./halogenhq-*.tgz typescript @types/react @types/react-dom
+          npm install ./halogenhq-*.tgz typescript@6 vue-tsc @types/react @types/react-dom
           npx tsc --noEmit --jsx react-jsx resources/js/halogen-extensions.ts
-          node --input-type=module --eval "await import('@halogenhq/react')"
+          npx vue-tsc --noEmit resources/vue/halogen-extensions.ts
+          node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
-          for module in @halogenhq/core/registry @halogenhq/react react react/jsx-runtime; do
-            if ! grep -rqF "\"$module\"" public/build/halogen-extensions; then
-              echo "::error::The extension doesn't import $module, which the panel's import map gives it."
-              exit 1
-            fi
-          done
-          if grep -rlF -e react.transitional.element -e '"@ui-sdk/' public/build/halogen-extensions; then
-            echo "::error::The extension bundles React or imports UI SDK, which the panel's import map leaves out."
+          imports() {
+            for module in "${@:2}"; do
+              if ! grep -rqF "\"$module\"" "$1"; then
+                echo "::error::$1 doesn't import $module, which the panel's import map gives it."
+                exit 1
+              fi
+            done
+          }
+          imports public/build/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
+          imports public/build/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
+          if grep -rlF -e react.transitional.element -e __v_skip -e '"@ui-sdk/' public/build/{,vue/}halogen-extensions; then
+            echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
           fi
 
+  # It compiles what the crates embed, and a renderer's first copies are on main only after the build workflow.
   rust-lint:
-    needs: changes
+    needs: [changes, copies]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'rust-lint')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -215,7 +221,7 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - run: node ../scripts/copies.mjs copy packages/core/lang
+      - uses: ./.github/actions/use-copies
       # Shop's docs crates and the previews expand up to about 20 resources each: four at once outgrow the runner's memory.
       - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
       - if: ${{ !cancelled() }}
@@ -299,7 +305,7 @@ jobs:
         run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
 
   go-lint:
-    needs: changes
+    needs: [changes, copies]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'go-lint')
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -315,7 +321,7 @@ jobs:
       - run: test -z "$(gofmt -l go)"
       - name: Check that the icon constants match the contract
         run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
-      - run: node scripts/copies.mjs copy packages/core/lang rust/examples/demo/lang/vi.json rust/examples/demo/resources/lang
+      - uses: ./.github/actions/use-copies
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/golangci-lint
