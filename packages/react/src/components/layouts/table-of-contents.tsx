@@ -53,7 +53,7 @@ export function TableOfContents({
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'relative inline-flex h-8 items-center rounded-lg px-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:hit-area-y-1.5',
+                                'relative inline-flex h-8 items-center rounded-lg px-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring hit-area',
                                 'aria-[current=location]:bg-secondary aria-[current=location]:text-foreground',
                             )}
                         >
