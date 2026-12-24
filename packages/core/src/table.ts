@@ -3,6 +3,7 @@ export { type ListSession, type ListSessionOptions, createListSession, shownTab,
 export { type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export {
+    type TableColumns,
     ACTIONS,
     EXPAND,
     SELECT,
