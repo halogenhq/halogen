@@ -183,6 +183,7 @@ The script for Node adds a few megabytes to your application, so each renderer k
 |---|---|
 | React | `halogenhq.dev/halogen/react/ssr` |
 | Vue | `halogenhq.dev/halogen/vue/ssr` |
+| Svelte | `halogenhq.dev/halogen/svelte/ssr` |
 :::
 
 :::rust

@@ -21,21 +21,21 @@ The names on this page are the exports of that package. Leave the package out of
 
 ## Using them in your framework [#frameworks]
 
-The packages for React and Vue export the same names, and the props have the same names too. A hook is a function that gives your component what the panel knows, which Vue calls a composable. How you pass content or read a value depends on the framework:
+The packages for React, Vue and Svelte export the same names, and the props have the same names too. A hook is a function that gives your component what the panel knows, which Vue calls a composable. How you pass content or read a value depends on the framework:
 
-| To | React | Vue |
-|---|---|---|
-| Fill in content, such as `actions` | A prop: `actions={…}` | A slot: `<template #actions>` |
-| Follow a change, such as `onOpenChange` | A prop: `onOpenChange={…}` | An event: `@update:open="…"` |
-| Control a value, such as `open` | `open` with `onOpenChange` | `v-model:open` |
-| Give a hook a value that changes | The value itself | A function that returns it |
-| Read what a hook returns | The value itself | A ref, so write `isPhone.value` in the script and `isPhone` in the template |
+| To | React | Vue | Svelte |
+|---|---|---|---|
+| Fill in content, such as `actions` | A prop: `actions={…}` | A slot: `<template #actions>` | A snippet: `{#snippet actions()}` |
+| Follow a change, such as `onOpenChange` | A prop: `onOpenChange={…}` | An event: `@update:open="…"` | A prop: `onOpenChange={…}` |
+| Control a value, such as `open` | `open` with `onOpenChange` | `v-model:open` | `bind:open` |
+| Give a hook a value that changes | The value itself | A function that returns it | A function that returns it, also for a fixed value: `useIsBelow(() => 'sm')` |
+| Read what a hook returns | The value itself | A ref, so write `isPhone.value` in the script and `isPhone` in the template | An object, so write `isPhone.current` |
 
-If a hook returns a function, such as `useTranslator`, you call it directly in both. The tables on this page use the names of the props in React.
+If a hook returns a function, such as `useTranslator`, you call it directly in all three. The tables on this page use the names of the props in React.
 
 ## Basic controls [#controls]
 
-You may use controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of shadcn/ui, so the examples for [React](https://ui.shadcn.com/docs/components) and [Vue](https://www.shadcn-vue.com/docs/components) also show how to put them together.
+You may use controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of shadcn/ui, so the examples for [React](https://ui.shadcn.com/docs/components), [Vue](https://www.shadcn-vue.com/docs/components) and [Svelte](https://www.shadcn-svelte.com/docs/components) also show how to put them together.
 
 ## Pieces of a page
 
