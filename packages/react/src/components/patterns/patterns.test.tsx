@@ -189,6 +189,26 @@ describe('PageHeader', () => {
         expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
     });
 
+    it("leaves an action's open dialog out of the room that the actions take", () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: this.hasAttribute('popover') ? 1280 : 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+        render(
+            <PageHeader
+                title="Posts"
+                actions={
+                    <>
+                        <Toolbar items={items} label="Actions" />
+                        <div popover="manual" />
+                    </>
+                }
+            />,
+        );
+        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
+        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
+    });
+
     it("puts the page's filters under the title's row, across the header", () => {
         render(
             <PageHeader

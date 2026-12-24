@@ -22,8 +22,9 @@ const ACTIONS_SHARE = 0.3;
 export function fitActions(cell: HTMLElement, toolbar: HTMLElement, taken: (room: number) => number) {
     const row = cell.parentElement!;
     const gap = Number.parseFloat(getComputedStyle(cell).columnGap) || 0;
+    // An action's open dialog is among them, in the top layer.
     const beside = [...cell.children]
-        .filter((child) => child !== toolbar)
+        .filter((child) => child !== toolbar && !child.hasAttribute('popover'))
         .map((child) => child.getBoundingClientRect().width)
         .reduce((sum, width) => sum + (width && width + gap), 0);
     // A pixel more, since the toolbar reads its room in whole pixels.
