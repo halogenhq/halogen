@@ -168,7 +168,7 @@ async fn an_account_mail_is_in_its_readers_language(app: Application) -> laravel
             && email.subject() == "Xác minh địa chỉ email mới của bạn"
             && email
                 .html()
-                .is_some_and(|html| html.contains("Mở liên kết bên dưới để đặt new@example.test"))
+                .is_some_and(|html| html.contains("Mở liên kết bên dưới để dùng new@example.test"))
     });
     mail.assert_queued_where::<EmailChangeNotice>(|email| {
         email.has_to("minh@example.test")

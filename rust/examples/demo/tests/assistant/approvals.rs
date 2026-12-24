@@ -577,7 +577,7 @@ async fn a_proposal_lapses_after_an_hour(app: Application) -> laravel::Result<()
         .approve(&asked)
         .await
         .assert_status(MessageStatus::Completed)
-        .assert_tool_error(Tool::UpdateRecord, "lapsed");
+        .assert_tool_error(Tool::UpdateRecord, "request expired");
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Unsafe, carefully");
     Ok(())
 }

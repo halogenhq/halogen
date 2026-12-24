@@ -244,7 +244,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     assert_eq!(
         lines[2],
         "\"'=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening,\
-         \"No record matches \"\"Gardening\"\" in the Category column.\"",
+         \"No record matches \"\"Gardening\"\" in the Category column\"",
         "a cell that a spreadsheet would run stays text"
     );
     assert_eq!(lines.len(), 3);
