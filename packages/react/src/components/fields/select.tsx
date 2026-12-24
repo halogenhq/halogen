@@ -339,7 +339,15 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
 
 // The server that renders the page may name a code otherwise than the browser.
 function ChosenValue({ choice, className }: { choice: Choice; className?: string }) {
-    return <SelectValue className={className} suppressHydrationWarning={choice.codes} />;
+    return (
+        <SelectValue className={className}>
+            {(state) => (
+                <span className="truncate" suppressHydrationWarning={choice.codes}>
+                    {state.placeholder ? choice.placeholder : state.label}
+                </span>
+            )}
+        </SelectValue>
+    );
 }
 
 function PlainMultiple({ choice, value, onChange }: ListProps) {

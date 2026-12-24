@@ -33,6 +33,7 @@ describe('SelectField', () => {
         ));
         const trigger = screen.getByRole('combobox');
         expect(trigger.textContent).toContain('Draft');
+        expect(screen.getByText('Draft').className, 'a narrow box ends its text in an ellipsis').toContain('truncate');
         fireEvent.click(trigger);
         fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith('published');
