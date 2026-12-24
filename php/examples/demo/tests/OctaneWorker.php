@@ -13,11 +13,13 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Laravel\Octane\ApplicationFactory;
 use Laravel\Octane\Events\RequestReceived;
+use Laravel\Octane\OctaneResponse;
 use Laravel\Octane\RequestContext;
 use Laravel\Octane\Testing\Fakes\FakeClient;
 use Laravel\Octane\Worker;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** One worker of Octane's on the test's application, which serves each request from it. */
 final class OctaneWorker
@@ -31,7 +33,36 @@ final class OctaneWorker
 
     public function __construct(private readonly Application $app)
     {
-        $this->client = new FakeClient([]);
+        // Octane's clients send a stream before the worker flushes the request's application. The fake one only keeps it.
+        $this->client = new class([]) extends FakeClient
+        {
+            public function respond(RequestContext $context, OctaneResponse $octaneResponse): void
+            {
+                $response = $octaneResponse->response;
+                parent::respond($context, $response instanceof StreamedResponse ? new OctaneResponse(self::sent($response)) : $octaneResponse);
+            }
+
+            private static function sent(StreamedResponse $response): StreamedResponse
+            {
+                $body = '';
+                ob_start(function (string $sent) use (&$body): string {
+                    $body .= $sent;
+
+                    return '';
+                });
+                try {
+                    $response->sendContent();
+                } finally {
+                    ob_end_clean();
+                }
+                $kept = new StreamedResponse(function () use (&$body): void {
+                    echo $body;
+                }, $response->getStatusCode());
+                $kept->headers = clone $response->headers;
+
+                return $kept;
+            }
+        };
     }
 
     /** @param (Closure(): void)|null $login */
