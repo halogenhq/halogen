@@ -4,7 +4,7 @@ import translations from '@halogenhq/core/lang/en.json';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, reactive, ref, type Component } from 'vue';
+import { defineComponent, nextTick, reactive, ref, type Component } from 'vue';
 import ActionButton from '@/components/patterns/action-button.vue';
 import * as alertDialog from '@/components/patterns/alert-dialog';
 import Banner from '@/components/patterns/banner.vue';
@@ -14,7 +14,8 @@ import DialogContent from '@/components/patterns/dialog.vue';
 import EmptyState from '@/components/patterns/empty-state.vue';
 import { FilterButton, FilterChips } from '@/components/patterns/filter-button';
 import FormCard from '@/components/patterns/form-card.vue';
-import { PageHeader } from '@/components/patterns/page-header';
+import { PageHeader, providePageDock, usePageDock } from '@/components/patterns/page-header';
+import InPageHeader from '@/components/patterns/page-header/in-page-header.vue';
 import PopupSearch from '@/components/patterns/popup-search.vue';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Section } from '@/components/patterns/section';
@@ -187,6 +188,25 @@ describe('PageHeader', () => {
         const row = screen.getByRole('heading', { level: 1 }).parentElement!;
         expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
     });
+});
+
+it("counts a phone's actions as docked until the last of those that dock leaves", async () => {
+    windowWidth(390);
+    let dock!: ReturnType<typeof providePageDock>;
+    const Holder = defineComponent({ setup: () => ({ place: usePageDock(true) }), template: '<i />' });
+    const held = ref(['header', 'form']);
+    draw('<InPageHeader><Holder v-for="name in held" :key="name" /></InPageHeader>', { InPageHeader, Holder }, () => {
+        dock = providePageDock();
+        return { held };
+    });
+    await nextTick();
+    expect(dock.isDocked.value).toBe(true);
+    held.value = ['form'];
+    await nextTick();
+    expect(dock.isDocked.value).toBe(true);
+    held.value = [];
+    await nextTick();
+    expect(dock.isDocked.value).toBe(false);
 });
 
 describe('Button', () => {

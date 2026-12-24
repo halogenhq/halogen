@@ -2,8 +2,10 @@
 import { isWindowBottomCovered } from '@halogenhq/core';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, nextTick, ref } from 'vue';
+import { defineComponent, nextTick, provide, ref } from 'vue';
 import { SidePanelDock, SidePanelProvider, useHeldSidePanel, useSidePanel } from '@/components/patterns/side-panel';
+import { newPlace, SIDE_PANEL } from '@/components/patterns/side-panel/context';
+import SidePanelContent from '@/components/patterns/side-panel/side-panel-content.vue';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { renderTemplate } from '@/test/render';
 
@@ -205,6 +207,29 @@ describe('the side panel', () => {
         expect(sheet.previousElementSibling?.className).toContain('bg-black/10');
         await fireEvent.click(button('Open Assistant'));
         expect((await screen.findByRole('dialog', { name: 'Assistant' })).dataset.side).toBeUndefined();
+    });
+
+    it('gives the place to the panel that mounts last while another one leaves', async () => {
+        const place = newPlace();
+        place.opened.value = { id: 'notes', title: 'Notes' };
+        const panels = ref(['sheet']);
+        renderTemplate(
+            '<section v-for="id in panels" :key="id" :id="id"><SidePanelContent :title-id="`${id}-title`" /></section>',
+            { SidePanelContent },
+            () => {
+                provide(SIDE_PANEL, place);
+                return { panels };
+            },
+        );
+        await nextTick();
+        expect(place.panel.value?.id).toBe('sheet');
+        panels.value = ['sheet', 'dock'];
+        await nextTick();
+        expect(place.panel.value?.id).toBe('dock');
+        panels.value = ['dock'];
+        await nextTick();
+        expect(place.panel.value?.id).toBe('dock');
+        expect(place.target.value?.closest('section')?.id).toBe('dock');
     });
 
     it('closes with the page whose owner leaves', async () => {

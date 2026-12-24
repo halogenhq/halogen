@@ -21,7 +21,9 @@ beforeEach(() => {
     showPage('/admin/posts', { panel: { path: '/admin' } });
 });
 
-async function renderCalendar(view: string, width: number, color?: string) {
+type Shown = { color?: string; date?: string };
+
+async function renderCalendar(view: string, width: number, { color, date = '2026-12-01' }: Shown = {}) {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     const resource = {
         version: 1,
@@ -48,7 +50,8 @@ async function renderCalendar(view: string, width: number, color?: string) {
             resource,
             url: `/admin/meetups?calendar=${view}`,
             records: { data: meetups, per_page: 10, total: 2 } as never,
-            can: { '1': ['view'], '2': ['view'] },
+            can: { '1': ['view', 'update'], '2': ['view'] },
+            recordVersions: { '1': 'one' },
             query: {
                 search: null,
                 searchColumns: {},
@@ -58,7 +61,7 @@ async function renderCalendar(view: string, width: number, color?: string) {
                 filters: {},
                 layout: 'calendar',
                 calendar: view,
-                date: '2026-12-01',
+                date,
             } as never,
         }),
     );
@@ -76,10 +79,10 @@ describe('DataTableCalendar', () => {
         await renderCalendar('month', 1100);
         expect((await event()).className).toContain('color-primary');
         cleanup();
-        await renderCalendar('month', 1100, 'custom:chlorine');
+        await renderCalendar('month', 1100, { color: 'custom:chlorine' });
         expect((await event()).className).toContain('custom-color-chlorine');
         cleanup();
-        await renderCalendar('month', 366, 'custom:chlorine');
+        await renderCalendar('month', 366, { color: 'custom:chlorine' });
         const day = await screen.findByRole('link', { name: /December 31, 2026/ });
         expect(day.querySelector('[data-dot]')!.className).toContain('custom-color-chlorine');
     });
@@ -104,5 +107,21 @@ describe('DataTableCalendar', () => {
         expect((await screen.findAllByText('Wednesday')).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Dec 2026').length).toBeGreaterThan(0);
         expect(screen.getByText('30')).toBeTruthy();
+    });
+
+    it('draws an event at each place that the arrows move it to, and back where it was on Escape', async () => {
+        await renderCalendar('week', 1100, { date: '2026-12-30' });
+        const event = async () => (await screen.findByText('Async Rust in anger')).closest('[data-event]')!;
+        const hours = async () => (await event()).textContent;
+        expect(await hours()).toMatch(/^6:00\s–\s9:00pm/);
+        await fireEvent.keyDown(await event(), { key: ' ' });
+        await fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+        await vi.waitFor(async () => expect(await hours()).toMatch(/^6:15\s–\s9:15pm/));
+        await fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+        await vi.waitFor(async () => expect(await hours()).toMatch(/^6:30\s–\s9:30pm/));
+        // It crosses midnight, so each of its two days draws it.
+        expect(screen.getAllByText('WebAssembly')).toHaveLength(2);
+        await fireEvent.keyDown(document.body, { key: 'Escape' });
+        await vi.waitFor(async () => expect(await hours()).toMatch(/^6:00\s–\s9:00pm/));
     });
 });
