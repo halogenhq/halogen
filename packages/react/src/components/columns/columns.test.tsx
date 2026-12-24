@@ -138,7 +138,9 @@ describe('TextColumnCell', () => {
     });
 
     it('shows the record’s description below the value', () => {
-        expect(text({ description: 'slug' }, 'Hello', { slug: 'hello' })).toBe('Hellohello');
+        const column = { ...base, component: 'TextColumn', description: 'slug' } as Column;
+        const { container } = render(<ColumnCell column={column} value="Hello" record={{ slug: 'hello' }} />);
+        expect(container.textContent).toBe('Hellohello');
     });
 
     it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
@@ -148,7 +150,11 @@ describe('TextColumnCell', () => {
             },
         };
         const { container } = render(
-            <TextColumnCell column={{ ...base, color: 'gray' }} value="Ada" record={record} />,
+            <ColumnCell
+                column={{ ...base, component: 'TextColumn', color: 'gray' } as Column}
+                value="Ada"
+                record={record}
+            />,
         );
         const button = screen.getByRole('button', { name: 'Ada' });
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('ada@example.com');

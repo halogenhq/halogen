@@ -15,7 +15,8 @@ export function ProgressColumnCell({
     value,
     record,
     link,
-}: ColumnCellProps<ProgressColumn> & { link?: RowLinkWrapper }) {
+    description,
+}: ColumnCellProps<ProgressColumn> & { link?: RowLinkWrapper; description?: string }) {
     const own = cellState(record, column.name);
     let content = (
         <ProgressFigure
@@ -38,12 +39,12 @@ export function ProgressColumnCell({
             </Tip>
         );
     }
-    if (!own?.description) return link ? link(content) : content;
+    if (!description) return link ? link(content) : content;
     return (
         <div className={cn('inline-flex flex-col', CELL_ITEMS)}>
             {link ? link(content) : content}
             <span data-cell-description="" className={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
-                {own.description}
+                {description}
             </span>
         </div>
     );

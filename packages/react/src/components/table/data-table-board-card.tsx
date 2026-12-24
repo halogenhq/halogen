@@ -67,7 +67,7 @@ export const BoardCard = memo(
                     {description && (
                         <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
                             <span className="sr-only">{description.label}: </span>
-                            {cardCell(description, record, true)}
+                            {cardCell(description, record, { truncate: true })}
                         </div>
                     )}
                     <div className="flex min-h-5 min-w-0 pe-6">
@@ -124,7 +124,7 @@ function Fact({ column, record, labelled }: { column: Column; record: ResourceRe
     const day = !isBlank(value) && isPlainDate(column) && !own?.url && typeof value === 'string' && (
         <Day column={column} value={value} labelled={labelled} />
     );
-    const shown = day || cardCell(column, record, true);
+    const shown = day || cardCell(column, record, { truncate: true });
     const tip = !labelled && !day && !own?.peek && !own?.tooltip && tipOf(column, value);
     return (
         <div
@@ -171,7 +171,7 @@ function Day({ column, value, labelled }: { column: PlainColumn; value: string; 
     const panelZone = useTimeZone();
     const zone = { locale, timeZone: column.timezone ?? panelZone };
     const day = formatDay(value, zone);
-    if (!day) return cardCell(column, { [column.name]: value }, true);
+    if (!day) return cardCell(column, { [column.name]: value }, { truncate: true });
     const more = column.dateTooltip && formatDate(value, { ...zone, format: column.dateTooltip })?.text;
     const full = more && more !== day.full ? `${day.full} · ${more}` : day.full;
     return (

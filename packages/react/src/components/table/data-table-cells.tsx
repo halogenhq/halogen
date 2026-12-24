@@ -80,9 +80,8 @@ export type RowsContextValue = {
     title: string | undefined;
     // In a modal that chooses a record, a link would leave the form that the modal fills.
     withoutLinks: boolean;
-    // `inline` on a card's first line, which its triggers keep to, `primary` and `menu` where a card holds them apart, and
-    // `folded` in a table too narrow for their words.
-    actions: (row: RowState, place?: 'inline' | 'primary' | 'menu' | 'folded') => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to, and `primary` and `menu` where a card holds them apart.
+    actions: (row: RowState, place?: 'inline' | 'primary' | 'menu') => ReactNode;
     // What the host's render hooks put beside a row's actions, for a place that holds the actions in a menu.
     hooks: (row: RowState) => ReactNode;
     // Whether any row shows the action that stands beside the menu.
@@ -105,8 +104,6 @@ export type RowsContextValue = {
     click: (event: ReactMouseEvent<HTMLElement>, row: RowState) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);
-// Whether the table is too narrow for its rows' actions in words, which it learns once they are laid out.
-export const FoldedContext = createContext(false);
 
 // For an action that reads the selection as it runs, and waits, disabled, for one: it renders as the selection starts
 // and ends.
@@ -120,7 +117,13 @@ export function WithSelected({ children }: { children: (selected: SelectedRecord
 }
 
 // A `card` gives its title its own room, which a table's cell takes from its column.
-type DataCellProps = { column: Column; value: unknown; truncate?: boolean; card?: boolean };
+type DataCellProps = {
+    column: Column;
+    value: unknown;
+    truncate?: boolean;
+    card?: boolean;
+    withoutDescription?: boolean;
+};
 
 export function DataCell(props: DataCellProps) {
     const rows = use(RowsContext)!;
@@ -135,7 +138,7 @@ export function DataCell(props: DataCellProps) {
 
 // The row takes the focus, and Enter on it follows the link that the row's link column holds, as a click does.
 function valueCell(
-    { column, value, truncate, card }: DataCellProps,
+    { column, value, truncate, card, withoutDescription }: DataCellProps,
     row: RowState,
     rows: RowsContextValue,
     action: ColumnAction | null,
@@ -178,6 +181,7 @@ function valueCell(
             link={wrap}
             edit={editable ? rows.edit(row, column.name) : undefined}
             truncate={truncate || title || related}
+            withoutDescription={withoutDescription}
         />
     );
     const kept = ownClick ? (
@@ -193,11 +197,13 @@ function valueCell(
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
     // link in it. Its measure is what it asks of the table, and it fills the share that the table then gives its column:
-    // a percentage's minimum counts for nothing as a table sizes its columns.
+    // a percentage's minimum counts for nothing as a table sizes its columns. A table that would scroll takes the measure
+    // back to its least first (`useTableFit`).
     return (
         <div
+            data-title-measure=""
             className={cn(
-                '-my-1 max-w-50 min-w-full overflow-hidden p-1 @xl:max-w-72 @3xl:max-w-[19rem]',
+                '-my-1 max-w-[var(--title-measure,--spacing(50))] min-w-full overflow-hidden p-1 @xl:max-w-[var(--title-measure,--spacing(72))] @3xl:max-w-[var(--title-measure,19rem)]',
                 TITLE_ALIGNMENTS[column.alignment ?? 'start'],
             )}
         >
@@ -207,7 +213,7 @@ function valueCell(
 }
 
 export function ActionsCell() {
-    return use(RowsContext)!.actions(use(RowContext)!, use(FoldedContext) ? 'folded' : undefined);
+    return use(RowsContext)!.actions(use(RowContext)!);
 }
 
 export function ExpandCell() {

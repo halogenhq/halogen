@@ -4,11 +4,13 @@ import {
     trimEnd,
     cellState,
     colorClass,
+    type Column,
     type FontFamily,
     type FontWeight,
     formatNumber,
     limitWords,
     type Records,
+    type ResourceRecord,
     splitList,
     type TextColumn,
     type TextSize,
@@ -76,6 +78,13 @@ export const CELL_DESCRIPTION =
 // A table narrows a text that wraps to its longest word before it scrolls, so the text keeps a readable measure.
 const WRAPPED = 'whitespace-normal group-data-fluid/cell:min-w-64';
 
+// The muted line under a cell's value: the server's own for the record, or another of its fields.
+export function cellDescription(column: Column, record: ResourceRecord) {
+    const field = 'description' in column && typeof column.description === 'string' ? column.description : undefined;
+    const description = cellState(record, column.name)?.description ?? (field && record[field]);
+    return isBlank(description) ? undefined : valueText(description);
+}
+
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
     column,
@@ -83,7 +92,8 @@ export function TextColumnCell({
     record,
     link,
     truncate = false,
-}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper; truncate?: boolean }) {
+    description,
+}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper; truncate?: boolean; description?: string }) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
@@ -102,7 +112,6 @@ export function TextColumnCell({
               : [state];
     const limited = column.limitList && !expanded ? items.slice(0, column.limitList) : items;
     const hidden = column.limitList ? items.length - column.limitList : 0;
-    const descriptionValue = own?.description ?? (column.description ? record[column.description] : undefined);
     const icon = own?.icon ?? column.icon;
     // A badge holds the icon of its one value.
     const badgeIcon = column.badge && items.length === 1 ? icon : undefined;
@@ -223,7 +232,7 @@ export function TextColumnCell({
             >
                 {wrap(content)}
             </Peek>
-            {!isBlank(descriptionValue) && (
+            {description && (
                 <span
                     data-cell-description=""
                     className={cn(
@@ -231,7 +240,7 @@ export function TextColumnCell({
                         truncate ? 'truncate' : CELL_DESCRIPTION,
                     )}
                 >
-                    {valueText(descriptionValue)}
+                    {description}
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
@@ -332,9 +341,9 @@ export function TextItem(props: ItemProps) {
         <span className="inline-flex max-w-full items-center gap-2 align-middle">
             {/* Decorative: the name follows it. */}
             <Avatar size="sm" aria-hidden="true">
-                <AvatarFallback className={cn(
-'font-semibold group-data-[size=sm]/avatar:text-[0.625rem]',
-avatarClass(name))}>
+                <AvatarFallback
+                    className={cn('font-semibold group-data-[size=sm]/avatar:text-[0.625rem]', avatarClass(name))}
+                >
                     {initials(name)}
                 </AvatarFallback>
             </Avatar>

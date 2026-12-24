@@ -23,6 +23,7 @@ import {
 } from '@/components/table/data-table-cells';
 import { imagesOf, openLabel, OPENS_IMAGE } from '@/components/columns/image-column';
 import { isBlank } from '@/components/columns/placeholder';
+import { cellDescription } from '@/components/columns/text-column';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
@@ -84,8 +85,12 @@ type Props = Omit<CardProps, 'state'> & {
     isLines?: boolean;
 };
 
-export function cardCell(column: Column, record: ResourceRecord, truncate?: boolean) {
-    return <DataCell column={column} value={record[column.name]} truncate={truncate} card />;
+export function cardCell(
+    column: Column,
+    record: ResourceRecord,
+    props?: { truncate?: boolean; withoutDescription?: boolean },
+) {
+    return <DataCell column={column} value={record[column.name]} card {...props} />;
 }
 
 export function DataTableCards({ label, cards, grid, loading, isLines = false, ...card }: Props) {
@@ -293,7 +298,11 @@ function Placed({
     const rows = use(RowsContext)!;
     const { record } = state;
     const { title, badge, description, meta } = placesOf(columns, linkColumn, rows.linkColumns, record);
-    const facts = badge || meta.length > 0;
+    const under = title && cellDescription(title, record);
+    // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line
+    // it stays with the facts.
+    const lead = under || description ? meta.find((column) => hasSwatch(column, record)) : undefined;
+    const facts = meta.filter((column) => column !== lead);
     return (
         <>
             {title && (
@@ -302,19 +311,36 @@ function Placed({
                 // the actions, but for an icon's row.
                 <div
                     data-column={title.name}
-                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:clear-end [&_[data-cell-description]]:mt-0.5 [&_[data-cell-description]]:line-clamp-1 [&_[data-cell-description]]:text-sm [&_span:has(>svg)]:flex [&_span:not([data-cell-description],:has(>svg))]:inline"
+                    className="text-base/5.5 font-semibold wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_span:has(>svg)]:flex [&_span:not(:has(>svg))]:inline"
                 >
-                    {cardCell(title, record)}
+                    {cardCell(title, record, { withoutDescription: true })}
                 </div>
             )}
-            {description && (
-                <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
-                    <span className="sr-only">{description.label}: </span>
-                    {cardCell(description, record, true)}
+            {(under || description) && (
+                <div className="clear-end flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                    {lead && (
+                        // Its control's target reaches past the line, which stays as high as its text.
+                        <div data-column={lead.name} className="-my-3 flex max-w-1/2 min-w-0 shrink-0 text-foreground">
+                            <span className="sr-only">{lead.label}: </span>
+                            {cardCell(lead, record, { truncate: true })}
+                        </div>
+                    )}
+                    {under && (
+                        <span data-column={title.name} data-cell-description="" className="truncate">
+                            {under}
+                        </span>
+                    )}
+                    {description && !under && <DescriptionCell column={description} record={record} />}
                 </div>
             )}
-            <div className="flex min-w-0 items-center gap-3 empty:hidden">
-                {facts && (
+            {description && under && (
+                <div className="flex min-w-0 text-muted-foreground">
+                    <DescriptionCell column={description} record={record} />
+                </div>
+            )}
+            {/* On the first line of the facts, which the action shares however many they take. */}
+            <div className="flex min-w-0 items-baseline gap-3 empty:hidden">
+                {(badge || facts.length > 0) && (
                     // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
@@ -328,7 +354,7 @@ function Placed({
                                 </dd>
                             </div>
                         )}
-                        {meta.map((column) => (
+                        {facts.map((column) => (
                             <div
                                 key={column.name}
                                 className={cn(
@@ -349,7 +375,7 @@ function Placed({
                                 </dt>
                                 {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                                 <dd data-column={column.name} className="flex min-w-0">
-                                    {cardCell(column, record, true)}
+                                    {cardCell(column, record, { truncate: true })}
                                 </dd>
                             </div>
                         ))}
@@ -363,9 +389,21 @@ function Placed({
     );
 }
 
+function DescriptionCell({ column, record }: { column: Column; record: ResourceRecord }) {
+    return (
+        <span data-column={column.name} className="flex min-w-0">
+            <span className="sr-only">{column.label}: </span>
+            {cardCell(column, record, { truncate: true })}
+        </span>
+    );
+}
+
+function hasSwatch(column: Column, record: ResourceRecord) {
+    return column.component === 'SelectColumn' && !!cellState(record, column.name)?.color;
+}
+
 function showsMark(column: Column, record: ResourceRecord) {
-    if (column.component === 'SelectColumn') return !!cellState(record, column.name)?.color;
-    return column.component === 'TextColumn' && !!(column as TextColumn).avatar;
+    return hasSwatch(column, record) || (column.component === 'TextColumn' && !!(column as TextColumn).avatar);
 }
 
 // A card names what its record holds, so a blank value stays off it unless its column stands something in for the blank.

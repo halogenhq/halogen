@@ -30,7 +30,6 @@ import {
     ACTIONS,
     EXPAND,
     Fixed,
-    FoldedContext,
     RowContext,
     RowsContext,
     sameRow,
@@ -193,13 +192,13 @@ export function DataTableGrid({
     useStickyHeader(tableRef, head, cover);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
-    const foldKey = JSON.stringify([
+    const fitKey = JSON.stringify([
         table.getRowModel().rows.map((row) => row.id),
         columns.map((column) => column.id),
         layout.columnSizing,
         layout.density,
     ]);
-    const folded = useTableFit(tableRef, foldKey, rows.hasPrimaryAction);
+    useTableFit(tableRef, fitKey, rows.hasPrimaryAction);
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
@@ -433,110 +432,104 @@ export function DataTableGrid({
 
     return (
         // Its own stacking context keeps the pinned cells and the header under the page's top bar.
-        <FoldedContext value={folded}>
-            <div
-                ref={frame}
-                data-halogen-density={layout.density}
-                className={cn(
-                    'group/table @container relative isolate overflow-hidden bg-card',
-                    isOnCard ? 'border-t [--select-padding:1rem]' : 'rounded-xl border',
-                )}
-            >
-                {!startEdge && <ScrollShadow side="start" />}
-                {!endEdge && <ScrollShadow side="end" />}
-                {bar && (
-                    <div
-                        ref={cover}
-                        className={cn(
-                            'flex border-b px-3 has-[>:empty]:hidden',
-                            HEAD_SURFACE,
-                            headless ? 'h-10' : COVER,
-                        )}
-                    >
-                        <div ref={bar.ref} className="flex min-w-0 flex-1" />
-                    </div>
-                )}
-                <Table
-                    ref={tableRef}
-                    aria-busy={loading}
-                    className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+        <div
+            ref={frame}
+            data-halogen-density={layout.density}
+            className={cn(
+                'group/table @container relative isolate overflow-hidden bg-card',
+                isOnCard ? 'border-t [--select-padding:1rem]' : 'rounded-xl border',
+            )}
+        >
+            {!startEdge && <ScrollShadow side="start" />}
+            {!endEdge && <ScrollShadow side="end" />}
+            {bar && (
+                <div
+                    ref={cover}
+                    className={cn('flex border-b px-3 has-[>:empty]:hidden', HEAD_SURFACE, headless ? 'h-10' : COVER)}
                 >
-                    {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                    <caption tabIndex={-1} className="sr-only">
-                        {heading ?? resource.navigationLabel}
-                    </caption>
-                    {/* Without a record yet, the empty state stands alone. */}
-                    {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
+                    <div ref={bar.ref} className="flex min-w-0 flex-1" />
+                </div>
+            )}
+            <Table
+                ref={tableRef}
+                aria-busy={loading}
+                className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+            >
+                {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
+                <caption tabIndex={-1} className="sr-only">
+                    {heading ?? resource.navigationLabel}
+                </caption>
+                {/* Without a record yet, the empty state stands alone. */}
+                {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
                     its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
-                    <TableHeader ref={head} data-halogen-table-header="" hidden={headless} className={HEADER}>
-                        {grouped && (
-                            <TableRow className="hover:bg-transparent">
-                                {reordering && <ReorderHead rowSpan={2} />}
-                                {groupSpans.map((span) =>
-                                    span.group ? (
-                                        <TableHead
-                                            key={span.header.id}
-                                            colSpan={span.columns}
-                                            scope="colgroup"
-                                            className={cn(
-                                                CELL,
-                                                'h-7 text-xs text-muted-foreground',
-                                                HEAD_SURFACE,
-                                                ALIGNMENTS[span.group.alignment ?? 'center'],
-                                                span.group.wrapHeader && 'whitespace-normal',
-                                            )}
-                                        >
-                                            {span.group.label}
-                                        </TableHead>
-                                    ) : (
-                                        headCell(span.header, 2)
-                                    ),
-                                )}
-                            </TableRow>
-                        )}
-                        {table.getHeaderGroups().map((group) => (
-                            <TableRow key={group.id} className="hover:bg-transparent">
-                                {reordering && !grouped && <ReorderHead />}
-                                {group.headers
-                                    .filter((header) => !grouped || columnGroups.has(header.column.id))
-                                    .map((header) => headCell(header))}
-                            </TableRow>
-                        ))}
-                    </TableHeader>
-                    {reordering ? (
-                        // The rows stay as they are while the code that moves them loads, on the first reorder.
-                        <Suspense fallback={recordRows} failed={recordRows}>
-                            <DataTableReorder
-                                resource={resource}
-                                base={reordering.base}
-                                rows={table.getRowModel().rows}
-                                cells={(row) => (
-                                    <RowContext value={stateOf(row)}>
-                                        {rowCells(
-                                            row.getVisibleCells(),
-                                            rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
-                                            cellLayout,
+                <TableHeader ref={head} data-halogen-table-header="" hidden={headless} className={HEADER}>
+                    {grouped && (
+                        <TableRow className="hover:bg-transparent">
+                            {reordering && <ReorderHead rowSpan={2} />}
+                            {groupSpans.map((span) =>
+                                span.group ? (
+                                    <TableHead
+                                        key={span.header.id}
+                                        colSpan={span.columns}
+                                        scope="colgroup"
+                                        className={cn(
+                                            CELL,
+                                            'h-7 text-xs text-muted-foreground',
+                                            HEAD_SURFACE,
+                                            ALIGNMENTS[span.group.alignment ?? 'center'],
+                                            span.group.wrapHeader && 'whitespace-normal',
                                         )}
-                                    </RowContext>
-                                )}
-                                instructions={instructions}
-                                className={cn(loading && 'opacity-60 transition-opacity duration-100')}
-                            />
-                        </Suspense>
-                    ) : (
-                        recordRows
+                                    >
+                                        {span.group.label}
+                                    </TableHead>
+                                ) : (
+                                    headCell(span.header, 2)
+                                ),
+                            )}
+                        </TableRow>
                     )}
-                    {summarized.length > 0 && table.getRowModel().rows.length > 0 && (
-                        <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
-                    )}
-                </Table>
-                {reordering && (
-                    <Suspense fallback={null}>
-                        <SortableInstructions id={instructions} />
+                    {table.getHeaderGroups().map((group) => (
+                        <TableRow key={group.id} className="hover:bg-transparent">
+                            {reordering && !grouped && <ReorderHead />}
+                            {group.headers
+                                .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                .map((header) => headCell(header))}
+                        </TableRow>
+                    ))}
+                </TableHeader>
+                {reordering ? (
+                    // The rows stay as they are while the code that moves them loads, on the first reorder.
+                    <Suspense fallback={recordRows} failed={recordRows}>
+                        <DataTableReorder
+                            resource={resource}
+                            base={reordering.base}
+                            rows={table.getRowModel().rows}
+                            cells={(row) => (
+                                <RowContext value={stateOf(row)}>
+                                    {rowCells(
+                                        row.getVisibleCells(),
+                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                        cellLayout,
+                                    )}
+                                </RowContext>
+                            )}
+                            instructions={instructions}
+                            className={cn(loading && 'opacity-60 transition-opacity duration-100')}
+                        />
                     </Suspense>
+                ) : (
+                    recordRows
                 )}
-            </div>
-        </FoldedContext>
+                {summarized.length > 0 && table.getRowModel().rows.length > 0 && (
+                    <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
+                )}
+            </Table>
+            {reordering && (
+                <Suspense fallback={null}>
+                    <SortableInstructions id={instructions} />
+                </Suspense>
+            )}
+        </div>
     );
 }
 

@@ -211,7 +211,7 @@ describe('the table’s chrome', () => {
     it("fills its title's column, whose width the table sizes by the title's measure", () => {
         const table = renderTable(undefined, { columns: [column('title', 'Title'), column('status', 'Status')] });
         const title = within(table).getByText('Rust in production').closest('th')!.firstElementChild!;
-        expect(title.className).toMatch(/(^|\s)max-w-50(\s|$)/);
+        expect(title.className).toContain('max-w-[var(--title-measure,--spacing(50))]');
         expect(title.className).toMatch(/(^|\s)min-w-full(\s|$)/);
     });
 
@@ -520,6 +520,58 @@ describe('cards', () => {
         const terms = within(card).getAllByRole('term');
         expect(terms.map((term) => term.textContent)).toEqual(['Status', 'ID']);
         expect(terms[0].className).toBe('sr-only');
+    });
+
+    // One line under the title, as a table's row has, with the mark that the eye runs down first on it.
+    it("leads the line under the title with a select's swatch, and puts the action on the facts' first line", async () => {
+        onPhone();
+        const section = {
+            ...column('section', 'Section'),
+            component: 'SelectColumn',
+            card: 'meta',
+            options: [{ value: 'news', label: 'News' }],
+        };
+        renderTable(
+            undefined,
+            {
+                columns: [
+                    { ...column('title', 'Title'), card: 'title' },
+                    { ...column('author', 'Author'), card: 'meta' },
+                    section,
+                ],
+                recordActions: [{ type: 'action', name: 'publish', label: 'Publish' }],
+            } as unknown as Partial<Resource['table']>,
+            {
+                recordActions: { 1: { publish: {} } },
+                records: {
+                    ...records,
+                    data: [
+                        {
+                            ...data[0],
+                            author: 'Bao Le',
+                            section: 'news',
+                            $cells: { title: { description: 'Why it matters' }, section: { color: 'info' } },
+                        },
+                        { ...data[1], author: 'Bao Le', section: 'news', $cells: { section: { color: 'info' } } },
+                    ],
+                } as unknown as Records,
+            } as Partial<ComponentProps<typeof DataTable>>,
+        );
+        const [first, second] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        await within(first).findByText('News');
+        const line = first.querySelector('[data-cell-description]')!.parentElement!;
+        expect(line.textContent).toBe('Section: NewsWhy it matters');
+        expect(within(first).getByRole('link', { name: 'Rust in production' })).toBeTruthy();
+        const terms = (card: HTMLElement) =>
+            within(card)
+                .getAllByRole('term')
+                .map((term) => term.textContent);
+        expect(terms(first)).toEqual(['Author']);
+        const facts = within(first).getByRole('term').closest('dl')!.parentElement!;
+        expect(facts.contains(within(first).getByRole('button', { name: 'Publish' }))).toBe(true);
+        expect(facts.classList).toContain('items-baseline');
+        // Without a line under its title, the swatch is a fact as any other.
+        expect(terms(second)).toEqual(['Author', 'Section']);
     });
 
     it('leaves a blank value off a card, unless its column stands something in for it', async () => {
@@ -2008,62 +2060,67 @@ describe('the footer', () => {
     });
 });
 
-describe('a table too narrow for its actions’ words', () => {
+describe('a table too narrow for its columns', () => {
     const publish = { type: 'action', name: 'publish', label: 'Publish' };
-    const renderNarrow = (recordActions: unknown[], needed: number) => {
-        // The box scrolls while a row spells an action out.
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+    const edit = { type: 'action', name: 'edit', label: 'Edit' };
+    const box = () => screen.getByRole('table').parentElement!;
+    const measure = () => box().style.getPropertyValue('--title-measure');
+    const isTight = () => screen.getByRole('table').hasAttribute('data-tight');
+    // Its titles take 300 px and may give up 100, and the gaps 80.
+    const renderIn = (width: number, needed: number) => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-            return this.querySelector('[data-halogen-button=link]') ? needed : 700;
+            const given = this.style?.getPropertyValue('--title-measure') ?? '';
+            const title = given === '' ? 300 : Math.max(200, Number(/([\d.]+)px/.exec(given)?.[1] ?? 0));
+            return needed - (300 - title) - (this.querySelector('table[data-tight]') ? 80 : 0);
         });
+    };
+    const renderNarrow = (width: number, needed: number) => {
+        renderIn(width, needed);
         renderTable(
             undefined,
-            { recordActions } as Partial<Resource['table']>,
-            {
-                recordActions: { 1: { publish: {} }, 2: { publish: {} } },
-            } as Partial<ComponentProps<typeof DataTable>>,
+            { recordActions: [publish, edit] } as unknown as Partial<Resource['table']>,
+            { recordActions: { 1: { publish: {}, edit: {} }, 2: { publish: {}, edit: {} } } } as Partial<
+                ComponentProps<typeof DataTable>
+            >,
         );
     };
 
-    it('folds the worded one into the menu of its row, which every row then has', async () => {
-        renderNarrow([publish], 780);
-        expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-        expect(screen.getAllByRole('button', { name: /^Open actions for / })).toHaveLength(2);
-        fireEvent.click(screen.getByRole('button', { name: 'Open actions for Rust in production' }));
-        expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
-    });
-
-    it('narrows the gaps between its columns before it folds the words', () => {
-        const table = () => screen.getByRole('table');
-        renderNarrow([publish], 700);
-        expect(table().hasAttribute('data-tight')).toBe(false);
-        cleanup();
-        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-            return this.querySelector('table[data-tight]') ? 700 : 723;
-        });
-        renderTable(
-            undefined,
-            { recordActions: [publish] } as unknown as Partial<Resource['table']>,
-            { recordActions: { 1: { publish: {} } } } as Partial<ComponentProps<typeof DataTable>>,
-        );
-        expect(table().hasAttribute('data-tight')).toBe(true);
-        expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(1);
-    });
-
-    it('leaves the icon of the one that has an icon', () => {
-        renderNarrow([{ ...publish, icon: 'send' }], 780);
-        const [button] = screen.getAllByRole('button', { name: 'Publish' });
-        expect(button.getAttribute('data-halogen-button')).toBe('icon');
-        expect(screen.queryByRole('button', { name: /^Open actions for / })).toBeNull();
-    });
-
-    it('spells it out while the table fits', () => {
-        renderNarrow([publish], 700);
+    // The list's box at a window of 1440, 1300 and 1024 with the sidebar open.
+    it.each([1126, 986, 710])("keeps a row's visible action beside its menu in %i px", async (width) => {
+        renderNarrow(width, 1180);
         expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(2);
+        const [menu] = screen.getAllByRole('button', { name: /^Open actions for / });
+        fireEvent.click(menu);
+        expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeTruthy();
+        expect(screen.queryByRole('menuitem', { name: 'Publish' })).toBeNull();
+    });
+
+    it('leaves a table that fits as it is', () => {
+        renderNarrow(1180, 1180);
+        expect(measure()).toBe('');
+        expect(isTight()).toBe(false);
+    });
+
+    it('takes from the titles first, then from the gaps, and then scrolls', () => {
+        renderNarrow(1126, 1180);
+        expect(measure()).toContain('246px');
+        expect(isTight()).toBe(false);
+        cleanup();
+        renderNarrow(1010, 1180);
+        expect(measure()).not.toContain('px');
+        expect(isTight()).toBe(true);
+        cleanup();
+        renderNarrow(710, 1180);
+        expect(isTight()).toBe(true);
+        expect(box().scrollWidth).toBeGreaterThan(box().clientWidth);
+        const cell = screen.getAllByRole('button', { name: 'Publish' })[0]!.closest('td')!;
+        expect(cell.dataset.pinned).toBe('end');
     });
 
     // A cell's control or value may come after the paint.
-    it('keeps its words as a cell grows, and folds them as the box narrows', () => {
+    it('stays as it is while a cell grows, and fits anew as the box changes', () => {
         onTestFinished(() => void vi.unstubAllGlobals());
         const resized: (() => void)[] = [];
         vi.stubGlobal(
@@ -2076,23 +2133,17 @@ describe('a table too narrow for its actions’ words', () => {
                 disconnect() {}
             },
         );
-        const resize = (box: number, needed: number) => {
-            vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box);
-            vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-                return this.querySelector('[data-halogen-button=link]') ? needed : box;
-            });
+        const resize = (width: number, needed: number) => {
+            renderIn(width, needed);
             act(() => resized.forEach((callback) => callback()));
         };
-        const words = () => screen.queryAllByRole('button', { name: 'Publish' }).length;
-        renderNarrow([publish], 700);
-        resize(700, 723);
-        expect(words()).toBe(2);
-        resize(690, 723);
-        expect(words()).toBe(0);
-        resize(722, 723);
-        expect(words()).toBe(0);
-        resize(723, 723);
-        expect(words()).toBe(2);
+        renderNarrow(1180, 1180);
+        resize(1180, 1200);
+        expect(measure()).toBe('');
+        resize(1170, 1200);
+        expect(measure()).toContain('270px');
+        resize(1200, 1200);
+        expect(measure()).toBe('');
     });
 });
 
