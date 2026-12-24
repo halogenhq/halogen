@@ -252,7 +252,7 @@ Both accounts have the password `password`, so never seed them in production.
 
 ### Adding the store's brand
 
-Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from :rust[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/public)]:go[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/go/examples/shop/public)]:php[[Shop's public files](https://github.com/halogenhq/halogen/tree/main/php/examples/shop/public)] into `public/`.
+Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from [Shop's public files](https://github.com/halogenhq/halogen/tree/main/examples/shop/public) into `public/`.
 
 The panel needs a home page. Create a dashboard with an empty slug, which puts it at `/admin` itself. It has no widgets until the third chapter:
 

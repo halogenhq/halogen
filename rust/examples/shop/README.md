@@ -2,9 +2,9 @@
 
 Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and every Rust sample of the guide is a region of one of its files. The app follows Laravel Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is written with Laravel Go, and the guide's Go samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
+Shop exists in each of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md) is written with Laravel Go and [PHP Shop](../../../php/examples/shop/README.md) with Laravel, and the guide's samples in each language are regions of its files. They all answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
 
-The [guide](../../../docs/getting-started/index.md) uses one source page for both languages. Each rendering includes samples from the corresponding Shop. Coding agents can find the same pages through the site's `llms.txt` index. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
+The [guide](../../../docs/getting-started/index.md) uses one source page for every language. Each rendering includes samples from the corresponding Shop. Coding agents can find the same pages through the site's `llms.txt` index. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
 
 ## The store
 
@@ -110,7 +110,7 @@ Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` give
 | Each docs crate's `samples` | The test samples of its section |
 | `halogen-shop-docs-previews` | The preview scenes, one target for each previewed section |
 
-`npm run test:docs`, at the repository's root, checks the pages themselves: their sidebars and front matter, each language's rendering, every include and region of both Shops, the quoted errors, the previews, and the links and anchors. The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the guide's Go samples.
+`npm run test:docs`, at the repository's root, checks the pages themselves: their sidebars and front matter, each language's rendering, every include and region of each Shop, the quoted errors, the previews, and the links and anchors. The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the guide's Go samples.
 
 ## Layout
 
@@ -119,6 +119,6 @@ Paths are relative to `rust/examples/shop`:
 - `src/models/` holds the models, value types, policies and factories.
 - `src/admin/` holds the panel, resources, actions, relation managers, pages, widgets, components and the plugin.
 - `database/migrations/` and `database/seeders/` define the tables and the deterministic data.
-- `public/` holds the light and dark logos and a favicon.
+- `public/` links to the light and dark logos and the favicon in [`examples/shop/public`](../../../examples/shop/public), and `resources/js/halogen` to the props' schemas in [`examples/shop/schemas`](../../../examples/shop/schemas), which every Shop shares.
 - `src/testing.rs` configures the tests.
 - `docs/`, `tests/compile_fail/` and `samples/` hold the guide's Rust samples, and `docs/previews` compares the live previews with their scenes.

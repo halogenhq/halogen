@@ -29,7 +29,7 @@ Use `laravel halogen:doctor` to check the models, indexes, policies and panel se
 
 ## Explore the panel
 
-`admin/panel.go` registers the dashboard, resources, account pages, notifications, the Store cluster and the Stock alerts plugin. The logos for the two color schemes and the favicon live in `public`.
+`admin/panel.go` registers the dashboard, resources, account pages, notifications, the Store cluster and the Stock alerts plugin. The logos for the two color schemes and the favicon, in `public`, link to [`examples/shop/public`](../../../examples/shop/public), which every Shop shares.
 
 At `/admin`, the overview compares revenue, orders, customers and average order value over the last 30 days with the 30 before them. The charts show weekly revenue and orders by status. The dashboard and its widgets live in `admin/dashboard.go` and `admin/widgets`. The bell in the top bar holds the team's notifications, kept in the `notifications` table.
 

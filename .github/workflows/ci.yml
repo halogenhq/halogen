@@ -58,44 +58,37 @@ jobs:
               - *workflow
               - 'contract/**'
               - 'conformance/!(browser)/**'
+              - 'examples/**'
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
               - 'scripts/**'
-            # What every language's Forge reads or serves.
-            forge: &forge
-              - 'examples/forge/**'
             copies:
               - *shared
               - 'conformance/browser/**'
-              - '{examples,rust,go,php}/**'
+              - '{rust,go,php}/**'
             frontend:
               - *shared
-              - *forge
               - 'conformance/browser/**'
-              - 'rust/examples/shop/resources/**'
               - '{.oxlintrc.json,knip.jsonc,.node-version}'
             rust-lint:
               - *workflow
-              - *forge
+              - 'examples/**'
               - 'rust/**'
             rust-test:
               - *shared
-              - *forge
               - 'rust/**'
             go-lint:
               - *workflow
               - 'go/**'
             go-test:
               - *shared
-              - *forge
               - 'go/**'
             php-lint:
               - *workflow
               - 'php/**'
             php-test:
               - *shared
-              - *forge
               - 'php/**'
             docs:
               - *workflow
@@ -106,6 +99,7 @@ jobs:
               - '.changie.yaml'
               - '.github/{SECURITY,CONTRIBUTING}.md'
               - 'lychee.toml'
+              - 'examples/shop/**'
               - '{rust,go,php}/examples/shop/**'
               - 'packages/*/samples/**'
               - 'packages/*/package.json'
@@ -114,12 +108,12 @@ jobs:
             # What the browser gets from the Rust Forge, the one that a pull request starts.
             browser:
               - *workflow
-              - *forge
               - 'contract/**'
               - 'conformance/browser/**'
+              - 'examples/forge/**'
               - 'packages/**'
               - 'package-lock.json'
-              - 'rust/examples/demo/{database,src}/**'
+              - 'rust/examples/demo/{database,plugins,public,resources,src,themes}/**'
               - 'rust/halogen/src/http/**'
               - 'rust/halogen/src/csp.rs'
               - 'rust/halogen-*/**'
