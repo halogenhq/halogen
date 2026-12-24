@@ -1,6 +1,6 @@
 import { StatusBadge as e, useFormattingLocale as t, useTimeZone as n } from "@halogenhq/react";
 import { Link as r } from "@inertiajs/react";
-import { PlaceLink as i } from "./location-DqR9Y_6V.js";
+import { PlaceLink as i } from "./location-DTu6hgo9.js";
 import { jsx as a, jsxs as o } from "react/jsx-runtime";
 // ../../../packages/core/dist/formatted-date.js
 var s = [
@@ -68,7 +68,7 @@ function u(e, t, n) {
 	let r = Math.round((e.getTime() - t) / 1e3), [i, a] = s.find(([, e]) => Math.abs(r) >= e) ?? s[s.length - 1];
 	return new Intl.RelativeTimeFormat(n, { numeric: "auto" }).format(Math.round(r / a), i);
 }
-// resources/js/halogen/components/next-meetup.tsx
+// react/components/next-meetup.tsx
 function d({ data: t }) {
 	let { words: n } = t;
 	return t.title ? /* @__PURE__ */ a("div", {

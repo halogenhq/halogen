@@ -1,10 +1,8 @@
-import "svelte/internal/init-operations";
-import "svelte/internal/disclose-version";
-import * as e from "svelte/internal/client";
-import { Button as t, InputGroup as n, InputGroupAddon as r, InputGroupInput as i, InputGroupText as a } from "@halogenhq/svelte";
-import { onMount as o, untrack as s } from "svelte";
-// resources/svelte/components/map-picker.svelte
-var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e = null), t.exports))(((e, t, n) => {
+import { Button as e, InputGroup as t, InputGroupAddon as n, InputGroupInput as r, InputGroupText as i } from "@halogenhq/react";
+import { useEffect as a, useRef as o, useState as s } from "react";
+import { jsx as c, jsxs as l } from "react/jsx-runtime";
+// react/components/map-picker.tsx
+var u = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e = null), t.exports))(((e, t, n) => {
 	var r;
 	(function(n, i) {
 		typeof e == "object" && t !== void 0 ? i(e) : typeof r == "function" && r.amd ? r(["exports"], i) : (n = typeof globalThis < "u" ? globalThis : n || self, i(n.leaflet = {}));
@@ -78,28 +76,28 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 		var _ = Array.isArray || function(e) {
 			return Object.prototype.toString.call(e) === "[object Array]";
 		};
-		function ee(e, t) {
+		function v(e, t) {
 			for (var n = 0; n < e.length; n++) if (e[n] === t) return n;
 			return -1;
 		}
-		var te = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-		function ne(e) {
+		var ee = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+		function te(e) {
 			return window["webkit" + e] || window["moz" + e] || window["ms" + e];
 		}
-		var re = 0;
-		function ie(e) {
-			var t = +/* @__PURE__ */ new Date(), n = Math.max(0, 16 - (t - re));
-			return re = t + n, window.setTimeout(e, n);
+		var ne = 0;
+		function re(e) {
+			var t = +/* @__PURE__ */ new Date(), n = Math.max(0, 16 - (t - ne));
+			return ne = t + n, window.setTimeout(e, n);
 		}
-		var v = window.requestAnimationFrame || ne("RequestAnimationFrame") || ie, y = window.cancelAnimationFrame || ne("CancelAnimationFrame") || ne("CancelRequestAnimationFrame") || function(e) {
+		var y = window.requestAnimationFrame || te("RequestAnimationFrame") || re, ie = window.cancelAnimationFrame || te("CancelAnimationFrame") || te("CancelRequestAnimationFrame") || function(e) {
 			window.clearTimeout(e);
 		};
 		function b(e, t, n) {
-			if (n && v === ie) e.call(t);
-			else return v.call(window, i(e, t));
+			if (n && y === re) e.call(t);
+			else return y.call(window, i(e, t));
 		}
 		function x(e) {
-			e && y.call(window, e);
+			e && ie.call(window, e);
 		}
 		var ae = {
 			__proto__: null,
@@ -120,10 +118,10 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 			getParamString: m,
 			template: g,
 			isArray: _,
-			indexOf: ee,
-			emptyImageUrl: te,
-			requestFn: v,
-			cancelFn: y,
+			indexOf: v,
+			emptyImageUrl: ee,
+			requestFn: y,
+			cancelFn: ie,
 			requestAnimFrame: b,
 			cancelAnimFrame: x
 		};
@@ -922,7 +920,7 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 			if (arguments.length === 1) Kt(e), delete e[U];
 			else if (t && typeof t == "object") for (var i in t) Yt(e, i, t[i], n);
 			else if (t = f(t), arguments.length === 2) Kt(e, function(e) {
-				return ee(t, e) !== -1;
+				return v(t, e) !== -1;
 			});
 			else for (var a = 0, o = t.length; a < o; a++) Yt(e, t[a], n, r);
 			return this;
@@ -1133,18 +1131,18 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 				function _(e) {
 					return s * (m(g) / m(g + u * e));
 				}
-				function ee(e) {
+				function v(e) {
 					return s * (m(g) * h(g + u * e) - p(g)) / d;
 				}
-				function te(e) {
+				function ee(e) {
 					return 1 - (1 - e) ** 1.5;
 				}
-				var ne = Date.now(), re = (f(1) - g) / u, ie = n.duration ? 1e3 * n.duration : 1e3 * re * .8;
-				function v() {
-					var n = (Date.now() - ne) / ie, a = te(n) * re;
-					n <= 1 ? (this._flyToFrame = b(v, this), this._move(this.unproject(r.add(i.subtract(r).multiplyBy(ee(a) / l)), o), this.getScaleZoom(s / _(a), o), { flyTo: !0 })) : this._move(e, t)._moveEnd(!0);
+				var te = Date.now(), ne = (f(1) - g) / u, re = n.duration ? 1e3 * n.duration : 1e3 * ne * .8;
+				function y() {
+					var n = (Date.now() - te) / re, a = ee(n) * ne;
+					n <= 1 ? (this._flyToFrame = b(y, this), this._move(this.unproject(r.add(i.subtract(r).multiplyBy(v(a) / l)), o), this.getScaleZoom(s / _(a), o), { flyTo: !0 })) : this._move(e, t)._moveEnd(!0);
 				}
-				return this._moveStart(!0, n.noMoveStart), v.call(this), this;
+				return this._moveStart(!0, n.noMoveStart), y.call(this), this;
 			},
 			flyToBounds: function(e, t) {
 				var n = this._getBoundsCenterZoom(e, t);
@@ -1463,7 +1461,7 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 						var u = c.getLatLng && (!c._radius || c._radius <= 10);
 						l.containerPoint = u ? this.latLngToContainerPoint(c.getLatLng()) : this.mouseEventToContainerPoint(e), l.layerPoint = this.containerPointToLayerPoint(l.containerPoint), l.latlng = u ? c.getLatLng() : this.layerPointToLatLng(l.layerPoint);
 					}
-					for (s = 0; s < a.length; s++) if (a[s].fire(t, l, !0), l.originalEvent._stopped || a[s].options.bubblingMouseEvents === !1 && ee(this._mouseEvents, t) !== -1) return;
+					for (s = 0; s < a.length; s++) if (a[s].fire(t, l, !0), l.originalEvent._stopped || a[s].options.bubblingMouseEvents === !1 && v(this._mouseEvents, t) !== -1) return;
 				}
 			},
 			_draggableMoved: function(e) {
@@ -3719,7 +3717,7 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 			_abortLoading: function() {
 				var e, t;
 				for (e in this._tiles) if (this._tiles[e].coords.z !== this._tileZoom && (t = this._tiles[e].el, t.onload = l, t.onerror = l, !t.complete)) {
-					t.src = te;
+					t.src = ee;
 					var n = this._tiles[e].coords;
 					I(t), delete this._tiles[e], this.fire("tileabort", {
 						tile: t,
@@ -3729,10 +3727,10 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 			},
 			_removeTile: function(e) {
 				var t = this._tiles[e];
-				if (t) return t.el.setAttribute("src", te), Sr.prototype._removeTile.call(this, e);
+				if (t) return t.el.setAttribute("src", ee), Sr.prototype._removeTile.call(this, e);
 			},
 			_tileReady: function(e, t, n) {
-				if (!(!this._map || n && n.getAttribute("src") === te)) return Sr.prototype._tileReady.call(this, e, t, n);
+				if (!(!this._map || n && n.getAttribute("src") === ee)) return Sr.prototype._tileReady.call(this, e, t, n);
 			}
 		});
 		function wr(e, t) {
@@ -4511,167 +4509,112 @@ var c = (/* @__PURE__ */ ((e, t) => () => (t || (e((t = { exports: {} }).exports
 			return window.L = Ur, this;
 		}, window.L = e;
 	}));
-})))(), l = e.from_html("<!> <!>", 1), u = e.from_html("<div class=\"@container flex flex-col gap-3\" data-map-picker=\"\"><div role=\"region\" class=\"isolate h-64 overflow-hidden rounded-lg border @xl:h-80\"></div> <div class=\"grid gap-3 @md:grid-cols-2\"><!> <!></div></div>");
-function d(d, f) {
-	e.push(f, !0);
-	let p = (e) => Math.round(e * 1e6) / 1e6;
-	function m(e) {
-		let t = e.trim() === "" ? NaN : Number(e);
-		return Number.isFinite(t) ? t : null;
-	}
-	let h = (e) => ({
-		lat: e?.lat.toString() ?? "",
-		lng: e?.lng.toString() ?? ""
-	}), g = e.state(s(() => h(f.value))), _ = e.derived(() => e.get(g).lat.trim() === "" && e.get(g).lng.trim() === ""), ee = e.derived(() => [{
-		key: "lat",
-		short: f.component.props.lat,
-		label: f.component.props.latitude,
-		id: f.id
-	}, {
-		key: "lng",
-		short: f.component.props.lng,
-		label: f.component.props.longitude,
-		id: `${f.id}-lng`
-	}]);
-	function te(t, n) {
-		e.set(g, {
-			...e.get(g),
-			[t]: n
-		});
-		let [r, i] = [m(e.get(g).lat), m(e.get(g).lng)];
-		r !== null && i !== null ? f.onChange({
-			lat: r,
-			lng: i
-		}) : e.get(_) && f.onChange(null);
-	}
-	let ne = e.derived(() => f.value?.lat ?? null), re = e.derived(() => f.value?.lng ?? null);
-	e.user_effect(() => {
-		let t = {
-			lat: e.get(ne),
-			lng: e.get(re)
-		};
-		s(() => {
-			(m(e.get(g).lat) !== t.lat || m(e.get(g).lng) !== t.lng) && e.set(g, h(f.value));
-		});
-	});
-	let ie = e.derived(() => e.get(ne) === null || e.get(re) === null ? null : [Number(e.get(ne)), Number(e.get(re))]), v, y = e.state(void 0);
-	o(() => {
-		let { center: t, zoom: n } = f.component.props, r = (0, c.map)(v, {
-			center: e.get(ie) ?? t,
-			zoom: n,
+})))(), d = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", f = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors", p = (e) => Math.round(e * 1e6) / 1e6;
+function m(e) {
+	let t = e.trim() === "" ? NaN : Number(e);
+	return Number.isFinite(t) ? t : null;
+}
+var h = (e) => ({
+	lat: e?.lat.toString() ?? "",
+	lng: e?.lng.toString() ?? ""
+});
+function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescribedBy: ne, error: re, disabled: y }) {
+	let { center: ie, zoom: b, map: x, latitude: ae, lat: S, longitude: oe, lng: C, useCenter: se } = g.props, w = _ ? [Number(_.lat), Number(_.lng)] : null, [ce, T] = s(() => h(_)), E = o(null), D = o(null), O = o(v);
+	O.current = v, a(() => {
+		let e = E.current;
+		if (!e) return;
+		let t = (0, u.map)(e, {
+			center: w ?? ie,
+			zoom: b,
 			zoomControl: !1
 		});
-		(0, c.tileLayer)("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-			attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+		(0, u.tileLayer)(d, {
+			attribution: f,
 			maxZoom: 19
-		}).addTo(r);
-		let i = (0, c.circleMarker)(e.get(ie) ?? t, {
+		}).addTo(t);
+		let n = (0, u.circleMarker)(w ?? ie, {
 			radius: 8,
 			className: "fill-primary stroke-primary-foreground",
 			fillOpacity: 1,
 			weight: 2
 		});
-		r.on("click", (e) => f.onChange({
+		w && n.addTo(t), t.on("click", (e) => O.current({
 			lat: p(e.latlng.lat),
 			lng: p(e.latlng.lng)
 		}));
-		let a = new ResizeObserver(() => r.invalidateSize());
-		return a.observe(v), e.set(y, {
-			map: r,
-			marker: i
-		}), () => {
-			a.disconnect(), r.remove();
+		let r = new ResizeObserver(() => t.invalidateSize());
+		return r.observe(e), D.current = {
+			map: t,
+			marker: n
+		}, () => {
+			r.disconnect(), t.remove(), D.current = null;
 		};
-	}), e.user_effect(() => {
-		e.get(y) && (e.get(ie) ? (e.get(y).marker.setLatLng(e.get(ie)).addTo(e.get(y).map), e.get(y).map.getBounds().contains(e.get(ie)) || e.get(y).map.panTo(e.get(ie))) : e.get(y).marker.remove());
-	}), e.user_effect(() => {
-		if (!e.get(y)) return;
-		let { dragging: t, scrollWheelZoom: n, doubleClickZoom: r, keyboard: i, touchZoom: a } = e.get(y).map;
-		for (let e of [
-			t,
-			n,
-			r,
-			i,
-			a
-		]) f.disabled ? e.disable() : e.enable();
-	});
-	function b() {
-		let { center: t, zoom: n } = f.component.props;
-		f.onChange({
-			lat: t[0],
-			lng: t[1]
-		}), e.get(y)?.map.setView(t, n);
-	}
-	var x = u(), ae = e.child(x);
-	e.bind_this(ae, (e) => v = e, () => v);
-	var S = e.sibling(ae, 2), oe = e.child(S);
-	e.each(oe, 17, () => e.get(ee), (e) => e.key, (t, o) => {
-		n(t, {
-			children: (t, n) => {
-				var s = l(), c = e.first_child(s);
-				r(c, {
-					children: (t, n) => {
-						a(t, {
-							children: (t, n) => {
-								e.next();
-								var r = e.text();
-								e.template_effect(() => e.set_text(r, e.get(o).short)), e.append(t, r);
-							},
-							$$slots: { default: !0 }
-						});
+	}, []), a(() => {
+		let e = D.current;
+		e && (w ? (e.marker.setLatLng(w).addTo(e.map), e.map.getBounds().contains(w) || e.map.panTo(w)) : e.marker.remove());
+	}, [w?.[0], w?.[1]]), a(() => {
+		let e = D.current?.map;
+		if (e) for (let t of [
+			e.dragging,
+			e.scrollWheelZoom,
+			e.doubleClickZoom,
+			e.keyboard,
+			e.touchZoom
+		]) y ? t.disable() : t.enable();
+	}, [y]), a(() => {
+		T((e) => m(e.lat) === (_?.lat ?? null) && m(e.lng) === (_?.lng ?? null) ? e : h(_));
+	}, [_?.lat, _?.lng]);
+	let k = ce.lat.trim() === "" && ce.lng.trim() === "", A = (e, t) => {
+		let n = {
+			...ce,
+			[e]: t
+		};
+		T(n);
+		let [r, i] = [m(n.lat), m(n.lng)];
+		r !== null && i !== null ? v({
+			lat: r,
+			lng: i
+		}) : n.lat.trim() === "" && n.lng.trim() === "" && v(null);
+	}, j = (e, a, o, s) => /* @__PURE__ */ l(t, { children: [/* @__PURE__ */ c(n, { children: /* @__PURE__ */ c(i, { children: a }) }), /* @__PURE__ */ c(r, {
+		id: s,
+		type: "number",
+		step: "any",
+		"aria-label": o,
+		"aria-describedby": ne,
+		"aria-invalid": !!re || !k && m(ce[e]) === null,
+		value: ce[e],
+		disabled: y,
+		onBlur: ee,
+		onChange: (t) => A(e, t.target.value)
+	})] });
+	return /* @__PURE__ */ l("div", {
+		className: "@container flex flex-col gap-3",
+		"data-map-picker": "",
+		children: [/* @__PURE__ */ c("div", {
+			ref: E,
+			role: "region",
+			"aria-label": x,
+			className: "isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
+		}), /* @__PURE__ */ l("div", {
+			className: "grid gap-3 @md:grid-cols-2",
+			children: [
+				j("lat", S, ae, te),
+				j("lng", C, oe, `${te}-lng`),
+				/* @__PURE__ */ c(e, {
+					type: "button",
+					variant: "outline",
+					className: "relative justify-self-start hit-area",
+					disabled: y,
+					onClick: () => {
+						v({
+							lat: ie[0],
+							lng: ie[1]
+						}), D.current?.map.setView(ie, b);
 					},
-					$$slots: { default: !0 }
-				});
-				var u = e.sibling(c, 2), d = () => e.get(g)[e.get(o).key], p = (t) => te(e.get(o).key, t ?? "");
-				{
-					let t = e.derived(() => !!f.error || !e.get(_) && m(e.get(g)[e.get(o).key]) === null);
-					i(u, {
-						get id() {
-							return e.get(o).id;
-						},
-						type: "number",
-						step: "any",
-						get "aria-label"() {
-							return e.get(o).label;
-						},
-						get "aria-describedby"() {
-							return f.ariaDescribedBy;
-						},
-						get "aria-invalid"() {
-							return e.get(t);
-						},
-						get value() {
-							return d();
-						},
-						set value(e) {
-							p(e);
-						},
-						get disabled() {
-							return f.disabled;
-						},
-						onblur: () => f.onBlur?.()
-					});
-				}
-				e.append(t, s);
-			},
-			$$slots: { default: !0 }
-		});
+					children: se
+				})
+			]
+		})]
 	});
-	var C = e.sibling(oe, 2);
-	t(C, {
-		type: "button",
-		variant: "outline",
-		class: "relative justify-self-start hit-area",
-		get disabled() {
-			return f.disabled;
-		},
-		onclick: b,
-		children: (t, n) => {
-			e.next();
-			var r = e.text();
-			e.template_effect(() => e.set_text(r, f.component.props.useCenter)), e.append(t, r);
-		},
-		$$slots: { default: !0 }
-	}), e.reset(S), e.reset(x), e.template_effect(() => e.set_attribute(ae, "aria-label", f.component.props.map)), e.append(d, x), e.pop();
 }
-export { d as default };
+export { g as default };
