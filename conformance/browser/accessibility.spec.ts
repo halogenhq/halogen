@@ -2,8 +2,8 @@
 // kind of page and overlay, nor in each state of the assistant, which The Forge's script answers: open, while it
 // answers, an answer with a screen and a step opened, a proposal that waits, declined and approved, a saved screen, and
 // on a phone; the admin's approval of the pending comments is undone from its step, which leaves the seed as it was;
-// every field's, select's, box's and switch's boundary and every focus ring stand out at
-// 3:1 (WCAG 1.4.11), which axe has no rule for; a value's tooltip, whose `hit-area` axe can't measure, is a 24 px
+// every checkbox's, radio's and switch's boundary and every focus ring stand out at 3:1 (WCAG 1.4.11), and every
+// field's too for a user who asks for more contrast, which axe has no rule for; a value's tooltip, whose `hit-area` axe can't measure, is a 24 px
 // target (WCAG 2.5.8); and under reduced motion popups neither slide nor zoom and nothing moves on the dashboard.
 // `focus-and-announcements.spec.ts` holds the focus, in WebKit too.
 import type { Locator, Page } from '@playwright/test';
@@ -262,21 +262,25 @@ for (const colorScheme of ['light', 'dark'] as const) {
  * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
  * A disabled control is exempt from WCAG 1.4.11, and a read-only one is text that the user reads.
  */
+const enabled = (selectors: string[]) =>
+    selectors
+        .map(
+            (selector) =>
+                `${selector}:not(:disabled, [readonly], [aria-disabled="true"], [aria-readonly="true"], [data-disabled])`,
+        )
+        .join(', ');
+
+/** The controls that nothing but their boundary shows while they are unchecked. */
+const BOXES = ['[role="checkbox"]', '[role="radio"]', '[role="switch"]'];
+
 const BOUNDED = [
+    ...BOXES,
     'input:not([type="hidden"])',
     'select',
     'textarea',
-    '[role="checkbox"]',
-    '[role="radio"]',
-    '[role="switch"]',
     // A promoted filter opens from a toolbar's button, whose words name it.
     '[role="combobox"]:not([data-slot="button-group"] > *)',
-]
-    .map(
-        (selector) =>
-            `${selector}:not(:disabled, [readonly], [aria-disabled="true"], [aria-readonly="true"], [data-disabled])`,
-    )
-    .join(', ');
+];
 
 /**
  * What falls under 3:1 against the colors around it (WCAG 1.4.11), each named with its ratio: with `focus`, the ring
@@ -286,7 +290,7 @@ const BOUNDED = [
  * input group, among a combobox's chips or among a date's or a time's segments is bounded by the group. Colors are read
  * through a canvas, which turns any CSS color into sRGB.
  */
-function faintIndicators(page: Page, focus = false) {
+function faintIndicators(page: Page, selectors: string[], focus = false) {
     return page.evaluate(
         async ([selector, focus]) => {
             // The transitions that the focus starts begin with the next frame.
@@ -439,7 +443,7 @@ function faintIndicators(page: Page, focus = false) {
                     return value >= 2.995 ? [] : [`${name(element)}'s boundary ${value.toFixed(2)}:1`];
                 });
         },
-        [BOUNDED, focus] as const,
+        [enabled(selectors), focus] as const,
     );
 }
 
@@ -449,7 +453,7 @@ async function faintFocusRings(page: Page, stops = 40) {
     await page.evaluate(() => document.body.focus());
     for (let stop = 0; stop < stops; stop++) {
         await page.keyboard.press('Tab');
-        for (const finding of await faintIndicators(page, true)) faint.add(finding);
+        for (const finding of await faintIndicators(page, BOUNDED, true)) faint.add(finding);
     }
     return [...faint];
 }
@@ -489,13 +493,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        test('boundaries and focus rings stand out at 3:1', async ({ page }) => {
+        test("unchecked controls' boundaries and focus rings stand out at 3:1", async ({ page }) => {
             await signIn(page, 'admin');
             await walkControls(page, async (view) => {
-                expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
+                expect.soft(await faintIndicators(page, BOXES), `every box's boundary on ${view} is 3:1`).toEqual([]);
                 // Tabbing on would close a popup, whose items show focus as a fill rather than a ring.
                 if (/menu|options/.test(view)) return;
                 expect.soft(await faintFocusRings(page), `every focus ring on ${view} is 3:1`).toEqual([]);
+            });
+        });
+
+        test('every boundary stands out at 3:1 for a user who asks for more contrast', async ({ page }) => {
+            await page.emulateMedia({ contrast: 'more' });
+            await signIn(page, 'admin');
+            await walkControls(page, async (view) => {
+                expect.soft(await faintIndicators(page, BOUNDED), `every boundary on ${view} is 3:1`).toEqual([]);
             });
         });
     });

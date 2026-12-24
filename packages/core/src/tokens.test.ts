@@ -81,17 +81,25 @@ describe.each(themes)('the %s %s theme', (mode, _, theme) => {
 });
 
 describe('more contrast', () => {
-    it("holds a field's boundary at 3:1", () => {
+    it('holds every boundary at 3:1', () => {
         const media = '@media (prefers-contrast: more)';
-        for (const [theme, selector] of [
-            [light, ':root'],
-            [dark, '.dark'],
-        ] as const) {
-            const strong = new Map([...theme, ...declarations(css, selector, media)]);
-            for (const surface of ['background', 'card', 'popover', 'muted']) {
-                expect(contrast(strong, 'input', surface), surface).toBeGreaterThanOrEqual(3);
+        for (const theme of [light, dark]) {
+            const strong = new Map([...theme, ...declarations(css, ':root, .dark', media)]);
+            for (const boundary of ['input', 'border']) {
+                for (const surface of ['background', 'card', 'popover', 'muted']) {
+                    expect(contrast(strong, boundary, surface), `${boundary} on ${surface}`).toBeGreaterThanOrEqual(3);
+                }
             }
+            expect(contrast(strong, 'sidebar-border', 'sidebar')).toBeGreaterThanOrEqual(3);
         }
+    });
+});
+
+describe('the controls whose boundary alone shows them unchecked', () => {
+    it("draw it in the stronger token, where a field's stays soft", () => {
+        const controls = "[data-slot='checkbox'], [data-slot='radio'], [data-slot='switch']";
+        expect(declarations(css, controls).get('--input')).toBe('var(--control)');
+        for (const theme of [light, dark]) expect(contrast(theme, 'input', 'card')).toBeLessThan(3);
     });
 });
 

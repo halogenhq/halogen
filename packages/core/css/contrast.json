@@ -69,7 +69,7 @@
             "pairs": [["sidebar-foreground", "sidebar"]]
         },
         {
-            "description": "The focus's boundary, selected fills and chart marks (WCAG 1.4.11). `--border` is a soft hairline and `--input` a step stronger, which `prefers-contrast: more` raises to 3:1.",
+            "description": "The focus's boundary, selected fills and chart marks (WCAG 1.4.11). `--border` is a soft hairline and `--input` a field's soft boundary, which `prefers-contrast: more` raises to `--control`, the boundary of an unchecked checkbox, radio or switch.",
             "ratio": 3,
             "pairs": [
                 ["ring", "background"],
@@ -77,6 +77,11 @@
                 ["ring", "popover"],
                 ["ring", "muted"],
                 ["sidebar-ring", "sidebar"],
+                ["control", "background"],
+                ["control", "card"],
+                ["control", "popover"],
+                ["control", "muted"],
+                ["control", "sidebar"],
                 ["primary", "card"],
                 ["gray", "card"],
                 ["success", "card"],
@@ -86,6 +91,18 @@
                 ["chart-3", "card"],
                 ["chart-4", "card"],
                 ["chart-5", "card"]
+            ]
+        },
+        {
+            "description": "An unchecked switch's track in dark mode (`bg-input/80`).",
+            "ratio": 3,
+            "opacity": 0.8,
+            "modes": ["dark"],
+            "pairs": [
+                ["control", "background"],
+                ["control", "card"],
+                ["control", "popover"],
+                ["control", "muted"]
             ]
         },
         {

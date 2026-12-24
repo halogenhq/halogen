@@ -54,7 +54,9 @@ Some tokens change with the [density](#density) or the width of the window. If y
 | `--overlay` | The shade over the page behind a dialog |
 | `--foreground`, `--muted-foreground` | Text, and less important text |
 | `--border`, `--border-strong` | Lines between parts of the page. `--border` is also the edge of a button and of a field that can't change. |
-| `--input`, `--ring` | The edge of a field, and the ring around the focused control |
+| `--input` | The edge of a field |
+| `--control` | The edge of a checkbox, a radio or a switch that is off |
+| `--ring` | The ring around the focused control |
 | `--chart-1` to `--chart-5` | The series of a chart |
 
 A surface with its own text color has a second token that ends in `-foreground`, such as `--card-foreground`. Use the two together, so that the text stays easy to read.

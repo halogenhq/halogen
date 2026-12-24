@@ -330,6 +330,7 @@
             "--gray-text",
             "--border",
             "--input",
+            "--control",
             "--ring",
             "--chart-1",
             "--chart-2",

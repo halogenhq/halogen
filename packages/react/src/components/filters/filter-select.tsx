@@ -38,7 +38,7 @@ export function CheckboxMark() {
     return (
         <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-transparent in-[[role=option][data-selected]]:border-primary in-[[role=option][data-selected]]:bg-primary"
+            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-control bg-transparent in-[[role=option][data-selected]]:border-primary in-[[role=option][data-selected]]:bg-primary"
         >
             {/* A highlighted option gives all that it holds its own text colour. */}
             <CheckIcon className="hidden size-3.5 stroke-primary-foreground in-[[role=option][data-selected]]:block" />

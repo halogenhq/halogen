@@ -43,6 +43,7 @@
     --gray-text: #4f5359;
     --border: #e5e5e2;
     --input: #bfc0ba;
+    --control: #83857d;
     --ring: #151713;
 
     --chart-1: #23261e;
@@ -93,6 +94,7 @@
     --gray-text: #c1c4c9;
     --border: #2e302b;
     --input: #54574f;
+    --control: #8a8d84;
     --ring: #c9f31d;
 
     --chart-1: #d6d8cf;
@@ -109,15 +111,21 @@
 }
 
 /*
- * A field's boundary is a step stronger than a card's, so that an empty checkbox shows, and holds 3:1 for a user who
- * asks for more contrast (WCAG 1.4.11).
+ * A field's boundary is soft, as its label and its text show where it is. An unchecked checkbox, radio or switch has no
+ * other cue, so its boundary holds 3:1 (WCAG 1.4.11). For a user who asks for more contrast, every boundary does.
  */
+[data-slot='checkbox'],
+[data-slot='radio'],
+[data-slot='switch'] {
+    --input: var(--control);
+}
+
 @media (prefers-contrast: more) {
-    :root {
-        --input: #8a8c84;
-    }
+    :root,
     .dark {
-        --input: #7c7f76;
+        --border: var(--control);
+        --input: var(--control);
+        --sidebar-border: var(--control);
     }
 }
 
