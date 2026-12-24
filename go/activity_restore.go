@@ -87,9 +87,12 @@ func (o *restoreOffer) refusal(entry storedActivity, shown []schema.ActivityChan
 	return ""
 }
 
-// A secret's column is one that the record's JSON leaves out, whose changes the log masks.
+// A secret is a password's field, or a column that the record's JSON leaves out, whose changes the log masks.
 func (o *restoreOffer) isSecret(entry storedActivity, input bind.Input) bool {
 	column := input.Field.Column
+	if recordsPassword(input) {
+		return true
+	}
 	for _, change := range entry.Changes {
 		if change.Field == column && change.Label == "" && (bytes.Equal(change.Old, masked) || bytes.Equal(change.New, masked)) {
 			return true

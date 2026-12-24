@@ -110,7 +110,9 @@ func (pg *resourcePages) activityTimeline(r *web.Request, key string, record any
 }
 
 type activityProjection struct {
-	label   string
+	label string
+	// The form's inputs, whose passwords an entry of an earlier release may hold.
+	inputs  []bind.Input
 	fields  []schema.Component
 	hide    func(schema.ResourceRecord)
 	actions map[string]string
@@ -134,7 +136,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}, locales: locales.Available}
+	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, inputs: r.resolved.inputs, hide: hide, actions: map[string]string{}, locales: locales.Available}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
@@ -162,6 +164,7 @@ func (pr *activityProjection) collectPages(ctx context.Context, pages []*recordP
 			resourceHide(record)
 			hide(record)
 		}
+		pr.inputs = append(slices.Clip(pr.inputs), page.inputs...)
 		own := &activityProjection{}
 		own.collect(form.Components)
 		for _, field := range own.fields {
@@ -183,7 +186,7 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}, locales: locales.Available}
+	pr := &activityProjection{label: pg.pageTitle(ctx), inputs: pg.inputs, hide: hide, actions: map[string]string{}, locales: locales.Available}
 	pr.collect(form.Components)
 	actions, err := actionSchema(ctx, pg.boundHeader)
 	pr.labels(actions)
@@ -298,7 +301,7 @@ func (pr *activityProjection) collect(components []schema.Component) {
 func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []schema.ActivityChange {
 	old, current := schema.ResourceRecord{}, schema.ResourceRecord{}
 	var reported []schema.ActivityChange
-	for _, change := range changes {
+	for _, change := range recordedChanges(pr.inputs, changes) {
 		if change.Label != "" {
 			reported = append(reported, masking(schema.ActivityChange{Field: change.Field, Label: change.Label, Old: change.Old, New: change.New}))
 			continue
@@ -455,7 +458,7 @@ func changesOfRelated(layout schema.Component, old, current jsontext.Value) []sc
 	}
 	var changed []schema.ActivityChange
 	for _, change := range activityChanges(related.fields, was, is, nil) {
-		if bytes.Equal(change.Old, change.New) {
+		if change.Masked == nil && bytes.Equal(change.Old, change.New) {
 			continue
 		}
 		change.Field = relationship.Name + "." + change.Field

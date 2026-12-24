@@ -70,6 +70,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -148,9 +149,9 @@ checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
 name = "ammonia"
-version = "4.2.6"
+version = "4.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89ff51a816ac1c26ca15222a619c97b5a88a6b5ffc6884d3c4fdd72bb210b7be"
+checksum = "46e8e86c5554732f3adf61fa85d9e5acd628c3399fce7211147b32a724532156"
 dependencies = [
  "cssparser",
  "html5ever",
@@ -2199,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "aide",
  "ammonia",
@@ -2306,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-forge-theme"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2326,7 +2327,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "darling",
  "halogen",
@@ -2384,7 +2385,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2392,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-redirects"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2403,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "jsonschema",
  "pluralizer",
@@ -2439,7 +2440,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-actions"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2449,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-extending"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2461,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2472,7 +2473,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-fields"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2482,7 +2483,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-rich-fields"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2493,7 +2494,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-getting-started"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2504,7 +2505,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-infolists"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2514,7 +2515,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-integrations"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2528,7 +2529,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-layouts"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2538,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-panels"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2549,7 +2550,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-previews"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2580,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-reference"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2589,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2599,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-data"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2610,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-structure"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2621,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2632,7 +2633,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-columns"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2642,7 +2643,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-filters"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -2652,7 +2653,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-test-and-deploy"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2665,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-users-and-access"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-react",
@@ -2676,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-widgets"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "halogen",
  "halogen-shop",
@@ -6818,7 +6819,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

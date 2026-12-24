@@ -19,6 +19,7 @@ use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
+use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::translatable::Translating;
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, with_attribute, word};
@@ -373,7 +374,7 @@ impl<'f> EditForm<'f> {
     ) -> laravel::Result<Vec<FieldChange>> {
         match (self.writes.representation, self.model) {
             (Some(represent), _) => represented_changes(represent, before, after),
-            (None, Some(model)) => changes(model, self.writes, before, after),
+            (None, Some(model)) => changes(model, self.writes, &Passwords::of_form(self.form), before, after),
             (None, None) => field_changes(self.record, self.form, before, after),
         }
     }
@@ -901,7 +902,7 @@ pub(crate) fn field_changes(
             new: new.cloned().unwrap_or(Value::Null),
         });
     }
-    Ok(changes)
+    Ok(Passwords::of(form.fields()).mask(changes))
 }
 
 // The save over `theirs`, the edit values of the record as another save left it, without what the user may not see.
@@ -1107,7 +1108,7 @@ async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: 
 /// What a write changed in the columns of the form's fields, from the record `before` to the
 /// record `after`: every column on a create or a delete, and those whose value changed on an
 /// update. A secret column's value is masked, as is the value of a column that the model doesn't
-/// serialize.
+/// serialize, of a password and of a list whose items hold one.
 ///
 /// # Errors
 ///
@@ -1115,6 +1116,7 @@ async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: 
 pub fn changes(
     model: &ModelFacts,
     facts: &WriteFacts,
+    passwords: &Passwords,
     before: Option<&ErasedRecord<'_>>,
     after: Option<&ErasedRecord<'_>>,
 ) -> laravel::Result<Vec<FieldChange>> {
@@ -1150,7 +1152,7 @@ pub fn changes(
             new: shown(&new, new_value),
         });
     }
-    Ok(changes)
+    Ok(passwords.mask(changes))
 }
 
 // What a write changed in the fields of a record's representation, which hold nothing that a client may not read.

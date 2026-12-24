@@ -218,6 +218,11 @@
     },
     {
      "depth": 3,
+     "heading": "Passwords in an older log",
+     "markdown": "This part is for a panel with an [activity log](../../resources/activity-log.md) and one of these in a form:\n\n- a password field in the items of a `NewRepeater` or a `NewBuilder` over a JSON column\n- a password field over a column that the model includes in its JSON\n\nHalogen 0.6.0 and earlier stored those passwords in the `changes` column of the log's table, as plain text. The panel masks these entries as it shows them. The table and its backups still hold the values, so do this for each field:\n\n1. Set `changes` to an empty list, `[]`, in the entries of that resource that name the field, or delete the entries.\n2. Change the passwords, since everyone who could open the log could read them.\n3. Check what else keeps a write's events, such as a listener of yours that writes to a file or calls a webhook. It received the same values.\n\nA list with a password in its items reads `[redacted]` as a whole in the log, so its entries offer no restore of it."
+    },
+    {
+     "depth": 3,
      "heading": "Apps and AI clients",
      "markdown": "- If you [connect apps for a whole company](../../ai-and-api/oauth.md#enterprise) with `HALOGEN_MCP_IDP_ISSUER`, `APP_URL` must be the public address of your application. A grant of the identity provider for another address is refused.\n- An app connects again if its user has since allowed it less. In a panel with [tenant domains](../../users/tenant-domains-and-billing.md#domains) and no domain of its own, every app connects again if `APP_URL` has a path, capital letters in its host or the port that its scheme already implies.\n- The outcome of a bulk action leaves out the titles of records that the user may not view."
     },
@@ -3465,7 +3470,7 @@
     {
      "depth": 3,
      "heading": "Keeping a secret out of the log",
-     "markdown": "The log masks a column that the model leaves out of its JSON, and the value of a password field. If another field on a page holds a secret, bind it to `form.Secret`.\n\nHalogen can't tell whether a change you report is private. Mark it using `Secret`:\n\n```go title=\"admin/rotate_api_key.go\"\nreturn action.Changed(ctx, action.NewChange(\"api_key\", \"Carrier API key\", old, key).Secret())\n```\n\nThe entry then says that the key changed, without either value.\n\n:::warning\nEveryone who can read the timeline can read a reported value that isn't marked as a secret.\n:::"
+     "markdown": "The log masks a column that the model leaves out of its JSON, and the value of a password field. If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `form.Secret`.\n\nHalogen can't tell whether a change you report is private. Mark it using `Secret`:\n\n```go title=\"admin/rotate_api_key.go\"\nreturn action.Changed(ctx, action.NewChange(\"api_key\", \"Carrier API key\", old, key).Secret())\n```\n\nThe entry then says that the key changed, without either value.\n\n:::warning\nEveryone who can read the timeline can read a reported value that isn't marked as a secret.\n:::"
     },
     {
      "depth": 3,

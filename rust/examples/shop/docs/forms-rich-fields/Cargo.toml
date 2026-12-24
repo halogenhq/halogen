@@ -1,6 +1,6 @@
 [package]
 name = "halogen-shop-docs-forms-rich-fields"
-version = "0.6.0"
+version = "0.6.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
