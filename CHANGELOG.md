@@ -2,6 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-24
+
+### Fixed
+
+- The registration page keeps the login page's space between its button and the link below it. What a render hook adds beside the form of the password reset pages keeps it too.
+- Stopping an impersonation or logging out while the page still connects asks for none of the previous user's realtime channels.
+- Safari shows no "This part didn't load" on a page that you leave while it still loads.
+- Nothing covers or cuts what it sits beside in a color's copy button, the rich editor's table toolbar, long provider names on the login and confirmation pages, an app's name on the consent page and the set-up page of multi-factor authentication. An upload's error leaves its good files alone, a fused group's rings leave out its helper texts, a table whose columns are all pinned has no shadow at its end, a collapsible section in the rich editor has one marker, and a repeatable entry's records stand apart. What a render hook adds by the page's heading and sub-navigation keeps off its neighbors, and at the body's end it leaves the page its width.
+
+[0.6.3]: https://github.com/halogenhq/halogen/compare/v0.6.2...v0.6.3
+
 ## [0.6.2] - 2026-12-24
 
 Upgrade from 0.6.1 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#from-0-6-1) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6#from-0-6-1). There is no migration.
