@@ -16,7 +16,6 @@
 
     type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
-    const ListBand = lazyPart(() => import('@/components/widgets/list-band.svelte'), 'ListBand');
     // A simple resource's create and edit modal.
     const RecordModal = lazyPart(chunks.recordModal, 'RecordModal');
 
@@ -61,6 +60,7 @@
     import Suspense from '@/components/suspense.svelte';
     import DataTableLoading from '@/components/table/data-table-loading.svelte';
     import { COUNTS_PLACE } from '@/components/table/late-props';
+    import ListBand from '@/components/widgets/list-band.svelte';
     import { widgetProp, Widgets } from '@/components/widgets/widget';
     import { useRecordModalStart } from '@/lib/use-record-modal-start.svelte';
 
@@ -151,7 +151,7 @@
     <div class="flex flex-col gap-3 sm:gap-5">
         <RenderHook hook="pageHeaderWidgetsBefore" />
         <Widgets widgets={above} aboveList />
-        {#if band}<Suspense><ListBand widget={band} /></Suspense>{/if}
+        {#if band}<ListBand widget={band} />{/if}
         <RenderHook hook="pageHeaderWidgetsAfter" />
         <RenderHook hook="listRecordsTableBefore" />
         {#if schema.table.lazyLoaded}
