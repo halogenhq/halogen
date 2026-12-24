@@ -18,7 +18,16 @@
         "directory": "packages/vue"
     },
     "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        },
+        "./app.css": "./src/css/app.css"
+    },
     "scripts": {
+        "build": "vite build && vite build --config vite.ssr.config.ts",
+        "build:lib": "vite build --config vite.lib.config.ts",
         "types:check": "vue-tsc --noEmit",
         "lint": "oxlint --deny-warnings && eslint",
         "format": "oxfmt",
@@ -35,6 +44,7 @@
         "@halogenhq/core": "0.6.0",
         "@lucide/vue": "1.89.0",
         "@tanstack/vue-table": "9.3.1",
+        "@tiptap/core": "^3.35.2",
         "@ui-sdk/core": "0.1.0-beta.25",
         "@ui-sdk/vue": "0.1.0-beta.25",
         "@unovis/ts": "^1.8.1",
@@ -71,9 +81,11 @@
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "recharts": "^3.8.0",
+        "rolldown-plugin-dts": "^0.31.1",
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.3",
         "vite": "^8.4.4",
+        "vite-plugin-compression2": "^2.5.4",
         "vitest": "^5.1.2",
         "vue": "^3.5.47",
         "vue-eslint-parser": "^10.5.1",
