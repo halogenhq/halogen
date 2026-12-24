@@ -1,11 +1,11 @@
 import type { ApprovalsWrite, Proposal, ToolMessagePart } from '@halogenhq/core';
+import { colorClass } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
-import { CheckIcon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Pairs } from '@/components/assistant/pairs';
 import { Button } from '@/components/patterns/button';
-import { Segment, Segmented } from '@/components/patterns/segmented';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemTitle } from '@/components/ui/item';
+import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The records that a card names before it counts the rest.
@@ -26,7 +26,7 @@ export function ProposalCard({
     const summaries = useId();
     // The step goes on once each of its proposals is answered, so a call's own answer waits for the others', and all
     // of them leave in one request.
-    const [decided, setDecided] = useState<Record<string, string>>({});
+    const [decided, setDecided] = useState<Record<string, boolean>>({});
     const send = (approved: (id: string) => boolean) => {
         const [first, ...rest] = calls.map((call) => ({
             id: call.approval!.id,
@@ -34,97 +34,75 @@ export function ProposalCard({
         }));
         onAnswer([first, ...rest]);
     };
-    const decide = (id: string, answer: string) => {
-        const next = { ...decided, [id]: answer };
+    const decide = (id: string, approved: boolean) => {
+        const next = { ...decided, [id]: approved };
         setDecided(next);
-        if (calls.every((call) => next[call.approval!.id])) send((answered) => next[answered] === 'approve');
+        if (calls.every((call) => next[call.approval!.id] !== undefined)) send((answered) => next[answered]);
     };
     const alone = calls.length === 1;
     return (
-        <section aria-label={t('assistant.proposal.heading')} className="flex flex-col gap-2">
-            {calls.map((call, index) => {
-                const proposal = call.approval?.descriptor;
-                if (!proposal) return null;
-                const { id } = call.approval!;
-                const summary = `${summaries}-${index}`;
-                const answer = decided[id] ?? '';
-                return (
-                    <Item key={call.toolCallId} variant="outline" size="sm">
-                        <ItemContent className="min-w-0 basis-full gap-2">
-                            <ItemTitle id={summary} className="line-clamp-none">
+        <section aria-label={t('assistant.proposal.heading')}>
+            <Card size="sm">
+                {calls.map((call, index) => {
+                    const proposal = call.approval?.descriptor;
+                    if (!proposal) return null;
+                    const { id } = call.approval!;
+                    return (
+                        <CardContent key={call.toolCallId} className="flex flex-col gap-2">
+                            <p
+                                id={`${summaries}-${index}`}
+                                className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}
+                            >
                                 {proposal.summary}
-                            </ItemTitle>
+                            </p>
                             <ProposalRecords proposal={proposal} />
                             <ProposalValues proposal={proposal} />
-                        </ItemContent>
-                        <ItemFooter className="flex-wrap">
                             {proposal.undoable !== undefined && (
-                                <ItemDescription>
+                                <p className="text-muted-foreground">
                                     {t(
                                         proposal.undoable
                                             ? 'assistant.proposal.undoable'
                                             : 'assistant.proposal.not_undoable',
                                     )}
-                                </ItemDescription>
+                                </p>
                             )}
-                            <ItemActions className="ms-auto">
-                                {alone ? (
-                                    <>
+                            {!alone && (
+                                <div className="flex gap-2">
+                                    {[true, false].map((approved) => (
                                         <Button
+                                            key={String(approved)}
                                             size="sm"
-                                            variant="outline"
-                                            aria-describedby={summary}
-                                            onClick={() => send(() => false)}
+                                            variant={decided[id] === approved ? 'default' : 'outline'}
+                                            aria-pressed={decided[id] === approved}
+                                            aria-describedby={`${summaries}-${index}`}
+                                            onClick={() => decide(id, approved)}
                                         >
-                                            {t('assistant.proposal.decline')}
+                                            {t(approved ? 'assistant.proposal.approve' : 'assistant.proposal.decline')}
                                         </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={proposal.destructive ? 'destructive' : 'default'}
-                                            aria-describedby={summary}
-                                            onClick={() => send(() => true)}
-                                        >
-                                            {t('assistant.proposal.approve')}
-                                        </Button>
-                                    </>
-                                ) : (
-                                    <Segmented
-                                        size="sm"
-                                        aria-labelledby={summary}
-                                        value={answer}
-                                        onValueChange={(next) => decide(id, next)}
-                                    >
-                                        <Segment value="decline" aria-describedby={summary}>
-                                            {answer === 'decline' && <XIcon data-icon="inline-start" />}
-                                            {t('assistant.proposal.decline')}
-                                        </Segment>
-                                        <Segment value="approve" aria-describedby={summary}>
-                                            {answer === 'approve' && <CheckIcon data-icon="inline-start" />}
-                                            {t('assistant.proposal.approve')}
-                                        </Segment>
-                                    </Segmented>
-                                )}
-                            </ItemActions>
-                        </ItemFooter>
-                    </Item>
-                );
-            })}
-            {!alone && (
-                <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => send(() => false)}>
-                        {t('assistant.proposal.decline_all')}
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    );
+                })}
+                <CardContent className="flex gap-2">
+                    <Button
+                        size="sm"
+                        aria-describedby={alone ? `${summaries}-0` : undefined}
+                        onClick={() => send(() => true)}
+                    >
+                        {t(alone ? 'assistant.proposal.approve' : 'assistant.proposal.approve_all')}
                     </Button>
                     <Button
                         size="sm"
-                        variant={
-                            calls.some((call) => call.approval?.descriptor?.destructive) ? 'destructive' : 'default'
-                        }
-                        onClick={() => send(() => true)}
+                        variant="outline"
+                        aria-describedby={alone ? `${summaries}-0` : undefined}
+                        onClick={() => send(() => false)}
                     >
-                        {t('assistant.proposal.approve_all')}
+                        {t(alone ? 'assistant.proposal.decline' : 'assistant.proposal.decline_all')}
                     </Button>
-                </div>
-            )}
+                </CardContent>
+            </Card>
         </section>
     );
 }
@@ -143,7 +121,7 @@ export function ProposalRecords({ proposal }: { proposal: Proposal }) {
     const unnamed = (proposal.count ?? proposal.records.length) - named.length;
     if (named.length === 0) return null;
     if (namesItsRecord(proposal)) {
-        return named[0].description ? <ItemDescription>{named[0].description}</ItemDescription> : null;
+        return named[0].description ? <p className="text-muted-foreground">{named[0].description}</p> : null;
     }
     return (
         // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.

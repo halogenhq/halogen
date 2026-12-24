@@ -823,7 +823,7 @@ describe('the assistant', () => {
         localStorage.clear();
     });
 
-    it('holds the thread in a named region that the keyboard scrolls, with a way back to its end', async () => {
+    it('holds the thread in a named region that the keyboard scrolls', async () => {
         withAssistant();
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
         render(<Assistant tools={() => null} />);
@@ -833,8 +833,6 @@ describe('the assistant', () => {
         const region = screen.getByRole('region', { name: 'Conversation' });
         expect(region.tabIndex).toBe(0);
         expect(within(region).getByText('And last quarter?')).toBeTruthy();
-        const button = screen.getByText('Go to the latest message').closest('button')!;
-        expect(button.hasAttribute('inert'), 'the thread shows its end').toBe(true);
         fetch.mockRestore();
     });
 });

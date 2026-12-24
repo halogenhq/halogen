@@ -49,7 +49,7 @@ The panel must also have an assistant, or it doesn't start. If the AI provider i
 
 ### What users can do with a screen
 
-In an answer with a screen, **Open as a page** shows it at full size and **Save** keeps a copy. The copy is private at first. Saved screens are listed under **Screens** in the sidebar, and the owner of a screen has these choices:
+Below an answer with a screen, **Open as a page** shows it at full size and **Save** keeps a copy. The copy is private at first. Saved screens are listed under **Screens** in the sidebar, and the owner of a screen has these choices:
 
 - **Refresh** reads the records again.
 - **Pin to the sidebar** adds a link to the screen itself, below **Screens**.

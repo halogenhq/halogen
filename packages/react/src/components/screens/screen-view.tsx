@@ -6,7 +6,6 @@ import { InfoIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HostComponent } from '@/components/host-component';
 import { Suspense } from '@/components/suspense';
-import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/patterns/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,7 +37,7 @@ type Place = 'page' | 'answer';
 export function ScreenView({ view, place }: { view: View; place: Place }) {
     return (
         <div className="@container">
-            <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
                 {view.parts.map((part, index) => (
                     <div key={index} className={cn('min-w-0', WIDTHS[part.width ?? 'full'])}>
                         <Part part={part} index={index} place={place} />
@@ -114,16 +113,12 @@ function DataPart({ part, index, place }: PartProps) {
     let body: ReactNode = placeholder;
     if (failed && !data) {
         body = (
-            <Banner
-                tone="danger"
-                actions={
-                    <Button variant="outline" size="sm" onClick={retry}>
-                        {t('widgets.retry')}
-                    </Button>
-                }
-            >
+            <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
                 {t('widgets.failed')}
-            </Banner>
+                <Button variant="outline" size="sm" onClick={retry}>
+                    {t('widgets.retry')}
+                </Button>
+            </div>
         );
     } else if (data) {
         body = (

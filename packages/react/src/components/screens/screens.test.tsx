@@ -263,9 +263,8 @@ describe("a screen's page", () => {
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
         expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
-        fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Refresh']);
-        expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     });
 });
 
@@ -355,6 +354,14 @@ describe('a screen in a conversation', () => {
         rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
         expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
         expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
+    });
+
+    it('stays whole while the page that shows its screen lies under the panel', () => {
+        const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
+        render(<ScreenOutput view={view} conversation="c1" toolCall="t1" />);
+        expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+        width.mockRestore();
     });
 
     it("replaces the parts of the user's screen whose page shows", () => {
