@@ -6,6 +6,7 @@ namespace Halogen\Assistant\Model;
 
 use Closure;
 use Generator;
+use GuzzleHttp\RequestOptions;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -42,7 +43,10 @@ trait ReadsAnswers
 
     protected function client(Provider $provider, ?int $timeout = null): PendingRequest
     {
-        return parent::client($provider, self::HEADER_SECONDS)->withOptions(['stream_factory' => new TickingStreams]);
+        // Guzzle 7 has no stream factory, and its `read_timeout` starts once the headers are in.
+        return parent::client($provider, self::HEADER_SECONDS)->withOptions(
+            defined(RequestOptions::class.'::STREAM_FACTORY') ? ['stream_factory' => new TickingStreams] : ['read_timeout' => 1],
+        );
     }
 
     /**
