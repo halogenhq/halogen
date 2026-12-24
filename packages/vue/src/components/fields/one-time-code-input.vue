@@ -5,6 +5,7 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { useFocusOnMount } from '@/lib/use-focus-on-mount';
 
 // With `submitOnCompletion` the form submits after the store holds the whole code.
 const { component, value, id } = defineProps<ControlProps<OneTimeCodeInput>>();
@@ -22,6 +23,7 @@ watch(
     },
     { flush: 'post' },
 );
+useFocusOnMount(() => component.autofocus && id);
 </script>
 
 <template>

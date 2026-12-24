@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import type { AuthLoginProps } from '@halogenhq/core';
+import { http, router } from '@inertiajs/vue3';
+import { fireEvent, screen, waitFor } from '@testing-library/vue';
+import { h, nextTick } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Login from '@/pages/Auth/Login.vue';
+import { english } from '@/test/catalog';
+import { cleanup, render, showPage } from '@/test/draw';
+
+afterEach(() => {
+    cleanup();
+    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+const props = {
+    form: {
+        components: [
+            { component: 'TextInput', name: 'email', label: 'Email address', required: true, autofocus: true },
+            { component: 'TextInput', name: 'password', label: 'Password', required: true, type: 'password' },
+        ],
+    },
+    url: '/admin/login',
+} as unknown as AuthLoginProps;
+
+const plain = `<div data-halogen-shell="auth"><form data-halogen-login>
+    <input name="email"><input name="password" type="password">
+</form></div>`;
+
+const input = (name: string) => document.querySelector<HTMLInputElement>(`[data-halogen-login] [name="${name}"]`)!;
+
+describe('the login page', () => {
+    it('takes what the user types into the plain form until its own form replaces it, and the focus', async () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        showPage('/admin/login', page.props);
+        document.body.insertAdjacentHTML('beforeend', plain);
+        input('email').value = 'ada@example.com';
+        input('password').value = 'secret';
+        input('password').focus();
+        await render(() => h(Login, props));
+
+        expect(document.querySelector('[data-halogen-shell]')).toBeNull();
+        expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).value).toBe('ada@example.com');
+        const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
+        expect(password.value).toBe('secret');
+        expect(document.activeElement).toBe(password);
+    });
+
+    it("offers the user's passkeys in the login field's autofill, and a ceremony of its own on the button", async () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        showPage('/admin/login', page.props);
+        const options = { publicKey: { challenge: 'c' }, mediation: 'conditional' };
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        // The autofill's request waits for a passkey until the button's ceremony aborts it.
+        const get = vi.fn(({ signal, mediation }: { signal: AbortSignal; mediation?: string }) =>
+            mediation
+                ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('AbortError'))))
+                : Promise.resolve(new (globalThis.PublicKeyCredential as unknown as new () => object)()),
+        );
+        vi.stubGlobal(
+            'PublicKeyCredential',
+            class {
+                static parseRequestOptionsFromJSON = (publicKey: unknown) => publicKey;
+                static isConditionalMediationAvailable = () => Promise.resolve(true);
+                toJSON = () => ({ id: 'laptop' });
+            },
+        );
+        vi.stubGlobal('navigator', { ...navigator, credentials: { get } });
+
+        await render(() => h(Login, { ...props, passkeyLoginUrl: '/admin/login/passkey' }));
+        expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('username webauthn');
+        await waitFor(() => expect(get).toHaveBeenCalledWith(expect.objectContaining({ mediation: 'conditional' })));
+        const autofill = get.mock.calls[0][0].signal;
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Log in with a passkey' }));
+        await waitFor(() => expect(post).toHaveBeenCalled());
+        expect(autofill.aborted).toBe(true);
+        expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ mediation: undefined }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/login/passkey',
+            { credential: '{"id":"laptop"}', remember: false },
+            expect.anything(),
+        );
+    });
+
+    it('leaves the passkeys out of a browser that has none, and of a panel that offers none', async () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        showPage('/admin/login', page.props);
+        await render(() => h(Login, { ...props, passkeyLoginUrl: '/admin/login/passkey' }));
+        expect(screen.queryByRole('button', { name: 'Log in with a passkey' })).toBeNull();
+        expect(screen.getByLabelText<HTMLInputElement>(/^Email address/).autocomplete).toBe('');
+    });
+
+    describe("the link to a forgotten password's page", () => {
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
+        const drawn = async (password: object = {}) => {
+            showPage('/admin/login', page.props);
+            const [email, own] = props.form.components;
+            const form = { ...props.form, components: [email, { ...own, ...password }] } as AuthLoginProps['form'];
+            await render(() => h(Login, { ...props, form, requestPasswordResetUrl: '/admin/password-reset/request' }));
+            return screen.getByRole('link', { name: 'Forgot password?' });
+        };
+        const follows = (after: Element, before: Element) =>
+            !!(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+        it('comes between the password and the button in the tab order', async () => {
+            const link = await drawn();
+            expect(follows(link, screen.getByLabelText('Password'))).toBe(true);
+            expect(follows(screen.getByRole('button', { name: 'Log in' }), link)).toBe(true);
+        });
+
+        it("goes under the button when the host's form gives the password's label line a hint", async () => {
+            const link = await drawn({ hint: 'As on the website' });
+            expect(follows(link, screen.getByRole('button', { name: 'Log in' }))).toBe(true);
+        });
+    });
+});
