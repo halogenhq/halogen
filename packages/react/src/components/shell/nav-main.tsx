@@ -272,9 +272,11 @@ const NavGroupMenu = memo(function NavGroupMenu({ group, path, links }: GroupPro
                     <DropdownMenu>
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
+                            className="relative"
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
                             render={<DropdownMenuTrigger />}
                         >
+                            {items.some((item) => item.active) && <CurrentMark />}
                             {group.icon && <Icon name={group.icon} />}
                             <span>{group.label}</span>
                         </SidebarMenuButton>
@@ -342,9 +344,10 @@ const NavItem = memo(
                 <SidebarMenuButton
                     isActive={item.active || (collapsed && item.childActive)}
                     tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
-                    className={badge && 'pe-8'}
+                    className={cn('relative', badge && 'pe-8')}
                     render={linkElement(path, item, badge)}
                 >
+                    {(item.active || (collapsed && item.childActive)) && <CurrentMark />}
                     <NavIcon link={item} />
                     <span>{item.label}</span>
                 </SidebarMenuButton>
@@ -375,9 +378,10 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
         <SidebarMenuSubItem data-halogen-navigation-item="" data-halogen-state={item.active ? 'active' : 'inactive'}>
             <SidebarMenuSubButton
                 isActive={item.active}
-                className={badge && 'pe-8'}
+                className={cn('relative', badge && 'pe-8')}
                 render={linkElement(path, item, badge)}
             >
+                {item.active && <CurrentMark />}
                 <span>{item.label}</span>
             </SidebarMenuSubButton>
             {item.badge && (
@@ -388,6 +392,11 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
         </SidebarMenuSubItem>
     );
 }, sameItem);
+
+// The current item shows by more than its fill: a bar in the primary at its start.
+function CurrentMark() {
+    return <span aria-hidden="true" className="absolute inset-y-2 start-0 w-0.75 rounded-e-full bg-sidebar-primary" />;
+}
 
 // A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
 // own, so that the primary marks only what is current.

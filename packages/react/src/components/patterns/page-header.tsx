@@ -10,6 +10,19 @@ export function useFoldsActions(): boolean {
     return useIsBelow('sm') && isInHeader;
 }
 
+// The same actions in a bar at the bottom of a phone's window, within the thumb's reach once the title has scrolled
+// away. A form's own bar, which holds the page's save, takes its place.
+export function PageActionsBar({ children }: { children: ReactNode }) {
+    return (
+        <div
+            data-page-actions-bar=""
+            className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-end gap-2 border-t bg-background px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] empty:hidden [:root:has([data-sticky-action-bar])_&]:hidden [&>[role=group]]:justify-end"
+        >
+            <InPageHeader value>{children}</InPageHeader>
+        </div>
+    );
+}
+
 // No landmark: the bar above the page is the page's banner.
 export function PageHeader({
     breadcrumbs,
@@ -42,9 +55,9 @@ export function PageHeader({
                 <h1
                     {...headingProps}
                     className={cn(
-                        'min-w-0 flex-[1_1_9rem] text-2xl font-semibold tracking-tight wrap-anywhere outline-none sm:flex-initial',
+                        'min-w-0 flex-[1_1_9rem] text-xl font-semibold tracking-tight wrap-anywhere outline-none sm:flex-initial sm:text-2xl',
                         // Level with the buttons, which a coarse pointer makes 44 px high.
-                        actions && 'pointer-coarse:mt-1.5',
+                        actions && 'pointer-coarse:mt-2 sm:pointer-coarse:mt-1.5',
                         headingProps?.className,
                     )}
                 >
