@@ -16,7 +16,7 @@ export const chunks = {
     // A stat's range picker, on UI SDK's list box, which an overview without ranges never loads.
     widgetSelect: () => import('@/components/widgets/widget-select'),
     chart: () => import('@/components/widgets/chart'),
-    // Chart.js, which draws in the browser alone, after the chart's canvas and table.
+    // Recharts, which draws in the browser alone, after the chart's canvas and table.
     chartDrawing: () => import('@/components/widgets/chart-drawing'),
     tableWidget: () => import('@/components/widgets/table'),
     tableCalendar: () => import('@/components/table/data-table-calendar'),
