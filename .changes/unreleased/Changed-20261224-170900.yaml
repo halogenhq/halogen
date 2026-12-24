@@ -1,3 +1,3 @@
 kind: Changed
-body: 'A list is one card, which holds its tabs, its toolbar, its rows and its pages. Where its tabs have badges and a chart stands above it, their counts show large beside the chart. The selection bar covers the names of the columns.'
+body: 'A list is one card, which holds its tabs, its toolbar, its rows and its pages. Where its tabs have badges and a chart stands above it, their counts show large beside the chart. Applied filters show on the toolbar''s own line where they fit, and a list without tabs has Views at the toolbar''s end. The selection bar covers the names of the columns.'
 time: 2026-12-24T17:09:00.000000+07:00
