@@ -3,7 +3,7 @@ import { withRecordOrder, type Resource, type ResourceRecord } from '@halogenhq/
 import { router } from '@inertiajs/vue3';
 import type { Row } from '@tanstack/vue-table';
 import { fireEvent, screen, waitFor } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTableReorder } from '@/components/table/data-table-reorder';

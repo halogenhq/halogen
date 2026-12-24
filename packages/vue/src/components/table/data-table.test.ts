@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import type { Action, Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import type {
+    Action,
+    Records,
+    RecordAbilities,
+    RecordActionsPosition,
+    Resource,
+    ResourceRecord,
+    TableQuery,
+} from '@halogenhq/core';
 import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
-import { cleanup, render, showPage } from '@/components/actions/test-render';
+import { cleanup, render, showPage } from '@/test/draw';
 import { h, nextTick, ref, type SetupContext } from 'vue';
 import { shortcuts } from '@ui-sdk/vue/shortcuts';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -91,7 +99,7 @@ async function renderTable(
             {
                 resource: resource(position, table),
                 records,
-                can: Object.fromEntries(Object.keys(keys).map((key) => [key, ['view', 'update']])),
+                can: Object.fromEntries(Object.keys(keys).map((key) => [key, ['view', 'update']])) as RecordAbilities,
                 recordActions: Object.fromEntries(Object.keys(keys).map((key) => [key, { edit: {} }])),
                 bulkActions: Object.fromEntries(Object.keys(keys).map((key) => [key, ['delete']])),
                 query,
@@ -1321,7 +1329,7 @@ describe('pages and selection', () => {
             h(DataTable, {
                 resource: resource(),
                 records: { ...records, data: three, total: 3, to: 3 } as unknown as Records,
-                can: Object.fromEntries(keys.map((key) => [key, ['view']])),
+                can: Object.fromEntries(keys.map((key) => [key, ['view']])) as RecordAbilities,
                 bulkActions: Object.fromEntries(keys.map((key) => [key, ['delete']])),
                 query,
             }),
@@ -1846,7 +1854,7 @@ describe('the selection as the assistant shares it', () => {
             runnerFor: () => runner,
             url: '/admin/staff/1/posts',
             runner,
-        };
+        } as unknown as DataTableProps['embedded'];
         const table = await renderTable(undefined, {}, { embedded });
         await fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
         await screen.findByRole('region', { name: 'Selected posts' });

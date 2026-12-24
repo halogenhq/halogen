@@ -2,7 +2,7 @@
 import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedViewsMenu } from '@/components/table/saved-views-menu';

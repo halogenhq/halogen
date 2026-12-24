@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Column } from '@halogenhq/core';
 import { screen, within } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { h } from 'vue';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -10,6 +10,7 @@ import {
     DataTableSummary,
     DataTableSummaryRow,
 } from '@/components/table/data-table-summary';
+import type { SummaryCell } from '@/components/table/data-table-summary/summaries';
 import { Table, TableBody } from '@/components/ui/table';
 
 afterEach(cleanup);
@@ -35,7 +36,7 @@ const cells = [
     { id: '_select', props: {} },
     { id: 'title', props: {} },
     { id: 'fee', props: { class: 'text-end' } },
-];
+] as SummaryCell[];
 
 describe('DataTableSummary', () => {
     it('stands the counts of an icon column on the line of their label, each icon on the middle of its count', async () => {
@@ -209,7 +210,7 @@ describe("an icon column's count", () => {
             h(Table, null, () => [
                 h(TableBody, null, () => [
                     h(DataTableSummaryRow, {
-                        cells: [{ id: 'published', props: {} }],
+                        cells: [{ id: 'published', props: {} }] as SummaryCell[],
                         schemaColumns: new Map([['published', published]]),
                         heading: 'All posts',
                         values,

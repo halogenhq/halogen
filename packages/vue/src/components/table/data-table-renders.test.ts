@@ -14,7 +14,7 @@ import { fireEvent, screen, within } from '@testing-library/vue';
 import { settle } from '@ui-sdk/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
-import { cleanup, render, showPage } from '@/components/actions/test-render';
+import { cleanup, render, showPage } from '@/test/draw';
 import { DataTable } from '@/components/table/data-table';
 import type { DataTableProps } from '@/components/table/data-table-props';
 import TableWidget from '@/components/widgets/table.vue';
