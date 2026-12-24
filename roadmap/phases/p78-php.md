@@ -923,7 +923,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Policy methods** (`Http\PolicyMethods`, which the doctor reads too) are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
 - **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
 - **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
-- **Left for its task:** the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+- **What a case lacks** goes in `php/examples/demo/tests/dev-mcp-known-missing.json`, which is empty. A case that gains it fails until its entry goes.
 
 **T78.47 notes**
 - **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`.

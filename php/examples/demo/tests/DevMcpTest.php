@@ -85,7 +85,7 @@ it('answers each call of the development server as every language does', functio
 })->with(devServerCases());
 
 it('keeps each entry of what the development server lacks on a case', function () {
-    foreach (missingFromDevServer() as $missing) {
-        expect(array_any(array_keys(devServerCases()), fn (string $case): bool => str_starts_with($case, $missing->case)))->toBeTrue($missing->case);
-    }
+    $cases = array_keys(devServerCases());
+
+    expect(array_filter(array_column(missingFromDevServer(), 'case'), fn (string $missing): bool => ! array_any($cases, fn (string $case): bool => str_starts_with($case, $missing))))->toBe([]);
 });
