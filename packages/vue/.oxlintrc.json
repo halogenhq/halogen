@@ -6,6 +6,8 @@
     // The merge tables, as `cn build` writes them.
     "ignorePatterns": ["src/lib/cn-tables.gen.ts"],
     "rules": {
+        // It takes the parameters of a page's `layout` for variables of the setup.
+        "vue/valid-define-options": "off",
         // In place of the base's patterns, which keep a framework out of the packages that name none.
         "no-restricted-imports": [
             "error",

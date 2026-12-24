@@ -2,7 +2,7 @@
 import type { TableTab } from '@halogenhq/core';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { fireEvent, screen } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { defineComponent, h, ref } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DataTableTabs from '@/components/table/data-table-tabs.vue';

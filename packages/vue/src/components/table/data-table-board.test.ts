@@ -2,7 +2,7 @@
 import type { Column, Resource, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
-import { cleanup, render, showPage } from '@/components/actions/test-render';
+import { cleanup, render, showPage } from '@/test/draw';
 import { h } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/components/table/data-table';

@@ -85,15 +85,12 @@ const items = computed(() =>
             :style="item.style as CSSProperties"
         >
             <!-- Each component it holds is a slot of its own, in a grid of one column. -->
-            <CustomLayoutView v-slot="{ index }" :component="item.component" :count="item.children.length">
-                <GridLayout :columns="ONE">
-                    <InfolistItems
-                        :components="item.children.slice(index, index + 1)"
-                        :columns="ONE"
-                        fallback="full"
-                        :context="context"
-                    />
-                </GridLayout>
+            <CustomLayoutView :component="item.component" :components="item.children">
+                <template #child="{ child }">
+                    <GridLayout :columns="ONE">
+                        <InfolistItems :components="[child]" :columns="ONE" fallback="full" :context="context" />
+                    </GridLayout>
+                </template>
             </CustomLayoutView>
         </div>
         <div

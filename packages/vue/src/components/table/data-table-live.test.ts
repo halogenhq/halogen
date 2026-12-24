@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { router } from '@inertiajs/vue3';
 import { screen } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { h, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DataTableLive from '@/components/table/data-table-live.vue';

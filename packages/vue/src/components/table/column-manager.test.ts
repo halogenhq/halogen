@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { defaultLayout, type Column, type TableLayout } from '@halogenhq/core';
 import { fireEvent, screen, within } from '@testing-library/vue';
-import { cleanup, render } from '@/components/actions/test-render';
+import { cleanup, render } from '@/test/draw';
 import { defineComponent, h, shallowRef } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColumnManager } from '@/components/table/column-manager';
