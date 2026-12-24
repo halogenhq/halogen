@@ -552,23 +552,19 @@ impl Colors {
         for (color, palette) in &self.palettes {
             let shades: &Shades = if dark { &palette.dark } else { &palette.light };
             let mut token = |name: String, color: Rgb| tokens.push((format!("--{name}"), format!("#{color:x}")));
-            // The components draw the text of these in the color itself, so they take the one shade that reads.
-            let (name, reads_as_text) = match color {
-                Color::Primary => ("primary".to_owned(), false),
-                Color::Gray => ("gray".to_owned(), true),
-                Color::Success => ("success".to_owned(), true),
-                Color::Warning => ("warning".to_owned(), true),
-                Color::Danger => ("destructive".to_owned(), true),
-                Color::Info => ("info".to_owned(), true),
-                Color::Custom(name) => (format!("custom-{name}"), false),
-            };
-            if reads_as_text {
-                if !matches!(color, Color::Gray | Color::Danger) {
-                    token(format!("{name}-foreground"), shades.on_text);
+            let name = match color {
+                Color::Primary => "primary".to_owned(),
+                Color::Gray => "gray".to_owned(),
+                Color::Success => "success".to_owned(),
+                Color::Warning => "warning".to_owned(),
+                // The components draw text in it, so it takes the one shade that reads.
+                Color::Danger => {
+                    token("destructive".to_owned(), shades.text);
+                    continue;
                 }
-                token(name, shades.text);
-                continue;
-            }
+                Color::Info => "info".to_owned(),
+                Color::Custom(name) => format!("custom-{name}"),
+            };
             token(format!("{name}-foreground"), shades.foreground);
             token(format!("{name}-text"), shades.text);
             token(name, shades.solid);

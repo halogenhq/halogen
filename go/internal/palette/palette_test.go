@@ -39,7 +39,6 @@ func TestEveryBrandColorDerivesShadesThatPass(t *testing.T) {
 			}
 			shades := theme.shades
 			pass(shades.foreground, shades.solid, 4.5)
-			pass(shades.onText, shades.text, 4.5)
 			for _, surface := range theme.theme.surfaces {
 				pass(shades.text, surface, 4.5)
 				pass(shades.text, over(shades.text, surface, theme.theme.tint), 4.5)

@@ -7,7 +7,7 @@ pub(super) type Rgb = Srgb<u8>;
 const WHITE: Rgb = Rgb::new(255, 255, 255);
 
 // The near-black text that a light solid takes instead of white.
-const DARK_TEXT: Rgb = Rgb::new(0x17, 0x17, 0x17);
+const DARK_TEXT: Rgb = Rgb::new(0x15, 0x17, 0x13);
 
 pub(super) fn parse(color: &str) -> Option<Oklch<f64>> {
     let color = csscolorparser::parse(color).ok().filter(|color| color.a >= 1.0)?;
@@ -53,7 +53,12 @@ struct Theme {
 }
 
 const LIGHT: Theme = Theme {
-    surfaces: [WHITE, Rgb::new(0xf5, 0xf5, 0xf5), WHITE, Rgb::new(0xfa, 0xfa, 0xfa)],
+    surfaces: [
+        Rgb::new(0xfa, 0xfa, 0xf9),
+        Rgb::new(0xf5, 0xf5, 0xf3),
+        WHITE,
+        Rgb::new(0xf0, 0xf0, 0xed),
+    ],
     is_dark: false,
     solid: |l| l.clamp(0.45, 0.8),
     solid_chroma: 1.0,
@@ -65,10 +70,10 @@ const LIGHT: Theme = Theme {
 
 const DARK: Theme = Theme {
     surfaces: [
-        Rgb::new(0x0a, 0x0a, 0x0a),
-        Rgb::new(0x26, 0x26, 0x26),
-        Rgb::new(0x17, 0x17, 0x17),
-        Rgb::new(0x17, 0x17, 0x17),
+        Rgb::new(0x10, 0x11, 0x0f),
+        Rgb::new(0x29, 0x2a, 0x25),
+        Rgb::new(0x1b, 0x1c, 0x19),
+        Rgb::new(0x08, 0x09, 0x07),
     ],
     is_dark: true,
     solid: |l| (l + 0.06).clamp(0.5, 0.85),
@@ -84,8 +89,6 @@ pub(super) struct Shades {
     pub(super) solid: Rgb,
     pub(super) foreground: Rgb,
     pub(super) text: Rgb,
-    // The text on a fill of `text`.
-    pub(super) on_text: Rgb,
     pub(super) ring: Rgb,
     pub(super) chart: Rgb,
 }
@@ -120,7 +123,6 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
         solid,
         foreground,
         text,
-        on_text: text_on(text),
         ring: fit(shade(theme.ring), theme.is_dark, &theme.surfaces, 3.0, 0.0),
         chart: fit(shade(theme.chart), theme.is_dark, &theme.surfaces, 3.0, 0.0),
     }
@@ -288,7 +290,6 @@ mod tests {
                     );
                 };
                 pass(shades.foreground, shades.solid, 4.5);
-                pass(shades.on_text, shades.text, 4.5);
                 for surface in theme.surfaces {
                     pass(shades.text, surface, 4.5);
                     pass(shades.text, over(shades.text, surface, theme.tint), 4.5);

@@ -76,7 +76,7 @@ func TestAConformingThemeChangesTheTokensInBothModes(t *testing.T) {
 	})
 	// The theme leaves --background as it is.
 	expect(tokensOf(sheets, soft, dark, schema.DensityCompact), map[string]string{
-		"--primary": "#7c3aed", "--background": "oklch(0.145 0 0)", "--spacing": "0.2rem",
+		"--primary": "#7c3aed", "--background": "#10110f", "--spacing": "0.2rem",
 	})
 	// The theme's colors apply over its stylesheet.
 	soft.Light = []stylesheet.Declaration{{Name: "--primary", Value: "#3654d5"}}
@@ -87,7 +87,7 @@ func TestAThemeThatFadesItsTextOrSetsAnUnknownTokenDoesNotConform(t *testing.T) 
 	problems := Problems(theme(":root { --muted-foreground: #a3a6ad; --glow: 0 0 1rem #6d28d9; }"), base(t)...)
 	for _, want := range []string{
 		"theme.css sets --glow, which isn't a token of version 3 of the theme contract: set only its tokens",
-		"--muted-foreground on --background is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)",
+		"--muted-foreground on --background is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)",
 	} {
 		if !slices.Contains(problems, want) {
 			t.Errorf("the problems have no %q:\n%s", want, strings.Join(problems, "\n"))

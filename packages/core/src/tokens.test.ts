@@ -80,18 +80,32 @@ describe.each(themes)('the %s %s theme', (mode, _, theme) => {
     );
 });
 
+describe('more contrast', () => {
+    it("holds a field's boundary at 3:1", () => {
+        const media = '@media (prefers-contrast: more)';
+        for (const [theme, selector] of [
+            [light, ':root'],
+            [dark, '.dark'],
+        ] as const) {
+            const strong = new Map([...theme, ...declarations(css, selector, media)]);
+            for (const surface of ['background', 'card', 'popover', 'muted']) {
+                expect(contrast(strong, 'input', surface), surface).toBeGreaterThanOrEqual(3);
+            }
+        }
+    });
+});
+
 describe('tints', () => {
     it("hold a colour's text at 4.5:1 on its own tint, 10% in light mode and 20% in dark, as the registry draws them", () => {
         for (const [theme, opacity] of [
             [light, 0.1],
             [dark, 0.2],
         ] as const) {
-            for (const token of ['destructive', 'success', 'warning', 'info']) {
+            for (const token of ['destructive', 'success', 'warning', 'info', 'gray']) {
                 for (const surface of ['background', 'card', 'popover']) {
                     const tint = over(color(theme, token), opacity, color(theme, surface));
-                    expect(wcagContrast(color(theme, token), tint), `${token} on ${surface}`).toBeGreaterThanOrEqual(
-                        4.5,
-                    );
+                    const text = color(theme, token === 'destructive' ? token : `${token}-text`);
+                    expect(wcagContrast(text, tint), `${token} on ${surface}`).toBeGreaterThanOrEqual(4.5);
                 }
             }
         }
@@ -168,8 +182,8 @@ describe('tones', () => {
     it("bind each built-in colour's class to the colour's tokens", () => {
         for (const color of ['primary', 'gray', 'success', 'warning', 'danger', 'info']) {
             const token = color === 'danger' ? 'destructive' : color;
-            const text = color === 'primary' ? 'primary-text' : token;
-            const foreground = ['danger', 'gray'].includes(color) ? 'background' : `${color}-foreground`;
+            const text = color === 'danger' ? token : `${color}-text`;
+            const foreground = color === 'danger' ? 'background' : `${color}-foreground`;
             const tones = [
                 ['--tone', `var(--${token})`],
                 ['--tone-foreground', `var(--${foreground})`],
@@ -211,9 +225,11 @@ describe('sticky layers', () => {
         );
         const withoutTopbar = ':root:has([data-halogen-layout][data-without-topbar])';
         expect(declarations(css, withoutTopbar).get('--header-height')).toBe('0px');
-        expect(declarations(css, ':root:has([data-sticky-action-bar])').get('--sticky-offset-bottom')).toContain(
-            '4.25rem',
-        );
+        expect(
+            declarations(css, ':root:has([data-sticky-action-bar], [data-page-actions-bar])').get(
+                '--sticky-offset-bottom',
+            ),
+        ).toContain('4.25rem');
     });
 
     it("draws the action bar's hairline and colour only while it sticks, from side to side of its frame", async () => {
