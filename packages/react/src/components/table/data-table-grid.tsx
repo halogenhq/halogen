@@ -162,7 +162,9 @@ export function DataTableGrid({
     useStickyHeader(tableRef, head);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
-    const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
+    // The table's last column has nothing to scroll under it, and a shadow past it would make the table scroll.
+    const pinnedStart = table.getStartVisibleLeafColumns();
+    const startEdge = pinnedStart.length < columns.length ? pinnedStart.at(-1)?.id : undefined;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
         () => ({ schemaColumns, columns, columnPinning, columnSizing: layout.columnSizing, startEdge, endEdge }),

@@ -196,6 +196,17 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 40px)');
     });
 
+    it('has no edge when every column is pinned, as nothing scrolls under them', () => {
+        const table = renderTable(
+            undefined,
+            { columns: [resource().table.columns[0]] },
+            { recordActions: {}, bulkActions: {} },
+        );
+        const heads = within(table).getAllByRole('columnheader');
+        expect(heads.map((head) => head.dataset.pinned)).not.toContain(undefined);
+        expect(heads.some((head) => head.dataset.pinEdge === 'start')).toBe(false);
+    });
+
     it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
         const [, title, , actions] = within(renderTable()).getAllByRole('columnheader');
         expect(title.classList).toContain('after:border-s');
