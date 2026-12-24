@@ -139,6 +139,7 @@ describe('ChartDrawing', () => {
             }),
             `.${VisStackedBarSelectors.bar}`,
         );
+        // The clip passes the edge that two bars share, which would show the card between them.
         expect(styles(stacked, 'clip-path')).toEqual([
             'inset(-1px 0px 0px round 0px 0px 4px 4px)',
             'inset(0px 0px -1px round 4px 4px 0px 0px)',

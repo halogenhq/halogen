@@ -11,18 +11,18 @@ export type Locale = {
     direction: 'ltr' | 'rtl';
 };
 
-export type PanelContext = {
+type PanelContext = {
     panel: ComputedRef<Panel>;
     auth: ComputedRef<Auth>;
     locale: ComputedRef<Locale>;
     place: ComputedRef<Place>;
 };
 
-export const PANEL_CONTEXT: InjectionKey<PanelContext> = Symbol('halogen-panel');
+const PANEL_CONTEXT: InjectionKey<PanelContext> = Symbol('halogen-panel');
 
 // What the pages of a panel share and most responses bring unchanged. The app provides it to every component, a page
 // without a layout and a host's component included, and a test provides its own.
-export function panelContext(): PanelContext {
+function panelContext(): PanelContext {
     const page = usePage();
     const panel = useKept(() => page.props.panel);
     const auth = useKept(() => page.props.auth);
@@ -42,9 +42,7 @@ export function providePanel(app: App): void {
     app.provide(PANEL_CONTEXT, panelContext());
 }
 
-export function localeOf(
-    panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>,
-): Locale {
+function localeOf(panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>): Locale {
     const t = translator({ panel: { locale: panel.locale, catalogUrl: panel.catalogUrl } });
     return {
         t,

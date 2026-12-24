@@ -6,7 +6,6 @@ export {
     toKeys,
     toList,
     type Choice,
-    type Group,
     type ListEmits,
     type ListProps,
     type SingleEmits,

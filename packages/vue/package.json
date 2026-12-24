@@ -39,11 +39,13 @@
     "scripts": {
         "build": "vite build && vite build --config vite.ssr.config.ts",
         "build:lib": "vite build --config vite.lib.config.ts",
+        "watch": "vite build --watch",
         "types:check": "vue-tsc --noEmit",
         "lint": "oxlint --deny-warnings && eslint",
         "format": "oxfmt",
         "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
-        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts",
+        "check": "oxfmt --check && oxlint --deny-warnings && eslint && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts && npm run bundle:check",
+        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.css.br && test -f dist/ssr/ssr.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel dist/ssr; test $? -eq 1; }",
         "test": "vitest run",
         "preview": "vite build --config vite.preview.config.ts && vite build --config vite.preview.config.ts --mode react && vite preview --config vite.preview.config.ts",
         "prepublishOnly": "npm run build:lib"

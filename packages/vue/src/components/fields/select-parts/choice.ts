@@ -2,7 +2,7 @@ import type { Select, SelectOption } from '@halogenhq/core';
 import type { ListData } from '@ui-sdk/vue/select';
 
 // `label` is empty for options without a heading, which a line sets apart from a group before them.
-export type Group = { label: string; items: SelectOption[] };
+type Group = { label: string; items: SelectOption[] };
 
 // The field's own, or else the catalog's.
 type Messages = {
