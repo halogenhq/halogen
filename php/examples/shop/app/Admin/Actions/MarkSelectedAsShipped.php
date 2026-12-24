@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Actions;
 
+// #region getting-started/tutorial-actions/4
 // #region actions/results/optimistic-2
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -39,3 +40,4 @@ final class MarkSelectedAsShipped extends BulkAction
     }
 }
 // #endregion actions/results/optimistic-2
+// #endregion getting-started/tutorial-actions/4

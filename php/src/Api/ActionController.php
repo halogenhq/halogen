@@ -7,6 +7,7 @@ namespace Halogen\Api;
 use Halogen\Action\ActionKind;
 use Halogen\Ai\ProgramEntry;
 use Halogen\Ai\Server;
+use Halogen\PanelDefinition;
 use Halogen\Records\NothingToRunOn;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\Selection;
@@ -20,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** @internal */
 final readonly class ActionController
 {
-    public function __construct(private ProgramActions $actions) {}
+    public function __construct(private ProgramActions $actions, private PanelDefinition $panel) {}
 
     public function ofResource(Request $request, ApiCall $call, string $action): Response
     {
@@ -53,7 +54,7 @@ final readonly class ActionController
     {
         $body = ApiCall::body($request);
 
-        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), Server::Api, $action, function () use ($body): array {
+        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), $this->panel->programs->actionsOf(Server::Api), $action, function () use ($body): array {
             ApiCall::refuseOthers($body, ['input']);
 
             return ApiCall::object($body, 'input');

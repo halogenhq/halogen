@@ -56,6 +56,7 @@ use Halogen\Entries\TextEntry;
 use Halogen\Export\ExportColumn;
 use Halogen\Export\Exporter;
 use Halogen\Export\Format;
+use Halogen\Export\Xlsx;
 use Halogen\Files\FileStorage;
 use Halogen\Files\HoldsFiles;
 use Halogen\Files\TakesUploads;
@@ -103,6 +104,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Stores\DeletesRecords;
 use Halogen\Stores\StoreProblems;
 use Halogen\Support\DrawnByHost;
+use Halogen\Support\OpenSpout;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -1309,7 +1311,7 @@ final class Declarations
         $written = [];
         foreach ($table->columns as $column) {
             if ($column instanceof EditableColumn && $column->column instanceof ModelColumn) {
-                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->choosesRecords()];
+                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->relation() !== null];
             }
         }
         if ($table->board !== null) {
@@ -1415,6 +1417,10 @@ final class Declarations
             if ($format->label() === null && ! in_array($format->id(), ['csv', 'xlsx'], true)) {
                 $this->problems[] = "{$at}: the format [{$format->id()}] has no label().";
             }
+        }
+        $workbooks = app(OpenSpout::class)->problem();
+        if ($workbooks !== null && array_any($exporter->formats, fn (Format $format): bool => $format instanceof Xlsx)) {
+            $this->problems[] = "{$at}: {$workbooks}";
         }
         foreach (self::twice(array_map(fn (ExportColumn $column): string => $column->name(), $exporter->columns)) as $name) {
             $this->problems[] = "{$at}: two columns are [{$name}].";

@@ -20,6 +20,7 @@ use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Assistant\Assistant;
 use Halogen\Authorization\PolicyAbility;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
@@ -158,6 +159,10 @@ final class Panel
     private ?Api $api = null;
 
     private ?Mcp $mcp = null;
+
+    private ?Assistant $assistant = null;
+
+    private bool $keepsScreens = false;
 
     private ?OAuthServer $oauth = null;
 
@@ -1232,6 +1237,30 @@ final class Panel
     }
 
     /**
+     * Gives the panel's users an assistant, which reads and writes what the resources' `ai()` opens as each of them, and asks
+     * before it writes. It runs on `laravel/ai`.
+     */
+    public function assistant(Assistant $assistant): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->assistant = $assistant;
+
+        return $this;
+    }
+
+    /**
+     * Lets the users save the screens that the assistant shows them, and open them from the sidebar. Its tables are the
+     * assistant's.
+     */
+    public function screens(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->keepsScreens = true;
+
+        return $this;
+    }
+
+    /**
      * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
      * of the panel what the app may do as them. Its tables are `php artisan halogen:install --ai`'s.
      */
@@ -1524,6 +1553,8 @@ final class Panel
             tenancy: $this->tenancy,
             languages: $this->languages,
             programs: $programs,
+            assistant: $this->assistant,
+            keepsScreens: $this->keepsScreens,
             hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
@@ -1554,6 +1585,8 @@ final class Panel
             'navigationItems()' => $this->navigationItems !== [],
             'userMenuItems()' => $this->userMenu !== [],
             'oauth()' => $this->oauth !== null,
+            'assistant()' => $this->assistant !== null,
+            'screens()' => $this->keepsScreens,
             'broadcasting()' => $this->isBroadcasting,
             'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
         ]));

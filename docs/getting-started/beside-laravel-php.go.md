@@ -12,13 +12,13 @@ related:
 
 ## Introduction
 
-You don't have to move your PHP application to use Halogen. The panel can be a small :rust[Laravel Rust]:go[Laravel Go] application of its own that works on the same database. Your customers keep using the PHP application, and your team opens the panel.
+You don't have to move your PHP application to use Halogen. The panel can be a small Laravel Go application of its own that works on the same database. Your customers keep using the PHP application, and your team opens the panel.
 
 The two applications share your records and your users' passwords. They can't share sessions, the cache, the queue or any PHP code. Read [what doesn't work](#limits) before you start.
 
 ## Connecting to the same database
 
-Create an application with :rust[`laravel new panel`]:go[`laravel new panel --go`] and [install Halogen](installation.md) in it, but don't run its migrations yet. Then point it at the database of your PHP application, and name the tables that the panel keeps for itself:
+Create an application with `laravel new panel --go` and [install Halogen](installation.md) in it, but don't run its migrations yet. Then point it at the database of your PHP application, and name the tables that the panel keeps for itself:
 
 ```ini {title=".env"}
 APP_NAME="Shop Panel"
@@ -34,9 +34,7 @@ DB_QUEUE_FAILED_TABLE=panel_failed_jobs
 
 Why not use the tables that are there? Laravel PHP has tables with the same names, but it stores the times in them as numbers. The panel stores dates. Neither application can read the other's rows.
 
-The tables for :rust[[job batches](https://laravel.com/rust/docs/0.x/queues#job-batches)]:go[[job batches](https://laravel.com/go/docs/0.x/queues#job-batches)] have no variable in `.env`. Name them in :rust[a config section, in a file that `src/config/mod.rs` lists as `mod queue;`]:go[`Configure`]:
-
-::include[../../rust/examples/shop/docs/getting-started/tests/samples/beside_laravel_php.rs#getting-started/beside-laravel-php/batches]{meta='title="src/config/queue.rs"'}
+The tables for [job batches](https://laravel.com/go/docs/0.x/queues#job-batches) have no variable in `.env`. Name them in `Configure`:
 
 ::include[../../go/examples/shop/docs/getting-started/beside-laravel-php/bootstrap/app.go#getting-started/beside-laravel-php/batches]{meta='title="bootstrap/app.go"'}
 
@@ -55,8 +53,8 @@ Both applications note the migrations they have run in one table, called `migrat
 Before you run `migrate` in the panel, change the migrations that it came with:
 
 1. Delete the one that creates the `users` table. That table belongs to the PHP application.
-2. Give the ones for the sessions, the cache and the jobs a name that PHP doesn't have, such as `2026_12_22_000001_create_panel_cache_table`. :rust[The name is the name of the file.]:go[Change the name in the list in `database/migrations/migrations.go`.]
-3. :rust[In those files, replace the macro, such as `laravel::cache::tables!()`, with the [migration it stands for](https://laravel.com/rust/docs/0.x/cache), and use the names of your tables in it. The macro always creates the default names.]:go[Leave the functions as they are. They read the names of their tables from your configuration.]
+2. Give the ones for the sessions, the cache and the jobs a name that PHP doesn't have, such as `2026_12_22_000001_create_panel_cache_table`. Change the name in the list in `database/migrations/migrations.go`.
+3. Leave the functions as they are. They read the names of their tables from your configuration.
 
 Then run `migrate`, and check the result with `migrate:status`. It lists the migrations of the PHP application as `ran, not registered`, which is fine. If `migrate` stops because a table already exists, a table still has the name of one in PHP.
 
@@ -71,15 +69,15 @@ Some features of Halogen add a table with a name that your PHP application may h
 | `notifications` | Laravel's database notifications | The panel's [notifications](../panels/notifications.md) |
 | `activity_log` | The Spatie activity log | The [activity log](../resources/activity-log.md) |
 
-If you have one of them, change the name in the migration that Halogen generates and in :rust[the `#[model(table = "...")]` attribute of the model beside it]:go[the call that adds the feature, such as `activitylog.New`].
+If you have one of them, change the name in the migration that Halogen generates and in the call that adds the feature, such as `activitylog.New`.
 
 ## Writing the models
 
-The panel doesn't read your Eloquent models. Write one in :rust[Rust]:go[Go] for each table you want to show, with a field for each column you need. Then [generate its resource](../reference/commands.md#makehalogen-resource) and run `halogen:doctor`. It reports a field whose column is missing.
+The panel doesn't read your Eloquent models. Write one in Go for each table you want to show, with a field for each column you need. Then [generate its resource](../reference/commands.md#makehalogen-resource) and run `halogen:doctor`. It reports a field whose column is missing.
 
 ### Reading dates and times
 
-PHP's `timestamps` method creates columns that may be empty. Declare them as :rust[`Option<Timestamp>`]:go[`*time.Time`], in your user model too. If a row has no `created_at` and the field can't be empty, the query fails and the page answers `500`.
+PHP's `timestamps` method creates columns that may be empty. Declare them as `*time.Time`, in your user model too. If a row has no `created_at` and the field can't be empty, the query fails and the page answers `500`.
 
 The panel reads and writes times in UTC, which is also the default in PHP. If you changed `timezone` in `config/app.php`, the panel shows the wrong hours.
 
@@ -99,7 +97,7 @@ PHP writes an empty array as `[]`, even where you expect an object. The panel ca
 
 ### Reading encrypted columns
 
-PHP's `encrypted` cast and :rust[Laravel Rust's `Encrypted` type]:go[`crypt.Encrypted`] use the same format, in both directions. This also works for `encrypted:array`. Both applications need the same `APP_KEY` and the same cipher. If you have no such columns, give the panel a key of its own.
+PHP's `encrypted` cast and `crypt.Encrypted` use the same format, in both directions. This also works for `encrypted:array`. Both applications need the same `APP_KEY` and the same cipher. If you have no such columns, give the panel a key of its own.
 
 - A value that PHP wrote with the `encrypt` helper isn't readable text. The helper serializes it first, so `tok` arrives as `s:3:"tok";`. Use the cast or `Crypt::encryptString` in PHP.
 - If the panel can't decrypt one row, the whole query fails. Leave a column out of the model if you don't need it.
@@ -108,14 +106,14 @@ PHP's `encrypted` cast and :rust[Laravel Rust's `Encrypted` type]:go[`crypt.Encr
 
 In a polymorphic relationship, PHP stores the class of the model, such as `App\Models\Product`. The panel stores a short name, such as `product`. You may choose either:
 
-- To keep what is stored, set the PHP name on the panel's model using :rust[`#[model(morph = "App\\Models\\Product")]`]:go[its `MorphName` method].
+- To keep what is stored, set the PHP name on the panel's model using its `MorphName` method.
 - To use short names, call `Relation::enforceMorphMap` in PHP and update the rows you have.
 
 Until the names match, PHP fails with `Class "product" not found` on a row that the panel wrote.
 
 ## Signing in
 
-Your users log in to the panel with the email address and the password they already have. PHP hashes passwords with bcrypt by default, and :rust[Laravel Rust]:go[Laravel Go] reads and writes the same hashes. A password that changes in one application works in the other.
+Your users log in to the panel with the email address and the password they already have. PHP hashes passwords with bcrypt by default, and Laravel Go reads and writes the same hashes. A password that changes in one application works in the other.
 
 Keep `BCRYPT_ROUNDS` the same in both. Otherwise each application writes the hash again when the user logs in. The panel ends a session whose hash has changed, so your users would have to log in again and again.
 
@@ -154,31 +152,31 @@ If your PHP application has Nova, both can run on the same tables while you move
 
 | In Nova | In Halogen |
 |---|---|
-| The `viewNova` gate | The rule you pass to :rust[`Panel::new`]:go[`halogen.NewPanel`] |
+| The `viewNova` gate | The rule you pass to `halogen.NewPanel` |
 | `nova:user` | `make:halogen-user` |
 | `nova:resource` | `make:halogen-resource` |
-| `$title`, `$search` | :rust[`record_title_attribute`, `globally_searchable_attributes`]:go[`RecordTitleAttribute`, `GloballySearchableAttributes`] |
-| `$group` | :rust[`navigation_group`]:go[`NavigationGroup`] |
+| `$title`, `$search` | `RecordTitleAttribute`, `GloballySearchableAttributes` |
+| `$group` | `NavigationGroup` |
 | `fields` | Three lists: [`form`](../forms/index.md), [`table`](../tables/index.md) and [`infolist`](../infolists/index.md) |
 | `fieldsForIndex`, `hideFromIndex`, `onlyOnForms` | Leave the column, the entry or the field out of its list |
-| `hideWhenUpdating` | :rust[`hidden_on(Operation::Edit)`]:go[`HiddenOn(schema.OperationEdit)`] |
-| `rules`, `creationRules` | Methods of the field, such as :rust[`required` and `max_length`]:go[`Required` and `MaxLength`]. See [validation](../forms/validation.md). |
-| `dependsOn` | :rust[`visible_when`]:go[`VisibleWhen`] and the other [conditions](../forms/conditional-fields.md), or :rust[`after_state_updated`]:go[`AfterStateUpdated`] |
-| `canSee`, `canSeeWhen` | :rust[`visible_for`]:go[`VisibleFor`], with an ability |
-| `sortable`, `help`, `placeholder` | :rust[`sortable`, `helper_text`, `placeholder`]:go[`Sortable`, `HelperText`, `Placeholder`] |
-| `displayUsing` | :rust[`TextColumn::computed`]:go[`table.NewComputedTextColumn`] |
+| `hideWhenUpdating` | `HiddenOn(schema.OperationEdit)` |
+| `rules`, `creationRules` | Methods of the field, such as `Required` and `MaxLength`. See [validation](../forms/validation.md). |
+| `dependsOn` | `VisibleWhen` and the other [conditions](../forms/conditional-fields.md), or `AfterStateUpdated` |
+| `canSee`, `canSeeWhen` | `VisibleFor`, with an ability |
+| `sortable`, `help`, `placeholder` | `Sortable`, `HelperText`, `Placeholder` |
+| `displayUsing` | `table.NewComputedTextColumn` |
 | `Text`, `Number`, `Password`, `Slug` | [`TextInput`](../forms/text-input.md) |
 | `Boolean`, `BooleanGroup` | `Toggle` or `Checkbox`, and `CheckboxList` |
 | `Trix`, `Markdown`, `Code` | `RichEditor`, `MarkdownEditor`, `CodeEditor` |
-| `Badge`, `Status` | A text column with :rust[`badge`]:go[`Badge`] |
-| `Stack` | :rust[`Stack`]:go[`NewStack`] in the [layout of a table](../tables/layout.md) |
+| `Badge`, `Status` | A text column with `Badge` |
+| `Stack` | `NewStack` in the [layout of a table](../tables/layout.md) |
 | `BelongsTo` | A [select of a relationship](../forms/relationship-select.md) |
 | `HasMany`, `BelongsToMany` | A [relation manager](../resources/managing-relationships.md) |
-| `indexQuery` | :rust[`query`]:go[`QueryFunc`] |
+| `indexQuery` | `QueryFunc` |
 | Filters, `nova:filter` | [Filters](../tables/filters.md) of the table |
 | Lenses, `nova:lens` | [Lenses](../resources/lenses.md) |
 | Actions, `nova:action` | [Actions](../actions/index.md), with `make:halogen-action` |
-| `DestructiveAction` | An action with the danger color that :rust[`requires_confirmation`]:go[`RequiresConfirmation`] |
+| `DestructiveAction` | An action with the danger color that `RequiresConfirmation` |
 | `ShouldQueue` on an action | A [queued action](../actions/queued-actions.md) |
 | The `Actionable` trait | The [activity log](../resources/activity-log.md) |
 | Value, Trend and Partition metrics | [Stats](../widgets/stats.md) and [charts](../widgets/charts.md) |
@@ -197,7 +195,7 @@ Two habits change:
 - **Shared sessions.** A login in one application isn't a login in the other.
 - **Shared queues and cache.** The panel can't dispatch a PHP job, run one or clear a PHP cache key.
 - **Model events.** An observer or a listener in PHP doesn't hear about a save in the panel. If a save has to do more than write the row, do it in a [hook](../resources/lifecycle-hooks.md) or call your PHP application over HTTP.
-- **Policies, scopes, accessors and validation rules.** The panel knows only what you write in it. If PHP hides rows with a global scope, such as those of another tenant, add the same condition to the resource's :rust[`query`]:go[`QueryFunc`].
+- **Policies, scopes, accessors and validation rules.** The panel knows only what you write in it. If PHP hides rows with a global scope, such as those of another tenant, add the same condition to the resource's `QueryFunc`.
 - **Argon hashes and serialized values.** The panel reads neither.
 
 ## Checking the setup

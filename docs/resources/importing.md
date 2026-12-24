@@ -99,11 +99,13 @@ The reader is a package of its own, so an application that only reads CSV leaves
 :::
 
 :::php
-This needs the OpenSpout package, which you add to your application:
+This needs OpenSpout 5.16.1 or later, which you add to your application:
 
 ```sh
-composer require openspout/openspout
+composer require openspout/openspout:^5.16.1
 ```
+
+Without it, the import takes CSV files, and tells the user why it refuses a workbook. Halogen also refuses workbooks with an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). This includes an application with a Filament 5 panel, which uses OpenSpout 4.
 :::
 
 ## Matching the file's headers

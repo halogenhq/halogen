@@ -154,7 +154,7 @@ The user must be allowed to edit the owner, because the manager is part of its e
 
 Some actions belong to no resource. One may sit in the header of a [page or dashboard](../panels/custom-pages.md). :rust[Another may have no button at all, because only AI and scripts run it.]:go[Another may have no button at all, because only AI and scripts run it.]:php[Another may be in the user menu.]
 
-:rust[For an action without a button, add it to the panel with `Panel::action`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:go[For an action without a button, add it to the panel with `Actions` and `action.NewPanelAction`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:php[Open it on each service that may run it, using the `action` method. This panel lets AI apps and scripts cancel the unpaid orders, as its user menu does:]
+:rust[For an action without a button, add it to the panel with `Panel::action`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:go[For an action without a button, add it to the panel with `Actions` and `action.NewPanelAction`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:php[Open it on each service that may run it, using the `action` method. This panel lets all three cancel the unpaid orders, as its user menu does:]
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/panel-action]{meta='title="src/admin/mod.rs"'}
 

@@ -99,10 +99,10 @@ function tableOfCourses(Closure $table): void
 }
 
 /** The URL of the only action in the only toast. */
-function offeredByToast(string $name): string
+function offeredByToast(string $name, bool $stays = true): string
 {
     $toast = toasted();
-    expect(data_get($toast, 'duration'))->toBe('persistent')->and(data_get($toast, 'actions.0.name'))->toBe($name)->and(data_get($toast, 'actions.0.close'))->toBeTrue();
+    expect(data_get($toast, 'duration'))->toBe($stays ? 'persistent' : null)->and(data_get($toast, 'actions.0.name'))->toBe($name)->and(data_get($toast, 'actions.0.close'))->toBeTrue();
 
     /** @var string */
     return data_get($toast, 'actions.0.runUrl');
@@ -250,7 +250,7 @@ it('keeps what changed since the run', function () {
     $forge = academy();
     [$one, $two] = [course($forge, 'One'), course($forge, 'Two')];
     teach('courses/bulk-actions/open-selected', ['keys' => [(string) $one->id, (string) $two->id], 'input' => []]);
-    $url = offeredByToast('undo');
+    $url = offeredByToast('undo', stays: false);
     $two->refresh()->update(['title' => 'Two, again']);
 
     from('/academy/forge/courses')->post($url);

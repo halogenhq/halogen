@@ -83,7 +83,7 @@ final readonly class OpenApi
                 'responses' => self::responses([200 => self::json('The results by resource, as the panel\'s global search groups them.', ['type' => 'array', 'items' => self::ref('GlobalSearchResultGroup')])], [401, 429]),
             ];
         }
-        foreach ($this->actions->openedOfPanel(Server::Api) as $name => [$page]) {
+        foreach ($this->actions->openedOfPanel($this->panel->programs->actionsOf(Server::Api)) as $name => [$page]) {
             $paths["/actions/{$name}"]['post'] = self::gated(Subscription::isPaid($this->panel->tenancy, $page), [
                 'tags' => ['actions'],
                 'summary' => "Run `{$name}`",

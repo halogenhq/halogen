@@ -113,6 +113,24 @@ final readonly class RecordWriter
     }
 
     /**
+     * The record as a save of the values would leave it, past what the resource makes of them. Nothing is saved.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     */
+    public function preview(Resource $resource, ?Model $found, array $attributes): Model
+    {
+        $record = $found === null ? new ($resource->model()) : clone $found;
+        $attributes = $found === null ? $resource->mutateBeforeCreate($attributes) : $resource->mutateBeforeSave($record, $attributes);
+        [$columns, , $lists] = $this->split($resource, $attributes);
+        if ($found === null) {
+            $this->items->authorizeNew($resource, [...$columns, ...$lists]);
+        }
+
+        return $record->forceFill(Translations::current()->write($record, $resource->resolveForm()->fields, $columns));
+    }
+
+    /**
      * Creates a record from what another holds of the create form, which validates it as it would the user's.
      *
      * @param  \Halogen\Resource<Model>  $resource

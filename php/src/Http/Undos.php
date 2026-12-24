@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Carbon\CarbonInterface;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\RestoreAction;
+use Halogen\Assistant\UndoOrigin;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -44,12 +46,19 @@ final readonly class Undos
         private ResourceActions $actions,
     ) {}
 
+    /** When an undo that is offered now ends. */
+    public static function endsAt(): CarbonInterface
+    {
+        return Date::now()->addMinutes(self::MINUTES);
+    }
+
     /**
-     * The toast of a run, with its undo where the user may still write one of the records.
+     * The toast of a run, with its undo where the user may still write one of the records. One that restores, or that takes back
+     * a run on one record, stays until it's closed.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
-    public function offer(Resource $resource, ?Notification $toast, UndoLog $log): ?Notification
+    public function offer(Resource $resource, ?Notification $toast, UndoLog $log, bool $isOfOne = false): ?Notification
     {
         // The undo is the related resource's, whose URL needs no owner.
         $resource = $resource instanceof ManagedResource ? $resource->related : $resource;
@@ -62,9 +71,9 @@ final readonly class Undos
             return $toast;
         }
         $token = Str::random(40);
-        $this->keep($resource, $token, $undos, Date::now()->addMinutes(self::MINUTES)->getTimestamp());
+        $this->keep($resource, $token, $undos, self::endsAt()->getTimestamp(), UndoOrigin::current());
 
-        return $this->with($toast, 'undo', Catalog::current()->message($restores ? 'actions.restore' : 'actions.undo.label'), $this->resources->url($resource, 'undo', query: ['token' => $token], isAbsolute: true));
+        return $this->with($toast, 'undo', Catalog::current()->message($restores ? 'actions.restore' : 'actions.undo.label'), $this->resources->url($resource, 'undo', query: ['token' => $token], isAbsolute: true), stays: $restores || $isOfOne);
     }
 
     /**
@@ -101,20 +110,20 @@ final readonly class Undos
      * Takes the undo of a token, once.
      *
      * @param  \Halogen\Resource<Model>  $resource
-     * @return array{list<Undo>, int} With the time that it ends.
+     * @return array{list<Undo>, int, ?UndoOrigin} With the time that it ends, and the assistant's call that it takes back.
      */
     public function claim(Resource $resource, string $token): array
     {
         $kept = $this->cache->get(self::key($token));
         abort_unless(is_string($kept), 404);
-        /** @var array{owner: string, ends: int, undos: list<array{key: int|string, previous: array<string, mixed>|null, version: string|null}>} $pending */
+        /** @var array{owner: string, ends: int, undos: list<array{key: int|string, previous: array<string, mixed>|null, version: string|null}>, call?: mixed} $pending */
         $pending = json_decode($this->encrypter->decryptString($kept), true, flags: JSON_THROW_ON_ERROR);
         abort_unless($pending['owner'] === $this->owner($resource), 404);
         // Of two requests at once, one alone adds it.
-        abort_unless($this->cache->add(self::key($token).':claimed', true, Date::now()->addMinutes(self::MINUTES)), 404);
+        abort_unless($this->cache->add(self::key($token).':claimed', true, self::endsAt()), 404);
         $this->cache->forget(self::key($token));
 
-        return [array_map(fn (array $undo): Undo => new Undo($undo['key'], $undo['previous'], $undo['version']), $pending['undos']), $pending['ends']];
+        return [array_map(fn (array $undo): Undo => new Undo($undo['key'], $undo['previous'], $undo['version']), $pending['undos']), $pending['ends'], UndoOrigin::read($pending['call'] ?? null)];
     }
 
     /**
@@ -123,12 +132,12 @@ final readonly class Undos
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Undo>  $undos
      */
-    public function giveBack(Resource $resource, string $token, array $undos, int $ends): bool
+    public function giveBack(Resource $resource, string $token, array $undos, int $ends, ?UndoOrigin $call): bool
     {
         if ($ends <= Date::now()->getTimestamp()) {
             return false;
         }
-        $this->keep($resource, $token, $undos, $ends);
+        $this->keep($resource, $token, $undos, $ends, $call);
 
         return $this->cache->forget(self::key($token).':claimed');
     }
@@ -137,11 +146,11 @@ final readonly class Undos
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Undo>  $undos
      */
-    private function keep(Resource $resource, string $token, array $undos, int $ends): void
+    private function keep(Resource $resource, string $token, array $undos, int $ends, ?UndoOrigin $call): void
     {
         $this->cache->put(
             self::key($token),
-            $this->encrypter->encryptString(json_encode(['owner' => $this->owner($resource), 'ends' => $ends, 'undos' => $undos], JSON_THROW_ON_ERROR)),
+            $this->encrypter->encryptString(json_encode(['owner' => $this->owner($resource), 'ends' => $ends, 'undos' => $undos, 'call' => $call?->toArray()], JSON_THROW_ON_ERROR)),
             Date::createFromTimestamp($ends),
         );
     }
@@ -171,11 +180,11 @@ final readonly class Undos
         return $this->with($toast, $action->name, $action->label(), $this->resources->url($resource, 'record-action', $found, ['action' => $action->name], isAbsolute: true));
     }
 
-    private function with(?Notification $toast, string $name, string $label, string $url): Notification
+    private function with(?Notification $toast, string $name, string $label, string $url, bool $stays = true): Notification
     {
-        return ($toast ?? Notification::make(Catalog::current()->message('actions.done'))->status(Status::Success))
-            ->persistent()
-            ->action(new Action($label, $name, requiresConfirmation: false, close: true, runUrl: $url));
+        $toast ??= Notification::make(Catalog::current()->message('actions.done'))->status(Status::Success);
+
+        return ($stays ? $toast->persistent() : $toast)->action(new Action($label, $name, requiresConfirmation: false, close: true, runUrl: $url));
     }
 
     /** @param \Halogen\Resource<Model> $resource */

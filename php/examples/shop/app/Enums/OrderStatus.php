@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+// #region getting-started/tutorial-orders/3
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 
@@ -51,3 +52,4 @@ enum OrderStatus: string
         ];
     }
 }
+// #endregion getting-started/tutorial-orders/3

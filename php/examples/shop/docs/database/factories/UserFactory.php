@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+// #region getting-started/tutorial/set-up-4
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -13,10 +14,17 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'Sam Rivera',
-            'email' => Str::random(8).'@example.com',
+            'name' => 'Olivia Martin',
+            'email' => Str::lower(Str::random(8)).'@example.com',
+            'email_verified_at' => now(),
             'password' => 'password',
-            'role' => Role::Staff,
+            'role' => Role::Admin,
         ];
     }
+
+    public function staff(): static
+    {
+        return $this->state(['name' => 'Sam Rivera', 'role' => Role::Staff]);
+    }
 }
+// #endregion getting-started/tutorial/set-up-4

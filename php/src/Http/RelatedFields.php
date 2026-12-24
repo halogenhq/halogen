@@ -75,6 +75,29 @@ final readonly class RelatedFields
         return $versions;
     }
 
+    /**
+     * What a save of the values would change, as the form holds each value. Nothing is saved.
+     *
+     * @param  array<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, Change>
+     */
+    public function changed(?Model $record, array $fields, array $values, RecordValues $shown): array
+    {
+        $fields = array_intersect_key(self::of($fields), $values);
+        $held = $record === null ? [] : $this->held($record, $fields);
+        $changes = [];
+        foreach ($fields as $name => $field) {
+            $before = $held[$name] ?? self::cast($field, null);
+            $after = self::cast($field, $values[$name]);
+            if (json_encode($field->related?->version($before->getAttribute($name)), JSON_THROW_ON_ERROR) !== json_encode($field->related?->version($after->getAttribute($name)), JSON_THROW_ON_ERROR)) {
+                $changes[$name] = new Change($shown->attributes($before, [$name])[$name] ?? null, $shown->attributes($after, [$name])[$name] ?? null);
+            }
+        }
+
+        return $changes;
+    }
+
     /** @param mixed $value A value that the field's rules let through, or that a hook of the resource gave. */
     public static function cast(Field $field, mixed $value): HeldValue
     {

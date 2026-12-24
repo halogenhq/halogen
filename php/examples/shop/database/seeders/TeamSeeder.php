@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+// #region getting-started/tutorial/set-up-9
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -21,3 +22,4 @@ final class TeamSeeder extends Seeder
         }
     }
 }
+// #endregion getting-started/tutorial/set-up-9

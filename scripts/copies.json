@@ -101,7 +101,10 @@
     },
     {
         "source": "conformance/assistant/script.json",
-        "targets": { "go": "go/examples/demo/admin/script.json" },
+        "targets": {
+            "go": "go/examples/demo/admin/script.json",
+            "php": "php/examples/demo/resources/assistant/script.json"
+        },
         "writer": "author"
     },
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Actions;
 
+// #region getting-started/tutorial-actions/2
 // #region actions/results/optimistic-1
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -41,3 +42,4 @@ final class MarkAsShipped extends Action
     }
 }
 // #endregion actions/results/optimistic-1
+// #endregion getting-started/tutorial-actions/2

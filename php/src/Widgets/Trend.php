@@ -136,8 +136,12 @@ final class Trend
         return $this->values(new Calculation(Figure::Max, $column));
     }
 
-    /** @return non-empty-list<TrendValue> */
-    private function values(Calculation $calculation): array
+    /**
+     * @internal
+     *
+     * @return non-empty-list<TrendValue>
+     */
+    public function values(Calculation $calculation): array
     {
         $now = CarbonImmutable::now(config()->string('app.timezone'));
         [$starts, $end] = $this->buckets($now);

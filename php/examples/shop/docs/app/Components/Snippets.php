@@ -22,6 +22,18 @@ final class Snippets
         // #endregion extending/custom-components/7
     }
 
+    public static function elements(): Panel
+    {
+        // #region extending/custom-elements/5
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->assetModules([
+                AssetModule::make('/halogen/elements.js')->components(['StockStepper']),
+            ]);
+        // #endregion extending/custom-elements/5
+    }
+
     public static function both(): Panel
     {
         // #region extending/asset-modules/1

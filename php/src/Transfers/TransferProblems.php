@@ -10,6 +10,7 @@ use Halogen\Imports\Importer;
 use Halogen\Imports\ImportReceipts;
 use Halogen\PanelDefinition;
 use Halogen\Relations\RelationManagers;
+use Halogen\Support\OpenSpout;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class TransferProblems
 {
-    public function __construct(private RelationManagers $managers, private DatabaseManager $databases, private ImportReceipts $receipts) {}
+    public function __construct(private RelationManagers $managers, private DatabaseManager $databases, private ImportReceipts $receipts, private OpenSpout $openSpout) {}
 
     /**
      * What the declarations alone tell.
@@ -45,6 +46,18 @@ final readonly class TransferProblems
         }
 
         return $problems;
+    }
+
+    /**
+     * Why the panel's imports read CSV files alone, where the application has an OpenSpout that Halogen doesn't use.
+     *
+     * @param  array<\Halogen\Resource<Model>>  $resources
+     */
+    public function workbooks(array $resources): ?string
+    {
+        return $this->openSpout->version !== null && array_any($this->transfers($resources), fn (Exporter|Importer $transfer): bool => $transfer instanceof Importer)
+            ? $this->openSpout->problem()
+            : null;
     }
 
     /**

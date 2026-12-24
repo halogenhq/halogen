@@ -31,12 +31,14 @@ final class OrderPolicy
         return true;
     }
 
+    // #region getting-started/tutorial-actions/1
     public function ship(User $user, Order $order): Response
     {
         return $order->status->isOpen()
             ? Response::allow()
             : Response::deny('Only a pending or processing order ships.');
     }
+    // #endregion getting-started/tutorial-actions/1
 
     public function delete(User $user, Order $order): Response
     {

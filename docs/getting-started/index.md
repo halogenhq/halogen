@@ -13,7 +13,7 @@ related:
 
 ## Introduction
 
-Halogen is an admin panel framework for Laravel Rust and Laravel Go. You describe your forms, tables and actions in Rust or Go, next to the models they belong to, and Halogen turns them into a fast single-page panel for your team. There is no frontend code to write until you want some.
+Halogen is an admin panel framework for Laravel, in Rust, Go and PHP. You describe your forms, tables and actions in :rust[Rust]:go[Go]:php[PHP], next to the models they belong to, and Halogen turns them into a fast single-page panel for your team. There is no frontend code to write until you want some.
 
 Most panels start with a **resource**: one model, with a page to list its records and a page to create or edit them. This is what a customer list looks like:
 
@@ -21,7 +21,9 @@ Most panels start with a **resource**: one model, with a page to list its record
 
 ::include[../../go/examples/shop/docs/getting-started/index/admin/customers.go#getting-started/index/1]{meta='title="admin/customers.go"'}
 
-Your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots], not by the person using the panel.
+::include[../../php/examples/shop/docs/app/Introduction/CustomerResource.php#getting-started/index/1]{meta='title="app/Admin/CustomerResource.php"'}
+
+Your team gets a table they can search and sort, a form with validation, and pages that respect your policies. Because the columns come from your model, a typo or a wrong type is caught :rust[when you compile]:go[by the compiler or when the application boots]:php[by your editor, by PHPStan or by the test of your panel], not by the person using the panel.
 
 ## Where to start
 
@@ -73,9 +75,23 @@ go run . serve --port=8080
 ```
 :::
 
+:::php
+Shop runs on SQLite, so there is no database server to set up. Install its packages, create the tables with some sample data, then start the server:
+
+```sh
+cd halogen/php/examples/shop
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate:fresh --seed
+php artisan serve --port=8080
+```
+:::
+
 Open `http://localhost:8080/admin`. You can log in as Olivia, an admin, with `admin@example.com`, or as Sam, a member of the staff, with `staff@example.com`. The password is `password` for both. Open a product as each of them: Olivia sees a **Cost** field and Sam doesn't, because the policy says so.
 
-For a larger example, look at The Forge, the admin of a software magazine. Its :rust[[README](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)] explains how to run it.
+For a larger example, look at The Forge, the admin of a software magazine. Its :rust[[README](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#serving-the-app)]:go[[README](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/README.md#serving-the-app)]:php[[README](https://github.com/halogenhq/halogen/blob/main/php/examples/demo/README.md)] explains how to run it.
 
 ## If you're new to Laravel
 
@@ -91,4 +107,10 @@ Halogen builds on Laravel's own models, migrations and policies, so it helps to 
 - [Migrations](https://laravel.com/go/docs/0.x/migrations) create your tables.
 - [Models](https://laravel.com/go/docs/0.x/models) give you the fields to build forms and tables from.
 - [Policies](https://laravel.com/go/docs/0.x/authorization) decide who may see and change a record.
+:::
+
+:::php
+- [Migrations](https://laravel.com/docs/13.x/migrations) create your tables.
+- [Models](https://laravel.com/docs/13.x/eloquent) give you the columns to build forms and tables from.
+- [Policies](https://laravel.com/docs/13.x/authorization) decide who may see and change a record.
 :::
