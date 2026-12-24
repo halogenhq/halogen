@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/core';
 import type { Notification } from './contract.gen';
+import { followMember } from './member-signal';
 import { toastPanelPath, toastTranslator } from './toast';
 import { isWriting } from './writes';
 
@@ -32,6 +33,7 @@ export function followSession(shown: SessionToasts): () => void {
     if (stopFollowing) return stopFollowing;
     toasts = shown;
     const stops = [
+        ...followMember(),
         router.on('httpException', ({ detail: { response } }) => {
             // Inertia's own page is the application's answer to a user who is logged in.
             if (response.status !== 401 || response.headers['x-inertia']) return;
