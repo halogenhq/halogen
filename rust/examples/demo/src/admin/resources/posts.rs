@@ -49,7 +49,7 @@ use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
     Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, PostTagPolicy, Publication, Role, Stage, Tag, User,
-    Visibility,
+    UserPolicy, Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor

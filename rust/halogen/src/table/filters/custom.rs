@@ -112,7 +112,7 @@ impl FilterInput {
             FilterValue::Fields(fields) if fields.keys().any(|field| self.access.is_locked(field)) => {
                 let mut fields = fields.clone();
                 fields.retain(|field, _| !self.access.is_locked(field));
-                (!fields.is_empty()).then(|| Cow::Owned(FilterValue::Fields(fields)))
+                (!fields.is_empty()).then_some(Cow::Owned(FilterValue::Fields(fields)))
             }
             value => Some(Cow::Borrowed(value)),
         }
