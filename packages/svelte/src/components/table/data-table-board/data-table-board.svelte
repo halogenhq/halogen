@@ -180,23 +180,21 @@
 {#snippet columnsOfCards()}
     {#each shownLanes as lane (lane.key)}
         <BoardLane {lane} shown={lists[lane.key]?.length ?? 0} {selects} {resource} {query} {loading} {onVisit}>
-            {#each root.state.lists[lane.key] ?? [] as key, index (key)}
-                {@const row = byKey.get(key)}
-                {#if row}
-                    <BoardItem
-                        state={row}
-                        column={lane.key}
-                        {index}
-                        label={recordTitle(resource, row.record)}
-                        isFixed={!canEdit(row)}
-                        {ordered}
-                        factsId={`${id}-facts-${key}`}
-                        {instructions}
-                        {controller}
-                        columns={cardColumns}
-                        {linkColumn}
-                    />
-                {/if}
+            <!-- By its card, which one that leaves keeps until it is gone. -->
+            {#each (root.state.lists[lane.key] ?? []).flatMap((key) => byKey.get(key) ?? []) as row, index (row.key)}
+                <BoardItem
+                    state={row}
+                    column={lane.key}
+                    {index}
+                    label={recordTitle(resource, row.record)}
+                    isFixed={!canEdit(row)}
+                    {ordered}
+                    factsId={`${id}-facts-${row.key}`}
+                    {instructions}
+                    {controller}
+                    columns={cardColumns}
+                    {linkColumn}
+                />
             {/each}
         </BoardLane>
     {/each}
