@@ -27,7 +27,7 @@ Two skills come with the packages that they describe, linked into `.agents/skill
 
 ## The workspace
 
-One npm workspace with one lock file covers `packages/*`, `rust/examples/demo`, `rust/examples/demo/plugins/redirects` and `conformance/browser`. Node's version is in `.node-version`, a dependency's in its manifest. Check a version at its registry, then `npm install <package> --workspace <name>`.
+One npm workspace with one lock file covers `packages/*`, `examples/forge/frontend`, `examples/forge/plugins/redirects` and `conformance/browser`. Node's version is in `.node-version`, a dependency's in its manifest. Check a version at its registry, then `npm install <package> --workspace <name>`.
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.
@@ -45,7 +45,7 @@ Core may depend on the core packages of Inertia and UI SDK, and on what draws no
 | Concern | Owner |
 |---|---|
 | Schema, page and shared props, records, flash, errors, query string, uploads, broadcasts, the assistant's stream and screens | `contract/v1`, which `npm run contract:types` writes into `contract.gen.ts` |
-| A host's or a plugin's component props | The `<name>.schema.json` beside the component, typed by its project's `types:halogen` |
+| A host's or a plugin's component props | The `<name>.schema.json` beside the component, typed by its project's `types:halogen`. `props:types` types those of The Forge and Shop, in `examples/*/schemas` |
 | Interface messages | Core's English keys and complete `en` and `vi` translations (D17, D82) |
 | Conditions, values, patches, requests, formats, storage, image and file rules, sanitizing | Core |
 | A keyboard or pointer behaviour that UI SDK lacks | A core primitive over `@ui-sdk/core`, drawn by the renderer |
@@ -365,7 +365,7 @@ Each backend embeds its own copy of the bundle, the catalogs, the stubs, the ico
 - **Yours,** such as the contract's and the generators' shared stubs. `node scripts/copies.mjs copy <source>` writes them, in the commit that changes the source.
 - `npm run copies` builds and writes CI's, `npm run copies:check` compares every copy with its source, and `npm run copies:restore` puts the committed ones back.
 
-Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to the other Forges. Keep application labels out of core's keys.
+Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages. The Forge's own column names and reworded messages are in `examples/forge/lang/overrides`, which the Rust and PHP Forges read in place and CI copies for Go's. Keep application labels out of core's keys.
 
 ## Checks
 

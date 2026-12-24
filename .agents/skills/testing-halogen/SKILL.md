@@ -208,7 +208,7 @@ Write a case from the provider's documented wire, never from what an implementat
 
 ## Feature tests in The Forge
 
-Each Forge has a test crate or package per area of the magazine. The [coverage map](../../../rust/examples/demo/README.md#coverage-map) names the test of each feature, and its Test helpers table the place where each helper is used. A change that adds, moves or removes a feature updates the map.
+Each Forge has a test crate or package per area of the magazine. The [coverage map](../../../examples/forge/README.md#coverage-map) names the test of each feature, and its Test helpers table the place where each helper is used. A change that adds, moves or removes a feature updates the map.
 
 | Rust areas in `rust/examples/demo/tests/` | What they hold |
 |---|---|

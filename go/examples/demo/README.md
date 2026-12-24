@@ -1,10 +1,11 @@
 # The Forge in Go
 
-The Forge is Halogen's reference application: a software magazine and its community, with a panel for the staff at `/admin` and a portal for the writers at `/write`. This directory is the Go Forge, on [Laravel Go](https://laravel.com/go). It seeds the same records as the Rust Forge in [`rust/examples/demo`](../../../rust/examples/demo/README.md), whose README holds what both Forges share:
+The Forge is Halogen's reference application: a software magazine and its community, with a panel for the staff at `/admin` and a portal for the writers at `/write`. This directory is the Go Forge, on [Laravel Go](https://laravel.com/go). [`examples/forge`](../../../examples/forge/README.md) holds what every Forge shares:
 
-- [the domain](../../../rust/examples/demo/README.md#the-domain), its roles and the publisher's two titles;
-- [the logins](../../../rust/examples/demo/README.md#logins), each with the password `password`;
-- [the coverage map](../../../rust/examples/demo/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language. A task in its Go column is the one that brings the row here.
+- [the domain](../../../examples/forge/README.md#the-domain), its roles and the publisher's two titles;
+- [the logins](../../../examples/forge/README.md#logins), each with the password `password`;
+- [the frontend](../../../examples/forge/README.md#building-the-frontend), which `public/build` links to;
+- [the coverage map](../../../examples/forge/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language. A task in its Go column is the one that brings the row here.
 
 The application is a module of its own (`replace halogenhq.dev/halogen => ../..`), and so is its Redirects plugin, in `plugins/redirects`.
 
@@ -29,8 +30,6 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 - The Redirects plugin reads `REDIRECTS_POST_PATH`, the path that the website serves posts under, and `REDIRECTS_SEARCH_CONSOLE_PROPERTY`.
 - `laravel halogen:doctor` checks the panels, their tables and their storage.
 
-`public/build` is a link to the Rust Forge's theme and asset module. [Building the theme](../../../rust/examples/demo/README.md#building-the-theme) says what builds them.
-
 ## Layout
 
 | Path | What it holds |
@@ -42,11 +41,12 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 | `stores` | Media, a record store over the articles' images |
 | `routes`, `handlers`, `events` | The website's home page, its login page, the email verification, a post's preview, a public post, the readers' comments and the 404 at any other address |
 | `services` | The application's own configuration, the address of the partners' feed |
-| `database/migrations`, `database/seeders` | The tables and the seed |
-| `lang` | The magazine's own words in Vietnamese, a copy of the Rust Forge's |
-| `resources` | The views of the website's pages and of the mails, and the magazine's wording of Halogen's messages, a copy of the Rust Forge's |
+| `database/migrations`, `database/seeders` | The tables and the seed, with its copy of `examples/forge/media` |
+| `public` | Links to the logos, the icons and the frontend's build in `examples/forge` |
+| `lang` | The magazine's own words in Vietnamese, CI's copy of `examples/forge/lang` |
+| `resources` | The views of the website's pages and of the mails, and the magazine's wording of Halogen's messages, CI's copy of `examples/forge/lang/overrides` |
 | `plugins/redirects` | The Redirects plugin with its migration, its embedded files and its tests |
-| `themes/forge` | The house style of both panels, a theme with the Rust Forge's stylesheet |
+| `themes/forge` | The house style of both panels, a theme with a copy of `examples/forge/theme/theme.css` |
 | `tests` | The application's tests, a package for each area of the magazine |
 | `bench` | The [benchmark](#running-the-benchmark) |
 
@@ -63,9 +63,9 @@ With another `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo
 - `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first seeded member of a role, past the second factor, and `tests.Hire` adds a member.
 - `tests/conformance` answers the shared cases of `conformance/http`, the walks over every resource among them. `known-missing.json` lists the ones that the Go Forge doesn't answer yet, and a listed case that passes fails the run.
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
-- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../rust/examples/demo/README.md#not-placed).
+- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../examples/forge/README.md#not-placed).
 
-A pull request runs them on PostgreSQL 19, and the night (`.github/workflows/nightly.yml`) on the other engines. `HALOGEN_LANGUAGE=go` runs [the browser scenarios](../../../rust/examples/demo/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
+A pull request runs them on PostgreSQL 19, and the night (`.github/workflows/nightly.yml`) on the other engines. `HALOGEN_LANGUAGE=go` runs [the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
 
 ## Running the benchmark
 

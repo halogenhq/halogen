@@ -4,7 +4,7 @@
 
 ## Run it
 
-Build the copies when the frontend changed, build the Forge, or install its packages with Composer in PHP, give it an `.env` with a key, and name a database that the run may empty. The config refuses to start without `DATABASE_URL`, read from the environment and never from `.env`, because it runs `migrate:fresh --seed --force`. [The Forge's README](../../../../rust/examples/demo/README.md#running-the-browser-scenarios) has the commands.
+Build the copies when the frontend changed, build the Forge, or install its packages with Composer in PHP, give it an `.env` with a key, and name a database that the run may empty. The config refuses to start without `DATABASE_URL`, read from the environment and never from `.env`, because it runs `migrate:fresh --seed --force`. [The Forge's README](../../../../examples/forge/README.md#running-the-browser-scenarios) has the commands.
 
 | Variable | What it sets |
 |---|---|

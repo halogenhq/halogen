@@ -1,10 +1,11 @@
 # The Forge in PHP
 
-The Forge is Halogen's reference application: a software magazine and its community. This directory is the PHP Forge, on [Laravel](https://laravel.com). It seeds the same records as the Rust Forge in [`rust/examples/demo`](../../../rust/examples/demo/README.md), whose README holds what every Forge shares:
+The Forge is Halogen's reference application: a software magazine and its community. This directory is the PHP Forge, on [Laravel](https://laravel.com). [`examples/forge`](../../../examples/forge/README.md) holds what every Forge shares:
 
-- [the domain](../../../rust/examples/demo/README.md#the-domain), its roles and the publisher's two titles;
-- [the logins](../../../rust/examples/demo/README.md#logins), each with the password `password`, and the second factors of the admin and the editor;
-- [the coverage map](../../../rust/examples/demo/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language.
+- [the domain](../../../examples/forge/README.md#the-domain), its roles and the publisher's two titles;
+- [the logins](../../../examples/forge/README.md#logins), each with the password `password`, and the second factors of the admin and the editor;
+- [the frontend](../../../examples/forge/README.md#building-the-frontend), which `public/build` links to;
+- [the coverage map](../../../examples/forge/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language.
 
 [P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves, and The Forge serves what it has: the staff's panel at `/admin`, the contributors' portal at `/write`, and the magazine's website, with its home page, its posts and the house style. The coverage map leaves the PHP cell of a missing feature empty.
 
@@ -39,13 +40,12 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
 | `app/Admin/Assistant` | The assistant's script, which answers its questions without a provider's key, from `resources/assistant/script.json`, a copy of `conformance/assistant/script.json` |
 | `plugins/redirects` | The Redirects plugin, a package of its own that Composer installs from its path |
-| `themes/forge` | The house style that both panels lay over their stylesheet, a copy of the Rust Forge's |
+| `themes/forge` | The house style that both panels lay over their stylesheet, a copy of `examples/forge/theme/theme.css` |
 | `routes/web.php`, `app/Http` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address. Their views are in `resources/views` |
 | `app/Events` | What the mailing and the website tell the panel's lists |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
-| `lang/vi.json`, `resources/messages` | The magazine's own words in Vietnamese, and what it calls its columns and reworded messages. CI copies both from the Rust Forge |
-| `public/build` | A link to the build of the components and the theme that every Forge shares, from `rust/examples/demo/resources` |
-| `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
+| `lang/vi.json`, `public` | Links to the magazine's words in Vietnamese, its logos and icons, and the build of its components and theme, in `examples/forge`. The panels read what the magazine calls its columns from `examples/forge/lang/overrides` |
+| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk. The files that the records name are in `examples/forge/media` |
 | `config` | The partners' feed, whose address is `PARTNER_FEED_URL`, the GitHub login's `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, whose callback is `/admin/auth/github/callback`, the assistant's `AI_PROVIDER`, the public demo's `DEMO_*`, and the posts whose links the Redirects plugin keeps |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
@@ -84,7 +84,7 @@ npx playwright test --project='*-chromium'
 npm run trace
 ```
 
-`server-rendering.spec.ts` doesn't run, since the PHP implementation renders no page on the server. [The Rust Forge's README](../../../rust/examples/demo/README.md#running-the-browser-scenarios) has the ports and the other variables.
+`server-rendering.spec.ts` doesn't run, since the PHP implementation renders no page on the server. [The shared README](../../../examples/forge/README.md#running-the-browser-scenarios) has the ports and the other variables.
 
 ## Running the benchmark
 

@@ -19,7 +19,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `react` | The React renderer's package, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects it with `.Renderer(react.New())` |
 | `internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
 | `halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
-| `examples/demo` | The Forge, on the Rust Forge's domain and seed, with its plugin in `plugins/redirects`. It links the theme and asset module that the Rust Forge builds |
+| `examples/demo` | The Forge, with its plugin in `plugins/redirects`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
 | `examples/shop` | Shop, with the docs' samples between `//#region` markers |
 | `testdata` | Programs that the compiler must refuse, which the root package's tests build |
 | `tools` | The module that pins golangci-lint and govulncheck |
