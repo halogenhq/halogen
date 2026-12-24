@@ -24,7 +24,7 @@ $seed = function (): void {
     $disk = Storage::disk('local');
     $disk->deleteDirectory('posts');
     foreach (['room' => 'hanoi-1.jpg', 'crowd' => 'hanoi-2.jpg'] as $name => $photo) {
-        $disk->put("posts/hanoi-meetup-{$name}.jpg", (string) file_get_contents(database_path("seeders/media/venues/{$photo}")));
+        $disk->put("posts/hanoi-meetup-{$name}.jpg", (string) file_get_contents(base_path("../../../examples/forge/media/venues/{$photo}")));
     }
 };
 beforeEach($seed);

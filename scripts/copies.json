@@ -138,6 +138,11 @@
         "writer": "author"
     },
     {
+        "source": "examples/forge/media",
+        "targets": { "go": "go/examples/demo/database/seeders/media" },
+        "writer": "author"
+    },
+    {
         "source": "rust/halogen/src/console/stubs/plugin",
         "targets": { "go": "go/console/stubs/plugin", "php": "php/stubs/plugin" },
         "writer": "author"

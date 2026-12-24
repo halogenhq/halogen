@@ -21,7 +21,7 @@ use crate::{input, meetup};
 
 type PhotosPage = MediaResource<User>;
 
-const STAGE: &[u8] = include_bytes!("../../database/seeders/media/meetups/stage.jpg");
+const STAGE: &[u8] = include_bytes!("../../../../../examples/forge/media/meetups/stage.jpg");
 
 /// The seed's photo of a stage, added to `meetup` as the seed adds it.
 async fn stage(meetup: &Meetup) -> laravel::Result<Media> {

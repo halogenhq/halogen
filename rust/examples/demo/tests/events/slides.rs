@@ -21,7 +21,7 @@ use crate::{input, meetup};
 /// A deck called `name`: the seed's own, since the field checks that its content is a PDF.
 fn deck(name: &str) -> Attachment {
     Attachment::from_data(
-        include_bytes!("../../database/seeders/media/slides/shipping-rust.pdf").as_slice(),
+        include_bytes!("../../../../../examples/forge/media/slides/shipping-rust.pdf").as_slice(),
         name,
     )
 }

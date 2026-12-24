@@ -193,19 +193,19 @@ const WRITERS: [&str; 4] = [
 const COVERS: [(&str, &[u8]); 4] = [
     (
         "covers/rust-release.jpg",
-        include_bytes!("media/covers/rust-release.jpg"),
+        include_bytes!("../../../../../examples/forge/media/covers/rust-release.jpg"),
     ),
     (
         "covers/postgres-tuning.jpg",
-        include_bytes!("media/covers/postgres-tuning.jpg"),
+        include_bytes!("../../../../../examples/forge/media/covers/postgres-tuning.jpg"),
     ),
     (
         "covers/react-server.jpg",
-        include_bytes!("media/covers/react-server.jpg"),
+        include_bytes!("../../../../../examples/forge/media/covers/react-server.jpg"),
     ),
     (
         "covers/hanoi-meetup.jpg",
-        include_bytes!("media/covers/hanoi-meetup.jpg"),
+        include_bytes!("../../../../../examples/forge/media/covers/hanoi-meetup.jpg"),
     ),
 ];
 
@@ -214,11 +214,11 @@ const COVERS: [(&str, &[u8]); 4] = [
 const ARTICLE_IMAGES: [(&str, &[u8]); 2] = [
     (
         "posts/hanoi-meetup-room.jpg",
-        include_bytes!("media/venues/hanoi-1.jpg"),
+        include_bytes!("../../../../../examples/forge/media/venues/hanoi-1.jpg"),
     ),
     (
         "posts/hanoi-meetup-crowd.jpg",
-        include_bytes!("media/venues/hanoi-2.jpg"),
+        include_bytes!("../../../../../examples/forge/media/venues/hanoi-2.jpg"),
     ),
 ];
 

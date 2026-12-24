@@ -20,12 +20,12 @@ final class MediaSeeder extends Seeder
     public function run(): void
     {
         foreach (self::DISKS as $directory => $disk) {
-            foreach (Finder::create()->files()->in(__DIR__."/media/{$directory}") as $file) {
+            foreach (Finder::create()->files()->in(base_path("../../../examples/forge/media/{$directory}")) as $file) {
                 Storage::disk($disk)->putFileAs($directory, new File($file->getPathname()), $file->getFilename());
             }
         }
         foreach (self::ARTICLE_IMAGES as $name => $photo) {
-            Storage::disk('local')->putFileAs('posts', new File(__DIR__."/media/{$photo}"), $name);
+            Storage::disk('local')->putFileAs('posts', new File(base_path("../../../examples/forge/media/{$photo}")), $name);
         }
     }
 }

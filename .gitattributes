@@ -23,6 +23,7 @@
 /php/resources/dev-mcp/*.json linguist-generated
 /php/resources/lang/*.json linguist-generated
 /go/examples/demo/admin/script.json linguist-generated
+/go/examples/demo/database/seeders/media/** linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
 /php/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated

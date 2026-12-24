@@ -22,7 +22,7 @@ function member(Role $role): User
 /** A photo as a browser sends it, whose type the server reads from its content. */
 function photo(): UploadedFile
 {
-    return new UploadedFile(database_path('seeders/media/venues/hanoi-1.jpg'), 'Main hall.jpg', 'image/jpeg', test: true);
+    return new UploadedFile(base_path('../../../examples/forge/media/venues/hanoi-1.jpg'), 'Main hall.jpg', 'image/jpeg', test: true);
 }
 
 it('shows no licensed cover to the freelancer who lists the post', function () {
@@ -88,7 +88,7 @@ it("shows a venue's photos and facts beside the meetups held there", function ()
 it("keeps a writer's abandoned drafts under 64 MB", function () {
     Storage::fake('local');
     actingAs(member(Role::Editor));
-    $send = fn () => post('/admin/forge/uploads?resource=posts&field=cover', ['file' => new UploadedFile(database_path('seeders/media/covers/hanoi-meetup.jpg'), 'cover.jpg', test: true)], ['Accept' => 'application/json']);
+    $send = fn () => post('/admin/forge/uploads?resource=posts&field=cover', ['file' => new UploadedFile(base_path('../../../examples/forge/media/covers/hanoi-meetup.jpg'), 'cover.jpg', test: true)], ['Accept' => 'application/json']);
     $send()->assertOk();
     $disk = Storage::disk('local');
     $disk->put($disk->allFiles('halogen-tmp')[0].'-draft', str_repeat('.', 64 * 1024 * 1024 - 1));

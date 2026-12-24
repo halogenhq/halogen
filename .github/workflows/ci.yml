@@ -62,15 +62,16 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - 'scripts/**'
-            # What the other languages' Forges read of the Rust one.
+            # What every language's Forge reads or serves.
             forge: &forge
+              - 'examples/forge/**'
               - 'rust/examples/demo/{lang,plugins,resources,themes}/**'
               - 'rust/examples/demo/package.json'
               - 'rust/examples/demo/vite.halogen.config.ts'
             copies:
               - *shared
               - 'conformance/browser/**'
-              - '{rust,go,php}/**'
+              - '{examples,rust,go,php}/**'
             frontend:
               - *shared
               - *forge
@@ -79,9 +80,11 @@ jobs:
               - '{.oxlintrc.json,knip.jsonc,.node-version}'
             rust-lint:
               - *workflow
+              - *forge
               - 'rust/**'
             rust-test:
               - *shared
+              - *forge
               - 'rust/**'
             go-lint:
               - *workflow

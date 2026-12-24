@@ -15,7 +15,7 @@ final class PublicationSeeder extends Seeder
 
     public function run(): void
     {
-        Storage::disk('public')->put('publications/forge.svg', File::get(public_path('logo-mark.svg')));
+        Storage::disk('public')->put('publications/forge.svg', File::get(base_path('../../../examples/forge/media/publications/forge.svg')));
         $forge = Publication::query()->create([
             'name' => 'The Forge',
             'slug' => 'forge',

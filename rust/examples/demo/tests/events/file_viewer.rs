@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use crate::meetup;
 use crate::support::{forge, staff};
 
-const DECK: &[u8] = include_bytes!("../../database/seeders/media/slides/shipping-rust.pdf");
-const PHOTO: &[u8] = include_bytes!("../../database/seeders/media/venues/hanoi-1.jpg");
+const DECK: &[u8] = include_bytes!("../../../../../examples/forge/media/slides/shipping-rust.pdf");
+const PHOTO: &[u8] = include_bytes!("../../../../../examples/forge/media/venues/hanoi-1.jpg");
 
 async fn slides(app: &Application, meetup: &Meetup) -> laravel::Result<Value> {
     let forge = forge().await?;

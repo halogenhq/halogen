@@ -38,8 +38,14 @@ const VENUES: [Place; 4] = [
         amenities: &[Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
         details: &[("Door code", "2468#"), ("Wi-Fi", "Forge-Guest"), ("Contact", "Chi Vo")],
         photos: [
-            ("venues/hanoi-1.jpg", include_bytes!("media/venues/hanoi-1.jpg")),
-            ("venues/hanoi-2.jpg", include_bytes!("media/venues/hanoi-2.jpg")),
+            (
+                "venues/hanoi-1.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/hanoi-1.jpg"),
+            ),
+            (
+                "venues/hanoi-2.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/hanoi-2.jpg"),
+            ),
         ],
         location: Location {
             lat: 21.0245,
@@ -62,8 +68,14 @@ const VENUES: [Place; 4] = [
         ],
         details: &[("Contact", "Front desk, ground floor"), ("Wi-Fi", "Assembly-Events")],
         photos: [
-            ("venues/saigon-1.jpg", include_bytes!("media/venues/saigon-1.jpg")),
-            ("venues/saigon-2.jpg", include_bytes!("media/venues/saigon-2.jpg")),
+            (
+                "venues/saigon-1.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/saigon-1.jpg"),
+            ),
+            (
+                "venues/saigon-2.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/saigon-2.jpg"),
+            ),
         ],
         location: Location {
             lat: 10.7731,
@@ -81,8 +93,14 @@ const VENUES: [Place; 4] = [
         amenities: &[Amenity::Wifi, Amenity::Parking],
         details: &[("Door code", "1357"), ("Wi-Fi", "HanRiver")],
         photos: [
-            ("venues/da-nang-1.jpg", include_bytes!("media/venues/da-nang-1.jpg")),
-            ("venues/da-nang-2.jpg", include_bytes!("media/venues/da-nang-2.jpg")),
+            (
+                "venues/da-nang-1.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/da-nang-1.jpg"),
+            ),
+            (
+                "venues/da-nang-2.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/da-nang-2.jpg"),
+            ),
         ],
         location: Location {
             lat: 16.0678,
@@ -100,8 +118,14 @@ const VENUES: [Place; 4] = [
         amenities: &[Amenity::Wifi, Amenity::Projector, Amenity::StepFreeAccess],
         details: &[("Contact", "Level 3 reception"), ("Wi-Fi", "Commons-Guest")],
         photos: [
-            ("venues/singapore-1.jpg", include_bytes!("media/venues/singapore-1.jpg")),
-            ("venues/singapore-2.jpg", include_bytes!("media/venues/singapore-2.jpg")),
+            (
+                "venues/singapore-1.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/singapore-1.jpg"),
+            ),
+            (
+                "venues/singapore-2.jpg",
+                include_bytes!("../../../../../examples/forge/media/venues/singapore-2.jpg"),
+            ),
         ],
         location: Location {
             lat: 1.2789,
@@ -143,7 +167,7 @@ struct Event {
 
 const SLIDES: (&str, &[u8]) = (
     "slides/shipping-rust.pdf",
-    include_bytes!("media/slides/shipping-rust.pdf"),
+    include_bytes!("../../../../../examples/forge/media/slides/shipping-rust.pdf"),
 );
 
 /// The name that the first meetup's deck had on its speaker's computer.
@@ -160,12 +184,12 @@ const PHOTOS: [(usize, &[Photo]); 2] = [
             (
                 "Lan Phan on stage",
                 "stage.jpg",
-                include_bytes!("media/meetups/stage.jpg"),
+                include_bytes!("../../../../../examples/forge/media/meetups/stage.jpg"),
             ),
             (
                 "A full house",
                 "audience.jpg",
-                include_bytes!("media/meetups/audience.jpg"),
+                include_bytes!("../../../../../examples/forge/media/meetups/audience.jpg"),
             ),
         ],
     ),
@@ -174,7 +198,7 @@ const PHOTOS: [(usize, &[Photo]); 2] = [
         &[(
             "Tuning at the tables",
             "workshop.jpg",
-            include_bytes!("media/meetups/workshop.jpg"),
+            include_bytes!("../../../../../examples/forge/media/meetups/workshop.jpg"),
         )],
     ),
 ];

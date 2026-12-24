@@ -64,7 +64,10 @@ const STAFF: [Member; 7] = [
         locale: "en",
         timezone: None,
         bio: Some("Staff writer on databases and the web."),
-        avatar: Some(("avatars/an-pham.png", include_bytes!("media/avatars/an-pham.png"))),
+        avatar: Some((
+            "avatars/an-pham.png",
+            include_bytes!("../../../../../examples/forge/media/avatars/an-pham.png"),
+        )),
         verified: true,
         app_authentication_secret: None,
         recovery_code: None,
@@ -76,7 +79,10 @@ const STAFF: [Member; 7] = [
         locale: "vi",
         timezone: None,
         bio: Some("Freelance writer in Da Nang, on Rust and WebAssembly."),
-        avatar: Some(("avatars/bao-le.png", include_bytes!("media/avatars/bao-le.png"))),
+        avatar: Some((
+            "avatars/bao-le.png",
+            include_bytes!("../../../../../examples/forge/media/avatars/bao-le.png"),
+        )),
         verified: true,
         app_authentication_secret: None,
         recovery_code: None,

@@ -12,10 +12,10 @@ use laravel::testing::prelude::*;
 use crate::support::staff;
 
 /// A photo of the Hanoi meetup's room.
-pub const ROOM: &[u8] = include_bytes!("../../database/seeders/media/venues/hanoi-1.jpg");
+pub const ROOM: &[u8] = include_bytes!("../../../../../examples/forge/media/venues/hanoi-1.jpg");
 
 /// A photo of the Saigon meetup's stage.
-pub const STAGE: &[u8] = include_bytes!("../../database/seeders/media/venues/saigon-1.jpg");
+pub const STAGE: &[u8] = include_bytes!("../../../../../examples/forge/media/venues/saigon-1.jpg");
 
 /// The folder as writers leave it: a photo attached twice under two names, which tie on their size,
 /// another photo, and files that aren't the library's images, beside a licensed cover outside it.
