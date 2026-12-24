@@ -6,7 +6,7 @@ related:
   - users/login
   - users/registration
   - users/profile
-  - production/queues-and-files
+  - ai-and-api/access-tokens
   - reference/events
 api:
   rust: halogen::Panel::password_reset
@@ -58,6 +58,22 @@ The link works once, for 60 minutes. After that, the page offers to send another
 When the password is saved, the user is logged out :rust[everywhere else]:go[everywhere else]:php[of the panel on every device] and returns to the login page.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.]
 
 A network may send the first form twice a minute. It may also send the second one twice a minute, and so may one address.
+
+### Access tokens and connected apps
+
+A reset also ends the user's [access tokens](../ai-and-api/access-tokens.md) and disconnects their [connected apps](../ai-and-api/oauth.md). This covers every panel :rust[with the same user type]:go[with the same user type]:php[that these users log in to], not only the one with the reset page. A script or an app is refused at its next call, and it can't renew its access.
+
+Why? People often reset a password because someone else got into their account. That person may have created a token of their own, which would keep working after the password changed.
+
+If anything ended, the login page tells the user: "Your personal access tokens and connected clients have stopped working. Set up again the ones you still need." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
+
+[Changing the password](profile.md#changing-the-password) on the profile keeps them, because the user has just typed their old password.
+
+:::warning
+Halogen only does this for a reset on the panel's own page. If your application has another reset page, or lets an admin set a colleague's password, [revoke the tokens in your code](../ai-and-api/access-tokens.md#revoking-tokens-in-code).
+:::
+
+If a script must keep working whatever happens to a colleague's password, create its token as a user made for that script.
 
 ## Changing the forms
 

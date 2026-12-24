@@ -399,9 +399,9 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 | Event | Sent when | Holds |
 |---|---|---|
 | `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`, `ip`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`, `IP`]:php[`actor`, `token`, `name`, `abilities`, `tenants`, `expiresAt`, `ip`] |
-| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`]:php[`actor`, `user`, `token`, `name`, `ip`] |
+| `AccessTokenRevoked` | Someone revokes a token, or a password reset ends it. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`]:php[`actor`, `user`, `token`, `name`, `ip`] |
 | :rust[`AiClientAuthorized`]:go[`ClientAuthorized`]:php[`AiClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `name`, `grant`, `issuer`, `ip`]:go[`Actor`, `Client`, `Name`, `Grant`, `Issuer`, `IP`]:php[`actor`, `client`, `name`, `abilities`, `tenants`, `issuer`, `ip`] |
-| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`]:php[`actor`, `user`, `client`, `name`, `ip`] |
+| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app, or a password reset does. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`]:php[`actor`, `user`, `client`, `name`, `ip`] |
 | :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`]:php[`actor`, `client`, `name`, `added`, `tenants`, `ip`] |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`]:php[`issuer`, `client`, `reason`, `ip`] |
 

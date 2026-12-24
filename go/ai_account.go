@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -634,4 +635,58 @@ func (p *panel) disconnect(r *web.Request, user string) *web.Response {
 	NewNotification(p.trans(r, "ai.clients.revoked", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
+}
+
+// Those of panels that keep access tokens or connected clients of p's users.
+func (p *panel) accessKeepers(panels *registry.Panels) []*panel {
+	var keepers []*panel
+	for _, registered := range panels.All() {
+		if keeper, ok := registered.(*panel); ok && keeper.users.Type() == p.users.Type() && keeper.keepsAIAccess() {
+			keepers = append(keepers, keeper)
+		}
+	}
+
+	return keepers
+}
+
+// endAccessOf ends the user's access tokens and connected clients in p, and reports whether they had any.
+func (p *panel) endAccessOf(r *web.Request, user string) (bool, error) {
+	// For p's activity log, whichever panel serves the request.
+	r = r.WithContext(context.WithValue(r.Context(), panelKey{}, p))
+	ended := false
+	if p.ai.tokens != nil {
+		tokens, err := p.ai.tokens.List(r, p.channelPath(), user)
+		if err != nil {
+			return false, err
+		}
+		for _, token := range tokens {
+			if !token.ExpiresAt.After(date.Now(r)) {
+				continue
+			}
+			revoked, err := p.ai.tokens.Revoke(r, p.channelPath(), user, user, token.ID)
+			if err != nil {
+				return false, err
+			}
+			ended = ended || revoked
+		}
+	}
+	if p.ai.oauth != nil {
+		connections, err := p.ai.oauth.Connections(r, user)
+		if err != nil {
+			return false, err
+		}
+		for _, connection := range connections {
+			// A client connected to both servers is listed twice, and gone at its second.
+			disconnected, err := p.ai.oauth.Disconnect(r, user, connection.ID)
+			if err != nil {
+				return false, err
+			}
+			if disconnected != nil {
+				p.dispatchAI(r, ai.ClientRevoked{Actor: user, User: user, Client: disconnected.ClientID, Name: disconnected.Name})
+				ended = true
+			}
+		}
+	}
+
+	return ended, nil
 }

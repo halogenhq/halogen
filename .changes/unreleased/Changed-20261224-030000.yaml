@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A password reset ends the user''s access tokens and connected clients in every panel of their user type, and tells them. A change of the password on the profile keeps both.'
+time: 2026-12-24T03:00:00.000000+07:00
