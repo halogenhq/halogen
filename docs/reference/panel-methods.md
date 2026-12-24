@@ -128,7 +128,7 @@ These methods change the login page and the pages around it:
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | Remove the button that shows a password. |
-| [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | Send a link to users who forgot theirs. |
+| [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | Use forms of your own. |
 | [Sign-up](../users/registration.md) | `registration` | `Registration` | Let people create an account. |
 | [Email check](../users/registration.md#email-verification) | `email_verification` | `EmailVerification` | Ask users to confirm their address. |

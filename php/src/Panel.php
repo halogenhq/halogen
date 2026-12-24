@@ -489,7 +489,10 @@ final class Panel
         return $this;
     }
 
-    /** Emails a link to a user who forgot their password. The users' model is Laravel's `CanResetPassword`. */
+    /**
+     * Emails a link to a user who forgot their password. A reset ends their access tokens and connected clients in every
+     * panel, and a change on the profile keeps them. The users' model is Laravel's `CanResetPassword`.
+     */
     public function passwordReset(): self
     {
         return $this->passwordResetPages(RequestPasswordReset::class, ResetPassword::class);

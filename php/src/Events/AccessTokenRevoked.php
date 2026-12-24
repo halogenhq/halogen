@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Events;
 
-/** A user revoked a personal access token, theirs or one of the user's whose page they opened. */
+/** A user revoked a personal access token, theirs or one of the user's whose page they opened, or ended theirs with a password reset. */
 final readonly class AccessTokenRevoked
 {
     /**
