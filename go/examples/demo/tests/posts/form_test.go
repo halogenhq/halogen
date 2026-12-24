@@ -256,7 +256,7 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 		t.Errorf("the stage is %v", stage)
 	}
 	// One enum gives the buttons their labels, colors and icons.
-	if !is(t, stage["colors"], `{"pitch": "gray", "draft": "gray", "in_review": "warning", "ready": "success"}`) ||
+	if !is(t, stage["colors"], `{"pitch": "gray", "draft": "info", "in_review": "warning", "ready": "success"}`) ||
 		!is(t, stage["icons"], `{"pitch": "lightbulb", "draft": "pencil-line", "in_review": "scan-eye", "ready": "circle-check"}`) {
 		t.Errorf("the stage's buttons are colored %v with icons %v", stage["colors"], stage["icons"])
 	}
