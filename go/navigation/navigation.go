@@ -23,17 +23,12 @@ import (
 // English, and which shows in the order that
 // the panel declares its groups.
 type Group struct {
-	groupBinding
-
 	bound bind.NavigationGroup
 }
 
 // NewGroup returns the group labeled label. An item joins it by the same words.
 func NewGroup[T i18n.Words](label T) *Group {
-	group := &Group{bound: bind.NavigationGroup{Label: i18n.LabelOf(label)}}
-	group.groupBinding = bind.NavigationGroupOf(&group.bound)
-
-	return group
+	return &Group{bound: bind.NavigationGroup{Label: i18n.LabelOf(label)}}
 }
 
 // Icon sets the icon that stands for the group in a sidebar collapsed to its
@@ -71,7 +66,6 @@ type Item struct {
 // Their own names keep the bindings' and the binders' types out of the
 // documentation.
 type (
-	groupBinding       = bind.NavigationGroupBinding
 	itemBinding        = bind.NavigationItemBinding
 	itemsBinding       = bind.NavigationItemsBinding
 	menuItemBinding    = bind.MenuItemBinding

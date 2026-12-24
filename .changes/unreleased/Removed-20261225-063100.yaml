@@ -1,0 +1,3 @@
+kind: Removed
+body: 'Go: `*navigation.Group` has no `BindGroup`, which returned a type of an internal package.'
+time: 2026-12-25T06:31:00.000000+07:00

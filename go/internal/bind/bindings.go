@@ -286,17 +286,6 @@ func (b ParentItemBinding) BindParentItem() NavigationTarget {
 	return NavigationTarget{Member: b.member}
 }
 
-// NavigationGroupBinding is the group that a navigation.Group holds.
-type NavigationGroupBinding struct{ group *NavigationGroup }
-
-// NavigationGroupOf returns the binding of group.
-func NavigationGroupOf(group *NavigationGroup) NavigationGroupBinding {
-	return NavigationGroupBinding{group}
-}
-
-// BindGroup returns the group as the panel reads it.
-func (b NavigationGroupBinding) BindGroup() *NavigationGroup { return b.group }
-
 // NavigationItemBinding is the item that a navigation.Item holds.
 type NavigationItemBinding struct{ item *NavigationItem }
 
