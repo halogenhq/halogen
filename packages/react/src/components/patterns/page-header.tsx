@@ -135,7 +135,7 @@ export function PageHeader({
     return (
         <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
             {breadcrumbs}
-            <div className="empty:hidden">{beforeHeading}</div>
+            {beforeHeading}
             {/* The actions' share of the row is the same however many fit, since their toolbar measures it. */}
             <div className={cn(joins && 'flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3')}>
                 <div
@@ -174,7 +174,7 @@ export function PageHeader({
                 </div>
                 {joins && <div className="max-w-full min-w-0">{filters}</div>}
             </div>
-            <div className="empty:hidden">{afterHeading}</div>
+            {afterHeading}
             {filters && !joins && <div className="min-w-0 pt-3">{filters}</div>}
         </div>
     );
