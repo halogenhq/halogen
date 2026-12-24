@@ -138,12 +138,17 @@ test.describe.serial('a screen for the team', () => {
         const chart = page.getByRole('region', { name: 'Every published post, by section', exact: true });
         const latest = page.getByRole('region', { name: 'The latest', exact: true });
         await expect(chart).toBeVisible();
-        const [top, bottom] = [await chart.boundingBox(), await latest.boundingBox()];
-        expect(bottom!.y, 'the table comes under the half-width chart').toBeGreaterThanOrEqual(top!.y + top!.height);
-        expect(top!.width, 'the chart takes the whole width').toBeGreaterThan(PHONE.width * 0.8);
         await expect(
             latest.getByRole('list', { name: 'The latest', exact: true }).getByRole('listitem').first(),
         ).toBeVisible();
+        // The two boxes are read one after the other, and the parts above them may still load between the two.
+        await expect(async () => {
+            const [top, bottom] = [await chart.boundingBox(), await latest.boundingBox()];
+            expect(bottom!.y, 'the table comes under the half-width chart').toBeGreaterThanOrEqual(
+                top!.y + top!.height,
+            );
+            expect(top!.width, 'the chart takes the whole width').toBeGreaterThan(PHONE.width * 0.8);
+        }).toPass({ timeout: 5000 });
         await page.getByRole('button', { name: en['actions.more'], exact: true }).click();
         for (const item of await page.getByRole('menu').getByRole('menuitemcheckbox').all()) {
             expect(await linesOf(item), 'the menu is as wide as its items').toBe(1);
