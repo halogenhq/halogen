@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ScanToShipProps",
+    "description": "What the `ScanToShip` page receives.",
+    "type": "object",
+    "properties": {
+        "shipped": {
+            "description": "The orders shipped in the last 12 hours, the latest first.",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer" },
+                    "url": { "description": "The order's View page.", "type": "string" }
+                },
+                "required": ["number", "url"],
+                "additionalProperties": false
+            }
+        },
+        "shipUrl": {
+            "description": "Where the component posts each number that the scanner reads.",
+            "type": "string"
+        }
+    },
+    "required": ["shipped", "shipUrl"],
+    "additionalProperties": false
+}

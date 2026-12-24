@@ -337,7 +337,7 @@ php artisan make:halogen-page ScanToShip --custom
 ```
 :::
 
-With `--element`, you get a [custom element](../customization/custom-elements.md) instead of a React component.
+With `--element`, you get a [custom element](../customization/custom-elements.md) instead of a component for the panel's renderer.
 
 In this example, a packer scans a parcel and the page ships the order:
 
@@ -447,11 +447,7 @@ Then receive it in `Props`. Keep the values within limits, since anyone can edit
 
 Register the component under the name that the page gives. Don't start the name with `Halogen/`, which is for Halogen's own pages. You write this in the [frontend module](../customization/custom-components.md) of your application:
 
-```ts
-import { registerHalogenPage } from '@halogenhq/core/registry';
-
-registerHalogenPage('ScanToShip', () => import('./pages/scan-to-ship'));
-```
+::include[../../packages/{renderer}/samples/panels/custom-pages/halogen-extensions.{ext}]{meta='title="resources/js/halogen-extensions.{ext}"'}
 
 The panel also has to know which file holds the component. Name it once, using the :rust[`pages`]:go[`Pages`]:php[`pages`] method of an asset module:
 
@@ -463,22 +459,9 @@ The panel also has to know which file holds the component. Name it once, using t
 
 If no asset module names the component, the :rust[application]:go[application]:php[panel] doesn't start.
 
-The component finds your data under `props`. This one lists the orders that were shipped. To ship another, it would send the number to `props.shipUrl`:
+The component finds your data under `props`, whose type comes from [the JSON Schema beside it](../customization/custom-components.md#draw). This one lists the orders that were shipped. To ship another, it would send the number to `props.shipUrl`:
 
-```tsx
-import type { CustomPage } from '@halogenhq/react';
-import type { ScanToShipProps } from '../scan-to-ship.schema';
-
-const ScanToShip: CustomPage<ScanToShipProps> = ({ props }) => (
-    <ul>{props.shipped.map(order => <li key={order.number}>{order.number}</li>)}</ul>
-);
-
-ScanToShip.layout = ({ title, maxContentWidth }) => ({
-    title, maxContentWidth, breadcrumbs: [{ title }],
-});
-
-export default ScanToShip;
-```
+::include[../../packages/{renderer}/samples/panels/custom-pages/halogen/pages/scan-to-ship.{ext}]{meta='title="resources/js/halogen/pages/scan-to-ship.{ext}"'}
 
 Then build the module:
 

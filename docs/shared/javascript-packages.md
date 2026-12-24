@@ -1,29 +1,29 @@
 ---
 title: JavaScript Packages
-description: Use Halogen's npm packages in your components, for types, requests, dates and the controls of the panel.
+description: Use the types and functions of Halogen's npm packages, for requests, records, numbers, dates and the registry.
 type: reference
 related:
   - shared/element-contract
   - shared/renderer-contract
   - customization/custom-components
-  - customization/design-tokens
+  - customization/panel-controls
 ---
 
 ## Introduction
 
-Halogen has three npm packages. You need them when you write a component, a page, a plugin or a renderer:
+You need Halogen's npm packages when you write a component, a page, a plugin or a renderer:
 
 | Package | Holds |
 |---|---|
-| `@halogenhq/core` | Types and logic that work with any framework. |
-| `@halogenhq/react` | The components and hooks that the panel itself uses, for React. |
+| `@halogenhq/core` | Types and logic that work with any framework. This page describes it. |
+| The package of a renderer | The [controls and hooks](../customization/panel-controls.md) that the panel itself uses. |
 | `@halogenhq/conformance` | [Tests](index.md#frontend-conformance) for a renderer or for the elements of a plugin. |
 
 Use the same release as your Halogen server. If you build an [asset module](element-contract.md#asset-module-contract), leave the imports of the [import map](renderer-contract.md#the-import-map) out of the build. The panel gives your module its own copy of them. Build everything else into your module. For example, `@halogenhq/core` is in the map, but `@halogenhq/core/formatted-date` isn't.
 
-## @halogenhq/core [#core]
+## The core package [#core]
 
-This package never imports a UI framework. The [main entry](https://github.com/halogenhq/halogen/blob/main/packages/core/src/index.ts) holds what most components need, and the [other entries](#other-entries) hold one feature each.
+`@halogenhq/core` never imports a UI framework. Its [main entry](https://github.com/halogenhq/halogen/blob/main/packages/core/src/index.ts) holds what most components need, and the [other entries](#other-entries) hold one feature each.
 
 ### Types
 
@@ -248,187 +248,3 @@ Import a feature from its own entry, such as `@halogenhq/core/upload`. A page th
 | Messages | `lang/en.json`, `lang/vi.json` |
 
 A plugin that uses Tailwind classes imports `plugin.css`. [Styling the plugin](../plugins/build-a-plugin.md#styling-the-plugin) shows how.
-
-## @halogenhq/react [#react]
-
-This package has the controls that the panel itself is made of. A component that uses them looks like the rest of the panel, and follows its theme, its density and dark mode:
-
-```tsx {title="resources/js/halogen/components/low-stock.tsx"}
-import type { CustomWidgetProps } from '@halogenhq/core';
-import { ActionButton, Section, StatusBadge } from '@halogenhq/react';
-
-type LowStockProps = { products: { name: string; units: number }[] };
-
-export default function LowStock({ data }: CustomWidgetProps<LowStockProps>) {
-    return <Section title="Low stock" actions={<ActionButton view="link">Order more</ActionButton>}>
-        <ul>
-            {data.products.map(({ name, units }) => <li key={name}>
-                {name} <StatusBadge color="warning">{units}</StatusBadge>
-            </li>)}
-        </ul>
-    </Section>;
-}
-```
-
-Everything comes from [one entry](https://github.com/halogenhq/halogen/blob/main/packages/react/src/index.ts). It needs React 19 and Inertia's React adapter.
-
-### Controls
-
-The package exports the basic controls, such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of [shadcn/ui](https://ui.shadcn.com/docs/components).
-
-On top of these, it has the larger pieces of a panel:
-
-| Component | Use it for |
-|---|---|
-| `PageHeader` | The title of a page, with its buttons. |
-| `Section` | A titled part of a page. |
-| `DescriptionList` | Names and values, as on a View page. |
-| `Toolbar` | A row of tools above a table. |
-| `FilterButton`, `FilterChips` | Opening filters, and showing the active ones. |
-| `SelectionBar` | What a user may do with the rows they selected. Its place gives it a height, as a table's header does. |
-| `StickyActionBar` | The buttons of a long form, which stay in view. |
-| `Banner`, `EmptyState`, `StatusBadge` | A message, a list without content, and a state. Use `size="compact"` for an `EmptyState` in a small area. |
-| `ResponsiveDialog`, `ResponsiveDialogContent` | A dialog that becomes a sheet on a phone. |
-| `DialogContent`, `SheetContent` | The content of a dialog or a sheet that you choose yourself. |
-| `ActionButton` | A button that looks like an action. |
-| `Icon`, `UnknownComponent` | An icon by its name, and the notice for a missing component. |
-
-### Sections
-
-`Section` accepts these props:
-
-| Prop | Does |
-|---|---|
-| `title`, `description`, `icon` | Fill in the header. |
-| `actions`, `footer` | Add content at the end of the header and below the content. |
-| `variant` | `card` by default. `compact` has less space, and `flat` has no frame. |
-| `secondary` | Uses a quieter background. |
-| `aside` | Puts the title beside the content, when there is room. |
-| `headingLevel` | 2 by default. Use 3 for a section inside another. |
-| `collapsible` | Lets the user close it. It then needs a `title`. |
-| `defaultOpen` | Whether it starts open. The default is `true`. |
-| `open`, `onOpenChange` | Control it yourself. |
-
-A closed section keeps its fields, so a form still sends them.
-
-### Action buttons
-
-`ActionButton` accepts the attributes of a button, such as `type`, `disabled` and `onClick`. It also has these props:
-
-| Prop | Does |
-|---|---|
-| `view` | `button` by default. The others are `link`, `iconButton` and `badge`. |
-| `size` | `sm` by default. The others are `xs`, `md` and `lg`. |
-| `color` | A color of the panel, such as `danger`. |
-| `pending` | Shows a spinner while your code waits for the server. The button keeps its width and its focus, and it doesn't run twice. |
-| `outlined` | Keeps the background neutral and colors the outline. |
-| `joined` | Fits the button into a group. |
-| `inline` | Fits it into a line of text. |
-| `hint` | Fits it into the hint of a field. |
-
-### Filters
-
-`FilterButton` takes the number of active filters as `count`. `FilterChips` takes a list of `chips`. Each has a `key`, a `label`, and an `onRemove` function if the user may remove it.
-
-### Forms [#forms]
-
-You may show one of the panel's forms in a page of your own. `useFormStore` keeps its values, `FormRenderer` draws the fields, and `submit` saves them:
-
-```tsx
-const store = useFormStore({ components, operation: 'create' });
-const processing = useFormSelector(store, (form) => form.processing);
-
-return (
-    <form
-        onSubmit={(event) => {
-            event.preventDefault();
-            store.submit('post', '/admin/orders');
-        }}
-    >
-        <FormRenderer store={store} resourceUrl="/admin/orders" />
-        <Button type="submit" disabled={processing}>Save</Button>
-    </form>
-);
-```
-
-`resourceUrl` is where the selects of the form find their options.
-
-`components` are the fields from the server, and `operation` is `create`, `edit` or `view`. These are the other options:
-
-| Option | Does |
-|---|---|
-| `record`, `errors` | The values and the errors to start with. |
-| `endpoint` | The `method` and `url` where the form saves by itself and validates while the user types. |
-| `live`, `actions` | Where the form works out its fields, and runs its actions. |
-| `locales`, `address` | The languages of a form with translations, and the URL that names the one to open. |
-| `draftKey`, `draft` | Keep unsaved values in the browser's history, and start from them. |
-| `autosave` | Saves after a pause of `delay` milliseconds, on an `edit` form with an `endpoint`. A change to a field in `except` doesn't start a save. Its value goes along with the next one. |
-
-The store doesn't draw your component again. Read what you need using `useFormSelector`:
-
-```tsx
-const isDirty = useFormSelector(store, (form) => form.isDirty);
-```
-
-You may read `values`, `submitted`, `errors`, `isDirty`, `processing`, `uploading` and `validating`. `submitted` holds only the values that would be sent. It leaves out disabled fields, and hidden ones unless they have `dehydratedWhenHidden`.
-
-### Changing and saving a form
-
-The store has methods for everything that a user may do in the form. These change its values:
-
-```tsx
-store.setValue('status', 'shipped');
-store.setLocale('vi');
-store.setErrors({ status: 'Choose another status.' });
-
-const { value, error, state } = store.getField('status');
-```
-
-If you draw a field yourself, call `changeField(store, field, value)` and `leaveField(store, field, operation)` from core. They also start the live updates and the validation that the field asks for. To follow one field, read it with `useFormSelector(store, () => store.getField('status'))`.
-
-These methods talk to the server:
-
-| Method | Does |
-|---|---|
-| `submit(method, url, options, wrap)` | Saves the form with `post` or `patch`. `options` are those of an Inertia visit, and `wrap` puts the values into a larger body. |
-| `saveAlone(names)` | Saves only these fields of an `edit` form. The other changes stay unsaved. |
-| `updateState(name, wait)`, `flushState(name)` | Work out the form after a change to a live field. The first one waits, and the second one runs what is waiting. |
-| `validate(names, onValid)`, `validateField(name)` | Check fields without saving. `onValid` runs when they have no errors. |
-| `trackUpload()` | Marks an upload as running. Call the function that it returns when the upload ends. |
-| `actionState(action)`, `runAction(action)` | Read the state of an action of the form, and run it. |
-
-A form inside the form is a store too. `item(list, index)` returns the one of an item in a repeater, and `related(relationship)` the one of a related record. After you move items, call `moveItems(list, from)`. `from` holds the old position of each item, or `-1` for one that you added.
-
-### Solving conflicts and suggestions
-
-Two people may change the same field. If a save finds this, the snapshot lists the fields in `conflicts`. If the page finds it while the user types, they are in `recordConflicts`. Pass the names of the fields that take the other user's value:
-
-- `resolveConflicts(names)` answers `conflicts`. It takes these values, keeps yours in the other fields, and saves.
-- `dismissConflicts()` closes the question, and nothing is saved.
-- `resolveRecordConflicts(names)` answers `recordConflicts` without saving.
-
-[`createLiveRecord`](index.md#following-notifications-and-other-users) finds what others save. If you reload the record yourself, pass it to `mergeRecord(record, values)`, with the values of the form from before the reload.
-
-The assistant may suggest values. `suggest(suggestions)` shows them beside the fields. `acceptSuggestion(name)` and `dismissSuggestion(name)` answer one, and `acceptSuggestions()` and `dismissSuggestions()` answer all of them.
-
-### Hooks
-
-These hooks help with the rest of a page:
-
-```tsx
-const t = useTranslator();
-const locale = useFormattingLocale();
-const timeZone = useTimeZone();
-const saving = useIsWriting();
-const isPhone = useIsBelow('sm');
-
-useUnsavedChanges(isDirty);
-```
-
-- `useTranslator` returns the function that translates a message, as in `t('controls.results', { count: 1 })`.
-- `useFormattingLocale` and `useTimeZone` return text, such as `en` and `Europe/Paris`. Pass them to `formatNumber` and `formatDate`.
-- `useIsWriting` returns `true` while a save is on its way.
-- `useIsBelow` takes a breakpoint, such as `sm` or `lg`, and returns whether the window is narrower.
-- `useUnsavedChanges` takes whether there are unsaved changes, and returns nothing. It keeps the page when the session ends. It also asks before the user leaves, unless [the panel turns the question off](../forms/drafts-and-autosave.md#warning-before-leaving-a-form).
-
-`toast` shows a message. `AppLayout` is the frame of the panel. A custom page already has it.

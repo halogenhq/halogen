@@ -167,15 +167,15 @@ By default, the browser draws the panel after its scripts arrive. You may draw t
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/server-rendering/admin/panel.go#test-and-deploy/performance/server-rendering-panel]{meta='title="admin/panel.go"'}
 
 :::rust
-The script for Node adds about 2.4 MB to your application, so the React renderer leaves it out until you turn on its `ssr` feature:
+The script for Node adds about 2.4 MB to your application, so the crate of the renderer leaves it out until you turn on its `ssr` feature:
 
 ```sh
-cargo add halogen-react --features ssr
+cargo add halogen-{renderer} --features ssr
 ```
 :::
 
 :::go
-The script for Node adds about 2.4 MB to your application. It's in a package of its own, `halogenhq.dev/halogen/react/ssr`, so only an application that imports the package has it.
+The script for Node adds about 2.4 MB to your application. It's in a package of its own, `ssr`, beside the renderer. For example, the package for React is `halogenhq.dev/halogen/react/ssr`. Only an application that imports it has the script.
 :::
 
 You also need Node 26 or later beside your application. Turn on server rendering in the environment:
@@ -201,7 +201,7 @@ Only the first page of a visit is drawn this way. The dashboard, your [pages wit
 
 If your application already renders pages of its own, the command keeps your `app.js`. In it, pass each page whose name starts with `Halogen/` to `halogen.render(page)` from the `halogen.js` beside it. In Vite, use `output.entryFileNames` to keep the name `app.js`.
 
-All panels that use this must share one renderer. The one for React supports it. If you wrote your own, it has to [bring a script for Node](../shared/renderer-contract.md#render-on-the-server).
+All panels that use this must share one renderer. If you wrote your own, it has to [bring a script for Node](../shared/renderer-contract.md#render-on-the-server).
 
 ## Available methods
 

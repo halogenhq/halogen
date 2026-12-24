@@ -1,12 +1,13 @@
 ---
 title: Custom Components
-description: Draw your own field, column, entry, filter or layout in React, and let Halogen validate and save its value.
+description: Draw your own field, column, entry, filter or layout, and let Halogen validate and save its value.
 type: how-to
 api:
   rust: halogen::custom
   go: halogenhq.dev/halogen/form.CustomField
   php: Halogen\Form\CustomField
 related:
+  - customization/panel-controls
   - customization/custom-elements
   - customization/render-hooks
   - forms/fields
@@ -15,16 +16,16 @@ related:
 
 ## Introduction
 
-Halogen has a field for most kinds of data. Sometimes your data needs a control of its own, such as a stepper for counting stock or a map for picking an address. You may write that control in React and use it like any other field.
+Halogen has a field for most kinds of data. Sometimes your data needs a control of its own, such as a stepper for counting stock or a map for picking an address. You may write that control yourself and use it like any other field.
 
 A custom component has two halves:
 
 - On the server, you give the component a name and say what data it receives.
-- In the browser, you write the React component that draws it.
+- In the browser, you write the component that draws it.
 
 Halogen does the rest. It shows the label, the help text and the errors, checks the value, and saves it with the form.
 
-This page starts with a field. :rust[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:go[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:php[[Columns, entries](#drawing-a-column-or-an-entry)] and [layouts](#drawing-a-layout) work the same way. If you want to write plain JavaScript instead of React, read [Custom Elements](custom-elements.md).
+This page starts with a field. :rust[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:go[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:php[[Columns, entries](#drawing-a-column-or-an-entry)] and [layouts](#drawing-a-layout) work the same way. To give a component the buttons and menus of the panel, read [Panel Controls](panel-controls.md). If you would rather write plain JavaScript that needs no build, read [Custom Elements](custom-elements.md).
 
 ## Creating a field
 
@@ -56,9 +57,7 @@ The command prints the `assetModules` line for your panel. [Add it yourself](#re
 
 Then install the packages that build the component and its types:
 
-```shell
-npm install --save-dev @halogenhq/react @vitejs/plugin-react vite json-schema-to-typescript
-```
+::include[../../packages/{renderer}/samples/customization/custom-components/install.{ext}]
 
 Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a :rust[filter or a layout]:go[filter or a layout]:php[layout] by hand.
 
@@ -73,19 +72,19 @@ The stepper receives the number of units that one press adds:
 ::include[../../php/examples/shop/docs/app/Components/StockStepper.php#extending/custom-components/2]{meta='title="app/Admin/Components/StockStepper.php"'}
 
 :::rust
-- `COMPONENT` is the name that you register the React component with.
+- `COMPONENT` is the name that you register the component with.
 - `Props` is the data that the component receives. Use `()` if it needs none.
 - `Value` is the type of the value. The column in the database holds the same type, or an `Option` of it. Numbers, texts, booleans and dates work as they are. A type of your own must implement `FormValue`.
 :::
 
 :::go
-- `StockStepper` is the name that you register the React component with.
+- `StockStepper` is the name that you register the component with.
 - `Props` takes the data that the component receives. Give its fields `json` tags, so that JavaScript reads them in camelCase. Leave `Props` out if the component needs no data.
 - The parameter's type is the type of the value. For a column that may be empty, take a `**int`.
 :::
 
 :::php
-- `StockStepper` in `CustomField::make` is the name that you register the React component with.
+- `StockStepper` in `CustomField::make` is the name that you register the component with.
 - `props` takes the data that the component receives. Leave it out if the component needs no data.
 - The column's cast says what value the field takes. This one is an integer, so Halogen refuses text. For a cast of your own, add a [rule](../forms/validation.md).
 :::
@@ -157,19 +156,7 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 The component reads the value from `field.value` and sends every change with `field.onChange`:
 
-```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
-import type { CustomFieldProps } from '@halogenhq/core';
-import type { StockStepperProps, StockStepperValue } from '../stock-stepper.schema';
-
-export default function StockStepper(field: CustomFieldProps<StockStepperProps, StockStepperValue>) {
-    return <input type="number" id={field.id} step={field.component.props.step}
-        disabled={field.disabled} value={field.value ?? ''}
-        aria-describedby={field.ariaDescribedBy} aria-invalid={Boolean(field.error)}
-        onBlur={field.onBlur} onChange={({ currentTarget }) =>
-            field.onChange(Number.isNaN(currentTarget.valueAsNumber) ? null : currentTarget.valueAsNumber)
-        } />;
-}
-```
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-stepper.{ext}]{meta='title="resources/js/halogen/components/stock-stepper.{ext}"'}
 
 A field receives these props:
 
@@ -193,11 +180,7 @@ If the component has text of its own, send it in the props as :rust[a `Label`]:g
 
 The browser finds the component by its name. The command writes this file for you:
 
-```ts {title="resources/js/halogen-extensions.ts"}
-import { registerHalogenComponent } from '@halogenhq/core/registry';
-
-registerHalogenComponent('StockStepper', () => import('./halogen/components/stock-stepper'));
-```
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen-extensions.{ext}]{meta='title="resources/js/halogen-extensions.{ext}"'}
 
 The name must be the same as on the server, and different from Halogen's own components.
 
@@ -227,7 +210,7 @@ If your components use Tailwind classes, also [compile a stylesheet](themes.md#c
 
 ### Loading more than one module [#targets]
 
-A module holds either React components or [custom elements](custom-elements.md). :rust[The first value says which, so a panel]:go[The first value says which, so a panel]:php[A panel] that has both adds two modules:
+A module holds either components for the panel's renderer or [custom elements](custom-elements.md). :rust[The first value says which, so a panel]:go[The first value says which, so a panel]:php[A panel] that has both adds two modules:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
@@ -255,7 +238,7 @@ The file is under `public/`. :rust[For a stylesheet on another site, also allow 
 
 If a component throws an error or its file doesn't load, a short notice takes its place, with a **Try again** button. The rest of the page keeps working, and your users can still fill in and save the form.
 
-You don't need an error boundary of your own. React writes the error to the console of the browser, so look there first.
+You don't have to catch the error yourself. It is written to the console of the browser, so look there first.
 
 ## Drawing a column or an entry
 
@@ -296,19 +279,9 @@ Describe the data of the column in its schema, then [generate the types](#draw) 
 }
 ```
 
-The React component of a column receives `column`, `value` and `record`. Your data is in `column.props`:
+The component of a column receives `column`, `value` and `record`. Your data is in `column.props`:
 
-```tsx {title="resources/js/halogen/components/stock-level.tsx"}
-import type { CustomColumnProps } from '@halogenhq/core';
-import type { StockLevelProps, StockLevelValue } from '../stock-level.schema';
-
-export default function StockLevel({ column, value }: CustomColumnProps<StockLevelProps, StockLevelValue>) {
-    const { reorderAt, fullAt } = column.props;
-
-    return <meter aria-label={`${value ?? 0} units`} value={value ?? 0}
-        max={fullAt} low={reorderAt} optimum={fullAt} />;
-}
-```
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-level.{ext}]{meta='title="resources/js/halogen/components/stock-level.{ext}"'}
 
 An entry receives `component` and `value`, so its data is in `component.props`. The type is `CustomEntryProps`. In both, `value` is `null` if the database column is empty.
 
@@ -328,11 +301,11 @@ A filter component lets the user choose which records to see. This slider keeps 
 
 By default, the filter is behind the filter button. Use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead, as [Filters](../tables/filters.md) explains.
 
-The React component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
+The component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
 
 - Read your data from `filter.props`.
 - Call `onChange` with an object whose values are strings, such as `{ min: '10', max: '50' }`. Call it with `undefined` to clear the filter.
-- Put `aria-labelledby={labelId}` on the control.
+- Put `labelId` in the `aria-labelledby` attribute of the control.
 
 The value is part of the page's address. If someone changes it to something that the server can't read, Halogen ignores that filter. The other filters still apply.
 
@@ -350,19 +323,9 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
 
-The React component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them:
+The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them:
 
-```tsx {title="resources/js/halogen/components/shelf-tag.tsx"}
-import type { CustomLayoutProps } from '@halogenhq/core';
-import type { ReactNode } from 'react';
-
-export default function ShelfTag({ component, slots }: CustomLayoutProps<{ currency: string }, ReactNode>) {
-    return <div className="grid gap-4 border border-dashed p-4">
-        <span>{component.props.currency}</span>
-        {slots}
-    </div>;
-}
-```
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 
 ## Storing a value in another table
 

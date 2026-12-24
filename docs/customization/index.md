@@ -4,6 +4,7 @@ description: Choose how to change the look of a panel, add your own content to i
 type: explanation
 related:
   - customization/custom-components
+  - customization/panel-controls
   - customization/themes
   - plugins/index
   - panels/custom-pages
@@ -47,8 +48,8 @@ If no field, column or filter fits your data, you may write a [custom component]
 
 There are two ways to write one:
 
-- A React component uses the panel's own components and Tailwind classes. Choose this for your own application.
-- A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in a panel that isn't drawn with React, so choose it for a plugin that you want to share.
+- A component for your panel's renderer uses [the panel's own controls](panel-controls.md) and Tailwind classes. Choose this for your own application.
+- A [custom element](custom-elements.md) is plain JavaScript that needs no build step. It works in every panel, whichever renderer draws it, so choose it for a plugin that you want to share.
 
 ## Sharing your changes
 
@@ -62,9 +63,9 @@ Commands such as `make:halogen-resource` write files from templates. If you chan
 
 Your components run in the browser, so a user can read everything they receive. Load the data and check permissions on the server, and send only what the user may see. For example, a notice about low stock receives a number that the server counted. The browser only decides how to draw it.
 
-## Replacing React [#renderer-integration]
+## Writing your own renderer [#renderer-integration]
 
-A renderer is the package that draws the panel in the browser. Halogen has one, which uses React. If you want to draw the whole panel with another framework, you may write your own. This is a large task, because it has to draw every page and component that Halogen has.
+A renderer is the package that draws the panel in the browser, and your panel names the one it uses. If you want to draw the whole panel in your own way, or with another framework, you may write one. This is a large task, because it has to draw every page and component that Halogen has.
 
 :::rust
 Implement `Renderer` in a crate of its own, which embeds the files that your frontend builds:

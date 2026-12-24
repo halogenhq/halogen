@@ -43,28 +43,28 @@ Halogen's stylesheet only has the Tailwind classes that its own components use. 
 :::rust
 ```shell
 laravel make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
+npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
 
 :::go
 ```shell
 laravel make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
+npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
 
 :::php
 ```shell
 php artisan make:halogen-theme
-npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
+npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/{renderer}
 ```
 :::
 
 The file imports Halogen's stylesheet. The `@source` lines tell Tailwind where your components are:
 
 ```css {title="resources/css/halogen/theme.css"}
-@import '@halogenhq/react/app.css';
+@import '@halogenhq/{renderer}/app.css';
 
 @source '../../js/halogen';
 @source '../../../public/halogen';

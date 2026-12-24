@@ -96,7 +96,7 @@ cargo add --dev halogen --features contract-checks
 
 :::go
 ```sh
-laravel halogen:install --renderer halogenhq.dev/halogen/react
+laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/app.go`, then run `go mod tidy`. You need `--renderer` only the first time.
@@ -104,7 +104,7 @@ It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/ap
 
 :::php
 ```sh
-php artisan halogen:install --renderer='Halogen\React\React'
+php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 It writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
@@ -527,7 +527,7 @@ It writes `src/wholesale/mod.rs` and adds the panel to `src/app.rs`.
 
 :::go
 ```sh
-laravel make:halogen-panel Wholesale --renderer halogenhq.dev/halogen/react
+laravel make:halogen-panel Wholesale --renderer halogenhq.dev/halogen/{renderer}
 ```
 
 It writes `wholesale/panel.go` and its test.
@@ -535,7 +535,7 @@ It writes `wholesale/panel.go` and its test.
 
 :::php
 ```sh
-php artisan halogen:install wholesale --renderer='Halogen\React\React'
+php artisan halogen:install wholesale --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
 It writes `app/Providers/WholesalePanelProvider.php` and its test.
@@ -876,7 +876,7 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 :::
 
 :::php
-Halogen for Laravel PHP has no command for this. You write the messages you want to translate in a JSON file, and pass its path to the panel's `translations` method. `halogen:doctor` lists the labels of your own that a language leaves in English.
+You write the messages you want to translate in a JSON file, and pass its path to the panel's `translations` method. `halogen:doctor` lists the labels of your own that a language leaves in English.
 :::
 
 [Translating the panel](../panels/languages.md#translations) explains the file.

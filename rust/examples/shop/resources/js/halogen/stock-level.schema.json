@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockLevelProps",
+    "description": "What the `StockLevel` column and entry receive.",
+    "type": "object",
+    "properties": {
+        "reorderAt": {
+            "description": "The units at which the shop orders the product again.",
+            "type": "integer"
+        },
+        "fullAt": {
+            "description": "The units that fill the shelf.",
+            "type": "integer"
+        }
+    },
+    "required": ["reorderAt", "fullAt"],
+    "additionalProperties": false,
+    "$defs": {
+        "StockLevelValue": {
+            "description": "The units on the shelf.",
+            "type": "integer"
+        }
+    }
+}

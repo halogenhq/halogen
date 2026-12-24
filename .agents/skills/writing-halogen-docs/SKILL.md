@@ -108,6 +108,15 @@ Pass the constants in the order you want to show them.
 
 Use adjacent spans for names and short phrases. Use blocks for sentences, lists and steps that differ. Keep H2 and H3 headings outside blocks, since every rendering needs the same headings in the same order. Put a `:::warning` inside a longer fence, such as `::::go`. Never nest language directives.
 
+### Renderers
+
+A page's address names its language and never the renderer. Where the frontend code differs, the page shows a tab for each renderer. `scripts/docs-pages.mjs` writes the tabs for every public package of `packages/` that has `stubs/`, so adding a renderer changes no page. With one renderer there is no tab.
+
+- Write "your component", "the panel's renderer" and "the renderer's package" in the text. Name a renderer only where it is the subject.
+- [Include frontend code](#frontend-samples) that uses a renderer.
+- In a command or a stylesheet, write `{renderer}` for the name in lowercase and `{Renderer}` for the capitalized one, as in `cargo add halogen-{renderer}`.
+- Never say that a language or a renderer is planned, in progress or unreleased. A page or a section that a language lacks is left out through `known-missing.json`.
+
 Read every rendering with `read(source(page, language), language)` from `scripts/docs-pages.mjs`. Each must read as if it were written for that language alone.
 
 ### Links
@@ -120,7 +129,7 @@ Read every rendering with `read(source(page, language), language)` from `scripts
 
 ## Samples
 
-Include Rust, Go and PHP from the [three Shops](shop.md#sample-files), one after the other. Never type a Rust, Go or PHP fence on a page. Commands, configuration, frontend code and output stay in fences.
+Include Rust, Go and PHP from the [three Shops](shop.md#sample-files), one after the other. Never type a Rust, Go or PHP fence on a page. Commands, configuration, output and code that every renderer shares stay in fences.
 
 ```md
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs" preview="An open Country select with its countries under North America and Europe."'}
@@ -132,7 +141,18 @@ Include Rust, Go and PHP from the [three Shops](shop.md#sample-files), one after
 
 - `title` is the file in the reader's application. `preview` is the demo's alt text, only on the Rust include. The other languages show the same demo, so their samples declare the same thing. Describe the labels and values it shows.
 - Show the few lines that matter. Show a whole resource only where the reader needs all of it.
+- A sample that adds a method to a panel starts after the line that picks the renderer, and shows only the methods. Show the whole panel where the reader writes the file for the first time.
 - Mark a rejected Rust case with `lang="rust,compile_fail"` and quote its `.stderr` in a `text` fence.
+
+### Frontend samples
+
+Keep a component, its registration and the packages it needs in `packages/<renderer>/samples/<page>/`, laid out as the reader's `resources/js/`. Every renderer has a file of the same name, with its own extension:
+
+```md
+::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title="resources/js/halogen/components/packing-line.{ext}"'}
+```
+
+Write `{renderer}` and `{ext}` as they are. `npm run test:docs` names each sample that a renderer lacks and each file that no page includes. `npm run types:check --workspace @halogenhq/react` checks the types. A sample that imports a component's props reads them from Rust Shop's `resources/js/halogen`, so add its JSON Schema there and run `npm run props:types`.
 
 ## Check the pages
 

@@ -44,7 +44,7 @@ php artisan make:halogen-plugin StockAlerts --element
 ```
 :::
 
-With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write it in React.
+With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer.
 
 :::go
 Then add the plugin to the panel yourself, with the line that the command prints:
@@ -429,7 +429,7 @@ Compile it and put the result beside your JavaScript. :rust[If a file that you l
 
 ### Supporting more than one renderer
 
-A custom element works in every panel. If you also have a React version that looks better in a React panel, add both. The panel loads the modules that are made for its renderer:
+A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. The panel loads the modules that are made for its renderer. In this example, the notice has a component for React:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -437,7 +437,7 @@ A custom element works in every panel. If you also have a React version that loo
 
 ::include[../../php/examples/shop/docs/app/Plugins/Targets/StockAlerts.php#extending/asset-modules/5]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The React modules must then list every component that the plugin shows. The custom elements are used in every other panel.
+If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The modules for that renderer must then list every component that the plugin shows. The custom elements are used in every other panel.
 
 ## Storing data for a record [#keep-a-products-reorder-point]
 
@@ -671,5 +671,5 @@ These help you write one:
 | Files | `AssetModule::embedded` | `NewEmbeddedAssetModule` | `AssetModule::embedded` | Load JavaScript from the plugin. |
 | Styles | `stylesheets` | `Stylesheets` | `stylesheets` | Load CSS with the JavaScript. |
 | File format | `schema` | `Schema` | `schema` | Say which version the JavaScript was built for. |
-| React only | `RendererId("react")` | `halogen.RendererID("react")` | `renderer('react')` | Load a file only in a React panel. |
+| Renderer | `RendererId` | `RendererID` | `renderer` | Load a file only in the panels of one renderer. |
 | Test | `assert_plugin_conforms`, `assert_plugin_conforms_in` | `halogentest.AssertPluginConforms` | `assertPluginConforms` | Check the plugin. |

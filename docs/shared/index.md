@@ -12,9 +12,9 @@ related:
 
 ## Introduction
 
-A renderer is the package that draws a panel in the browser. Halogen comes with one, which uses React. If you want to draw the whole panel with another framework, you may build your own, and the pages of this section describe everything it needs to know.
+A renderer is the package that draws a panel in the browser. If you want to draw the whole panel in your own way, or with another framework, you may build one. The pages of this section describe everything it needs to know.
 
-Most teams use the renderer that comes with Halogen. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
+Most teams use a renderer that comes with Halogen. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
 
 The section also helps when you write a custom element, read the panel's data from a test, or connect another client to the assistant.
 
@@ -149,7 +149,7 @@ import { createFormSession } from '@halogenhq/core/form-session'
 const form = createFormSession({ components: resource.form.components, operation: 'edit', record, endpoint, t, notify })
 ```
 
-`notify` receives a notification to show as a toast. A form without a subscriber sends no change and keeps no draft, so subscribe to it even if you read it elsewhere. It has no `start` method. [Forms](javascript-packages.md#forms) lists its other options and how to change and save it.
+`notify` receives a notification to show as a toast. A form without a subscriber sends no change and keeps no draft, so subscribe to it even if you read it elsewhere. It has no `start` method. [Forms](../customization/panel-controls.md#forms) lists its other options and how to change and save it.
 
 ### Following a list
 
@@ -221,7 +221,7 @@ To draw a schema, choose a component by its `component` value and draw its child
 
 ### Packaging the renderer
 
-Build your entry, pages and shared code into one folder, and embed it in a package for the server. The [renderer contract](renderer-contract.md#bundle-files) lists the files. [Replacing React](../customization/index.md#renderer-integration) shows the server's side.
+Build your entry, pages and shared code into one folder, and embed it in a package for the server. The [renderer contract](renderer-contract.md#bundle-files) lists the files. [Writing your own renderer](../customization/index.md#renderer-integration) shows the server's side.
 
 The package also holds six templates. Commands such as `make:halogen-component` write files from them, and replace these placeholders:
 
