@@ -21,6 +21,7 @@ type MarkerVariants = VariantProps<typeof markerVariants>;
 <script setup lang="ts">
 import { useAttrs, type FunctionalComponent, type HTMLAttributes } from 'vue';
 import { cn } from '@/lib/cn';
+import { useChildren } from '@/lib/use-children';
 
 defineOptions({ inheritAttrs: false });
 
@@ -40,7 +41,7 @@ const bound = () => ({
     ...attrs,
     class: cn(markerVariants({ variant }), className),
 });
-const children: FunctionalComponent = () => slots.default?.();
+const children = useChildren();
 </script>
 
 <template>

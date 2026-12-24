@@ -100,8 +100,17 @@ function setHeading(drawn: unknown) {
     if (element === heading.value) return;
     if (heading.value && !element) isFocused = heading.value === document.activeElement;
     heading.value = element;
-    if (element && isFocused) element.focus({ preventScroll: true });
 }
+// Vue hands over the element before it is in the document, where it takes no focus.
+watch(
+    heading,
+    (element) => {
+        if (!element || !isFocused) return;
+        isFocused = false;
+        element.focus({ preventScroll: true });
+    },
+    { flush: 'post' },
+);
 const headingProps = { id: CONTENT_ID, ref: setHeading, tabindex: -1 };
 const isHeadingPast = useScrolledPast(heading);
 const headingWaits = computed(() => renderHooksOn(page).some(needsHeadingProps));

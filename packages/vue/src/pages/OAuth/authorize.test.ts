@@ -2,7 +2,7 @@
 import type { OauthAuthorizeProps, SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Authorize from '@/pages/OAuth/Authorize.vue';
 import { english } from '@/test/catalog';

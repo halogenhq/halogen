@@ -3,7 +3,7 @@ import type { AuthConfirmPasswordProps, SharedProps } from '@halogenhq/core';
 import * as inertia from '@inertiajs/vue3';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmPassword from '@/pages/Auth/ConfirmPassword.vue';
 import { english } from '@/test/catalog';

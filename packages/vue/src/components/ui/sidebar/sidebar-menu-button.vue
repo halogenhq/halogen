@@ -31,6 +31,7 @@ import type { Side } from '@ui-sdk/core';
 import { computed, ref, useAttrs, watchEffect, type FunctionalComponent, type HTMLAttributes } from 'vue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
+import { useChildren } from '@/lib/use-children';
 import { useSidebar } from './context';
 
 defineOptions({ inheritAttrs: false });
@@ -81,7 +82,7 @@ const bound = () => ({
     ...attrs,
     class: cn(sidebarMenuButtonVariants({ variant, size }), className),
 });
-const children: FunctionalComponent = () => slots.default?.();
+const children = useChildren();
 </script>
 
 <template>

@@ -140,8 +140,8 @@ describe('ChartDrawing', () => {
             `.${VisStackedBarSelectors.bar}`,
         );
         expect(styles(stacked, 'clip-path')).toEqual([
-            'inset(0px round 0px 0px 4px 4px)',
-            'inset(0px round 4px 4px 0px 0px)',
+            'inset(-1px 0px 0px round 0px 0px 4px 4px)',
+            'inset(0px 0px -1px round 4px 4px 0px 0px)',
         ]);
     });
 

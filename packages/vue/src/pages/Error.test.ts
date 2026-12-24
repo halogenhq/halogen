@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { NavigationGroup } from '@halogenhq/core';
 import { screen } from '@testing-library/vue';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ErrorPage, { errorLayout } from '@/pages/Error.vue';
 import { page } from '@/test/page';

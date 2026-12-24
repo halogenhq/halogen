@@ -26,7 +26,6 @@ export const chunks = {
     dashboardFilters: () => import('@/components/widgets/dashboard-filters/dashboard-filters.vue'),
     dashboardFilterTrigger: () => import('@/components/widgets/dashboard-filters/dashboard-filter-trigger.vue'),
     // The chart above a list, beside its tabs' counts.
-    listBand: () => import('@/components/widgets/list-band.vue'),
     headerActions: () => import('@/components/actions/page-header-actions.vue'),
     // The profile's second factors, with their code inputs.
     multiFactorAuthentication: () => import('@/components/multi-factor-authentication.vue'),

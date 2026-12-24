@@ -8,8 +8,9 @@ defineProps<{ layout: string }>();
 <template>
     <li v-if="layout === 'avatar'" class="relative size-18 shrink-0"><slot /></li>
     <Item v-else variant="outline" :size="layout === 'grid' ? 'xs' : 'sm'">
-        <template #render="{ props }">
-            <li v-bind="props"><slot /></li>
+        <template #render="{ props, children }">
+            <li v-bind="props"><component :is="children" /></li>
         </template>
+        <slot />
     </Item>
 </template>
