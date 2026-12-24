@@ -6,20 +6,10 @@
 // link back to the magazine's login. The verification link comes from the emails that the `log` mailer writes to
 // the server's stderr, in SERVER_LOG; the server runs with `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL,
 // for which the link is signed. The pitches and the new writer are unique to the run.
-import { readFileSync } from 'node:fs';
-
 import type { Page } from '@playwright/test';
 
 import { words } from './forge';
-import { expect, records, test } from './support';
-
-const serverLog = process.env.SERVER_LOG!;
-
-/** The links in the server's log that match `pattern`, oldest first. */
-function links(pattern: RegExp) {
-    const log = readFileSync(serverLog, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
-    return [...log.matchAll(pattern)].map((match) => match[0].replaceAll('&amp;', '&'));
-}
+import { emailedLinks, expect, nextLink, records, test } from './support';
 
 /**
  * Asks for the portal as a guest and logs in as `email` on the magazine's login page, which leads back to it, where
@@ -87,14 +77,13 @@ test('a new freelance writer signs up, verifies their address and waits for an e
     await page.getByLabel('Địa chỉ email').fill(email);
     await page.getByLabel('Mật khẩu', { exact: true }).fill('a long passphrase');
     await page.getByLabel('Xác nhận mật khẩu').fill('a long passphrase');
-    const sent = links(verifyLinks).length;
+    const sent = emailedLinks(verifyLinks).length;
     await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
 
     // The portal holds them on its prompt until they open the link that it mails.
     await page.waitForURL('/write/verify-email');
     await expect(page.getByRole('heading', { name: 'Xác minh địa chỉ email' })).toBeVisible();
-    await expect.poll(() => links(verifyLinks).length, { message: `a new link in ${serverLog}` }).toBeGreaterThan(sent);
-    await page.goto(links(verifyLinks).at(-1)!);
+    await page.goto(await nextLink(verifyLinks, sent));
 
     // No title has them yet: the portal says that they wait for an editor to add them to the ones they write for.
     await page.waitForURL('/write');

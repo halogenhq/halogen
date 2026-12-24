@@ -2,6 +2,8 @@
 // drawn in the document of The Forge's own reset request, so the panel, its theme and its catalog are the real ones.
 import type { Page } from '@playwright/test';
 
+import { withPage } from './support';
+
 /** The Forge's page, whose document each of the others takes. */
 const HOST = '/admin/forgot-password';
 
@@ -266,23 +268,20 @@ export async function openAccountPage(page: Page, name: string, panel: object = 
             }
             if (request.resourceType() !== 'document') return route.fulfill({ json: passkeyOptions });
             const response = await route.fetch();
-            const html = (await response.text()).replace(
-                /(<script data-page="app"[^>]*>)([\s\S]*?)(<\/script>)/,
-                (_, open: string, json: string, close: string) => {
-                    const own = JSON.parse(json);
-                    answer = {
-                        ...own,
-                        component,
-                        props: {
-                            ...own.props,
-                            form: undefined,
-                            ...props,
-                            panel: { ...own.props.panel, ...panel },
-                        },
-                    };
-                    return open + JSON.stringify(answer).replaceAll('<', '\\u003c') + close;
-                },
-            );
+            const html = withPage(await response.text(), (json) => {
+                const own = JSON.parse(json);
+                answer = {
+                    ...own,
+                    component,
+                    props: {
+                        ...own.props,
+                        form: undefined,
+                        ...props,
+                        panel: { ...own.props.panel, ...panel },
+                    },
+                };
+                return JSON.stringify(answer);
+            });
             return route.fulfill({ response, body: html });
         },
     );

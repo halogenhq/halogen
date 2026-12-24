@@ -5,10 +5,8 @@
 // the month; types "2.500.000" into a post's fee, which saves the number 2500000 and reads back grouped beside the đồng
 // sign; and switches back to English, where the same fee reads "₫2,500,000". It saves a seeded post's fee as the value
 // it had.
-import type { Page } from '@playwright/test';
-
 import { translated } from './forge';
-import { expect, records, staff, test } from './support';
+import { chooseLanguage, expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -23,18 +21,6 @@ const PAID_POSTS = '/admin/forge/posts?search=WebAssembly+components';
 /** An amount of đồng as Vietnamese writes it: dots between the thousands, then a no-break space and the sign. */
 const VIETNAMESE_DONG = /^\d{1,3}(\.\d{3})* ₫$/;
 
-/**
- * Chooses the admin's language on her profile and saves it with the Save button of the profile's language, `save`,
- * then waits for the profile to come back in the chosen one, whose Save button reads `saved`: a visit that started
- * before the save had answered would still find the language she had.
- */
-async function chooseLanguage(page: Page, language: string, save: string, saved: string) {
-    await page.goto('/admin/forge/profile');
-    await page.getByRole('radio', { name: language }).check();
-    await page.getByRole('button', { name: save, exact: true }).click();
-    await page.getByRole('button', { name: saved, exact: true }).waitFor();
-}
-
 test("an admin reads and types the writers' fees in her language", async ({ page }) => {
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
     // The admin reads English again whatever fails, since the suite's other scenarios sign her in.
@@ -42,7 +28,10 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         await page.goto('/admin/forge');
         // The widget's heading reads in her language too, from The Forge's catalog.
         const fees = page.getByRole('region', { name: translated('vi', 'Writer fees this month'), exact: true });
-        await expect(fees.getByText(VIETNAMESE_DONG).first(), 'the Writer fees widget writes đồng in Vietnamese').toBeVisible();
+        await expect(
+            fees.getByText(VIETNAMESE_DONG).first(),
+            'the Writer fees widget writes đồng in Vietnamese',
+        ).toBeVisible();
 
         await page.goto(PAID_POSTS);
         // The posts' list takes its name from The Forge's catalog, in her language, and opens without its fee column,
@@ -65,9 +54,7 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         await fee.fill('2.500.000');
         await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
         await page.waitForLoadState('networkidle');
-        await expect(fee, 'the save kept 2500000').toHaveValue(
-            '2.500.000',
-        );
+        await expect(fee, 'the save kept 2500000').toHaveValue('2.500.000');
         await expect(fee, 'with no error under it').toHaveAttribute('aria-invalid', 'false');
     } finally {
         await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
@@ -81,4 +68,3 @@ test("an admin reads and types the writers' fees in her language", async ({ page
         'in English the same fee reads ₫2,500,000',
     ).not.toHaveCount(0);
 });
-

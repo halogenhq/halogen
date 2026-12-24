@@ -5,27 +5,9 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { catalog } from './forge';
-import { expect, records, signIn, test, toast } from './support';
+import { expect, filePending, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
-
-/** Files a pending comment from `name` on a seeded post. */
-async function filePending(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page
-        .getByLabel('Email người bình luận', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
-    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
-    await expect(page.getByLabel('Tên người bình luận', { exact: true })).toHaveValue(name);
-    await page.waitForLoadState('networkidle');
-}
 
 /**
  * Gives the seeded moderator `role`, as an admin does with Change role on the Staff list, in the admin's saved session,
@@ -58,7 +40,9 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
     errors.allow(/403/);
     const reader = `Optimistic reader ${run}`;
     await signIn(page, 'moderator');
-    await filePending(page, reader);
+    await filePending(page, reader, 'vi');
+    await expect(page.getByLabel('Tên người bình luận', { exact: true })).toHaveValue(reader);
+    await page.waitForLoadState('networkidle');
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = rows(page).filter({ hasText: reader });
     await expect(row, 'the Pending tab holds the comment').toContainText('Đang chờ');

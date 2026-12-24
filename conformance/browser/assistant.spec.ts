@@ -19,6 +19,7 @@ import {
     cellsOf,
     closing,
     expect,
+    filePending,
     navigation,
     openAssistant,
     records,
@@ -48,22 +49,6 @@ const coveredIn = (element: Locator) =>
         return covered;
     });
 
-/** Files a reader's pending comment from `name` on a seeded post. */
-async function pendingComment(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page
-        .getByLabel('Email người bình luận', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
-    await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
-}
-
 const titlesOf = (table: Locator) => cellsOf(records(table)).first().allInnerTexts();
 // The number on a badge, which a count of none hides.
 const count = (text: string) => Number(text.match(/\d+/)?.[0] ?? 0);
@@ -76,7 +61,9 @@ const sidebarBadge = async (page: Page) => {
     );
 };
 
-test('an editor finds the posts in review in the answer, which sorts in place as a table in a wider panel', async ({ page }) => {
+test('an editor finds the posts in review in the answer, which sorts in place as a table in a wider panel', async ({
+    page,
+}) => {
     await signIn(page, 'editor');
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, vi);
@@ -167,7 +154,7 @@ test('a moderator approves the pending comments through the assistant, then undo
 }) => {
     await signIn(page, 'moderator');
     const readers = [`Assistant reader one ${run}`, `Assistant reader two ${run}`];
-    for (const reader of readers) await pendingComment(page, reader);
+    for (const reader of readers) await filePending(page, reader, 'vi');
     const pending = `/admin/forge/comments?tab=pending&search=${run}`;
     const rows = () => records(page.getByRole('table', { name: 'Bình luận', exact: true }));
     await page.goto(pending);
@@ -270,9 +257,10 @@ test('a viewer is offered the question that shows a refusal, and one that the sc
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, en);
     const suggestions = panel.getByRole('list', { name: en['assistant.suggestions'], exact: true });
-    await expect(suggestions.getByRole('button'), 'the viewer may do none of the questions, and sees one refused').toHaveText([
-        offered,
-    ]);
+    await expect(
+        suggestions.getByRole('button'),
+        'the viewer may do none of the questions, and sees one refused',
+    ).toHaveText([offered]);
 
     const refused = await ask(panel, en, offered);
     await expect(refused).toContainText(script.failed.forbidden);

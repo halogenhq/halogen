@@ -3,25 +3,9 @@
 // from a reader named for the run. The seeded editor and moderator work in Vietnamese.
 import type { Page } from '@playwright/test';
 
-import { expect, records, signIn, test, toast } from './support';
+import { expect, filePending, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
-
-/** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
-async function filePending(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page
-        .getByLabel('Email người bình luận', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Nội dung', { exact: true }).fill('A fair point about lifetimes.');
-    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
-    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
-}
 
 /** Deletes the one comment that the queue shows from its row's menu. */
 async function deleteFromRow(page: Page) {
@@ -31,7 +15,7 @@ async function deleteFromRow(page: Page) {
 
 test('an editor deletes a comment and restores it from the toast', async ({ page, run }) => {
     await signIn(page, 'editor');
-    await filePending(page, `Trash reader ${run}`);
+    await filePending(page, `Trash reader ${run}`, 'vi', 'A fair point about lifetimes.');
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the Pending tab holds the comment').toHaveCount(1);
 
@@ -50,7 +34,7 @@ test('an editor deletes a comment and restores it from the toast', async ({ page
 
 test('a moderator who restores nothing sees no Restore under the delete', async ({ page, run }) => {
     await signIn(page, 'moderator');
-    await filePending(page, `Trash moderator ${run}`);
+    await filePending(page, `Trash moderator ${run}`, 'vi', 'A fair point about lifetimes.');
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
 
     await deleteFromRow(page);

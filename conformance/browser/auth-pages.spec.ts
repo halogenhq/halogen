@@ -4,23 +4,7 @@
 // verification pages. The links come from the emails that the `log` mailer writes to the server's stderr, in SERVER_LOG; the server
 // runs with `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL, for which the verification link is signed. It
 // adds a staff member whose email is unique to the run.
-import { readFileSync } from 'node:fs';
-
-import { audit, expect, signIn, submitLogin, test, toast } from './support';
-
-const serverLog = process.env.SERVER_LOG!;
-
-/** The links in the server's log that match `pattern`, oldest first. */
-function links(pattern: RegExp) {
-    const log = readFileSync(serverLog, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
-    return [...log.matchAll(pattern)].map((match) => match[0].replaceAll('&amp;', '&'));
-}
-
-/** Waits for a link that matches `pattern` and that wasn't in the log before `count` links. */
-async function nextLink(pattern: RegExp, count: number) {
-    await expect.poll(() => links(pattern).length, { message: `a new link in ${serverLog}` }).toBeGreaterThan(count);
-    return links(pattern).at(-1)!;
-}
+import { audit, emailedLinks, expect, nextLink, signIn, submitLogin, test, toast } from './support';
 
 test("a new staff member's reset, verification and profile", async ({ page, browser, run }) => {
     const email = `auth-${run}@example.com`;
@@ -47,7 +31,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.waitForURL('/admin/forgot-password');
     await page.getByRole('heading', { name: 'Forgot password' }).waitFor();
     await audit(page, 'the reset request');
-    const sentLinks = links(resetLinks).length;
+    const sentLinks = emailedLinks(resetLinks).length;
     await page.getByLabel('Email address').fill(email);
     await page.getByRole('button', { name: 'Send reset link' }).click();
     const answer = page.getByText(`If ${email} has an account, a reset link is on its way`);
@@ -83,12 +67,9 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     // Every panel page leads an unverified user to the prompt.
     await page.goto('/admin/forge/posts?page=2');
     await page.waitForURL('/admin/verify-email');
-    const sentVerifications = links(verifyLinks).length;
+    const sentVerifications = emailedLinks(verifyLinks).length;
     await page.getByRole('button', { name: 'Send again' }).click();
-    await expect(
-        toast(page, "New link sent"),
-        'the prompt sends a new link',
-    ).toBeVisible();
+    await expect(toast(page, 'New link sent'), 'the prompt sends a new link').toBeVisible();
 
     // The link verifies the address and brings the user back to the page they asked for.
     await page.goto(await nextLink(verifyLinks, sentVerifications));
@@ -120,7 +101,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     const changeLinks = /https?:\/\/[^\s"'\\]+\/admin\/email-change\/verify\?[^\s"'<\\]+/g;
     await account.getByLabel('Email', { exact: true }).fill(newEmail);
     await account.getByLabel('Current password').fill('third-password');
-    const sentToNew = links(changeLinks).length;
+    const sentToNew = emailedLinks(changeLinks).length;
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, `Open the link sent to ${newEmail} to finish the change`).waitFor();
     await expect(account.getByLabel('Email', { exact: true }), 'the old address stays').toHaveValue(email);

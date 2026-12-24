@@ -4,14 +4,7 @@
 // alone, never what is typed in it. The scenario writes a draft for the run.
 import type { Browser, WebSocket } from '@playwright/test';
 
-import { expect, openDashboard, type Role, sessionFile, test } from './support';
-
-/** A browser of its own, with the session of the seeded staff member who has `role`. */
-async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
-    await openDashboard(page);
-    return page;
-}
+import { expect, staffPage, test } from './support';
 
 test('each editor sees the other, and the field the other is in', async ({ browser, run }) => {
     const linh = await staffPage(browser, 'admin');

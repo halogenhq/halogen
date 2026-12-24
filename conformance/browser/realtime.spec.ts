@@ -6,10 +6,10 @@
 // and never shows it. A reader's comment, which the website saves outside the panel, raises the sidebar's Comments badge
 // on a page without a poll. Without Reverb the demo's lists poll, which `list-states.spec.ts` covers. The scenarios file
 // pending comments from readers named for the run, and write posts for the run, one of which they publish.
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { translated } from './forge';
-import { expect, navigation, openDashboard, records, type Role, runRowAction, sessionFile, test, toast } from './support';
+import { expect, filePending, navigation, records, runRowAction, staffPage, test, toast } from './support';
 
 /** The number on the sidebar's Comments badge, which counts the pending comments. */
 const badge = async (page: Page) => {
@@ -19,13 +19,6 @@ const badge = async (page: Page) => {
 };
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
-
-/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, role: Role = 'admin') {
-    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
-    await openDashboard(page);
-    return page;
-}
 
 /** A broadcast reaches only browsers that have joined its channel before the write. */
 async function listen(page: Page, url: string, channel: RegExp) {
@@ -38,26 +31,10 @@ async function listen(page: Page, url: string, channel: RegExp) {
     await Promise.all([joined, page.goto(url)]);
 }
 
-/** Files a pending comment from `name` on a seeded post. */
-async function filePending(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(name);
-    await page
-        .getByLabel('Author email', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Pending', exact: true }).click();
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
-}
-
 test('a change in one browser shows in the lists of the others', async ({ browser, run }) => {
     const reader = `Realtime reader ${run}`;
-    const [first, second] = await Promise.all([staffPage(browser), staffPage(browser)]);
-    await filePending(first, reader);
+    const [first, second] = await Promise.all([staffPage(browser, 'admin'), staffPage(browser, 'admin')]);
+    await filePending(first, reader, 'en');
     const queue = `/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`;
     await Promise.all([first.goto(queue), listen(second, queue, /^private-halogen\.admin\.[^.]+\.comments$/)]);
 
@@ -82,7 +59,7 @@ async function writeDraft(page: Page, title: string) {
 
 test("a live refresh keeps a colleague's post out of an author's list", async ({ browser, run }) => {
     const [admin, writing, reading] = await Promise.all([
-        staffPage(browser),
+        staffPage(browser, 'admin'),
         staffPage(browser, 'author'),
         staffPage(browser, 'author'),
     ]);
@@ -105,7 +82,7 @@ test("a live refresh keeps a colleague's post out of an author's list", async ({
 });
 
 test("a reader's comment raises the Comments badge on a page without a poll", async ({ browser, page, run }) => {
-    const [moderator, colleague] = await Promise.all([staffPage(browser), staffPage(browser)]);
+    const [moderator, colleague] = await Promise.all([staffPage(browser, 'admin'), staffPage(browser, 'admin')]);
     await colleague.goto('/admin/forge/posts?search=React%2019%20in%20practice');
     const post = colleague
         .getByRole('table', { name: 'Posts', exact: true })
@@ -145,7 +122,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
     await contributor.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await listen(contributor, '/admin/forge', /^private-halogen-user\./);
 
-    const editor = await staffPage(browser);
+    const editor = await staffPage(browser, 'admin');
     await editor.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     await runRowAction(
         editor.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) }),

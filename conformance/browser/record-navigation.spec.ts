@@ -1,31 +1,17 @@
 // A moderator works the Pending tab from one comment's page to the next: the page opens from the row, says where the
 // comment stands, and J leads to the next one, also once the comment is approved and has left the tab. The seeded
 // moderator works in Vietnamese. The test files three pending comments from readers named for the run.
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 import { words } from './forge';
-import { audit, expect, records, staff, test, toast } from './support';
+import { audit, expect, filePending, records, staff, test, toast } from './support';
 
 const vi = words('vi');
 
 test.use({ storageState: staff('moderator') });
 
-/** Files a pending comment from `name` on a seeded post. */
-async function filePending(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page.getByLabel('Email người bình luận', { exact: true }).fill('reader@example.net');
-    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
-    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
-}
-
 test('a moderator works the pending comments from one page to the next', async ({ page, run }) => {
-    for (const reader of ['One', 'Two', 'Three']) await filePending(page, `${reader} ${run}`);
+    for (const reader of ['One', 'Two', 'Three']) await filePending(page, `${reader} ${run}`, 'vi');
     const place = page.getByRole('navigation', { name: vi['resources.navigation.label'], exact: true });
     await expect(place, 'a page that no list opened shows no neighbours').toHaveCount(0);
 
@@ -68,13 +54,13 @@ test('a moderator works the pending comments from one page to the next', async (
     await expect(author, 'K goes back').toHaveValue(readers[1]);
 });
 
-test("the links keep their place beside a title that wraps, and stay beside it on a phone, whose form holds the actions", async ({
+test('the links keep their place beside a title that wraps, and stay beside it on a phone, whose form holds the actions', async ({
     page,
     run,
 }) => {
     const long = 'A reader whose name is long enough to wrap the title over more lines than the name of the next';
-    await filePending(page, `${long} ${run}`);
-    await filePending(page, `Short ${run}`);
+    await filePending(page, `${long} ${run}`, 'vi');
+    await filePending(page, `Short ${run}`, 'vi');
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     const rows = records(page.getByRole('table', { name: 'Bình luận' }));
     await rows.first().getByRole('button', { name: 'Mở thao tác' }).click();
@@ -100,11 +86,20 @@ test("the links keep their place beside a title that wraps, and stay beside it o
     await expect(async () => {
         const [links, heading] = [await box(place), await box(title)];
         expect(links.x, 'beside the title').toBeGreaterThanOrEqual(heading.x + heading.width);
-        const [menu, save] = [await box(more), await box(page.getByRole('button', { name: vi['resources.form.save'], exact: true }))];
-        expect(menu.y + menu.height / 2, "the actions' menu and Save are one row").toBeCloseTo(save.y + save.height / 2, 0);
+        const [menu, save] = [
+            await box(more),
+            await box(page.getByRole('button', { name: vi['resources.form.save'], exact: true })),
+        ];
+        expect(menu.y + menu.height / 2, "the actions' menu and Save are one row").toBeCloseTo(
+            save.y + save.height / 2,
+            0,
+        );
     }).toPass();
     await more.click();
-    await expect(page.getByRole('menuitem', { name: 'Duyệt', exact: true }), 'the menu holds every action').toBeVisible();
+    await expect(
+        page.getByRole('menuitem', { name: 'Duyệt', exact: true }),
+        'the menu holds every action',
+    ).toBeVisible();
     await expect(
         page.getByRole('menuitem', { name: vi['actions.view'], exact: true }),
         "the menu's View keeps the list",
