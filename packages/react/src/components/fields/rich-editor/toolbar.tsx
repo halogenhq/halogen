@@ -256,8 +256,8 @@ function floatingNode(editor: Editor, nodes: string[]): { name: string; at: numb
 function floatingAnchor(editor: Editor, nodes: string[]) {
     const node = floatingNode(editor, nodes);
     const element = node?.name === 'table' ? editor.view.nodeDOM(node.at) : null;
-    // Its wrapper is as wide as the editor.
-    return element instanceof Element ? (element.querySelector('table') ?? element) : null;
+    // The table's box is as wide as the editor, and its rows as their cells.
+    return element instanceof Element ? (element.querySelector('tbody') ?? element) : null;
 }
 
 // A floating toolbar goes under its text where the space above it, down from the window's top, is the main toolbar's.
