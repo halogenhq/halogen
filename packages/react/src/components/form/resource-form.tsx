@@ -205,12 +205,14 @@ function DraftedForm({
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = processing && autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
+    const size = wizard ? 'default' : 'lg';
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
             <>
                 <SubmitButton
                     ref={save}
+                    size={size}
                     pending={sending && !another}
                     disabled={busy}
                     focusableWhenDisabled={processing}
@@ -218,14 +220,14 @@ function DraftedForm({
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
                 {!record && resource.table.createAnother && (
-                    <SubmitButton name={ANOTHER} variant="outline" pending={another} disabled={busy}>
+                    <SubmitButton name={ANOTHER} size={size} variant="outline" pending={another} disabled={busy}>
                         {t('resources.form.create_another')}
                     </SubmitButton>
                 )}
             </>
         );
     const cancel = (
-        <Button variant="outline" render={<PanelLink href={base} />}>
+        <Button variant="outline" size={size} render={<PanelLink href={base} />}>
             {t('actions.cancel')}
         </Button>
     );

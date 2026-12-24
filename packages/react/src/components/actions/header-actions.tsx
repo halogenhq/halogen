@@ -21,7 +21,7 @@ import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-me
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { recordActionRun } from '@/components/actions/record-actions';
-import { useFoldsActions, useIsPageHeader } from '@/components/patterns/page-header';
+import { useFoldsActions, useIsPageHeader, usePageDock } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionLink } from '@/hooks/use-action-link';
@@ -35,7 +35,7 @@ const ImportDialog = lazyExport(chunks.import, 'ImportDialog');
 const ExportDialog = lazyExport(chunks.export, 'ExportDialog');
 
 // Which action is filled: none, as on a form's page, whose Save is; the built-in action of that name when the page
-// shows it; or with `auto`, the first action that the schema fills with a colour.
+// shows it and the schema fills no action with a colour; or with `auto`, the first that the schema fills.
 export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
 
 export type HeaderSlots = { primary?: Action; rest: ActionItem[]; folded: ActionGroup[]; destructive: Action[] };
@@ -73,8 +73,8 @@ export function headerSlots(
     const primary =
         choice === 'none'
             ? undefined
-            : (candidates.find((action) => builtinName(action) === choice) ??
-              candidates.find((action) => !!action.color && !action.outlined));
+            : (candidates.find((action) => !!action.color && !action.outlined) ??
+              candidates.find((action) => builtinName(action) === choice));
     const folded = shown.filter(isFolded);
     const rest = shown.filter(
         (item) => item !== primary && !destructive.includes(item as Action) && !folded.includes(item as ActionGroup),
@@ -114,6 +114,8 @@ export function HeaderActionBar({
     const isFolded = useFoldsActions();
     const isPage = useIsPageHeader();
     const size = isPage ? 'lg' : 'md';
+    // A page's header has one filled action, in the panel's primary, and a colour there would read as a state.
+    const quiet: Partial<Action> = { outlined: true, ...(isPage && { color: undefined }) };
     const more = useRef<HTMLButtonElement>(null);
     const slots = headerSlots(items, (action) => !!states[action.name], choice);
     const trigger = (action: Action, style: Partial<Action>) => (
@@ -158,10 +160,11 @@ export function HeaderActionBar({
                       </DropdownMenuGroup>
                   ),
               }
-            : { key: item.name, control: trigger(item, { outlined: true }), menuItem: menuItem(item) },
+            : { key: item.name, control: trigger(item, quiet), menuItem: menuItem(item) },
     );
     const filled =
-        slots.primary && trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false });
+        slots.primary &&
+        trigger(slots.primary, { color: isPage ? 'primary' : (slots.primary.color ?? 'primary'), outlined: false });
     const end = primary ?? filled;
     const { folded, destructive } = slots;
     if (toolbar.length === 0 && !end && !controls && folded.length === 0 && destructive.length === 0) return null;
@@ -219,8 +222,9 @@ type Props = {
     controls?: ReactNode;
 };
 
-// The page's address may name an action's modal as a deep link. A phone keeps a record's main action in the menu too,
-// since the title that it would take the room of is the record's.
+// The page's address may name an action's modal as a deep link. A phone leaves the page's own controls beside the title,
+// and docks the actions at the bottom of the window: the main one at its width with the others in its menu, or all of
+// them in the menu of the form's bar, whose Save is the main one.
 export function HeaderActions({ resource, record, actions, states: given, choice, controls }: Props) {
     const panel = usePanel();
     const list = listOf(usePage().url);
@@ -246,17 +250,19 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         t,
     );
     useActionKeyBindings(actionsOf(actions), { states, run, running });
-    const isFolded = useFoldsActions();
+    const { primary } = headerSlots(actions, (action) => !!states[action.name], choice);
+    const dock = usePageDock(!!primary);
+    const bar = { items: actions, states, running, run, choice };
     return (
         <>
-            <HeaderActionBar
-                items={actions}
-                states={states}
-                running={running}
-                run={run}
-                choice={isFolded ? 'none' : choice}
-                controls={controls}
-            />
+            {dock ? (
+                <>
+                    {dock(<HeaderActionBar {...bar} />)}
+                    {controls}
+                </>
+            ) : (
+                <HeaderActionBar {...bar} controls={controls} />
+            )}
             {runner.modal}
         </>
     );

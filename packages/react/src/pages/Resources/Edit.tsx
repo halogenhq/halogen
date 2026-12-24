@@ -104,6 +104,8 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
         withHeading(
             {
                 title: t('resources.pages.edit.title', { title: name }),
+                // The breadcrumb and the tab say that it is the edit page.
+                heading: name,
                 maxContentWidth: resource.maxContentWidth,
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),

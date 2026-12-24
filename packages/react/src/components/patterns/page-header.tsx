@@ -1,5 +1,16 @@
-import { createContext, use, type ComponentProps, type ReactNode } from 'react';
+import {
+    createContext,
+    use,
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useState,
+    type ComponentProps,
+    type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 
 const InPageHeader = createContext(false);
@@ -13,6 +24,59 @@ export function useIsPageHeader(): boolean {
 export function useFoldsActions(): boolean {
     const isInHeader = use(InPageHeader);
     return useIsBelow('sm') && isInHeader;
+}
+
+type Dock = {
+    // Where a form's bar takes the page's actions.
+    slot: HTMLElement | null;
+    setSlot: (slot: HTMLElement | null) => void;
+    // Marks the actions as docked until it is called back.
+    hold: () => () => void;
+};
+
+const PageDock = createContext<Dock | null>(null);
+const IsDocked = createContext(false);
+
+// Around the header and the page, which share a phone's bar.
+export function PageDockProvider({ children }: { children: ReactNode }) {
+    const [slot, setSlot] = useState<HTMLElement | null>(null);
+    const [holds, setHolds] = useState(0);
+    const hold = useCallback(() => {
+        setHolds((count) => count + 1);
+        return () => setHolds((count) => count - 1);
+    }, []);
+    const dock = useMemo(() => ({ slot, setSlot, hold }), [slot, hold]);
+    return (
+        <PageDock value={dock}>
+            <IsDocked value={holds > 0}>{children}</IsDocked>
+        </PageDock>
+    );
+}
+
+// Whether the header's actions have taken their place in a phone's bar, so that the layout moves none as it scrolls.
+export function useIsDocked(): boolean {
+    return use(IsDocked);
+}
+
+// On a phone, the end of a form's bar takes the page's actions, folded into their menu.
+export function PageActionsSlot() {
+    const setSlot = use(PageDock)?.setSlot;
+    const isPhone = useIsBelow('sm');
+    return isPhone && setSlot && <div ref={setSlot} className="flex empty:hidden" />;
+}
+
+// Where a phone's header puts its actions: in the page's form's bar, or in a bar of their own when one is the page's
+// main action. Without either they stay beside the title.
+export function usePageDock(hasMain: boolean): ((actions: ReactNode) => ReactNode) | undefined {
+    const dock = use(PageDock);
+    const isPhone = useFoldsActions();
+    const slot = isPhone ? dock?.slot : null;
+    const docks = isPhone && !!dock && (!!slot || hasMain);
+    const hold = dock?.hold;
+    useLayoutEffect(() => (docks ? hold?.() : undefined), [docks, hold]);
+    if (!docks || !body) return undefined;
+    return (actions) =>
+        slot ? createPortal(actions, slot) : createPortal(<PageActionsBar isDock>{actions}</PageActionsBar>, body!);
 }
 
 // The same actions in a bar at the bottom of a phone's window, within the thumb's reach: at their own width once the

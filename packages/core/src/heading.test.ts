@@ -30,4 +30,10 @@ describe('withHeading', () => {
             breadcrumbs: [{ title: 'Archive' }],
         });
     });
+
+    it("keeps the page's own heading, unless the title is the host's", () => {
+        const edit = { title: 'Edit Hello', heading: 'Hello' };
+        expect(withHeading(edit, { subheading: 'Drafts first' }).heading).toBe('Hello');
+        expect(withHeading(edit, { title: 'Rework Hello' }).heading).toBeUndefined();
+    });
 });
