@@ -66,8 +66,8 @@
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
-            "project": ["resources/js/**/*.{ts,tsx}", "resources/vue/**/*.{ts,vue}"],
-            "vite": { "config": ["vite.halogen.config.ts", "resources/vue/vite.config.ts"] },
+            "project": ["resources/js/**/*.{ts,tsx}", "resources/{vue,svelte}/**/*.{ts,vue,svelte}"],
+            "vite": { "config": ["vite.halogen.config.ts", "resources/{vue,svelte}/vite.config.ts"] },
             "ignoreDependencies": ["tailwindcss"]
         },
         // The plugin's crate embeds its module and its stylesheet from `dist`.

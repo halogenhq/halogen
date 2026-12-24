@@ -24,7 +24,7 @@ php artisan serve --port=8071
 
 Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 
-- `FORGE_RENDERER=vue` in `.env` draws the panels with Vue in place of React.
+- `FORGE_RENDERER=vue` in `.env` draws the panels with Vue in place of React, and `svelte` with Svelte.
 - `php artisan queue:work --queue=default,mail` runs the queued actions, the imports, the exports and the broadcasts.
 - The assistant answers from its script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
 - To draw the first page on the server, run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true` and run `php artisan inertia:start-ssr`.

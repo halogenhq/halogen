@@ -9,7 +9,7 @@ return [
     ],
     // A public deployment's alone.
     'demo' => [
-        // What draws the panels, react or vue.
+        // What draws the panels, react, vue or svelte.
         'renderer' => env('FORGE_RENDERER', 'react'),
         // The command that puts the data back to the seed.
         'reset_command' => env('DEMO_RESET_COMMAND'),
