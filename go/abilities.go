@@ -281,6 +281,10 @@ func (l *abilityList) table(table bind.Table) {
 	for _, column := range slices.Sorted(maps.Keys(table.VisibleFor)) {
 		l.ability(table.VisibleFor[column])
 	}
+	for _, adjustment := range table.Adjustments {
+		l.inputs(adjustment.Fields)
+		l.adjustments(adjustment.Form)
+	}
 }
 
 func (p *panel) abilityChecks() []abilityCheck {

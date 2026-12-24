@@ -336,3 +336,91 @@ func TestNoReadReturnsAPasswordsColumn(t *testing.T) {
 		t.Errorf("the versions are %s, %s and %s", before, saved, version())
 	}
 }
+
+// spoken is a meetup with a password for each of its speakers.
+func spoken(t *testing.T, client *laraveltest.Client) models.Meetup {
+	t.Helper()
+	meetup := keyedMeetup(t, client)
+	speakers := []models.Speaker{{Name: "Lan", Email: new("s3cret-lan")}, {Name: "Mai", Email: new("s3cret-mai")}}
+	if err := model.Update(client.Context(), &meetup, db.Values{"speakers": db.NewJSON(speakers)}); err != nil {
+		t.Fatal(err)
+	}
+
+	return meetup
+}
+
+func passwordsLeft(client *laraveltest.Client, key int64) string {
+	var left []string
+	for _, speaker := range client.Find[models.Meetup](key).Speakers.V {
+		password := "none"
+		if speaker.Email != nil {
+			password = *speaker.Email
+		}
+		left = append(left, speaker.Name+" "+password)
+	}
+
+	return strings.Join(left, ", ")
+}
+
+func TestNoReadReturnsAPasswordInAList(t *testing.T) {
+	client, browser, _ := secretDesk(t)
+	manager := tests.Staff(t, client.Context(), models.RoleAdmin)
+	meetup := spoken(t, client)
+	path := "/desk/meetups/" + strconv.FormatInt(meetup.ID, 10)
+
+	for _, page := range []string{path, path + "/edit"} {
+		record := browser.Get(page).AssertOK().Prop[map[string]any]("record")
+		assertNoSecret(t, page, record)
+		if speakers, _ := record["speakers"].([]any); len(speakers) != 2 {
+			t.Errorf("%s shows %v", page, record["speakers"])
+		}
+	}
+	read := halogentest.NewMCP(t, client, "desk", "/desk/mcp", manager).Tool("get-record", map[string]any{"resource": "meetups", "key": meetup.ID}).AssertOK().Structured[any]()
+	assertNoSecret(t, "get-record", read)
+}
+
+func TestASaveKeepsThePasswordThatAnItemLeavesBlank(t *testing.T) {
+	client, browser, _ := secretDesk(t)
+	meetup := spoken(t, client)
+	path := "/desk/meetups/" + strconv.FormatInt(meetup.ID, 10)
+	speakers := func() []map[string]any {
+		var items []map[string]any
+		for _, item := range browser.Get(path + "/edit").AssertOK().Prop[map[string]any]("record")["speakers"].([]any) {
+			items = append(items, item.(map[string]any))
+		}
+		return items
+	}
+
+	shown := speakers()
+	shown[0]["name"], shown[0]["email"], shown[1]["email"] = "Lan Anh", nil, ""
+	added := map[string]any{"name": "Hoa", "email": ""}
+	saveSecrets(browser, path, map[string]any{"title": "Moved", "speakers": []any{shown[1], added, shown[0]}})
+	if left := passwordsLeft(client, meetup.ID); left != "Mai s3cret-mai, Hoa none, Lan Anh s3cret-lan" {
+		t.Errorf("the save left %s", left)
+	}
+	if text := encoded(t, client.Find[models.Meetup](meetup.ID).Speakers); strings.Contains(text, "_key") {
+		t.Errorf("the column holds %s", text)
+	}
+
+	shown = speakers()
+	shown[2]["email"] = "s3cret-new"
+	saveSecrets(browser, path, map[string]any{"title": "Changed", "speakers": []any{shown[0], shown[2]}})
+	if left := passwordsLeft(client, meetup.ID); left != "Mai s3cret-mai, Lan Anh s3cret-new" {
+		t.Errorf("the save left %s", left)
+	}
+
+	// An item without its key, or with one of an item that changed since, loses its password only once it says so.
+	venue := browser.Get(path + "/edit").AssertOK().Prop[map[string]any]("record")["venue"]
+	save := func(items ...any) *webtest.Response {
+		return browser.PatchJSON(path, map[string]any{"title": "Lost", "venue": venue, "speakers": items})
+	}
+	save(map[string]any{"name": "Mai"}).AssertInvalid("speakers")
+	save(map[string]any{"name": "Mai", "email": nil, "_key": "another"}).AssertInvalid("speakers")
+	if left := passwordsLeft(client, meetup.ID); left != "Mai s3cret-mai, Lan Anh s3cret-new" {
+		t.Errorf("the refused saves left %s", left)
+	}
+	save(map[string]any{"name": "Mai", "email": nil}).AssertFound()
+	if left := passwordsLeft(client, meetup.ID); left != "Mai none" {
+		t.Errorf("the save left %s", left)
+	}
+}

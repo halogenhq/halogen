@@ -466,7 +466,7 @@ func (r *resource) checkStoredVersion(ctx context.Context, stored any, sent stri
 }
 
 func (r *resource) storedConflict(ctx context.Context, current any) error {
-	theirs, err := r.editAttributes(current)
+	theirs, err := r.editAttributes(ctx, current)
 	if err != nil {
 		return err
 	}
