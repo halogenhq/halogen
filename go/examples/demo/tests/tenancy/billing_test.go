@@ -156,6 +156,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 		Tenant[models.Publication]().
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().
+		Colors(halogen.NewColors().Register("chlorine", "#c9f31d")).
 		Resources(meetups, admin.AgendaItems(meetups), admin.Venues(meetups)).
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry")).
