@@ -9,7 +9,13 @@ const LONG_NAME = 'Nguyễn Hoàng Bảo Trâm Alexandrovna-Featherstonehaugh';
 const LONG_EMAIL = 'alexandra.featherstonehaugh-montgomery+newsletters@subdomain.publishing-house.example.com';
 const LONG_ERROR = 'The password must be at least 12 characters, with a letter, a number and a symbol.';
 
-const email = { component: 'TextInput', name: 'email', label: 'Email address', type: 'email', required: true };
+const email = {
+    component: 'TextInput',
+    name: 'email',
+    label: 'Email address',
+    type: 'email',
+    required: true,
+};
 const password = (name: string, label: string) => ({
     component: 'TextInput',
     name,
@@ -23,8 +29,14 @@ const form = (...components: object[]) => ({ columns: { default: 1 }, components
 const app = { id: 'app', label: 'Authenticator app', input: { type: 'code', length: 6 } };
 const byEmail = { id: 'email', label: 'Email code', input: { type: 'code', length: 6 } };
 const passkey = { id: 'passkey', label: 'Passkey', input: { type: 'passkey' } };
-const hosted = { id: 'sms', label: 'Text message to the phone ending in 42', input: { type: 'code', length: 8 } };
-const passkeyOptions = { publicKey: { challenge: 'c2lnbi1pbg', rpId: 'localhost', allowCredentials: [] } };
+const hosted = {
+    id: 'sms',
+    label: 'Text message to the phone ending in 42',
+    input: { type: 'code', length: 8 },
+};
+const passkeyOptions = {
+    publicKey: { challenge: 'c2lnbi1pbg', rpId: 'localhost', allowCredentials: [] },
+};
 
 const loggedIn = { user: { id: 1, name: LONG_NAME, email: LONG_EMAIL } };
 const url = HOST;
@@ -44,7 +56,15 @@ const challenge = (provider: string, others: object[] = [app, byEmail, passkey, 
 });
 const confirm = (props: object) => ({
     component: 'Halogen/Auth/ConfirmPassword',
-    props: { auth: loggedIn, url, providers: [], cancelUrl: '/admin', hasPassword: true, hasRecovery: false, ...props },
+    props: {
+        auth: loggedIn,
+        url,
+        providers: [],
+        cancelUrl: '/admin',
+        hasPassword: true,
+        hasRecovery: false,
+        ...props,
+    },
 });
 const setUp = (isEnabled: boolean) => ({
     component: 'Halogen/Auth/SetUpRequiredMultiFactorAuthentication',
@@ -96,7 +116,7 @@ const authorize = (props: object) => ({
         url,
         request: 'request',
         client: { name: 'Claude', host: 'claude.ai' },
-        server: { label: 'The Forge MCP server' },
+        server: { label: 'MCP server of The Forge' },
         redirectUri: 'https://claude.ai/api/mcp/auth_callback',
         scopes: [
             { scope: 'read', label: 'Read records', isGranted: false },
@@ -109,9 +129,16 @@ const authorize = (props: object) => ({
         ...props,
     },
 });
-const error = (status: number) => ({ component: 'Halogen/Error', props: { error: { status } } });
+const error = (status: number, message = '') => ({
+    component: 'Halogen/Error',
+    props: { error: { status, message } },
+});
 
-type AccountPage = { component: string; props: Record<string, unknown>; errors?: Record<string, string> };
+type AccountPage = {
+    component: string;
+    props: Record<string, unknown>;
+    errors?: Record<string, string>;
+};
 
 export const ACCOUNT_PAGES: Record<string, AccountPage> = {
     login: {
@@ -164,21 +191,40 @@ export const ACCOUNT_PAGES: Record<string, AccountPage> = {
         component: 'Halogen/Auth/EmailVerificationPrompt',
         props: { auth: loggedIn, email: LONG_EMAIL },
     },
-    'challenge by app': { ...challenge('app'), errors: { code: 'The code is invalid or has expired.' } },
-    'challenge by email': { ...challenge('email'), errors: { code: 'The code is invalid or has expired.' } },
+    'challenge by app': {
+        ...challenge('app'),
+        errors: { code: 'The code is invalid or has expired.' },
+    },
+    'challenge by email': {
+        ...challenge('email'),
+        errors: { code: 'The code is invalid or has expired.' },
+    },
     'challenge by passkey': challenge('passkey'),
     'challenge by the host': challenge('sms'),
     'challenge by one method': challenge('app', [app]),
     'confirm by password': { ...confirm({}), errors: { password: 'The password is incorrect.' } },
     'confirm by app': confirm({ providers: [app, passkey], provider: 'app', hasRecovery: true }),
-    'confirm by email': confirm({ providers: [byEmail, app], provider: 'email', hasRecovery: true, resendUrl: url }),
-    'confirm by passkey': confirm({ providers: [passkey, app], provider: 'passkey', hasRecovery: true, passkeyOptions }),
+    'confirm by email': confirm({
+        providers: [byEmail, app],
+        provider: 'email',
+        hasRecovery: true,
+        resendUrl: url,
+    }),
+    'confirm by passkey': confirm({
+        providers: [passkey, app],
+        provider: 'passkey',
+        hasRecovery: true,
+        passkeyOptions,
+    }),
     'confirm without a password': confirm({ hasPassword: false }),
     'set up a second factor': setUp(false),
     'a second factor set up': setUp(true),
     authorize: authorize({}),
     'authorize narrowed': authorize({
-        client: { name: 'Featherstonehaugh Publishing Assistant', host: 'assistant.subdomain.publishing-house.example.com' },
+        client: {
+            name: 'Featherstonehaugh Publishing Assistant',
+            host: 'assistant.subdomain.publishing-house.example.com',
+        },
         redirectUri: 'https://assistant.subdomain.publishing-house.example.com/integrations/oauth/callback/production',
         isStepUp: true,
         scopes: [
@@ -197,7 +243,8 @@ export const ACCOUNT_PAGES: Record<string, AccountPage> = {
         ],
         selectedTenants: ['1'],
     }),
-    ...Object.fromEntries([402, 403, 404, 419, 429, 500, 503].map((status) => [`error ${status}`, error(status)])),
+    'error 402': error(402, 'Featherstonehaugh Quarterly Review has no active subscription.'),
+    ...Object.fromEntries([403, 404, 419, 429, 500, 503].map((status) => [`error ${status}`, error(status)])),
 };
 
 /** Opens the account page `name`, whose form answers with its errors. `panel` replaces parts of the panel. */
@@ -211,7 +258,11 @@ export async function openAccountPage(page: Page, name: string, panel: object = 
             const request = route.request();
             if (request.method() === 'POST') {
                 const body = JSON.stringify({ ...answer, props: { ...(answer.props as object), errors } });
-                return route.fulfill({ contentType: 'application/json', headers: { 'X-Inertia': 'true' }, body });
+                return route.fulfill({
+                    contentType: 'application/json',
+                    headers: { 'X-Inertia': 'true' },
+                    body,
+                });
             }
             if (request.resourceType() !== 'document') return route.fulfill({ json: passkeyOptions });
             const response = await route.fetch();

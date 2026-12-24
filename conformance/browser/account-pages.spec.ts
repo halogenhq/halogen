@@ -24,7 +24,10 @@ const misplaced = (page: Page) =>
         const name = (element: Element) => `"${element.textContent.trim().slice(0, 30)}"`;
         const shown = (parent: Element) =>
             [...parent.children].filter(
-                (child) => box(child).width > 1 && box(child).height > 1 && child.checkVisibility({ visibilityProperty: true }),
+                (child) =>
+                    box(child).width > 1 &&
+                    box(child).height > 1 &&
+                    child.checkVisibility({ visibilityProperty: true }),
             );
         const parents = [root, ...root.querySelectorAll('[data-slot="card-content"], [data-slot="field-group"]')];
         for (const parent of parents) {
@@ -49,7 +52,8 @@ const misplaced = (page: Page) =>
         }
         for (const text of root.querySelectorAll('p, h1, span')) {
             const lines = box(text).height / parseFloat(getComputedStyle(text).lineHeight);
-            if (box(text).width < 100 && lines > 3) found.push(`${name(text)} is squeezed into ${Math.round(lines)} lines`);
+            if (box(text).width < 100 && lines > 3)
+                found.push(`${name(text)} is squeezed into ${Math.round(lines)} lines`);
         }
         const beyond = document.documentElement.scrollWidth - innerWidth;
         if (beyond > 0) found.push(`the page scrolls ${beyond} px sideways`);
@@ -73,6 +77,15 @@ for (const { width, height, touch } of VIEWS) {
             await page.getByRole('button', { name: 'Create account' }).click();
             await expect(page.getByText('The name field is required.')).toBeVisible();
             expect(await misplaced(page)).toEqual([]);
+        });
+
+        test('a long brand name leaves the environment its room', async ({ page }) => {
+            await openAccountPage(page, 'login', {
+                brandLogo: undefined,
+                brandName: 'The Quarterly Review of Books',
+            });
+            const badge = page.locator('[data-halogen-environment="badge"] [data-halogen-badge] > span');
+            expect(await badge.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         });
 
         test("nothing touches on the contributors' sign-up", async ({ page }) => {
