@@ -391,3 +391,103 @@ async fn a_card_says_that_a_password_in_a_list_changes(app: Application) -> lara
     assert_eq!(shown.len(), 2, "{shown:?}");
     Ok(())
 }
+
+/// Gives `meetup` two speakers with a password each.
+async fn spoken(meetup: &mut Meetup) -> laravel::Result<()> {
+    let named = |name: &str, key: &str| Speaker {
+        name: name.to_owned(),
+        ..speaker(key)
+    };
+    let speakers = vec![named("Lan", "s3cret-lan"), named("Mai", "s3cret-mai")];
+    meetup.update().speakers(speakers).await
+}
+
+async fn passwords_left(meetup: &Meetup) -> laravel::Result<String> {
+    let meetup = Meetup::find_or_fail(meetup.id).await?;
+    let left = meetup.speakers.iter();
+    let left: Vec<String> = left
+        .map(|speaker| format!("{} {}", speaker.name, speaker.email.as_deref().unwrap_or("none")))
+        .collect();
+    Ok(left.join(", "))
+}
+
+async fn edited_speakers(app: &Application, admin: &User, meetup: &Meetup) -> laravel::Result<Vec<Value>> {
+    let page = app
+        .halogen()
+        .tenant(&forge().await?)
+        .edit::<KeyedMeetupResource>(meetup.id)
+        .acting_as_past_challenge(admin)
+        .await
+        .assert_halogen();
+    let record = page.prop("record").cloned().unwrap_or_default();
+    assert_no_secret("the edit page", &record);
+    Ok(serde_json::from_value(record["speakers"].clone())?)
+}
+
+#[laravel::test(app = with_keyed_meetups)]
+async fn no_read_returns_a_password_in_a_list(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let mut meetup = keyed_meetup().await?;
+    spoken(&mut meetup).await?;
+    assert_eq!(edited_speakers(&app, &admin, &meetup).await?.len(), 2);
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .show::<KeyedMeetupResource>(meetup.id)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
+    assert_no_secret("the View page", page.prop("record").expect("a record"));
+    Ok(())
+}
+
+#[laravel::test(app = with_keyed_meetups)]
+async fn a_save_keeps_the_password_that_an_item_leaves_blank(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let mut meetup = keyed_meetup().await?;
+    spoken(&mut meetup).await?;
+    let save = async |speakers: Value| {
+        app.halogen()
+            .tenant(&forge)
+            .update_raw::<KeyedMeetupResource>(meetup.id, json!({ "title": "Rust Hanoi", "speakers": speakers }))
+            .acting_as_past_challenge(&admin)
+            .await
+    };
+
+    let mut shown = edited_speakers(&app, &admin, &meetup).await?;
+    shown[0]["name"] = json!("Lan Anh");
+    shown[0]["email"] = Value::Null;
+    shown[1]["email"] = json!("");
+    let added = json!({ "name": "Hoa", "topic": "Go", "minutes": 20, "email": "" });
+    save(json!([shown[1], added, shown[0]])).await.assert_redirect();
+    assert_eq!(
+        passwords_left(&meetup).await?,
+        "Mai s3cret-mai, Hoa none, Lan Anh s3cret-lan"
+    );
+    let stored = Meetup::find_or_fail(meetup.id).await?;
+    assert!(!serde_json::to_string(&stored.speakers)?.contains("_key"));
+
+    let mut shown = edited_speakers(&app, &admin, &meetup).await?;
+    shown[2]["email"] = json!("s3cret-new");
+    save(json!([shown[0], shown[2]])).await.assert_redirect();
+    let left = "Mai s3cret-mai, Lan Anh s3cret-new";
+    assert_eq!(passwords_left(&meetup).await?, left);
+
+    // An item without its key, or with one of an item that changed since, loses its password only once it says so.
+    let mai = json!({ "name": "Mai", "topic": "Rust", "minutes": 20 });
+    let with = |more: Value| {
+        let mut item = mai.clone();
+        let more = more.as_object().cloned().unwrap_or_default();
+        item.as_object_mut().expect("an item").extend(more);
+        json!([item])
+    };
+    for refused in [with(json!({})), with(json!({ "email": null, "_key": "another" }))] {
+        save(refused).await.assert_invalid(&["speakers"]);
+        assert_eq!(passwords_left(&meetup).await?, left);
+    }
+    save(with(json!({ "email": null }))).await.assert_redirect();
+    assert_eq!(passwords_left(&meetup).await?, "Mai none");
+    Ok(())
+}

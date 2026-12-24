@@ -498,11 +498,12 @@ class PostResource extends Resource
                     ...($asked->min === null ? [] : [Indicator::make(__('Reads in :minutes min or more', ['minutes' => $asked->min]))->removing($minutes->min)]),
                     ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
                 ]),
-            // Only verified staff review, found by name or email, as the post's form offers them.
+            // Only verified staff review, found by name or email, as the post's form offers them. Moderators have no staff list to choose from.
             FormFilter::make('review', ReviewWait::class, fn (Columns $wait): array => [
                 Grid::make()->columnSpanFull()->schema([
                     Select::relationship($post->reviewer->name)
                         ->label(__('Reviewer'))
+                        ->visibleFor('seeReviewers')
                         ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
                         ->searchableColumns($reviewer->name, $reviewer->email),
                     TextInput::make($wait->days)->label(__('For at least'))->integer()->minValue(1)->maxValue(365)->suffix(__('days')),

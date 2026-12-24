@@ -17,6 +17,7 @@ use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::repeater::item_fields;
 use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
+use super::item_passwords::ItemPasswords;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
 use super::{Field, FormData, FormSpec, Operation, Written};
@@ -796,6 +797,10 @@ impl FormInput {
         }
         let keys = ItemKeys::of(form, &input);
         let wording = crate::form::Wording::current().await;
+        let lost = match (record, ItemPasswords::of(form.fields())?) {
+            (Some(stored), Some(passwords)) => passwords.keep(&mut input, stored, &access, &wording),
+            _ => InvalidInput::new(),
+        };
         let (states, mut input) = form.resolve(operation, input, record, &access, &imported, &wording)?;
         let rules = form
             .fields()
@@ -814,6 +819,9 @@ impl FormInput {
             form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
                 .await,
         )?;
+        if !lost.is_empty() {
+            asked(Err(lost.into()))?;
+        }
         asked(form.check_dependent_options(operation, &input, &keys, record).await)?;
         asked(form.check_search_results(operation, &input, record).await)?;
         // Each check spends one of the user's guesses, which typing mustn't.

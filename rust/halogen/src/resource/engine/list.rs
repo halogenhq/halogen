@@ -41,7 +41,6 @@ pub fn index<'a>(
     Box::pin(async move {
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
-        let query = validate_filters(engine.table(), query, engine.viewer()).await?;
         trace.query(paginate(&*engine, query, &narrowing)).await
     })
 }
@@ -55,7 +54,7 @@ async fn paginate(
     let table = viewer.table(engine.table()).await?;
     let table = table.without(narrowing.withheld());
     let table = &*table;
-    let query = client_query(table, query);
+    let query = client_query(table, validate_filters(table, query, viewer).await?);
     let listed = source.list(engine, table, &query, narrowing).await?;
     let rows = RowsOf {
         engine,
@@ -651,7 +650,7 @@ pub fn summaries<'a>(
         if !table.has_summaries() {
             return Ok(None);
         }
-        let query = client_query(&table, validate_filters(engine.table(), query, engine.viewer()).await?);
+        let query = client_query(&table, validate_filters(&table, query, engine.viewer()).await?);
         trace.query(engine.source().summaries(&*engine, &table, &query)).await
     })
 }

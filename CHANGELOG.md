@@ -2,6 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-24
+
+Upgrade from 0.6.1 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#from-0-6-1) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6#from-0-6-1). There is no migration.
+
+### Security
+
+- A password field in the items of a `Repeater` or a `Builder` over a JSON column stays out of the edit and View pages, the HTTP API, `get-record` and the answer to a save that another one overtook, as a password field of the form itself does. Each item has a `_key` in its place. A save that sends the key with a blank password keeps the stored one, which it removed. A script that sends such a list back must send the keys: [Passwords in the items of a list](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#passwords-in-the-items-of-a-list).
+- The `visible_for` and `editable_for` (`VisibleFor`, `EditableFor`) of a field in a query filter's form hold on the list. It offered every user the field and filtered by its value. This affects filters whose form has a field with one of them.
+
+[0.6.2]: https://github.com/halogenhq/halogen/compare/v0.6.1...v0.6.2
+
 ## [0.6.1] - 2026-12-24
 
 Upgrade from 0.6.0 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-6#from-0-6-0) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-6#from-0-6-0). There is no migration.

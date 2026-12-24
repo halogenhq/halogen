@@ -47,6 +47,7 @@ use crate::action::{
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
+use crate::form::item_passwords::ItemPasswords;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
@@ -819,6 +820,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         let names: Vec<&str> = names.filter(|name| schema.attribute_schema(name).is_some()).collect();
         let own = self.resource().reads().record_attributes(record, &names)?;
         let mut kept = own.clone();
+        if let Some(passwords) = ItemPasswords::of(schema.form_fields())? {
+            passwords.hide(&mut kept, &own);
+        }
         match schema.infolist() {
             Some(infolist) => infolist.leave_out_rejected(record, &own, &mut kept)?,
             // The fill hook may mask what it changes.

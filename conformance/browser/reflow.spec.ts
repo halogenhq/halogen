@@ -555,11 +555,11 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     for (const { name, side } of await targets(comment.locator('[data-column="post__title"] button')))
         soft(side, `${name} on a card`).toBeGreaterThanOrEqual(44);
 
-    // The card's corner, under its text.
+    // The card's corner, under its checkbox.
     await page.goto('/admin/forge/posts');
     const card = cards(page, 'Posts').first();
     const box = (await card.boundingBox())!;
-    await card.tap({ position: { x: box.width - 30, y: box.height - 5 } });
+    await card.tap({ position: { x: 20, y: box.height - 5 } });
     await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
     await context.close();
 });
@@ -793,9 +793,9 @@ test.describe("the panel's details hold", () => {
                     return Math.round(frame.getBoundingClientRect().right - clear.getBoundingClientRect().right);
                 });
             await expect.poll(() => clearOffset('Subcategory'), 'the subcategory shows its clear').not.toBeNull();
-            expect(await clearOffset('Subcategory'), "the clear sits where a select's clear sits").toBe(
-                await clearOffset('Category'),
-            );
+            const [clear, other] = [await clearOffset('Subcategory'), await clearOffset('Category')];
+            // The compact density's sizes are fractions of a pixel.
+            expect(Math.abs(clear! - other!), "the clear sits where a select's clear sits").toBeLessThanOrEqual(1);
 
             // A number field is as wide as its kind, not as its column.
             const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
@@ -833,7 +833,14 @@ test.describe("the panel's details hold", () => {
                     if (await control.isVisible()) sized[await control.innerText()] = await frameHeight(control);
                 }
                 expect(short(sized), "the form's fields and buttons reach 44 px").toEqual([]);
-            } else expect(sizes(sized), `the form's fields share one height: ${JSON.stringify(sized)}`).toBe(1);
+            } else {
+                // The compact density's sizes are fractions of a pixel.
+                const heights = Object.values(sized);
+                expect(
+                    Math.max(...heights) - Math.min(...heights),
+                    `the form's fields share one height: ${JSON.stringify(sized)}`,
+                ).toBeLessThanOrEqual(1);
+            }
 
             // Every tab list on the record's pages draws line tabs, whose line nothing clips.
             for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
@@ -1057,7 +1064,7 @@ test.describe("the panel's details hold", () => {
         browser,
     }) => {
         const page = await open(browser, DETAILS[2]);
-        await page.goto('/admin/forge/posts');
+        await page.goto('/admin/forge/posts?search=The case for');
         await page.waitForLoadState('networkidle');
         const card = cards(page, 'Posts')
             .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })

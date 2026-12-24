@@ -624,12 +624,17 @@ func (r *resource) validationForm(ctx context.Context, operation schema.Operatio
 	if err != nil {
 		return validate.Form{}, err
 	}
+	values, lost, err := r.keepItemPasswords(ctx, values, record)
+	if err != nil {
+		return validate.Form{}, err
+	}
 	form := validate.Form{
 		Inputs:    w.inputs(r.resolved.inputs),
 		Operation: operation,
 		Values:    values,
 		Stored:    stored,
 		Rules:     func(field bind.Input) ([]validation.Rule, error) { return r.recordRules(ctx, field, record) },
+		Lost:      lost,
 		Whole:     true,
 		Formless:  w.kind.isFormless(),
 		// A cell can invalidate an unchanged choice that depends on it.
@@ -823,7 +828,7 @@ func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (va
 	}
 	switch rule := rule.(type) {
 	case chosenKeysRule:
-		if attributes, err := r.editAttributes(record); err == nil {
+		if attributes, err := r.formAttributes(record); err == nil {
 			_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
 		}
 		rule.ignored = ignored
