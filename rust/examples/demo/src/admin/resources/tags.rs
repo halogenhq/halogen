@@ -1,6 +1,6 @@
-use halogen::{Icon, Width};
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::{Icon, Width};
 
 use crate::models::{PostTagPolicy, Publication, Tag};
 
