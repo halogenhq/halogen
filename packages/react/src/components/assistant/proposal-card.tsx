@@ -51,7 +51,7 @@ export function ProposalCard({
                         <CardContent key={call.toolCallId} className="flex flex-col gap-2">
                             <p
                                 id={`${summaries}-${index}`}
-                                className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}
+                                className={cn('font-semibold', proposal.destructive && colorClass('danger', 'text'))}
                             >
                                 {proposal.summary}
                             </p>

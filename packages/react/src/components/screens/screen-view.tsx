@@ -22,8 +22,7 @@ const ChartTools = lazyExport(chunks.chart, 'ChartTools');
 const ScreenTable = lazyExport(chunks.screenTable, 'ScreenTable');
 const RecordView = lazyExport(() => import('@/components/record-view'), 'RecordView');
 
-// From the container's `2xl` up, a half takes three of six tracks, and a third two from `4xl`, so that a screen in the
-// side panel stacks its parts and the same screen on a page sets them side by side.
+// From the container's `2xl` up, a half takes three of six tracks, and a third two from `4xl`.
 const WIDTHS = {
     full: 'col-span-full',
     half: 'col-span-full @2xl:col-span-3',
@@ -34,8 +33,16 @@ const WIDTHS = {
 type Place = 'page' | 'answer';
 
 // A screen's parts in the order that it gives them, each with the data that its own URL answers. A part that names
-// something gone or closed to the viewer comes as a notice, in its place.
+// something gone or closed to the viewer comes as a notice, in its place. An answer stacks them on its card, and a table's
+// rows are the card's own lines.
 export function ScreenView({ view, place }: { view: View; place: Place }) {
+    if (place === 'answer') {
+        return view.parts.map((part, index) => (
+            <div key={index} className={cn('min-w-0 border-b last:border-b-0', part.type !== 'table' && 'p-3')}>
+                <Part part={part} index={index} place={place} />
+            </div>
+        ));
+    }
     return (
         <div className="@container">
             <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-6">
@@ -137,7 +144,13 @@ function DataPart({ part, index, place }: PartProps) {
         );
     }
     // A table is framed as a table, under its own heading, and figures share a card, whose header has theirs.
-    if (part.type === 'table') return <section aria-label={part.heading}>{body}</section>;
+    if (part.type === 'table') {
+        return (
+            <section aria-label={part.heading} className={cn(place === 'answer' && !data && 'p-3')}>
+                {body}
+            </section>
+        );
+    }
     if (part.type === 'stats') {
         return (
             <section aria-label={part.heading}>

@@ -29,6 +29,10 @@ export type EmbeddedTable = {
     prop: string;
     // On a card of its own, as a list, rather than on the embedding page's surface.
     isCard?: boolean;
+    // On the card of the answer that holds it, whose lines its rows are.
+    isOnCard?: boolean;
+    // Its place is narrow whatever the window, so its records are cards.
+    isNarrow?: boolean;
     withoutPagination?: boolean;
     // No search, filters, View or chips: the table, its sort and its pages alone, as an answer in a narrow panel shows.
     withoutToolbar?: boolean;

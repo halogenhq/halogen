@@ -53,7 +53,7 @@ const SidePanelContext = createContext<Place | null>(null);
 const SidePanelHandle = lazyExport(() => import('@/components/patterns/side-panel-handle'), 'SidePanelHandle');
 
 // In pixels, until the user drags the panel to another width, which the browser keeps.
-const WIDTH = 448;
+const WIDTH = 400;
 
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
@@ -120,14 +120,14 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
         const close = <XIcon aria-hidden="true" />;
         return (
             <>
-                <div className="flex items-start gap-2 border-b p-4">
+                <div className="flex min-h-14 items-center gap-2 border-b py-2 ps-4 pe-3">
                     <div className="min-w-0 flex-1">
                         <Title
                             id={titleId}
                             ref={heading}
                             tabIndex={-1}
                             data-side-panel-title=""
-                            className="text-base font-medium text-foreground outline-none"
+                            className="text-base font-semibold text-foreground outline-none"
                         >
                             {opened.title}
                         </Title>
@@ -167,7 +167,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         id={panelId}
                         aria-labelledby={titleId}
                         style={{ width, blockSize: 'calc(100svh - var(--header-height))' }}
-                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
+                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-card text-sm text-card-foreground"
                     >
                         <Suspense>
                             <SidePanelHandle
@@ -192,7 +192,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         initialFocus="[data-side-panel-title]"
                         data-halogen-sheet=""
                         style={{ '--side-panel-width': `${width}px` } as CSSProperties}
-                        className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-popover safe-area-pad text-sm text-popover-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
+                        className="fixed inset-0 bottom-(--keyboard-inset) flex flex-col bg-card safe-area-pad text-sm text-card-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
                     >
                         {content(true)}
                     </DialogContent>

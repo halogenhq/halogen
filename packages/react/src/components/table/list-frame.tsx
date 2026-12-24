@@ -40,6 +40,8 @@ type Props = {
     // Whether the list lies on a card of its own.
     isCard: boolean;
     // A phone's window, where the tabs that the page counts stand with their counts alone.
+    // On a card that another part draws.
+    isFlush?: boolean;
     narrow: boolean;
     headingLevel?: HeadingLevel;
     savedViews: SavedViews | null | undefined;
@@ -63,6 +65,7 @@ export function ListFrame({
     resource,
     embedded,
     isCard,
+    isFlush,
     narrow,
     headingLevel: Heading = 'h2',
     savedViews,
@@ -105,7 +108,9 @@ export function ListFrame({
     );
     // It cuts its corners without a scroll of its own, which would hold what sticks to the window.
     const onCard = (content: ReactNode) =>
-        isCard ? (
+        isFlush ? (
+            <ListCardContext value>{content}</ListCardContext>
+        ) : isCard ? (
             <Card data-halogen-card="" className="gap-0 overflow-clip py-0">
                 <ListCardContext value>{content}</ListCardContext>
             </Card>

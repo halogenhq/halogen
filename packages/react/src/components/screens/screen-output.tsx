@@ -4,7 +4,15 @@ import { useState } from 'react';
 import { ScreenView } from '@/components/screens/screen-view';
 import { Button } from '@/components/patterns/button';
 import { useHeldSidePanel } from '@/components/patterns/side-panel';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -70,23 +78,25 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
 
     return (
         <section aria-label={view.title}>
-            <Card size="sm">
-                <CardHeader>
+            <Card size="sm" className="gap-0 py-0">
+                <CardHeader className="items-center border-b py-2">
                     <CardTitle>
                         <h4>{view.title}</h4>
                     </CardTitle>
+                    {view.url && (
+                        <CardAction className="-me-1.5 self-center">
+                            <Button variant="ghost" size="sm" render={<Link href={view.url} />}>
+                                {t('assistant.screen.open')}
+                            </Button>
+                        </CardAction>
+                    )}
                     {view.description && <CardDescription>{view.description}</CardDescription>}
                 </CardHeader>
-                <CardContent className="min-w-0">
+                <CardContent className="min-w-0 px-0">
                     <ScreenView view={view} place="answer" />
                 </CardContent>
-                <CardFooter className="flex-wrap gap-2">
-                    {view.url && (
-                        <Button variant="outline" size="sm" render={<Link href={view.url} />}>
-                            {t('assistant.screen.open')}
-                        </Button>
-                    )}
-                    {screensUrl && (
+                {screensUrl && (
+                    <CardFooter className="flex-wrap gap-2">
                         <Button
                             variant="outline"
                             size="sm"
@@ -96,20 +106,25 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                         >
                             {t(state === 'saved' ? 'screens.saved' : 'screens.save')}
                         </Button>
-                    )}
-                    {screensUrl && replaces && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={state !== 'idle'}
-                            onClick={() =>
-                                router.patch(replaces.url, { source }, { ...writing('replaced'), preserveScroll: true })
-                            }
-                        >
-                            {t('screens.replace', { title: replaces.title })}
-                        </Button>
-                    )}
-                </CardFooter>
+
+                        {replaces && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={state !== 'idle'}
+                                onClick={() =>
+                                    router.patch(
+                                        replaces.url,
+                                        { source },
+                                        { ...writing('replaced'), preserveScroll: true },
+                                    )
+                                }
+                            >
+                                {t('screens.replace', { title: replaces.title })}
+                            </Button>
+                        )}
+                    </CardFooter>
+                )}
             </Card>
         </section>
     );
