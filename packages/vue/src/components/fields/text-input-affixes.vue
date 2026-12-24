@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import type { TextInput } from '@halogenhq/core';
+import type { currencyAffix } from '@halogenhq/core/number-input';
+import { CopyIcon, EyeIcon, EyeOffIcon } from '@lucide/vue';
+import { PasswordInputToggle } from '@ui-sdk/vue/password-input';
+import { computed } from 'vue';
+import { InsideLabel } from '@/components/fields/field-label';
+import { AffixActions } from '@/components/fields/form-actions';
+import Icon from '@/components/icon.vue';
+import { InputGroupAddon, InputGroupButton, InputGroupText } from '@/components/ui/input-group';
+import { copyText } from '@/lib/clipboard';
+import { useTranslator } from '@/lib/i18n';
+
+const { component, symbol, copied } = defineProps<{
+    component: TextInput;
+    id: string;
+    labelInside: boolean;
+    symbol?: ReturnType<typeof currencyAffix>;
+    // The text that the copy button takes.
+    copied?: string;
+}>();
+const t = useTranslator();
+const prefix = computed(() => (symbol?.side === 'start' ? symbol.symbol : component.prefix));
+const suffix = computed(() => (symbol?.side === 'end' ? symbol.symbol : component.suffix));
+const revealable = computed(() => component.type === 'password' && component.revealable);
+</script>
+
+<template>
+    <InsideLabel v-if="labelInside" :id="id" :label="component.label" />
+    <InputGroupAddon v-if="prefix || component.prefixIcon" align="inline-start">
+        <InputGroupText v-if="prefix">{{ prefix }}</InputGroupText>
+        <Icon v-if="component.prefixIcon" :name="component.prefixIcon" aria-hidden="true" />
+    </InputGroupAddon>
+    <AffixActions :actions="component.prefixActions" align="inline-start" />
+    <InputGroupAddon v-if="suffix || component.suffixIcon || revealable || copied" align="inline-end">
+        <Icon v-if="component.suffixIcon" :name="component.suffixIcon" aria-hidden="true" />
+        <InputGroupText v-if="suffix">{{ suffix }}</InputGroupText>
+        <InputGroupButton
+            v-if="copied"
+            size="icon-xs"
+            :aria-label="t('table.copy', { label: component.label })"
+            @click="copyText(copied, t)"
+        >
+            <CopyIcon />
+        </InputGroupButton>
+        <PasswordInputToggle v-if="revealable" :aria-label="t('forms.fields.password.show')">
+            <template #render="{ props, children }">
+                <InputGroupButton v-bind="props" size="icon-xs"><component :is="children" /></InputGroupButton>
+            </template>
+            <template #default="{ state }">
+                <EyeOffIcon v-if="state.visible" />
+                <EyeIcon v-else />
+            </template>
+        </PasswordInputToggle>
+    </InputGroupAddon>
+    <AffixActions :actions="component.suffixActions" align="inline-end" />
+</template>
