@@ -1,6 +1,6 @@
 [package]
 name = "halogen-settings"
-version = "0.2.0"
+version = "0.3.0"
 description = "Typed settings in one table, with a cache and encrypted secrets, for a Halogen panel's settings page."
 readme = "README.md"
 edition = "2024"
@@ -20,14 +20,14 @@ include = ["/src", "/database", "/build.rs", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.6.0", default-features = false }
+halogen = { version = "0.7.0", default-features = false }
 laravel-rust = { version = "0.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
-halogen = { version = "0.6.0", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.6.0"
+halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.7.0"
 # The JSON Schema of a plain serde struct in a group, which a test derives as an application does.
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.

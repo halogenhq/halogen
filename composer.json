@@ -7,16 +7,9 @@
     "support": {
         "source": "https://github.com/halogenhq/halogen-settings"
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": ".halogen/php",
-            "options": { "reference": "none", "versions": { "halogen/halogen": "dev-main" } }
-        }
-    ],
     "require": {
         "php": "^8.4",
-        "halogen/halogen": "dev-main",
+        "halogen/halogen": "^0.7",
         "spatie/laravel-settings": "^3.10"
     },
     "require-dev": {
