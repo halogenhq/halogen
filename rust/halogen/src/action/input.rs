@@ -25,6 +25,11 @@ use crate::form::json_schema;
 /// input is `Serialize` and `DeserializeOwned` so that a queued action can carry it. An action
 /// without a modal takes `()`. The derive also implements [`FormValue`](crate::form::FormValue),
 /// which decodes a repeater's item from its values as `decode` does.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the input of a form",
+    label = "derive `halogen::Input` for it",
+    note = "add `#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]` to `{Self}`, or use `()` for no input"
+)]
 pub trait Input: Serialize + DeserializeOwned + Send + 'static {
     /// Decodes the modal's validated values: [normalizes](Self::normalize) them, and then
     /// deserializes the struct, so that its serde attributes, such as `#[serde(default)]`, apply. A

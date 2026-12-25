@@ -301,32 +301,29 @@ impl Body {
             variants,
             has_options,
         } = enumeration;
-        self.uses.add(module, name);
-        let options = if *has_options {
-            self.uses.add("halogen", "HasOptions");
-            format!("{name}::options()")
+        // `enum_options` and `enum_labels` read the enum from the column's type.
+        if !has_options {
+            self.uses.add(module, name);
+        }
+        let (options, labels) = if *has_options {
+            ("enum_options()".to_owned(), "enum_labels()".to_owned())
         } else {
             let pairs: Vec<String> = variants
                 .iter()
                 .map(|variant| format!("({name}::{variant}, \"{}\")", label_for(&variant.snake())))
                 .collect();
-            format!("[{}]", pairs.join(", "))
+            let pairs = pairs.join(", ");
+            (format!("options([{pairs}])"), format!("labels([{pairs}])"))
         };
         if writable {
             self.uses.add(FORM, "Select");
-            self.fields.push(if *has_options {
-                format!("Select::new({column}).enum_options(){required}")
-            } else {
-                format!("Select::new({column}).options({options}){required}")
-            });
+            self.fields.push(format!("Select::new({column}).{options}{required}"));
         }
         self.uses.add(TABLE, "SelectFilter");
         self.uses.add(TABLE, "TextColumn");
-        self.columns.push(format!(
-            "TextColumn::new({column}).badge().labels({options}).sortable()"
-        ));
-        self.filters
-            .push(format!("SelectFilter::new({column}).options({options})"));
+        self.columns
+            .push(format!("TextColumn::new({column}).badge().{labels}.sortable()"));
+        self.filters.push(format!("SelectFilter::new({column}).{options}"));
     }
 
     /// The field, column and filter of a column of `kind`, which the form writes when `writable`.
@@ -416,7 +413,7 @@ impl Body {
     fn form(&self) -> String {
         match self.fields.len() {
             0 => "form".to_owned(),
-            1..=MAX_TUPLE => format!("form.components({})", tuple(&self.fields, 12)),
+            1..=MAX_TUPLE => format!("form.components({})", list(&self.fields, 12)),
             _ => format!("form{}", calls("components", &self.fields)),
         }
     }
@@ -548,17 +545,21 @@ const MAX_TUPLE: usize = 16;
 /// The most options of a list of enums that checkboxes show, past which a multiple select does.
 const CHECKBOXES: usize = 6;
 
-/// `.method((..))` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
+/// `.method(..)` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
 /// the ones before it.
 fn calls(method: &str, items: &[String]) -> String {
     items
         .chunks(MAX_TUPLE)
-        .map(|chunk| format!("\n            .{method}({})", tuple(chunk, 16)))
+        .map(|chunk| format!("\n            .{method}({})", list(chunk, 16)))
         .collect()
 }
 
-/// A tuple with one item per line, indented by `indent` spaces.
-fn tuple(items: &[String], indent: usize) -> String {
+/// The items as an array when there is one, and a tuple of them otherwise, whose types may differ,
+/// with one item per line, indented by `indent` spaces.
+fn list(items: &[String], indent: usize) -> String {
+    if let [item] = items {
+        return format!("[{item}]");
+    }
     let pad = " ".repeat(indent);
     let close = " ".repeat(indent - 4);
     let lines: String = items.iter().map(|item| format!("{pad}{item},\n")).collect();
@@ -730,19 +731,18 @@ impl halogen::ResourceHooks for TagResource {
             managers: &[],
         };
         let code = render(&resource);
-        assert!(code.contains("use halogen::HasOptions;\n"), "{code}");
         assert!(
-            code.contains("use crate::models::{Kind, Priority, Status, Ticket, TicketPolicy};"),
+            code.contains("use crate::models::{Priority, Ticket, TicketPolicy};"),
             "{code}"
         );
         for line in [
             "Select::new(Ticket::status).enum_options().required(),",
             "Select::new(Ticket::priority).options([(Priority::Low, \"Low\"), (Priority::InReview, \"In review\")]),",
             "Select::new(Ticket::kind).enum_options(),",
-            "TextColumn::new(Ticket::status).badge().labels(Status::options()).sortable(),",
+            "TextColumn::new(Ticket::status).badge().enum_labels().sortable(),",
             "TextColumn::new(Ticket::priority).badge().labels([(Priority::Low, \"Low\"), (Priority::InReview, \"In \
              review\")]).sortable(),",
-            "SelectFilter::new(Ticket::kind).options(Kind::options()),",
+            "SelectFilter::new(Ticket::kind).enum_options(),",
         ] {
             assert!(code.contains(line), "{line} in {code}");
         }
@@ -903,6 +903,14 @@ impl halogen::ResourceHooks for TagResource {
         let second = code[first + 1..].find(".columns((").unwrap() + first + 1;
         assert_eq!(code[first..second].matches("IconColumn::new").count(), MAX_TUPLE);
         assert!(code.contains("Checkbox::new(Tag::flag_16),\n            ))"));
+    }
+
+    #[test]
+    fn one_item_is_an_array() {
+        assert_eq!(
+            calls("columns", &["TextColumn::new(Tag::id)".to_owned()]),
+            "\n            .columns([TextColumn::new(Tag::id)])"
+        );
     }
 
     #[test]

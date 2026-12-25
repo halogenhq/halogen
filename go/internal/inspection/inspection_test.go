@@ -33,7 +33,6 @@ func posts() Resource {
 			{Columns: []string{"user_id", "published_at"}},
 		},
 		ForeignKeys: []db.ForeignKeyInfo{{Columns: []string{"publication_id"}}},
-		Rows:        10,
 	}
 }
 
@@ -60,8 +59,6 @@ func TestEachMismatchIsFound(t *testing.T) {
 	inspection.Indexes = slices.DeleteFunc(inspection.Indexes, func(index db.IndexInfo) bool {
 		return index.Columns[0] == "user_id" || slices.Equal(index.Columns, []string{"publication_id", "title"})
 	})
-	inspection.Rows = Large
-	inspection.OrderIndex = "publication_id, published_at desc, id desc"
 
 	want := []doctor.Finding{
 		doctor.Blocker("`posts.slug` is missing, which the model reads."),
@@ -70,12 +67,22 @@ func TestEachMismatchIsFound(t *testing.T) {
 		doctor.Advice("`posts.title` is unique with no unique index on it alone or on `(publication_id, title)`, so two saves at once can both pass the check."),
 		doctor.Advice("`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."),
 		doctor.Advice("`posts.title` sorts the list with no index on it after `publication_id`, so each sort reads the whole table."),
-		doctor.Advice("`posts` holds 100000 rows with no index in the list's default order, so each page sorts the rows it matches: index `(publication_id, published_at desc, id desc)`."),
-		doctor.Advice("`posts.title` is searched in 100000 rows, each of which a search reads: give it a trigram or full-text index."),
-		doctor.Advice("`posts` holds 100000 rows, which each page of the list counts: SimplePaginate or CursorPaginate skip the count."),
 	}
 	if findings := inspection.Findings(); !slices.Equal(findings, want) {
 		t.Fatalf("the findings are\n%+v", findings)
+	}
+}
+
+func TestWhatManyRowsMakeSlowIsAdvice(t *testing.T) {
+	inspection := posts()
+	inspection.OrderIndex = "publication_id, published_at desc, id desc"
+	want := []string{
+		"`posts` holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index `(publication_id, published_at desc, id desc)`.",
+		"`posts.title` is searched in 100,000 rows or more, each of which a search reads: choose a SearchMode that reads an index.",
+		"`posts` holds 100,000 rows or more, which each page of the list counts: CountLimit bounds the count, and SimplePaginate and CursorPaginate skip it.",
+	}
+	if advice := inspection.advice(); !slices.Equal(advice, want) {
+		t.Errorf("the advice is\n%q", advice)
 	}
 }
 

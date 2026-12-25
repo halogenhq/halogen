@@ -13,7 +13,7 @@ use halogen::form::{
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, SelectFilter, Sum, Table, TernaryFilter, TextColumn, ToggleColumn};
-use halogen::{HasColor, HasOptions, Width};
+use halogen::{Width};
 
 use crate::models::{Category, Post, PostPolicy, Publication, Stage, Tag, User, Visibility};
 
@@ -39,8 +39,8 @@ impl halogen::ResourceHooks for MeasuredPostResource {
                 TextInput::new(Post::title).required().max_length(255),
                 Grid::new().schema((
                     ToggleButtons::new(Post::stage)
-                        .options(Stage::options())
-                        .colors(Stage::colors())
+                        .enum_options()
+                        .enum_colors()
                         .default(Stage::Draft),
                     Select::belongs_to_many(Post::tags, Tag::name),
                 )),
@@ -55,7 +55,7 @@ impl halogen::ResourceHooks for MeasuredPostResource {
                 Toggle::new(Post::published),
                 DateTimePicker::new(Post::published_at),
                 DatePicker::new(Post::expires_on),
-                Select::new(Post::visibility).options(Visibility::options()),
+                Select::new(Post::visibility).enum_options(),
                 Toggle::new(Post::comments_enabled),
                 TextInput::new(Post::reading_time).integer().min_value(1),
                 TextInput::new(Post::fee).integer(),
@@ -67,7 +67,7 @@ impl halogen::ResourceHooks for MeasuredPostResource {
         infolist.components((
             TextEntry::new(Post::title),
             TextEntry::relationship(Post::user, User::name),
-            TextEntry::new(Post::stage).badge().labels(Stage::options()).colors(Stage::colors()),
+            TextEntry::new(Post::stage).badge().enum_labels().enum_colors(),
             TextEntry::relationship(Post::tags, Tag::handle).badge().prefix("#"),
             IconEntry::new(Post::published).boolean(),
             TextEntry::new(Post::published_at).date_time(),
@@ -78,7 +78,7 @@ impl halogen::ResourceHooks for MeasuredPostResource {
         table
             .columns((
                 TextColumn::new(Post::title).description(Post::excerpt).sortable().searchable(),
-                TextColumn::new(Post::stage).badge().labels(Stage::options()).colors(Stage::colors()),
+                TextColumn::new(Post::stage).badge().enum_labels().enum_colors(),
                 TextColumn::relationship(Post::user, User::name)
                     .sortable()
                     .searchable(),

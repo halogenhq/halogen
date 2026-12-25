@@ -48,3 +48,21 @@ pub mod hold_session_lock {
         //#endregion production/deployment/session-lock
     }
 }
+
+pub mod read_replicas {
+    use halogen::Panel;
+    use halogen_react::React;
+    use laravel::http::middleware::PreventStaleDatabaseReads;
+    use laravel::time::ToSpan;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region production/deployment/replicas
+            .middleware(PreventStaleDatabaseReads::new(10.seconds()))
+        //#endregion production/deployment/replicas
+    }
+}

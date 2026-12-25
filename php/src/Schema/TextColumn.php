@@ -10,13 +10,17 @@ final readonly class TextColumn extends WireObject implements BuiltinColumn
 
     protected const array SPREADS = ['columnBase', 'textFormat'];
 
-    /** @param  list<Summarizer>|Absent  $summarizers */
+    /**
+     * @param  list<ValueIcon>|Absent  $icons
+     * @param  list<Summarizer>|Absent  $summarizers
+     */
     public function __construct(
         public ColumnBase $columnBase,
         public TextFormat $textFormat = new TextFormat,
         public string|Absent $action = Absent::Property,
         public mixed $default = Absent::Property,
         public string|Absent $description = Absent::Property,
+        public array|Absent $icons = Absent::Property,
         public bool|Absent $lazy = Absent::Property,
         public bool|Absent $openUrlInNewTab = Absent::Property,
         public string|Absent $placeholder = Absent::Property,

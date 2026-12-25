@@ -41,6 +41,15 @@ export function cardsWidth(components: Component[], operation: Operation): strin
     return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
 }
 
+// Whether the form is one card, whose footer can hold the form's buttons. A section beside its title draws none around
+// both, the tabs' own card has no place for them, and a table of contents stands outside the card.
+export function isOneCard(form: Form, operation: Operation): boolean {
+    const [card, ...others] = pageCards(form.components, operation);
+    if (!card || others.length > 0 || form.tableOfContents) return false;
+    const [first] = card.components;
+    return !card.framed || (isBuiltin(first) && first.component === 'Section' && !first.aside);
+}
+
 // The width that a page takes from its form, so that its header ends where the form does, unless something `beside` the
 // form has a use for the rest of the page.
 export function formPageWidth(form: Form, operation: Operation, beside: unknown[]): Width | undefined {

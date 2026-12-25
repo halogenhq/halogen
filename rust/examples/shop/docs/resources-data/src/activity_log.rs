@@ -100,7 +100,7 @@ pub mod restore_earlier_values {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -194,9 +194,9 @@ pub mod record_an_actions_own_changes {
         fn definition(
             definition: ActionDefinition<Product, ReorderPoint>,
         ) -> ActionDefinition<Product, ReorderPoint> {
-            definition.schema((TextInput::new(ReorderPoint::reorder_below)
+            definition.schema([TextInput::new(ReorderPoint::reorder_below)
                 .integer()
-                .required(),))
+                .required()])
         }
 
         async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
@@ -246,11 +246,11 @@ pub mod leave_resource_out {
     //#endregion resources/activity-log/without
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required().max_length(255),))
+            form.components([TextInput::new(Category::name).required().max_length(255)])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name).searchable(),))
+            table.columns([TextColumn::new(Category::name).searchable()])
         }
     }
 }

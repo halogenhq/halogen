@@ -1,4 +1,4 @@
-import { errorId, type DateTimePicker, type FieldProps, type TimePicker } from '@halogenhq/core';
+import { type DateTimePicker, type FieldProps, type TimePicker } from '@halogenhq/core';
 import {
     MIDNIGHT,
     nativeText,
@@ -20,12 +20,12 @@ import {
 import { CalendarIcon } from 'lucide-react';
 import { use, useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
 import { Tip } from '@/components/patterns/tip';
-import { FieldHeading, FieldHelperText, InsideLabel, useLabelInside } from '@/components/fields/field-label';
+import { InsideLabel, useLabelInside } from '@/components/fields/field-label';
 import { TimeBox } from '@/components/fields/time-box';
 import { ZoneContext } from '@/components/fields/zone-context';
 import { Icon } from '@/components/icon';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { Field, FieldError, FieldTitle } from '@/components/ui/field';
+import { FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,8 +47,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     const describedBy = [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            {!labelInside && <FieldHeading component={component} id={id} />}
+        <>
             {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
             <div data-slot="date-time" className="flex flex-wrap items-center gap-2">
                 <CalendarPicker
@@ -78,9 +77,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
                 )}
                 {offset && <ZoneNote id={zoneId!} offset={offset} />}
             </div>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }
 
@@ -412,8 +409,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     const box = withoutTime ? INPUT_WIDTH : 'max-w-96';
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             <div className="flex flex-wrap items-center gap-2" style={withoutTime ? inputWidth(component) : undefined}>
                 {prefixIcon || suffixIcon ? (
                     <InputGroup aria-disabled={disabled || undefined} className={box}>
@@ -434,8 +430,6 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
                 )}
                 {offset && <ZoneNote id={zoneId!} offset={offset} />}
             </div>
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

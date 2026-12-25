@@ -20,7 +20,7 @@ pub enum Trashed {
 /// words. It is named `trashed`, which labels it unless `label` says otherwise.
 ///
 /// ```ignore
-/// table.filters((TrashedFilter::new(),))
+/// table.filters([TrashedFilter::new()])
 /// ```
 ///
 /// A resource that doesn't soft-delete its records refuses it at boot.

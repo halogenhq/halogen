@@ -352,6 +352,9 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// their own resource covers.
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
 
+    /// Whether the model's table holds `rows` rows or more, which counts no more of them.
+    fn holds_rows(&self, rows: u64) -> BoxFuture<'_, bool>;
+
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
     /// and a filter's by its relation.

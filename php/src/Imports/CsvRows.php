@@ -8,7 +8,7 @@ use Generator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The rows of a CSV file as they are, in the encoding and with the separator that its bytes tell.
+ * The rows of a CSV file as they are, in the encoding and with the separator that its bytes tell. `conformance/vectors/csv-files.json` has its cases.
  *
  * @internal
  */
@@ -31,16 +31,17 @@ final readonly class CsvRows
         $row = [];
         for ($at = 0; $at < $length || $row !== [];) {
             if (($text[$at] ?? '') === '"') {
-                // One that text follows, or that nothing closes, holds another cell than the file meant.
+                // One that text follows, or that nothing closes, holds another cell than the file meant, which fgetcsv
+                // would guess.
                 if (preg_match($quoted, $text, $cell, 0, $at) !== 1) {
                     throw RefusedFile::because('unreadable');
                 }
-                $row[] = str_replace('""', '"', $cell[1]);
+                $row[] = str_replace(['""', "\r\n"], ['"', "\n"], $cell[1]);
                 $at += strlen($cell[0]);
             } else {
                 $end = $at + strcspn($text, "{$separator}\n", $at);
                 $cell = substr($text, $at, $end - $at);
-                $row[] = ($text[$end] ?? "\n") === "\n" ? rtrim($cell, "\r") : $cell;
+                $row[] = ($text[$end] ?? "\n") === "\n" && str_ends_with($cell, "\r") ? substr($cell, 0, -1) : $cell;
                 $at = $end;
             }
             if (count($row) > $maxColumns) {
@@ -73,7 +74,7 @@ final readonly class CsvRows
     /** The one that the header has the most of outside its quotes. */
     private static function separator(string $text, int $headerOffset): string
     {
-        $start = (string) preg_replace('/"[^"]*+"/', '', substr($text, 0, 1024 * 1024));
+        $start = (string) preg_replace('/(?<![^,;\t|\n])"(?:[^"]|"")*+"/', '', substr($text, 0, 1024 * 1024));
         $lines = array_values(array_filter(explode("\n", $start), fn (string $line): bool => trim($line) !== ''));
         $counts = array_map(fn (string $separator): int => substr_count($lines[$headerOffset] ?? '', $separator), self::SEPARATORS);
 

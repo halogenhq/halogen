@@ -24,7 +24,7 @@ runs:
         path: |
           ${{ steps.go.outputs.GOCACHE }}
           ${{ steps.go.outputs.GOMODCACHE }}
-        key: go-build-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go/**/go.sum') }}
+        key: go-build-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('{go,plugins}/**/go.sum') }}
         restore-keys: go-build-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
     # It restores no older key, whose modules and builds would stay in every cache after it.
     - if: inputs.save == 'true' && github.ref == 'refs/heads/main'
@@ -33,4 +33,4 @@ runs:
         path: |
           ${{ steps.go.outputs.GOCACHE }}
           ${{ steps.go.outputs.GOMODCACHE }}
-        key: go-build-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go/**/go.sum') }}
+        key: go-build-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('{go,plugins}/**/go.sum') }}

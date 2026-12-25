@@ -77,7 +77,7 @@ it('sets a password that the model hashes, and offers the cases of an enum', fun
     ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--panel' => 'back-office', '--no-interaction' => true])->assertSuccessful();
 
     expect(ScratchTestCase::source('BackOffice/UserResource.php'))
-        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::make($user->role)->badge()->sortable(),')
+        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::enum($user->role)->badge()->sortable(),')
         ->toContain('SelectFilter::enum($user->role),', 'TernaryFilter::make($user->is_admin),')
         ->toContain('TextInput::make($user->email)->email()->required()->unique(),')
         ->not()->toContain('DateTimePicker');

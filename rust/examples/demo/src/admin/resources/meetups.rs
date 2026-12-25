@@ -15,9 +15,7 @@ use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn,
     QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
-use halogen::{
-    Badge, Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width,
-};
+use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation};
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
@@ -106,7 +104,6 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
     navigation_group = Desk::Events,
     navigation_sort = 1,
     record_title_attribute = Meetup::title,
-    max_content_width = Width::Full,
     globally_searchable_attributes = [Meetup::title]
 )]
 impl halogen::ResourceHooks for MeetupResource {
@@ -152,14 +149,14 @@ impl halogen::ResourceHooks for MeetupResource {
 
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.table_of_contents()
-            .components((Flex::new().from(ContainerSize::Xl3).schema((
+            .components([Flex::new().from(ContainerSize::Xl3).schema((
                 Group::new().schema((
                     Section::new("Details").schema((
                         TextInput::new(Meetup::title).required().max_length(255).autofocus(),
                         ToggleButtons::new(Meetup::kind)
-                            .options(MeetupKind::options())
-                            .colors(MeetupKind::colors())
-                            .icons(MeetupKind::icons())
+                            .enum_options()
+                            .enum_colors()
+                            .enum_icons()
                             .default(MeetupKind::Talk)
                             .grouped(),
                         // The website shows the blurb, so its images keep their public URLs, and it links the chapter's
@@ -369,7 +366,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         TagsInput::separated(Meetup::keywords, ","),
                     )),
                 )),
-            )),))
+            ))])
     }
 
     /// The meetup as its organisers read it: what it is and for whom, when on Hanoi time and where,
@@ -381,11 +378,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
-            TextEntry::new(Meetup::kind)
-                .badge()
-                .labels(MeetupKind::options())
-                .colors(MeetupKind::colors()),
-            TextEntry::new(Meetup::level).labels(Level::options()),
+            TextEntry::new(Meetup::kind).badge().enum_labels().enum_colors(),
+            TextEntry::new(Meetup::level).enum_labels(),
             TextEntry::new(Meetup::starts_at)
                 .label("Starts")
                 .date_time()
@@ -467,7 +461,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 TextColumn::new(Meetup::title).sortable().searchable().card_title(),
                 TextColumn::new(Meetup::kind)
                     .badge()
-                    .labels(MeetupKind::options())
+                    .enum_labels()
                     .colors([
                         (MeetupKind::Workshop, Color::Warning),
                         (MeetupKind::Social, Color::Success),
@@ -531,7 +525,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
-                topics().column("topic_names").label("Topics").toggleable(),
+                topics()
+                    .column("topic_names")
+                    .label("Topics")
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::hashtags)
                     .bulleted()
                     .limit_list(2)

@@ -1,0 +1,29 @@
+# Every Go module of the repository reads this file from its parent directories. govet is among the standard linters.
+version: "2"
+run:
+  build-tags: [halogen_dev_mcp]
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - revive
+  settings:
+    revive:
+      rules:
+        # A name keeps its concept's word beside the package's, as form.FormData and action.ActionGroup do.
+        - name: exported
+          arguments: [disable-stuttering-check]
+  exclusions:
+    rules:
+      # The docs print their samples as a reader writes them: a method without a comment, and a function that the
+      # reader's own code calls. The docs' test finds a sample that no page prints.
+      - path: examples/shop/docs/
+        linters: [revive, unused]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+# 0 lists every finding, where the defaults stop at 50 a linter and 3 of a kind.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

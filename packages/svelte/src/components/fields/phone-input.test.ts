@@ -5,8 +5,10 @@ import { fireEvent, textOf } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
-import PhoneInputField from '@/components/fields/phone-input.svelte';
-import { base, controlled } from '@/test/fields';
+import BarePhoneInputField from '@/components/fields/phone-input.svelte';
+import { base, controlled, framed } from '@/test/fields';
+
+const PhoneInputField = framed(BarePhoneInputField);
 
 afterEach(cleanup);
 

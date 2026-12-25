@@ -1,8 +1,8 @@
 error[E0277]: `halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>` isn't a component of an `Infolist<app::models::Product>`
- --> tests/compile_fail/infolists/icon_entry/image_entry_usage_2.rs:8:26
+ --> tests/compile_fail/infolists/icon_entry/image_entry_usage_2.rs:8:25
   |
-8 |     infolist.components((ImageEntry::new(Product::images).disk("public"),))
-  |              ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`
+8 |     infolist.components([ImageEntry::new(Product::images).disk("public")])
+  |              ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`
   |              |
   |              required by a bound introduced by this call
   |
@@ -19,7 +19,7 @@ help: the trait `InfolistComponent<app::models::Product>` is not implemented for
   | entry_component!([V] ImageEntry<M, V, Described>);
   | ------------------------------------------------- in this macro invocation
   = help: for that trait implementation, expected `Described`, found `Undescribed`
-  = note: required for `(halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>,)` to implement `IntoComponents<(dyn InfolistComponent<app::models::Product> + 'static)>`
+  = note: required for `[halogen::entries::ImageEntry<app::models::Product, Option<laravel::db::json::Json<Vec<String>>>>; 1]` to implement `IntoComponents<(dyn InfolistComponent<app::models::Product> + 'static)>`
 note: required by a bound in `halogen::entries::Infolist::<M>::components`
  --> $WORKSPACE/halogen/src/entries/infolist.rs
   |

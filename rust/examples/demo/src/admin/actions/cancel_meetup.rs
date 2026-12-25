@@ -31,11 +31,11 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .color(Color::Danger)
             .slide_over()
             .modal_description_with(|meetup| lang::get!("“:title” comes off the calendar", title = meetup.title))
-            .schema((Textarea::new(CancelMeetupInput::reason)
+            .schema([Textarea::new(CancelMeetupInput::reason)
                 .helper_text("The event page tells the registrants")
                 .required()
                 .max_length(500)
-                .rows(4),))
+                .rows(4)])
             .modal_submit_action_label("Cancel meetup")
             .visible_with(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
     }

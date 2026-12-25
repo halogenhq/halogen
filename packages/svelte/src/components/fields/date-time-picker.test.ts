@@ -6,8 +6,10 @@ import { fireEvent, textOf } from '@/test/events';
 import { act, cleanup, draw, showPage } from '@/test/draw.svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
-import { DateTimePickerField } from '@/components/fields/date-time-picker';
-import { base, classes, controlled, field, native, picker } from '@/test/fields';
+import { DateTimePickerField as BareDateTimePickerField } from '@/components/fields/date-time-picker';
+import { base, classes, controlled, field, native, picker, framed } from '@/test/fields';
+
+const DateTimePickerField = framed(BareDateTimePickerField);
 
 // The zone that `Date` reads the tests' local times in.
 beforeEach(() => showPage('/admin', { panel: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }));

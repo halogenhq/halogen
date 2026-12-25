@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import { visit, type DashboardFiltersProps } from './props';
 import FormRenderer from '@/components/form/form-renderer.vue';
 import { FieldGroup } from '@/components/ui/field';
-import { applied, FILTERS_ROW } from '@/components/widgets/dashboard-filters-loading';
+import { applied, FILTERS_ROW } from './filters-row';
 import { useFormStore } from '@/lib/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 

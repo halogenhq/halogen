@@ -103,6 +103,12 @@ impl Capability {
 ///
 /// Every method receives the user, so a store reaches only what the user may see, and a key outside
 /// that is a record it doesn't [`find`](Self::find).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a record store for a `{U}`",
+    label = "no `impl halogen::store::RecordStore<{U}>` for this type",
+    note = "implement `halogen::store::RecordStore<{U}>` for `{Self}`, beside the `TableSource<{U}>` that lists its \
+            records"
+)]
 pub trait RecordStore<U>: TableSource<U> {
     /// What the store can do besides listing its records.
     const CAPABILITIES: &'static [Capability] = &[];

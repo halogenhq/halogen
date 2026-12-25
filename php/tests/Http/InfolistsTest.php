@@ -7,7 +7,6 @@ use Halogen\Entries\TextEntry;
 use Halogen\Form\Section;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Models\Post;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -17,20 +16,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 
 uses(DeskTestCase::class);
-
-/**
- * @param  array<string, mixed>  $attributes
- * @param  list<string>  $comments
- */
-function dossier(array $attributes = [], array $comments = []): Post
-{
-    $post = article($attributes);
-    foreach ($comments as $body) {
-        DB::table('comments')->insert(['post_id' => $post->id, 'body' => $body]);
-    }
-
-    return $post;
-}
 
 /** @return array<string, mixed> The component of the infolist that the names lead to. */
 function shownIn(mixed $components, string $name): array

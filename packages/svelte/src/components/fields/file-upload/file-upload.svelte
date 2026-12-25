@@ -21,20 +21,18 @@
 </script>
 
 <script lang="ts">
-    import { avatarClass, errorId, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
+    import { avatarClass, initials, type FieldProps, type FileDetails } from '@halogenhq/core';
     import { canShow, sizeProblem } from '@halogenhq/core/files';
     import { isWritableImage, prepareImage } from '@halogenhq/core/image';
     import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
     import UserIcon from '@lucide/svelte/icons/user';
     import type { ImageCrop } from '@ui-sdk/svelte/image-cropper';
     import { untrack } from 'svelte';
-    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import FileDropZone, { accepted } from '@/components/fields/file-drop-zone.svelte';
     import { SortableInstructions } from '@/components/fields/sortable';
     import OpenedFile from '@/components/files/opened-file.svelte';
     import { useFileViewer } from '@/components/files/use-file-viewer.svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { Field, FieldError } from '@/components/ui/field';
     import { cn } from '@/lib/cn';
     import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
@@ -248,36 +246,31 @@
     {/if}
 {/snippet}
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    <FieldHeading {id} {component} />
-    {#if layout === 'avatar'}
-        <div class="flex items-center gap-4">
-            {#if listed}
-                {@render list()}
-            {:else}
-                <span
-                    aria-hidden="true"
-                    class={cn(
-                        'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
-                        person ? avatarClass(person) : 'bg-muted text-muted-foreground',
-                    )}
-                >
-                    {#if person}{initials(person)}{:else}<UserIcon class="size-6" />{/if}
-                </span>
-            {/if}
-            {@render zone()}
-        </div>
-    {:else}
-        {#if listed}{@render list()}{/if}
+{#if layout === 'avatar'}
+    <div class="flex items-center gap-4">
+        {#if listed}
+            {@render list()}
+        {:else}
+            <span
+                aria-hidden="true"
+                class={cn(
+                    'flex size-18 shrink-0 items-center justify-center rounded-full text-xl font-medium',
+                    person ? avatarClass(person) : 'bg-muted text-muted-foreground',
+                )}
+            >
+                {#if person}{initials(person)}{:else}<UserIcon class="size-6" />{/if}
+            </span>
+        {/if}
         {@render zone()}
-    {/if}
-    {#if editing[0]}
-        {#key editing[0].key}
-            <Suspense><ImageEditor file={editing[0].file} {component} onDone={edited} /></Suspense>
-        {/key}
-    {/if}
-    <OpenedFile {viewer} />
-    {#if sortable}<SortableInstructions id={instructions} />{/if}
-    <FieldHelperText {id} {component} {value} />
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+    </div>
+{:else}
+    {#if listed}{@render list()}{/if}
+    {@render zone()}
+{/if}
+{#if editing[0]}
+    {#key editing[0].key}
+        <Suspense><ImageEditor file={editing[0].file} {component} onDone={edited} /></Suspense>
+    {/key}
+{/if}
+<OpenedFile {viewer} />
+{#if sortable}<SortableInstructions id={instructions} />{/if}

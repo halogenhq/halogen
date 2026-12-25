@@ -30,11 +30,11 @@ macro_rules! view_page {
             }
 
             fn form(form: Form<$model>) -> Form<$model> {
-                form.components((TextInput::new($model::$title).required(),))
+                form.components([TextInput::new($model::$title).required()])
             }
 
             fn table(table: Table<$model>) -> Table<$model> {
-                table.columns((TextColumn::new($model::$title),))
+                table.columns([TextColumn::new($model::$title)])
             }
         }
         resource_page_scene::<$resource>()

@@ -10,11 +10,14 @@ import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { RichEditorField } from '@/components/fields/rich-editor';
+import { RichEditorField as BareRichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';
+import { framed } from '@/test/fields';
+
+const RichEditorField = framed(BareRichEditorField);
 
 vi.mock('@/lib/realtime', () => ({ realtime: { connect: vi.fn() } }));
 

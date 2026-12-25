@@ -166,6 +166,9 @@ type Resource struct {
 	Slug     string    `json:"slug"`
 	Policy   []Policy  `json:"policy"`
 	Findings []Finding `json:"findings"`
+	// Growth is what its many rows make slow. It is advice, which counts as
+	// no problem.
+	Growth []string `json:"growth,omitempty"`
 }
 
 // Policy is one of a resource's abilities and the name of the policy's

@@ -1,4 +1,6 @@
-// RFC 4180, as spreadsheets in any locale save it: other separators, UTF-16 and Windows-1252.
+// RFC 4180, as spreadsheets in any locale save it: other separators, UTF-16 and Windows-1252. The csv crate always finds
+// some parse, and an import can't write a guess, so this reads the file itself, by the cases of
+// `conformance/vectors/csv-files.json`.
 
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 
@@ -11,36 +13,51 @@ const SEPARATORS: [char; 4] = [',', ';', '\t', '|'];
 pub(crate) fn read(bytes: &[u8], header_offset: usize, caps: Caps) -> Result<Vec<Vec<String>>, Refused> {
     let text = decode(bytes);
     let separator = separator(&text, header_offset);
-    let (mut rows, mut row, mut cell, mut quoted) = (Vec::new(), Vec::new(), String::new(), false);
+    let (mut rows, mut row, mut cell, mut quotes) = (Vec::new(), Vec::new(), String::new(), Quotes::None);
     let mut chars = text.chars().peekable();
     while let Some(char) = chars.next() {
+        let next = chars.peek().copied();
         match char {
-            '"' if quoted && chars.peek() == Some(&'"') => {
+            '\r' if next == Some('\n') => {}
+            '\r' if next.is_none() && quotes != Quotes::Open => {}
+            '"' if quotes == Quotes::Open && next == Some('"') => {
                 cell.push('"');
                 chars.next();
                 caps.check_cell(&cell, rows.len())?;
             }
-            '"' if quoted => quoted = false,
-            '"' if cell.is_empty() => quoted = true,
-            char if char == separator && !quoted => {
+            '"' if quotes == Quotes::Open => quotes = Quotes::Closed,
+            '"' if quotes == Quotes::None && cell.is_empty() => quotes = Quotes::Open,
+            char if char == separator && quotes != Quotes::Open => {
+                quotes = Quotes::None;
                 row.push(std::mem::take(&mut cell));
                 caps.check_columns(row.len() + 1)?;
             }
-            '\r' if !quoted && chars.peek() == Some(&'\n') => {}
-            '\n' if !quoted => end_row(&mut rows, &mut row, &mut cell, caps)?,
+            '\n' if quotes != Quotes::Open => {
+                quotes = Quotes::None;
+                end_row(&mut rows, &mut row, &mut cell, caps)?;
+            }
+            _ if quotes == Quotes::Closed => return Err(Refused::Unreadable),
             char => {
                 cell.push(char);
                 caps.check_cell(&cell, rows.len())?;
             }
         }
     }
-    if quoted {
+    if quotes == Quotes::Open {
         return Err(Refused::Unreadable);
     }
     if !cell.is_empty() || !row.is_empty() {
         end_row(&mut rows, &mut row, &mut cell, caps)?;
     }
     Ok(rows)
+}
+
+// The quotes around the cell being read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quotes {
+    None,
+    Open,
+    Closed,
 }
 
 fn end_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, cell: &mut String, caps: Caps) -> Result<(), Refused> {
@@ -64,12 +81,14 @@ fn decode(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
 
 fn separator(text: &str, header_offset: usize) -> char {
     let mut counts = [0usize; SEPARATORS.len()];
-    let (mut line, mut is_blank, mut quoted) = (0, true, false);
+    let (mut line, mut is_blank, mut starts_cell, mut quoted) = (0, true, true, false);
     for char in text.chars() {
         match char {
-            '"' => {
+            '"' if quoted || starts_cell => {
                 quoted = !quoted;
                 is_blank = false;
+                // The second of two quotes opens the cell again.
+                starts_cell = !quoted;
             }
             '\n' | '\r' if !quoted => {
                 if !is_blank {
@@ -78,12 +97,14 @@ fn separator(text: &str, header_offset: usize) -> char {
                     }
                     line += 1;
                 }
-                is_blank = true;
+                (is_blank, starts_cell) = (true, true);
             }
             char if !quoted => {
                 is_blank &= char.is_whitespace();
+                let separator = SEPARATORS.iter().position(|separator| *separator == char);
+                starts_cell = separator.is_some();
                 if line == header_offset
-                    && let Some(index) = SEPARATORS.iter().position(|separator| *separator == char)
+                    && let Some(index) = separator
                 {
                     counts[index] += 1;
                 }
@@ -106,58 +127,33 @@ fn separator(text: &str, header_offset: usize) -> char {
 mod tests {
     use super::*;
 
-    fn rows(text: &str) -> Vec<Vec<String>> {
-        read(text.as_bytes(), 0, Caps::NONE).expect("the file reads")
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct File {
+        name: String,
+        text: String,
+        #[serde(default)]
+        header_offset: usize,
+        rows: Option<Vec<Vec<String>>>,
     }
 
     #[test]
-    fn a_file_reads_as_rows_of_cells() {
-        assert_eq!(
-            rows("\u{feff}Email,Name\r\nann@example.com,Ann\r\n\r\nbob@example.com,\"Bob, Jr.\"\n"),
-            [
-                vec!["Email", "Name"],
-                vec!["ann@example.com", "Ann"],
-                vec!["bob@example.com", "Bob, Jr."]
-            ]
-        );
-    }
-
-    #[test]
-    fn a_quoted_cell_keeps_its_quotes_and_line_breaks() {
-        assert_eq!(
-            rows("Title,Notes\n\"Say \"\"hi\"\"\",\"two\r\nlines\""),
-            [vec!["Title", "Notes"], vec!["Say \"hi\"", "two\r\nlines"]]
-        );
-        assert_eq!(rows("a,\n"), [vec!["a", ""]]);
-        assert_eq!(rows("a\"b\",c"), [vec!["a\"b\"", "c"]]);
-    }
-
-    #[test]
-    fn a_file_cut_inside_a_quoted_cell_does_not_read() {
-        assert_eq!(read(b"Title\n\"unfinished", 0, Caps::NONE), Err(Refused::Unreadable));
-    }
-
-    #[test]
-    fn the_separator_is_the_one_that_the_header_holds_most() {
-        assert_eq!(
-            rows("Email;Name\nann@example.com;Ann, Jr."),
-            [vec!["Email", "Name"], vec!["ann@example.com", "Ann, Jr."]]
-        );
-        assert_eq!(
-            rows("Email\tName\nann@example.com\tAnn"),
-            [vec!["Email", "Name"], vec!["ann@example.com", "Ann"]]
-        );
-        assert_eq!(rows("\"A;B\",C\nx,y"), [vec!["A;B", "C"], vec!["x", "y"]]);
-        assert_eq!(rows("Email\nann@example.com"), [vec!["Email"], vec!["ann@example.com"]]);
-        let titled = read(
-            b"Sign-ups, December\r\n\r\nEmail;Name\r\nann@example.com;Ann",
-            1,
-            Caps::NONE,
-        );
-        assert_eq!(
-            titled.unwrap()[1..],
-            [vec!["Email", "Name"], vec!["ann@example.com", "Ann"]]
-        );
+    fn a_file_reads_as_every_language_reads_it() {
+        #[derive(serde::Deserialize)]
+        struct Files {
+            cases: Vec<File>,
+        }
+        let files: Files = serde_json::from_str(include_str!("../../../../conformance/vectors/csv-files.json"))
+            .expect("the vector is JSON");
+        assert!(!files.cases.is_empty());
+        for file in files.cases {
+            assert_eq!(
+                read(file.text.as_bytes(), file.header_offset, Caps::NONE),
+                file.rows.ok_or(Refused::Unreadable),
+                "{}",
+                file.name
+            );
+        }
     }
 
     #[test]

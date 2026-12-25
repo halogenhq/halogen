@@ -1,6 +1,6 @@
 # Halogen for Laravel Go
 
-What is particular to the Go implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Go in the module that you change. There are four besides `tools`: this directory, `examples/demo`, `examples/demo/plugins/redirects` and `examples/shop`. A local `go.work` over them is fine and never committed.
+What is particular to the Go implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Go in the module that you change. Besides `tools`, they are this directory, `examples/demo`, `examples/demo/plugins/redirects`, `examples/shop` and the [official plugins](../AGENTS.md#the-official-plugins)' `../plugins/*/go`. A local `go.work` over them is fine and never committed.
 
 ## Layout
 
@@ -28,9 +28,10 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 
 | Area | Command |
 |---|---|
-| Format and lints | `gofmt -l .`, `go tool -modfile=<path to tools/go.mod> golangci-lint run ./...` (`.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each of the four modules |
+| Format and lints | `gofmt -l .`, `go tool -modfile=<path to tools/go.mod> golangci-lint run ./...` (the root's `.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each module |
 | The module's tests | `go test ./...` here, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. `go test ./schema` round-trips the contract |
 | The Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
+| A plugin | `go test ./...` in `../plugins/<name>/go`, on SQLite or on `DATABASE_URL` |
 | Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/shop` |
 | Icons | `go generate ./schema` writes `icons.go` from the contract |
 

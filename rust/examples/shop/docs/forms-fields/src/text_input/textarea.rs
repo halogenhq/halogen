@@ -5,11 +5,11 @@ pub mod usage {
     use halogen::form::{Form, Textarea};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-1
             Textarea::new(Order::notes),
             //#endregion forms/text-input/textarea-1
-        ))
+        ])
     }
 }
 
@@ -19,11 +19,11 @@ pub mod rows {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-3
             Textarea::new(Order::notes).rows(5),
             //#endregion forms/text-input/textarea-3
-        ))
+        ])
     }
 }
 
@@ -33,11 +33,11 @@ pub mod autosize {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-4
             Textarea::new(Order::notes).rows(2).autosize(),
             //#endregion forms/text-input/textarea-4
-        ))
+        ])
     }
 }
 
@@ -47,11 +47,11 @@ pub mod cols {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-5
             Textarea::new(Order::notes).cols(40),
             //#endregion forms/text-input/textarea-5
-        ))
+        ])
     }
 }
 
@@ -66,9 +66,9 @@ pub mod without_grammarly {
     }
 
     pub fn form(form: Form<EmailTemplate>) -> Form<EmailTemplate> {
-        form.components((Textarea::new(EmailTemplate::body)
+        form.components([Textarea::new(EmailTemplate::body)
             .rows(12)
-            .without_grammarly(),))
+            .without_grammarly()])
     }
     //#endregion forms/text-input/textarea-6
 }
@@ -79,11 +79,11 @@ pub mod trim {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-7
             Textarea::new(Order::notes).trim(),
             //#endregion forms/text-input/textarea-7
-        ))
+        ])
     }
 }
 
@@ -98,7 +98,7 @@ pub mod without_trim {
     }
 
     pub fn form(form: Form<GiftInput>) -> Form<GiftInput> {
-        form.components((Textarea::new(GiftInput::card_message).without_trim(),))
+        form.components([Textarea::new(GiftInput::card_message).without_trim()])
     }
     //#endregion forms/text-input/textarea-8
 }
@@ -109,11 +109,11 @@ pub mod strip_characters {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-9
             Textarea::new(Order::notes).strip_characters(["\u{200b}"]),
             //#endregion forms/text-input/textarea-9
-        ))
+        ])
     }
 }
 
@@ -145,9 +145,7 @@ pub mod default {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components(
-            (Textarea::new(Order::notes).default("Leave at the front desk."),),
-        )
+        form.components([Textarea::new(Order::notes).default("Leave at the front desk.")])
     }
     //#endregion forms/text-input/textarea-11
 }
@@ -158,11 +156,11 @@ pub mod default_2 {
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/text-input/textarea-12
             Textarea::new(Order::notes)
                 .default_with(|user: &User| format!("Taken by {} by phone.", user.name)),
             //#endregion forms/text-input/textarea-12
-        ))
+        ])
     }
 }

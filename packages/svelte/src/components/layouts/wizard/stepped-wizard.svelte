@@ -10,11 +10,13 @@
 <script lang="ts">
     import { announce } from '@ui-sdk/core';
     import { getContext, untrack } from 'svelte';
+    import FormActionsBar from '@/components/form/form-actions-bar.svelte';
     import Portal from '@/components/portal.svelte';
     import { Button } from '@/components/patterns/button';
     import SubmitButton from '@/components/submit-button.svelte';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
+    import { useIsBelow } from '@/lib/use-breakpoint.svelte';
     import { useFocusFirstError } from '@/lib/use-focus-first-error.svelte';
     import { useQueryKey } from '@/lib/use-query-key.svelte';
     import { WIZARD_ACTIONS, type WizardActions } from '../wizard-actions';
@@ -23,6 +25,7 @@
 
     let { component, operation, steps, step: content, validate, validating, processing }: WizardProps = $props();
     const t = useTranslator();
+    const phone = useIsBelow(() => 'sm');
     const actions = getContext<WizardActions | undefined>(WIZARD_ACTIONS);
 
     const keys = $derived(steps.map(({ step }) => step.key));
@@ -84,10 +87,13 @@
     }
 </script>
 
-{#snippet buttons()}
+{#snippet back()}
     {#if index > 0}
         <Button type="button" variant="outline" onclick={() => go(index - 1)}>{t('forms.wizard.back')}</Button>
     {/if}
+{/snippet}
+
+{#snippet forward()}
     {#if index === steps.length - 1}
         {@render actions?.submit(component.submitLabel ?? undefined)}
     {:else}
@@ -147,15 +153,18 @@
         </div>
     {/key}
     {#if actions?.footer === undefined}
-        <div class="flex flex-wrap gap-2">
-            {@render buttons()}
+        <!-- On a desk the bar would be a card in the form's own. -->
+        <FormActionsBar sticky={phone.current}>
+            {@render forward()}
+            {@render back()}
             {@render actions?.cancel()}
-        </div>
+        </FormActionsBar>
     {:else}
         <!-- The footer is in the same form, so Enter in a field still presses the wizard's button. -->
         <Portal to={actions.footer}>
             {@render actions.cancel()}
-            {@render buttons()}
+            {@render back()}
+            {@render forward()}
         </Portal>
     {/if}
 </div>

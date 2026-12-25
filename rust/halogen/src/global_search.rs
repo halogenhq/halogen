@@ -109,6 +109,11 @@ pub const RESULTS_LIMIT: u64 = 10;
 /// and its error fails the search, as a resource's does. A result whose URL or link has a scheme
 /// that the panel doesn't link to, such as `javascript:`, is dropped and reported through
 /// `laravel::report`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a provider of the global search for a `{U}`",
+    label = "no `impl halogen::global_search::GlobalSearchProvider<{U}>` for this type",
+    note = "implement `halogen::global_search::GlobalSearchProvider<{U}>` for `{Self}` with `id`, `label` and `results`"
+)]
 pub trait GlobalSearchProvider<U>: Send + Sync + 'static {
     /// The provider's ID among the panel's providers, in kebab case, as `help-center`, which its
     /// group names on the wire.

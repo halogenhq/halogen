@@ -1,0 +1,39 @@
+name: compatibility
+
+# The plugin directory reads from here what it checks of each package. By hand, it checks a release: an application on
+# each Halogen release that the package allows boots the plugin, on every renderer.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, such as 0.3.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: rust
+      package: halogen-health
+      plugin: halogen_health::Health[halogen_health::CheckUser]
+      version: ${{ inputs.version }}
+
+  go:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: go
+      package: github.com/halogenhq/halogen-health/go
+      plugin: health.New[health.CheckUser]
+      version: ${{ inputs.version }}
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/health
+      plugin: Halogen\Health\CheckHealth::make
+      version: ${{ inputs.version }}

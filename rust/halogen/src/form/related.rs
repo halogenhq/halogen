@@ -29,6 +29,11 @@ use crate::schema::{CheckboxListOptions, OptionGroup, SelectOption};
 /// create and edit, in a relation manager's modals and through the HTTP API and the MCP server. A
 /// failure rolls the whole save back. The version of the record's edit page covers the value, so a
 /// save that another overtook merges in the form.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a value related to a `{M}`",
+    label = "no `impl halogen::form::RelatedValue<{M}>` for this type",
+    note = "implement `halogen::form::RelatedValue<{M}>` for `{Self}` with its `Value`, `load` and `save`"
+)]
 pub trait RelatedValue<M>: Send + Sync + 'static {
     /// The value's type, which the form, the input and the attributes hold as JSON.
     type Value: Serialize + DeserializeOwned + JsonSchema + Send + Sync + 'static;

@@ -9,10 +9,10 @@ pub mod usage {
     };
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((Builder::new(Category::page)
+        form.components([Builder::new(Category::page)
             .block(PageBlock::banner, banner_fields)
             .block(PageBlock::text, text_fields)
-            .block(PageBlock::product, product_fields),))
+            .block(PageBlock::product, product_fields)])
     }
 
     pub fn banner_fields(banner: Form<BannerBlock>) -> Form<BannerBlock> {
@@ -24,7 +24,7 @@ pub mod usage {
     }
 
     pub fn text_fields(text: Form<TextBlock>) -> Form<TextBlock> {
-        text.components((MarkdownEditor::new(TextBlock::content).required(),))
+        text.components([MarkdownEditor::new(TextBlock::content).required()])
     }
 
     pub fn product_fields(product: Form<ProductBlock>) -> Form<ProductBlock> {
@@ -84,7 +84,7 @@ pub mod options {
     use crate::models::{Category, PageBlock};
 
     pub fn columns(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-columns
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
@@ -92,11 +92,11 @@ pub mod options {
                     product_fields(product).columns(2)
                 }),
             //#endregion forms/repeater/builder-columns
-        ))
+        ])
     }
 
     pub fn labels(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-labels
             Builder::new(Category::page)
                 .block(PageBlock::banner.icon(Icon::Image), banner_fields)
@@ -109,33 +109,33 @@ pub mod options {
                 )
                 .block_icons(),
             //#endregion forms/repeater/builder-labels
-        ))
+        ])
     }
 
     pub fn previews(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-previews
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
                 .block(PageBlock::product, product_fields)
                 .block_previews(),
             //#endregion forms/repeater/builder-previews
-        ))
+        ])
     }
 
     pub fn groups(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-groups
             Builder::new(Category::page)
                 .block(PageBlock::banner.group("Content"), banner_fields)
                 .block(PageBlock::text.group("Content"), text_fields)
                 .block(PageBlock::product.group("Catalog"), product_fields),
             //#endregion forms/repeater/builder-groups
-        ))
+        ])
     }
 
     pub fn searchable(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-searchable
             Builder::new(Category::page)
                 .block(PageBlock::banner, banner_fields)
@@ -143,11 +143,11 @@ pub mod options {
                 .block(PageBlock::product, product_fields)
                 .searchable(),
             //#endregion forms/repeater/builder-searchable
-        ))
+        ])
     }
 
     pub fn counts(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-counts
             Builder::new(Category::page)
                 .block(PageBlock::banner.max_items(1), banner_fields)
@@ -156,22 +156,22 @@ pub mod options {
                 .min_items(1)
                 .max_items(20),
             //#endregion forms/repeater/builder-counts
-        ))
+        ])
     }
 
     pub fn processing(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-processing
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
                 .block(PageBlock::product, product_fields)
                 .max_items_for_processing(1_000),
             //#endregion forms/repeater/builder-processing
-        ))
+        ])
     }
 
     pub fn adding(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-adding
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
@@ -179,11 +179,11 @@ pub mod options {
                 .add_action_label("Add a block")
                 .add_between(),
             //#endregion forms/repeater/builder-adding
-        ))
+        ])
     }
 
     pub fn item_actions(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-actions
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
@@ -192,22 +192,22 @@ pub mod options {
                 .reorderable_with_buttons()
                 .requires_delete_confirmation(),
             //#endregion forms/repeater/builder-actions
-        ))
+        ])
     }
 
     pub fn collapsed(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-collapsed
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
                 .block(PageBlock::product, product_fields)
                 .collapsed(),
             //#endregion forms/repeater/builder-collapsed
-        ))
+        ])
     }
 
     pub fn fixed(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/repeater/builder-fixed
             Builder::new(Category::page)
                 .block(PageBlock::text, text_fields)
@@ -216,6 +216,6 @@ pub mod options {
                 .without_deleting()
                 .without_reordering(),
             //#endregion forms/repeater/builder-fixed
-        ))
+        ])
     }
 }

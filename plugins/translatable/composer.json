@@ -1,0 +1,21 @@
+{
+    "name": "halogen/translatable",
+    "description": "The translation driver of a Halogen panel over spatie/laravel-translatable.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "translatable", "translations"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-translatable"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-translatable": "^6.15"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Translatable\\": "php/src/"
+        }
+    }
+}

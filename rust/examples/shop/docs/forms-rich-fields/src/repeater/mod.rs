@@ -16,11 +16,11 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((Repeater::new(Customer::addresses).schema(address_fields),))
+            form.components([Repeater::new(Customer::addresses).schema(address_fields)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name),))
+            table.columns([TextColumn::new(Customer::name)])
         }
     }
 
@@ -63,81 +63,81 @@ pub mod options {
     use crate::models::{Address, Customer};
 
     pub fn columns(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/columns
             Repeater::new(Customer::addresses)
                 .schema(|address| address_fields(address).columns(2)),
             //#endregion forms/repeater/columns
-        ))
+        ])
     }
 
     pub fn grid(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/8
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .grid(2),
             //#endregion forms/repeater/8
-        ))
+        ])
     }
 
     pub fn compact(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/10
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .compact(),
             //#endregion forms/repeater/10
-        ))
+        ])
     }
 
     pub fn item_label(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/11
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label),
             //#endregion forms/repeater/11
-        ))
+        ])
     }
 
     pub fn item_numbers(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/12
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .item_numbers(),
             //#endregion forms/repeater/12
-        ))
+        ])
     }
 
     pub fn add_action(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/14
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .add_action_label("Add address"),
             //#endregion forms/repeater/14
-        ))
+        ])
     }
 
     pub fn add_between(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/16
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .add_between(),
             //#endregion forms/repeater/16
-        ))
+        ])
     }
 
     pub fn counts(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/17
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
@@ -145,66 +145,66 @@ pub mod options {
                 .min_items(1)
                 .max_items(2),
             //#endregion forms/repeater/17
-        ))
+        ])
     }
 
     pub fn default_items(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/default-items
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .default_items(2),
             //#endregion forms/repeater/default-items
-        ))
+        ])
     }
 
     pub fn processing(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/processing
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .max_items_for_processing(1_000),
             //#endregion forms/repeater/processing
-        ))
+        ])
     }
 
     pub fn cloneable(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/19
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .cloneable(),
             //#endregion forms/repeater/19
-        ))
+        ])
     }
 
     pub fn collapsible(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/20
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .collapsible(),
             //#endregion forms/repeater/20
-        ))
+        ])
     }
 
     pub fn collapsed(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/21
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .collapsed(),
             //#endregion forms/repeater/21
-        ))
+        ])
     }
 
     pub fn fixed(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/22
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
@@ -212,55 +212,55 @@ pub mod options {
                 .without_adding()
                 .without_deleting(),
             //#endregion forms/repeater/22
-        ))
+        ])
     }
 
     pub fn requires_delete_confirmation(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/24
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .requires_delete_confirmation(),
             //#endregion forms/repeater/24
-        ))
+        ])
     }
 
     pub fn extra_item_actions(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/25
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .extra_item_actions([ClientAction::copy("Copy street", Address::street)]),
             //#endregion forms/repeater/25
-        ))
+        ])
     }
 
     pub fn without_reordering(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/26
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .without_reordering(),
             //#endregion forms/repeater/26
-        ))
+        ])
     }
 
     pub fn reorderable_buttons(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/27
             Repeater::new(Customer::addresses)
                 .schema(address_fields)
                 .item_label(Address::label)
                 .reorderable_with_buttons(),
             //#endregion forms/repeater/27
-        ))
+        ])
     }
 
     pub fn distinct(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/repeater/distinct
             Repeater::new(Customer::addresses).schema(|address: Form<Address>| {
                 address.components((
@@ -272,7 +272,7 @@ pub mod options {
                 ))
             }),
             //#endregion forms/repeater/distinct
-        ))
+        ])
     }
 }
 
@@ -317,8 +317,8 @@ pub mod guides {
     }
 
     pub fn tips(form: Form<Guide>) -> Form<Guide> {
-        form.components((Repeater::new(Guide::tips)
-            .simple(TextInput::new(Tip::text).hidden_label().required()),))
+        form.components([Repeater::new(Guide::tips)
+            .simple(TextInput::new(Tip::text).hidden_label().required())])
     }
     //#endregion forms/repeater/9
 
@@ -334,7 +334,7 @@ pub mod guides {
     }
 
     pub fn links(form: Form<Guide>) -> Form<Guide> {
-        form.components((Repeater::new(Guide::links)
+        form.components([Repeater::new(Guide::links)
             .schema(|link: Form<Link>| {
                 link.components((
                     TextInput::new(Link::label).required(),
@@ -346,12 +346,12 @@ pub mod guides {
                 TableColumn::new("Label"),
                 TableColumn::new("Address"),
                 TableColumn::new("New tab"),
-            ]),))
+            ])])
     }
     //#endregion forms/repeater/7
 
     pub fn link_columns(form: Form<Guide>) -> Form<Guide> {
-        form.components((
+        form.components([
             //#region forms/repeater/table-columns
             Repeater::new(Guide::links)
                 .schema(|link: Form<Link>| {
@@ -370,19 +370,19 @@ pub mod guides {
                         .width("6rem"),
                 ]),
             //#endregion forms/repeater/table-columns
-        ))
+        ])
     }
 
     pub fn steps(form: Form<Guide>) -> Form<Guide> {
-        form.components((
+        form.components([
             //#region forms/repeater/order-column
             Repeater::has_many(Guide::steps)
                 .schema(|step: Form<GuideStep>| {
-                    step.components((TextInput::new(GuideStep::title).required(),))
+                    step.components([TextInput::new(GuideStep::title).required()])
                 })
                 .order_column(GuideStep::position),
             //#endregion forms/repeater/order-column
-        ))
+        ])
     }
 }
 
@@ -390,7 +390,7 @@ pub mod repeaterhas_many {
     use crate::models::{Order, OrderItem, Product};
     use halogen::form::*;
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/repeater/28
             Repeater::has_many(Order::items)
                 .schema(|item: Form<OrderItem>| {
@@ -418,7 +418,7 @@ pub mod repeaterhas_many {
                 .label("Items")
                 .add_action_label("Add item"),
             //#endregion forms/repeater/28
-        ))
+        ])
     }
 }
 
@@ -429,7 +429,7 @@ pub mod lists_inside_related_record {
     use crate::models::{Customer, Order, OrderItem, Product};
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::has_many(Customer::orders).schema(
+        form.components([Repeater::has_many(Customer::orders).schema(
             |order: Form<Order>| {
                 order.columns(2).components((
                     TextInput::new(Order::number).required().max_length(20),
@@ -462,7 +462,7 @@ pub mod lists_inside_related_record {
                         .column_span_full(),
                 ))
             },
-        ),))
+        )])
     }
     //#endregion forms/repeater/29
 }
@@ -474,7 +474,7 @@ pub mod files_related_record_items {
     use crate::models::{Category, Product};
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((Repeater::has_many(Category::products)
+        form.components([Repeater::has_many(Category::products)
             .schema(|product: Form<Product>| {
                 product.components((
                     TextInput::new(Product::name).required().max_length(255),
@@ -486,7 +486,7 @@ pub mod files_related_record_items {
             })
             .label("Manuals")
             .without_adding()
-            .without_deleting(),))
+            .without_deleting()])
     }
     //#endregion forms/repeater/30
 }
@@ -498,14 +498,14 @@ pub mod hooks_related_records {
     use crate::models::{Order, OrderItem, Product, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Repeater::has_many(Order::items)
+        form.components([Repeater::has_many(Order::items)
             .schema(item_fields)
             .after_create(async |item: &OrderItem, _user: &User| {
                 restock(item.product_id, -item.quantity).await
             })
             .after_delete(async |item: &OrderItem, _user: &User| {
                 restock(item.product_id, item.quantity).await
-            }),))
+            })])
     }
 
     fn item_fields(item: Form<OrderItem>) -> Form<OrderItem> {
@@ -537,7 +537,7 @@ pub mod hooks_related_records {
         use crate::models::{Order, OrderItem, OrderStatus, User};
 
         pub fn form(form: Form<Order>) -> Form<Order> {
-            form.components((
+            form.components([
                 //#region forms/repeater/item-hooks
                 Repeater::has_many(Order::items)
                     .schema(item_fields)
@@ -557,7 +557,7 @@ pub mod hooks_related_records {
                         Ok(())
                     }),
                 //#endregion forms/repeater/item-hooks
-            ))
+            ])
         }
     }
 }
@@ -587,7 +587,7 @@ pub mod records_of_a_join_table {
     }
 
     pub fn form(form: Form<Supplier>) -> Form<Supplier> {
-        form.components((
+        form.components([
             //#region forms/repeater/join-rows
             Repeater::belongs_to_many(Supplier::products, Product::name)
                 .related_label("Product")
@@ -600,6 +600,6 @@ pub mod records_of_a_join_table {
                     ))
                 }),
             //#endregion forms/repeater/join-rows
-        ))
+        ])
     }
 }

@@ -205,7 +205,7 @@ pub(super) mod tests {
                  TextInput::new(Post::title).required(),\n            Select::relationship(Post::category_id, \
                  Category::name).label(\"Section\"),\n            Toggle::new(Post::published),\n            \
                  TextEntry::new(Post::created_at),\n        ))\n    }\n\n    fn table(table: Table<Post>) -> \
-                 Table<Post> {\n        table.columns((TextColumn::new(Post::title),))\n    }\n}\n",
+                 Table<Post> {\n        table.columns([TextColumn::new(Post::title)])\n    }\n}\n",
             ),
         ])
     }

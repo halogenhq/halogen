@@ -10531,6 +10531,13 @@
                             "description": "The record's attribute shown, smaller, below the value.",
                             "type": "string"
                         },
+                        "icons": {
+                            "description": "The icons of the values, which win over `icon`: in the value's badge, or before a single value shown as text. The icon that a record's cell state carries wins over both.",
+                            "items": {
+                                "$ref": "#/$defs/ValueIcon"
+                            },
+                            "type": "array"
+                        },
                         "lazy": {
                             "description": "Whether the value is one that the server computes apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds it.",
                             "type": "boolean"

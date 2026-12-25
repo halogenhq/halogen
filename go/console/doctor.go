@@ -140,6 +140,12 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 			}
 			c.Table([]string{"Ability", "Policy method"}, rows)
 			findings(c, resource.Findings)
+			if len(resource.Growth) > 0 {
+				c.Infof("As `%s` grows", resource.Slug)
+				for _, advice := range resource.Growth {
+					c.Line(advice)
+				}
+			}
 		}
 		for _, untranslated := range report.Untranslated {
 			c.NewLine()

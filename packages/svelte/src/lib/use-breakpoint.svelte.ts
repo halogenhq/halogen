@@ -3,11 +3,13 @@ import { untrack } from 'svelte';
 import { isHydrated } from '@/lib/use-hydrated.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
+export type Breakpoint = ScreenSize | '2xl';
+
 // The theme's breakpoints stay as its CSS sets them, so each is read once, into one media query list.
-const below = new Map<ScreenSize, MediaQueryList>();
+const below = new Map<Breakpoint, MediaQueryList>();
 
 // Before the theme's CSS has loaded, a breakpoint has no width yet, and nothing is kept.
-function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
+function mediaBelow(breakpoint: Breakpoint): MediaQueryList | undefined {
     const known = below.get(breakpoint);
     if (known) return known;
     const width = trim(getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${breakpoint}`));
@@ -17,11 +19,16 @@ function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
     return media;
 }
 
+// What `useIsBelow` reads, once, outside a component. Undefined while the breakpoint has no width.
+export function isBelow(breakpoint: Breakpoint): boolean | undefined {
+    return mediaBelow(breakpoint)?.matches;
+}
+
 // As Tailwind's `max-*` variants match. The server's markup is a wide window's, so a page that it rendered matches once
 // it has hydrated. Only a component that must switch with the window reads it, such
 // as a popover that becomes a bottom sheet on a phone; content follows its container instead.
-export function useIsBelow(breakpoint: () => ScreenSize): Current<boolean> {
-    let matches = $state(isHydrated() && (untrack(() => mediaBelow(breakpoint()))?.matches ?? false));
+export function useIsBelow(breakpoint: () => Breakpoint): Current<boolean> {
+    let matches = $state(isHydrated() && untrack(() => isBelow(breakpoint()) ?? false));
     $effect(() => {
         const size = breakpoint();
         let media = mediaBelow(size);

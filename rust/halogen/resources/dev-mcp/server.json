@@ -594,6 +594,11 @@
                                                 "type": "array",
                                                 "description": "The resource's problems, each with what to do about it.",
                                                 "items": { "type": "string" }
+                                            },
+                                            "growth": {
+                                                "type": "array",
+                                                "description": "What its many rows make slow, once its table holds 100,000. It is advice, and no problem.",
+                                                "items": { "type": "string" }
                                             }
                                         },
                                         "required": ["slug", "policy", "findings"],

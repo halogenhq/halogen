@@ -14,12 +14,6 @@ use function Pest\Laravel\getJson;
 
 uses(AcademyTestCase::class);
 
-/** @return list<array{string, string|null, string|null}> The event, the resource and the record's key of each entry. */
-function writes(): array
-{
-    return array_values(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->resource, $entry->record_key])->all());
-}
-
 /** @return list<string> The titles that the palette finds, with where they lead. */
 function leads(string $search): array
 {

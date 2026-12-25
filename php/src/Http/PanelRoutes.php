@@ -111,6 +111,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
@@ -131,6 +132,8 @@ final readonly class PanelRoutes
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,
         StartSession::class,
+        // Before anything reads the user.
+        PreventStaleDatabaseReads::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
         EndRefusedImpersonation::class,

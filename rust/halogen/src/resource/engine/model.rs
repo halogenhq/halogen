@@ -430,6 +430,12 @@ impl ModelFacts {
         connection_of(self.connection)
     }
 
+    pub(crate) async fn holds_rows(&self, rows: u64) -> laravel::Result<bool> {
+        let connection = self.connection()?;
+        let first = connection.table(self.table).select([self.key_column()]).limit(rows);
+        Ok(connection.table(db::sub(first, "counted")).count().await? == rows)
+    }
+
     /// The name of `column` with its table's, as the list's joins need it.
     pub fn qualified(&self, column: &str) -> String {
         format!("{}.{column}", self.table)

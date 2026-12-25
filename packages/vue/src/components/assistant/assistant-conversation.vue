@@ -7,6 +7,7 @@ import { showsProgress } from '@halogenhq/core/assistant';
 import { SquarePenIcon } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import Composer from '@/components/assistant/composer.vue';
+import ConversationHistory from '@/components/assistant/conversation-history.vue';
 import Message from '@/components/assistant/message.vue';
 import StateLine from '@/components/assistant/state-line.vue';
 import { useConversation } from '@/components/assistant/use-conversation';
@@ -32,7 +33,7 @@ const emit = defineEmits<{ composer: [focus: (() => void) | null] }>();
 const t = useTranslator();
 const panel = usePanel();
 const conversationsUrl = computed(() => panel.value.assistant?.conversationsUrl ?? '');
-const { conversation, session, opening, restart } = useConversation(() => conversationsUrl.value);
+const { conversation, session, opening, open, restart } = useConversation(() => conversationsUrl.value);
 const messages = computed(() => conversation.value.messages);
 const reading = computed(() => conversation.value.reading);
 const last = computed(() => messages.value.at(-1));
@@ -84,8 +85,8 @@ function answer(answers: ApprovalsWrite['answers']) {
 
 <template>
     <div class="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
-        <Teleport v-if="tools && messages.length > 0" :to="tools">
-            <NameTip :name="t('assistant.new')">
+        <Teleport v-if="tools" :to="tools">
+            <NameTip v-if="messages.length > 0" :name="t('assistant.new')">
                 <template #render="{ props, children }">
                     <Button variant="ghost" size="icon-sm" :disabled="reading" v-bind="props" @click="startOver">
                         <component :is="children" />
@@ -93,6 +94,13 @@ function answer(answers: ApprovalsWrite['answers']) {
                 </template>
                 <SquarePenIcon aria-hidden="true" />
             </NameTip>
+            <ConversationHistory
+                :conversations-url="conversationsUrl"
+                :current="conversation.conversation?.id"
+                :focus-composer="focusComposer"
+                @open="open"
+                @deleted="restart"
+            />
         </Teleport>
         <div class="flex min-h-0 flex-1 flex-col">
             <MessageScroller v-if="messages.length > 0">

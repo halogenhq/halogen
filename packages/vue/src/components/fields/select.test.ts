@@ -6,9 +6,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/vue';
 import { act, cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, shallowRef } from 'vue';
-import { SelectField } from '@/components/fields/select';
-import { base, classes, controlled, field, options } from '@/test/fields';
+import { SelectField as BareSelectField } from '@/components/fields/select';
+import { base, classes, controlled, field, options, framed } from '@/test/fields';
 import { announced, checkCombobox, serveOptions, vietnamese } from '@/test/combobox';
+
+const SelectField = framed(BareSelectField);
 
 afterEach(() => {
     cleanup();

@@ -44,8 +44,6 @@ func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
-		// The list's columns and its calendar use the whole window.
-		MaxContentWidth(schema.WidthFull).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{
 			Owner:     "MeetupPolicy",
@@ -405,7 +403,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			).
 			Size(schema.IconSizeSM).
 			ToggleableHiddenByDefault(),
-		topics().Column("topic_names").Label("Topics").Toggleable(),
+		topics().Column("topic_names").Label("Topics").ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Hashtags).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(

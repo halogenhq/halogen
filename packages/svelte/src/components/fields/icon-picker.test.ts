@@ -5,8 +5,10 @@ import { fireEvent, textOf } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import IconPickerField from '@/components/fields/icon-picker.svelte';
-import { base, controlled } from '@/test/fields';
+import BareIconPickerField from '@/components/fields/icon-picker.svelte';
+import { base, controlled, framed } from '@/test/fields';
+
+const IconPickerField = framed(BareIconPickerField);
 
 const node = [['path', { d: 'M0 0' }]];
 const request = vi.fn();

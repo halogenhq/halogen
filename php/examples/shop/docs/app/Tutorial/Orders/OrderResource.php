@@ -84,11 +84,10 @@ class OrderResource extends Resource
                 ->description($order->shipping_country)
                 ->sortable()
                 ->searchable(),
-            TextColumn::make($order->status)
+            TextColumn::enum($order->status)
                 ->badge()
-                ->labels(OrderStatus::labels())
                 ->colors(OrderStatus::colors())
-                ->iconUsing(fn (Order $order): Icon => OrderStatus::icons()[$order->status->value])
+                ->icons(OrderStatus::icons())
                 ->sortable(),
             TextColumn::count($order->items)->label('Items'),
             TextColumn::make($order->total)->money('USD')->sortable(),

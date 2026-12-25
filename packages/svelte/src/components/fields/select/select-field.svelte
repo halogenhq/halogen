@@ -1,13 +1,13 @@
 <script lang="ts">
-    import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
+    import { type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
     import { toKey, toKeys, toList } from '@halogenhq/core/choices';
     import { codeName, codeOptions } from '@halogenhq/core/codes';
     import type { FormDataConvertible } from '@inertiajs/core';
     import { booleanOptions } from '@/components/fields/boolean-options';
-    import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
+    import { hasRoomForLabel, useLabelInside } from '@/components/fields/field-label';
     import type { Choice } from '@/components/fields/select-parts';
     import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
-    import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+    import { FieldDescription } from '@/components/ui/field';
     import { useLanguage, useTranslator } from '@/lib/i18n';
     import PlainMultiple from './plain-multiple.svelte';
     import PlainSingle from './plain-single.svelte';
@@ -86,13 +86,8 @@
               ],
     );
 
-    // Chips take the start of their box, and a prefix the place before it.
-    const hasAffixes = $derived(
-        !!(component.prefix || component.prefixIcon || component.suffix || component.suffixIcon),
-    );
-    const hasChips = $derived(!!component.multiple && (remote || !!component.searchable || !!component.reorderable));
     const isInside = useLabelInside(() => component);
-    const labelInside = $derived(isInside.current && !hasAffixes && !hasChips);
+    const labelInside = $derived(isInside.current && hasRoomForLabel(component));
 
     function labelOf(key: string) {
         const option = options.find((option) => option.value === key);
@@ -169,35 +164,30 @@
     const multiple = $derived({ choice, value: toList(shown), onChange: change, onBlur });
 </script>
 
-<Field data-invalid={!!error} data-disabled={disabled || undefined}>
-    {#if !labelInside}<FieldHeading {id} {component} />{/if}
-    {#if remote}
-        {#key search}
-            {#if component.multiple}
-                <RelationshipMultiple {...multiple} labels={Array.isArray(optionLabel) ? optionLabel : []} {related} />
-            {:else}
-                <RelationshipSingle
-                    {...single}
-                    label={typeof optionLabel === 'string' ? optionLabel : undefined}
-                    {related}
-                />
-            {/if}
-        {/key}
-    {:else if component.multiple}
-        <!-- Its chips are what the user orders, which a select without a search doesn't draw. -->
-        {#if component.searchable || choice.reorderable}
-            <SearchableMultiple {...multiple} />
+{#if remote}
+    {#key search}
+        {#if component.multiple}
+            <RelationshipMultiple {...multiple} labels={Array.isArray(optionLabel) ? optionLabel : []} {related} />
         {:else}
-            <PlainMultiple {...multiple} />
+            <RelationshipSingle
+                {...single}
+                label={typeof optionLabel === 'string' ? optionLabel : undefined}
+                {related}
+            />
         {/if}
-    {:else if component.searchable}
-        <SearchableSingle {...single} />
+    {/key}
+{:else if component.multiple}
+    <!-- Its chips are what the user orders, which a select without a search doesn't draw. -->
+    {#if component.searchable || choice.reorderable}
+        <SearchableMultiple {...multiple} />
     {:else}
-        <PlainSingle {...single} />
+        <PlainMultiple {...multiple} />
     {/if}
-    <FieldHelperText {id} {component} {value} />
-    {#if dependent.current?.failed}
-        <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>
-    {/if}
-    {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}
-</Field>
+{:else if component.searchable}
+    <SearchableSingle {...single} />
+{:else}
+    <PlainSingle {...single} />
+{/if}
+{#if dependent.current?.failed}
+    <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>
+{/if}

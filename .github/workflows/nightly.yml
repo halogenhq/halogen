@@ -1,7 +1,9 @@
 name: nightly
 
-# What a release waits for, on one commit: ci.yml's jobs with the other engines and framework versions, the browser suite
-# on every Forge, the first installs and the packages. By hand on any branch: `gh workflow run nightly.yml --ref <branch>`.
+# Two parts on one commit. What a release waits for, which `ci` joins: ci.yml's jobs with the other engines and framework
+# versions, the browser suite in Chromium on every Forge, the first installs and the packages. And a report, which holds
+# back no release: WebKit, the frameworks' next minor and the links on the web. By hand on any branch:
+# `gh workflow run nightly.yml --ref <branch>`.
 
 on:
   schedule:
@@ -125,7 +127,7 @@ jobs:
       - if: matrix.language == 'rust'
         run: |
           status=0
-          for package in "halogen-demo --no-default-features --features $FEATURE" "halogen-shop --no-default-features --features $FEATURE" halogen-redirects; do
+          for package in "halogen-demo --no-default-features --features $FEATURE" "halogen-shop --no-default-features --features $FEATURE" "halogen-redirects $PLUGINS"; do
             # shellcheck disable=SC2086
             cargo nextest run -p $package --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"} || status=1
           done
@@ -133,6 +135,9 @@ jobs:
         working-directory: rust
         env:
           FEATURE: ${{ matrix.feature }}
+          PLUGINS: >-
+            -p halogen-backup -p halogen-health -p halogen-media-library -p halogen-operations -p halogen-permissions
+            -p halogen-settings -p halogen-tags -p halogen-translatable
           DATABASE_URL: ${{ matrix.engine == 'SQLite' && 'sqlite:///tmp/halogen.sqlite?mode=rwc' || matrix.url }}
           # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
           THREADS: ${{ matrix.engine == 'SQLite' && '1' || '' }}
@@ -145,6 +150,7 @@ jobs:
           (cd shop && go test ./tests/smoke) || status=1
           (cd demo && go test ./...) || status=1
           (cd demo/plugins/redirects && go test ./...) || status=1
+          for module in ../../plugins/*/go; do (cd "$module" && go test ./...) || status=1; done
           exit "$status"
         working-directory: go/examples
         env:
@@ -161,9 +167,9 @@ jobs:
       - if: matrix.language == 'php'
         run: |
           status=0
-          vendor/bin/pest || status=1
-          (cd examples/demo && vendor/bin/pest) || status=1
-          (cd examples/shop && vendor/bin/pest $SHOP) || status=1
+          vendor/bin/testbench package:test --parallel || status=1
+          (cd examples/demo && vendor/bin/pest --parallel) || status=1
+          (cd examples/shop && php artisan test --parallel $SHOP) || status=1
           exit "$status"
         working-directory: php
         env:
@@ -180,6 +186,20 @@ jobs:
         working-directory: php/examples/demo
         env:
           FORGE_OCTANE: 1
+      # A process for each, since Laravel migrates once in a process and the plugins' tables differ.
+      - if: ${{ !cancelled() && matrix.language == 'php' }}
+        run: |
+          status=0
+          for plugin in */php; do vendor/bin/phpunit "$plugin/tests" || status=1; done
+          exit "$status"
+        working-directory: plugins
+        env:
+          # Testbench has a connection of its own in memory, and a queue's batches must be on the same one.
+          DB_CONNECTION: ${{ matrix.engine == 'SQLite' && 'testing' || matrix.connection }}
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: ${{ matrix.engine == 'SQLite' && ':memory:' || 'halogen' }}
+          DB_USERNAME: ${{ matrix.connection == 'pgsql' && 'postgres' || 'root' }}
+          DB_PASSWORD: password
 
   # The frameworks' versions beside the ones that the lock files hold, which every other job tests: the latest patch of the
   # minor that Halogen requires and, for PHP, the oldest and the latest that composer.json allows.
@@ -250,17 +270,18 @@ jobs:
 
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
-      # Shop, The Forge and its plugin require the module from its directory, so all four move together. The module's own
+      # Shop, The Forge and the plugins require the module from its directory, so they all move together. The module's own
       # tests open no database.
       - if: matrix.language == 'go'
         run: |
-          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
+          modules=(../plugins/*/go examples/shop examples/demo/plugins/redirects examples/demo)
+          for module in . "${modules[@]}"; do
             (cd "$module" && go get "go.laravel.com@$VERSION" && go mod tidy)
           done
           if git diff --quiet -- '*go.mod'; then exit; fi
           status=0
           go test ./... || status=1
-          for module in examples/shop examples/demo examples/demo/plugins/redirects; do
+          for module in "${modules[@]}"; do
             (cd "$module" && DATABASE_URL='sqlite::memory:' go test ./...) || status=1
           done
           exit "$status"
@@ -277,7 +298,7 @@ jobs:
         run: |
           composer config --unset platform.php
           composer update --no-interaction --no-progress
-          vendor/bin/pest
+          vendor/bin/testbench package:test --parallel
         working-directory: php
         env:
           COMPOSER_PREFER_LOWEST: ${{ matrix.lowest }}
@@ -489,8 +510,19 @@ jobs:
     uses: ./.github/workflows/browser.yml
     with:
       languages: '["rust", "go", "php"]'
-      parts: '[1, 2, 3, "trace"]'
-      browsers: chromium webkit
+      parts: '["1/3", "2/3", "3/3", "trace"]'
+      copies: nightly-copies
+
+  # The specs of the layout and the focus once more. A report: what WebKit finds holds back no release.
+  webkit:
+    needs: copies
+    permissions:
+      contents: read
+    uses: ./.github/workflows/browser.yml
+    with:
+      languages: '["rust", "go", "php"]'
+      browser: webkit
+      parts: '["1/1"]'
       copies: nightly-copies
 
   # The docs' links on the web, which ci.yml checks offline. A report: a site that is down for a night fails nothing.

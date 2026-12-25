@@ -27,12 +27,12 @@ pub mod give_action_input {
         ) -> ActionDefinition<Product, RestockInput> {
             definition
                 .icon(Icon::PackagePlus)
-                .schema((TextInput::new(RestockInput::quantity)
+                .schema([TextInput::new(RestockInput::quantity)
                     .label("Units received")
                     .required()
                     .min_value(1)
                     .max_value(10_000)
-                    .suffix("units"),))
+                    .suffix("units")])
                 .modal_description("The units go on sale as soon as you add them.")
                 .modal_submit_action_label("Add to stock")
                 .modal_width(Width::Medium)
@@ -84,13 +84,13 @@ pub mod fill_input_record {
         ) -> ActionDefinition<Order, ChangeCustomerInput> {
             definition
                 .icon(Icon::UserPen)
-                .schema((Select::relationship(
+                .schema([Select::relationship(
                     ChangeCustomerInput::customer_id,
                     Customer::name,
                 )
                 .label("Customer")
                 .searchable()
-                .required(),))
+                .required()])
                 .fill_with(|order: &Order, _user: &User| ChangeCustomerInput {
                     customer_id: order.customer_id,
                 })
@@ -145,14 +145,14 @@ pub mod reuse_relationship_select {
         ) -> ActionDefinition<Order, ChangeCustomerInput> {
             definition
                 .icon(Icon::UserPen)
-                .schema((Select::new(ChangeCustomerInput::customer_id)
+                .schema([Select::new(ChangeCustomerInput::customer_id)
                     .label("Customer")
                     .options([
                         (2_i64, "Ethan Carter"),
                         (3_i64, "Poppy Turner"),
                         (9_i64, "Hugo Fontaine"),
                     ])
-                    .required(),))
+                    .required()])
                 .modal_heading("Move order")
                 .modal_description(
                     "The order, its items and its total go to this customer.",
@@ -201,14 +201,14 @@ pub mod upload_files {
         fn definition(
             definition: ActionDefinition<Product, AddPhotosInput>,
         ) -> ActionDefinition<Product, AddPhotosInput> {
-            definition.icon(Icon::ImagePlus).schema((FileUpload::new(
+            definition.icon(Icon::ImagePlus).schema([FileUpload::new(
                 AddPhotosInput::photos,
             )
             .image()
             .disk("public")
             .directory("products")
             .required()
-            .max_files(8),))
+            .max_files(8)])
         }
 
         async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
@@ -338,12 +338,12 @@ pub mod offer_another_action_footer {
         ) -> ActionDefinition<Product, RestockInput> {
             definition
                 .icon(Icon::PackagePlus)
-                .schema((TextInput::new(RestockInput::quantity)
+                .schema([TextInput::new(RestockInput::quantity)
                     .label("Units received")
                     .required()
                     .min_value(1)
                     .max_value(10_000)
-                    .suffix("units"),))
+                    .suffix("units")])
                 .modal_submit_action_label("Add to stock")
                 .extra_footer_action::<RestockAndActivate>()
         }
@@ -379,9 +379,9 @@ pub mod offer_another_action_footer {
         ) -> ActionDefinition<Product, RestockAndActivateInput> {
             definition
                 .icon(Icon::CircleCheck)
-                .schema((TextInput::new(RestockAndActivateInput::quantity)
+                .schema([TextInput::new(RestockAndActivateInput::quantity)
                     .required()
-                    .min_value(1),))
+                    .min_value(1)])
                 .modal_description("The product goes on sale with these units.")
         }
 

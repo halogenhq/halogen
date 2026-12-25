@@ -13,6 +13,11 @@ use std::any::{TypeId, type_name};
 ///
 /// Panel::new(PortalPolicy::view_portal).id::<Write>().path("/write")
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the ID of a panel",
+    label = "no `impl halogen::PanelId` for this type",
+    note = "implement `halogen::PanelId` for `{Self}` with its `ID`, such as `const ID: &'static str = \"portal\"`"
+)]
 pub trait PanelId: Send + Sync + 'static {
     /// The panel's ID, unique among the application's panels of one user type, such as `write`.
     const ID: &'static str;

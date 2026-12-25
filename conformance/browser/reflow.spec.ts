@@ -1,8 +1,9 @@
-// The panel's layout at every width (D45), in light mode, since the scheme changes colours alone: every page of The
-// Forge that the admin reaches, and again that the editor reaches in Vietnamese, whose labels run longer, at 320,
-// 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. WCAG's reflow asks for 320 px, which is
-// also a 1280 px window at 400%. Beside the walk: the sidebar, the phone's top bar, a list's controls at 320 px, the meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, a row's main action, and the
-// panel's details at 1440 px in both densities and at 390 px with touch. It changes nothing.
+// The panel's layout at every width (D45), in light mode, since the scheme changes colours alone: a test for each page
+// of The Forge that the admin reaches, and for each that the editor reaches in Vietnamese, whose labels run longer, at
+// 320, 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. WCAG's reflow asks for 320 px, which
+// is also a 1280 px window at 400%. Beside them: the sidebar, the phone's top bar, a list's controls at 320 px, the
+// meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, a row's main action, and the panel's
+// details at 1440 px in both densities and at 390 px with touch. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import {
@@ -19,18 +20,55 @@ import {
 } from './support';
 import { forge } from './forge';
 
-/** The widths of the walk, the phone's and the tablet's with touch. */
+/** Shards share this file's tests out, where they would otherwise take a file whole. */
+test.describe.configure({ mode: 'parallel' });
+
+/**
+ * The widths that a page is held to, with touch and with a mouse. A tablet turns back into a phone, since a page moves
+ * its actions between its heading and a bar as it turns.
+ */
 const WIDTHS = [
-    { width: 320, touch: true },
-    { width: 390, touch: true },
-    { width: 768, touch: true },
-    { width: 1024, touch: false },
-    { width: 1280, touch: false },
-    { width: 1440, touch: false },
-    { width: 1920, touch: false },
+    { touch: true, widths: [320, 390, 768, 320] },
+    { touch: false, widths: [1024, 1280, 1440, 1920] },
 ];
+
+/** The dashboard, whose address every page of the panel starts with. */
+const DASHBOARD = '/admin/forge';
+/** Every page of the panel, by who reads it. `{record}` is the first record that the page's list links to. */
+const SHARED = [
+    ...['', '/audience', '/website', '/profile', '/staff'],
+    ...['/posts', '/posts/create', '/posts/{record}/edit'],
+    ...['/archived-posts', '/archived-posts/{record}/edit'],
+    ...['/comments', '/comments/create'],
+    ...['/media', '/media/{record}/edit'],
+    ...['/meetups', '/meetups/create', '/meetups/{record}/edit'],
+    ...['/venues', '/venues/create', '/venues/{record}/edit'],
+    ...['/subscribers', '/subscribers/create', '/subscribers/{record}/edit'],
+    ...['/issues', '/issues/create', '/issues/{record}/edit'],
+    ...['/screens', '/screens/{record}'],
+    ...(forge.hasPlugins ? ['/topics', '/media-library', '/operations'] : []),
+];
+const PAGES = {
+    admin: [
+        ...SHARED,
+        ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
+        ...['/website/settings', '/website/redirects', '/website/check-link'],
+        ...(forge.hasPlugins
+            ? [
+                  ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
+                  ...['queues', 'failed-jobs', 'batches', 'workflow-runs', 'schedule'].map(
+                      (page) => `/operations/${page}`,
+                  ),
+              ]
+            : []),
+    ],
+    editor: [...SHARED, '/staff/{record}'],
+};
 /** Reports every page and width that breaks, rather than the first. */
 const soft = expect.configure({ soft: true, timeout: 2_000 });
+
+/** A page as `PAGES` names it, and its address. */
+type Found = { page: string; url: string };
 
 type Shared = {
     panel: {
@@ -53,28 +91,36 @@ async function panelPages(page: Page): Promise<string[]> {
         .map((url) => url.pathname + url.search);
 }
 
+/** The paths under `list`, the list that `page` is on, which it links to. */
+async function linksUnder(page: Page, list: string): Promise<string[]> {
+    const hrefs = await page
+        .getByRole('main')
+        .getByRole('link')
+        .evaluateAll((links) =>
+            links.map((link) =>
+                link instanceof HTMLAnchorElement && link.origin === location.origin ? link.pathname : '',
+            ),
+        );
+    return hrefs.filter((href) => href.startsWith(`${list}/`)).map((href) => href.slice(list.length));
+}
+
+/** The key of the first record that the list links to. */
+const firstRecord = (links: string[]) => links.find((link) => link !== '/create')?.split('/')[1];
+
 /**
  * The pages of a list's first record and its create page, which the list links to: the record's edit page, and its
  * View page where the list links to one, as it does unless the resource goes without.
  */
-async function recordPages(page: Page, list: string): Promise<string[]> {
-    const base = new URL(list, page.url()).pathname;
-    const hrefs = (
-        await page
-            .getByRole('main')
-            .getByRole('link')
-            .evaluateAll((links) =>
-                links.map((link) =>
-                    link instanceof HTMLAnchorElement && link.origin === location.origin ? link.pathname : '',
-                ),
-            )
-    ).filter((href) => href.startsWith(`${base}/`));
-    const create = hrefs.filter((href) => href === `${base}/create`);
-    const record = hrefs.find((href) => href !== `${base}/create` && !href.slice(base.length + 1).includes('?'));
+async function recordPages(page: Page, list: string): Promise<Found[]> {
+    const links = await linksUnder(page, list);
+    const create = links.includes('/create') ? [{ page: `${list}/create`, url: `${list}/create` }] : [];
+    const record = firstRecord(links);
     if (!record) return create;
-    const key = record.slice(base.length + 1).split('/')[0];
-    const view = hrefs.includes(`${base}/${key}`) ? [`${base}/${key}`] : [];
-    return [...create, ...view, `${base}/${key}/edit`];
+    const view = links.includes(`/${record}`) ? [''] : [];
+    return [
+        ...create,
+        ...[...view, '/edit'].map((end) => ({ page: `${list}/{record}${end}`, url: `${list}/${record}${end}` })),
+    ];
 }
 
 /** The pages of the cluster whose member the page is, which its sub-navigation's tabs link to. */
@@ -90,31 +136,28 @@ async function clusterPages(page: Page): Promise<string[]> {
         );
 }
 
-/**
- * Every page of the panel that the staff member who has `role` reaches from the sidebar, the user menu, the lists and
- * the clusters.
- */
+/** Every page that `role` reaches from the sidebar, the user menu, the lists and the clusters, as `PAGES` names them. */
 async function everyPage(page: Page, role: Role): Promise<string[]> {
     await signIn(page, role);
     await openDashboard(page);
     // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
     await page.reload();
-    const pages = ['/admin/forge', ...(await panelPages(page))];
-    for (const list of [...pages]) {
+    const menu = [...new Set([DASHBOARD, ...(await panelPages(page))])];
+    const found = menu.map((url): Found => ({ page: url, url }));
+    for (const list of menu) {
         // The dashboard's links lead to the lists, not to records of its own.
-        if (list === '/admin/forge') continue;
+        if (list === DASHBOARD) continue;
         await page.goto(list);
         await page.waitForLoadState('networkidle');
         // A cluster's item leads to its first member, whose sub-navigation lists the others.
         const at = new URL(page.url()).pathname;
-        for (const found of [...(await recordPages(page, at)), ...(await clusterPages(page))]) {
-            if (!pages.includes(found)) pages.push(found);
-        }
+        const cluster = (await clusterPages(page)).map((url) => ({ page: url, url }));
+        found.push(...(await recordPages(page, at)), ...cluster);
     }
     // A record's edit page is found by its key, which a member who may only view the record is refused.
-    const reached = [];
-    for (const url of pages) if ((await page.request.get(url)).ok()) reached.push(url);
-    return reached;
+    const reached = new Set<string>();
+    for (const { page: name, url } of found) if ((await page.request.get(url)).ok()) reached.add(name);
+    return [...reached];
 }
 
 // What breaks the page's layout at the current width, as findings that are empty when nothing does.
@@ -272,10 +315,11 @@ function layout(page: Page) {
             }
         }
 
-        // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one.
+        // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one. WebKit adds
+        // two pixels to the text for the caret.
         for (const segment of document.querySelectorAll('[role="spinbutton"][data-type]')) {
-            if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
-                findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
+            if (shown(segment) && segment.scrollWidth > segment.clientWidth + 2) {
+                findings.push(`${segment.ariaLabel} "${segment.ariaValueText}" runs out of its segment`);
             }
         }
         // An input keeps the width of its `size` whatever it holds, which spreads a time's segments apart.
@@ -343,49 +387,49 @@ function layout(page: Page) {
     });
 }
 
-async function holdEveryWidth(browser: Browser, pages: string[], role: Role) {
-    for (const touch of [true, false]) {
-        const widths = WIDTHS.filter((width) => width.touch === touch);
-        const context = await browser.newContext({
-            viewport: { width: widths[0].width, height: 900 },
-            isMobile: touch,
-            hasTouch: touch,
-            storageState: sessionFile(role),
-        });
-        const walker = await context.newPage();
-        for (const url of pages) {
-            await walker.setViewportSize({ width: widths[0].width, height: 900 });
-            const response = await walker.goto(url);
-            expect(response?.status(), url).toBe(200);
-            await walker.waitForLoadState('networkidle');
-            for (const { width } of widths) {
-                await walker.setViewportSize({ width, height: 900 });
-                await soft.poll(() => layout(walker), { message: `${url} at ${width}px` }).toEqual([]);
-            }
-        }
-        await context.close();
-    }
+/** The address of `path`, one of `PAGES`, whose record the list that it is under links to first. */
+async function addressOf(page: Page, path: string): Promise<string> {
+    const [list, isOfRecord] = [DASHBOARD + path.split('/{record}')[0], path.includes('{record}')];
+    if (!isOfRecord) return list;
+    await page.goto(list);
+    await page.waitForLoadState('networkidle');
+    const record = firstRecord(await linksUnder(page, list));
+    expect(record, `${list} links to a record`).toBeTruthy();
+    return DASHBOARD + path.replace('{record}', record!);
 }
-
-test('every page holds every width', async ({ browser, page }) => {
-    test.setTimeout(1_800_000);
-    const pages = await everyPage(page, 'admin');
-    expect(pages, 'every list, form and page of the panel').toEqual(
-        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/meetups', '/admin/forge/website/settings']),
-    );
-    await holdEveryWidth(browser, pages, 'admin');
-});
 
 // Minh Nguyen, the seeded editor, works in Vietnamese, whose labels run longer than English ones: no text clips, the
 // record's tabs scroll rather than clip, and every badge and toast holds.
-test('every page that the editor reaches holds every width in Vietnamese', async ({ browser, page }) => {
-    test.setTimeout(1_800_000);
-    const pages = await everyPage(page, 'editor');
-    expect(pages, "the editor's lists, forms and pages").toEqual(
-        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/comments']),
-    );
-    await holdEveryWidth(browser, pages, 'editor');
-});
+for (const role of ['admin', 'editor'] as const) {
+    test(`PAGES names every page that the ${role} reaches`, async ({ page }) => {
+        const named = PAGES[role].map((path) => DASHBOARD + path);
+        expect((await everyPage(page, role)).sort()).toEqual(named.sort());
+    });
+
+    for (const path of PAGES[role]) {
+        test(`${DASHBOARD}${path} holds every width for the ${role}`, async ({ browser, page }) => {
+            await signIn(page, role);
+            const url = await addressOf(page, path);
+            for (const { touch, widths } of WIDTHS) {
+                const context = await browser.newContext({
+                    viewport: { width: widths[0], height: 900 },
+                    isMobile: touch,
+                    hasTouch: touch,
+                    storageState: sessionFile(role),
+                });
+                const walker = await context.newPage();
+                const response = await walker.goto(url);
+                expect(response?.status(), url).toBe(200);
+                await walker.waitForLoadState('networkidle');
+                for (const width of widths) {
+                    await walker.setViewportSize({ width, height: 900 });
+                    await soft.poll(() => layout(walker), { message: `${url} at ${width}px` }).toEqual([]);
+                }
+                await context.close();
+            }
+        });
+    }
+}
 
 test('the sidebar opens over the page below 1024 px, the default lg breakpoint', async ({ page }) => {
     await signIn(page, 'admin');
@@ -474,7 +518,7 @@ test("a phone's tab row opens with the selected tab in view after the visit that
     const page = await context.newPage();
     await signIn(page, 'admin');
     const rows = [['/admin/forge/posts/1', 'SEO preview', '/admin/forge/posts/1/seo-preview']];
-    if (forge.hasOperations) rows.push(['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule']);
+    if (forge.hasPlugins) rows.push(['/admin/forge/operations', 'Schedule', '/admin/forge/operations/schedule']);
     for (const [start, tab, end] of rows) {
         await page.goto(start);
         const row = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
@@ -563,7 +607,7 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     const post = await page.getByRole('heading', { level: 1 }).innerText();
     for (const own of ['comments', 'tags', 'seo-preview']) {
         await page.goto(`/admin/forge/posts/1/${own}`);
-        await soft(page.getByRole('main').locator('p').getByText(post, { exact: true }), own).toBeVisible();
+        await soft(page.locator('[data-halogen-page-header]').getByText(post, { exact: true }), own).toBeVisible();
     }
 
     await page.goto('/admin/forge');
@@ -1111,7 +1155,7 @@ test.describe("the panel's details hold", () => {
             ]);
             expect(button!.x + button!.width, `it is in the table's view at ${width} px`).toBeLessThanOrEqual(box.right);
             // The dates of published posts are the widest values, and a title still shows about 35 characters.
-            await expect(records(table).filter({ hasText: /\d{4}, \d/ }).first(), `a date at ${width} px`).toBeAttached();
+            await expect(records(table).filter({ hasText: /\d{4}(,| at) \d/ }).first(), `a date at ${width} px`).toBeAttached();
             const title = await row.locator('[data-title-measure]').evaluate((cell) => cell.getBoundingClientRect().width);
             expect(title, `the title at ${width} px`).toBeGreaterThanOrEqual(width < 1300 ? 250 : 270);
             await row.getByRole('button', { name: /^Open actions for / }).click();

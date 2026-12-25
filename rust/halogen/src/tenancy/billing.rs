@@ -36,6 +36,11 @@ use crate::{Panel, PanelId, PanelUser, Resource};
 ///     }
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't bill the tenants of `{T}`",
+    label = "no `impl halogen::BillingProvider<{T}>` for this type",
+    note = "implement `halogen::BillingProvider<{T}>` for `{Self}` with `billing` and `is_subscribed`"
+)]
 pub trait BillingProvider<T: Tenant>: Send + Sync + 'static {
     /// The billing page of `tenant`: a redirect to the provider's portal, which an Inertia visit
     /// follows with a full page load, or a page of the host's.

@@ -1,0 +1,44 @@
+[package]
+name = "halogen-settings"
+version.workspace = true
+description = "Typed settings in one table, with a cache and encrypted secrets, for a Halogen panel's settings page."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-settings"
+homepage = "https://halogenhq.dev/plugins/settings"
+keywords = ["halogen", "halogen-plugin", "settings"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, and the migrations in `database` with `build.rs`, which watches them.
+# `cargo package --list` shows them.
+include = ["/src", "/database", "/build.rs", "/README.md", "/LICENSE"]
+
+[lints]
+workspace = true
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = { path = "../../../rust/halogen-react", version = "0.7.0" }
+# The JSON Schema of a plain serde struct in a group, which a test derives as an application does.
+schemars = { workspace = true, features = ["derive"] }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]
+
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"

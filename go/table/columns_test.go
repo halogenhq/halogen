@@ -134,6 +134,12 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.ID)) },
 			"shows no icon",
 		},
+		"an icon of a value that isn't one": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.Status).Icons(table.ValueIcon(func() {}, schema.IconPencil)))
+			},
+			"the status column maps a value that isn't text, a number or a boolean",
+		},
 		"a ternary filter of a required text": {
 			func(s *story) *table.Table {
 				return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Title))

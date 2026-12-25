@@ -48,9 +48,9 @@ pub mod customize_request_page {
         type Data = ();
 
         fn form(form: Form<()>, fields: RequestPasswordResetFields<()>) -> Form<()> {
-            form.components((Callout::new("Use your work address")
+            form.components([Callout::new("Use your work address")
                 .description("The link goes to the address you log in with.")
-                .status(Status::Info),))
+                .status(Status::Info)])
                 .components(fields)
         }
     }

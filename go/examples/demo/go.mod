@@ -125,3 +125,14 @@ require (
 replace halogenhq.dev/halogen => ../..
 
 replace redirects => ./plugins/redirects
+
+replace (
+	github.com/halogenhq/halogen-backup/go => ../../../plugins/backup/go
+	github.com/halogenhq/halogen-health/go => ../../../plugins/health/go
+	github.com/halogenhq/halogen-media-library/go => ../../../plugins/media-library/go
+	github.com/halogenhq/halogen-operations/go => ../../../plugins/operations/go
+	github.com/halogenhq/halogen-permissions/go => ../../../plugins/permissions/go
+	github.com/halogenhq/halogen-settings/go => ../../../plugins/settings/go
+	github.com/halogenhq/halogen-tags/go => ../../../plugins/tags/go
+	github.com/halogenhq/halogen-translatable/go => ../../../plugins/translatable/go
+)

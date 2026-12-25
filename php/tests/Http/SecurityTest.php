@@ -38,7 +38,6 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\withCookie;
-use function Pest\Laravel\withCredentials;
 
 uses(ArchiveTestCase::class);
 
@@ -247,16 +246,6 @@ describe('the uploads that wait', function () {
         upload(sent(png()), panel: 'vault')->assertOk();
     });
 });
-
-/** Holds the session as a save beside the request does. */
-function holdSession(): void
-{
-    withCookie(config()->string('session.cookie'), $id = Str::random(40));
-    // Laravel's JSON helpers send no cookie otherwise.
-    withCredentials();
-    Cache::lock("session:{$id}", 600)->get();
-    Sleep::fake(syncWithCarbon: true);
-}
 
 it('encrypts the history of the browser, unless the panel says otherwise', function () {
     vault(fn (Panel $panel) => $panel->withoutHistoryEncryption());

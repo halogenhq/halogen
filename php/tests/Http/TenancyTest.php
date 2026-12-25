@@ -2,27 +2,22 @@
 
 declare(strict_types=1);
 
-use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Http\RecordForm;
-use Halogen\InvalidDeclarations;
-use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
-use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
@@ -46,46 +41,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
 uses(NewsroomTestCase::class);
-
-function publication(string $slug): Publication
-{
-    return Publication::query()->forceCreate(['name' => 'The '.ucfirst($slug), 'slug' => $slug]);
-}
-
-function editor(Publication ...$publications): Editor
-{
-    $editor = Editor::query()->create(['name' => 'Ada Lovelace', 'email' => uniqid().'@example.com', 'password' => 'secret-password', 'role' => 'editor']);
-    $editor->publications()->attach(array_map(fn (Publication $publication): int => $publication->id, $publications));
-
-    return $editor;
-}
-
-function issue(Publication $publication, string $title): Issue
-{
-    return Issue::query()->create(['publication_id' => $publication->id, 'title' => $title]);
-}
-
-/**
- * @param  list<\Halogen\Resource<*>>  $resources
- * @param  class-string<Publication>|null  $tenants
- */
-function faults(array $resources, ?string $tenants = Publication::class): string
-{
-    try {
-        app(Declarations::class)->check($resources, $tenants === null ? null : Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->tenant($tenants)->definition());
-    } catch (InvalidDeclarations $invalid) {
-        return $invalid->getMessage();
-    }
-
-    return '';
-}
-
-/** @return list<mixed> */
-function listed(string $url): array
-{
-    /** @var list<mixed> */
-    return data_get(wire(propsOf(get($url), 'ResourcesIndexProps')), 'records.data.*.id');
-}
 
 it("leads from the panel's own path to the user's tenant", function () {
     [$forge, $anvil] = [publication('forge'), publication('anvil')];
