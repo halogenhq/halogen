@@ -51,3 +51,10 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-settings/go
       plugin: settings.New
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/settings
+      plugin: Halogen\Settings\CheckSettings::make
