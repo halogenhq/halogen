@@ -6,6 +6,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
@@ -37,6 +38,7 @@ Create.layout = (props: Props & SharedProps): PageLayout => {
                     { title: t('resources.pages.create.breadcrumb') },
                 ],
                 maxContentWidth: resource.maxContentWidth,
+                formWidth: formPageWidth(resource.form, 'create', [props.subNavigation]),
                 actions: (
                     <ResourceHeaderActions
                         resource={resource}
