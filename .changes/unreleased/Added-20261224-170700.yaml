@@ -1,3 +1,3 @@
 kind: Added
-body: 'The `--control` token draws the edge of a checkbox, a radio or a switch that is off, at a contrast of 3 to 1. A field has a softer edge. For users who ask their system for more contrast, every edge reaches 3 to 1.'
+body: 'Checkboxes, radio buttons and switches that are off have a stronger edge, which you can color with the `--control` token. The edges of fields are softer. If your system asks for more contrast, every edge is strong.'
 time: 2026-12-24T17:07:00.000000+07:00

@@ -65,7 +65,7 @@ A reset also ends the user's [access tokens](../ai-and-api/access-tokens.md) and
 
 Why? People often reset a password because someone else got into their account. That person may have created a token of their own, which would keep working after the password changed.
 
-If anything ended, the login page tells the user: "Your access tokens and connected apps have stopped working. Set up the ones you still need again." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
+If anything ended, the login page tells the user: "Your access tokens and connected apps have stopped working. Set up again the ones you still need." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
 
 [Changing the password](profile.md#changing-the-password) on the profile keeps them, because the user has just typed their old password.
 

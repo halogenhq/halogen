@@ -1,3 +1,3 @@
 kind: Changed
-body: The selection bar covers the table's header, after its checkbox, and the toolbar keeps its search, filters and actions while records are selected. Cards, a board and a calendar show it in a row above them. The built-in bulk actions read "Delete", "Restore" and "Force delete", Escape clears the selection, and `table.selection.select_all` takes `:count` in place of `:records`.
+body: 'When you select records, a bar over the table''s header holds what you can do with them. It stays in view as you scroll, and Escape clears the selection. If you reworded `table.selection.select_all`, write `:count` for `:records`.'
 time: 2026-12-23T13:24:04.369841+07:00

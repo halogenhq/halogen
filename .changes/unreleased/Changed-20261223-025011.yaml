@@ -1,3 +1,3 @@
 kind: Changed
-body: Leaving a form with changes for another page asks in the panel's own dialog, "Discard your changes?", in place of the browser's.
+body: 'If you leave a form with unsaved changes, the panel''s own dialog asks whether to discard them, instead of the browser''s.'
 time: 2026-12-23T02:50:11.414253+07:00

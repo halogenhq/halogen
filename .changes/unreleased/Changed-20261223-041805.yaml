@@ -1,3 +1,3 @@
 kind: Changed
-body: A list shows its columns in one list under Display, which takes a drag, a search from ten columns and lays the table out at once.
+body: '**Display** has one list of a table''s columns. Drag one to move it, or search when there are ten or more. The table changes at once.'
 time: 2026-12-23T04:18:00.000000+07:00
