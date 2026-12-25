@@ -18,7 +18,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -816,7 +815,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
 				form.NewTextInput(&t.Name).Required().MaxLength(255),
-				form.NewTextInput(&t.Handle).Required().MaxLength(255).Rules(rule.AlphaNum),
+				form.NewTextInput(&t.Handle).Required().MaxLength(255).AlphaNum(),
 			)
 		}).
 		Table(func(t *models.Tag) *table.Table {

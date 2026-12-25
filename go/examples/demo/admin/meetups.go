@@ -511,7 +511,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 				form.NewTextInput(&s.GitHub).
 					Label("GitHub").
 					ValidationAttribute("GitHub account").
-					Rules(rule.AlphaDash).
+					AlphaDash().
 					MaxLength(39).
 					Prefix("github.com/").
 					Distinct(),
