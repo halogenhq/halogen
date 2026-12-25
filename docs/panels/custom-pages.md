@@ -57,13 +57,7 @@ The abilities belong to your [policies and gates](../users/policies.md). The pag
 
 Register the page on the panel with :rust[`page`]:go[`Pages`]:php[`pages`]. It gets an address and an item in the sidebar, both named after the page.
 
-:::rust
-For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table and gives each group a page.
-:::
-
-:::go
-For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table and gives each group a page.
-:::
+For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
 If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
 
