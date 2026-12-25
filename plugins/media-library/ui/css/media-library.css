@@ -1,0 +1,15 @@
+/*
+ * The source of the plugin's stylesheet, which `npm run build` compiles into `src/media-library.css`: Halogen's
+ * utilities that the elements name, which read the panel's tokens, so they follow its modes, density and theme.
+ */
+@import '@halogenhq/core/plugin.css';
+@source '../src/*.js';
+
+/*
+ * Dims the image around the crop, as the panel's image editor does. Tailwind's shadows register their variables with
+ * a literal white, which the stylesheets' color rule refuses.
+ */
+@utility crop-scrim {
+    --crop-scrim: rgb(0 0 0 / 0.5);
+    box-shadow: 0 0 0 9999px var(--crop-scrim);
+}
