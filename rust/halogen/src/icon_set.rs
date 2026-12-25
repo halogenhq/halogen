@@ -33,6 +33,11 @@ use crate::schema::{Icon, IconAlias, contract};
 /// draws them in its first paint and the application needs no Node. The drawings are the application's: any panel's
 /// response draws a set's icon once a panel adds the set. A published set gives every place an icon of its own, which
 /// [`assert_icon_set_conforms`](crate::testing::assert_icon_set_conforms) checks.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't an icon set",
+    label = "no `impl halogen::IconSet` for this type",
+    note = "implement `halogen::IconSet` for `{Self}` with its `ID` and `DRAWINGS`"
+)]
 pub trait IconSet: 'static {
     /// The set's ID, in kebab-case, such as `phosphor-icons`: the crate's name without `halogen-`. Every name that the
     /// set draws starts with it and a hyphen, `phosphor-icons-house`.

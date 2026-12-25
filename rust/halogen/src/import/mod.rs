@@ -338,7 +338,7 @@ impl<M: 'static> ImportAction<M> {
     ///
     /// ```ignore
     /// action
-    ///     .options::<SignUpOptions>((Toggle::new(SignUpOptions::confirm).label("Send the confirmation email"),))
+    ///     .options::<SignUpOptions>([Toggle::new(SignUpOptions::confirm).label("Send the confirmation email")])
     ///     .fill_on_create_with(SubscriberInput::send_confirmation, |options: &SignUpOptions| options.confirm)
     /// ```
     ///

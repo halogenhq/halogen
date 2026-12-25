@@ -38,10 +38,10 @@ impl Publish {
             .past_label("Published")
             .color(Color::Success)
             .requires_confirmation()
-            .schema((DateTimePicker::new(PublishInput::published_at)
+            .schema([DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
-                .helper_text("Leave empty to use the current time"),))
+                .helper_text("Leave empty to use the current time")])
             .visible_with(|post| !post.published)
             .requires_version()
     }

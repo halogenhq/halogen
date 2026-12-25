@@ -1,7 +1,7 @@
 error[E0277]: a number modifier or constraint can't apply to a column of type `ProductStatus`
  --> tests/compile_fail/tables/icon_column/usage_2.rs:8:20
   |
-8 |     table.columns((ProgressColumn::new(Product::status),))
+8 |     table.columns([ProgressColumn::new(Product::status)])
   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't a number
   |
   = help: the trait `halogen::Numeric` is not implemented for `ProductStatus`

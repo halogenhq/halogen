@@ -22,7 +22,7 @@
 //!         definition
 //!             .label("Publish")
 //!             .requires_confirmation()
-//!             .schema((DateTimePicker::new(PublishInput::published_at),))
+//!             .schema([DateTimePicker::new(PublishInput::published_at)])
 //!             .visible_with(|post| !post.published)
 //!     }
 //!

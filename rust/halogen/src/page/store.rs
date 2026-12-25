@@ -11,6 +11,11 @@ use crate::action::Input;
 /// [`Page::mount`](crate::Page::mount), [`Page::version`](crate::Page::version) and
 /// [`Page::submit`](crate::Page::submit) do: `version` again in the save's transaction, and `save`
 /// with the data that the form validated, after which the page shows "Saved".
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the store of a page's data for a `{U}`",
+    label = "no `impl halogen::PageStore<{U}>` for this type",
+    note = "implement `halogen::PageStore<{U}>` for `{Self}` with its `Data`, `mount` and `save`"
+)]
 pub trait PageStore<U>: Send + Sync + 'static {
     /// The page's data, which its form edits.
     type Data: Input + Sync;

@@ -13,17 +13,17 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((
+            table.columns([
                 //#region tables/icon-column/progress-column-1
                 ProgressColumn::new(Product::stock)
                     .max_value(100)
                     .sortable(),
                 //#endregion tables/icon-column/progress-column-1
-            ))
+            ])
         }
     }
 }
@@ -41,13 +41,13 @@ pub mod max {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((
+            table.columns([
                 //#region tables/icon-column/progress-column-3
                 ProgressColumn::new(Product::sale_price)
                     .max(Product::price)
                     .placeholder("Not on sale"),
                 //#endregion tables/icon-column/progress-column-3
-            ))
+            ])
         }
     }
 }
@@ -58,13 +58,13 @@ pub mod max_with {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/icon-column/progress-column-4
             ProgressColumn::new(Product::stock).max_with(|product: &Product| {
                 product.stock_levels.as_ref().map(|levels| levels[1])
             }),
             //#endregion tables/icon-column/progress-column-4
-        ))
+        ])
     }
 }
 
@@ -75,14 +75,14 @@ pub mod thresholds {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/icon-column/progress-column-5
             ProgressColumn::new(Product::stock)
                 .max_value(100)
                 .color(Color::Danger)
                 .thresholds([(20, Color::Warning), (50, Color::Success)]),
             //#endregion tables/icon-column/progress-column-5
-        ))
+        ])
     }
 }
 
@@ -92,14 +92,14 @@ pub mod lower_is_better {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/icon-column/progress-column-6
             ProgressColumn::new(Product::cost)
                 .max(Product::price)
                 .placeholder("No cost yet")
                 .lower_is_better(),
             //#endregion tables/icon-column/progress-column-6
-        ))
+        ])
     }
 }
 
@@ -109,7 +109,7 @@ pub mod description_with {
     use crate::models::Product;
 
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/icon-column/progress-column-7
             ProgressColumn::new(Product::stock)
                 .max_value(100)
@@ -117,7 +117,7 @@ pub mod description_with {
                     (product.stock < 30).then(|| "Running low".to_owned())
                 }),
             //#endregion tables/icon-column/progress-column-7
-        ))
+        ])
     }
 }
 
@@ -175,7 +175,7 @@ pub mod tooltip {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/progress-column/tooltip
             ProgressColumn::new(Product::stock)
                 .max_value(100)
@@ -183,6 +183,6 @@ pub mod tooltip {
                     format!("{} units in stock", product.stock)
                 }),
             //#endregion tables/progress-column/tooltip
-        ))
+        ])
     }
 }

@@ -13,7 +13,7 @@ use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{Form, Group, Repeater, Section, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel, PanelColumn};
+use halogen::{Action, ActionDefinition, ActionResult, Lens, Panel, PanelColumn};
 use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::foundation::Providers;
@@ -200,7 +200,7 @@ impl halogen::ResourceHooks for BookingResource {
         table.columns((
             TextColumn::new(Meetup::title),
             TextColumn::new(Meetup::kind)
-                .labels(MeetupKind::options())
+                .enum_labels()
                 .visible_for(PostPolicy::view_fee),
         ))
     }

@@ -1,7 +1,7 @@
 error[E0277]: a date component can't show a column of type `String`
  --> tests/compile_fail/infolists/text_entry/usage_2.rs:8:56
   |
-8 |     infolist.components((TextEntry::new(Order::number).date_time(),))
+8 |     infolist.components([TextEntry::new(Order::number).date_time()])
   |                                                        ^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
   |
   = help: the trait `halogen::DateTime` is not implemented for `String`

@@ -30,7 +30,7 @@ pub mod group_label {
                 TextColumn::new(Order::number),
                 TextColumn::new(Order::total).money("USD"),
             ))
-            .groups((Group::new(Order::shipping_country).label("Destination"),))
+            .groups([Group::new(Order::shipping_country).label("Destination")])
         //#endregion tables/grouping/label
     }
 }
@@ -45,11 +45,11 @@ pub mod group_labels {
                 TextColumn::new(Order::number),
                 TextColumn::new(Order::total).money("USD"),
             ))
-            .groups((Group::new(Order::status).labels([
+            .groups([Group::new(Order::status).labels([
                 (OrderStatus::Processing, "Being packed"),
                 (OrderStatus::Pending, "Waiting for payment"),
                 (OrderStatus::Shipped, "With the carrier"),
-            ]),))
+            ])])
         //#endregion tables/grouping/labels
     }
 }
@@ -64,9 +64,9 @@ pub mod group_days {
                 TextColumn::new(Order::number),
                 TextColumn::new(Order::total).money("USD"),
             ))
-            .groups((Group::date(Order::placed_at)
+            .groups([Group::date(Order::placed_at)
                 .label("Day placed")
-                .descending(),))
+                .descending()])
         //#endregion tables/grouping/3
     }
 }
@@ -90,7 +90,7 @@ pub mod group_related_record {
                     TextColumn::new(Product::name),
                     TextColumn::new(Product::price).money("USD"),
                 ))
-                .groups((Group::relationship(Product::category, Category::name),))
+                .groups([Group::relationship(Product::category, Category::name)])
             //#endregion tables/grouping/2
         }
     }
@@ -121,7 +121,7 @@ pub mod group_collapsible {
                 TextColumn::new(Order::number),
                 TextColumn::new(Order::total).money("USD"),
             ))
-            .groups((Group::new(Order::shipping_country).collapsible(),))
+            .groups([Group::new(Order::shipping_country).collapsible()])
         //#endregion tables/grouping/collapsible
     }
 }

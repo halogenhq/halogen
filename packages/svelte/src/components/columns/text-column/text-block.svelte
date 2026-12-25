@@ -19,7 +19,7 @@
         record,
         state: value,
         items,
-        badgeIcon,
+        iconOf,
         truncate,
         description,
         link,
@@ -28,7 +28,8 @@
         record: ResourceRecord;
         state: unknown;
         items: unknown[];
-        badgeIcon: TextColumn['icon'] | undefined;
+        // The icon in an item's badge.
+        iconOf: (item: unknown) => TextColumn['icon'];
         truncate: boolean;
         description?: string;
         link?: CellLinkSnippet;
@@ -60,11 +61,11 @@
     });
     const tooltip = $derived(own?.tooltip ?? column.tooltip ?? dateTooltip);
 
-    const format = $derived<TextFormat>({
+    const format = (item: unknown): TextFormat => ({
         ...column,
         ...(own?.color && { colors: [], color: own.color }),
         linked: !!link || !!tooltip,
-        badgeIcon,
+        badgeIcon: iconOf(item),
     });
     const fallback = $derived(fallbackLocale(record, column.name));
 </script>

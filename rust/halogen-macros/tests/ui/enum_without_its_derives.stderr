@@ -1,0 +1,126 @@
+error[E0277]: `Listed` has no label
+  --> tests/ui/enum_without_its_derives.rs:22:10
+   |
+22 | pub enum Listed {
+   |          ^^^^^^ derive `halogen::HasLabel` for it
+   |
+help: the trait `HasLabel` is not implemented for `Listed`
+  --> tests/ui/enum_without_its_derives.rs:22:1
+   |
+22 | pub enum Listed {
+   | ^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::HasLabel)]` to `Listed`, and `#[label("..")]` to a variant to word it yourself
+help: the following other types implement trait `HasLabel`
+  --> tests/ui/enum_without_its_derives.rs:15:69
+   |
+15 | #[derive(Clone, Copy, Debug, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions)]
+   |                                                                     ^^^^^^^^^^^^^^^^^ `Labelled`
+   |
+  ::: $WORKSPACE/halogen/src/options.rs
+   |
+   | impl<T: HasLabel + ?Sized> HasLabel for &T {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `&T`
+note: required by a bound in `HasOptions`
+  --> $WORKSPACE/halogen/src/options.rs
+   |
+   | pub trait HasOptions: HasLabel + Clone + Sized + 'static {
+   |                       ^^^^^^^^ required by this bound in `HasOptions`
+   = note: this error originates in the derive macro `halogen::HasLabel` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Plain` isn't a column of a type with options
+  --> tests/ui/enum_without_its_derives.rs:39:40
+   |
+39 |         TextColumn::new(Ticket::plain).enum_labels(),
+   |                                        ^^^^^^^^^^^ `enum_options()`, `enum_labels()`, `enum_colors()` and `enum_icons()` need a column of a type that implements `halogen::HasOptions`
+   |
+help: the trait `HasOptions` is not implemented for `Plain`
+  --> tests/ui/enum_without_its_derives.rs:10:1
+   |
+10 | pub enum Plain {
+   | ^^^^^^^^^^^^^^
+   = note: derive `HasLabel` and `HasOptions` on a unit-only enum, as `#[derive(halogen::HasLabel, halogen::HasOptions)]`
+help: the following other types implement trait `HasOptions`
+  --> tests/ui/enum_without_its_derives.rs:15:88
+   |
+15 | #[derive(Clone, Copy, Debug, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions)]
+   |                                                                                        ^^^^^^^^^^^^^^^^^^^ `Labelled`
+...
+21 | #[derive(Clone, halogen::HasOptions)]
+   |                 ^^^^^^^^^^^^^^^^^^^ `Listed`
+   = note: required for `Plain` to implement `EnumColumn`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::enum_labels`
+  --> $WORKSPACE/halogen/src/table/columns/text_column.rs
+   |
+   | impl<M, V, S> TextColumn<M, V, S> {
+...
+   |     pub fn enum_labels(mut self) -> Self
+   |     where
+   |         V: EnumColumn,
+   |            ^^^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::enum_labels`
+   = note: this error originates in the derive macro `halogen::HasOptions` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Labelled` has no colors
+  --> tests/ui/enum_without_its_derives.rs:40:43
+   |
+40 |         TextColumn::new(Ticket::labelled).enum_colors(),
+   |                                           ^^^^^^^^^^^ derive `halogen::HasColor` for it
+   |
+help: the trait `HasColor` is not implemented for `Labelled`
+  --> tests/ui/enum_without_its_derives.rs:16:1
+   |
+16 | pub enum Labelled {
+   | ^^^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::HasColor)]` to `Labelled` and `#[color(..)]` to each variant, such as `#[color(Success)]`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::enum_colors`
+  --> $WORKSPACE/halogen/src/table/columns/text_column.rs
+   |
+   | impl<M, V, S> TextColumn<M, V, S> {
+...
+   |     pub fn enum_colors(mut self) -> Self
+   |     where
+   |         V: EnumColumn<Enum: HasColor>,
+   |                             ^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::enum_colors`
+
+error[E0277]: `Labelled` has no icons
+  --> tests/ui/enum_without_its_derives.rs:41:43
+   |
+41 |         IconColumn::new(Ticket::labelled).enum_icons(),
+   |                                           ^^^^^^^^^^ derive `halogen::HasIcon` for it
+   |
+help: the trait `HasIcon` is not implemented for `Labelled`
+  --> tests/ui/enum_without_its_derives.rs:16:1
+   |
+16 | pub enum Labelled {
+   | ^^^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::HasIcon)]` to `Labelled` and `#[icon(..)]` to each variant, such as `#[icon(CircleCheck)]`
+note: required by a bound in `halogen::table::IconColumn::<M, V, S>::enum_icons`
+  --> $WORKSPACE/halogen/src/table/columns/icon_column.rs
+   |
+   | impl<M, V, S> IconColumn<M, V, S> {
+...
+   |     pub fn enum_icons(mut self) -> Self
+   |     where
+   |         V: EnumColumn<Enum: HasIcon>,
+   |                             ^^^^^^^ required by this bound in `IconColumn::<M, V, S>::enum_icons`
+
+error[E0277]: `Labelled` has no colors
+  --> tests/ui/enum_without_its_derives.rs:43:84
+   |
+43 |     let _ = Form::<Ticket>::new().components([ToggleButtons::new(Ticket::labelled).enum_colors()]);
+   |                                                                                    ^^^^^^^^^^^ derive `halogen::HasColor` for it
+   |
+help: the trait `HasColor` is not implemented for `Labelled`
+  --> tests/ui/enum_without_its_derives.rs:16:1
+   |
+16 | pub enum Labelled {
+   | ^^^^^^^^^^^^^^^^^
+   = note: add `#[derive(halogen::HasColor)]` to `Labelled` and `#[color(..)]` to each variant, such as `#[color(Success)]`
+note: required by a bound in `halogen::form::ToggleButtons::<M, V, Tip>::enum_colors`
+  --> $WORKSPACE/halogen/src/form/fields/toggle_buttons.rs
+   |
+   | impl<M, V, Tip> ToggleButtons<M, V, Tip> {
+...
+   |     pub fn enum_colors(self) -> Self
+   |     where
+   |         V: EnumColumn<Enum: HasColor>,
+   |                             ^^^^^^^^ required by this bound in `ToggleButtons::<M, V, Tip>::enum_colors`

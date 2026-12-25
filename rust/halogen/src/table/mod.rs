@@ -114,7 +114,8 @@ use crate::schema;
     message = "`{Self}` isn't a column of a `Table<{M}>`",
     label = "this column isn't bound to a column of `{M}`",
     note = "a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`",
-    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
+    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no \
+            description"
 )]
 pub trait TableColumn<M>: Send + Sync + 'static {
     /// The column without its model, as the panel reads it.
@@ -125,7 +126,8 @@ pub trait TableColumn<M>: Send + Sync + 'static {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a filter of a `Table<{M}>`",
     label = "this filter isn't bound to a column of `{M}`",
-    note = "a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a `Table<Post>`"
+    note = "a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a \
+            `Table<Post>`"
 )]
 pub trait TableFilter<M>: Send + Sync + 'static {
     /// The filter without its model, as the panel reads it.
@@ -234,9 +236,12 @@ impl<M: 'static> Default for Table<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
-    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`",
+    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), \
+            IconColumn::new(Post::published).boolean())`",
+    note = "for one column, write `[column]`",
     note = "a tuple holds up to 32 columns: call `.columns(..)` again with the rest",
-    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
+    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no \
+            description"
 )]
 pub trait IntoColumns<M> {
     /// The columns, without their model.
@@ -248,7 +253,9 @@ pub trait IntoColumns<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table filters for this model",
     label = "expected a tuple, array or `Vec` of filters bound to this table's model",
-    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`",
+    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), \
+            SelectFilter::new(Post::status))`",
+    note = "for one filter, write `[filter]`",
     note = "a tuple holds up to 32 filters: call `.filters(..)` again with the rest"
 )]
 pub trait IntoFilters<M> {

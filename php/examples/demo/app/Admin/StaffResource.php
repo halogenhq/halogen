@@ -206,7 +206,7 @@ final class StaffResource extends Resource
             ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
             TextColumn::make($user->name)->sortable()->searchable(),
             TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
-            TextColumn::make($user->role)->badge()->labels(Role::options()),
+            TextColumn::enum($user->role)->badge(),
             TextColumn::count($user->posts)->label(__('Posts'))->numeric(0)->sortable(),
             TextColumn::sum($user->posts->fee)
                 ->label(__('Fees'))
@@ -259,7 +259,7 @@ final class StaffResource extends Resource
                 ->table(fn (): Table => Table::make([
                     ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
                     TextColumn::make($user->name)->searchable(),
-                    TextColumn::make($user->role)->badge()->labels(Role::options()),
+                    TextColumn::enum($user->role)->badge(),
                     TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
                     TextColumn::sum($user->postsThisQuarter->fee)->label(__('Fees this quarter'))->money('VND')->visibleFor('viewFees'),
                 ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))

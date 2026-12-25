@@ -240,7 +240,7 @@ final class IssueResource extends Resource
             TextColumn::make($issue->number)->prefix('#')->sortable(),
             TextColumn::make($issue->subject)->searchable()->limit(60)->cardTitle(),
             TextColumn::make($issue->preheader)->translatable()->limit(60)->placeholder(__('No preheader'))->toggleableHiddenByDefault(),
-            TextColumn::make($issue->status)->badge()->labels(IssueStatus::options())->colors([
+            TextColumn::enum($issue->status)->badge()->colors([
                 IssueStatus::Scheduled->value => Color::Warning,
                 IssueStatus::Sent->value => Color::Success,
             ])->cardBadge(),

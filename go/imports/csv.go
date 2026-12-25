@@ -54,6 +54,7 @@ func readCSV(data []byte, headerOffset int, limits bind.ImportLimits) ([][]strin
 	}
 }
 
+// conformance/vectors/csv-files.json has the files that this refuses.
 // csv.Reader needs lazy quotes for a quote within a cell, as in 5" pipe, with
 // which it also takes a quoted cell that text follows or that nothing closes.
 // And it builds every cell of a row before a cap can refuse the row.
@@ -115,12 +116,13 @@ func decode(data []byte) (string, error) {
 
 func separatorOf(text string, headerOffset int) rune {
 	counts := make([]int, len(separators))
-	line, blank, quoted := 0, true, false
+	line, blank, starts, quoted := 0, true, true, false
 scan:
 	for _, char := range text {
 		switch {
-		case char == '"':
-			quoted, blank = !quoted, false
+		case char == '"' && (quoted || starts):
+			// The second of two quotes opens the cell again.
+			quoted, starts, blank = !quoted, quoted, false
 		case (char == '\n' || char == '\r') && !quoted:
 			if !blank {
 				if line == headerOffset {
@@ -128,15 +130,13 @@ scan:
 				}
 				line++
 			}
-			blank = true
+			blank, starts = true, true
 		case !quoted:
 			blank = blank && unicode.IsSpace(char)
-			if line == headerOffset {
-				for i, separator := range separators {
-					if separator == char {
-						counts[i]++
-					}
-				}
+			i := slices.Index(separators, char)
+			starts = i >= 0
+			if starts && line == headerOffset {
+				counts[i]++
 			}
 		}
 	}

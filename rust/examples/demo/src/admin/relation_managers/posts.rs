@@ -2,7 +2,7 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::export::ExportAction;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{IconColumn, Table, TextColumn};
-use halogen::{Badge, HasColor, HasOptions, Icon, ability};
+use halogen::{Badge, Icon, ability};
 
 use crate::admin::actions::Publish;
 use crate::admin::resources::unique_slug;
@@ -50,10 +50,7 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
         table
             .columns((
                 TextColumn::new(Post::title).sortable().searchable(),
-                TextColumn::new(Post::stage)
-                    .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors()),
+                TextColumn::new(Post::stage).badge().enum_labels().enum_colors(),
                 IconColumn::new(Post::published).boolean(),
                 TextColumn::new(Post::published_at).date().sortable(),
                 TextColumn::new(Post::fee)

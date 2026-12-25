@@ -32,7 +32,7 @@ The infolist changes the View page only. The form and the table hold just the pr
 ## Defining an infolist
 
 :::rust
-Your resource's `infolist` method receives an `Infolist` for the model. Pass the entries to `components` in the order you want them to appear. One tuple takes up to 32 entries. A section or a grid counts as one.
+Your resource's `infolist` method receives an `Infolist` for the model. Pass the entries to `components` in the order you want them to appear. One tuple takes up to 32 entries, and a section or a grid counts as one. For a single entry, pass an array, such as `[TextEntry::new(Product::name)]`.
 
 Each entry names the column it reads, and the compiler checks that it can show the column. For example, it accepts `money` on a price and rejects it on a name.
 :::

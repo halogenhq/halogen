@@ -109,7 +109,7 @@ final class ProductResource extends Resource
                 ->placeholder('No summary')
                 ->columnSpanFull(),
             // #endregion forms/translatable-fields/entry
-            TextEntry::make($product->status)->badge()->labels(ProductStatus::labels())->colors(ProductStatus::colors()),
+            TextEntry::enum($product->status)->badge()->colors(ProductStatus::colors()),
             TextEntry::relationship($product->category->name)->label('Category'),
             TextEntry::make($product->sku)->label('SKU')->copyable(),
             TextEntry::make($product->price)->money('USD'),
@@ -142,9 +142,8 @@ final class ProductResource extends Resource
                 ->label('Reorder below')
                 ->placeholder('Default')
                 ->visibleFor('create'),
-            TextColumn::make($product->status)
+            TextColumn::enum($product->status)
                 ->badge()
-                ->labels(ProductStatus::labels())
                 ->colors(ProductStatus::colors())
                 ->sortable(),
             IconColumn::boolean($product->featured),

@@ -14,12 +14,12 @@ pub mod add_tabs {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
             table
-                .columns((TextColumn::new(Order::number).searchable(),))
+                .columns([TextColumn::new(Order::number).searchable()])
                 .tabs([
                     Tab::new("all"),
                     Tab::new("pending").filter(Order::status, OrderStatus::Pending),
@@ -35,7 +35,7 @@ pub mod badges {
     use halogen::table::*;
     use halogen::{Color, Icon};
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),)).tabs([
+        table.columns([TextColumn::new(Order::number)]).tabs([
             Tab::new("all"),
             //#region tables/saved-views/tabs-badge
             Tab::new("pending")
@@ -52,7 +52,7 @@ pub mod keep_records_condition {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),)).tabs([
+        table.columns([TextColumn::new(Order::number)]).tabs([
             //#region tables/saved-views/tabs-2
             Tab::new("to_ship")
                 .label("Waiting to ship")

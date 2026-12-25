@@ -120,8 +120,16 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]:ph
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/26]{meta='title="app/Admin/OrderResource.php"'}
 
+:::rust
+The `enum_labels` and `enum_colors` methods read the label and the color of each variant, so your enum must derive `HasLabel`, `HasOptions` and `HasColor`. For a single value, pass a pair such as `(OrderStatus::Pending, Color::Warning)` to `colors`.
+:::
+
 :::go
 The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
+:::
+
+:::php
+`TextColumn::enum` shows the label of the case that a column holds, if your model casts the column to an enum. The label is the case's name in words, unless your enum implements `HasLabel`. If it implements `HasColor` or `HasIcon`, the column uses its colors and icons too, without a call to `colors` or `icons`. To choose the labels yourself, use `TextColumn::make` with `labels`.
 :::
 
 A value without a color uses the column's color.
@@ -156,13 +164,35 @@ You may put an icon before each value using :rust[`icon`]:go[`Icon`]:php[`icon`]
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/21]{meta='title="app/Admin/OrderResource.php"'}
 
-If the icon depends on the record, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]:
+To give each value an icon of its own, use :rust[`icons`]:go[`Icons`]:php[`icons`]. The icon goes inside the value's badge, or before the text when there is no badge:
 
-::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/31]{meta='preview="A truck beside shipped, a package beside processing and a clock beside pending."'}
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/31]{meta='preview="A Status column of gray badges: a truck in Shipped, a package in Processing and a clock in Pending."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/31]{meta='title="admin/columns.go"'}
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/31]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+If your enum implements `HasIcon`, `OrderStatus::icons()` returns the icon of each variant, as here. You may also pass pairs, such as `[(OrderStatus::Shipped, Icon::Truck)]`.
+:::
+
+:::go
+The `EnumIcons` method reads the `Icon` method of each constant. For a single value, pass `table.ValueIcon(models.OrderStatusShipped, schema.IconTruck)` to `Icons`.
+:::
+
+:::php
+Here, `OrderStatus::icons()` returns an icon for each value, as in `['shipped' => Icon::Truck]`. If the enum implements `HasIcon`, `TextColumn::enum` reads its icons and you don't need this method.
+:::
+
+A value without an icon shows the column's icon if it has one. In a list of badges, each badge has its own icon. A list shown as text has the column's icon only.
+
+If the icon depends on the whole record, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]. In this example, a speech bubble marks an open order that has a note:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/icon-of-record]{meta='preview="A Number column with a speech bubble before 10263 and none before 10264."'}
+
+::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/icon-of-record]{meta='title="admin/columns.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/icon-of-record]{meta='title="app/Admin/OrderResource.php"'}
 
 To show the icon on its own, use an [icon column](icon-column.md).
 
@@ -632,15 +662,15 @@ A text column also has the [methods that columns share](columns.md). See [relati
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Value | `TextColumn::new` | `NewTextColumn` | `TextColumn::make` | Read a field from the record. |
+| Value | `TextColumn::new` | `NewTextColumn` | `TextColumn::make`, `TextColumn::enum` | Read a field from the record. |
 | Second line | `description`, `description_with` | `Description`, `DescriptionFunc` | `description`, `descriptionUsing` | Show another field or a description for this row. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after a value. |
 | Missing values | `placeholder`, `default` | `Placeholder`, `Default` | `placeholder`, `default` | Show muted text or format a fallback. |
 | Badge | `badge` | `Badge` | `badge` | Put a badge around the value. |
-| Labels | `labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
-| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
+| Labels | `labels`, `enum_labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
+| Colors | `color`, `colors`, `enum_colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
-| Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon`, `iconUsing` | Show an icon before the text. |
+| Icon | `icon`, `icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |
 | Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |

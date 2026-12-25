@@ -22,7 +22,52 @@
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
-                    "card": "title"
+                    "card": "badge",
+                    "badge": true,
+                    "labels": [
+                        {
+                            "value": "pending",
+                            "label": "Pending"
+                        },
+                        {
+                            "value": "processing",
+                            "label": "Processing"
+                        },
+                        {
+                            "value": "shipped",
+                            "label": "Shipped"
+                        },
+                        {
+                            "value": "delivered",
+                            "label": "Delivered"
+                        },
+                        {
+                            "value": "cancelled",
+                            "label": "Cancelled"
+                        }
+                    ],
+                    "icons": [
+                        {
+                            "value": "pending",
+                            "icon": "clock"
+                        },
+                        {
+                            "value": "processing",
+                            "icon": "package"
+                        },
+                        {
+                            "value": "shipped",
+                            "icon": "truck"
+                        },
+                        {
+                            "value": "delivered",
+                            "icon": "package-check"
+                        },
+                        {
+                            "value": "cancelled",
+                            "icon": "circle-x"
+                        }
+                    ]
                 }
             ],
             "filters": [],
@@ -82,31 +127,16 @@
         {
             "id": 1,
             "status": "shipped",
-            "$cells": {
-                "status": {
-                    "icon": "truck"
-                }
-            },
             "number": "10263"
         },
         {
             "id": 2,
             "status": "processing",
-            "$cells": {
-                "status": {
-                    "icon": "package"
-                }
-            },
             "number": "10264"
         },
         {
             "id": 3,
             "status": "pending",
-            "$cells": {
-                "status": {
-                    "icon": "clock"
-                }
-            },
             "number": "10265"
         }
     ]

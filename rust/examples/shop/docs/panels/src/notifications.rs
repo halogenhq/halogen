@@ -54,10 +54,10 @@ pub mod send_feedback_hook_handler {
     #[halogen::resource(model = Product, policy = ProductPolicy)]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name),))
+            form.components([TextInput::new(Product::name)])
         }
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name),))
+            table.columns([TextColumn::new(Product::name)])
         }
         async fn after_save(
             product: &Product,

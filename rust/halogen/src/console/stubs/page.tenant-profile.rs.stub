@@ -17,7 +17,7 @@ pub struct {{ tenant }}Profile {
 #[halogen::page(slug = "{{ tenant_slug }}", title = "{{ tenant_headline }} profile", policy = {{ tenant }}Policy::update)]
 impl halogen::Page for {{ page }} {
     fn components(form: Form<{{ tenant }}Profile>) -> Form<{{ tenant }}Profile> {
-        form.components((TextInput::new({{ tenant }}Profile::name).required().max_length(255),))
+        form.components([TextInput::new({{ tenant }}Profile::name).required().max_length(255)])
     }
 
     async fn mount(_user: &User) -> laravel::Result<Option<{{ tenant }}Profile>> {

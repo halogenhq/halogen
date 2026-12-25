@@ -1818,6 +1818,9 @@ type TextColumn struct {
 	Default jsontext.Value `json:"default,omitzero"`
 	// Description is the record's attribute shown, smaller, below the value.
 	Description *string `json:"description,omitzero"`
+	// Icons is the icons of the values, which win over Icon: in the value's badge, or before a single
+	// value shown as text.
+	Icons []ValueIcon `json:"icons,omitzero"`
 	// Lazy is whether the value is one that the server computes apart from the record, which the cell
 	// shows a placeholder for until the page's LazyStates holds it.
 	Lazy *bool `json:"lazy,omitzero"`

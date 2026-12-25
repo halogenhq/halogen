@@ -4,12 +4,12 @@ pub mod usage {
     use crate::models::Order;
     use halogen::form::{Checkbox, Form};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/toggle/checkbox-1
             Checkbox::new(Order::gift_wrap)
                 .helper_text("Ships without its prices on the packing slip."),
             //#endregion forms/toggle/checkbox-1
-        ))
+        ])
     }
 }
 
@@ -17,11 +17,11 @@ pub mod default {
     use crate::models::Order;
     use halogen::form::{Checkbox, Form};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/toggle/checkbox-3
             Checkbox::new(Order::gift_wrap).default(true),
             //#endregion forms/toggle/checkbox-3
-        ))
+        ])
     }
 }
 
@@ -29,12 +29,12 @@ pub mod default_with {
     use crate::models::{Order, User};
     use halogen::form::{Checkbox, Form};
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/toggle/checkbox-default-with
             // The owner enters the gift orders that come by phone.
             Checkbox::new(Order::gift_wrap).default_with(|user: &User| user.is_admin()),
             //#endregion forms/toggle/checkbox-default-with
-        ))
+        ])
     }
 }
 

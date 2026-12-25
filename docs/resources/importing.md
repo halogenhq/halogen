@@ -84,7 +84,7 @@ An **Import** button appears above the list. :rust[If you [choose the header but
 
 Every column needs a field in the resource's form, because the form validates the value.
 
-A CSV file may separate its values with commas, semicolons, tabs or bars.
+A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
 ### Reading Excel workbooks
 

@@ -155,7 +155,7 @@ final class SubscriberResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($subscriber->email)->icon(Icon::Mail)->inlineLabel()->copyable(),
-            TextEntry::make($subscriber->status)->badge()->labels(SubscriberStatus::options())->colors(self::statusColors()),
+            TextEntry::enum($subscriber->status)->badge()->colors(self::statusColors()),
             TextEntry::computed('editions', fn (Subscriber $subscriber): array => self::editions($subscriber))->list()->bulleted()->placeholder(__('No edition')),
             TextEntry::make($subscriber->locale)->label(__('Language'))->languageName(),
             TextEntry::make($subscriber->source)->label(__('Subscribed from'))->labels(self::sources()),
@@ -176,7 +176,7 @@ final class SubscriberResource extends Resource
                 ->sortableBy($subscriber->first_name, $subscriber->email)
                 ->searchableBy($subscriber->first_name, $subscriber->last_name)
                 ->searchableIndividually(),
-            TextColumn::make($subscriber->status)->badge()->labels(SubscriberStatus::options())->colors(self::statusColors()),
+            TextColumn::enum($subscriber->status)->badge()->colors(self::statusColors()),
             TextColumn::make($subscriber->created_at)->label(__('Subscribed'))->date()->sortable(),
         ])->filters([
             SelectFilter::enum($subscriber->status)->default(SubscriberStatus::Subscribed)->alwaysVisible(),
