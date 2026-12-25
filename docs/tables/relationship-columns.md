@@ -19,7 +19,7 @@ An order stores the ID of its customer, but your team wants to see a name. A rel
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen reads the related records of a whole page together, so a long page doesn't mean a query for each row.
+Halogen reads the related records of a page together, so a long page doesn't mean a query for each row.
 
 These are [text columns](text-column.md), so you may also format their values, color them or show them as badges.
 
@@ -43,9 +43,9 @@ Read the related column through the relationship and pass it to `TextColumn::rel
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/2]{meta='title="app/Admin/OrderResource.php"'}
 
-If a record has no related record, the cell is empty. You may [link the name to the customer's page](columns.md#url_to_related).
+If a record has no related record, the cell shows a dash. You may also [link the name to the customer's page](columns.md#url_to_related).
 
-You may make the column :rust[`searchable`]:go[`Searchable`]:php[`searchable`], as in the first example. It may be :rust[`sortable`]:go[`Sortable`]:php[`sortable`] if each record belongs to one related record, as an order belongs to a customer. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
+You may make the column :rust[`searchable`]:go[`Searchable`]:php[`searchable`], as in the first example. If each record belongs to one related record, as an order belongs to a customer, it may be :rust[`sortable`]:go[`Sortable`]:php[`sortable`] too. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
 
 ### Showing several related values
 
@@ -57,11 +57,11 @@ If a record has many related records, the column shows a value from each. You ma
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/list]{meta='title="app/Admin/CustomerResource.php"'}
 
-The [text column](text-column.md) page shows the other ways to display a list.
+For the other ways to show a list, see the [text column](text-column.md#showing-a-list).
 
 ### Peeking at the related record
 
-While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`]:php[`peek`] method shows more of the related record in a small card, so nobody has to leave the list:
+While your team packs an order, they may need the customer's phone number. You may show more of the related record in a small card using :rust[`peek`]:go[`Peek`]:php[`peek`], so nobody has to leave the list:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs" preview="The Orders list with a card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
@@ -98,7 +98,7 @@ Each value must be an entry of the infolist, and the card uses the label and the
 - For a computed entry or a count, add its name, such as `'orders_count'`.
 :::
 
-A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md).
+A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md#peeking-at-the-related-record).
 
 ## Counting related records
 
@@ -110,9 +110,11 @@ To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextC
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-In a list, a count or a total includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.]
+You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable).
 
-You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md).
+:::warning
+In a list, a count or a total includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the number is private, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
 
 :::go
 Your model needs a field for the count. The other columns in this section and the next also need one. Each has a type, a JSON name and a `model` tag:
@@ -134,11 +136,11 @@ If the number doesn't matter, you may show whether there are any related records
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/4]{meta='title="admin/products.go"'}
 
 :::rust
-For a check or a cross instead, use `IconColumn::exists` from the [icon column](icon-column.md).
+For a check or a cross instead, use `IconColumn::exists` from the [icon column](icon-column.md#checking-for-related-records).
 :::
 
 :::go
-For a check or a cross instead, use `table.NewExistsIconColumn` from the [icon column](icon-column.md).
+For a check or a cross instead, use `table.NewExistsIconColumn` from the [icon column](icon-column.md#checking-for-related-records).
 :::
 
 :::php
@@ -155,7 +157,7 @@ To see how much each customer has spent, add up their orders using :rust[`TextCo
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/5]{meta='title="app/Admin/CustomerResource.php"'}
 
-For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]:php[`TextColumn::avg`]. The cell stays empty if there is nothing to average:
+For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]:php[`TextColumn::avg`]. If there is nothing to average, the cell shows a dash:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/6]{meta='title="src/admin/resources/customers.rs" preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
 
@@ -177,7 +179,7 @@ A product may have many tags, and a tag may belong to many products. The row tha
 
 ::include[../../php/examples/shop/docs/app/Tables/ProductTags.php#tables/relationship-columns/join-row]{meta='title="app/Admin/RelationManagers/ProductTags.php"'}
 
-This only works in the relation manager of a relationship like this one. Your team can't sort or search by the value. For an icon, use :rust[`IconColumn::join_row`]:go[`table.NewJoinRowIconColumn`]:php[`IconColumn::boolean`].
+This only works in the relation manager of such a relationship. Your team can't sort or search by the value. For an icon, use :rust[`IconColumn::join_row`]:go[`table.NewJoinRowIconColumn`]:php[`IconColumn::boolean`].
 
 :::php
 The row needs a model of its own. Extend Laravel's `Pivot` class and name the model in your relationship, as in `$this->belongsToMany(Tag::class)->using(ProductTag::class)`.
@@ -193,9 +195,9 @@ You may work out a value from the rest of the record. Pass a name and a function
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/7]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen also makes the column's label from this name. It must differ from the names of your other columns:rust[ and of the model's fields]:go[ and of the model's fields].
+Halogen makes the column's label from this name. It must differ from the names of your other columns:rust[ and of the model's fields]:go[ and of the model's fields].
 
-The database can't run your function, so you choose the columns that it sorts by with :rust[`sortable_by`]:go[`SortableBy`]:php[`sortableBy`]. Use :rust[`searchable_by`]:go[`SearchableBy`]:php[`searchableBy`] to choose where a search looks.
+The database can't run your function, so say which columns stand in for it. Pass the ones to sort by to :rust[`sortable_by`]:go[`SortableBy`]:php[`sortableBy`], and the ones to search to :rust[`searchable_by`]:go[`SearchableBy`]:php[`searchableBy`].
 
 :::rust
 The columns you pass in one call must have the same type. Call the method again for a column of another type, as this example does.
@@ -203,7 +205,7 @@ The columns you pass in one call must have the same type. Call the method again 
 
 ### Loading a slow value later [#lazy]
 
-If the value takes long to work out, the whole list waits for it. The :rust[`lazy`]:go[`Lazy`]:php[`lazy`] method shows the rows first and fills in the value afterwards:
+If the value takes long to work out, the whole list waits for it. You may show the rows first and fill in the value afterwards using :rust[`lazy`]:go[`Lazy`]:php[`lazy`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs" preview="A Fraud risk column reading Low, Medium and Review."'}
 
@@ -215,7 +217,7 @@ The cell shows a placeholder while it waits. In a relation manager or a [table w
 
 ### Loading a page of values together [#textcolumnloaded]
 
-A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow. Use :rust[`TextColumn::loaded`]:go[`table.NewLoadedTextColumn`]:php[`TextColumn::loaded`] to ask once for the whole page:
+A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow, so :rust[`TextColumn::loaded`]:go[`table.NewLoadedTextColumn`]:php[`TextColumn::loaded`] asks once for the whole page:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/10]{meta='title="src/admin/resources/orders.rs" preview="A Delivery column reading Out for delivery for one order and Not with the carrier for two others."'}
 
@@ -225,9 +227,9 @@ A value may live in another service. For example, a carrier may provide the deli
 
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/10]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:go[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:php[The function receives the records of the page. It returns an array of values by the ID of each record.]
+:rust[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:go[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:php[The function receives the records of the page. It returns an array of values by the ID of each record.] A record missing from the :rust[map]:go[map]:php[array] shows the placeholder.
 
-A record missing from the :rust[map]:go[map]:php[array] shows the placeholder. The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
+The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
 
 ### Reusing a loader
 
@@ -253,10 +255,10 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | `IconColumn::exists` | Show whether there are any related records. |
 | Sum | `TextColumn::sum` | `NewSumTextColumn` | `TextColumn::sum` | Add up a related column. |
 | Average | `TextColumn::avg` | `NewAvgTextColumn` | `TextColumn::avg` | Average a related column. |
-| Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | | Show a column of the row that links two records. |
+| Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `TextColumn::make`, `IconColumn::boolean` | Show a column of the row that links two records. |
 | Computed | `TextColumn::computed` | `NewComputedTextColumn` | `TextColumn::computed` | Show the result of your function. |
 | Sorting | `sortable_by` | `SortableBy` | `sortableBy` | Choose the columns behind a sort. |
 | Search | `searchable_by` | `SearchableBy` | `searchableBy` | Choose the columns behind a search. |
 | Later | `lazy` | `Lazy` | `lazy` | Show the rows before the value. |
 | Together | `TextColumn::loaded` | `NewLoadedTextColumn` | `TextColumn::loaded` | Load the values of a page in one call. |
-| Your own value | `TextColumn::related` | `NewRelatedTextColumn` | | Load a related value you wrote. |
+| Your own value | `TextColumn::related` | `NewRelatedTextColumn` | `TextColumn::loaded` | Load a related value you wrote. |

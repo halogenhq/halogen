@@ -28,6 +28,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -225,8 +226,10 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 		}
 	}
+	// A request that is canceled halfway would leave the run's lock held, or a batch without its last jobs.
+	ctx := context.WithoutCancel(r)
 	if action.WithoutOverlapping {
-		if run.Lock, err = pg.panel.claimRun(r, &run); err != nil {
+		if run.Lock, err = pg.panel.claimRun(ctx, &run); err != nil {
 			return "", "", err
 		}
 	}
@@ -242,15 +245,15 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	if run.Queue != "" {
 		pending = pending.OnQueue(run.Queue)
 	}
-	batch, err := pending.Dispatch(r)
+	batch, err := pending.Dispatch(ctx)
 	if err != nil {
-		return "", "", errors.Join(err, run.release(r))
+		return "", "", errors.Join(err, run.release(ctx))
 	}
-	if err := pg.panel.followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
+	if err := pg.panel.followRun(ctx, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
 		return "", "", err
 	}
 	started := startedRun{Run: run.ID, Owner: run.Origin.Owner, Workplace: run.Origin.workplace(), Action: run.Action}
-	if err := cache.Put(r, startedRunKey(string(batch)), started, queuedRunLifetime); err != nil {
+	if err := cache.Put(ctx, startedRunKey(string(batch)), started, queuedRunLifetime); err != nil {
 		return "", "", err
 	}
 
@@ -747,7 +750,7 @@ func (p *panel) followRun(ctx context.Context, run followedRun) error {
 
 // The lock keeps the runs that two tabs start at once.
 func changeRuns(ctx context.Context, key string, change func(context.Context, []followedRun) ([]followedRun, error)) error {
-	locked := cache.Lock(key+":lock", queuedRunsLock).BlockRun(ctx, queuedRunsLock, func(ctx context.Context) error {
+	return turn.Run(ctx, key+":lock", queuedRunsLock, queuedRunsLock, func(ctx context.Context) error {
 		runs, _, err := cache.Get[[]followedRun](ctx, key)
 		if err != nil {
 			return err
@@ -760,8 +763,6 @@ func changeRuns(ctx context.Context, key string, change func(context.Context, []
 		}
 		return cache.Put(ctx, key, runs, queuedRunLifetime)
 	})
-
-	return locked
 }
 
 type runState struct {

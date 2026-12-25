@@ -48,7 +48,7 @@ These don't need a user:
 
 ## Accounts
 
-A panel only has the endpoints of the features that it turns on. A developer may change the first part of the login, registration and password reset paths, so read the URL from the page's props.
+A panel only has the endpoints of the features that it turns on:
 
 | Request | Does |
 |---|---|

@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-When several people work in the panel, one of them may be looking at an order that another has just shipped. If you turn on broadcasting, open pages hear about the change and update themselves:
+If several people work in the panel, one of them may be looking at an order that another has just shipped. Turn on broadcasting, and open pages hear about the change and update themselves:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/1]{meta='title="src/admin/mod.rs"'}
 
@@ -23,15 +23,15 @@ When several people work in the panel, one of them may be looking at an order th
 
 ::include[../../php/examples/shop/docs/app/Realtime/Snippets.php#panels/realtime/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-With this one line:
+This changes several things at once:
 
 - A list shows a button that says how many records changed, and reloads when the user presses it.
 - When a colleague saves, an open form updates the fields the user hasn't touched, and keeps what they typed.
-- Counts in the sidebar are up to date, and so are the widgets that you [connect to a model](#widgets).
+- Counts in the sidebar stay up to date, and so do the widgets that you [connect to a model](#widgets).
 - [Notifications](notifications.md#broadcast) may reach every tab that a user has open.
 - Users see [who else has a record open](#presence).
 
-Halogen never sends the values of a record. It only says which records changed, who changed them and whether they were deleted. Each page then loads them again for its own user, so nobody receives a record they may not see.
+Halogen never broadcasts the values of a record. It only says which records changed, who changed them and whether they were deleted. Each page then loads them again for its own user, so nobody receives a record they may not see.
 
 ## Setting up the server [#set-up]
 
@@ -151,7 +151,11 @@ Then let the table listen for it using :rust[`live_on_channel`]:go[`LiveOnChanne
 
 ::include[../../php/examples/shop/docs/app/Realtime/Storefront/OrderResource.php#panels/realtime/live-data-3]{meta='title="app/Admin/OrderResource.php"'}
 
-Everyone who may list these records receives the event, so only put the ID in it. In a panel with tenants, the channel's name must contain `{tenant}`, so that each tenant only hears its own events. You can't start a name with `halogen.` or `halogen-`.
+:::warning
+Everyone who may list these records receives the event, so only put the ID in it.
+:::
+
+In a panel with tenants, the channel's name must contain `{tenant}`, so that each tenant only hears its own events. You can't start a name with `halogen.` or `halogen-`.
 
 ### Asking at intervals [#polling]
 
@@ -165,17 +169,7 @@ If your panel has no socket server, you may reload the list at intervals using :
 
 The shortest interval is one second.
 
-:::rust
-The `polling_toggle` method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with `poll`.
-:::
-
-:::go
-The `PollingToggle` method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with `Poll`.
-:::
-
-:::php
-The `pollingToggle` method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with `poll`.
-:::
+The :rust[`polling_toggle`]:go[`PollingToggle`]:php[`pollingToggle`] method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with :rust[`poll`]:go[`Poll`]:php[`poll`].
 
 If the panel uses broadcasting but no socket server is set up, a list without an interval asks every 15 seconds. It doesn't do so when a connection that worked is lost.
 
@@ -205,7 +199,7 @@ A [count in the sidebar](navigation.md#showing-a-count) follows the records of i
 
 ## Seeing who else is here [#presence]
 
-When two people have the same record open, each of them sees the picture and name of the other. You may choose what appears using :rust[`user_name_with`]:go[`UserNameFunc`]:php[`userNameUsing`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:php[`userAvatarUsing`]:
+If two people have the same record open, each of them sees the picture and name of the other. You may choose what appears using :rust[`user_name_with`]:go[`UserNameFunc`]:php[`userNameUsing`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:php[`userAvatarUsing`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/presence-1]{meta='title="src/admin/mod.rs"'}
 
@@ -227,15 +221,11 @@ If a colleague saves the record that you are editing, the fields you haven't tou
 
 If someone deletes the record, the page says so.
 
-:::rust
 To write in the same text at the same time, use [collaborative editing](collaboration.md).
-:::
-
-:::go
-To write in the same text at the same time, use [collaborative editing](collaboration.md).
-:::
 
 ## Available methods
+
+These methods keep open pages up to date.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

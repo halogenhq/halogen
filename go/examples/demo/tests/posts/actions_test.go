@@ -162,7 +162,7 @@ func TestThePagesHeadersOfferThePostsActions(t *testing.T) {
 
 	// A draft that ran nowhere else has no original to open.
 	edit := editor.Get("/admin/forge/posts/5/edit").AssertOK().AssertPropMissing("actionStates.open-original")
-	if names := offered(edit); !slices.Equal(names, []string{"publish", "change-author", "open-original", "preview", "delete"}) {
+	if names := offered(edit); !slices.Equal(names, []string{"publish", "change-author", "preview", "delete"}) {
 		t.Errorf("the edit page's header offers %v", names)
 	}
 	halogentest.AssertHeaderActionVisible(t, edit, "preview")
@@ -174,7 +174,7 @@ func TestThePagesHeadersOfferThePostsActions(t *testing.T) {
 	view := editor.Get("/admin/forge/posts/"+id).AssertOK().
 		AssertProp("actionStates.open-original.url", *syndicated.CanonicalURL).
 		AssertProp("actionStates.add-comment.url", "http://example.com/admin/forge/comments/create?fill%5Bpost_id%5D="+id)
-	if names := offered(view); !slices.Equal(names, []string{"publish", "change-author", "open-original", "preview", "add-comment"}) {
+	if names := offered(view); !slices.Equal(names, []string{"change-author", "open-original", "preview", "add-comment"}) {
 		t.Errorf("the View page's header offers %v", names)
 	}
 

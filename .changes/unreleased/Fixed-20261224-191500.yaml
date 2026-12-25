@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'A long name stays inside its confirmation dialog, its chip in a multiple select and its actions menu, on a phone too.'
+body: 'A long name wraps or is cut inside a confirmation, a select''s chip and an actions menu instead of running over the edge.'
 time: 2026-12-24T19:15:00.000000+07:00

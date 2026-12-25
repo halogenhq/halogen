@@ -175,7 +175,11 @@ final class NewsroomSeeder extends Seeder
         $sections = $this->categories($forge, self::CATEGORIES);
         $editor = $this->member('editor@example.com');
         $admin = $this->member('test@example.com');
-        $editor->categories()->attach([$sections['News'], $sections['Tutorials']]);
+        // The editor leads News, which they have covered since the magazine began, and joined Tutorials later.
+        $editor->categories()->attach([
+            $sections['News'] => ['lead_editor' => true, 'since' => '2019-04-01'],
+            $sections['Tutorials'] => ['since' => '2023-09-01'],
+        ]);
         $tags = $this->tags($forge, self::TAGS);
 
         $team = array_map($this->member(...), self::WRITERS);
@@ -192,7 +196,8 @@ final class NewsroomSeeder extends Seeder
 
         // Three published posts were retitled once they ran, and the website's feed moved.
         foreach (array_slice($published, 0, 3) as $post) {
-            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "/posts/{$post->slug}-first-look", 'to_path' => "/posts/{$post->slug}"]);
+            $link = "/read/{$forge->slug}/{$post->slug}";
+            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
         }
         Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
 

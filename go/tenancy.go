@@ -397,7 +397,7 @@ func (p *panel) identifyTenant(r *web.Request, next web.Next) *web.Response {
 	if user == nil {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	current, err := p.tenancy.identify(r, user)
+	current, err := p.openTenant(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}

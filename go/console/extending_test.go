@@ -225,10 +225,21 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		`"copy:go": "rm -rf ../go/dist ../go/resources/js && cp -R dist ../go/dist && cp -R resources/js ../go/resources/js"`,
 	)
 	assertHolds(t, read(t, base, root+"README.md"),
-		"| [Laravel Go](go/README.md) | [`github.com/acme/acme-halogen-link-checker/go`](https://pkg.go.dev/github.com/acme/acme-halogen-link-checker/go) |",
-		"`halogen:doctor --advisories`",
+		"| Go | `go get github.com/acme/acme-halogen-link-checker/go` | [Guide](go/README.md) |",
+		"(https://github.com/acme/acme-halogen-link-checker/issues)",
 	)
-	assertHolds(t, read(t, base, root+"go/README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
+	assertHolds(t, read(t, base, root+"CONTRIBUTING.md"),
+		"DATABASE_URL=mariadb://root@127.0.0.1/link_checker go test ./...\n```",
+		"components for the `fixture` renderer",
+		"npm run watch -- --outDir ../go/dist",
+		"The workflow tags the module `go/v1.2.3`",
+	)
+	assertHolds(t, read(t, base, root+"SECURITY.md"),
+		"(https://github.com/acme/acme-halogen-link-checker/security/advisories/new)",
+		"`halogen:doctor --advisories`",
+		"- **Go:** report it to the [Go vulnerability database]",
+	)
+	assertHolds(t, read(t, base, root+"go/README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "\n```\n\nThen run `laravel migrate`, which creates the plugin's table.\n\nThe panel")
 	assertHolds(t, read(t, base, root+"LICENSE"), "Copyright (c) The acme-halogen-link-checker contributors")
 
 	client.Command("make:halogen-plugin Redirects --module --element --repository github.com/halogenhq/halogen-redirects").AssertSuccessful()
@@ -275,6 +286,7 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+"ui/package.json"), `"./theme.css": "./src/theme.css"`, `"repository": "https://github.com/halogenhq/halogen-soft-theme"`, `"copy:go": "rm -rf ../go/dist && cp -R src ../go/dist"`)
 	assertHolds(t, read(t, base, root+"ui/README.md"), "@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';")
 	assertHolds(t, read(t, base, root+"go/README.md"), "ThemePreset(softtheme.New())")
+	assertHolds(t, read(t, base, root+"CONTRIBUTING.md"), "The build copies `ui/src/` into `go/dist/`.", "**npm:** set the version in `ui/package.json`", "npm publish --access public")
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "package-manager-cache: false", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
@@ -302,7 +314,8 @@ func TestMakeIconSetWritesAnIconSetModule(t *testing.T) {
 		"halogentest.AssertIconSetConforms(t, phosphoricons.New())", "IconSet(phosphoricons.New())")
 	assertHolds(t, read(t, base, root+"go/icons.json"), `"phosphor-icons-dashboard": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],`)
 	assertHolds(t, read(t, base, root+"go/README.md"), "IconSet(phosphoricons.New())", "phosphoricons.Bell")
-	assertHolds(t, read(t, base, root+"README.md"), "The Phosphor icon set of [Halogen]", "## Drawings", "starts with `phosphor-icons-`")
+	assertHolds(t, read(t, base, root+"README.md"), "The Phosphor icon set for your [Halogen]")
+	assertHolds(t, read(t, base, root+"CONTRIBUTING.md"), "## Draw the icons", "starts with `phosphor-icons-`")
 	assertHolds(t, read(t, base, root+"CHANGELOG.md"), "- The Phosphor icon set.")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
 		"      language: go\n      package: github.com/halogenhq/halogen-phosphor-icons/go\n      plugin: phosphoricons.New\n      mode: icon-set\n",

@@ -42,6 +42,7 @@ pub mod api;
 pub mod assistant;
 mod boot;
 pub mod broadcast;
+mod cache_lock;
 pub mod cluster;
 mod codes;
 pub mod collaboration;

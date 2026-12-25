@@ -55,7 +55,7 @@ final readonly class SocialLoginController
         }
         $throttle->forgive($request, $login);
 
-        return $flow->afterPassword($request, $user, false);
+        return $flow->afterSocialLogin($request, $user);
     }
 
     private function userOf(SocialAccount $account): ?Authenticatable

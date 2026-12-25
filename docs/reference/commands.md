@@ -12,7 +12,7 @@ related:
 
 ## Introduction
 
-Halogen adds commands that write the first version of your resources, pages and widgets. Others check your panels or clean up old files. :rust[You may run them with the `laravel` tool in your application's directory:]:go[You may run them with the `laravel` tool in your application's directory:]:php[You run them with Artisan in your application's directory:]
+Some of Halogen's commands write the first version of your resources, pages and widgets. Others check your panels or clean up old files. Run them in your application's directory:
 
 :::rust
 ```sh
@@ -883,7 +883,7 @@ You write the messages you want to translate in a JSON file, and pass its path t
 
 ## Cleaning up [#halogenprune]
 
-The `halogen:prune` command deletes the files and rows that no panel needs any more, such as old exports and uploads that were never saved:
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
 
 :::rust
 ```sh

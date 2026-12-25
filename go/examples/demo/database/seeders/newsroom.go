@@ -222,7 +222,7 @@ var spam = []string{
 }
 
 // The Redirects plugin's old links lead here.
-const postPath = "/posts/"
+const postPath = "/read/forge/"
 
 // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
 func newsroom(ctx context.Context) error {
@@ -242,7 +242,11 @@ func newsroom(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := model.AttachTo(ctx, &editor, "categories", sections["News"], sections["Tutorials"]); err != nil {
+	// The editor leads News, which they have covered since the magazine began, and joined Tutorials later.
+	if err := model.AttachWith(ctx, &editor, map[int64]db.Values{
+		sections["News"]:      {"lead_editor": true, "since": date.Of(time.Date(2019, time.April, 1, 0, 0, 0, 0, time.UTC))},
+		sections["Tutorials"]: {"since": date.Of(time.Date(2023, time.September, 1, 0, 0, 0, 0, time.UTC))},
+	}, "categories"); err != nil {
 		return err
 	}
 	tagIDs, err := createTags(ctx, forge.ID, tags)

@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -40,7 +39,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 		Form(func(p *NewPublication) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
-				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
+				form.NewTextInput(&p.Slug).Required().AlphaDash().MaxLength(255).
 					UniqueIn(func(t *models.Publication) *string { return &t.Slug }),
 				form.NewTextInput(&p.Tagline).MaxLength(255).
 					HelperText("Shown under the name on the website"),

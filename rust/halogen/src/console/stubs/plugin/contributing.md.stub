@@ -1,0 +1,30 @@
+# Contributing
+
+Open an issue before a big change. Add what users will notice to `CHANGELOG.md`, under `Unreleased`.
+
+## Run the tests
+
+{{ contributing_tests }}
+
+{{ frontend }}
+
+## Release
+
+1. Give `CHANGELOG.md` a section for the version, such as `## [1.2.3]`.
+2. Get each package ready:
+{{ contributing_release }}
+3. Merge to `main`, then push the tag:
+
+```shell
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+The `release` workflow checks the changelog and the packages first. If a check fails, it publishes nothing.
+
+### The first release
+
+Do this once, before you push the first tag:
+
+- **GitHub:** turn on private vulnerability reporting in the repository's settings, under **Advanced Security**. The link in [SECURITY.md](SECURITY.md) needs it.
+{{ contributing_first_release }}

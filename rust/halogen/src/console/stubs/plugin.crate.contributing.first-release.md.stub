@@ -1,0 +1,1 @@
+- **Rust:** crates.io only trusts a workflow for a crate that exists. Log in with `cargo login`, and run `cargo publish --locked --features database-sqlite` in `rust/`. Then add a trusted publisher in the crate's settings on crates.io, with your repository, the workflow `release.yml` and the environment `release`.

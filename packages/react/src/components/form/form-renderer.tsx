@@ -211,7 +211,7 @@ export function FormRenderer({
 // A form whose sections sit beside each other in a row, from its flex's size, shows them all at once and hides it. It
 // stays in the form's chunk: a chunk of its own would cost Edit a request for about a kilobyte.
 function Contents({ store }: { store: FormStore }) {
-    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
+    const headings = useFormSelector(store, (form, shown) => sectionHeadings(form.components, shown, form.operation));
     const row = useFormSelector(store, (form) =>
         form.components.find(
             (component): component is Extract<typeof component, { component: 'Flex' }> =>
@@ -363,7 +363,7 @@ function FieldItem({
 
 function ListItem({ component, place, context }: ItemProps<ListComponent>) {
     const { store, operation } = context;
-    const state = useFormSelector(store, () => store.getField(component.name).state);
+    const state = useFormSelector(store, (_, shown) => shown.getField(component.name).state);
     const error = useFormSelector(store, (form) => form.errors[component.name]);
     const { required } = state;
     const shown = useMemo(
@@ -385,7 +385,7 @@ function FieldBox({
     context,
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
-    const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
+    const suggested = useFormSelector(context.store, (_, shown) => !!shown.getField(component.name).suggestion);
     const link = context.labelLinks?.[component.name];
     return (
         <div
@@ -428,7 +428,7 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
 
 function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
+    const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, operation));
     // Each component it holds is a slot of its own, in a grid of one column.
     const slots = useMemo(
         () =>
@@ -448,7 +448,7 @@ function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>
 // too.
 function LayoutItem({ component, place, context }: ItemProps<LayoutComponent>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
+    const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, operation));
     const inlines = 'inlineLabel' in component && !!component.inlineLabel;
     const inner = useMemo(() => (inlines ? { ...context, inlineLabel: true } : context), [inlines, context]);
     return (
@@ -478,7 +478,7 @@ function RelatedRecord({ component, context }: { component: RelatedLayout; conte
 
 function ContentItem({ component, place, context }: ItemProps<ContentComponent>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
+    const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, operation));
     return (
         <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
             <Content component={component} />
@@ -493,7 +493,9 @@ function Cards({ components, context }: { components: Component[]; context: Form
     const cards = useMemo(() => pageCards(components, operation), [components, operation]);
     const nested = useNested(context);
     const inCard = use(InCard);
-    const first = useFormSelector(store, () => cards.findIndex((card) => !isCardHidden(card, store, operation)));
+    const first = useFormSelector(store, (_, shown) =>
+        cards.findIndex((card) => !isCardHidden(card, shown, operation)),
+    );
     return cards.map((card, index) => (
         <Fragment key={index}>
             {inCard && index > first && <CardSeparator card={card} context={context} />}
@@ -513,14 +515,14 @@ function Cards({ components, context }: { components: Component[]; context: Form
 }
 
 function CardSeparator({ card, context }: { card: PageCard; context: FormContext }) {
-    const empty = useFormSelector(context.store, () => isCardHidden(card, context.store, context.operation));
+    const empty = useFormSelector(context.store, (_, shown) => isCardHidden(card, shown, context.operation));
     return empty ? null : <Separator className="col-span-full" />;
 }
 
 function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { components, fills } = card;
     const { store, columns } = context;
-    const hidden = useFormSelector(store, () => isCardHidden(card, context.store, context.operation));
+    const hidden = useFormSelector(store, (_, shown) => isCardHidden(card, shown, context.operation));
     return (
         <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && CARD_WIDTH)}>
             <SectionCard>
@@ -728,7 +730,7 @@ function useParts<Part extends TabComponent | StepComponent>(
                 .map((part) => ({ part, fields: fieldNames(part.children, operation) })),
         [children, isPart, operation],
     );
-    const hidden = useFormSelector(store, () => parts.map(({ part }) => isHidden(part, store, operation)));
+    const hidden = useFormSelector(store, (_, shown) => parts.map(({ part }) => isHidden(part, shown, operation)));
     const errors = useFormSelector(store, (form) =>
         parts.map(({ fields }) => fields.filter((name) => hasError(form.errors, name)).length),
     );

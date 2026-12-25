@@ -79,7 +79,7 @@ describe('the side panel', () => {
         await fireEvent.click(button('Open Notes'));
         const panel = await screen.findByRole('region', { name: 'Notes' });
         expect(panel.style.width).toBe('400px');
-        const handle = await screen.findByRole('separator', { name: 'Resize the panel' });
+        const handle = await screen.findByRole('separator', { name: 'Resize the side panel' });
         expect(handle.getAttribute('aria-controls')).toBe(panel.id);
         handle.focus();
         await fireEvent.keyDown(handle, { key: 'ArrowLeft' });

@@ -11,11 +11,11 @@ related:
 
 ## Introduction
 
-In the [last chapter](customers-and-orders.md) you gave each order a page. To ship one, Sam still has to open the form, choose a status and fill in the date. In this chapter you turn that into one click, and give Olivia a dashboard with her sales.
+In the [last chapter](customers-and-orders.md) you gave each order a page. To ship one, Sam still has to open the form, choose a status and fill in the date. In this chapter you give him a button that does it in one click, and you build a dashboard with Olivia's sales.
 
 ## Shipping one order
 
-An [action](../actions/index.md) is a button that runs your code. Yours ships an order from its row in the list.
+An [action](../actions/index.md) is a button that runs your code. This one ships an order from its row in the list.
 
 ### Deciding who may ship
 
@@ -113,7 +113,7 @@ The :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletio
 
 ## The dashboard [#dashboard]
 
-Olivia wants to see how the store is doing without opening a single order. At the end of this section, her home page looks like this:
+Olivia wants to see how the store is doing without opening each order. At the end of this section, her home page looks like this:
 
 ![Shop's dashboard, with four figures, the revenue of each week and the orders by status.](../../art/dashboard-light.webp)
 

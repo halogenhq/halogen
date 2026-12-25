@@ -27,7 +27,7 @@ final readonly class TransferFiles
     public function __construct(PanelDefinition $panel, ?string $disk = null)
     {
         $this->storage = new FileStorage($disk ?? $panel->filesDisk);
-        if ($this->storage->isPublic()) {
+        if ($this->storage->isPublic() && ! $panel->allowsPublicFilesDisk) {
             throw new LogicException("The disk [{$this->storage->name()}] is public, and an export or an import keeps its files where nobody else reads them.");
         }
     }

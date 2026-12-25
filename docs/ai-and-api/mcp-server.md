@@ -18,7 +18,7 @@ api:
 
 ## Introduction
 
-MCP is the protocol that AI apps use to work with other software. If your panel has an MCP server, your team may connect an app such as Claude and ask it about your records. You turn it on using the :rust[`mcp`]:go[`MCP`]:php[`mcp`] method:
+MCP is the protocol that AI apps use to work with other software. With an MCP server in your panel, your team may connect an app such as Claude and ask it about your records. To turn it on, use the panel's :rust[`mcp`]:go[`MCP`]:php[`mcp`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
@@ -27,17 +27,17 @@ MCP is the protocol that AI apps use to work with other software. If your panel 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 :::php
-It runs on Laravel's own MCP package, which you install with `composer require laravel/mcp`.
+The server runs on Laravel's own MCP package. Install it with `composer require laravel/mcp`.
 :::
 
 The server is then at `/admin/mcp`. It uses the Streamable HTTP transport, which most apps call a remote server. An app works as the user who connected it, so your [policies](../users/authorization.md) apply to everything it does.
 
-Before you turn it on, do these two things:
+Before you turn it on, do two things:
 
 1. Go through your resources and [choose what AI can do](resource-access.md). By default, it may read all of them.
-2. Give apps a way to sign in. Add [access tokens](access-tokens.md), [OAuth](oauth.md) or both. The panel doesn't start without one of them.
+2. Give apps a way to sign in: [access tokens](access-tokens.md), [OAuth](oauth.md) or both. Without one, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
-To let an AI tool help you write the panel's code, you need another server. See [AI coding agents](../getting-started/ai-coding-agents.md).
+This server is for your team's records. To let an AI tool help you write the panel's code, see [AI coding agents](../getting-started/ai-coding-agents.md).
 
 ## Connecting an app [#connect-clients]
 
@@ -47,11 +47,11 @@ In the AI app, add a remote MCP server with your panel's address:
 https://shop.example.com/admin/mcp
 ```
 
-If the panel has [OAuth](oauth.md), the app opens a page where the user logs in and chooses what to allow. If the app only accepts a key, the user creates an [access token](access-tokens.md) and the app sends it in the `Authorization` header. Being logged in to the panel in the browser isn't enough.
+If the panel has [OAuth](oauth.md), the app opens a page where the user logs in and chooses what to allow. If the app only accepts a key, the user creates an [access token](access-tokens.md), and the app sends it in the `Authorization` header. Being logged in to the panel in the browser isn't enough.
 
 Start small. Allow only reading, ask for the latest orders, and compare the answer with the list in the panel.
 
-An app that runs on the internet can only connect to an address the internet can reach. It can't use `localhost`.
+An app that runs on the internet can't use `localhost`. It needs an address that the internet can reach.
 
 In a [panel with tenants](../users/tenancy.md), use the address of a tenant, such as `/admin/north-shop/mcp`. A user who doesn't belong to that tenant gets a `404`. The address without a tenant, `/admin/mcp`, answers with a `403`.
 
@@ -59,7 +59,7 @@ In a [panel with tenants](../users/tenancy.md), use the address of a tenant, suc
 
 ### Limiting how often apps may call
 
-By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share this. You may change both numbers using the :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods:
+By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share these limits. To change them, use the :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
@@ -69,11 +69,11 @@ By default, each user may make 120 calls per minute, and 30 of those may write o
 
 An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count.
 
-There is also a fixed limit of 600 requests per minute for each network, and a request may not be larger than 4 MiB.
+Two limits are fixed. One network may send 600 requests per minute, and a request may not be larger than 4 MiB.
 
 ### Accepting calls from another website
 
-Most apps call your server from their own servers. If one calls it from a page in the browser, the browser sends the website's address along. By default, only your panel's own address is accepted, and any other gets a `403`. You may accept more using the :rust[`allowed_origins`]:go[`AllowedOrigins`]:php[`allowedOrigins`] method:
+Most apps call your panel from their own servers. If an app calls it from a page in the browser, the browser sends the website's address along. By default, only your panel's own address is accepted, and any other gets a `403`. To accept more, use the :rust[`allowed_origins`]:go[`AllowedOrigins`]:php[`allowedOrigins`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/origins]{meta='title="src/admin/mod.rs"'}
 
@@ -95,15 +95,15 @@ Pass several addresses in one call, or call the method again to add more.
 
 ### Running an action of a page or the panel
 
-The actions of a resource are opened on the [resource](resource-access.md). For an action of a page or of the whole panel, use the server's :rust[`action`]:go[`Action`]:php[`action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). Such an action needs a token that may run actions on every resource.
+You open the actions of a resource on the [resource](resource-access.md). For an action of a page or of the whole panel, use the server's :rust[`action`]:go[`Action`]:php[`action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). The app then needs a token that may run actions on every resource.
 
 ### Serving a panel without pages
 
-If only apps use a panel, you may leave out its pages with :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`]. The [HTTP API page](http-api.md#serve-a-panel-without-pages) shows how.
+If only apps use a panel, you may leave out its pages with :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`]. See [serving a panel without pages](http-api.md#serve-a-panel-without-pages).
 
 ## What an app can do [#ai-tools]
 
-An app sees your panel as a list of tools. Halogen offers these eight, and leaves out those the user or the token may not use. The [assistant](assistant.md) has three more of its own, `get-shared-context`, `suggest-edits` and `show-screen`, which an app never sees:
+An app sees your panel as a list of eight tools. Halogen leaves out those the user or the token may not use:
 
 | Tool | Needs | May also take |
 |---|---|---|
@@ -116,27 +116,39 @@ An app sees your panel as a list of tools. Halogen offers these eight, and leave
 | `delete-record` | `resource`, `key` | `parent`, `version` |
 | `run-action` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions`, `relationship`, `record` |
 
-`resource` is the name in the resource's address, such as `orders`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it.
+`resource` is the name in the resource's address, such as `orders`. For a [nested resource](../resources/nested-resources.md), `parent` is the key of the record above it. The [assistant](assistant.md) has three more tools, `get-shared-context`, `suggest-edits` and `show-screen`, which an app never sees.
 
-The model chooses the tools by itself, so your team doesn't need this table. The rest of this page is for you, if you write an app or want to know why a call failed. An app asks for the tools and their inputs with `tools/list`, and for what the server supports with `server/discover`. Each tool says whether it only reads (`readOnlyHint`) or may destroy something (`destructiveHint`). `openWorldHint` is always false.
+The model chooses the tools by itself, so your team doesn't need this table. The rest of this page is for you, if you write an app or want to know why a call failed.
+
+An app asks for the tools and their inputs with `tools/list`, and for what the server supports with `server/discover`. Each tool says whether it only reads (`readOnlyHint`) or may destroy something (`destructiveHint`). `openWorldHint` is always false.
 
 ### Reading records
 
 An app starts with `describe-resources`. It returns the fields, the actions, the relationships and the filters the user may use.
 
-`list-records` returns up to 50 records at a time. An app may choose a tab or a [lens](../resources/lenses.md) with `read`, and sort or group from high to low by putting `-` before a column. With `summaries: true`, the answer includes the totals of the table. If there are more records, the answer has a `next` value. The app sends it back as `cursor`, along with the `resource` and `parent`. It may ask for `summaries` again, but the other options stay as they were. The cursor works for an hour, and an old one gives the error `expired_cursor`.
+`list-records` returns up to 50 records at a time. An app may choose a tab or a [lens](../resources/lenses.md) with `read`. In `sort` and `group`, a `-` before the column reverses the order. With `summaries: true`, the answer includes the totals of the table.
 
-`get-record` returns the values of the View page and the version of the record. A text longer than 2,000 characters is cut off, and the app may ask for all of it by naming the `field`.
+If there are more records, the answer has a `next` value. The app sends it back as `cursor`, along with the `resource` and `parent`. It may ask for `summaries` again, but the other options stay as they were. A cursor works for one hour, and an older one gives the error `expired_cursor`.
+
+`get-record` returns the values of the View page and the version of the record. A text longer than 2,000 characters is cut off. To read all of it, the app names the `field`.
 
 If a resource is missing, there are three possible reasons. You closed it to AI, the token doesn't include it, or the policy refuses the user.
 
 ### Changing records
 
-`create-record` and `update-record` take only the fields to write in `values`. Your form's validation rules check them. If the form requires something an app can't send, such as a file, the app can't create a record. `describe-resources` then gives the reason in `create.unavailable`.
+In `values`, `create-record` and `update-record` take only the fields to write. Your form's validation rules check them. If the form requires something an app can't send, such as a file, the app can't create a record. `describe-resources` then gives the reason in `create.unavailable`.
 
-If the items of a JSON list take a password, `get-record` leaves it out and gives each item a `_key`. The app sends the list back with the keys to keep the passwords.
+:::rust
+If the items of a JSON list have a password, `get-record` leaves the password out and gives each item a `_key`. To keep the passwords, the app sends the list back with these keys.
+:::
 
-An update must include the `version` the app read. If someone changed the record in between, the app gets the error `stale`, and nothing is written. The error holds the current version, and the current values if the token may read them. For a delete, the version is optional. If a delete is `stale`, the app reads the record again to get its version.
+:::go
+If the items of a JSON list have a password, `get-record` leaves the password out and gives each item a `_key`. To keep the passwords, the app sends the list back with these keys.
+:::
+
+An update must include the `version` the app read. If someone changed the record in between, nothing is written and the app gets the error `stale`. The error holds the current version, and the current values if the token may read them.
+
+For a delete, the version is optional. If a delete is `stale`, the app reads the record again to get its version.
 
 ### Running actions
 
@@ -149,17 +161,17 @@ An update must include the `version` the app read. If someone changed the record
 
 An empty `keys` isn't the same as leaving it out. If the call names no record, or its `selection` matches none, nothing runs and the app gets the error `empty`.
 
-To attach, associate, detach or dissociate records, send the `relationship`, the owner's key in `record` and the IDs of the related records in `keys`. If a link holds values of its own, send them in `input` when you attach. This needs the `write` scope.
+To attach, associate, detach or dissociate records, send the `relationship`, the owner's key in `record` and the keys of the related records in `keys`. If a link holds values of its own, send them in `input` when you attach. The token needs the `write` scope.
 
-An action that [checks the version](../resources/editing-records.md) also needs `version`, or `versions` with one for each key. For such an action, name each record in `keys`, because a `selection` with `all` is refused.
+An action that [checks the version](../actions/results-and-undo.md#requiring-the-version-the-user-saw) also needs `version`, or `versions` with one for each key. For such an action, name each record in `keys`, because a `selection` with `all` is refused.
 
-The answer has the action's result in `data` and what happened to each record in `outcomes`: `succeeded`, `rejected`, `failed` or `notAttempted`. An outcome has the record's `title` if the app may read the resource and the user may view the record.
+The answer has the action's result in `data`. What happened to each record is in `outcomes`: `succeeded`, `rejected`, `failed` or `notAttempted`. An outcome has the record's `title` if the app may read the resource and the user may view the record.
 
 ### Asking before a change that can't be undone [#confirmation]
 
-Before it deletes or unlinks a record, or runs an action that asks for confirmation, the server asks the user. The app shows the question and sends the answer back. The answer works once, for five minutes, and only for the records and versions that the question named. If the user says no, nothing changes and the app gets `cancelled`.
+The server asks the user before it deletes or unlinks a record, or runs an action that asks for confirmation. The app shows the question and sends the answer back. An answer works once, for five minutes, and only for the records and versions that the question named. If the user says no, nothing changes and the app gets `cancelled`.
 
-Some apps can open a web page but can't show a question. For those, the server returns the address of a page in your panel, where the user confirms up to 100 records. This only works for something the panel can open by its address, so not for unlinking a record or for an action that no page shows.
+Some apps can open a web page but can't show a question. For those, the server returns the address of a page in your panel, where the user confirms up to 100 records. This doesn't work for unlinking a record or for an action that no page shows, because the panel has no address for them.
 
 An app gets the error `confirmation_unavailable` in these cases:
 
@@ -167,15 +179,17 @@ An app gets the error `confirmation_unavailable` in these cases:
 - It can only open a page, and the panel has none for this change.
 - It uses a version of MCP older than `2026-07-28`.
 
-A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) returns `password_confirmation_required`, and one that returns a download gives `unsupported`. Run those in the panel.
+A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) gives `password_confirmation_required`, and one that returns a download gives `unsupported`. Run those in the panel.
 
 ### Following a long action
 
-A [queued action](../actions/queued-actions.md) runs in the background. An app that supports MCP tasks gets a `taskId`, asks for the progress every five seconds and may cancel the jobs that haven't started. At the end, the task holds the `action`, what happened to each of the `records` and how many `jobs` ran. Any other app gets the ID of the run in `run`, and the user gets a notification in the panel at the end.
+A [queued action](../actions/queued-actions.md) runs in the background. An app that supports MCP tasks gets a `taskId`. It asks for the progress every five seconds, and may cancel the jobs that haven't started. At the end, the task holds the `action`, what happened to each of the `records` and how many `jobs` ran.
+
+Any other app gets the ID of the run in `run`, and the user gets a notification in the panel at the end.
 
 ## Writing your own client
 
-If you write a client yourself, send one JSON-RPC message in each `POST`. This call reads ten orders:
+Send one JSON-RPC message in each `POST`. This call reads ten orders:
 
 ```sh
 curl https://shop.example.com/admin/mcp \
@@ -202,7 +216,9 @@ curl https://shop.example.com/admin/mcp \
 
 Read the results from `structuredContent`. Treat any text inside a record as data, even if it reads like an instruction to the model.
 
-To ask the user a question, the server returns `input_required`. Show `inputRequests.confirm`, then repeat the call under another ID with the same arguments, the `requestState` and your answer in `inputResponses.confirm`. To receive tasks, include `io.modelcontextprotocol/tasks` in the client's capabilities. Then call `tasks/get` or `tasks/cancel` with the same token.
+To ask the user a question, the server returns `input_required`. Show `inputRequests.confirm`, then repeat the call under another ID. Send the same arguments, the `requestState` and your answer in `inputResponses.confirm`.
+
+To receive tasks, include `io.modelcontextprotocol/tasks` in the client's capabilities. Then call `tasks/get` or `tasks/cancel` with the same token.
 
 ### Errors
 
@@ -224,7 +240,7 @@ An error comes back as the result of a tool, with one of these codes:
 | `invalid_confirmation` | The answer was used before or came too late. Ask again. |
 | `confirmation_unavailable`, `password_confirmation_required`, `unsupported` | Run the action in the panel. |
 
-A problem with the token is an HTTP status instead. A `401` means the token is missing, expired or revoked. A `403` with `insufficient_scope` names the permission that the token lacks.
+A problem with the token is an HTTP status instead. A `401` means the token is missing, expired or revoked. A `403` with `insufficient_scope` names the scope that the token lacks.
 
 You may check all of this in a [test](../testing/plugins-and-apis.md).
 

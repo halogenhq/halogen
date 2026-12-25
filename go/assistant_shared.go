@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -74,7 +75,7 @@ func (x *run) callOwn(call assistant.ToolCall) (assistant.ContentPart, bool) {
 			return x.refused(call, newToolError("failed", "The tool failed.")), true
 		}
 		output, _ := json.Marshal(schema.ToolOutput{Suggestions: &suggestions})
-		x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+		x.emit(assistantstream.Event{Event: "output", ToolCallID: call.ID, Output: output})
 
 		return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}, true
 	}
@@ -85,7 +86,7 @@ func (x *run) callOwn(call assistant.ToolCall) (assistant.ContentPart, bool) {
 // answered tells the user that the model read what the message shared.
 func (x *run) answered(call assistant.ToolCall, value jsontext.Value) assistant.ContentPart {
 	output, _ := json.Marshal(schema.ToolOutput{Summary: &schema.ToolSummary{Summary: x.panel.trans(x.r, "assistant.did.shared", nil)}})
-	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+	x.emit(assistantstream.Event{Event: "output", ToolCallID: call.ID, Output: output})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}
 }

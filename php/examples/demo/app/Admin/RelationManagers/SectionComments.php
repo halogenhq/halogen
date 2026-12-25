@@ -59,7 +59,7 @@ final class SectionComments extends RelationManager
         return Table::make([
             TextColumn::make($comment->author_name)->label(__('Author'))->searchable(),
             TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40),
-            TextColumn::make($comment->body)->searchable()->wrap()->lineClamp(2),
+            TextColumn::make($comment->body)->searchable()->lineClamp(2),
             TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors(CommentStatus::colors()),
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable(),
         ])

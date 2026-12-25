@@ -108,13 +108,35 @@ fn make(
         // The check runs on every renderer, since a set draws the same on each.
         ("renderers", ""),
         ("mode", "\n      mode: icon-set"),
+        ("language", "rust"),
+        ("repository_url", options.repository_url()),
+        ("advisory_check", ""),
     ];
     let parts = [
         (
             "readme_languages",
             part(&project, "plugin.crate.readme.language.md.stub", &values),
         ),
-        ("frontend", part(&project, "plugin/readme.icon-set.md.stub", &values)),
+        (
+            "contributing_tests",
+            part(&project, "plugin.crate.contributing.md.stub", &values),
+        ),
+        (
+            "frontend",
+            part(&project, "plugin/contributing.icon-set.md.stub", &values),
+        ),
+        (
+            "contributing_release",
+            part(&project, "plugin.crate.contributing.release.md.stub", &values),
+        ),
+        (
+            "contributing_first_release",
+            part(&project, "plugin.crate.contributing.first-release.md.stub", &values),
+        ),
+        (
+            "advisory_languages",
+            part(&project, "plugin.crate.security.md.stub", &values),
+        ),
         (
             "dependabot_languages",
             part(&project, "plugin.crate.dependabot.yml.stub", &values),
@@ -256,8 +278,10 @@ mod tests {
         assert!(!project.exists(&format!("{root}/ui/.gitignore")));
         assert!(!project.exists(&format!("{root}/stylelint.config.mjs")));
         let readme = project.read(&format!("{root}/README.md"));
-        assert!(readme.contains("The Phosphor icon set of"), "{readme}");
-        assert!(readme.contains("which starts with `phosphor-icons-`"), "{readme}");
+        assert!(readme.contains("The Phosphor icon set for"), "{readme}");
+        let contributing = project.read(&format!("{root}/CONTRIBUTING.md"));
+        assert!(contributing.contains("starts with `phosphor-icons-`"), "{contributing}");
+        assert!(!contributing.contains("npm"), "{contributing}");
         assert!(
             project
                 .read(&format!("{root}/CHANGELOG.md"))

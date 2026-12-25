@@ -17,7 +17,7 @@ import { useFormSelector } from '@/lib/use-form-store';
 
 const { component, context } = defineProps<{ component: ContentComponent; context: FormContext }>();
 const { store } = context;
-const hidden = useFormSelector(store, () => isHidden(component, store, context.operation));
+const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, context.operation));
 </script>
 
 <template>

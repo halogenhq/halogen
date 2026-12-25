@@ -1,3 +1,3 @@
 kind: Changed
-body: 'A board''s columns sit on one card, a stats overview is one card with a cell for each stat, and a chart''s legend stands beside its heading.'
+body: 'A board''s columns share one card, and so do the figures of a stats overview. A chart''s legend is beside its heading.'
 time: 2026-12-24T18:00:00.000000+07:00

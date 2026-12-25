@@ -23,8 +23,8 @@ export function useFormParts<Part extends TabComponent | StepComponent>(
             .filter(isPart)
             .map((part) => ({ part, fields: fieldNames(part.children, operation) }));
     });
-    const hidden = useFormSelector(store, () =>
-        parts.value.map(({ part }) => isHidden(part, store, context().operation)),
+    const hidden = useFormSelector(store, (_, shown) =>
+        parts.value.map(({ part }) => isHidden(part, shown, context().operation)),
     );
     const errors = useFormSelector(store, (form) =>
         parts.value.map(({ fields }) => fields.filter((name) => hasError(form.errors, name)).length),

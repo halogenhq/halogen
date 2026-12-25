@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A code editor lets your team edit code in a monospaced font with line numbers. In this example, it holds the data that a product page gives to search engines:
+A code editor lets your team edit code with line numbers. In this example, it holds the data that a product page gives to search engines:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/code_editor.rs#forms/rich-editor/code-editor-1]{meta='title="src/admin/resources/products.rs" preview="A Structured data editor holding six numbered lines of code."'}
 
@@ -37,17 +37,17 @@ If the text is JSON, say so using the :rust[`language`]:go[`Language`]:php[`lang
 
 ::include[../../php/examples/shop/docs/forms/code-editor.php#forms/rich-editor/code-editor-language]{meta='title="app/Admin/ProductResource.php"'}
 
-The editor colors the text, and the form only saves it if it's valid JSON. JSON is the only language that the editor supports.
+The editor then colors the text, and the server refuses text that isn't valid JSON. JSON is the only language that you may choose.
 
 ### Using a JSON column
 
-You may also bind the editor to a JSON column, :rust[whose type is `serde_json::Value` or an `Option` of one]:go[such as a `db.JSON[map[string]any]` field or a pointer to one]:php[which your model casts to `array`]. Your team sees the value with indentation, and Halogen turns the text back into JSON when it saves the form. Text that isn't valid JSON shows an error.
+The editor also works on a JSON column, :rust[whose type is `serde_json::Value` or an `Option` of one]:go[such as a `db.JSON[map[string]any]` field or a pointer to one]:php[which your model casts to `array`]. Your team sees the value with indentation, and Halogen turns the text back into JSON when someone saves the form. If the text isn't valid JSON, the field shows an error.
 
-The column doesn't choose the colors for you. Call :rust[`language`]:go[`Language`]:php[`language`] here too if you want them.
+By default, the text of a JSON column has no colors. Call :rust[`language`]:go[`Language`]:php[`language`] here too if you want them.
 
 ## Setting a default value
 
-You may start a new record with some code using the :rust[`default`]:go[`Default`]:php[`default`] method. Write it as text, even for a JSON column:
+You may start the create page with some code using the :rust[`default`]:go[`Default`]:php[`default`] method. Write it as text, even for a JSON column:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/code_editor.rs#forms/rich-editor/code-editor-3]{meta='title="src/admin/resources/products.rs" preview="A Structured data editor on a Create form, starting with one line of JSON."'}
 

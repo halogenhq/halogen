@@ -1,8 +1,9 @@
 // Package redirects is the Redirects plugin of Halogen panels: renamed posts
 // keep their old links. A post's slug follows its title, so each rename
 // moves the post to a new link, and the plugin keeps the old one as a
-// Redirect to the new, which the website answers with. Editors manage the
-// redirects, add their own and check where a reader's link leads. A writer
+// Redirect to the new, which Answer gives the website to answer with.
+// Editors manage the redirects, add their own and check where a reader's
+// link leads. A writer
 // reads, under the heading of the post they edit, that a rename keeps the
 // old link working, with the post's own old links, and an editor reads at
 // the end of the sidebar's navigation how many redirects lead to a post that
@@ -10,8 +11,8 @@
 //
 // The plugin knows nothing of the application's models. The application's
 // user implements User, which says who keeps and who reads the links, and
-// a PostLinks says which field a post's link follows, how the website slugs
-// it and which posts it serves; then the application adds the plugin to its
+// a PostLinks says which field a post's link follows, how the link ends and
+// which links the website serves; then the application adds the plugin to its
 // panel:
 //
 //	halogen.NewPanel("admin", policies.ViewPanel).
@@ -77,22 +78,20 @@ type User interface {
 }
 
 // PostLinks is what the plugin needs of the application's posts, which the
-// website serves at the plugin's post path, each at the slug of one of its
-// fields: the plugin keeps a post's old link when a save of the posts'
-// resource changes that field, and lists them in its banner on the post's
-// edit page.
+// website serves at the plugin's post path, each at an ending that follows
+// one of its fields: the plugin keeps a post's old link when a save of the
+// posts' resource changes that field, and lists them in its banner on the
+// post's edit page.
 type PostLinks interface {
-	// TitleField returns the column whose slug ends a post's link, such as
+	// TitleField returns the column that a post's link follows, such as
 	// title.
 	TitleField() string
-	// Slug returns the slug of a post titled title, as the application
-	// writes it: Laravel Go's str.Slug splits a word where Laravel's
-	// Str::slug drops the character (LG14), so the plugin takes the
-	// application's rule rather than guess it.
-	Slug(title string) string
-	// Slugs returns the slugs of the posts that the website serves, which
-	// the redirects that lead nowhere miss.
-	Slugs(ctx context.Context) ([]string, error)
+	// LinkEnding returns what follows the post path in the link of the post
+	// whose key is id once it is titled title, such as its slug.
+	LinkEnding(ctx context.Context, id int64, title string) (string, error)
+	// LinkEndings returns the endings of the links of every post, which the
+	// redirects that lead nowhere miss.
+	LinkEndings(ctx context.Context) ([]string, error)
 	// Titles returns the titles of the posts whose keys are ids, by key,
 	// which the list of the redirects shows beside the links that each post
 	// kept.
@@ -101,8 +100,8 @@ type PostLinks interface {
 
 // Config is the plugin's settings, which the deploy sets.
 type Config struct {
-	// PostPath is where the website serves a post, before its slug, from
-	// REDIRECTS_POST_PATH, /posts/ by default.
+	// PostPath is where the website serves a post, before its ending, from
+	// REDIRECTS_POST_PATH, /read/ by default.
 	PostPath string
 	// SearchConsoleProperty is the website's Search Console property, whose
 	// crawl errors list the links that readers no longer reach, from
@@ -160,7 +159,7 @@ func (*Plugin[U]) Schema() int { return 1 }
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	settings := configFrom(app.Env())
 	if path := settings.PostPath; !strings.HasPrefix(path, "/") || !strings.HasSuffix(path, "/") || strings.ContainsAny(path, "?#") {
-		return fmt.Errorf("REDIRECTS_POST_PATH %q isn't a path that ends before a post's slug, such as /posts/", path)
+		return fmt.Errorf("REDIRECTS_POST_PATH %q isn't a path that ends before a post's slug, such as /read/", path)
 	}
 	app.Services(settings)
 	app.Migrations(migrations.All...)
@@ -271,7 +270,7 @@ func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error 
 		return nil
 	}
 	if path := configFrom(app.Env()).PostPath; strings.HasPrefix(path, strings.TrimSuffix(panel.Path, "/")+"/") {
-		return fmt.Errorf("REDIRECTS_POST_PATH %q is under the panel's path %q, where the panel answers rather than the website: choose a path outside it, such as /posts/", path, panel.Path)
+		return fmt.Errorf("REDIRECTS_POST_PATH %q is under the panel's path %q, where the panel answers rather than the website: choose a path outside it, such as /read/", path, panel.Path)
 	}
 
 	return nil
@@ -279,7 +278,7 @@ func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error 
 
 func configFrom(env *config.Env) *Config {
 	return &Config{
-		PostPath:              env.String("REDIRECTS_POST_PATH", "/posts/"),
+		PostPath:              env.String("REDIRECTS_POST_PATH", "/read/"),
 		SearchConsoleProperty: env.String("REDIRECTS_SEARCH_CONSOLE_PROPERTY", "https://theforge.example/"),
 	}
 }
@@ -288,7 +287,7 @@ func configFrom(env *config.Env) *Config {
 // post's edit page, receives as props, which
 // resources/js/halogen/redirects-notice.schema.json describes.
 type NoticeProps struct {
-	// PostPath is where the website serves a post, before its slug.
+	// PostPath is where the website serves a post, before its ending.
 	PostPath string `json:"postPath"`
 	// OldLinks are the old links of the post whose edit page it heads,
 	// oldest first, which still lead to it.
@@ -331,15 +330,20 @@ func (p *Plugin[U]) keepOldPostLink(ctx context.Context, posts string, e halogen
 		return nil
 	}
 	var old, title string
-	if json.Unmarshal(change.Old, &old) != nil || json.Unmarshal(change.New, &title) != nil {
+	postID := keyOf(e.Key)
+	if postID == nil || json.Unmarshal(change.Old, &old) != nil || json.Unmarshal(change.New, &title) != nil {
 		return nil
 	}
-	from, to := p.postLink(ctx, old), p.postLink(ctx, title)
-	if from == to {
-		return nil
+	from, err := p.postLink(ctx, *postID, old)
+	if err != nil {
+		return err
+	}
+	to, err := p.postLink(ctx, *postID, title)
+	if err != nil || from == to {
+		return err
 	}
 
-	return keep(ctx, keyOf(e.Key), from, to)
+	return keep(ctx, postID, from, to)
 }
 
 // It runs in the save's transaction.
@@ -352,15 +356,22 @@ func (p *Plugin[U]) reserveOldLinks(ctx context.Context, posts string, e halogen
 		return nil
 	}
 	var title string
-	if json.Unmarshal(change.New, &title) != nil {
+	postID := keyOf(e.Key)
+	if postID == nil || json.Unmarshal(change.New, &title) != nil {
 		return nil
 	}
+	link, err := p.postLink(ctx, *postID, title)
+	if err != nil {
+		return err
+	}
 
-	return claim(ctx, keyOf(e.Key), p.postLink(ctx, title))
+	return claim(ctx, postID, link)
 }
 
-func (p *Plugin[U]) postLink(ctx context.Context, title string) string {
-	return configOf(ctx).PostPath + p.links.Slug(title)
+func (p *Plugin[U]) postLink(ctx context.Context, postID int64, title string) (string, error) {
+	ending, err := p.links.LinkEnding(ctx, postID, title)
+
+	return configOf(ctx).PostPath + ending, err
 }
 
 // A reader takes one redirect: the links that led to from lead to to directly, and to, a live link again, leads nowhere.

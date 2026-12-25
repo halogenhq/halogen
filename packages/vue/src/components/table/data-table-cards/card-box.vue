@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, provide, type HTMLAttributes } from 'vue';
+import { provide, type HTMLAttributes } from 'vue';
 import { ROW, useRows, type RowState } from '@/components/table/data-table-cells';
 import { Item } from '@/components/ui/item';
 import { cn } from '@/lib/cn';
+import { useSnapshot } from '@/lib/use-snapshot';
 
 // A record's box, which takes the clicks of the card and draws alone as the selection changes. The click only widens the
 // target of the card's own link and checkbox, which take the keys.
@@ -18,7 +19,7 @@ const {
 }>();
 const rows = useRows();
 provide(ROW, () => state);
-const isSelected = computed(() => rows.selected.keys.has(state.key));
+const isSelected = useSnapshot(rows.selection, ({ keys }) => keys.has(state.key));
 const click = (event: MouseEvent) => rows.click(event, state);
 </script>
 

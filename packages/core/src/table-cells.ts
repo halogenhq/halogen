@@ -71,6 +71,10 @@ export function tableColumns(
     };
 }
 
+// Chromium may paint a sticky cell a pixel short of the box's end where the columns' widths have fractions, and the cells
+// that scroll under it would show there, so the end's pinned columns stand that far over it.
+export const PIN_END_OVERLAP = 1;
+
 // `first` is the id of the first column that the span covers.
 export type GroupSpan = { first: string; group: ColumnGroup | undefined; columns: number };
 

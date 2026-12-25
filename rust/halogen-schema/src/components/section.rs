@@ -52,7 +52,7 @@ pub struct Section {
     /// `lazyEntries.<key>` once the section becomes visible.
     pub lazy: Option<String>,
     /// The actions in the section's header, beside its heading: a form section's form actions, or
-    /// an infolist section's record actions with their states on the record.
+    /// those of an infolist section's record actions that the record offers the user.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<SectionHeaderAction>,
     /// The actions under a form section's components.

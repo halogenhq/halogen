@@ -234,7 +234,7 @@ Declare the component on the server and register the drawing through an asset mo
 
 ## The Forge
 
-Read the [coverage map](../../../examples/forge/README.md#coverage-map) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
+Read the [coverage map](../../../examples/forge/coverage-map.md) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
 
 Update the shared row with the reason, declarations, tests in each implementation and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
 

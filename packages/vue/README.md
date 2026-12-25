@@ -1,10 +1,10 @@
 # @halogenhq/vue
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/vue)](https://www.npmjs.com/package/@halogenhq/vue) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/rust/docs/0.x/customization/panel-controls)
+[![npm](https://img.shields.io/npm/v/@halogenhq/vue)](https://www.npmjs.com/package/@halogenhq/vue)
 
-Vue renderer for Halogen, open-source admin panels for Laravel.
+The Vue components of [Halogen](https://halogenhq.dev), open-source admin panels for Laravel.
 
-This package draws Halogen's Inertia pages, forms, tables, actions and widgets with Vue. Each backend's renderer package embeds its prebuilt bundle. Install the npm package to build an application theme, or components that use the panel's own patterns.
+You don't need this package to run a panel. Install it to write your own columns, fields and widgets with the panel's components, or to build a theme.
 
 ## Install
 
@@ -12,11 +12,11 @@ This package draws Halogen's Inertia pages, forms, tables, actions and widgets w
 npm install --save-dev @halogenhq/core @halogenhq/vue
 ```
 
-Keep both packages on the same Halogen release as your backend.
+Use the same version as your Halogen package.
 
-## Example
+## A custom column
 
-Draw a custom column that shows the stock with the panel's status badge:
+This column shows a product's stock with the panel's badge:
 
 ```vue
 <script setup lang="ts">
@@ -33,8 +33,14 @@ defineProps<CustomColumnProps<unknown, number>>();
 
 Vue's compiler reads the types of the props with TypeScript 5 or 6, which npm installs beside the package.
 
-Read about the controls in [Rust](https://halogenhq.dev/rust/docs/0.x/customization/panel-controls), [Go](https://halogenhq.dev/go/docs/0.x/customization/panel-controls) and [PHP](https://halogenhq.dev/php/docs/0.x/customization/panel-controls). See how to draw a custom component in [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components#draw) and [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components#draw), or style the panel in [Rust](https://halogenhq.dev/rust/docs/0.x/customization/themes#style) and [Go](https://halogenhq.dev/go/docs/0.x/customization/themes#style).
+## Documentation
+
+|                          | PHP                                                                        | Rust                                                                        | Go                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Write a component        | [PHP](https://halogenhq.dev/php/docs/main/customization/custom-components) | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components) | [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components) |
+| Use the panel's controls | [PHP](https://halogenhq.dev/php/docs/main/customization/panel-controls)    | [Rust](https://halogenhq.dev/rust/docs/main/customization/panel-controls)   | [Go](https://halogenhq.dev/go/docs/main/customization/panel-controls)   |
+| Build a theme            | [PHP](https://halogenhq.dev/php/docs/main/customization/themes)            | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/themes)            | [Go](https://halogenhq.dev/go/docs/0.x/customization/themes)            |
 
 ## License
 
-[MIT](https://github.com/halogenhq/halogen/blob/main/LICENSE.md).
+[MIT](https://github.com/halogenhq/halogen/blob/main/LICENSE.md)

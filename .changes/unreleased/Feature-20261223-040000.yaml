@@ -1,5 +1,8 @@
 kind: Feature
-body: 'A `PhoneInput` (`form.NewPhoneInput`) takes a phone number of any country and stores it in E.164. The user picks the country from a searchable list, and a pasted number finds its own. `default_country` (`DefaultCountry`) reads a number without a calling code, `only` (`Only`) narrows the countries, and the server checks each number. `phone` (`Phone`) of a text column or a text entry shows the number with a link that calls it. In Rust, the field is behind the `phone` feature, which is on by default.'
+body: |-
+    A `PhoneInput` (`form.NewPhoneInput` in Go) takes a phone number of any country and saves it in one format, E.164. Users choose the country from a list, or paste a number and the input finds it. The server checks each number.
+
+    Set the country to start with using `default_country` (`DefaultCountry` in Go, `defaultCountry` in PHP), and the countries to accept using `only` (`Only`). On a text column or a text entry, `phone` (`Phone`) shows a number that you click to call. In Rust, the field needs the `phone` feature, which is on by default. See [Phone Input](https://halogenhq.dev/rust/docs/0.x/forms/phone-input).
 time: 2026-12-23T04:00:00.000000+07:00
 custom:
   Title: 'Phone numbers'

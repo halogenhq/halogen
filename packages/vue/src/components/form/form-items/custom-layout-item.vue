@@ -10,7 +10,7 @@ import GridItems from './grid-items.vue';
 
 const { component, context } = defineProps<{ component: CustomLayout; context: FormContext }>();
 const { store } = context;
-const hidden = useFormSelector(store, () => isHidden(component, store, context.operation));
+const hidden = useFormSelector(store, (_, shown) => isHidden(component, shown, context.operation));
 // Each component it holds is a slot of its own, in a grid of one column.
 const children = computed(() => shownComponents(component.children, context.operation));
 const COLUMNS = gridColumns({});

@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -337,7 +338,7 @@ func startCeremony(ctx context.Context, key string, options any, state *webauthn
 func takeCeremony(ctx context.Context, key string) (webauthn.SessionData, bool, error) {
 	var stored jsontext.Value
 	var found bool
-	err := cache.Lock(key+":lock", 10*time.Second).BlockRun(ctx, 10*time.Second, func(ctx context.Context) error {
+	err := turn.Run(ctx, key+":lock", 10*time.Second, 10*time.Second, func(ctx context.Context) error {
 		var err error
 		stored, found, err = cache.Pull[jsontext.Value](ctx, key)
 

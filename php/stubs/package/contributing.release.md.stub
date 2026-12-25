@@ -1,0 +1,1 @@
+   - **PHP:** require a release of Halogen in `composer.json`, and remove any `repositories`. Packagist reads your tag even if the workflow fails, so check this yourself.

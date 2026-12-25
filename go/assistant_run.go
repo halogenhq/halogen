@@ -31,6 +31,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/schema"
@@ -69,8 +70,8 @@ type runSteps struct {
 	Proposals []frozenProposal    `json:"proposals,omitzero"`
 	// Shared is what the message shares, which the run reads again as the
 	// user.
-	Shared []schema.SharedContext `json:"shared,omitzero"`
-	Events []runEvent             `json:"events"`
+	Shared []schema.SharedContext  `json:"shared,omitzero"`
+	Events []assistantstream.Event `json:"events"`
 	// Stepped and Called count the answer's steps and calls, which an approval goes on from, so that the run's limits
 	// hold across its approvals.
 	Stepped int `json:"stepped,omitzero"`
@@ -142,7 +143,7 @@ type run struct {
 	// run added to it.
 	history []assistant.Message
 	steps   runSteps
-	built   answer
+	built   assistantstream.Answer
 	// spent is the tokens of the steps that ended, and going those of the
 	// step that goes on.
 	spent, going assistant.Usage
@@ -160,12 +161,12 @@ var liveRuns = struct {
 
 type liveRun struct {
 	mu      sync.Mutex
-	events  []runEvent
+	events  []assistantstream.Event
 	done    bool
 	changed chan struct{}
 }
 
-func (l *liveRun) publish(event runEvent, done bool) {
+func (l *liveRun) publish(event assistantstream.Event, done bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if event.Event != "" {
@@ -178,11 +179,11 @@ func (l *liveRun) publish(event runEvent, done bool) {
 
 // since returns the events from the nth, whether the run ended, and what
 // changes next.
-func (l *liveRun) since(n int) ([]runEvent, bool, <-chan struct{}) {
+func (l *liveRun) since(n int) ([]assistantstream.Event, bool, <-chan struct{}) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	return append([]runEvent(nil), l.events[min(n, len(l.events)):]...), l.done, l.changed
+	return append([]assistantstream.Event(nil), l.events[min(n, len(l.events)):]...), l.done, l.changed
 }
 
 // providerFor is the provider that serves the request's user.
@@ -388,7 +389,7 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 	x := &run{panel: p, provider: provider, conversation: opened.ConversationID, question: opened.MessageID, answerID: opened.AnswerID, position: opened.Position, history: history, steps: runSteps{Shared: shared}}
 	x.begin()
 	metadata := schema.ConversationMessageMetadata{ConversationID: opened.ConversationID, CreatedAt: opened.CreatedAt.UTC().Format(time.RFC3339), Status: schema.MessageStatusRunning}
-	x.emit(runEvent{Event: "start", MessageID: opened.AnswerID, Metadata: &metadata})
+	x.emit(assistantstream.Event{Event: "start", MessageID: opened.AnswerID, Metadata: &metadata})
 	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), nil) })
 
 	return p.streamAnswer(r, opened.ConversationID, opened.AnswerID, x.live)
@@ -519,7 +520,7 @@ func (x *run) begin() {
 }
 
 func (x *run) finish() {
-	x.live.publish(runEvent{}, true)
+	x.live.publish(assistantstream.Event{}, true)
 	liveRuns.Lock()
 	delete(liveRuns.runs, x.answerID)
 	liveRuns.Unlock()
@@ -527,19 +528,19 @@ func (x *run) finish() {
 
 // emit tells the stream and the row an event, and writes the row once a
 // second, which stops the run once the user stopped it.
-func (x *run) emit(event runEvent) {
+func (x *run) emit(event assistantstream.Event) {
 	x.keep(event)
 	x.live.publish(event, false)
 }
 
 // keep adds an event to the answer, which the row's next write holds, before the stream tells it.
-func (x *run) keep(event runEvent) {
+func (x *run) keep(event assistantstream.Event) {
 	if n := len(x.steps.Events); event.Event == "text" && n > 0 && x.steps.Events[n-1].Event == "text" && x.steps.Events[n-1].ID == event.ID {
 		x.steps.Events[n-1].Delta += event.Delta
 	} else {
 		x.steps.Events = append(x.steps.Events, event)
 	}
-	_ = x.built.apply(event)
+	_ = x.built.Apply(event)
 }
 
 func (x *run) heartbeat(ctx context.Context) {
@@ -588,7 +589,7 @@ func (x *run) keepAlive(ctx context.Context) (stop func()) {
 }
 
 func (x *run) writing() (assistant.Written, error) {
-	parts, err := json.Marshal(x.built.message.Parts)
+	parts, err := json.Marshal(x.built.Message.Parts)
 	if err != nil {
 		return assistant.Written{}, err
 	}
@@ -601,9 +602,9 @@ func (x *run) writing() (assistant.Written, error) {
 
 // end writes the answer's last row, with its status.
 func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
-	metadata := x.built.message.Metadata
+	metadata := x.built.Message.Metadata
 	metadata.Status = status
-	x.emit(runEvent{Event: "end", Metadata: &metadata})
+	x.emit(assistantstream.Event{Event: "end", Metadata: &metadata})
 	if status != schema.MessageStatusAwaitingApproval {
 		for i := range x.steps.Messages {
 			x.steps.Messages[i].ReplayBlocks = nil
@@ -677,14 +678,14 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 
 // stopped ends a run that the user stopped, whose row says so already.
 func (x *run) stopped(context.Context) error {
-	x.emit(runEvent{Event: "stop", Reason: x.panel.trans(x.r, "assistant.stopped_by_user", nil)})
+	x.emit(assistantstream.Event{Event: "stop", Reason: x.panel.trans(x.r, "assistant.stopped_by_user", nil)})
 
 	return nil
 }
 
 // failWith ends the run as failed, with what the user reads.
 func (x *run) failWith(ctx context.Context, text string) error {
-	x.emit(runEvent{Event: "error", ErrorText: text})
+	x.emit(assistantstream.Event{Event: "error", ErrorText: text})
 
 	return x.end(ctx, schema.MessageStatusFailed)
 }
@@ -738,10 +739,10 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 			attribute.Int64("halogen.input_tokens", response.Usage.InputTokens), attribute.Int64("halogen.output_tokens", response.Usage.OutputTokens))
 		span.End()
 	}()
-	x.emit(runEvent{Event: "step-start"})
+	x.emit(assistantstream.Event{Event: "step-start"})
 	// A text's ID is its rank among the answer's texts, which a replay gives again.
 	texts := 1
-	for _, part := range x.built.message.Parts {
+	for _, part := range x.built.Message.Parts {
 		if part.Text != nil {
 			texts++
 		}
@@ -756,10 +757,10 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		switch event := event.(type) {
 		case assistant.TextDelta:
 			written += int64(len(event.Delta))
-			x.emit(runEvent{Event: "text", ID: text, Delta: event.Delta})
+			x.emit(assistantstream.Event{Event: "text", ID: text, Delta: event.Delta})
 		case assistant.Wait:
 			// The browser hears of the wait, which no message keeps.
-			x.live.publish(runEvent{Event: "wait", Seconds: int64(math.Ceil(event.Duration.Seconds()))}, false)
+			x.live.publish(assistantstream.Event{Event: "wait", Seconds: int64(math.Ceil(event.Duration.Seconds()))}, false)
 		case assistant.Usage:
 			x.going = event
 		case assistant.StepResponse:
@@ -790,7 +791,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	}
 	x.steps.Messages = append(x.steps.Messages, answered)
 	if len(calls) == 0 {
-		x.emit(runEvent{Event: "step-end"})
+		x.emit(assistantstream.Event{Event: "step-end"})
 		return true, false, nil
 	}
 	// The user sees the calls that run, and the model reads of the rest that it called too many.
@@ -801,7 +802,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		results = append(results, tooManyCalls(call, made+i >= maxCallsOfStep))
 	}
 	x.steps.Messages = append(x.steps.Messages, assistant.Message{Role: assistant.RoleTool, Content: results})
-	x.emit(runEvent{Event: "step-end"})
+	x.emit(assistantstream.Event{Event: "step-end"})
 	x.heartbeat(ctx)
 
 	return false, proposed, nil
@@ -872,7 +873,7 @@ func (x *run) toolbox() *toolbox {
 // and the row hear of each call in its order once they're done.
 func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assistant.ContentPart, bool) {
 	for _, call := range calls {
-		event := runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Input: jsontext.Value("{}")}
+		event := assistantstream.Event{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Input: jsontext.Value("{}")}
 		if call.Arguments.Kind() == '{' {
 			event.Title, event.Input = x.panel.callTitle(x.r, call.Name, call.Arguments), call.Arguments
 		}
@@ -992,7 +993,7 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 	frozen := frozenProposal{ID: str.ULID(), ToolCallID: call.ID, Tool: call.Name, Arguments: arguments, ExpiresAt: date.Now(x.r).Add(proposalLifetime)}
 	x.steps.Proposals = append(x.steps.Proposals, frozen)
 	proposed.ExpiresAt = frozen.ExpiresAt.UTC().Format(time.RFC3339)
-	x.emit(runEvent{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &proposed})
+	x.emit(assistantstream.Event{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &proposed})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: "The user is asked to approve this call. It hasn't run."}, true
 }
@@ -1083,7 +1084,7 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	}
 	summary.Records = records
 	output, _ := json.Marshal(schema.ToolOutput{Summary: &summary})
-	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+	x.emit(assistantstream.Event{Event: "output", ToolCallID: call.ID, Output: output})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
 }
@@ -1103,7 +1104,7 @@ func (x *run) refusal(err error) *toolError {
 // origin.
 func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.ContentPart {
 	x.logRefusal(refusal)
-	x.emit(runEvent{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
+	x.emit(assistantstream.Event{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
 	encoded, _ := refusal.json()
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(encoded), Failed: true}

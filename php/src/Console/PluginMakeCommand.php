@@ -149,7 +149,6 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
                         }
                     },
                 JSON,
-            'readme_installs' => '',
             'readme_database' => '',
         ];
         $migrations = $this->option('migration') ? [
@@ -157,13 +156,14 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
             "php/src/{$class}ServiceProvider.php" => "\n        \$this->loadMigrationsFrom(__DIR__.'/../database/migrations');",
         ] : [];
         if ($this->option('migration')) {
-            $values['readme_installs'] = ' and its migrations';
-            $values['readme_database'] = "\n## Migrations\n\nThe application's `php artisan migrate` creates the plugin's tables with its own. The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.";
-            $values['readme_engines'] = "\nDB_CONNECTION=pgsql DB_DATABASE={$table} vendor/bin/phpunit";
+            $values['readme_database'] = "Then run `php artisan migrate`, which creates the plugin's table.\n\n";
         }
         $values = $this->withParts($values, [
             'readme_part' => ['package/readme.plugin.md'],
-            'frontend' => [$isElement ? 'plugin/readme.element.md' : 'plugin/readme.renderer.md'],
+            'contributing_tests' => ['package/contributing.md', ...$this->option('migration') ? ['package/contributing.databases.md'] : []],
+            'frontend' => [$isElement ? 'plugin/contributing.element.md' : 'plugin/contributing.renderer.md'],
+            'contributing_release' => ['package/contributing.release.md'],
+            'contributing_first_release' => ['package/contributing.first-release.md'],
             'copies' => ['plugin/package.copy.json'],
             'test_job' => [$this->option('migration') ? 'package/ci.test.engines.yml' : 'package/ci.test.yml'],
             'dependabot_languages' => ['package/dependabot.yml', 'plugin/dependabot.ui.yml'],

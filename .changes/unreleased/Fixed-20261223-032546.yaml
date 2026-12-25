@@ -1,3 +1,3 @@
 kind: Fixed
-body: The first column of a table keeps its room beside the checkboxes when it has a summary.
+body: 'The first column of a table with checkboxes no longer gets too narrow when it has a summary.'
 time: 2026-12-23T03:25:46+07:00

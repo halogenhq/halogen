@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-The activity log records what your team does in the panel. Each entry says who changed a record, when, and which values they changed. The history of an order appears as a timeline on its View page, so your team can answer "who changed this total?" without asking around. The log also keeps how people get in, so an admin can answer "who turned off my second factor?".
+The activity log keeps a history of what your team does in the panel. Each entry says who changed a record, when, and which values they changed. An order shows its history on its View page, so your team can answer "who changed this total?" without asking around.
 
 The log covers these events:
 
@@ -23,13 +23,13 @@ The log covers these events:
 - being refused access, if the user is signed in
 - signing in and out, and every [change to how a user signs in](#changes-to-an-account)
 
-An entry says what happened, as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
+An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
-If a write is inside a database transaction, its entry is too. When the write is undone, no entry remains.
+If a write is inside a database transaction that is undone, it leaves no entry.
 
 ### Changes to an account [#changes-to-an-account]
 
-If someone takes over an account, they often change its password or add a passkey of their own. The log tells you what changed, when and from which IP address:
+Someone who takes over an account often changes its password or adds a passkey of their own. The log tells you what changed, when and from which IP address, so an admin can answer "who turned off my second factor?":
 
 | Entry | Written when | Also holds |
 |---|---|---|
@@ -81,7 +81,7 @@ If you don't have a panel yet, `php artisan halogen:install --activity-log` writ
 
 ::include[../../go/examples/shop/docs/resources/activity-log/admin/activity_log.go#resources/activity-log/1]{meta='title="admin/activity_log.go"'}
 
-Then turn it on for the panel using :rust[`activity_log`]:go[`ActivityLog`]:php[`activityLog`]:
+Then turn it on for the panel using the :rust[`activity_log`]:go[`ActivityLog`]:php[`activityLog`] method:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/2]{meta='title="src/admin/mod.rs"'}
 
@@ -107,7 +107,7 @@ A [page with a form](../panels/custom-pages.md) has the same option.
 
 ## Deciding who can read a record's history
 
-By default, everyone who can view a record can read its timeline. You may ask for another permission by adding :rust[`view_activity`]:go[a `ViewActivity` ability]:php[`viewActivity`] to the policy:
+By default, everyone who can view a record can read its history. You may ask for another permission by adding :rust[`view_activity`]:go[a `ViewActivity` ability]:php[`viewActivity`] to the policy:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/3]{meta='title="src/models/order.rs"'}
 
@@ -119,13 +119,13 @@ By default, everyone who can view a record can read its timeline. You may ask fo
 Then add it to the resource's `Policy` as `ViewActivity: policies.ViewOrderActivity`. The rule has no effect until you do.
 :::
 
-If a field is hidden from the reader, the timeline hides its changes too. Halogen checks this when it shows an entry, so a stricter rule also covers older entries.
+If a field is hidden from the reader, the history hides its changes too. This also covers entries from before you hid the field.
 
 ## Recording more changes
 
 ### Recording what an action changed [#record-an-actions-own-changes]
 
-The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:php[`changed`]:
+The log records that an action ran and what it changed on the record. It can't see what your code wrote elsewhere. In this example, a product's reorder point is in another table, so the handler reports the change using :rust[`action::changed`]:go[`action.Changed`]:php[`changed`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/actions/set_reorder_point.rs"'}
 
@@ -137,7 +137,7 @@ The log records that an action ran, but it can't see what your code wrote outsid
 
 ### Keeping a secret out of the log [#keep-a-secret-out]
 
-The log masks a column that the model leaves out of its JSON, and the value of a password field. The entry says that the value changed, without showing it. :rust[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `Secret`.]:go[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `form.Secret`.]:php[A column with an encrypted or a hashed cast is masked too.]
+If a value is secret, the entry says that it changed, without showing it. Halogen does this for a password field and for a column that the model leaves out of its JSON. :rust[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `Secret`.]:go[If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to `form.Secret`.]:php[A column with an encrypted or a hashed cast is masked too.]
 
 ::::rust
 Halogen can't tell whether a change you report is private. Mark it using `secret`:
@@ -145,7 +145,7 @@ Halogen can't tell whether a change you report is private. Mark it using `secret
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/secret]{meta='title="src/admin/actions/rotate_api_key.rs"'}
 
 :::warning
-Everyone who can read the timeline can read a reported value that isn't marked as a secret.
+Everyone who can read the history can read a reported value that isn't marked as a secret.
 :::
 ::::
 
@@ -155,7 +155,7 @@ Halogen can't tell whether a change you report is private. Mark it using `Secret
 ::include[../../go/examples/shop/docs/resources/activity-log/reorder/rotate_key.go#resources/activity-log/secret]{meta='title="admin/rotate_api_key.go"'}
 
 :::warning
-Everyone who can read the timeline can read a reported value that isn't marked as a secret.
+Everyone who can read the history can read a reported value that isn't marked as a secret.
 :::
 ::::
 
@@ -165,13 +165,13 @@ Halogen can't tell whether a change you report is private. Mark it using `secret
 ::include[../../php/examples/shop/docs/app/ActivityLog/RotateKey.php#resources/activity-log/secret]{meta='title="app/Admin/Actions/RotateKey.php"'}
 
 :::warning
-Everyone who can read the timeline can read a reported value that isn't marked as a secret. The same goes for a column that holds one. If the column isn't hidden, encrypted or hashed, add it to the model's `#[Hidden]`.
+Everyone who can read the history can read a reported value that isn't marked as a secret. The same goes for a column that holds one. If the column isn't hidden, encrypted or hashed, add it to the model's `#[Hidden]`.
 :::
 ::::
 
 ### Recording work outside the panel
 
-A queued job writes without the panel, so it records its own entry. Call :rust[`ActivityEntry::record`]:go[`ActivityLog.Record`]:php[`ActivityLog::record`] with the panel, the record and the person who started the work:
+The panel doesn't see what a queued job writes, so the job records its own entry. Call :rust[`ActivityEntry::record`]:go[`ActivityLog.Record`]:php[`ActivityLog::record`] with the panel, the record and the person who started the work:
 
 ::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 
@@ -183,7 +183,7 @@ If the panel has [tenants](../users/tenancy.md), :rust[pass the tenant's key too
 
 ## Restoring an earlier value
 
-Your team may put back a value from the timeline. Turn this on for a resource using :rust[`restorable`]:go[`Restorable`]:php[`isRestorable`]:
+You may let your team put back a value from the history. Turn this on for a resource using :rust[`restorable`]:go[`Restorable`]:php[`isRestorable`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/restorable]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -191,16 +191,20 @@ Your team may put back a value from the timeline. Turn this on for a resource us
 
 ::include[../../php/examples/shop/docs/app/ActivityLog/OrderResource.php#resources/activity-log/restorable]{meta='title="app/Admin/OrderResource.php"'}
 
-A user who can update the order then sees **Restore** beside an entry, for one field or for all of them. The entry must hold an earlier value that can be put back. Creating or deleting a record leaves none. A preview compares the earlier values with the current ones, and your team chooses which to put back.
+A user who can update the order then sees **Restore** beside an entry, for one field or for all of them. A preview compares the earlier values with the current ones, and the user chooses which to put back. Entries about creating or deleting a record hold no earlier value, so they have no **Restore**.
 
-Restoring is a normal save. It needs permission to update the record, and it runs the validation and the [hooks](lifecycle-hooks.md). If someone edits the record after the preview opens, your team has to open it again. The restore becomes an entry of its own, which links to the entry it came from.
+Restoring is a normal save. It needs permission to update the record, and it runs the validation and the [hooks](lifecycle-hooks.md). If someone edits the record after the preview opens, the user has to open it again. The restore becomes an entry of its own, which links to the entry it came from.
 
 Some values can't be restored:
 
-- a field that isn't on the Edit form any more, or that the user can't edit
+- a field that isn't on the Edit form, or that the user can't edit
 - a masked value
 - a file or a link to another record
-- :rust[a change that an action reported, since it isn't a form field]:go[a change that an action reported, since it isn't a form field]:php[a change of a page with a form]
+- a change that an action reported, since it isn't a form field
+
+:::php
+A change of a page with a form can't be restored either.
+:::
 
 For a translated field, only the language that changed is restored.
 
@@ -228,11 +232,17 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
-Opening the page doesn't reveal everything on it. A reader only sees the entry of a record if they may list the resource:rust[, view that record and [read its history](#deciding-who-can-read-a-records-history)]:go[, view that record and [read its history](#deciding-who-can-read-a-records-history)]:php[ and view that record]. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page. A login or a [change to an account](#changes-to-an-account) belongs to no record, so give the page's ability to people who may read those.
+Someone who opens the page doesn't see every entry:
 
-:rust[If the panel has [tenants](../users/tenancy.md), the page belongs to one of them. A login, a password reset or a change to an account only appears if its user may open that tenant. It doesn't appear once the user leaves the tenant or their account is deleted. The filter by person offers the same users, and searches them by name. A link that names someone else shows no entries.]:go[If the panel has [tenants](../users/tenancy.md), the page belongs to one of them. A login, a password reset or a change to an account only appears if its user may open that tenant. It doesn't appear once the user leaves the tenant or their account is deleted. The filter by person offers the same users, and searches them by name. A link that names someone else shows no entries.]
+- For a record, they must be able to list the resource, view that record and [read its history](#deciding-who-can-read-a-records-history).
+- For a deleted record, permission to list the resource is enough.
+- For a page with a form, they need access to that page.
 
-:rust[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]:go[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]
+A login or a [change to an account](#changes-to-an-account) belongs to no record, so everyone who opens the page can read those. Only give the page's ability to people who may.
+
+If the panel has [tenants](../users/tenancy.md), the page belongs to one of them. A login, a password reset or a change to an account only appears if its user may open that tenant. It doesn't appear once the user leaves the tenant or their account is deleted. The filter by person offers the same users.
+
+If a resource uses a [custom data source](custom-data-sources.md), the source must be able to [tell a deleted record from a private one](custom-data-sources.md#telling-a-deleted-record-from-a-private-one). Otherwise, the page leaves those entries out.
 
 ### Linking to one person's entries
 
@@ -278,13 +288,13 @@ A test may check who made a change and which field it was:
 
 ## What an entry holds
 
-An entry has more than the change itself, which helps if you read the table yourself:
+If you read the table yourself, each entry has these parts:
 
 | Part | Holds |
 |---|---|
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
-| Origin | :rust[Whether the change came from the panel, the API, the assistant or an MCP client.]:go[Whether the change came from the panel, the API, the assistant or an MCP client.]:php[Whether the change came from the panel, the API or an MCP client.] |
+| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
 | Changes | Each field with its value before and after. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |

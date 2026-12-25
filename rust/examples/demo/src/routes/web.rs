@@ -22,5 +22,5 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(6));
     route.get("/read/{publication}/{slug}", posts::show);
 
-    route.fallback(async || laravel::abort(404));
+    route.fallback(posts::missing);
 }

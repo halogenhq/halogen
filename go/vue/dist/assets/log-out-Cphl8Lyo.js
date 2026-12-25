@@ -1,0 +1,1 @@
+import{Ys as e}from"./app-N-UnmJgG.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

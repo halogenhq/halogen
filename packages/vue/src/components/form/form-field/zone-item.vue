@@ -14,7 +14,7 @@ import type { FormContext } from './context';
 const { inputs, context } = defineProps<{ id: string; inputs: DateTimePicker[]; context: FormContext }>();
 const { store } = context;
 const values = useFormSelector(store, (form) => inputs.map(({ name }) => form.values[name]));
-const hidden = useFormSelector(store, () => inputs.every(({ name }) => store.getField(name).state.hidden));
+const hidden = useFormSelector(store, (_, shown) => inputs.every(({ name }) => shown.getField(name).state.hidden));
 </script>
 
 <template>

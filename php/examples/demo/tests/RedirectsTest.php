@@ -23,23 +23,23 @@ it('brings what the panel boots with', function () {
 it('keeps the old link of a post whose headline an editor changes', function () {
     actingAs(persona(Role::Editor));
     $post = Post::query()->where('publication_id', 1)->where('published', false)->firstOrFail();
-    $old = "/posts/{$post->slug}";
+    $old = "/read/forge/{$post->slug}";
 
     $post->forceFill(['title' => 'A better headline'])->save();
     $post->forceFill(['title' => 'The best headline'])->save();
 
-    expect(Redirect::query()->where('post_id', $post->id)->pluck('to_path', 'from_path')->all())->toBe([$old => '/posts/the-best-headline', '/posts/a-better-headline' => '/posts/the-best-headline']);
+    expect(Redirect::query()->where('post_id', $post->id)->pluck('to_path', 'from_path')->all())->toBe([$old => '/read/forge/the-best-headline', '/read/forge/a-better-headline' => '/read/forge/the-best-headline']);
 
     $post->forceFill(['title' => 'A better headline'])->save();
-    expect(Redirect::query()->where('from_path', '/posts/a-better-headline')->exists())->toBeFalse()
-        ->and(Redirect::query()->where('from_path', $old)->value('to_path'))->toBe('/posts/a-better-headline');
+    expect(Redirect::query()->where('from_path', '/read/forge/a-better-headline')->exists())->toBeFalse()
+        ->and(Redirect::query()->where('from_path', $old)->value('to_path'))->toBe('/read/forge/a-better-headline');
     $post->delete();
     expect(Redirect::query()->where('post_id', $post->id)->exists())->toBeFalse();
 });
 
 it("refuses a new post the readers of another's old link", function () {
     actingAs(persona(Role::Editor));
-    Redirect::query()->create(['from_path' => '/posts/autumn-party', 'to_path' => '/posts/spring-party']);
+    Redirect::query()->create(['from_path' => '/read/forge/autumn-party', 'to_path' => '/read/forge/spring-party']);
 
     postJson('/admin/forge/posts', ['title' => 'Autumn party'])->assertConflict();
     expect(Post::query()->where('slug', 'autumn-party')->exists())->toBeFalse();
@@ -47,33 +47,33 @@ it("refuses a new post the readers of another's old link", function () {
 
 it('keeps an old link as Check a link reads it', function () {
     actingAs(persona(Role::Editor));
-    post('/admin/forge/website/redirects', ['from_path' => 'https://theforge.example/posts/Old/?utm_source=x', 'to_path' => '/posts/new', 'status' => 'found'])->assertSessionHasNoErrors();
-    expect(Redirect::query()->where('from_path', '/posts/Old')->sole()->status)->toBe(Status::Found);
+    post('/admin/forge/website/redirects', ['from_path' => 'https://theforge.example/read/forge/Old/?utm_source=x', 'to_path' => '/read/forge/new', 'status' => 'found'])->assertSessionHasNoErrors();
+    expect(Redirect::query()->where('from_path', '/read/forge/Old')->sole()->status)->toBe(Status::Found);
 
-    patch('/admin/forge/website/check-link', ['link' => 'https://theforge.example/posts/Old#top'])->assertSessionHasNoErrors();
+    patch('/admin/forge/website/check-link', ['link' => 'https://theforge.example/read/forge/Old#top'])->assertSessionHasNoErrors();
     $page = get('/admin/forge/website/check-link');
     expect(array_keys((array) $page->inertiaProps('iconNodes')))->toContain('settings', 'arrow-right-left', 'search')
-        ->and($page->inertiaProps('record.answer'))->toBe('/posts/Old dẫn đến /posts/new, với mã 302');
+        ->and($page->inertiaProps('record.answer'))->toBe('/read/forge/Old dẫn đến /read/forge/new, với mã 302');
 });
 
 it('tells two old links apart that differ by case alone', function () {
     actingAs(persona(Role::Editor));
     Redirect::query()->delete();
-    foreach (['/posts/banh-mi', '/posts/Banh-mi', '/posts/bánh-mì'] as $path) {
-        Redirect::query()->create(['from_path' => $path, 'to_path' => '/posts/new']);
+    foreach (['/read/forge/banh-mi', '/read/forge/Banh-mi', '/read/forge/bánh-mì'] as $path) {
+        Redirect::query()->create(['from_path' => $path, 'to_path' => '/read/forge/new']);
     }
     $paths = fn (string $query): mixed => data_get(get("/admin/forge/website/redirects?{$query}")->inertiaProps('records'), 'data.*.from_path');
 
-    expect($paths('search=Banh'))->toBe(['/posts/Banh-mi'])
-        ->and($paths('search='.rawurlencode('bánh')))->toBe(['/posts/bánh-mì'])
-        ->and($paths('sort=from_path'))->toBe(['/posts/Banh-mi', '/posts/banh-mi', '/posts/bánh-mì']);
+    expect($paths('search=Banh'))->toBe(['/read/forge/Banh-mi'])
+        ->and($paths('search='.rawurlencode('bánh')))->toBe(['/read/forge/bánh-mì'])
+        ->and($paths('sort=from_path'))->toBe(['/read/forge/Banh-mi', '/read/forge/banh-mi', '/read/forge/bánh-mì']);
 });
 
 it('names the post that kept each link, whose title the application reads', function () {
     actingAs(persona(Role::Editor));
     $post = Post::query()->where('publication_id', 1)->firstOrFail();
     Redirect::query()->delete();
-    $kept = Redirect::query()->create(['post_id' => $post->id, 'from_path' => '/posts/old', 'to_path' => '/posts/new']);
+    $kept = Redirect::query()->create(['post_id' => $post->id, 'from_path' => '/read/forge/old', 'to_path' => '/read/forge/new']);
     Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed']);
     $page = get('/admin/forge/website/redirects')->assertOk();
 
@@ -111,14 +111,14 @@ function hooksOf(string $path, string $component): TestResponse
 it("says under a post's heading which old links lead to it", function () {
     actingAs(persona(Role::Editor));
     $post = Post::query()->where('publication_id', 1)->where('published', false)->firstOrFail();
-    $old = "/posts/{$post->slug}";
+    $old = "/read/forge/{$post->slug}";
     $post->forceFill(['title' => 'A better headline'])->save();
 
     $page = "/admin/forge/posts/{$post->id}/edit";
     get($page)->assertSee('/vendor/redirects/redirects.css', escape: false);
     expect(hookedOn($page))->toContain('RedirectsNotice', 'BrokenLinksNotice')
         ->and(hooksOf($page, 'Halogen/Resources/Edit')->json('props.renderHookProps'))->toContain([
-            'postPath' => '/posts/',
+            'postPath' => '/read/',
             'oldLinks' => [$old],
             'kept' => 'Bài đổi tên vẫn giữ liên kết :path cũ.',
             'oldLinksLead' => 'Liên kết cũ của bài này dẫn về đây: :links.',
@@ -130,8 +130,8 @@ it('counts the links that lead nowhere for the editors, who download them', func
     get('/admin/redirects/broken-links')->assertRedirect('/admin/login');
     $slug = Post::query()->where('publication_id', 1)->valueOrFail('slug');
     assert(is_string($slug));
-    Redirect::query()->create(['from_path' => '/posts/alive', 'to_path' => "/posts/{$slug}"]);
-    Redirect::query()->create(['from_path' => '/posts/rust-weekly', 'to_path' => '/posts/rust-in-2027']);
+    Redirect::query()->create(['from_path' => '/read/forge/alive', 'to_path' => "/read/forge/{$slug}"]);
+    Redirect::query()->create(['from_path' => '/read/forge/rust-weekly', 'to_path' => '/read/forge/rust-in-2027']);
 
     actingAs(persona(Role::Editor));
     expect(hooksOf('/admin/forge/website/check-link', 'Halogen/Pages/Show')->json('props.renderHookProps'))->toContain([
@@ -141,8 +141,13 @@ it('counts the links that lead nowhere for the editors, who download them', func
         'download' => 'Tải danh sách về',
     ]);
     $list = get('/admin/redirects/broken-links')->assertOk()->assertDownload('broken-links.csv');
-    expect($list->streamedContent())->toBe("from_path,to_path\n/posts/rust-weekly,/posts/rust-in-2027\n");
+    expect($list->streamedContent())->toBe("from_path,to_path\n/read/forge/rust-weekly,/read/forge/rust-in-2027\n");
 });
+
+it('follows no stored address that the form refuses', function (string $address) {
+    Redirect::query()->create(['from_path' => '/offer', 'to_path' => $address]);
+    get('/offer')->assertNotFound();
+})->with(['//elsewhere.example', '/\\elsewhere.example', "/\t/elsewhere.example", 'https://elsewhere.example']);
 
 it("leaves the broken links to the editors' eyes", function () {
     actingAs(persona(Role::Viewer));

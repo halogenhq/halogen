@@ -57,8 +57,7 @@ func postHeading(text string) func(context.Context, halogen.RecordLessPage, *mod
 // partners' feed and spreadsheet add new posts, so the archive's list has
 // neither.
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
-	label := i18n.LabelOf("Archived posts")
-	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Published more than 90 days ago")).
+	return posts.Clone().Slug("archived-posts").PluralModelLabel(i18n.LabelOf("archived posts")).NavigationLabel(i18n.LabelOf("Archived posts")).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Published more than 90 days ago")).
 		Table(postsTable).IndexHeaderActions().
 		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {

@@ -13,7 +13,7 @@ filament: Entry
 
 ## Introduction
 
-An entry shows one value of a record under a label. For example, two [text entries](text-entry.md) can show a product's name and its price:
+An entry shows one value of a record under a label. Here, two [text entries](text-entry.md) show a product's name and price:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones beside a price of $249.00."'}
 
@@ -21,13 +21,13 @@ An entry shows one value of a record under a label. For example, two [text entri
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/1]{meta='title="app/Admin/ProductResource.php"'}
 
-The methods on this page work on every kind of entry. You may use them on an [icon](icon-entry.md), an [image](image-entry.md) or a [repeatable entry](repeatable-entry.md) as well.
+The methods on this page work on every kind of entry, such as an [icon](icon-entry.md), an [image](image-entry.md) or a [repeatable entry](repeatable-entry.md).
 
 If no built-in entry fits your value, you may draw it with a [component of your own](../customization/custom-components.md).
 
 ## Changing the label
 
-By default, Halogen makes the label from the column's name. For example, `created_at` becomes "Created at". You may write another label using :rust[`label`]:go[`Label`]:php[`label`]:
+By default, Halogen makes the label from the column's name. For example, `created_at` becomes "Created at". You may write your own using :rust[`label`]:go[`Label`]:php[`label`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/2]{meta='title="src/admin/resources/products.rs" preview="An entry labelled SKU showing AUD-1001."'}
 
@@ -47,7 +47,7 @@ If the value speaks for itself, you may hide the label using :rust[`hidden_label
 
 ### Placing the label beside the value
 
-By default, the label sits above the value. The :rust[`inline_label`]:go[`InlineLabel`]:php[`inlineLabel`] method puts it on the same line:
+By default, the label sits above the value. You may put both on one line using :rust[`inline_label`]:go[`InlineLabel`]:php[`inlineLabel`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/inline-label]{meta='title="src/admin/resources/products.rs" preview="Price and Stock side by side, with $249.00 and 25 on the same line as their labels."'}
 
@@ -55,11 +55,11 @@ By default, the label sits above the value. The :rust[`inline_label`]:go[`Inline
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entries/inline-label]{meta='title="app/Admin/ProductResource.php"'}
 
-All inline labels have the same width, so the values in a column line up.
+Inline labels all have the same width, so the values line up.
 
 ## Explaining a value
 
-By default, an empty value shows a dash. You may say what the gap means using :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`]. Here, the order is still waiting to ship:
+By default, an empty value shows a dash. If the gap means something, you may say so using :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`]. Here, the order is still waiting to ship:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/3]{meta='title="src/admin/resources/orders.rs" preview="Shipped at showing Not shipped yet in muted text."'}
 
@@ -85,7 +85,7 @@ If only some people need the explanation, use :rust[`tooltip`]:go[`Tooltip`]:php
 
 ## Linking a value
 
-You may turn a value into a link using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. The function receives the record and returns the address:
+You may turn a value into a link using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Your function receives the record and returns the address:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/7]{meta='title="src/admin/resources/customers.rs" preview="An email address, ethan.carter@example.com, shown as a link."'}
 
@@ -93,7 +93,7 @@ You may turn a value into a link using :rust[`url_with`]:go[`URLFunc`]:php[`urlU
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/7]{meta='title="app/Admin/CustomerResource.php"'}
 
-Return :rust[`None`]:go[an empty string]:php[`null`] if a record has nowhere to link to.
+If a record has nowhere to link to, return :rust[`None`]:go[an empty string]:php[`null`].
 
 The address may be a path in your application or start with `https`, `http`, `mailto` or `tel`. With any other scheme, the value appears without a link. A path inside the panel opens without reloading the page.
 
@@ -107,7 +107,7 @@ To open the link in another tab, add :rust[`open_url_in_new_tab`]:go[`OpenURLInN
 
 ## Adding a button beside a value
 
-You may offer a [record action](../actions/index.md) right after the value it changes. Pass the action's :rust[type]:go[type]:php[class] to :rust[`suffix_action`]:go[`SuffixAction`]:php[`suffixAction`]. Here, your team can ship the order from its status:
+You may offer a [record action](../actions/index.md) next to the value it changes. Pass the action's :rust[type]:go[type]:php[class] to :rust[`suffix_action`]:go[`SuffixAction`]:php[`suffixAction`]. Here, your team can ship an order right beside its status:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/13]{meta='title="src/admin/resources/orders.rs" preview="A View page for order 10316 with a truck button beside its amber Pending badge."'}
 
@@ -115,7 +115,7 @@ You may offer a [record action](../actions/index.md) right after the value it ch
 
 ::include[../../php/examples/shop/docs/app/Infolists/OrderResource.php#infolists/entry-basics/13]{meta='title="app/Admin/OrderResource.php"'}
 
-An action with an icon appears as an icon button, and one without appears as a link. The button follows the same rules as an action at the top of the page. For example, it disappears if the action hides itself on this record.
+An action with an icon appears as an icon button, and one without appears as a link. It follows the same rules as an action at the top of the page. For example, if the action hides itself on this record, the button disappears.
 
 :::warning
 Add the action to the resource's :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] or :rust[`view_header_actions`]:go[`ViewHeaderActions`]:php[`viewHeaderActions`] as well. :rust[If you leave it out, the View page fails with a 500 error that names the action.]:go[If you leave it out, the panel fails to start and names the action.]:php[If you leave it out, the panel doesn't start and names the action.]
@@ -131,7 +131,7 @@ If the button should open a page, create it with :rust[`UrlAction::new`]:go[`act
 
 ### Adding a button to a section
 
-If an action concerns a group of entries, you may put it beside the [section's heading](../forms/sections.md) using :rust[`header_actions`]:go[`HeaderActions`]:php[`headerActions`]:
+If an action concerns several entries, you may put it beside the heading of their [section](../forms/sections.md) using :rust[`header_actions`]:go[`HeaderActions`]:php[`headerActions`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/19]{meta='title="src/admin/resources/orders.rs" preview="A Shipping section with a Mark as shipped button beside its heading, above Not shipped yet beside Ships to France."'}
 
@@ -159,7 +159,14 @@ Pass the classes of the resource's record actions in an array. To open a page fr
 
 ## Arranging entries in columns
 
-By default, an infolist has two columns once its container is at least 28rem wide, and one below that. A short value, such as a text, an icon, :rust[an image or a progress bar]:go[an image or a progress bar]:php[an image or a color], takes one column. An entry that may be long takes the full row: [rich text, a list or clamped text](text-entry.md), [code and key-value pairs](code-and-key-value-entries.md) and [repeated records](repeatable-entry.md). A [section](../forms/sections.md) takes the full row too.
+By default, an infolist has two columns once it is at least 28rem wide, and one column below that. A short value, such as a text, an icon, an image or a progress bar, takes one column.
+
+These take the full row, because they may be long:
+
+- [rich text, a list or clamped text](text-entry.md)
+- [code and key-value pairs](code-and-key-value-entries.md)
+- [repeated records](repeatable-entry.md)
+- a [section](../forms/sections.md)
 
 You may set the number of columns using :rust[`columns`]:go[`Columns`]:php[`columns`]. Here, three short values share a row:
 
@@ -169,7 +176,7 @@ You may set the number of columns using :rust[`columns`]:go[`Columns`]:php[`colu
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/16]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to let an entry take several columns. In this example, the name takes two and leaves one for the price:
+To let an entry take several columns, use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`]. In this example, the name takes two and leaves one for the price:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/4]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones across two columns with its price in the third."'}
 
@@ -177,7 +184,7 @@ Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to let an entry take
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/4]{meta='title="app/Admin/ProductResource.php"'}
 
-Inside a [grid, a group or a fieldset](../forms/layout.md), every entry takes one column by default. Use :rust[`column_span_full`]:go[`ColumnSpanFull`]:php[`columnSpanFull`] to give it the whole row:
+Inside a [grid, a group or a fieldset](../forms/layout.md), every entry takes one column by default. You may give it the whole row using :rust[`column_span_full`]:go[`ColumnSpanFull`]:php[`columnSpanFull`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/column-span-full]{meta='title="src/admin/resources/orders.rs" preview="Number and Total side by side above Notes across the full width."'}
 
@@ -187,7 +194,7 @@ Inside a [grid, a group or a fieldset](../forms/layout.md), every entry takes on
 
 ### Changing the layout with the width
 
-You may choose different numbers for narrow and wide containers. Pass a responsive value to :rust[`columns` and `column_span`]:go[`ResponsiveColumns` and `ResponsiveColumnSpan`]:php[`columns` and `columnSpan`]:php[, such as `['default' => 1, 'lg' => 3]`]. Here, the entries stack until the container is 32rem wide:
+You may choose different numbers for narrow and wide containers. :rust[Pass a responsive value to `columns` and `column_span`.]:go[Use `ResponsiveColumns` and `ResponsiveColumnSpan`.]:php[Pass an array of widths to `columns` and `columnSpan`.] Here, the entries stack until the container is 32rem wide:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/responsive]{meta='title="src/admin/resources/products.rs" preview="The name across two columns beside the price, and one above the other in a narrow container."'}
 
@@ -197,7 +204,7 @@ You may choose different numbers for narrow and wide containers. Pass a responsi
 
 ### Choosing a starting column and order
 
-The :rust[`column_start`]:go[`ColumnStart`]:php[`columnStart`] method counts columns from one. This example leaves the first column empty:
+You may leave a gap before an entry using :rust[`column_start`]:go[`ColumnStart`]:php[`columnStart`], which counts the columns from one. This example leaves the first column empty:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/5]{meta='title="src/admin/resources/products.rs" preview="Name in the second column and SKU in the third, with a gap before them."'}
 
@@ -205,7 +212,7 @@ The :rust[`column_start`]:go[`ColumnStart`]:php[`columnStart`] method counts col
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/5]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`column_order`]:go[`ColumnOrder`]:php[`columnOrder`] to move an entry without moving its code. Negative numbers come before the entries without an order and positive numbers come after them:
+To move an entry on screen without moving its code, use :rust[`column_order`]:go[`ColumnOrder`]:php[`columnOrder`]. Negative numbers come before the entries without an order, and positive numbers come after them:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/6]{meta='title="src/admin/resources/products.rs" preview="Name appears before SKU, which the code lists first."'}
 
@@ -255,7 +262,11 @@ If the answer depends on the record, use :rust[`visible_with`]:go[`VisibleFunc`]
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/12]{meta='title="app/Admin/OrderResource.php"'}
 
-The function runs on the server, so a hidden value never reaches the browser. :rust[The [HTTP API](../ai-and-api/http-api.md) leaves the value out of the record too. ]:go[The [HTTP API](../ai-and-api/http-api.md) leaves the value out of the record too. ]Tables and exports don't run the function. To keep a value from a user there as well, use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
+The function runs on the server, so a hidden value never reaches the browser. The [HTTP API](../ai-and-api/http-api.md) leaves the value out of the record too.
+
+:::warning
+Tables and exports don't run this function. To keep a value from a user there as well, use :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
+:::
 
 :::rust
 If the user may not list a related resource, Halogen doesn't load its records. Read such a relationship using `try_loaded` in your function.
@@ -267,7 +278,7 @@ If the user may not list a related resource, Halogen doesn't load its records. E
 
 ### Hiding a whole section
 
-You may use both methods on a section or another layout. If either check fails, the server leaves out everything inside:
+You may use both methods on a section or another layout. If either check fails, the server leaves out everything inside. Here, the margin gives away the cost, so one section protects them both:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/18]{meta='title="src/admin/resources/products.rs" preview="A Purchasing section with a cost of $118.50 and a margin of $130.50."'}
 
@@ -275,11 +286,9 @@ You may use both methods on a section or another layout. If either check fails, 
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entry-basics/18]{meta='title="app/Admin/ProductResource.php"'}
 
-A margin gives away the cost, so this section protects them together.
-
 ## Loading a section later
 
-A long page may hold values that few people read. The :rust[`lazy`]:go[`Lazy`]:php[`lazy`] method on a section waits until someone scrolls to it before asking the server for its values:
+A long page may hold values that few people read. You may load them only when someone scrolls to their section, using :rust[`lazy`]:go[`Lazy`]:php[`lazy`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/17]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones above a Search engines section with gray bars in place of its entries."'}
 
@@ -291,7 +300,7 @@ While the entries load, the section shows gray bars in their place. If a lazy se
 
 ## Using an entry in a form
 
-You may put an entry between the fields of a [form](../forms/index.md). The form doesn't validate or save it. Here, your team sees when the order was placed while they edit its number:
+You may put an entry between the fields of a [form](../forms/index.md). The form shows it, but doesn't validate or save it. Here, your team sees when the order was placed while they edit its number:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/21]{meta='title="src/admin/resources/orders.rs" preview="An edit page with an order number of 10263 above Placed, Nov 14, 2026, 9:30 AM."'}
 
@@ -299,9 +308,9 @@ You may put an entry between the fields of a [form](../forms/index.md). The form
 
 ::include[../../php/examples/shop/docs/app/Infolists/Placed/OrderResource.php#infolists/entry-basics/21]{meta='title="app/Admin/OrderResource.php"'}
 
-The create page has no record to read, so every entry shows its placeholder there. The example leaves the entry out of that page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
+The create page has no record to read, so an entry shows its placeholder there. That's why the example leaves the entry out of that page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
 
-If it's shorter to say where the entry belongs, use :rust[`visible_on`]:go[`VisibleOn`]:php[`visibleOn`]. :rust[Call either method once for each page.]:go[You may pass several pages to either method.]:php[You may pass several pages to either method.]
+If it's shorter to say where the entry belongs, use :rust[`visible_on`]:go[`VisibleOn`]:php[`visibleOn`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/visible-on]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -309,22 +318,31 @@ If it's shorter to say where the entry belongs, use :rust[`visible_on`]:go[`Visi
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entries/visible-on]{meta='title="app/Admin/OrderResource.php"'}
 
-If you calculate the value, give the entry a name that no field of the form uses. A form accepts these entries:
+:rust[Call either method once for each page.]:go[You may pass several pages to either method.]:php[You may pass several pages to either method.]
 
-- a [text entry](text-entry.md) with a stored or calculated value:go[, or with a field of a related record]
-- an [icon entry](icon-entry.md), :rust[a [color entry](color-and-progress-entries.md) and a [progress entry](color-and-progress-entries.md)]:go[a [color entry](color-and-progress-entries.md) and a [progress entry](color-and-progress-entries.md)]:php[a [color entry](color-and-progress-entries.md), an [image entry](image-entry.md) and a [file entry](file-entry.md)] with a stored value
-- a [code entry](code-and-key-value-entries.md) and a [key-value entry](code-and-key-value-entries.md)
+If you calculate the value, give the entry a name that no field of the form uses.
+
+A form only takes an entry that shows the record's own value:
 
 :::rust
-Images, sparklines, repeatable entries, related records and loaded values need an infolist, and the compiler rejects them in a form. An entry with a suffix action, `visible_for` or `visible_with` needs one too. If a form holds such an entry, the panel fails to start.
+- a [text entry](text-entry.md) with a stored or calculated value
+- an [icon entry](icon-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
+
+The compiler rejects images, files, sparklines, repeatable entries, related records and loaded values in a form. An entry with a suffix action, `visible_for` or `visible_with` needs an infolist too. If a form holds one of those, the panel fails to start.
 :::
 
 :::go
-Images, sparklines, repeatable entries, related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
+- a [text entry](text-entry.md) with a stored or calculated value, or with the value of a [plugin](text-entry.md#loading-a-value-from-another-service)
+- an [icon entry](icon-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
+
+Images, files, sparklines, repeatable entries, related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
 :::
 
 :::php
-Related records, counts and sums need an infolist. So does an entry with a suffix action or `visibleUsing`. If a form holds one of these, the panel doesn't start.
+- a [text entry](text-entry.md) with a stored or calculated value
+- an [icon](icon-entry.md), [image](image-entry.md) or [file entry](file-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
+
+Related records, counts, sums and trends need an infolist. So does an entry with a suffix action or `visibleUsing`. If a form holds one of these, the panel doesn't start.
 :::
 
 To hide an entry of a form from some users, call :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] on the section around it.

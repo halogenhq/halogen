@@ -14,58 +14,58 @@ api:
   go: halogenhq.dev/halogen.Resource
 ---
 
-A resource gives your team a set of pages for managing records. Suppose a customer calls to correct their email address. :rust[Your team can find them by name and check how many orders they've placed.]:go[Your team can find them by name and check how many orders they've placed.]:php[Your team can find them by name and check which country they live in.]
+A resource gives your team pages to list, create, edit and delete the records of a model. :rust[Your team can find them by name and check how many orders they've placed.]:go[Your team can find them by name and check how many orders they've placed.]:php[Your team can find them by name and check which country they live in.]
 
-The :rust[`table`]:go[`Table`]:php[`table`] method defines what appears in the list, and the :rust[`form`]:go[`Form`]:php[`form`] method defines what your team may enter:
+The :rust[`table`]:go[`Table`]:php[`table`] method lists the columns your team sees. The :rust[`form`]:go[`Form`]:php[`form`] method lists the fields they fill in:
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a search box and sortable Name, Country and Orders columns."'}
 
 ::include[../../go/examples/shop/docs/resources/index/admin/customers.go#resources/index/2]{meta='title="admin/customers.go"'}
 
 :::rust
-The table shows the number of orders beside each customer. The form asks for the customer's name, email address and country. Changing an email address leaves the customer's orders alone.
+The table shows how many orders each customer has. The form asks for a name, an email address and a country.
 :::
 
 :::go
-The table shows the number of orders beside each customer. The form asks for the customer's name, email address and country. Changing an email address leaves the customer's orders alone.
+The table shows how many orders each customer has. The form asks for a name, an email address and a country.
 :::
 
 :::php
 ::include[../../php/examples/shop/docs/app/Resources/CustomerResource.php#resources/index/create-a-resource-3]{meta='title="app/Admin/CustomerResource.php"'}
 
-The table shows when each customer joined. The form asks for their name, email address, phone number and country. Changing an email address leaves the customer's orders alone.
+The table shows when each customer joined. The form asks for a name, an email address, a phone number and a country.
 :::
 
 :::rust
-The `#[halogen::resource]` attribute declares `CustomerResource` for you. Set `model` to the model's type and `policy` to its [policy](../users/policies.md). The `user` argument defaults to `crate::models::User`. Put the methods Halogen calls in `ResourceHooks` and your own methods in a separate `impl`.
+Pass your model and its [policy](../users/policies.md) to the `#[halogen::resource]` attribute, which declares `CustomerResource` for you. If your panel's users aren't `crate::models::User`, pass their type as `user`. Methods that Halogen calls go in `ResourceHooks`. Put your own methods in a separate `impl`.
 
-Each field takes a column such as `Customer::email`. The compiler checks that the field accepts the column's type.
+Each field takes a column, such as `Customer::email`. The compiler checks that the field can hold the column's type.
 :::
 
 :::go
-Call `halogen.For` once with the type of user who signs in to your panel. Pass the model to `NewResource` and its [policy](../users/policies.md) to `Policy`.
+Call `halogen.For` once, with the type of user who signs in to your panel. Pass the model to `NewResource` and its [policy](../users/policies.md) to `Policy`.
 
-Halogen passes an instance of the model to your form and table functions. Use pointers to its fields, such as `&c.Email`. Halogen matches each pointer to a column when the panel boots.
+Your form and table functions receive the model. Give each field and column a pointer to one of its fields, such as `&c.Email`. Halogen finds the matching column when the panel boots.
 :::
 
 :::php
-Set `$model` to the class of the model. Laravel finds its [policy](../users/policies.md) as it does elsewhere in your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
+Set `$model` to the class of your model. Laravel finds its [policy](../users/policies.md) as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
 
-Halogen passes your form and table the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan and your editor which model it is. They then report a column that doesn't exist, or a field that doesn't accept its type.
+Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan and your editor which model it is, so they can report a column that doesn't exist or a field that can't hold its type.
 :::
 
-If another system keeps the records, you may use a [record store](custom-data-sources.md) instead of a model.
+If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
 
 ## Generating a resource
 
-If you already have a model, Halogen can write the resource for you. Run your migrations, then run this command in your application directory:
+If you already have a model, Halogen can write its resource for you. Run your migrations, then run this command in your application directory:
 
 :::rust
 ```sh
 laravel make:halogen-resource Customer --generate
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and an empty table.
+With `--generate` (`-G`), Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. Without this option, the form and the table start empty.
 :::
 
 :::go
@@ -73,7 +73,7 @@ With `--generate` (`-G`), Halogen reads the model and its database table. It cho
 laravel make:halogen-resource Customer --generate
 ```
 
-With `--generate` (`-G`), Halogen reads the model and its database table. It chooses fields, columns and filters, and writes [relation managers](managing-relationships.md) for the collections it recognizes. Without this option, you start with an empty form and a table that only shows the ID.
+With `--generate` (`-G`), Halogen reads the model and its database table to choose the fields, columns and filters. It also writes [relation managers](managing-relationships.md) for the related records it can list. Without this option, the form starts empty and the table only shows the ID.
 :::
 
 :::php
@@ -81,57 +81,57 @@ With `--generate` (`-G`), Halogen reads the model and its database table. It cho
 php artisan make:halogen-resource Customer
 ```
 
-Halogen reads the model and its database table, and chooses the fields, the columns and the filters. If it leaves a column out, it tells you why. Then [add the resource to your panel](#registering-the-resource).
+Halogen reads the model and its database table to choose the fields, columns and filters. If it leaves a column out, it tells you why. Then [add the resource to your panel](#registering-the-resource).
 :::
 
 :::rust
-Halogen follows the modules in `src/lib.rs`. If your model lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model` or answer the prompt.
+Halogen looks for your model in the modules of `src/lib.rs`. If it lives elsewhere, pass its file with `--path`. You may also give the model's name with `--model`, or answer the prompt.
 
-Review the generated tests along with the resource. Use `--force` (`-F`) only if you want to overwrite the files.
+The command writes tests too, so review them with the resource. Files that already exist are only overwritten if you pass `--force` (`-F`).
 :::
 
 :::go
-Give the name of a model in the `models` package. By default, the command writes the resource in `admin`. You may choose another package with `--dir`.
+Give the name of a model in your `models` package. The command writes the resource in the `admin` package. You may choose another one with `--dir`.
 :::
 
 :::php
-By default, the command writes the resource in `app/Admin`, for the `admin` panel. You may name another panel with `--panel`. Use `--force` only if you want to overwrite the file.
+The command writes the resource in `app/Admin`, for the `admin` panel. You may name another panel with `--panel`. A resource that already exists is only overwritten if you pass `--force`.
 :::
 
 :::rust
-To generate a resource for each model that doesn't have one, leave out the model name:
+To generate a resource for every model that doesn't have one, leave out the name and pass `--all`:
 
 ```sh
 laravel make:halogen-resource --all --generate
 ```
 
-For a single model, you may choose how to identify each record. For example, if customers often share a name, use their email address:
+Halogen names each record by its `name` or `title` column. To use another one, such as the email address, pass it with `--record-title-attribute`:
 
 ```sh
 laravel make:halogen-resource Customer --generate --record-title-attribute email
 ```
 
-Add `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, `--simple` opens it [in a modal](listing-records.md#simple-resources).
+Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).
 :::
 
 :::go
-To generate a resource for each model that doesn't have one, leave out the model name:
+To generate a resource for every model that doesn't have one, leave out the name and pass `--all`:
 
 ```sh
 laravel make:halogen-resource --all --generate
 ```
 
-For a single model, you may choose how to identify each record. For example, if customers often share a name, use their email address:
+Halogen names each record by its `name` or `title` column. To use another one, such as the email address, pass it with `--record-title-attribute`:
 
 ```sh
 laravel make:halogen-resource Customer --generate --record-title-attribute email
 ```
 
-Add `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, `--simple` opens it [in a modal](listing-records.md#simple-resources).
+Pass `--view` to give [viewing a record](viewing-records.md) its own policy check. If the form is short, pass `--simple` to open it [in a modal](listing-records.md#simple-resources).
 :::
 
 :::php
-If the table has a `name` or a `title`, the resource shows it as the [title of each record](labels-and-urls.md#name-individual-records).
+If the table has a `name` or a `title` column, the resource uses it as the [title of each record](labels-and-urls.md#name-individual-records).
 :::
 
 :::rust
@@ -141,11 +141,11 @@ If the model already has a policy without a `view` method, the command prints on
 ### Reviewing the policy
 
 :::rust
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. It only has the abilities that a resource always needs, and `view` with `--view`. Decide [who may do what](../users/policies.md), and add an optional ability such as `replicate`, before you deploy.
+If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `view` if you passed `--view`. Add the optional ones you want, such as `replicate`.
 :::
 
 :::go
-If the model has no policy, the command writes one that lets everyone in your panel manage every record. It only has the abilities that a resource always needs, and `view` with `--view`. Decide [who may do what](../users/policies.md), and add an optional ability such as `Replicate`, before you deploy.
+If the model has no policy, the command writes one that lets everyone in your panel manage every record. Before you deploy, decide [who may do what](../users/policies.md). The policy only has the abilities that every resource needs, plus `View` if you passed `--view`. Add the optional ones you want, such as `Replicate`.
 :::
 
 :::php
@@ -154,16 +154,16 @@ If the model has no policy, the command writes one that refuses everything. Nobo
 
 ### Reviewing the form and table
 
-Decide which values your team may read and which they may change. Leave private values out of the table and form. Check the required fields, length limits and unique values against the rules of your store.
+Check what the command chose. Remove any value that your team shouldn't see or change. Then compare the required fields, length limits and unique values with your own rules.
 
 :::rust
-For example, the customer resource may also let your team change a phone number and review orders:
+A generated customer resource may look like this:
 
 ::include[../../rust/examples/shop/docs/resources/src/index.rs#resources/index/create-a-resource-3]{meta='title="src/admin/resources/customers.rs"'}
 :::
 
 :::go
-For example, the customer resource may also let your team change a phone number and review orders:
+A generated customer resource may look like this:
 
 ::include[../../go/examples/shop/docs/resources/index/create-a-resource/admin/customers.go#resources/index/create-a-resource-3]{meta='title="admin/customers.go"'}
 :::
@@ -178,23 +178,23 @@ Use the :rust[`resource`]:go[`Resources`]:php[`resources`] method to add the res
 
 ::include[../../php/examples/shop/docs/app/Resources/AdminPanelProvider.php#resources/index/create-a-resource-4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Sign in as someone who may list customers and open `/admin/customers`. The [resource query](../users/authorization.md) limits the records your team can reach. The policy decides what each user may do with them.
+Sign in as someone who may list customers and open `/admin/customers`. The policy decides what each user may do with a customer. To limit which customers they can reach at all, change the [resource query](../users/authorization.md).
 
 ## Choosing what each page shows
 
-Halogen sends the [schema and values](../getting-started/how-it-works.md) for each page to the same renderer. You may change the table or form in one place and see the result wherever the resource uses it.
+You declare the form and the table once, and each page uses them:
 
 - On the [list](listing-records.md), your team can search, sort and act on several records together.
-- [Create](creating-records.md) and [Edit](editing-records.md) share a form. [View](viewing-records.md) shows it read-only unless you supply an infolist.
+- [Create](creating-records.md) and [Edit](editing-records.md) share the form. [View](viewing-records.md) shows it read-only, unless you give it an infolist.
 - You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).
 
-If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
+To help your team find a record in other ways, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md), or [export](exporting.md) and [import](importing.md) records.
 
 ### Leaving out pages
 
-Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
+Sometimes a resource doesn't need every page. For example, your team adds photos on the product form, so a list of photos only needs to show the files and let an admin delete them.
 
-:rust[Use `without_create_page` and `without_edit_page` to leave out the two forms.]:go[Use `WithoutCreatePage` and `WithoutEditPage` to leave out the two forms.]:php[Return `false` from `hasCreatePage` and `hasEditPage` to leave out the two forms.] If the list shows everything your team needs, you may leave out View with :rust[`without_view_page`]:go[`WithoutViewPage`]:php[`hasViewPage`] too:
+:rust[Use `without_create_page` and `without_edit_page` to leave out the two forms.]:go[Use `WithoutCreatePage` and `WithoutEditPage` to leave out the two forms.]:php[Return `false` from `hasCreatePage` and `hasEditPage` to leave out the two forms.] If the list already shows everything, you may leave out the View page with :rust[`without_view_page`]:go[`WithoutViewPage`]:php[`hasViewPage`] too:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
@@ -202,7 +202,9 @@ Suppose your team adds and replaces photos on the product form. A [record store]
 
 ::include[../../php/examples/shop/docs/app/Stores/PhotoResource.php#resources/record-stores/2]{meta='title="app/Admin/PhotoResource.php"'}
 
-A resource with its own model takes the same three :rust[options]:go[options]:php[methods]. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's :rust[`view`]:go[`View`]:php[`view`] still decides who sees a record's private files and its other pages.
+This resource reads its photos from a [record store](custom-data-sources.md), but a resource with a model takes the same three :rust[options]:go[options]:php[methods].
+
+Without an Edit page, choosing a row opens the View page. An [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's :rust[`view`]:go[`View`]:php[`view`] ability still decides who may open a record's private files and its other pages.
 
 If you list actions yourself, leave out those that open a missing page. :rust[The panel doesn't start with one.]:go[The panel doesn't start with one.]:php[The panel's test fails with one.]
 

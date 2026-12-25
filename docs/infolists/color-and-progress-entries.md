@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A color entry shows a swatch beside a CSS color. A progress entry shows a number beside a bar. For example, the shop shows the colors a product comes in and how full its shelf is.
+A color entry shows a swatch beside a CSS color. A progress entry shows a number beside a bar. For example, a product's page may show the colors it comes in and how full its shelf is.
 
 ## Showing colors
 
@@ -27,7 +27,7 @@ Pass a field that holds one color or a list to :rust[`ColorEntry::new`]:go[`entr
 
 ::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/color-entry-1]{meta='title="app/Admin/ProductResource.php"'}
 
-Each color is text such as `#1d4ed8`. The code beside the swatch helps your team tell similar shades apart.
+Each color is text such as `#1d4ed8`. The entry shows this code beside the swatch, so your team can tell similar shades apart.
 
 :::rust
 The compiler rejects a column that holds something else, such as a stock count:
@@ -47,7 +47,9 @@ The panel doesn't start if the column holds something else, such as a stock coun
 
 ### Copying the colors
 
-You may add a copy button using :rust[`copyable`]:go[`Copyable`]:php[`copyable`]. It copies every color, separated by a comma and a space. By default, the swatches stay on one line, so this example also lets them continue on another using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
+You may add a copy button using :rust[`copyable`]:go[`Copyable`]:php[`copyable`]. It copies every color, separated by a comma and a space.
+
+By default, the swatches stay on one line. You may let them continue on another using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/color-and-progress-entries/copyable]{meta='title="src/admin/resources/products.rs" preview="Three swatches and their codes beside a copy button."'}
 
@@ -67,7 +69,7 @@ Suppose a shelf holds 100 units. Pass the stock to :rust[`ProgressEntry::new`]:g
 
 ::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/progress-entry-1]{meta='title="app/Admin/ProductResource.php"'}
 
-The bar stops at either end, while the text keeps the actual number. Every progress entry needs a maximum, and a fixed one must be greater than zero.
+Every progress entry needs a maximum, and a fixed one must be greater than zero. If the value goes past either end, the bar stops there and the text keeps the actual number.
 
 :::rust
 The value has to be a number. For example, the compiler rejects a product's status:
@@ -103,7 +105,7 @@ If the maximum depends on the record in another way, use :rust[`max_with`]:go[`M
 
 ::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/progress-entry-4]{meta='title="app/Admin/ProductResource.php"'}
 
-Return :rust[`None`]:go[`0`]:php[`null`] to show the number without a bar.
+To show the number without a bar, return :rust[`None`]:go[`0`]:php[`null`].
 
 :::warning
 Everyone who sees the bar can read its maximum. If you calculate it from a private value, restrict the entry using :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
@@ -123,7 +125,7 @@ In this example, the bar starts red, turns amber at 20% and green at 50%:
 
 Halogen uses the highest threshold that the number reaches. :go[Each `table.ProgressThreshold` pairs a percentage with a color.]
 
-Sometimes a full bar is bad news, such as a cost that reaches the price. The :rust[`lower_is_better`]:go[`LowerIsBetter`]:php[`lowerIsBetter`] method warns from 75% and shows the danger color from 100%:
+Sometimes a full bar is bad news, such as a cost that reaches the price. In that case, use :rust[`lower_is_better`]:go[`LowerIsBetter`]:php[`lowerIsBetter`]. The bar shows a warning from 75% and the danger color from 100%:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/color-and-progress-entries/lower-is-better]{meta='title="src/admin/resources/products.rs" preview="An amber bar, four fifths full, beside 199 of 249."'}
 
@@ -133,7 +135,7 @@ Sometimes a full bar is bad news, such as a cost that reaches the price. The :ru
 
 ### Measuring related records
 
-You may measure how many related records there are. If the shop thanks a customer for their tenth order, use :rust[`ProgressEntry::count`]:go[`entries.NewCountProgressEntry`]:php[`ProgressEntry::count`]:
+You may measure how many related records there are using :rust[`ProgressEntry::count`]:go[`entries.NewCountProgressEntry`]:php[`ProgressEntry::count`]. Here, the shop thanks a customer for their tenth order:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-6]{meta='title="src/admin/resources/customers.rs" preview="A Loyalty bar beside 7 of 10."'}
 
@@ -153,7 +155,7 @@ If the reward depends on what they spend, use :rust[`ProgressEntry::sum`]:go[`en
 The model needs a field for each result. Tag them `model:"count"` and `model:"sum=orders.total"`.
 :::
 
-Both only work in an infolist, because a form doesn't load related records. Halogen only counts the records the user may list.
+Both only work in an infolist, because a form doesn't load related records. If the panel has a resource for the related records, Halogen only counts those the user may list.
 
 ## Available methods
 

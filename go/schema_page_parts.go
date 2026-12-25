@@ -315,12 +315,11 @@ func (pg *schemaPage) showParts(p *panel, r *web.Request, data any, operation sc
 			page.SubmitLabel = &label
 		}
 	}
-	header, err := actionSchema(r, pg.boundHeader)
-	if err != nil {
+	var err error
+	if props.ActionStates, err = headerActionStates(p, r, pg.boundHeader); err != nil {
 		return nil, err
 	}
-	page.HeaderActions = header
-	if props.ActionStates, err = headerActionStates(p, r, pg.boundHeader); err != nil {
+	if page.HeaderActions, err = headerSchema(r, pg.boundHeader, props.ActionStates); err != nil {
 		return nil, err
 	}
 	props.ActionBadges = actionBadges(pg.boundHeader, props.ActionStates)

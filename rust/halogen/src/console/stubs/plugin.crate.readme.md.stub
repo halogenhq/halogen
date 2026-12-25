@@ -1,51 +1,32 @@
-# {{ name }}
+# Halogen {{ title }} for Laravel Rust
 
-The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+The {{ title }} plugin for your [Halogen](https://halogenhq.dev) panel.
 
-## Installation
-
-Add the crate to your application:
+## Install
 
 ```shell
 cargo add {{ name }}
 ```
 
-Then add the plugin to the panel, in `src/admin/mod.rs`:
+Add the plugin to the panel, in `src/admin/mod.rs`:
 
 ```rust
 Panel::new(AdminPolicy::view_panel)
     .plugin::<{{ lib }}::{{ plugin }}>()
 ```
-
-The panel brings the plugin's service provider, `{{ plugin }}ServiceProvider`, so the application lists no provider of it.
-
-## Configuration
-
-Each field of `{{ plugin }}Config` reads the environment variable that its `#[env(..)]` names, such as `{{ env }}_ENABLED`.
 {{ readme_database }}
+The plugin registers its own service provider, so don't add it yourself.
+
 ## Compatibility
 
 | halogen | {{ name }} |
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
-The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+## Help
 
-## Development
-
-`dist` and `resources/js` are copies of what `ui` builds. The tests run on SQLite, or on the database that `DATABASE_URL` names:
-
-```shell
-cd rust
-cargo clippy --all-targets --features database-sqlite -- -D warnings
-cargo test
-DATABASE_URL=postgres://127.0.0.1/{{ snake }} cargo test{{ readme_engines }}
-```
-
-halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take {{ readme_drivers }} from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
+Ask a question or report a bug in the [repository](../README.md#help). Report a vulnerability [privately](../SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+[MIT](LICENSE)

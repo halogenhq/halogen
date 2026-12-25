@@ -1,0 +1,1 @@
+   - **Go:** remove any `replace` from `go/go.mod`. The workflow tags the module `go/v1.2.3`, which `go get` reads.

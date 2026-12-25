@@ -1,58 +1,58 @@
 {
-  "_map-link-BEiOT2lF.js": {
-    "file": "map-link-BEiOT2lF.js",
+  "_map-link-BVHPfRbY.js": {
+    "file": "map-link-BVHPfRbY.js",
     "name": "map-link"
   },
-  "_place-link-DfJrj3F7.js": {
-    "file": "place-link-DfJrj3F7.js",
+  "_place-link-DIaUtWkz.js": {
+    "file": "place-link-DIaUtWkz.js",
     "name": "place-link",
     "imports": [
-      "_map-link-BEiOT2lF.js"
+      "_map-link-BVHPfRbY.js"
     ]
   },
-  "resources/svelte/components/location-column.svelte": {
-    "file": "location-column-BAzGaewU.js",
+  "svelte/components/location-column.svelte": {
+    "file": "location-column-D_zfLOL6.js",
     "name": "location-column",
-    "src": "resources/svelte/components/location-column.svelte",
+    "src": "svelte/components/location-column.svelte",
     "isDynamicEntry": true,
     "imports": [
-      "_map-link-BEiOT2lF.js"
+      "_map-link-BVHPfRbY.js"
     ]
   },
-  "resources/svelte/components/location-entry.svelte": {
-    "file": "location-entry-BMBxGuhU.js",
+  "svelte/components/location-entry.svelte": {
+    "file": "location-entry-CrBIiIqh.js",
     "name": "location-entry",
-    "src": "resources/svelte/components/location-entry.svelte",
+    "src": "svelte/components/location-entry.svelte",
     "isDynamicEntry": true,
     "imports": [
-      "_place-link-DfJrj3F7.js"
+      "_place-link-DIaUtWkz.js"
     ]
   },
-  "resources/svelte/components/map-picker.svelte": {
-    "file": "map-picker-DS8FLTdx.js",
+  "svelte/components/map-picker.svelte": {
+    "file": "map-picker-gpkW6XY8.js",
     "name": "map-picker",
-    "src": "resources/svelte/components/map-picker.svelte",
+    "src": "svelte/components/map-picker.svelte",
     "isDynamicEntry": true
   },
-  "resources/svelte/components/next-meetup.svelte": {
-    "file": "next-meetup-DN9v8yEd.js",
+  "svelte/components/next-meetup.svelte": {
+    "file": "next-meetup-BuVs0SEW.js",
     "name": "next-meetup",
-    "src": "resources/svelte/components/next-meetup.svelte",
+    "src": "svelte/components/next-meetup.svelte",
     "isDynamicEntry": true,
     "imports": [
-      "_place-link-DfJrj3F7.js"
+      "_place-link-DIaUtWkz.js"
     ]
   },
-  "resources/svelte/halogen-extensions.ts": {
+  "svelte/halogen-extensions.ts": {
     "file": "extensions.js",
     "name": "halogen-extensions",
-    "src": "resources/svelte/halogen-extensions.ts",
+    "src": "svelte/halogen-extensions.ts",
     "isEntry": true,
     "dynamicImports": [
-      "resources/svelte/components/map-picker.svelte",
-      "resources/svelte/components/location-column.svelte",
-      "resources/svelte/components/location-entry.svelte",
-      "resources/svelte/components/next-meetup.svelte"
+      "svelte/components/map-picker.svelte",
+      "svelte/components/location-column.svelte",
+      "svelte/components/location-entry.svelte",
+      "svelte/components/next-meetup.svelte"
     ]
   }
 }

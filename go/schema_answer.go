@@ -227,7 +227,10 @@ type schemaAnswer struct {
 	ToolbarActions []actionAnswer      `json:"toolbarActions,omitempty"`
 	Added          shownAdditions      `json:"added"`
 	// UnshownSearch labels what the search looks in that no column shows.
-	UnshownSearch []string      `json:"unshownSearch,omitempty"`
+	UnshownSearch []string `json:"unshownSearch,omitempty"`
+	// Whether the user may export and import.
+	Exports       bool          `json:"exports,omitzero"`
+	Imports       bool          `json:"imports,omitzero"`
 	ExportLabels  []string      `json:"exportLabels,omitempty"`
 	ImportLabels  []string      `json:"importLabels,omitempty"`
 	ExportOptions *actionAnswer `json:"exportOptions,omitempty"`
@@ -336,6 +339,12 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
 		return nil, err
 	}
+	if answer.Exports, err = view.offersTransfer(ctx, bind.BuiltinExport, d.export != nil); err != nil {
+		return nil, err
+	}
+	if answer.Imports, err = view.offersTransfer(ctx, bind.BuiltinImport, d.imports != nil); err != nil {
+		return nil, err
+	}
 	if err := answer.transfers(ctx, d); err != nil {
 		return nil, err
 	}
@@ -345,18 +354,45 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 })
 
 func (a *schemaAnswer) transfers(ctx context.Context, d declaration) (err error) {
-	if d.export != nil {
+	if a.Exports {
 		a.ExportLabels = d.export.Labels(ctx)
 		if a.ExportOptions, err = answerOptions(ctx, d.export.Options); err != nil {
 			return err
 		}
 	}
-	if d.imports != nil {
+	if a.Imports {
 		a.ImportLabels = d.imports.InLocales(available(a.Locales)).Labels(ctx)
 		a.ImportOptions, err = answerOptions(ctx, d.imports.Options)
 	}
 
 	return err
+}
+
+func (view schemaView) offersTransfer(ctx context.Context, builtin bind.Builtin, declared bool) (bool, error) {
+	// Without a user, the schema is the one that the resource declares.
+	if !declared || view.user == nil {
+		return declared, nil
+	}
+
+	if !view.resource.placesTransfer(builtin) {
+		return false, nil
+	}
+
+	return isAllowed(view.resource.authorizeTransfer(ctx, builtin))
+}
+
+// Whether a page or the toolbar holds the action that opens the dialog. A relation manager's header holds its own.
+func (r *resource) placesTransfer(builtin bind.Builtin) bool {
+	if r.relation != nil {
+		return true
+	}
+	for place := range places {
+		if slices.ContainsFunc(bind.Actions(r.resolved.actions.bound[place]), func(action *bind.Action) bool { return action.Builtin == builtin }) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func answerOptions(ctx context.Context, options *bind.DialogOptions) (*actionAnswer, error) {
@@ -416,14 +452,14 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if answer.ReadOnly {
 		declared.Table = readOnlyTable(declared.Table)
 	}
-	if d.export != nil {
+	if answer.Exports {
 		sheet := d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)
 		declared.Table.Exporter = new(d.export.Schema(sheet.InLocales(d.translatedColumns, available(answer.Locales))))
 		if declared.Table.Exporter.Options, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
 			return schema.Resource{}, err
 		}
 	}
-	if d.imports != nil {
+	if answer.Imports {
 		declared.Table.Importer = new(d.imports.InLocales(available(answer.Locales)).Schema(answer.ImportLabels))
 		if declared.Table.Importer.Options, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
 			return schema.Resource{}, err

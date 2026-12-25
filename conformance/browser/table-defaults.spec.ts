@@ -67,7 +67,7 @@ async function fillComment(page: Page, name: string) {
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
 }
 
-test('create another, default sorts and row prefetch', async ({ page, context, run }) => {
+test('create another, default sorts and row prefetch', async ({ page, context, run, errors }) => {
     await page.goto('/admin/login');
     await submitLogin(page);
     await page.waitForURL('/admin/forge');
@@ -152,6 +152,8 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await records(posts(page)).first().waitFor();
     // The sidebar's badges and the header widget would otherwise answer after the cookies go, with the session's again.
     await page.waitForLoadState('networkidle');
+    // The page's realtime connection may still ask for its channels, as a guest.
+    errors.allow(/status of 401/);
     await context.clearCookies();
     const guestPrefetch = page.waitForResponse((response) => isPrefetch(response.request()));
     await rowLink(page, second).dispatchEvent('mousedown');

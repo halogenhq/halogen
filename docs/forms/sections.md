@@ -21,7 +21,7 @@ A section groups fields that belong together under a heading. For example, you m
 
 The :rust[`description`, `icon` and `columns`]:go[`Description`, `Icon` and `Columns`]:php[`description`, `icon` and `columns`] are optional. Without columns, each field takes a full row.
 
-If a form has too many sections to scroll through, split it into [tabs](#tabs). If your team should answer in a certain order, use a [wizard](#wizard). All three only arrange fields, and the record is saved in the same way.
+If a form has too many sections to scroll through, you may split it into [tabs](#tabs). If your team should answer in a certain order, use a [wizard](#wizard). Sections, tabs and steps only arrange fields. They don't change how the record is saved.
 
 ## Changing how a section looks [#section-and-fieldset]
 
@@ -35,7 +35,7 @@ On a wide page, you may place the heading to the left of the fields using :rust[
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/4]{meta='title="app/Admin/CustomerResource.php"'}
 
-The heading stands on the page, and the fields are in a card of at most 48rem beside it. If the section is narrower than 48rem, the heading moves above the card.
+The fields sit in a card of up to 48rem, and the heading stands beside it on the page. If the section itself is narrower than 48rem, the heading moves above the card.
 
 In such a section, a [toggle](toggle.md) that takes the full width becomes a row of the card, with its switch at the end.
 
@@ -63,7 +63,7 @@ You may place a section inside another one. The inner section is drawn without a
 
 ## Folding a section
 
-You may let your team fold a section they don't need using :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`]. Add :rust[`persist_collapsed`]:go[`PersistCollapsed`]:php[`persistCollapsed`] to keep it folded the next time they open the page:
+You may let your team fold a section they don't need using :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`]. To keep it folded the next time they open the page, add :rust[`persist_collapsed`]:go[`PersistCollapsed`]:php[`persistCollapsed`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/7]{meta='title="src/admin/resources/customers.rs" preview="An open Contact section with an arrow to fold it."'}
 
@@ -81,9 +81,9 @@ To start with the section folded, use :rust[`collapsed`]:go[`Collapsed`]:php[`co
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/8]{meta='title="app/Admin/CustomerResource.php"'}
 
-Both :rust[`collapsed` and `persist_collapsed`]:go[`Collapsed` and `PersistCollapsed`]:php[`collapsed` and `persistCollapsed`] also let the user fold and open the section. The fields of a folded section are still saved. If one of them has an error, the section opens.
+If you call :rust[`collapsed` or `persist_collapsed`]:go[`Collapsed` or `PersistCollapsed`]:php[`collapsed` or `persistCollapsed`], you don't need :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] as well. The fields of a folded section are still saved. If one of them has an error, the section opens.
 
-In an [infolist](../infolists/entries.md), a section may also wait to load its values until it comes into view, using :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. A form can't use this method.:go[ If one does, the panel doesn't start.]:php[ If one does, the panel doesn't start.]
+In an [infolist](../infolists/entries.md), a section may also wait to load its values until it scrolls into view, using :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. A form can't use this method.:go[ If it does, the panel doesn't start.]:php[ If it does, the panel doesn't start.]
 
 ## Adding buttons to a section
 
@@ -107,11 +107,11 @@ The :rust[`footer_actions`]:go[`FooterActions`]:php[`footerActions`] method plac
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/14]{meta='title="app/Admin/OrderResource.php"'}
 
-The button only appears on the edit page. Changes elsewhere in the form stay there, unsaved. [Editing records](../resources/editing-records.md#saving-one-section) shows the button and explains what happens on the server.
+The button only appears on the edit page. Changes elsewhere in the form stay there, unsaved. To see the button and what happens on the server, read [saving one section](../resources/editing-records.md#saving-one-section).
 
 ## Framing fields without a heading
 
-For a small group, a `Fieldset` draws a frame with a label on it. Its fields are in two columns unless you choose another number with :rust[`columns`]:go[`Columns`]:php[`columns`]:
+For a small group, a `Fieldset` draws a frame with a label on it. By default, its fields are in two columns. You may choose another number using :rust[`columns`]:go[`Columns`]:php[`columns`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/9]{meta='title="src/admin/resources/customers.rs" preview="The Email and Phone inputs side by side in a frame labeled Contact."'}
 
@@ -151,15 +151,18 @@ The `Relationship` method accepts a belongs-to or a has-one relationship. A `Fie
 Use `Group::belongsTo` when the order holds the customer's key, and `Group::hasOne` when the related record holds the key. A `Fieldset` has both constructors too, and its label is the name of the relationship. You may change that name using `label`.
 :::
 
-Halogen saves both records in one transaction. If one of them fails, neither is written. The events of the customer model run, but not the [hooks](../resources/lifecycle-hooks.md) of the customer's resource.
+Halogen saves both records in one transaction. If one of them fails, neither is written. The events of the customer model run, but the [hooks](../resources/lifecycle-hooks.md) of the customer's resource don't.
 
 If the order has no customer yet, saving the form creates one. Halogen never deletes the related record. To edit several related records, use a [repeater](repeater.md#editing-related-records).
 
 ### Who may edit the related record
 
-The related model needs a resource in the same panel, and its policy applies. If someone may not update customers, they see these fields without being able to change them. If they may not view customers, or create one when it's missing, the fields are hidden.
+The related model needs a resource in the same panel, and the policy of that resource applies:
 
-An error on a related field names the relationship, as in `customer.email`. If another user gives the order a different customer while the form is open, Halogen reports a conflict and writes nothing.
+- If someone may not update customers, they see these fields but can't change them.
+- If they may not view customers, the fields are hidden. They are also hidden if the order has no customer and the user may not create one.
+
+An error on a related field has the name of the relationship in front, as in `customer.email`. If another user gives the order a different customer while the form is open, Halogen reports a conflict and writes nothing.
 
 ### What a related record can't hold
 
@@ -188,7 +191,7 @@ The layout holds only the fields that its closure returns. Put the order's own f
 Only the create and edit pages of a resource may hold a related record. The modal of an action, a relation manager and the items of a list can't.
 :::
 
-You also can't disable the related form as a whole with a condition. Disable each field instead.
+You also can't disable the related record's fields together with one condition. Disable each field instead.
 
 ## Tabs
 
@@ -200,13 +203,13 @@ Tabs show one group of fields at a time. :rust[Add each one using `tab`.]:go[Add
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/tabs-1]{meta='title="app/Admin/ProductResource.php"'}
 
-Saving the form saves every tab. If a value is invalid, the form opens the tab that holds it and focuses the field. The label of a tab shows its number of errors.
+Saving the form saves every tab. If a value is invalid, the form opens the tab that holds it and focuses the field. The label of each tab shows its number of errors.
 
-The address of the page holds the open tab, so you may share a link to it. Halogen uses the English label in small letters, with dashes between the words. For example, “Search engines” becomes `?tab=search-engines`.:php[ If you translate the label with `__()`, name the tab yourself, as in `key('search-engines')`, so the link works in every language.]
+The page's address holds the open tab, so you may share a link to it. The name in the address is the tab's English label, in small letters with dashes between the words. For example, "Search engines" becomes `?tab=search-engines`.:php[ If you translate the label with `__()`, name the tab yourself, as in `key('search-engines')`, so the link works in every language.]
 
 ### Opening on another tab
 
-A form opens on its first tab. You may choose another one using :rust[`active_tab`]:go[`ActiveTab`]:php[`activeTab`], counting from one:
+By default, a form opens on its first tab. You may choose another one using :rust[`active_tab`]:go[`ActiveTab`]:php[`activeTab`], counting from one:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-3]{meta='title="src/admin/resources/products.rs" preview="Details and Pricing tabs open on Pricing."'}
 
@@ -214,7 +217,7 @@ A form opens on its first tab. You may choose another one using :rust[`active_ta
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/tabs-3]{meta='title="app/Admin/ProductResource.php"'}
 
-To open the tab each user last used, call :rust[`persist_tab`]:go[`PersistTab`]:php[`persistTab`]:
+To open the tab that each user last used, call :rust[`persist_tab`]:go[`PersistTab`]:php[`persistTab`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-persist]{meta='title="src/admin/resources/products.rs"'}
 
@@ -222,11 +225,11 @@ To open the tab each user last used, call :rust[`persist_tab`]:go[`PersistTab`]:
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/tabs-persist]{meta='title="app/Admin/ProductResource.php"'}
 
-The browser remembers one tab for the whole resource, not one for each record. A tab named in the address comes first, then the remembered one, then the active tab you chose.
+The browser remembers one tab for the whole resource, not one for each record. A tab named in the address comes first, then the remembered one, then the one you chose.
 
 ### Showing a badge on a tab
 
-You may add a short text to a tab using :rust[`badge`]:go[`Badge`]:php[`badge`]. It's gray unless you set :rust[`badge_color`]:go[`BadgeColor`]:php[`badgeColor`]:
+You may add a short text to a tab using :rust[`badge`]:go[`Badge`]:php[`badge`]. The badge is gray unless you set :rust[`badge_color`]:go[`BadgeColor`]:php[`badgeColor`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-7]{meta='title="src/admin/resources/products.rs" preview="A Details tab with a green Public badge."'}
 
@@ -234,7 +237,7 @@ You may add a short text to a tab using :rust[`badge`]:go[`Badge`]:php[`badge`].
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/tabs-7]{meta='title="app/Admin/ProductResource.php"'}
 
-If the tab holds a list of related records, :rust[`badge_count`]:go[`BadgeCount`]:php[`badgeCount`] shows how many there are:
+If the tab holds a list of related records, you may show how many there are using :rust[`badge_count`]:go[`BadgeCount`]:php[`badgeCount`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-8]{meta='title="src/admin/resources/orders.rs" preview="An Items tab with a badge of 2 above two order items."'}
 
@@ -258,7 +261,7 @@ On a small screen, they return to a row above the fields.
 
 ### Removing the box around the tabs
 
-Tabs sit in a box of their own. The :rust[`without_container`]:go[`WithoutContainer`]:php[`withoutContainer`] method removes it:
+Tabs sit in a box of their own. You may remove it using :rust[`without_container`]:go[`WithoutContainer`]:php[`withoutContainer`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-4]{meta='title="src/admin/resources/products.rs" preview="Details and Pricing tabs directly on the page, without a box."'}
 
@@ -268,7 +271,7 @@ Tabs sit in a box of their own. The :rust[`without_container`]:go[`WithoutContai
 
 ### Showing a tab to some users only
 
-A tab accepts the same [visibility methods](layout.md#showing-or-hiding-a-layout) as any layout. In this example, only admins see the total of an order:
+A tab has the same [visibility methods](layout.md#showing-or-hiding-a-layout) as any layout. In this example, only admins see the total of an order:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-9]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -278,11 +281,11 @@ A tab accepts the same [visibility methods](layout.md#showing-or-hiding-a-layout
 
 ::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#forms/sections/tabs-9]{meta='title="app/Policies/OrderPolicy.php"'}
 
-The default is for the admin's create page. When someone else creates an order, Halogen saves neither the field nor its default. Set the total in a [hook](../resources/lifecycle-hooks.md#change-the-forms-values-before-theyre-written), or the database refuses the order.
+The default is for the admin's create page. When someone else creates an order, Halogen saves neither the field nor its default. Set the total in a [hook](../resources/lifecycle-hooks.md#change-the-forms-values-before-theyre-written) too, or the database refuses the order.
 
 ## Wizard
 
-A wizard asks for the fields in steps. :rust[Add each one using `step`, with a label for `Step::new` and the fields in `schema`.]:go[Add each one using `Step`, with a label for `form.NewStep` and the fields in `Schema`.]:php[Pass them to `Wizard::make` as a list, with a label for `Step::make` and the fields in `schema`.] Someone can only move on once the current step is valid:
+A wizard asks for the fields in steps, and nobody can move on until the current step is valid. :rust[Add each one using `step`, with a label for `Step::new` and the fields in `schema`:]:go[Add each one using `Step`, with a label for `form.NewStep` and the fields in `Schema`:]:php[Pass them to `Wizard::make` as a list, with a label for `Step::make` and the fields in `schema`:]
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-1]{meta='title="src/admin/resources/orders.rs" preview="Step 1 of 2, Customer, with a customer select, a country and a Next button."'}
 
@@ -290,17 +293,22 @@ A wizard asks for the fields in steps. :rust[Add each one using `step`, with a l
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/wizard-1]{meta='title="app/Admin/OrderResource.php"'}
 
-The **Next** button checks the step on the server and saves nothing. It opens the next step without a check if the step has no fields or the form is [locked](conditional-fields.md#locking-the-whole-form). The last step shows the button that saves the form. You may change its text with :rust[`submit_label`]:go[`SubmitLabel`]:php[`submitLabel`].
+The **Next** button checks the step on the server and saves nothing. If the step has no fields, or if the form is [locked](conditional-fields.md#locking-the-whole-form), the next step opens without a check.
 
-A step may have :rust[a `description`, an `icon` and `columns`]:go[a `Description`, an `Icon` and `Columns`]:php[a `description`, an `icon` and `columns`]. On a wide page, the steps are listed above the fields. Elsewhere, the user sees “Step 1 of 2”.
+The last step has the button that saves the form. You may change its text using :rust[`submit_label`]:go[`SubmitLabel`]:php[`submitLabel`]. The whole form is checked once more at that point, and the wizard returns to a step that has an error.
 
-The form is checked once more when it's saved. If a step has an error by then, the wizard returns to it. The page's address holds the open step, as in `?step=review`, and uses the English label like a tab.:php[ A step has the `key` method too.] A step hidden by a [condition](conditional-fields.md) is left out, and the View page shows all the steps below each other.
+A step may have :rust[a `description`, an `icon` and `columns`]:go[a `Description`, an `Icon` and `Columns`]:php[a `description`, an `icon` and `columns`]. On a wide page, the steps are listed above the fields. On a narrow one, the user sees "Step 1 of 2".
 
-A form with a wizard has no save shortcut and no bar for unsaved changes.
+A few things differ from other forms:
+
+- The page's address holds the open step, as in `?step=review`. The name comes from the label, as it does for a tab.:php[ A step has the `key` method too.]
+- A step hidden by a [condition](conditional-fields.md) is left out.
+- The View page shows all the steps below each other.
+- There is no keyboard shortcut to save, and no bar for unsaved changes.
 
 ### Letting users skip steps
 
-When an order exists already, making your team go through every step is slow. The :rust[`skippable_on`]:go[`SkippableOn`]:php[`skippableOn`] method lets them open any step on the pages you name:
+Going through every step is slow when your team only wants to change one value of an existing order. The :rust[`skippable_on`]:go[`SkippableOn`]:php[`skippableOn`] method lets them open any step on the pages you name:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/wizard.rs#forms/sections/wizard-2]{meta='title="src/admin/resources/orders.rs" preview="Step 2 of 2, Review, with the total of an order and a Back button."'}
 
@@ -308,9 +316,9 @@ When an order exists already, making your team go through every step is slow. Th
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/wizard-2]{meta='title="app/Admin/OrderResource.php"'}
 
-To allow it on every page, use :rust[`skippable`]:go[`Skippable`]:php[`skippable`]. The steps they skip are checked when the form is saved.
+To allow it on every page, use :rust[`skippable`]:go[`Skippable`]:php[`skippable`]. The steps they skip are still checked when the form is saved.
 
-This example also opens on the second step, using :rust[`start_on_step`]:go[`StartOnStep`]:php[`startOnStep`]. Steps count from one, and a step named in the address comes first. The :rust[`completed_icon`]:go[`CompletedIcon`]:php[`completedIcon`] method changes the check mark of a finished step in the list.
+This example also opens on the second step, using :rust[`start_on_step`]:go[`StartOnStep`]:php[`startOnStep`]. Steps count from one, and a step named in the address comes first. To change the check mark of a finished step, use :rust[`completed_icon`]:go[`CompletedIcon`]:php[`completedIcon`].
 
 ### Running code after a step
 
@@ -322,9 +330,13 @@ You may run your own code once a step is valid, before the next one opens. In th
 
 ::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/wizard-3]{meta='title="app/Admin/OrderResource.php"'}
 
-The function receives the state of the form and may change it. To stop on this step, :rust[return an `InvalidInput`]:go[return a `web.InputError`]:php[throw a `ValidationException`] naming the field that is wrong. The function doesn't run for a step that was skipped, so don't rely on it for a rule. Put rules on the [fields](validation.md) instead.
+The function receives the values of the form and may change them. To stop on this step, :rust[return an `InvalidInput`]:go[return a `web.InputError`]:php[throw a `ValidationException`] that names the field with the wrong value.
 
-It runs in the forms of a resource and of a relation manager, on a page that saves its form and in the modal of an action. :rust[Anywhere else, the panel doesn't start.]:go[Anywhere else, the panel doesn't start.]:php[A step among the fields of a [related record](#edit-one-related-record) can't use it.]
+:::warning
+The function doesn't run for a step that someone skips. Put rules on the [fields](validation.md) instead.
+:::
+
+You may use it in the form of a resource or a relation manager, on a page that saves its form and in the modal of an action. :rust[Anywhere else, the panel doesn't start.]:go[Anywhere else, the panel doesn't start.]:php[A step among the fields of a [related record](#edit-one-related-record) can't use it.]
 
 ## Available methods
 

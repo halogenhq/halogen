@@ -1,0 +1,6 @@
+
+The tests use SQLite. To use another database, create an empty one and name it in `DATABASE_URL`:
+
+```shell
+DATABASE_URL=postgres://127.0.0.1/{{ snake }} go test ./...{{ engines }}
+```

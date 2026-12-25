@@ -1,3 +1,3 @@
 kind: Changed
-body: A calendar with no room for a month opens on its agenda, unless its table or its user chose a view.
+body: 'In a narrow space, a calendar opens as a list of events. If you or your user chose a view, it opens in that one.'
 time: 2026-12-23T03:37:09+07:00

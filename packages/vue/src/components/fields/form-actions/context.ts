@@ -10,7 +10,7 @@ export const FORM_STORE: InjectionKey<FormStore> = Symbol('halogen-form-store');
 // Whether `holds` of the form around the field, if it has one.
 function useFormHolds(holds: (store: FormStore) => boolean): ComputedRef<boolean> {
     const store = inject(FORM_STORE, null);
-    return store ? useFormSelector(store, () => holds(store)) : computed(() => false);
+    return store ? useFormSelector(store, (_, shown) => holds(shown)) : computed(() => false);
 }
 
 export function useIsViewPage(): ComputedRef<boolean> {
@@ -24,7 +24,9 @@ export function useHasAffixActions(...actions: MaybeRefOrGetter<Actions>[]): Com
 
 // Those that the form shows, each with its state.
 export function useShownActions(store: FormStore, actions: MaybeRefOrGetter<Actions>) {
-    const states = useFormSelector(store, () => (toValue(actions) ?? []).map((action) => store.actionState(action)));
+    const states = useFormSelector(store, (_, shown) =>
+        (toValue(actions) ?? []).map((action) => shown.actionState(action)),
+    );
     return computed(() =>
         (toValue(actions) ?? []).flatMap((action, index) => {
             const state = states.value[index];

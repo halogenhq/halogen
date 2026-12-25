@@ -18,7 +18,10 @@ test('the palette offers the pages a moderator may list, and the records opened 
     page,
     browser,
     run,
+    errors,
 }) => {
+    // What a page still loads as the user logs out, such as its channels, is refused.
+    errors.allow(/status of 401/);
     const moderator = await (await browser.newContext()).newPage();
     await signIn(moderator, 'moderator');
     await openDashboard(moderator);

@@ -19,8 +19,8 @@ use crate::support::{forge, staff};
 async fn broken_redirect() -> laravel::Result<Redirect> {
     create!(Redirect {
         post_id: None,
-        from_path: "/posts/rust-weekly",
-        to_path: "/posts/rust-in-2027",
+        from_path: "/read/forge/rust-weekly",
+        to_path: "/read/forge/rust-in-2027",
         status: RedirectStatus::MovedPermanently,
     })
     .await
@@ -54,8 +54,8 @@ async fn the_broken_links_download_is_the_editors(app: Application) -> laravel::
     let post = create!(Post::factory() { title: "Live" }).recycle(&forge).await?;
     create!(Redirect {
         post_id: Some(post.id),
-        from_path: "/posts/alive",
-        to_path: format!("/posts/{}", post.slug),
+        from_path: "/read/forge/alive",
+        to_path: format!("/read/forge/{}", post.slug),
         status: RedirectStatus::MovedPermanently,
     })
     .await?;
@@ -77,7 +77,7 @@ async fn the_broken_links_download_is_the_editors(app: Application) -> laravel::
     assert_eq!(download.header("content-type"), Some("text/csv; charset=utf-8"));
     assert_eq!(
         download.text(),
-        "from_path,to_path\n/posts/rust-weekly,/posts/rust-in-2027\n"
+        "from_path,to_path\n/read/forge/rust-weekly,/read/forge/rust-in-2027\n"
     );
     Ok(())
 }
@@ -169,8 +169,8 @@ async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_link
     assert_eq!(
         props,
         json!({
-            "postPath": "/posts/",
-            "oldLinks": ["/posts/rust-in-2026"],
+            "postPath": "/read/",
+            "oldLinks": ["/read/forge/rust-in-2026"],
             "kept": "Renamed posts keep their old :path links.",
             "oldLinksLead": "This post's old links lead here: :links.",
         })

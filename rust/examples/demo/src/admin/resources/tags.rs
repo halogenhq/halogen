@@ -26,6 +26,7 @@ impl halogen::ResourceHooks for TagResource {
             TextInput::new(Tag::handle)
                 .derive_from(Tag::name, Derive::Lowercase)
                 .prefix("#")
+                .strip_characters([" ", "-"])
                 .required()
                 .max_length(255)
                 .alpha_num()

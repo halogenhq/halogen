@@ -18,7 +18,7 @@ related:
 
 A plugin collects parts of a panel that belong together. Write one when more than one panel needs the same feature, or when you want to share it with other people.
 
-A plugin receives the panel and calls the same methods on it as you do. If you know how to add something to your panel, you know how to add it in a plugin. Only a few settings about safety are [left to the application](#changing-the-settings-of-the-panel).
+A plugin receives the panel and calls the same methods on it as you do. If you know how to add something to your panel, you know how to add it in a plugin. A few settings, mostly about safety, are [left to the application](#changing-the-settings-of-the-panel).
 
 This page builds Stock alerts. It counts the products that are running low, shows the number in the sidebar, and lets an admin download the list.
 
@@ -62,7 +62,7 @@ Then add the plugin to the panel yourself, with the line that the command prints
 ```
 :::
 
-The new plugin shows its element at the end of the sidebar. It embeds the JavaScript file and lists the element in it:
+The plugin shows its element at the end of the sidebar. It names its JavaScript file and lists the element in it:
 
 ::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -73,7 +73,7 @@ The new plugin shows its element at the end of the sidebar. It embeds the JavaSc
 Every plugin has these parts:
 
 - :rust[`ID`]:go[`ID`]:php[`id`] is a name that no other plugin on the panel has. Use lowercase words with hyphens.
-- :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] is the version of Halogen's data format that your JavaScript was built for. The command fills it in. If Halogen moves to another version, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error] until you update the plugin. :php[A plugin without JavaScript may return `Panel::SCHEMA`.]
+- :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] is the version of Halogen's data format that your JavaScript was built for. The command fills it in. If Halogen moves to another version, the application doesn't start until you update the plugin.:php[ A plugin without JavaScript may return `Panel::SCHEMA`.]
 - :rust[`register`]:go[`Register`]:php[`register`] receives the panel and adds your content to it.
 
 :::rust
@@ -82,7 +82,7 @@ Every plugin has these parts:
 
 ## Adding the content [#registration]
 
-The finished plugin adds a notice, a page to download the list and its own JavaScript. :go[It already counts with `lowOnStock` and lists a second component. Both belong to a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]:php[It already counts with `lowOnStock` and lists a second component. Both belong to a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]
+The finished plugin adds a notice, a page to download the list and its own JavaScript.:go[ It already counts with `lowOnStock` and lists a second component. Both need a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]:php[ It already counts with `lowOnStock` and lists a second component. Both need a table that you [add below](#keep-a-products-reorder-point), so write that part too before you start the application.]
 
 ::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/3]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -93,10 +93,12 @@ The finished plugin adds a notice, a page to download the list and its own JavaS
 ::include[../../php/examples/shop/app/Admin/Plugins/DownloadLowStock.php#extending/build-a-plugin/3]{meta='title="app/Admin/Plugins/DownloadLowStock.php"'}
 
 :::php
-The number of units comes from a [setting](#adding-settings), so create that file too. The name of every route in a panel starts with `halogen.` and the ID of the panel. `CurrentPanel::id()` returns the ID of the panel that is open, so the plugin works in any of your panels.
+The number of units comes from a [setting](#adding-settings), so create that file too.
+
+The name of every route in a panel starts with `halogen.` and the ID of the panel. `CurrentPanel::id()` returns the ID of the open panel, so the plugin works in any of your panels.
 :::
 
-The policy is checked twice. The [render hook](../customization/render-hooks.md) checks it before it shows the notice, and the download checks it again. A user can open the address of the download directly, so hiding the notice isn't enough.
+The [render hook](../customization/render-hooks.md) checks the policy before it shows the notice, and the download checks it again. A user can open the address of the download directly, so hiding the notice isn't enough.
 
 ### Drawing the notice
 
@@ -149,7 +151,7 @@ Describe the same values in the JSON Schema, which your tests check them against
 }
 ```
 
-The command doesn't write a stylesheet. Create the one that the plugin lists in the same directory. :rust[The application doesn't start without it:]:go[The application doesn't start without it:]:php[If it is missing, the panel shows an error while `APP_DEBUG` is on:]
+The command doesn't write a stylesheet. Create the one that the plugin lists in the same directory. :rust[The application doesn't start without it:]:go[The application doesn't start without it:]:php[If it is missing, `php artisan optimize` fails, and the panel shows an error while `APP_DEBUG` is on:]
 
 ```css {title="stock-alerts.css"}
 .stock-alerts-notice {
@@ -171,7 +173,8 @@ These are the methods that plugins use most:
 | [Widgets](#adding-a-widget) on the dashboard | `widget`, `widget_with` | `Widgets` | `widgets` |
 | [Columns, filters and actions](../resources/listing-records.md#extend-several-lists) on many lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` |
 | [Routes](../panels/index.md#adding-your-own-routes) | `routes`, `authenticated_routes` | `Routes`, `AuthenticatedRoutes` | `routes`, `authenticatedRoutes` |
-| [Permissions](../users/authorization.md#answering-before-the-policies) and [second factors](../users/multi-factor-authentication.md#writing-your-own-factor) | `authorize_with`, `multi_factor_authentication_provider` | `AuthorizeFunc`, `MultiFactorAuthenticationProvider` | |
+| [Permissions](../users/authorization.md#answering-before-the-policies) | `authorize_with` | `AuthorizeFunc` | `authorizeUsing` |
+| [Second factors](../users/multi-factor-authentication.md#writing-your-own-factor) | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | |
 
 :::rust
 Only call methods of the panel in `register`. Halogen also runs it once with the default settings, before it reads the environment, to find the plugins that yours adds. Don't write files or send requests there.
@@ -182,7 +185,9 @@ The panel calls `Register` as soon as you pass the plugin to `Plugins`, in the o
 :::
 
 :::php
-The panel calls `register` as soon as you pass the plugin to `plugins`, in the order that you list them. PHP starts your application for each request, so don't run queries or send requests in it. Use a function such as `propsUsing`, which only runs on the pages that show the component.
+The panel calls `register` as soon as you pass the plugin to `plugins`, in the order that you list them. This happens on each request, so don't run queries or send requests in it. Use a function such as `propsUsing`, which only runs on the pages that show the component.
+
+A plugin can't turn on a second factor. Put the factor's class in your package, and let the application add it.
 :::
 
 ### Adding to the lists of the panel
@@ -205,7 +210,7 @@ The second argument has six methods. [Extending several resources](../resources/
 | A button on each row or above a record | `add_record_action`, `add_record_header_action` | `AddRecordAction`, `AddRecordHeaderAction` | `addRecordActions`, `addRecordHeaderActions` |
 | A button above the list or for the selection | `add_header_action`, `add_bulk_action` | `AddHeaderAction`, `AddBulkAction` | `addHeaderActions`, `addBulkActions` |
 
-Names must be unique on each list, so start yours with the name of the plugin if another one may use the same word.
+Names must be unique on each list. If another plugin may use the same word, start yours with the name of your plugin.
 
 ## Letting the panel choose
 
@@ -263,7 +268,7 @@ If your plugin builds on another one, `$panel->hasPlugin('stock-alerts')` tells 
 
 ### Reading the plugin during a request [#reading-the-plugin]
 
-Your routes and pages may need the settings of the panel that is open. :rust[Read the plugin with `halogen::plugin`:]:go[Read the plugin with `halogen.PluginOf`:]:php[Name the plugin as a parameter, and Laravel gives you the one of the open panel:]
+Your routes and pages may need the settings of the open panel. :rust[Read the plugin with `halogen::plugin`:]:go[Read the plugin with `halogen.PluginOf`:]:php[Name the plugin as a parameter, and Laravel gives you the one of the open panel:]
 
 ::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/reference-2]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
@@ -273,7 +278,7 @@ Your routes and pages may need the settings of the panel that is open. :rust[Rea
 
 ::include[../../php/examples/shop/docs/app/Plugins/Reading/ShowGroup.php#extending/build-a-plugin/reference-2]{meta='title="app/Admin/Plugins/ShowGroup.php"'}
 
-Other functions tell you about the request:
+These functions tell you more about the request:
 
 :::rust
 - `halogen::user_name` returns the name of a user, as the panel shows it.
@@ -292,7 +297,7 @@ Other functions tell you about the request:
 :::php
 - `CurrentPanel::id()` returns the ID of the open panel, and `CurrentPanel::is('admin')` compares it.
 - `app()->getLocale()` returns the language of the page.
-- `CurrentTenant::get()` returns the open [tenant](../users/tenancy.md), or `null` if the panel has none.
+- The `get` method of `CurrentTenant` returns the open [tenant](../users/tenancy.md), or `null` if there is none. Name `CurrentTenant` as a parameter to receive it.
 :::
 
 ### Reading records as the user
@@ -314,7 +319,7 @@ If your plugin shows records of a resource that it didn't write, don't query the
 :::
 
 :::php
-`scopedQuery` starts from the `query` method of the resource, and only returns records of the open tenant. It doesn't ask the policy, so call `Gate::authorize` first, as this example does.
+`scopedQuery` starts from the `query` method of the resource, and only returns records of the open tenant. It doesn't ask the policy, so call `Gate::authorize` first.
 :::
 
 ## Adding settings
@@ -377,7 +382,7 @@ If you only want to check the values that the panel set on the plugin, write a `
 The function runs on each request and for each `artisan` command, so keep it quick and don't run queries in it.
 :::
 
-The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finished panel. The code above asks it whether the panel has tenants. You may also check that the panel has a resource which yours needs:rust[, or that another plugin is there]:go[, or that another plugin is there]. These are the values that you may read:
+The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finished panel. You may use it to check that the panel has a resource which yours needs:rust[, or that another plugin is there]:go[, or that another plugin is there]. It holds these values:
 
 | To read | Rust | Go | PHP |
 |---|---|---|---|
@@ -420,18 +425,18 @@ In a plugin, :rust[`schema`]:go[`Schema`]:php[`schema`] is required. Give it the
 
 ### Styling the plugin
 
-:rust[`stylesheets`]:go[`Stylesheets`]:php[`stylesheets`] loads CSS files together with the JavaScript. If you use Tailwind classes, import this file, which has the panel's colors and sizes but none of its styles:
+To load CSS files together with the JavaScript, list them with :rust[`stylesheets`]:go[`Stylesheets`]:php[`stylesheets`]. If you use Tailwind classes, import this file, which has the panel's colors and sizes but none of its styles:
 
 ```css {title="ui/plugin.css"}
 @import '@halogenhq/core/plugin.css';
 @source './src';
 ```
 
-Compile it and put the result beside your JavaScript. :rust[If a file that you list is missing, the application doesn't start.]:go[If a file that you list is missing, the application doesn't start.]:php[If a file that you list is missing, the panel shows an error while `APP_DEBUG` is on.]
+Compile it and put the result beside your JavaScript. :rust[If a file that you list is missing, the application doesn't start.]:go[If a file that you list is missing, the application doesn't start.]:php[If a file that you list is missing, `php artisan optimize` fails, and the panel shows an error while `APP_DEBUG` is on.]
 
 ### Supporting more than one renderer
 
-A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. Give each module the ID of its renderer, which is `react`, `vue` or `svelte`, and the panel loads the ones that are made for it. In this example, the notice has a component for React and a custom element:
+A custom element works in every panel. If you also have a component for one renderer, such as one that uses its [panel controls](../customization/panel-controls.md), add both. Give each module the ID of its renderer, which is `react`, `vue` or `svelte`, and the panel loads the ones that are made for it. Here, the notice has a component for React and a custom element:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -439,13 +444,13 @@ A custom element works in every panel. If you also have a component for one rend
 
 ::include[../../php/examples/shop/docs/app/Plugins/Targets/StockAlerts.php#extending/asset-modules/5]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-A panel that uses Vue or Svelte loads the custom element here. To give it a component too, write one in that framework, build it into a file of its own and add a module with its ID.
+A panel that uses Vue or Svelte loads the custom element. To give it a component too, write one in that framework, build it into a file of its own and add a module with its ID.
 
 If the plugin has a module for the panel's renderer, the panel skips all of the plugin's custom elements. The modules for that renderer must then list every component that the plugin shows.
 
 ## Storing data for a record [#keep-a-products-reorder-point]
 
-Your team may want a different limit for some products. The plugin can't add a column to a table that isn't its own, so it keeps the number in a second table:
+Your team may want a different limit for some products. The products table belongs to the application, so the plugin keeps the number in a table of its own:
 
 ::include[../../rust/examples/shop/database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.rs#extending/build-a-plugin/reorder-points-table]{meta='title="database/migrations/2026_12_17_100000_create_stock_alert_reorder_points_table.rs"'}
 
@@ -482,7 +487,7 @@ A related value loads and saves that number with the product. [Custom Components
 ::include[../../php/examples/shop/app/Admin/Plugins/StockAlerts.php#extending/build-a-plugin/reorder-component]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
 :::php
-The test of a plugin needs a JSON Schema for every component, also for one without settings:
+The test of a plugin needs a JSON Schema for every component that it shows, also for one without settings:
 
 ```json {title="resources/js/halogen/stock-alerts-reorder-point.schema.json"}
 {
@@ -516,7 +521,7 @@ A widget that you add in :rust[`register`]:go[`Register`]:php[`register`] appear
 :rust[Use `widget_with` to set options of the widget, such as who may see it: `panel.widget_with::<OutOfStock>(|widget| widget.visible_for(ProductPolicy::create))`.]:go[Options such as `VisibleFor` belong to the value that `widgets.New` returns.]:php[Pass the widget itself to set its options, such as who may see it: `OutOfStock::make()->visibleFor('create', Product::class)`.]
 
 :::php
-The panel shows an error if it has no home page to show the widget on. Say in your README that the plugin needs one.
+If the panel has no dashboard as its home page, the widget doesn't appear anywhere. Say in your README that the plugin needs one.
 :::
 
 If a dashboard already shows the same figures, it may leave your widget out using :rust[`without`]:go[`WithoutPanelWidgets`]:php[`withoutPanelWidgets`]:
@@ -581,7 +586,7 @@ Register the directory with `loadJsonTranslationsFrom` in your service provider,
 Halogen translates a label as it shows the page, so pass the English text. For a text with a number or a name, use `__` or `trans_choice` in a function that runs during the request, such as `propsUsing`. In `register`, the language of the user isn't known yet.
 :::
 
-Other settings have one value. A plugin may set one of these if nobody else does:
+Other settings have one value. A plugin may set one if nobody else does, such as these:
 
 :::rust
 - the look: `density`, `colors`, `theme_color` and `without_theme_switcher`
@@ -610,21 +615,19 @@ The order matters here. The panel may change a setting after `Plugins`, and its 
 - the user's name and picture: `userNameUsing` and `userAvatarUsing`
 - forms and logins: `formDefaults` and `timebox`
 
-If the panel or another plugin also sets it, the panel shows an error that names both of them. The order doesn't matter. For example, a plugin can't choose a `density` if the panel has one, so let the panel choose with a method of the plugin.
+If the panel or another plugin also sets it, the application doesn't start, and the error names both of them. The order doesn't matter. For example, a plugin can't choose a `density` if the panel has one, so let the panel choose with a method of the plugin.
 :::
 
 :rust[`timebox`]:go[`Timebox`]:php[`timebox`] is the [least time that a login takes](../users/login.md#make-every-attempt-take-as-long). Set it only if your plugin makes checking a password slower. :rust[`form_defaults`]:go[`FormDefaults`]:php[`formDefaults`] changes [every form of the panel](../forms/fields.md#setting-panel-defaults), and not only the forms of your plugin.
 
-Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]
+Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]:php[The application doesn't start if a plugin sets one of these:]
 
 :::php
-The panel shows an error if a plugin sets one of these:
-
-- where the panel is and what draws it: `path`, `domain`, `renderer`, `homeUrl` and `withoutUi`
-- who gets in, and how: `accessFor`, `guard`, `login`, `registration`, `socialLogin`, `multiFactorAuthentication`, `impersonation` and the other methods for accounts
-- what programs may do: `accessTokens`, `api`, `mcp` and `oauth`
-- how data is kept safe: `filesDisk`, `allowPublicFilesDisk`, `activityLog`, `sessionLock`, `withoutSessionLock`, `withoutHistoryEncryption` and `contentSecurityPolicyReportOnly`
-- the languages of the application: `locales`, `contentLocale` and `translationDriver`
+- where the panel is and what draws it: `path`, `domain`, `renderer`, `ssr`, `homeUrl` and `withoutUi`
+- who gets in, and how: `accessFor`, `guard`, `login`, `registration`, `socialLogin`, `multiFactorAuthentication`, `impersonation`, `tenant` and the other methods for accounts
+- what programs and AI may do: `accessTokens`, `api`, `mcp`, `oauth` and `assistant`
+- how data is kept safe: `filesDisk`, `allowPublicFilesDisk`, `maxPendingUploadBytes`, `activityLog`, `sessionLock`, `withoutSessionLock`, `withoutHistoryEncryption`, `contentSecurityPolicyReportOnly`, and `contentSecurityPolicy` with `Directive::FrameAncestors`
+- the languages of the application: `locales`, `contentLocale`, `onLocaleChanged` and `translationDriver`
 
 If your plugin needs one of them, ask for it in your README.
 :::
@@ -653,7 +656,9 @@ If an action calls another service, :rust[use `without_database_transactions` on
 
 ## Testing the plugin [#test-the-plugin]
 
-:rust[`assert_plugin_conforms`]:go[`halogentest.AssertPluginConforms`]:php[`assertPluginConforms`] checks what the application checks at startup. It also compares the fixed data of each component with its JSON Schema. Data that you load in a function is only known during a request, so check it with :rust[`assert_render_hook_props`]:go[`halogentest.AssertRenderHookProps`]:php[`assertRenderHookProps`, which also returns the data]. Then test your own code, such as who may download the list:
+:rust[`assert_plugin_conforms`]:go[`halogentest.AssertPluginConforms`]:php[`assertPluginConforms`] checks what the application checks at startup. It also compares the fixed data of each component with its JSON Schema.
+
+Data that you load in a function is only known during a request, so check it with :rust[`assert_render_hook_props`]:go[`halogentest.AssertRenderHookProps`]:php[`assertRenderHookProps`, which also returns the data]. Then test your own code, such as who may download the list:
 
 ::include[../../rust/examples/shop/tests/stock_alerts_plugin.rs#extending/build-a-plugin/7]{meta='title="tests/stock_alerts_plugin.rs"'}
 
@@ -670,11 +675,11 @@ A plugin in a crate of its own also sets `VERSION` and `MANIFEST_DIR`. The first
 :::
 
 :::go
-The test takes any panel that has the plugin, so you may add tenants or resources first. Its last argument is the directory with the JSON Schemas. The test fails if the schema of a component is missing.
+The test takes any panel that has the plugin, so you may add tenants or resources first. Its last argument is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there.
 :::
 
 :::php
-The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if the schema of a component is missing. It checks your `admin` panel, so name another one with `panel: 'suppliers'`.
+The first value is the ID of the plugin, and the second is the directory with the JSON Schemas. The test fails if a component with fixed data has no schema there. It checks your `admin` panel, so name another one with `panel: 'suppliers'`.
 :::
 
 [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows how to test a plugin on a panel of its own.

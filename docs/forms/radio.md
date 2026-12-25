@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A radio lets your team choose one option, with every option in view. You may pass the options to the :rust[`options`]:go[`Options`]:php[`options`] method:
+A radio shows every option at once and lets your team choose one. You may pass the options to the :rust[`options`]:go[`Options`]:php[`options`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-3]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio offering Standard, free over $50, and Express, $12, which is chosen."'}
 
@@ -23,9 +23,9 @@ A radio lets your team choose one option, with every option in view. You may pas
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-3]{meta='title="app/Admin/OrderResource.php"'}
 
-Each option has a value and a label. Your team sees the label, and only the value is saved. When the form is submitted, Halogen checks that the value is one of the options.
+Each option has a value and a label. Your team sees the label, and only the value is saved. When the form is submitted, the server checks that the value is one of the options.
 
-A radio works best with a few options. If you have many, a [select](select.md) takes less space. If your column holds a list, use a [checkbox list](checkbox-list.md) instead.
+A radio suits a few options. If you have many, a [select](select.md) takes less space. If your column holds a list, use a [checkbox list](checkbox-list.md).
 
 Once someone has chosen an option, they can change it to another one but can't clear it. If your team should be able to clear the field, use a select or [toggle buttons](toggle-buttons.md).
 
@@ -44,15 +44,15 @@ If your column is an enum, you don't need to write the labels again. :rust[The `
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-4]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order you declare the variants.
+The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order of the variants in your enum.
 :::
 
 :::go
-The options appear in the order you pass the constants, and each label comes from the enum's `Label` method.
+The options appear in the order you pass the constants. Each label comes from the enum's `Label` method.
 :::
 
 :::php
-The options appear in the order you declare the cases. By default, each label is the case's name in words, so `BackInStock` reads "Back in stock". If you would like other words, implement the `HasLabel` interface on your enum.
+The options appear in the order of the cases in your enum. By default, each label is the case's name in words, so `BackInStock` reads "Back in stock". For other words, implement the `HasLabel` interface on your enum.
 :::
 
 ### Boolean options
@@ -66,7 +66,7 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`]:php[`Radio::boolean`] m
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-5]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-If you would like other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
+For other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
 ## Setting a default option
@@ -79,7 +79,7 @@ You may choose an option in advance on the create page using the :rust[`default`
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-default]{meta='title="app/Admin/OrderResource.php"'}
 
-If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. In this example, Pickup is the default for staff and Standard is the default for admins:
+If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. In this example, staff start with Pickup and admins start with Standard:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-6]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -87,7 +87,7 @@ If the default depends on who is creating the record, pass a function to :rust[`
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-6]{meta='title="app/Admin/OrderResource.php"'}
 
-A default is only used when creating a record. It never changes a record that already exists.
+A default never changes a record that already exists.
 
 ## Adding descriptions
 
@@ -99,17 +99,19 @@ If a label isn't enough, you may show a line of text under each option using the
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-7]{meta='title="app/Admin/OrderResource.php"'}
 
-You don't have to describe every option. Leave out the ones that explain themselves.
+You may leave out the options that need no explanation.
 
 ## Disabling options
 
-Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`] method, and the server refuses the option too. In this example, nobody can collect an order while the counter is closed:
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptions`] method. In this example, nobody can collect an order while the counter is closed:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-8]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio with Express chosen and Pickup faded, since it is disabled."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-8]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-8]{meta='title="app/Admin/OrderResource.php"'}
+
+The server refuses a disabled option too.
 
 :::rust
 Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
@@ -120,7 +122,7 @@ Your function receives each value as text. It doesn't receive the user or the re
 :::
 
 :::php
-If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It receives each value as text and runs for each request.
+If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It runs for each request and receives each value as text.
 :::
 
 ## Arranging the options
@@ -145,11 +147,11 @@ For a longer list, you may split the options into columns using the :rust[`colum
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-10]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen shows fewer columns when the form is too narrow for them. :rust[To choose the number for each width yourself, pass a `Responsive` value, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]:go[To choose the number for each width yourself, use the `ResponsiveColumns` method, as you may for a [checkbox list](checkbox-list.md#responsive-columns).]:php[To choose the number for each width yourself, pass an array, as you may for a [checkbox list](checkbox-list.md#responsive-columns).] An inline radio ignores its columns.
+If the form is too narrow, the radio shows fewer columns. To choose the number for each width yourself, :rust[pass a `Responsive` value]:go[use the `ResponsiveColumns` method]:php[pass an array], as you may for a [checkbox list](checkbox-list.md#responsive-columns). An inline radio ignores its columns.
 
 ### Filling the columns from top to bottom
 
-By default, the options fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
+By default, the options fill each row before the next. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-11]{meta='title="src/admin/resources/orders.rs" preview="Five statuses in two columns that fill from top to bottom, with Shipped chosen."'}
 
@@ -159,7 +161,7 @@ By default, the options fill each row from the start. You may fill the first col
 
 ## Available methods
 
-This table lists every method on this page. A radio also has the [methods that all fields share](fields.md).
+A radio also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

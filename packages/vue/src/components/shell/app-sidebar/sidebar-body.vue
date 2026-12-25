@@ -54,7 +54,8 @@ const { overPage, collapsed } = useShellSidebar();
         <EnvironmentBadge v-if="overPage && !panel.withoutTopbar" class="px-2 sm:hidden" />
         <TenantMenuPart v-if="panel.tenant?.menu" placement="sidebar" />
     </SidebarHeader>
-    <SidebarContent>
+    <!-- What scrolls under the brand and the tenant menu fades, and the focus lands below the fade. -->
+    <SidebarContent class="scroll-pt-10 supports-[animation-timeline:scroll()]:scroll-fade-t">
         <RenderHook hook="sidebarNavStart" />
         <NavMain />
         <RenderHook hook="sidebarNavEnd" />

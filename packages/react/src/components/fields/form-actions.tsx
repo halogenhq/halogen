@@ -1,10 +1,11 @@
-import type { FormAction, FormStore } from '@halogenhq/core';
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { storeAt, type FormAction, type FormSnapshot, type FormStore } from '@halogenhq/core';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { Place } from '@/components/fields/form-action-trigger';
 import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormSelector } from '@/hooks/use-form-store';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
 
@@ -13,13 +14,15 @@ const FormStoreContext = createContext<FormStore | null>(null);
 
 export const FormActionsProvider = FormStoreContext.Provider;
 
-const noForm = () => () => {};
+const noForm = { subscribe: () => () => {}, getSnapshot: () => null };
 
 // Whether `holds` of the form around the field, if it has one.
 function useFormHolds(holds: (store: FormStore) => boolean) {
     const store = useContext(FormStoreContext);
-    const read = () => !!store && holds(store);
-    return useSyncExternalStore(store?.subscribe ?? noForm, read, read);
+    return useSnapshot<FormSnapshot | null, boolean>(
+        store ?? noForm,
+        (form) => !!store && !!form && holds(storeAt(store, form)),
+    );
 }
 
 export function useIsViewPage() {
@@ -32,7 +35,7 @@ const FormActionTrigger = lazyExport(() => import('@/components/fields/form-acti
 
 // Those that the form shows, each with its state.
 export function useShownActions(store: FormStore, actions: FormAction[]) {
-    const states = useFormSelector(store, () => actions.map((action) => store.actionState(action)));
+    const states = useFormSelector(store, (_, shown) => actions.map((action) => shown.actionState(action)));
     return actions.flatMap((action, index) => {
         const state = states[index];
         return state ? [{ action, state }] : [];

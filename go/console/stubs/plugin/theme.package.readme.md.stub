@@ -1,14 +1,24 @@
-# {{ name }}
+# Halogen {{ title }}
 
-The {{ title }} theme of [Halogen](https://github.com/halogenhq/halogen) panels, for an application that compiles one stylesheet with `make:halogen-theme`. Import it after the renderer's:
+The {{ title }} theme for your [Halogen](https://halogenhq.dev) panel, for an application that compiles its own stylesheet with `make:halogen-theme`.
+
+## Install
+
+```shell
+npm install --save-dev {{ name }}
+```
+
+Import the theme after the renderer's stylesheet, in `resources/css/halogen/theme.css`:
 
 ```css
 @import '{{ stylesheet }}';
 @import '{{ name }}/theme.css';
 ```
 
-The Tailwind CLI leaves the relative URLs of an imported stylesheet as they are, so a theme with fonts of its own is layered on the panel as a theme preset, which serves them.
+Compile your stylesheet again. Don't add the theme to the panel too.
+
+If the theme has fonts of its own, install its Laravel package instead. This import doesn't load them.
 
 ## License
 
-Licensed under the MIT license.
+MIT

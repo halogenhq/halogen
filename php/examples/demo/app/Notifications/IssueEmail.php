@@ -9,6 +9,7 @@ use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Subscriber;
 use App\Models\User;
+use Halogen\RichContent\RichContentRenderer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -49,7 +50,7 @@ final class IssueEmail extends Notification implements ShouldQueue
     private function note(Subscriber|User $reader): array
     {
         $values = ['first_name' => $reader instanceof User ? Str::before($reader->name, ' ') : $reader->first_name, 'email' => $reader->email];
-        $note = preg_replace_callback('/<span data-type="mergeTag" data-id="(\w+)">.*?<\/span>/', fn (array $tag): string => e($values[$tag[1]] ?? ''), $this->issue->intro ?? '');
+        $note = RichContentRenderer::make()->mergeTagsUsing(fn (string $tag): string => $values[$tag] ?? '')->toHtml($this->issue->intro);
         $paragraphs = array_map(fn (string $paragraph): string => trim(html_entity_decode(strip_tags($paragraph))), explode('</p>', (string) $note));
 
         return array_values(array_filter($paragraphs, fn (string $paragraph): bool => $paragraph !== ''));

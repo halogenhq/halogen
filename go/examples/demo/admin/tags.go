@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"go.laravel.com/validation/rule"
-
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -38,9 +36,10 @@ func Tags() *Resource[models.Tag] {
 				form.NewTextInput(&t.Handle).
 					DeriveFrom(&t.Name, schema.DeriveTransformLowercase).
 					Prefix("#").
+					StripCharacters(" ", "-").
 					Required().
 					MaxLength(255).
-					Rules(rule.AlphaNum).
+					AlphaNum().
 					Unique(),
 			).MaxWidth(schema.WidthLG)
 		}).

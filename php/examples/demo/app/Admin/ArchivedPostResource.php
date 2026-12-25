@@ -23,7 +23,7 @@ final class ArchivedPostResource extends PostResource
 
     public function pluralModelLabel(): string
     {
-        return __('Archived posts');
+        return __('archived posts');
     }
 
     public function navigationLabel(): string

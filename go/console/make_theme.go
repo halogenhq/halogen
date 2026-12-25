@@ -159,16 +159,21 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 		"repository_json": "\n    \"repository\": \"" + m.repository + "\",",
 		"stylesheet":      renderer.Bundle().Stylesheet,
 		"renderers":       "",
+		"repository_url":  "https://" + repositoryPath,
+		"advisory_check":  "",
 		"mode":            "\n      mode: theme",
 	}
 	addRequirement(values)
 	if err := addParts(base, values, map[string][]string{
-		"frontend":                {"plugin/readme.theme.md.stub"},
-		"copies":                  {"plugin/theme.package.copy.json.stub"},
-		"compatibility_languages": {"plugin.module.compatibility.yml.stub"},
-		"dependabot_languages":    uiDependabot,
-		"release_checks":          {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
-		"release_jobs":            {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
+		"frontend":                   {"plugin/contributing.theme.md.stub"},
+		"contributing_tests":         {"plugin.module.contributing.md.stub"},
+		"contributing_release":       {"plugin.module.contributing.release.md.stub", "plugin/theme.contributing.release.md.stub"},
+		"contributing_first_release": {"plugin.module.contributing.first-release.md.stub", "plugin/theme.contributing.first-release.md.stub"},
+		"copies":                     {"plugin/theme.package.copy.json.stub"},
+		"compatibility_languages":    {"plugin.module.compatibility.yml.stub"},
+		"dependabot_languages":       uiDependabot,
+		"release_checks":             {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
+		"release_jobs":               {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
 	}); err != nil {
 		return err
 	}

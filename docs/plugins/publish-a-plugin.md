@@ -11,9 +11,9 @@ related:
 
 ## Introduction
 
-A plugin inside your application only works there. To share it, put it in a :rust[crate]:go[Go module]:php[Composer package] of its own. The main difference is that you don't know the application, so the plugin can't use your `User` model or your tables.
+A plugin inside your application only works there. To share it, put it in a :rust[crate]:go[Go module]:php[Composer package] of its own. Such a plugin doesn't know the application that installs it, so it can't use your `User` model or your tables.
 
-This page assumes that you know how to [build a plugin](build-a-plugin.md). The examples are Maintenance banner, which shows a message above every page, and Announcements, which has a table.
+This page assumes that you know how to [build a plugin](build-a-plugin.md). It uses two examples: Maintenance banner, which shows a message above every page, and Announcements, which has a table.
 
 ## Creating the package
 
@@ -45,7 +45,7 @@ You may change what the command writes:
 |---|---|
 | `--element` | Write a [custom element](../customization/custom-elements.md), which works with every renderer. Without it, the component is for the renderer of your panel alone. |
 | `--vendor acme` | Put your name in front of the package's name. |
-| `--migration` | Add a migration, for a plugin with a table. |
+| `--migration` | Add a migration, for a plugin with a table. The workflow then runs the tests on SQLite, PostgreSQL, MySQL and MariaDB. |
 
 To try the plugin in your application while you write it, [install it from this directory](index.md#install).
 
@@ -53,7 +53,7 @@ To try the plugin in your application while you write it, [install it from this 
 
 The plugin must accept any user model. :rust[Implement `Plugin<U, P>`, where `U` is the user and `P` is the panel.]:go[Give it a type parameter for the user.]:php[Type a user as `Authenticatable`, or as an interface of your own, and never as `App\Models\User`.]
 
-A plugin also says which version of Halogen's schema it was built for. Write the number in :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] yourself, and don't read it from Halogen. It describes your JavaScript, and that doesn't change when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`]:php[`Panel::SCHEMA`].
+A plugin also says which version of Halogen's schema it was built for. Write the number in :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] yourself, and don't read it from Halogen. The number is about your JavaScript, which stays the same when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`]:php[`Panel::SCHEMA`].
 
 ### Showing a message above every page
 
@@ -81,7 +81,7 @@ The application sets the message in `MAINTENANCE_BANNER_MESSAGE`. If it is :rust
 The command also writes a service provider, which adds the settings to those of the application. Laravel finds it by itself, because `composer.json` names it.
 :::
 
-The command writes an element that shows a fixed text. Draw the message in it, and describe the message in `ui/resources/js/halogen/maintenance-banner-notice.schema.json`:
+The command writes an element that shows a fixed text. Change it to show the message:
 
 ```js {title="ui/src/maintenance-banner-notice.js"}
 #render() {
@@ -91,6 +91,8 @@ The command writes an element that shows a fixed text. Draw the message in it, a
     text.textContent = this.#props.message;
 }
 ```
+
+Then describe the message in a JSON Schema:
 
 ```json {title="ui/resources/js/halogen/maintenance-banner-notice.schema.json"}
 {
@@ -196,7 +198,7 @@ Put your migrations in `php/database/migrations`, and load them in the package's
 ::include[../../php/examples/shop/docs/announcements/database/migrations/2026_12_01_090000_create_announcements_table.php#extending/publish-a-plugin/8]{meta='title="php/database/migrations/2026_12_01_090000_create_announcements_table.php"'}
 
 :::rust
-Cargo doesn't notice a new migration by itself. This build script tells it to look:
+Cargo doesn't notice when you add a migration. This build script tells it to look:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/9]{meta='title="rust/build.rs"'}
@@ -209,11 +211,11 @@ Don't add a foreign key to a table of the application, because you don't know it
 
 ::include[../../php/examples/shop/docs/database/samples/2026_12_12_090000_constrain_redirects_to_posts.php#extending/publish-a-plugin/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.php"'}
 
-The application also chooses its database. :rust[Leave the driver out of your package.]:go[Leave the driver out of your package.]:php[Your tables must work on SQLite, PostgreSQL, MySQL and MariaDB. If you used `--migration`, the `php` workflow tests all four.]
+The application also chooses its database, so your tables must work on SQLite, PostgreSQL, MySQL and MariaDB.:rust[ Leave the driver out of your package.]:go[ Leave the driver out of your package.]
 
 ## Building the JavaScript
 
-The packages that you need in `ui/` depend on the kind of component. For a custom element, they only run its tests:
+The packages that you need in `ui/` depend on the kind of component. For a custom element, you only need them to run its tests:
 
 ```shell
 cd ui
@@ -221,7 +223,7 @@ npm install --save-dev @halogenhq/conformance @halogenhq/core @inertiajs/core vi
 npm test
 ```
 
-For a component of the panel's renderer, they build it:
+For a component of the panel's renderer, you need these to build it:
 
 ::include[../../packages/{renderer}/samples/plugins/publish-a-plugin/install.{ext}]
 
@@ -289,7 +291,7 @@ You may develop against a version of Halogen that isn't released yet, using :rus
 
 ### Checking new releases of Halogen
 
-The `compatibility` workflow tests your plugin every week with each release of Halogen that it supports. If your component is written for one renderer, the `renderers` input names it: `react`, `vue` or `svelte`. The command fills it in for you. A custom element doesn't need it.
+The `compatibility` workflow tests your plugin with each release of Halogen that it supports, on each pull request and every week. If your component is written for one renderer, the `renderers` input names it: `react`, `vue` or `svelte`. The command fills it in for you. A custom element doesn't need it.
 
 :::rust
 The workflow installs Halogen from crates.io. It skips your crate while `rust/Cargo.toml` has a `[patch.crates-io]` section, so a green result says nothing then.
@@ -348,13 +350,13 @@ A Go module needs no registry. The `release` workflow adds a second tag for the 
 :::
 
 :::php
-Submit the address of your repository [to Packagist](https://packagist.org/packages/submit) once, before the first tag. Packagist then reads each version from its tag, and `composer.json` has no version of its own.
+Submit the address of your repository [to Packagist](https://packagist.org/packages/submit) once, before the first tag. Packagist then reads each version from its tag, so leave the version out of `composer.json`.
 :::
 
 For every release:
 
 1. Add a section for the version to `CHANGELOG.md`, such as `## [0.1.0]`. The workflow stops without it.
-2. :rust[Set the same version in `rust/Cargo.toml`.]:go[Check that `go.mod` has no `replace` line.]:php[Check that `composer.json` requires a released version of Halogen, and has no `repositories`. The workflow stops otherwise.]
+2. :rust[Set the same version in `rust/Cargo.toml`. The workflow stops if it differs from the tag.]:go[Check that `go.mod` has no `replace` line.]:php[Check that `composer.json` requires a released version of Halogen, and has no `repositories`. The workflow stops otherwise.]
 3. Push a tag with the version, such as `v0.1.0`.:php[ The `release` workflow succeeds once Packagist lists it.]
 
 Then install the release in another application, to see that it works for someone else.

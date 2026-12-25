@@ -1,0 +1,1 @@
+   - **Rust:** set the version in `rust/Cargo.toml` and `rust/Cargo.lock`. Remove any `[patch.crates-io]` section.

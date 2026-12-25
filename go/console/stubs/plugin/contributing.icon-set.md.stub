@@ -1,0 +1,7 @@
+## Draw the icons
+
+`{{ language }}/icons.json` holds the drawings. It starts with a square for each place where a panel shows an icon. Replace every square, and keep an icon for every place. The tests check that none is missing.
+
+- An icon's name starts with `{{ id }}-`.
+- A drawing is a list of SVG shapes on a grid of 24 by 24, in the format of [lucide's `icon-nodes.json`](https://lucide.dev/guide/packages/lucide-static).
+- A shape has no fill and a stroke 2 wide in the color of the text, unless you say otherwise.

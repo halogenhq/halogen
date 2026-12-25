@@ -3,6 +3,7 @@ package panel
 import (
 	"slices"
 	"testing"
+	"time"
 
 	health "github.com/halogenhq/halogen-health/go"
 
@@ -22,6 +23,9 @@ func TestTheAdminsSeeTheLastMorningsAndRunTheChecks(t *testing.T) {
 		AssertProp("table.records.data.0.status", "passed").
 		AssertProp("table.records.data.1.status", "warning").
 		AssertProp("table.records.data.1.problems", "Disk space used")
+	if last := page.Prop[time.Time]("table.records.data.0.finished_at"); last.After(time.Now()) {
+		t.Errorf("the last run ends at %v, which is to come", last)
+	}
 	var labels []string
 	for _, stat := range halogentest.StatsOverviewData[health.HealthChecks[models.User]](t, page).Stats {
 		labels = append(labels, stat.Label)

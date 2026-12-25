@@ -420,7 +420,9 @@ const boardShown = computed(() =>
 const calendarShown = computed(() => (infinite.value ? undefined : calendar.value));
 const states = computed(() => shownRows.value.map(stateOf));
 const strip = computed(() => toolbar.value && (cards.value || !!calendar.value));
-const selectsPage = computed(() => cards.value && !board.value && rows.value.length > 0 && choosesMany.value);
+const selectsPage = computed(
+    () => cards.value && !board.value && !calendar.value && rows.value.length > 0 && choosesMany.value,
+);
 </script>
 
 <template>

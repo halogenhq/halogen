@@ -23,9 +23,9 @@ A tags input lets your team type several short values into one field. Each value
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-:rust[The column's type is `Json<Vec<String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[[]string]`, or a pointer to it.]:php[The column is a JSON one, which your model casts to `array`.] It saves the tags as a JSON list.
+The tags are saved as a JSON list. :rust[The column's type is `Json<Vec<String>>`, or an `Option` of it.]:go[The field's type is `db.JSON[[]string]`, or a pointer to it.]:php[In your model, cast the column to `array`.]
 
-Pressing Enter adds a tag. If the user leaves the input with text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
+Your team presses Enter to add a tag. If they leave the input with some text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
 
 If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md).
 
@@ -33,7 +33,7 @@ Like every field, a tags input has methods for its [label, help and required mar
 
 ## Saving the tags as text [#separated]
 
-If you already keep the tags in a text column, you may join them with a separator. :rust[Pass it to `TagsInput::separated`:]:go[Pass it to `form.NewSeparatedTagsInput`:]:php[Pass it to `TagsInput::separated`:]
+If you keep the tags in a text column, you may join them with a separator. Pass it to :rust[`TagsInput::separated`]:go[`form.NewSeparatedTagsInput`]:php[`TagsInput::separated`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/3]{meta='title="src/admin/resources/products.rs" preview="A Keywords input holding over-ear, noise cancelling, bluetooth and travel."'}
 
@@ -41,13 +41,13 @@ If you already keep the tags in a text column, you may join them with a separato
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/3]{meta='title="app/Admin/ProductResource.php"'}
 
-The column then holds text such as `over-ear,bluetooth`. :rust[If it's nullable and there are no tags, Halogen saves `null`.]:go[If it's nullable and there are no tags, Halogen saves `null`.]:php[If you call the `nullable` method and there are no tags, Halogen saves `null`.]
+The column then holds text such as `over-ear,bluetooth`. If there are no tags, Halogen saves `null` :rust[when the column is nullable]:go[when the column is nullable]:php[when you call the `nullable` method].
 
-Typing the separator also adds a tag. This means a tag can't contain it. If yours might, save a JSON list instead. The separator can't be empty or only spaces, or the panel fails to start.
+Typing the separator also adds a tag, so a tag can't contain it. If yours might, save a JSON list instead. The separator can't be empty or only spaces, or the panel doesn't start.
 
 ## Suggesting tags
 
-You may offer the tags your team uses most with the :rust[`suggestions`]:go[`Suggestions`]:php[`suggestions`] method:
+You may offer the tags that your team uses most with the :rust[`suggestions`]:go[`Suggestions`]:php[`suggestions`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/suggestions]{meta='title="src/admin/resources/customers.rs" preview="An open Tags input suggesting wholesale, vip and press."'}
 
@@ -55,7 +55,7 @@ You may offer the tags your team uses most with the :rust[`suggestions`]:go[`Sug
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/suggestions]{meta='title="app/Admin/CustomerResource.php"'}
 
-The input still accepts any other tag.
+Your team may still type any other tag.
 
 ## Setting the default tags
 
@@ -101,7 +101,7 @@ To show text after each tag, use :rust[`tag_suffix`]:go[`TagSuffix`]:php[`tagSuf
 
 This text is only for display. The saved tag is still `wholesale`.
 
-By default, the tags are gray. You may give them another color using the :rust[`color`]:go[`Color`]:php[`color`] method:
+By default, the tags are gray. You may choose another color using the :rust[`color`]:go[`Color`]:php[`color`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/7]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip in light blue."'}
 
@@ -113,7 +113,7 @@ By default, the tags are gray. You may give them another color using the :rust[`
 
 ### Limiting the number of tags
 
-You may set how many tags the field needs and how many it takes:
+You may set the lowest and highest number of tags using :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minItems` and `maxItems`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/limits]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -121,11 +121,11 @@ You may set how many tags the field needs and how many it takes:
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/limits]{meta='title="app/Admin/CustomerResource.php"'}
 
-Once the field holds as many tags as :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`] allows, the input adds no more. If the user removes every tag, :rust[`min_items(1)`]:go[`MinItems(1)`]:php[`minItems(1)`] refuses the empty list. To mark the field as required too, use :rust[`required`]:go[`Required`]:php[`required`].
+Once the field holds the highest number, the input adds no more. If someone removes every tag, :rust[`min_items(1)`]:go[`MinItems(1)`]:php[`minItems(1)`] refuses the empty list. To mark the field as required too, use :rust[`required`]:go[`Required`]:php[`required`].
 
 ### Checking each tag
 
-The :rust[`tag_rules`]:go[`TagRules`]:php[`tagRules`] method takes validation rules and checks every tag with them. These tags may only have letters, numbers, dashes and underscores, up to 20 characters:
+You may check every tag with the same validation rules using the :rust[`tag_rules`]:go[`TagRules`]:php[`tagRules`] method. These tags may only have letters, numbers, dashes and underscores, up to 20 characters:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/8]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -135,7 +135,7 @@ The :rust[`tag_rules`]:go[`TagRules`]:php[`tagRules`] method takes validation ru
 
 ### Accepting very long lists
 
-As a safeguard, the server refuses more than 500 tags in one field. You may change this number using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`]:
+By default, the server refuses more than 500 tags in one field. You may change this number using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/processing]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -145,7 +145,7 @@ As a safeguard, the server refuses more than 500 tags in one field. You may chan
 
 ## Cleaning the tags
 
-If people type characters you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]:php[`stripCharacters`]. Here `#vip` is saved as `vip`:
+If people type characters that you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]:php[`stripCharacters`]. Here `#vip` is saved as `vip`:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/11]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -153,7 +153,7 @@ If people type characters you don't want to save, you may remove them using :rus
 
 ::include[../../php/examples/shop/docs/forms/tags-input.php#forms/tags-input/11]{meta='title="app/Admin/CustomerResource.php"'}
 
-The input trims the spaces around each tag that the user types. By default, the server trims each tag too, unless your [panel's defaults](fields.md#setting-panel-defaults) turn this off. You may decide it for one field using :rust[`trim` or `without_trim`]:go[`Trim` or `WithoutTrim`]:php[`trim` or `withoutTrim`], as on a [text input](text-input.md#cleaning-text-before-validation).
+The input always trims the spaces around a tag that someone types. By default, the server trims each tag too, unless your [panel's defaults](fields.md#setting-panel-defaults) turn this off. You may decide it for one field using :rust[`trim` or `without_trim`]:go[`Trim` or `WithoutTrim`]:php[`trim` or `withoutTrim`], as on a [text input](text-input.md#cleaning-text-before-validation).
 
 ## Reordering tags
 
@@ -167,7 +167,7 @@ Tags are saved in the order they appear. You may let your team change that order
 
 The handles also work from the keyboard. Press Space to pick up a tag, move it with the arrow keys and press Space again.
 
-If you also want buttons that move a tag back or forward, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. You don't need to call both methods:
+To add buttons that move a tag back or forward as well, use :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]. You don't need to call both methods:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/10]{meta='title="src/admin/resources/customers.rs" preview="The tags wholesale and vip, each with a handle and two arrow buttons."'}
 

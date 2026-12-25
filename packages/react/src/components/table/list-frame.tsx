@@ -191,8 +191,9 @@ export function ListFrame({
                     </Tabs>
                 ) : (
                     <>
+                        {/* The toolbar follows at once where it shows, and the rows otherwise. */}
                         {headsCard && (heading || described) && (
-                            <div className="flex flex-col gap-0.5 px-4 pt-3">
+                            <div className="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0">
                                 {heading && <Heading className="text-base font-medium">{heading}</Heading>}
                                 {described}
                             </div>
@@ -220,7 +221,10 @@ function CountedTabs({
 export function ListCardBand({ children }: { children: ReactNode }) {
     if (!use(ListCardContext)) return children;
     return (
-        <div className="flex min-w-0 flex-col gap-3 px-4 py-3 not-has-[>*:not(.hidden)]:hidden @max-3xl/list:not-has-[>*:not(.hidden,[data-shown-from='3xl'])]:hidden @3xl/list:not-has-[>*:not(.hidden,[data-hidden-from='3xl'])]:hidden @4xl/list:not-has-[>*:not(.hidden,[data-hidden-from])]:hidden">
+        <div
+            data-slot="list-card-band"
+            className="flex min-w-0 flex-col gap-3 px-4 py-3 not-has-[>*:not(.hidden)]:hidden @max-3xl/list:not-has-[>*:not(.hidden,[data-shown-from='3xl'])]:hidden @3xl/list:not-has-[>*:not(.hidden,[data-hidden-from='3xl'])]:hidden @4xl/list:not-has-[>*:not(.hidden,[data-hidden-from])]:hidden"
+        >
             {children}
         </div>
     );

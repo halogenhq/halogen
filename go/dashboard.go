@@ -412,11 +412,11 @@ type homeURL struct {
 }
 
 // Absent without a home URL, and null where the user has no home: outside a tenant, or a guest of HomeURLFunc.
-func (p *panel) homeURLFor(r *web.Request, user auth.Authenticatable) (schema.Nullable[string], error) {
+func (p *panel) homeURLFor(r *web.Request, user auth.Authenticatable, inside bool) (schema.Nullable[string], error) {
 	switch {
 	case p.home == nil:
 		return schema.Nullable[string]{}, nil
-	case p.tenancy != nil && r.PathValue("tenant") == "":
+	case !inside:
 		return schema.Null[string](), nil
 	case p.home.build == nil:
 		return schema.NewNullable(p.home.url), nil
@@ -437,7 +437,7 @@ func (p *panel) dashboard(r *web.Request) *web.Response {
 			return dashboard.show(r, p)
 		}
 	}
-	home, err := p.homeURLFor(r, p.users.Current(r))
+	home, err := p.homeURLFor(r, p.users.Current(r), !p.isOutsideTenant(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -478,16 +478,16 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 		declared.Title = panel.trans(r, "pages.dashboard.title", nil)
 	}
 	declared.Widgets = shown
-	pg := &resourcePages{panel: panel}
-	states := map[string]schema.RecordActionState{}
-	for _, action := range bind.Actions(d.boundActions) {
-		state, err := pg.actionState(r, action, nil)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if state != nil {
-			states[action.Schema.Name] = *state
-		}
+	states, err := headerActionStates(panel, r, d.boundActions)
+	if err != nil {
+		return web.Fail(err)
+	}
+	header, err := headerSchema(r, d.boundActions, states)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(header) > 0 {
+		declared.HeaderActions = header
 	}
 	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),

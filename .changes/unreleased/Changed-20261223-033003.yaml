@@ -1,3 +1,3 @@
 kind: Changed
-body: The default View and Edit leave a record page's header when the record's tabs lead to that page. The actions that a resource declares stay
+body: 'If a record has tabs that lead to its View and Edit pages, the default View and Edit buttons leave the header. A button that your resource declares itself stays.'
 time: 2026-12-23T03:30:03.488640+07:00

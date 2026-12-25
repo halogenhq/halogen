@@ -475,6 +475,29 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 	return shownActions(items, answers)
 }
 
+// The actions of a page's header that its user sees, which are those with a state.
+func headerSchema(ctx context.Context, items []bind.ActionItem, states map[string]schema.RecordActionState) ([]schema.ActionItem, error) {
+	return actionSchema(ctx, withState(items, states))
+}
+
+func withState(items []bind.ActionItem, states map[string]schema.RecordActionState) []bind.ActionItem {
+	var kept []bind.ActionItem
+	for _, item := range items {
+		if item.Group != nil {
+			group := *item.Group
+			if group.Items = withState(group.Items, states); len(group.Items) > 0 {
+				kept = append(kept, bind.ActionItem{Group: &group})
+			}
+			continue
+		}
+		if _, ok := states[item.Action.Schema.Name]; ok {
+			kept = append(kept, item)
+		}
+	}
+
+	return kept
+}
+
 func answerActions(ctx context.Context, items []bind.ActionItem) ([]actionAnswer, error) {
 	answers := make([]actionAnswer, len(items))
 	for i, item := range items {

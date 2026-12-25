@@ -41,9 +41,9 @@ pub struct Redirect {
     pub id: i64,
     /// The key of the post whose old link it is, when a rename made it.
     pub post_id: Option<i64>,
-    /// The old path, such as `/posts/rust-in-2026`.
+    /// The old path, such as `/read/forge/rust-in-2026`.
     pub from_path: String,
-    /// Where it leads, such as `/posts/rust-in-2027`.
+    /// Where it leads, such as `/read/forge/rust-in-2027`.
     pub to_path: String,
     #[default]
     pub status: RedirectStatus,

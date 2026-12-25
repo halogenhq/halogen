@@ -1,3 +1,3 @@
 kind: Fixed
-body: '**Rust:** The headings and descriptions of `FiltersSection`, and the heading of a `ColumnGroup`, follow the language of each request rather than the one that the panel started in.'
+body: 'Rust: the headings and descriptions of `FiltersSection` and the heading of a `ColumnGroup` are in the language of each user. They were in the language that the panel started in.'
 time: 2026-12-23T22:51:05.000000+07:00

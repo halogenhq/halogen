@@ -60,6 +60,9 @@ func New(users users.Users) *Accounts {
 type Services struct {
 	Path, Login, LoginField, Intended string
 	Access                            users.Check
+	// Impersonates reports whether the panel at path has Impersonation and
+	// lets in the user on ctx, whichever panel serves the request.
+	Impersonates func(ctx context.Context, path string) (bool, error)
 	// Factors is the panel's second factors, nil without any.
 	Factors    *MultiFactor
 	LoginLimit rate.Limit

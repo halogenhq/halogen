@@ -88,12 +88,8 @@ func TestASectionsHeaderShowsTheRecordActionsThatTheRecordOffers(t *testing.T) {
 		AssertProp(header+".0.action.name", "bookmark").
 		AssertProp(header+".0.state", map[string]any{}).
 		AssertProp(header+".1.state.url", "https://images.example/hanoi.png")
-	// The record hides bookmark, which shows with no state, and gives the URL
-	// action no URL, which leaves it out.
-	editor.Get("/admin/clippings/hue.png").AssertOK().
-		AssertProp(header+".0.action.name", "bookmark").
-		AssertPropMissing(header + ".0.state").
-		AssertPropMissing(header + ".1")
+	// The record hides bookmark, and gives the URL action no URL.
+	editor.Get("/admin/clippings/hue.png").AssertOK().AssertProp(header, []any{})
 }
 
 func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testing.T) {

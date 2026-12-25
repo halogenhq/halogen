@@ -76,7 +76,7 @@ The form belongs to a :rust[struct]:go[struct]:php[class] of your own, with one 
 :::
 
 :::php
-1. `form` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has, except a [file upload](../forms/file-upload.md).
+1. `form` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has.
 2. `mount` returns the values that the form starts with. Without it, the fields start with their defaults.
 3. `submit` receives the values once they are valid, and saves them in a database transaction.
 :::
@@ -97,7 +97,7 @@ You may send the user to another page once they have saved. :rust[Add `redirect`
 
 ### Choosing related records and checking unique values
 
-A page isn't tied to a model, so Halogen can't guess which table a field belongs to. For a value that must be unique, name the column using :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`]. :rust[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:go[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:php[To let the user choose a [related record](../forms/relationship-select.md), pass its model and the column to show to `Select::records`]:
+A page isn't tied to a model, so Halogen can't tell which table a field belongs to. For a value that must be unique, name the column using :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`]. :rust[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:go[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:php[To let the user choose a [related record](../forms/relationship-select.md), pass its model and the column to show to `Select::records`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
 
@@ -151,7 +151,7 @@ If you want every save on the panel to run in a transaction, turn on [database t
 
 ### Keeping loading and saving together
 
-You may move loading, checking the version and saving out of the page and into a store. This keeps the page about what users see, and the store about where values live.
+If a page has a lot of code for loading and saving, you may move that code into a store. The page then only says what users see.
 
 Our store takes payments with a secret key, so the database keeps it encrypted:
 
@@ -275,7 +275,7 @@ If a text is always the same, use `Subheading` and `SubmitLabel` instead.
 
 ## Changing the address, item and width
 
-You may set where the page lives and how its sidebar item looks:
+You may set the address of the page, how its sidebar item looks and how wide it is:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/page-options]{meta='title="src/admin/pages/settings.rs"'}
 
@@ -295,29 +295,17 @@ A count on the item comes from `NavigationBadgeFunc`. If the page belongs to a p
 
 :::php
 A count on the item comes from [`navigationBadge`](navigation.md#showing-a-count). A page may also have a `navigationParentItem` and a `navigationActiveIcon`.
-
-Your team may also [discuss a page](collaboration.md#discussions).
 :::
 
-:::rust
-If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. The `without_activity_log` option leaves the page out.
+If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. To leave the page out, :rust[use `without_activity_log`]:go[use `WithoutActivityLog`]:php[return `false` from `hasActivityLog`].
 
-If your panel is for paying tenants, `requires_tenant_subscription` keeps the page for those with a [subscription](../users/tenant-domains-and-billing.md). Set it to `false` to open a page to everyone in a panel that requires one.
-
-Your team may also [discuss a page](collaboration.md#discussions).
-:::
-
-:::go
-If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. The `WithoutActivityLog` option leaves the page out.
-
-If your panel is for paying tenants, `RequiresTenantSubscription` keeps the page for those with a [subscription](../users/tenant-domains-and-billing.md). Use `WithoutTenantSubscription` to open a page to everyone in a panel that requires one.
+If your panel is for paying tenants, you may keep the page for those with a [subscription](../users/tenant-domains-and-billing.md). :rust[Use `requires_tenant_subscription`. Set it to `false` to open a page to everyone in a panel that requires one.]:go[Use `RequiresTenantSubscription`. Use `WithoutTenantSubscription` to open a page to everyone in a panel that requires one.]:php[Return `true` from `requiresTenantSubscription`. Return `false` to open a page to everyone in a panel that requires one.]
 
 Your team may also [discuss a page](collaboration.md#discussions).
-:::
 
 ## Drawing the page yourself [#custom-pages]
 
-When fields aren't enough, you may write the page as a component of your own, in the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer). The server still decides who may open it and what data it receives. This command creates both parts:
+If fields aren't enough, you may write the page as a component of your own, in the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer). The server still decides who may open it and what data it receives. This command creates both parts:
 
 :::rust
 ```bash
@@ -372,33 +360,31 @@ You set them on the value that `NewCustomPage` returns, which also has `Title`, 
 :::
 
 :::php
-A page you draw also has `maxContentWidth`, `navigationBadge` and `headerActions`.
+A page you draw also has `maxContentWidth`, `navigationBadge` and `headerActions`. For a page that needs a paying tenant, return `true` from `requiresTenantSubscription`.
 :::
 
 ### Answering the component
 
+A handler answers what the component sends. In the example above, `ShipScanned` is one.
+
 :::rust
-A handler answers what the component sends. In the example above, `ShipScanned` is one. Its `handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `handlers.add` inside the page's `handlers`.
+Its `handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `handlers.add` inside the page's `handlers`.
 
 The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
 
-Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`.
-
-A handler may also have an `authorize` method, for users who may open the page but not run this handler.
+Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `authorize` method, for users who may open the page but not run this handler.
 :::
 
 :::go
-A handler answers what the component sends. In the example above, `ShipScanned` is one. Its `Handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `Handler`.
+Its `Handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `Handler`.
 
 The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
 
-Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`.
-
-A handler may also have an `Authorize` method, for users who may open the page but not run this handler.
+Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `Authorize` method, for users who may open the page but not run this handler.
 :::
 
 :::php
-A handler answers what the component sends. In the example above, `ShipScanned` is one. It is a controller with an `__invoke` method, so it receives the request and returns a response like any other in your application. You add it to the page in `handlers`, under the name it has in the address.
+It is a controller with an `__invoke` method, so it receives the request and returns a response like any other in your application. You add it to the page in `handlers`, under the name it has in the address.
 
 This one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words. You can't use `actions`, because the header actions have that address.
 
@@ -409,17 +395,7 @@ Halogen checks that the user may open the page before the handler runs. Validate
 Halogen doesn't know which record your handler changes. Find the record within the user's scope and check the policy before you write, as this example does.
 :::
 
-:::rust
-Send the handler's address to the component as part of its data. You get it from the handler's `url`.
-:::
-
-:::go
-Send the handler's address to the component as part of its data. You get it from `halogen.HandlerURL`.
-:::
-
-:::php
-Send the handler's address to the component as part of its data. You get it from the page's `handlerUrl` method.
-:::
+Send the handler's address to the component as part of its data. You get it from :rust[the handler's `url`]:go[`halogen.HandlerURL`]:php[the page's `handlerUrl` method].
 
 ### Reading the address
 
@@ -457,7 +433,7 @@ The panel also has to know which file holds the component. Name it once, using t
 
 ::include[../../php/examples/shop/docs/app/CustomPages/AdminPanelProvider.php#panels/pages/asset-module]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-If no asset module names the component, the :rust[application]:go[application]:php[panel] doesn't start.
+If no asset module names the component, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error while `APP_DEBUG` is on].
 
 The component finds your data under `props`, whose type comes from [the JSON Schema beside it](../customization/custom-components.md#draw). This one lists the orders that were shipped. To ship another, it would send the number to `props.shipUrl`:
 
@@ -469,9 +445,14 @@ Then build the module:
 npm run build:halogen
 ```
 
-Halogen draws the sidebar, the title and the header actions around your component. To change this frame, you may give the page a `layout` function. It receives the props of the page and returns the title. It may also return the breadcrumbs, the heading, the description, or buttons that go before the server's actions.
+The panel shows the sidebar, the title and the header actions around your component. To change this frame, you may give the page a `layout` function. It receives the props of the page and returns the title. It may also return the breadcrumbs, the heading, the description, or buttons that go before the server's actions.
 
-Each framework has its own place for the function. In React, it is a property of the component. In Vue, you set it with `defineOptions`. In Svelte, you export it from the `<script module>` block. A custom element sends a `halogen-layout` event instead, to change its breadcrumbs.
+Each framework has its own place for the function:
+
+- In React, it is a property of the component.
+- In Vue, you set it with `defineOptions`.
+- In Svelte, you export it from the `<script module>` block.
+- A custom element sends a `halogen-layout` event instead, to change its breadcrumbs.
 
 ## Available methods
 
@@ -485,7 +466,7 @@ These belong to a page made of fields, tables and widgets:
 | Saving | `submit`, `authorize_submit` | `SubmitFunc`, `SubmitFor` | `submit`, `submitAbility` | Save the values, and decide who may. |
 | After a save | `redirect` | `RedirectFunc` | `redirectUrl` | Lead to another page. |
 | Conflicts | `version` | `VersionFunc` | `version` | Notice a save by someone else. |
-| Store | `store` | `Store` | | Load, check and save in one place. |
+| Store | `store` | `Store` | a class in the page's constructor | Load, check and save in one place. |
 | Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | `table`, or a table widget in `footerWidgets` | Show rows below the form. |
 | Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Show widgets around the content. |
 | Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
@@ -493,8 +474,8 @@ These belong to a page made of fields, tables and widgets:
 | Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `slug`, `title`, `cluster` | Set the path and the name. |
 | Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
-| Activity log | `without_activity_log` | `WithoutActivityLog` | | Leave the page out. |
-| Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | | Require one, or make an exception. |
+| Activity log | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave the page out. |
+| Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | `requiresTenantSubscription` | Require one, or make an exception. |
 | Discussion | `discussions`, `moderate_discussion` | `Discussions`, `ModerateDiscussionFor` | `hasDiscussions`, `moderateDiscussionAbility` | Let users [discuss the page](collaboration.md#discussions). |
 | Links | `url`, `url_in` | `URL`, `URLIn` | `url` | Link to the page. |
 
@@ -508,5 +489,5 @@ These belong to a page you draw yourself:
 | Handlers | `handlers`, `add`, `handle` | `Handler`, `Handle` | `handlers` | Answer the component's requests. |
 | Handler links | `url`, `url_in` | `HandlerURL` | `handlerUrl` | Return a handler's address. |
 | Header and width | `header_actions`, `MAX_CONTENT_WIDTH` | `HeaderActions`, `MaxContentWidth` | `headerActions`, `maxContentWidth` | Add buttons beside the title and limit the width. |
-| Subscription | `REQUIRES_TENANT_SUBSCRIPTION` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | | Require one, or make an exception. |
+| Subscription | `REQUIRES_TENANT_SUBSCRIPTION` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | `requiresTenantSubscription` | Require one, or make an exception. |
 | Asset module | `pages` | `Pages` | `pages` | Name the components that a file holds. |

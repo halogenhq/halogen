@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/wire"
@@ -230,7 +231,7 @@ func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, h
 		return states, err
 	}
 
-	if err := hideEntryPasswords(r.resolved.inputs, shown, states.Values); err != nil {
+	if err := itempasswords.HideForEntries(r.resolved.inputs, shown, states.Values); err != nil {
 		return states, err
 	}
 
@@ -389,7 +390,7 @@ func (r *resource) modalContent(ctx context.Context, content *bind.Infolist, rec
 	}
 	states.IconNodes = icons.OfRecord(content.Icons, states.Values)
 
-	return &states, hideEntryPasswords(r.resolved.inputs, shown, states.Values)
+	return &states, itempasswords.HideForEntries(r.resolved.inputs, shown, states.Values)
 }
 
 // Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.
@@ -715,12 +716,8 @@ func (pg *resourcePages) shownRecordAction(r *web.Request, what string, named re
 		return nil, fmt.Errorf("halogen: %s's action %s isn't one of the resource's record actions", what, named)
 	}
 	state, err := pg.actionState(r, items[0].Action, record)
-	if err != nil {
+	if state == nil || err != nil {
 		return nil, err
-	}
-	// A URL action that the record gives no URL shows nowhere.
-	if state == nil && items[0].Action.Kind == bind.ActionURL {
-		return nil, nil
 	}
 	shown, err := actionSchema(r, items)
 	if err != nil || len(shown) == 0 || shown[0].Action == nil {

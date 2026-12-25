@@ -97,8 +97,10 @@ trait WritesPackages
                         }
                     ],
                 JSON,
-            'readme_checkout' => $halogen->commit === null ? '' : "\n\nNo release of Halogen has what the package needs yet, so `composer.json` reads a checkout of [its repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names. Require the release once it is out, and drop `repositories` and the workflow's checkout.",
-            'readme_engines' => '',
+            'contributing_checkout' => $halogen->commit === null ? '' : "This package builds on a commit of Halogen. Get it once, at the root of the repository:\n\n```shell\ngit clone https://github.com/halogenhq/halogen .halogen\ngit -C .halogen checkout {$halogen->commit}\n```\n\n",
+            'repository_url' => $repository,
+            // `composer audit` warns applications, which Packagist's bullet says.
+            'advisory_check' => '',
             'extra' => '',
             'renderers' => '',
             'mode' => $kind === 'plugin' ? '' : "\n      mode: ".Str::kebab($kind),
@@ -118,6 +120,8 @@ trait WritesPackages
             '.gitignore' => 'package/gitignore',
             'README.md' => 'plugin/readme.md',
             'CHANGELOG.md' => 'plugin/changelog.md',
+            'CONTRIBUTING.md' => 'plugin/contributing.md',
+            'SECURITY.md' => 'plugin/security.md',
             'LICENSE' => 'plugin/license',
             '.github/dependabot.yml' => 'plugin/dependabot.yml',
             '.github/workflows/compatibility.yml' => 'plugin/compatibility.yml',
@@ -152,7 +156,7 @@ trait WritesPackages
     private function withParts(array $values, array $parts): array
     {
         $filled = [];
-        foreach (['readme_languages' => ['package/readme.language.md'], 'compatibility_languages' => ['package/compatibility.yml'], ...$parts] as $place => $stubs) {
+        foreach (['readme_languages' => ['package/readme.language.md'], 'advisory_languages' => ['package/security.md'], 'compatibility_languages' => ['package/compatibility.yml'], ...$parts] as $place => $stubs) {
             $texts = array_map(fn (string $stub): string => rtrim($this->fill($stub, $values), "\n"), $stubs);
             $filled[$place] = implode($place === 'release_jobs' ? "\n\n" : "\n", $texts);
         }

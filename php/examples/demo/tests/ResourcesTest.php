@@ -214,7 +214,7 @@ it('keeps a tag, an address and an IP to their forms', function (string $slug, a
 
     postJson("/admin/forge/{$slug}", $input)->assertUnprocessable()->assertJsonValidationErrorFor($field);
 })->with([
-    ['tags', ['name' => 'Web 3', 'handle' => 'web-3'], 'handle'],
+    ['tags', ['name' => 'Web 3', 'handle' => 'web_3'], 'handle'],
     ['venues', ['name' => 'Hall', 'postal_code' => '12'], 'postal_code'],
     ['venues', ['name' => 'Hall', 'country_code' => 'FR'], 'country_code'],
     ['issues', ['number' => 91, 'subject' => 'Late', 'status' => 'scheduled', 'send_at' => '2020-01-01T00:00:00Z'], 'send_at'],

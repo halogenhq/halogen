@@ -112,6 +112,7 @@ export {
     type SaveFailure,
     changeField,
     leaveField,
+    storeAt,
 } from './form-store';
 // The session itself is `./form-session`'s, so that the shell doesn't load it.
 export type { FormSession, FormSessionOptions, FormEndpoint, LiveEndpoint, ActionsEndpoint } from './form-session';
@@ -179,7 +180,7 @@ export { previewRestore, restorableFields, restoreWrite } from './activity-resto
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth, modalWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
-export { PartLoadError, onRetry, resetFailedParts } from './part-load-error';
+export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
 export { managerProp } from './relation-managers';
 export {
     visitOptions,

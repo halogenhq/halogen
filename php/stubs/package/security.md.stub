@@ -1,0 +1,1 @@
+- **PHP:** Packagist reads the advisory from GitHub, and `composer audit` then warns applications on an affected version.

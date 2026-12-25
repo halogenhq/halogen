@@ -89,6 +89,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					MaxLength(255).
 					Unique().
 					Placeholder("reader@example.com").
+					SuffixIcon(schema.IconMail).
 					MutateDehydratedStateFunc(strings.ToLower).
 					ColumnSpanFull(),
 				form.NewTextInput(&s.FirstName).Required().MaxLength(100).ColumnSpan(1),

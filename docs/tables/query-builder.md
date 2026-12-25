@@ -41,7 +41,7 @@ Every comparison comes with its opposite, such as **doesn't contain**. :rust[Cap
 
 ### Choosing the comparisons
 
-If some comparisons don't help your team, you may list the ones to offer using the :rust[`operators`]:go[`Operators`]:php[`operators`] method. They appear in the order you give:
+If some comparisons don't help your team, you may list the ones to offer using :rust[`operators`]:go[`Operators`]:php[`operators`]. They appear in the order you give:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-4]{meta='title="src/admin/resources/customers.rs" preview="An Email rule offering ends with, doesn’t end with, equals and doesn’t equal."'}
 
@@ -93,7 +93,7 @@ A boolean constraint asks whether a column is true or false:
 
 ## Select constraint
 
-A select constraint offers the values and labels you pass to the :rust[`options`]:go[`Options`]:php[`options`] method. Your team may choose more than one, and a record matches if it has any of them:
+A select constraint offers the values and labels you pass to :rust[`options`]:go[`Options`]:php[`options`]. Your team may choose more than one, and a record matches if it has any of them:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/select]{meta='title="src/admin/resources/orders.rs" preview="A Status rule set to is Waiting for payment, with order 10265 in the list behind it."'}
 
@@ -105,7 +105,7 @@ If the column holds an enum, you may offer all of its values :rust[by passing `O
 
 ## Relationship constraint
 
-A relationship constraint asks whether a record has any related records. Here your team can find customers who have never ordered:
+A relationship constraint asks whether a record has any related records. Here, your team can find customers who have never ordered:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/relationship]{meta='title="src/admin/resources/customers.rs" preview="An Orders rule offering has any and has none, with has none chosen and Yuki Tanaka in the list behind it."'}
 

@@ -435,14 +435,7 @@ final readonly class ResourceAccess
             return Response::deny();
         }
         $shown = $action->definition;
-        if ($resource instanceof ManagedResource) {
-            $refusal = $this->refuses($resource, $action, $record);
-            if ($refusal !== null) {
-                return $refusal;
-            }
-        }
-
-        return match (true) {
+        $answer = match (true) {
             $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
             $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
@@ -458,6 +451,8 @@ final readonly class ResourceAccess
             $shown instanceof ForceDeleteAction, $shown instanceof ForceDeleteBulkAction => $this->removes($resource, $action->name, $record),
             default => $this->inspect($resource, $action->name, $record),
         };
+
+        return $answer->allowed() && $resource instanceof ManagedResource ? $this->refuses($resource, $action, $record) ?? $answer : $answer;
     }
 
     /**

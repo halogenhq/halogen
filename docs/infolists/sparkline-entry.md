@@ -23,9 +23,9 @@ A sparkline entry draws a small line of how something changes over time. For exa
 
 ::include[../../php/examples/shop/docs/infolists/sparkline-entry.php#infolists/sparkline-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). Someone who uses a screen reader hears the lowest, the highest and the last value.
+The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). A screen reader announces the lowest, the highest and the last value.
 
-The default label comes from the names of the relationship and the date, so you'll usually want to set your own with :rust[`label`]:go[`Label`]:php[`label`].
+Halogen makes the default label from the names of the relationship and the date, so you'll usually want to write your own using :rust[`label`]:go[`Label`]:php[`label`].
 
 :::rust
 Write the relationship as a path, such as `Customer::orders`, inside the resource's own `infolist` method. The resource reads the relationship's name from there.
@@ -41,7 +41,7 @@ The relationship may be a `HasMany`, a `MorphMany` or a `BelongsToMany`. Halogen
 
 If the panel has a resource for the related records, the line only counts those the user may see. Someone who can't list them sees the entry's [placeholder](entries.md#explaining-a-value).
 
-You may only use this entry in an infolist, because a form doesn't load related records. To draw a line in each row of a list, use a [sparkline column](../tables/sparkline-column.md).
+This entry only works in an infolist, because a form doesn't load related records. To draw a line in each row of a list, use a [sparkline column](../tables/sparkline-column.md).
 
 ## Choosing the period
 
@@ -53,7 +53,7 @@ By default, the line has a point for each of the last 30 days:
 
 ::include[../../php/examples/shop/docs/infolists/sparkline-entry.php#infolists/sparkline-entry/days]{meta='title="app/Admin/CustomerResource.php"'}
 
-If your customers order less often, a day is too short to show a pattern. The first example on this page passes a month to :rust[`per`]:go[`Per`]:php[`per`] and `12` to :rust[`last`]:go[`Last`]:php[`last`], so it covers a year. You may also use a minute, an hour, a week or a year.
+If your customers order less often, a day is too short to show a pattern. You may choose a longer step using :rust[`per`]:go[`Per`]:php[`per`] and the number of points using :rust[`last`]:go[`Last`]:php[`last`]. The first example on this page draws 12 months, so it covers a year. A point may also stand for a minute, an hour, a week or a year.
 
 The last point is the current day or month, so it may still grow. A period without orders is 0. Weeks start on Monday, and every period follows :rust[UTC]:go[UTC]:php[your application's time zone].
 
@@ -67,7 +67,7 @@ By default, the line counts the related records. To draw what the customer spent
 
 ::include[../../php/examples/shop/docs/infolists/sparkline-entry.php#infolists/sparkline-entry/sum]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may use :rust[`avg`]:go[`Avg`]:php[`avg`], :rust[`min`]:go[`Min`]:php[`min`] and :rust[`max`]:go[`Max`]:php[`max`] in the same way for an average, the smallest or the largest value. The column must hold numbers.
+You may use :rust[`avg`]:go[`Avg`]:php[`avg`], :rust[`min`]:go[`Min`]:php[`min`] and :rust[`max`]:go[`Max`]:php[`max`] in the same way for the average, the smallest or the largest value. The column must hold numbers.
 
 An infolist may only hold one trend for the same relationship and date. For example, you can't show the orders per month and the amount per month side by side.
 
@@ -93,20 +93,20 @@ If the numbers live somewhere else, use :rust[`SparklineEntry::loaded`]:go[`entr
 
 ::include[../../php/examples/shop/docs/app/Tables/DailyViews.php#infolists/sparkline-entry/loaded]{meta='title="app/Admin/DailyViews.php"'}
 
-:rust[The second function, `daily_views`, receives a list of keys and returns the numbers for each, with the oldest first.]:go[The second function, `dailyViews`, receives a list of keys and returns the numbers for each, with the oldest first.]:php[The function receives a collection of products and returns the numbers of each by its key, with the oldest first.] This lets you share it with a [sparkline column](../tables/sparkline-column.md#loading-the-numbers-from-elsewhere), which asks for a whole page at once. On the View page, the :rust[list holds one key]:go[list holds one key]:php[collection holds one product].
+:rust[The second function, `daily_views`, receives a list of keys and returns the numbers for each, with the oldest first.]:go[The second function, `dailyViews`, receives a list of keys and returns the numbers for each, with the oldest first.]:php[The function receives a collection of products and returns the numbers of each by its key, with the oldest first.] You may share it with a [sparkline column](../tables/sparkline-column.md#loading-the-numbers-from-elsewhere), which asks for a whole page at once. On the View page, the :rust[list holds one key]:go[list holds one key]:php[collection holds one product].
 
 If the answer leaves the key out, the entry shows its :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`].
 
 :::rust
-Since your function decides on the numbers, `per`, `last` and `sum` aren't available here.
+Your function decides on the numbers, so `per`, `last` and `sum` aren't available here.
 :::
 
 :::go
-Since your function decides on the numbers, `Per`, `Last` and `Sum` don't apply here. The panel fails to start if you call one of them.
+Your function decides on the numbers, so `Per`, `Last` and `Sum` don't apply here. The panel fails to start if you call one of them.
 :::
 
 :::php
-Since your function decides on the numbers, `per`, `last` and `sum` don't apply here. The panel fails to start if you call one of them.
+Your function decides on the numbers, so `per`, `last` and `sum` don't apply here. The panel fails to start if you call one of them.
 :::
 
 ## Available methods

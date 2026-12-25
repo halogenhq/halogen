@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-An image entry shows a photo or a list of photos. Pass the field that holds them to :rust[`ImageEntry::new`]:go[`entries.NewImageEntry`]:php[`ImageEntry::make`] and say which disk the files are on using :rust[`disk`]:go[`Disk`]:php[`disk`]:
+An image entry shows a photo or a list of photos. Pass the field that holds them to :rust[`ImageEntry::new`]:go[`entries.NewImageEntry`]:php[`ImageEntry::make`] and name the files' disk using :rust[`disk`]:go[`Disk`]:php[`disk`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-5]{meta='title="src/admin/resources/products.rs" preview="A photo of headphones."'}
 
@@ -23,13 +23,13 @@ An image entry shows a photo or a list of photos. Pass the field that holds them
 
 ::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/icon-entry/image-entry-5]{meta='title="app/Admin/ProductResource.php"'}
 
-Leave out the disk if the field already holds URLs. If it's empty, the entry shows its [placeholder](entries.md#explaining-a-value).
+If the field already holds URLs, leave out the disk. If the field is empty, the entry shows its [placeholder](entries.md#explaining-a-value).
 
-An image entry only works in an infolist. In a form, a [file upload](../forms/file-upload.md) shows the photos your team has uploaded.
+:rust[An image entry only works in an infolist. In a form, a]:go[An image entry only works in an infolist. In a form, a]:php[To let your team change the photos, use a] [file upload](../forms/file-upload.md):rust[ shows the photos your team has uploaded.]:go[ shows the photos your team has uploaded.]:php[ in the form.]
 
 ## Describing the photos
 
-A screen reader announces the text you pass to :rust[`alt`]:go[`Alt`]:php[`alt`] in place of each photo. If the text around a photo already says what it shows, use :rust[`decorative`]:go[`Decorative`]:php[`decorative`] to let screen readers skip it:
+A screen reader can't see a photo. It announces the text you pass to :rust[`alt`]:go[`Alt`]:php[`alt`] instead. If the text around a photo already says what it shows, use :rust[`decorative`]:go[`Decorative`]:php[`decorative`] to let screen readers skip it:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-4]{meta='title="src/admin/resources/products.rs" preview="One photo of headphones followed by a count of two more."'}
 
@@ -61,7 +61,7 @@ Halogen checks this when the panel starts.
 
 ## Choosing the kind of URL
 
-A file upload saves a path, and Halogen turns it into a URL. Use the same disk as the upload. By default, files on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes.
+A file upload saves a path, and Halogen turns it into a URL. Use the same disk as the upload. :rust[By default, files on the `public` disk have public URLs.]:go[By default, files on the `public` disk have public URLs.]:php[By default, files on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes.
 
 If you keep public photos on another disk, you may ask for public URLs using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 
@@ -75,7 +75,7 @@ If you set the visibility without naming a disk, Halogen uses the default disk.
 
 ### Skipping missing files
 
-A photo may be gone from the disk while its path is still on the record. Use :rust[`check_file_existence`]:go[`CheckFileExistence`]:php[`checkFileExistence`] to leave such photos out:
+A photo may be gone from the disk while its path is still on the record. You may leave such photos out using :rust[`check_file_existence`]:go[`CheckFileExistence`]:php[`checkFileExistence`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-6]{meta='title="src/admin/resources/products.rs"'}
 
@@ -83,11 +83,11 @@ A photo may be gone from the disk while its path is still on the record. Use :ru
 
 ::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/icon-entry/image-entry-6]{meta='title="app/Admin/ProductResource.php"'}
 
-Halogen looks up each path on the disk every time the page opens, which takes time on a remote disk. The check needs a disk or a visibility. :rust[It does nothing without one.]:go[The panel fails to start without one.]:php[The panel fails to start without one.]
+Halogen looks up each path on the disk every time the page opens, which takes time on a remote disk. The check needs a disk or a visibility, and the panel fails to start without one.
 
 ### Showing a fallback image
 
-If no photo is left to show, you may show a stand-in using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`NO_PHOTO_URL`]:go[`noPhotoURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`:
+If there's no photo to show, you may show a stand-in using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`NO_PHOTO_URL`]:go[`noPhotoURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-7]{meta='title="src/admin/resources/products.rs" preview="A gray picture of mountains in place of the photos."'}
 
@@ -133,7 +133,7 @@ To crop them to circles, use :rust[`circular`]:go[`Circular`]:php[`circular`]:
 
 ## Showing several photos
 
-If a product has many photos, you may overlap them using :rust[`stacked`]:go[`Stacked`]:php[`stacked`]. The :rust[`limit`]:go[`Limit`]:php[`limit`] method shows the first few and counts the others:
+If a product has many photos, you may overlap them using :rust[`stacked`]:go[`Stacked`]:php[`stacked`]. To show the first few and count the others, use :rust[`limit`]:go[`Limit`]:php[`limit`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/image_entry.rs#infolists/icon-entry/image-entry-1]{meta='title="src/admin/resources/products.rs" preview="Two overlapping photos followed by a count of one more."'}
 
@@ -173,20 +173,18 @@ You may let your team open a photo in full size over the page using :rust[`opena
 
 ::include[../../php/examples/shop/docs/infolists/image-entry.php#infolists/image-entry/openable]{meta='title="app/Admin/ProductResource.php"'}
 
-In the viewer, they may zoom in, download the photo and walk through the others with the arrow keys. A stack of photos opens at the first one. If the entry has a limit, the viewer also shows the photos that the entry only counts. The [file entry](file-entry.md#opening-a-file) opens its files in the same viewer.
+In the viewer, they may zoom in, download the photo and walk through the others with the arrow keys. A stack of photos opens at the first one. If the entry has a limit, the viewer also shows the photos beyond it. The [file entry](file-entry.md#opening-a-file) uses the same viewer.
 
-The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. :rust[An SVG shows in the entry as usual, but doesn't open.]:go[An SVG shows in the entry as usual, but doesn't open.]:php[An SVG doesn't open.]
+The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. An SVG shows in the entry as usual, but doesn't open.
+
+This method needs a disk or a visibility, and the panel won't start without one.
 
 :::rust
-This method needs a disk or a visibility, and works on the View page. The panel won't start if you use it in a table row's infolist or an action's modal, or on an entry that is also a link.
+It works on the View page only. The panel won't start if you use it in a table row's infolist or an action's modal, or on an entry that is also a link.
 :::
 
 :::go
-This method needs a disk or a visibility, and works on the View page. The panel won't start if you use it in a table row's infolist or an action's modal, or on an entry that is also a link.
-:::
-
-:::php
-This method needs a disk or a visibility. The panel won't start without one.
+It works on the View page only. The panel won't start if you use it in a table row's infolist or an action's modal, or on an entry that is also a link.
 :::
 
 ## Available methods

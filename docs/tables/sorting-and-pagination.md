@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-To let your team sort a table by a column, use the :rust[`sortable`]:go[`Sortable`]:php[`sortable`] method. Clicking the heading sorts the records, and clicking it again reverses the order:
+To let your team sort a table by a column, use :rust[`sortable`]:go[`Sortable`]:php[`sortable`]. Clicking the heading sorts the records, and clicking it again reverses the order:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 with an arrow beside Total, running from $378.00 down to $64.50."'}
 
@@ -25,7 +25,7 @@ Below the table, your team can move between pages and choose how many records ea
 
 ## Setting the default order
 
-You may choose the order your team sees first using the :rust[`default_sort`]:go[`DefaultSort`]:php[`defaultSort`] method. In this example, the latest orders come first:
+You may choose the order your team sees first using :rust[`default_sort`]:go[`DefaultSort`]:php[`defaultSort`]. In this example, the latest orders come first:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/sorting-and-pagination/default-sort]{meta='title="src/admin/resources/orders.rs" preview="Orders with an arrow beside Placed at, from November 21 for order 10265 down to November 14 for order 10263."'}
 
@@ -35,7 +35,7 @@ You may choose the order your team sees first using the :rust[`default_sort`]:go
 
 You may use any of the model's columns, even one that the table doesn't show.
 
-To sort by more than one column, pass a list to :rust[`default_sort_by`]:go[`DefaultSortBy`]:php[`defaultSortBy`]. Here customers are sorted by country, then by name:
+To sort by more than one column, pass a list to :rust[`default_sort_by`]:go[`DefaultSortBy`]:php[`defaultSortBy`]. Here, customers are sorted by country, then by name:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-2]{meta='title="src/admin/resources/customers.rs" preview="Customers sorted by country, with Poppy Turner in the United Kingdom above Ethan Carter in the United States."'}
 
@@ -57,7 +57,7 @@ Use `Sort::ascending` for A to Z or oldest first, and `Sort::descending` for the
 
 ### Indexing the default order [#index-the-default-order]
 
-Most visits to the table use its default order, so give it an index in your database. List the columns in the order that they sort, then add the primary key. Halogen sorts by the key last, which keeps records with equal values in the same place on every page.
+Most visits to the table use its default order, so give it an index in your database. List the columns in the order that they sort, then add the primary key. Halogen always sorts by the key last, so records with equal values stay in the same place on every page.
 
 ## Sorting by something that isn't a column [#sort-by-an-order-that-no-column-holds]
 
@@ -91,11 +91,9 @@ By default, text sorts alphabetically, and most databases keep capital and small
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/sort-5]{meta='title="app/Admin/ProductResource.php"'}
 
-The [text column page](text-column.md) covers the other choices.
-
 ## Choosing the page sizes
 
-By default, a table shows 10 records per page, and your team may switch to 25, 50 or 100. To offer other sizes, use the :rust[`paginated`]:go[`Paginated`]:php[`paginated`] method:
+By default, a table shows 10 records per page, and your team may switch to 25, 50 or 100. To offer other sizes, use :rust[`paginated`]:go[`Paginated`]:php[`paginated`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-1]{meta='title="src/admin/resources/orders.rs" preview="The last three of 103 orders above a page size select set to 50."'}
 
@@ -103,13 +101,15 @@ By default, a table shows 10 records per page, and your team may switch to 25, 5
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-1]{meta='title="app/Admin/OrderResource.php"'}
 
-The first size is the default. You may start with another from your list using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]:php[`defaultPaginationPageOption`], as above. If a link asks for a size that you don't offer, the table uses the default.
+The table starts with the first size. You may start with another from your list using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]:php[`defaultPaginationPageOption`], as above. If a link asks for a size that you don't offer, the table uses the default.
 
-Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection). The page size select is hidden when every size would show the whole list, and on a narrow table to make room for the buttons.
+Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection).
+
+If every size would show the whole list, there's no page size select. A narrow table hides it too, to make room for the buttons.
 
 ### Offering all records
 
-If your team sometimes needs the whole list, you may add **All** to the page sizes using the :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`]:php[`allPaginationPageOption`] method:
+If your team sometimes needs the whole list, you may add **All** to the page sizes using :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`]:php[`allPaginationPageOption`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/all-records]{meta='title="src/admin/resources/orders.rs" preview="The last three of 1,003 orders above a page size select set to All."'}
 
@@ -133,7 +133,7 @@ If the list ever grows past the selection limit, the previous and next buttons c
 
 ## Adding first and last buttons
 
-You may let your team jump to either end of the list using the :rust[`extreme_pagination_links`]:go[`ExtremePaginationLinks`]:php[`extremePaginationLinks`] method:
+You may let your team jump to either end of the list using :rust[`extreme_pagination_links`]:go[`ExtremePaginationLinks`]:php[`extremePaginationLinks`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/extreme-links]{meta='title="src/admin/resources/orders.rs" preview="Page 1 of 14 between the Previous and Next buttons, with arrow buttons for the first and last page on either side."'}
 
@@ -149,7 +149,7 @@ To show the total and the last page, the database counts every matching record. 
 
 ### Limiting the count
 
-The :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`] method stops counting past a number you choose. A longer list shows that number with a plus sign, and a shorter one shows its exact total:
+You may stop the count at a number you choose using :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`]. A longer list shows that number with a plus sign, and a shorter one shows its exact total:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-2]{meta='title="src/admin/resources/customers.rs" preview="Two customers above the text 1 to 2 of 10000+ and the Previous and Next buttons."'}
 
@@ -169,7 +169,7 @@ If your team doesn't need the total, use :rust[`simple_paginate`]:go[`SimplePagi
 
 ::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-3]{meta='title="app/Admin/OrderResource.php"'}
 
-The database still reads past every earlier record to reach a page. If people go hundreds of pages deep, use :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`], which continues from the last record shown:
+To reach a page, the database still reads every record before it. If people go hundreds of pages deep, use :rust[`cursor_paginate`]:go[`CursorPaginate`]:php[`cursorPaginate`], which continues from the last record shown:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-4]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -191,7 +191,7 @@ A table inside another page, such as one that [manages a relationship](../resour
 
 ### Keeping a cursor stable [#keep-a-cursor-stable]
 
-Cursor pagination and infinite scroll both remember the last record's values. For this to work:
+Cursor pagination and infinite scroll both continue from the values of the last record. For this to work:
 
 :::rust
 - Only sort and group by columns that can't be `null`.
@@ -209,8 +209,7 @@ Neither works with full-text search or with `without_pagination`. If your table 
 - Don't use an order you wrote yourself, since it has no column to continue from.
 - Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
 - Don't sort by a count of related records.
-
-You also can't group by a related record.
+- Don't group by a related record.
 
 Text sorts in the column's own order here, so `SortCollation` has no effect.
 
@@ -224,8 +223,7 @@ Neither works with full-text search or with `WithoutPagination`. If your table c
 - Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
 - Don't sort by a count of related records.
 - Don't sort by a related record's column if a global scope or a tenant may hide that record.
-
-You also can't group by a related record.
+- Don't group by a related record.
 
 Text sorts in the column's own order here, so your database decides whether capital and small letters stay together.
 
@@ -234,7 +232,7 @@ Neither works with full-text search or with `withoutPagination`. If your table c
 
 ## Limiting bulk selection
 
-A bulk action runs on up to 1,000 records. You may change this limit using the :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`] method:
+By default, a bulk action runs on up to 1,000 records. You may change this limit using :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/selection-limit]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -244,7 +242,7 @@ A bulk action runs on up to 1,000 records. You may change this limit using the :
 
 No page size can be larger than the limit. If you go below 100, set your own page sizes too.
 
-When your team selects a whole page, the table offers to select every record that matches the search and filters. It does so if it knows the total and the total is within the limit. To remove that offer, use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`]:
+When your team selects a whole page, the table offers to select every record that matches the search and filters. The offer needs a total, and one within the limit. To remove it, use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/current-page-only]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -256,7 +254,7 @@ Your team may still select records on several pages by hand. You may read more a
 
 ## Loading a slow table
 
-If the query takes a while, you may show the page before its records using the :rust[`lazy_loaded`]:go[`LazyLoaded`]:php[`lazyLoaded`] method. The table's outline appears first, and the records follow:
+If the query takes a while, you may show the page before its records using :rust[`lazy_loaded`]:go[`LazyLoaded`]:php[`lazyLoaded`]. The table's outline appears first, and the records follow:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/lazy-loaded]{meta='title="src/admin/resources/orders.rs"'}
 

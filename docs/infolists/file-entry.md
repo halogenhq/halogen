@@ -13,7 +13,7 @@ api:
 
 ## Introduction
 
-A file entry lists the files of a record, such as a product's manual. Pass the field that holds the path to :rust[`FileEntry::new`]:go[`entries.NewFileEntry`]:php[`FileEntry::make`] and say which disk the file is on using :rust[`disk`]:go[`Disk`]:php[`disk`]:
+A file entry lists the files of a record, such as a product's manual. Pass the field that holds the path to :rust[`FileEntry::new`]:go[`entries.NewFileEntry`]:php[`FileEntry::make`] and name the file's disk using :rust[`disk`]:go[`Disk`]:php[`disk`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/file_entry.rs#infolists/file-entry/manual]{meta='title="src/admin/resources/products.rs" preview="A Manual entry that lists 9f2c61d4.pdf, a PDF of 1.2 MB, with a button to download it."'}
 
@@ -27,7 +27,7 @@ If the field is empty, the entry shows its [placeholder](entries.md#explaining-a
 
 ## Listing several files
 
-To list several files, pass a field that holds a list. This is the same kind of field that a [file upload](../forms/file-upload.md#multiple) saves:
+To list several files, pass a field that holds a list. A [file upload](../forms/file-upload.md#multiple) saves this kind of field:
 
 ::include[../../rust/examples/shop/docs/infolists/src/file_entry.rs#infolists/file-entry/list]{meta='title="src/admin/resources/products.rs" preview="An Images entry that lists aria-front.png, aria-side.png and aria-case.png with their sizes."'}
 
@@ -47,11 +47,11 @@ A file upload gives each file a random name. If yours [keeps the original names]
 
 ::include[../../php/examples/shop/docs/infolists/file-entry.php#infolists/file-entry/file-names]{meta='title="app/Admin/ProductResource.php"'}
 
-A download has this name too.
+The file also has this name when someone downloads it.
 
 ## Opening a file
 
-Images, PDFs, audio and video open in a viewer over the page. Your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close the viewer, they're back where they were.
+Images, PDFs, audio and video open in a viewer over the page. In the viewer, your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close it, they're back where they were.
 
 Every other type of file, such as a spreadsheet, only downloads.
 
@@ -59,7 +59,7 @@ The [image entry](image-entry.md#opening-the-photos), the [image column](../tabl
 
 ### Which files open
 
-The server reads the first bytes of each file to learn its type. It doesn't trust the name, because anyone can call a web page `invoice.pdf`. These types open:
+The server reads the first bytes of each file to learn its type. It doesn't trust the name, because any file can be called `invoice.pdf`. These types open:
 
 | Kind | Types |
 |---|---|
@@ -70,17 +70,17 @@ The server reads the first bytes of each file to learn its type. It doesn't trus
 
 HTML, SVG and XML files never open, since they can run scripts. Your team may still download them.
 
-Some browsers can't play every type of video, and most phones show no PDF inside a page. The viewer then says so and offers the download.
+Some browsers can't play every type of video, and most phones can't show a PDF inside a page. The viewer then says so and offers the download.
 
-Each file costs one read from its disk every time the page opens. This takes longer on a remote disk, so keep long lists of files off the View page.
+Halogen reads each file from its disk every time the page opens. This takes longer on a remote disk, so keep long lists of files off the View page.
 
 ### Files on another address
 
-The panel serves PDFs itself. The browser loads images, audio and video from the disk, so a disk with an address of its own, such as an S3 bucket, needs an entry in your [content security policy](../production/security.md#allowing-another-address). Allow the address for images, and for audio and video if you keep any there.
+The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, add the address to your [content security policy](../production/security.md#allowing-another-address). Allow it for images, and for audio and video if you keep any there.
 
 ## Choosing the kind of URL
 
-By default, files on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes. If someone leaves the page open for longer, the panel asks for fresh URLs before it opens or downloads a file.
+:rust[By default, files on the `public` disk have public URLs.]:go[By default, files on the `public` disk have public URLs.]:php[By default, files on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes. If someone leaves the page open for longer, the panel asks for fresh URLs before it opens or downloads a file.
 
 If you keep public files on another disk, you may say so using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 
@@ -94,33 +94,21 @@ If you set the visibility without naming a disk, Halogen uses the default disk.
 
 ## Where you may use a file entry
 
-:::rust
-A file entry works in the infolist of a [View page](../resources/viewing-records.md), where the policy's `view` ability decides who sees the record and its files. You may put it in a section, a tab or a [repeatable entry](repeatable-entry.md).
-:::
-
-:::go
-A file entry works in the infolist of a [View page](../resources/viewing-records.md), where the policy's `view` ability decides who sees the record and its files. You may put it in a section, a tab or a [repeatable entry](repeatable-entry.md).
-:::
+A file entry works in the infolist of a [View page](../resources/viewing-records.md). The policy's `view` ability decides who sees the record and its files.
 
 :::rust
-The panel won't start if you put one in a table row's infolist, an action's modal or a form. In a form, use a [file upload](../forms/file-upload.md).
-:::
+You may put it in a section, a tab or a [repeatable entry](repeatable-entry.md). The panel won't start if you put one in a table row's infolist or an action's modal, and the compiler rejects one in a form.
 
-:::go
-The panel won't start if you put one in a table row's infolist, an action's modal or a form. In a form, use a [file upload](../forms/file-upload.md).
-:::
-
-:::rust
 The name of the file opens the viewer, so the entry can't also be a [link](entries.md#linking-a-value).
 :::
 
 :::go
+You may put it in a section, a tab or a [repeatable entry](repeatable-entry.md). The panel won't start if you put one in a table row's infolist, an action's modal or a form.
+
 The name of the file opens the viewer, so the entry can't also be a [link](entries.md#linking-a-value).
 :::
 
-:::php
-A file entry works in the infolist of a [View page](../resources/viewing-records.md), where the policy's `view` ability decides who sees the record and its files. In a form, use a [file upload](../forms/file-upload.md).
-:::
+If your team should change the files, use a [file upload](../forms/file-upload.md) in the form.
 
 ## Available methods
 

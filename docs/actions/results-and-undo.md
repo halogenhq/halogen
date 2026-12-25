@@ -19,11 +19,11 @@ api:
 When an action finishes, your handler returns a result. The simplest one is a message, such as "Order #10265 cancelled." It appears as a toast in the corner of the page.
 
 :::rust
-You may say more than that. This action names the order, reminds your team to write to the customer and links to the customer's page:
+A toast may also have a body and a button. This one names the order, reminds your team to write to the customer and links to the customer's page:
 :::
 
 :::go
-You may say more than that. This action names the order, reminds your team to write to the customer and links to the customer's page:
+A toast may also have a body and a button. This one names the order, reminds your team to write to the customer and links to the customer's page:
 :::
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/1]{meta='title="src/admin/actions/cancel_order.rs" preview="A toast saying Order #10265 cancelled, with the line Let the customer know why and an Open customer link."'}
@@ -34,7 +34,11 @@ You may say more than that. This action names the order, reminds your team to wr
 
 ## Choosing the message
 
-Not every run ends well. Use :rust[`danger`]:go[`action.Danger`]:php[`danger`] when the action couldn't do its job. Use :rust[`notify`]:go[`action.Notify`]:php[`notify`] to choose the status yourself, and :rust[`none`]:go[`action.None`]:php[`none`] to say nothing:
+Not every run ends well. You may choose the message that fits:
+
+- :rust[`danger`]:go[`action.Danger`]:php[`danger`] says that the action couldn't do its job.
+- :rust[`notify`]:go[`action.Notify`]:php[`notify`] lets you choose the status yourself.
+- :rust[`none`]:go[`action.None`]:php[`none`] says nothing.
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results-and-undo/outcomes]{meta='title="src/admin/actions/check_parcel.rs"'}
 
@@ -56,7 +60,7 @@ A red toast doesn't undo what the handler already saved. :rust[To roll back, ret
 
 ### Reporting work that's half done
 
-Suppose the card was charged, but the carrier couldn't print a label. Neither "done" nor "failed" is true. Use :rust[`partial`]:go[`action.Partial`]:php[`partial`] to list what worked and what didn't. Each step is :rust[a text, or an `ActionStep::new`]:go[an `action.NewStep`]:php[an `Action\Step`] with the text to show:
+Suppose the card was charged, but the carrier couldn't print a label. Neither "done" nor "failed" is true. You may list what worked and what didn't using :rust[`partial`]:go[`action.Partial`]:php[`partial`]. Each step is :rust[a text, or an `ActionStep::new`]:go[an `action.NewStep`]:php[an `Action\Step`] with the text to show:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 
@@ -64,13 +68,13 @@ Suppose the card was charged, but the carrier couldn't print a label. Neither "d
 
 ::include[../../php/examples/shop/docs/app/Results/ShipWithCarrier.php#actions/results/4]{meta='title="app/Admin/Actions/ShipWithCarrier.php"'}
 
-The toast is a warning titled "Done in part". Use :rust[`reason`]:go[`Reason`]:php[`reason`] on a step to explain why it failed. Save enough on the order to print the label later without charging the card again.
+The toast is a warning titled "Done in part". You may explain why a step failed using :rust[`reason`]:go[`Reason`]:php[`reason`]. Save enough on the order to print the label later without charging the card again.
 
 If your own code receives a result, :rust[`is_partial`]:go[`IsPartial`]:php[`isPartial`] tells you whether some steps are missing.
 
 ## Opening a page afterwards
 
-You may send the user to another page using :rust[`redirect`]:go[`Redirect`]:php[`redirect`]. For an address outside the panel, use :rust[`redirect_external`]:go[`RedirectExternal`]:php[`redirectExternal`]. Add :rust[`open_in_new_tab`]:go[`OpenInNewTab`]:php[`openInNewTab`] to leave the panel open:
+You may send the user to another page using :rust[`redirect`]:go[`Redirect`]:php[`redirect`]. For an address outside the panel, use :rust[`redirect_external`]:go[`RedirectExternal`]:php[`redirectExternal`]. To leave the panel open, add :rust[`open_in_new_tab`]:go[`OpenInNewTab`]:php[`openInNewTab`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results-and-undo/redirects]{meta='title="src/admin/actions/take_phone_order.rs"'}
 
@@ -104,11 +108,11 @@ A toast may offer the next step. For example, once a payment arrives, your team 
 
 ::include[../../php/examples/shop/docs/app/Notifications/Messages.php#actions/results/2]
 
-This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. Use :rust[`close`]:go[`Close`]:php[`close`] to close the toast at the same time.
+This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use :rust[`close`]:go[`Close`]:php[`close`].
 
 ## Returning data
 
-A script or an AI assistant may run your action and need more than a message. Use :rust[`data`]:go[`Data`]:php[`data`] to add values to the answer:
+If a script or an AI assistant runs your action, it may need more than a message. You may add values to the answer using :rust[`data`]:go[`Data`]:php[`data`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results-and-undo/data]{meta='title="src/admin/actions/book_pickup.rs"'}
 
@@ -116,11 +120,17 @@ A script or an AI assistant may run your action and need more than a message. Us
 
 ::include[../../php/examples/shop/docs/app/Results/Data/BookPickup.php#actions/results-and-undo/data]{meta='title="app/Admin/Actions/BookPickup.php"'}
 
-The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) include these values in their answer. The panel doesn't send them to the browser, and the toast doesn't show them. Anyone who may run the action through the API can read them, so leave out anything private. If the values can't be written as JSON, the answer is `500`. In your own code, read them back with :rust[`data_value`]:go[`DataValue`]:php[the result's `data` property].
+The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) include these values in their answer. The panel never shows them. The values must be ones that can be written as JSON. Otherwise, the answer is `500`.
+
+:::warning
+Anyone who may run the action through the API can read these values, so leave out anything private.
+:::
+
+In your own code, read them back with :rust[`data_value`]:go[`DataValue`]:php[the result's `data` property].
 
 ### Reporting changes outside the record
 
-Halogen compares the record before and after a run, so clients can see what changed. It can't see a change you make somewhere else, such as in a warehouse system. Report that with :rust[`changed`]:go[`action.Changed`]:php[`changed`]:
+Halogen compares the record before and after a run, so clients and the [activity log](../resources/activity-log.md) can see what changed. It can't see a change you make somewhere else, such as in a warehouse system. You may report that using :rust[`changed`]:go[`action.Changed`]:php[`changed`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results-and-undo/changes]{meta='title="src/admin/actions/move_product.rs"'}
 
@@ -128,11 +138,15 @@ Halogen compares the record before and after a run, so clients can see what chan
 
 ::include[../../php/examples/shop/docs/app/Results/Data/MoveProduct.php#actions/results-and-undo/changes]{meta='title="app/Admin/Actions/MoveProduct.php"'}
 
-Pass four values to :rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`]: a name for your code, a label for people, the value before and the value after. The values may be anything that can be written as JSON. Add :rust[`secret`]:go[`Secret`]:php[`secret`] to the change to hide both values. This only works while an action runs on one record, and returns an error anywhere else.
+Pass four values to :rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`]: a name for your code, a label for people, the value before and the value after. The values may be anything that can be written as JSON. To hide both values, add :rust[`secret`]:go[`Secret`]:php[`secret`] to the change.
+
+This only works while an action runs on one record, and :rust[returns an error]:go[returns an error]:php[throws an exception] anywhere else.
 
 ## Showing the change right away [#optimistic]
 
-By default, a row changes once the server answers. If you already know the outcome, you may show it at once. Start with :rust[`RowPatch::new`]:go[`action.NewRowPatch`]:php[`RowPatch::make`] and call :rust[`set`]:go[`Set`]:php[`set`] for each column that changes. It takes the :rust[model's column]:go[field's pointer]:php[column] and the value to show, and the two types must match. Pass the result to :rust[`optimistic`]:go[`Optimistic`]:php[`optimistic`]:
+By default, a row changes once the server answers. If you already know the outcome, you may show it at once using :rust[`optimistic`]:go[`Optimistic`]:php[`optimistic`].
+
+Start with :rust[`RowPatch::new`]:go[`action.NewRowPatch`]:php[`RowPatch::make`] and call :rust[`set`]:go[`Set`]:php[`set`] for each column that changes. It takes the :rust[model's column]:go[field's pointer]:php[column] and the value to show, and the two types must match:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/optimistic-1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
@@ -140,11 +154,11 @@ By default, a row changes once the server answers. If you already know the outco
 
 ::include[../../php/examples/shop/app/Admin/Actions/MarkAsShipped.php#actions/results/optimistic-1]{meta='title="app/Admin/Actions/MarkAsShipped.php"'}
 
-The row says **Shipped** as soon as someone presses the button. The server's answer then replaces the guess. If the action fails, the row goes back to what it was.
+The row says **Shipped** as soon as someone presses the button. The server's answer then replaces it. If the action fails, the row goes back to what it was.
 
-This change is the same for every record, so Halogen doesn't check whether someone edited the record first. If that matters, add [a version check](#requiring-the-version-the-user-saw).
+This works in lists, relation managers and table widgets. The action can't have fields or run on the queue. In a record's header there's no row to change.
 
-:rust[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:go[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:php[This works in lists and relation managers. The action can't have fields or run on the queue.] In a record's header there's no row to change.
+Halogen doesn't check whether someone edited the record first. If that matters, add [a version check](#requiring-the-version-the-user-saw).
 
 ### Changing several rows
 
@@ -160,7 +174,7 @@ If the server skips an order, its row shows the stored value again.
 
 ### Reading the current value
 
-A switch such as "featured" depends on what the row shows. Use :rust[`optimistic_with`]:go[`OptimisticFunc`]:php[`optimisticUsing`] to build the change from the record:
+A switch such as "featured" depends on what the row shows. You may build the change from the record using :rust[`optimistic_with`]:go[`OptimisticFunc`]:php[`optimisticUsing`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/optimistic-3]{meta='title="src/admin/actions/toggle_featured.rs"'}
 
@@ -172,7 +186,7 @@ Halogen then also checks that nobody else changed the product in the meantime. I
 
 ### Requiring the version the user saw
 
-Before a refund, the order should still be the one your team looked at. Use :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`] to stop the action if someone changed it since:
+Before a refund, the order should still be the one your team looked at. You may stop the action if someone changed it since using :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/optimistic-4]{meta='title="src/admin/actions/refund_order.rs"'}
 
@@ -180,7 +194,7 @@ Before a refund, the order should still be the one your team looked at. Use :rus
 
 ::include[../../php/examples/shop/docs/app/Pages/Version/RefundOrder.php#actions/results/optimistic-4]{meta='title="app/Admin/Actions/RefundOrder.php"'}
 
-This sample only shows the check. Its handler doesn't refund anything.
+This example only shows the check. Its handler doesn't refund anything.
 
 The user sees "The order has changed. Reload and try again." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
 
@@ -196,31 +210,25 @@ The panel sends the version for you. A request from your own code that leaves it
 
 ::include[../../php/examples/shop/docs/app/Undo/MarkSelectedAsShipped.php#actions/results/undo-1]{meta='title="app/Admin/MarkSelectedAsShipped.php"'}
 
-The toast has an **Undo** button. :rust[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:go[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:php[Here it brings back both the status and the shipping time.]
+The toast then has an **Undo** button. :rust[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:go[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:php[Here it brings back both the status and the shipping time.]
 
-Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`. Anyone else who tries gets a `404` too.
+Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`.
 
 Before it restores anything, Halogen checks that the user may update the record:rust[, that the values are still valid]:go[, that the values are still valid] and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
 
-The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes.:rust[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]:go[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]
+The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes. A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.
 
 Hidden values, such as a password, can't come back. Halogen never keeps their old value.:php[ This covers the password fields of the form and what your model lists in `$hidden`. If the action changed nothing else, the toast has no **Undo** button.]
 
-:::rust
-If you turn off version checks with `without_version_check`, undo may overwrite a change someone made after the action.
-:::
+If you turn off version checks, undo may overwrite a change someone made after the action. You do this :rust[using `without_version_check`]:go[using `WithoutVersionCheck`]:php[by returning `false` from `hasVersionCheck`].
 
-:::go
-If you turn off version checks with `WithoutVersionCheck`, undo may overwrite a change someone made after the action.
-:::
-
-Undo works for actions on a record or a selection. It isn't offered :rust[in a relation manager whose resource is nested under a parent]:go[in a relation manager whose resource is nested under a parent]:php[for an action [on the queue](queued-actions.md)].
+Undo works for actions on a record or a selection. It isn't offered for an action [on the queue](queued-actions.md), or in a relation manager whose resource is nested under a parent.
 
 ### Writing your own undo
 
 Halogen only restores the record's own :rust[form fields]:go[form fields]:php[columns]. It can't take back an email, a file, a password or a change to another record.
 
-If cancelling an order also puts its items back in stock, write a second action that does the opposite. Pass it to :rust[`undo`]:go[`Undo`]:php[`undo`] on the result:
+If cancelling an order also puts its items back in stock, you may write a second action that does the opposite. Pass it to :rust[`undo`]:go[`Undo`]:php[`undo`] on the result:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/undo-2]{meta='title="src/admin/actions/cancel_order.rs"'}
 
@@ -232,7 +240,7 @@ If cancelling an order also puts its items back in stock, write a second action 
 
 Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
 
-Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". :rust[Turn on `database_transactions` so that the stock and the status change together.]:go[Turn on `DatabaseTransactions` so that the stock and the status change together.]:php[Each action runs in a transaction, so the stock and the status change together.]
+If someone bought the items in the meantime, reopening stops with "There isn't enough stock to reopen this order." :rust[Turn on `database_transactions` so that the stock and the status change together.]:go[Turn on `DatabaseTransactions` so that the stock and the status change together.]:php[Each action runs in a transaction, so the stock and the status change together.]
 
 If the action is also :rust[`undoable`]:go[`Undoable`]:php[`undoable`], the toast offers your own action. The automatic undo would only put the :rust[fields]:go[fields]:php[columns] back and leave the stock as it is.
 
@@ -240,9 +248,11 @@ If the action is also :rust[`undoable`]:go[`Undoable`]:php[`undoable`], the toas
 
 If your resource [keeps deleted records](../resources/deleting-records.md), the toast after a delete offers to restore the record to anyone who may. After a bulk delete, it restores the records together. You don't need to add anything for this.
 
-List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] as well if your team should restore a record later. See [Deleting and restoring](built-in-actions.md#deleting-and-restoring).
+If your team should be able to restore a record later, list :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] too. See [Deleting and restoring](built-in-actions.md#deleting-and-restoring).
 
 ## Available methods
+
+These methods build an action's result, its instant change and its undo.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -255,7 +265,7 @@ List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] a
 | Another tab | `open_in_new_tab` | `OpenInNewTab` | `openInNewTab` | Open that page in a tab of its own. |
 | File | `downloads`, `download` | `Downloads`, `action.Download` | `downloads`, `download` | Send a file. |
 | Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | `runUrl`, `close` | Run an action from a toast. |
-| Data | `data` | `Data` | | Add values for scripts and assistants. |
+| Data | `data` | `Data` | `data` | Add values for scripts and assistants. |
 | Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | `changed`, `ActionChange::make`, `secret` | Report a change Halogen can't see. |
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | `optimistic`, `optimisticUsing` | Change the row before the server answers. |
 | Columns to change | `RowPatch::new`, `set` | `action.NewRowPatch`, `Set` | `RowPatch::make`, `set` | List the values the row shows. |

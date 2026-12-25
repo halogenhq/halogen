@@ -6,9 +6,12 @@ use Halogen\CurrentPanel;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
+use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\GlobalSearch\GlobalSearchProvider;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
+use Halogen\Schema\GlobalSearchResult;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextInputColumn;
@@ -24,6 +27,7 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Route;
@@ -173,3 +177,55 @@ it('runs code for a tenant, and forgets it', function () {
     expect(fn () => $tenants->run('admin', $forge, $titles))->toThrow(LogicException::class, "The [admin] panel's tenants are none");
     expect(fn () => $tenants->url($forge))->toThrow(LogicException::class, 'name the one that has the tenant');
 });
+
+it("tells a global search that finds another tenant's record", function (bool $isSimple) {
+    /** @var NewsroomTestCase $this */
+    $issues = new class extends IssueResource
+    {
+        public static bool $isSimple = false;
+
+        public function isSimple(): bool
+        {
+            return self::$isSimple;
+        }
+
+        public function globalSearch(Columns $issue): GlobalSearch
+        {
+            return GlobalSearch::make([$issue->title]);
+        }
+    };
+    $issues::$isSimple = $isSimple;
+    app()->bind(IssueResource::class, fn () => $issues);
+    $archive = new class implements GlobalSearchProvider
+    {
+        public static bool $isScoped;
+
+        public function id(): string
+        {
+            return 'archive';
+        }
+
+        public function label(): string
+        {
+            return 'Archive';
+        }
+
+        public function results(string $search, Authenticatable $user): array
+        {
+            return array_values(Issue::query()->where('title', $search)->limit(self::$isScoped ? 0 : 1)->get()
+                ->map(fn (Issue $issue): GlobalSearchResult => new GlobalSearchResult($issue->title, IssueResource::editUrl($issue)))->all());
+        }
+    };
+    tenantPanel(fn (Panel $panel) => $panel->globalSearchProviders([$archive::class]));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs(editor($forge));
+    $issue = issue($anvil, 'Autumn');
+
+    $issues = $this->panel('desk', $forge)->resource(IssueResource::class);
+
+    $archive::$isScoped = true;
+    $issues->assertTenantIsolation($issue);
+    $archive::$isScoped = false;
+    expect(fn () => $issues->assertTenantIsolation($issue))
+        ->toThrow(AssertionFailedError::class, "finds the record [{$issue->id}] of another tenant in the global search");
+})->with(['on a page of its own' => false, 'on the list' => true]);

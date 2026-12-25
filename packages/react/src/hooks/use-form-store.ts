@@ -1,6 +1,6 @@
-import type { FieldSnapshot, FormSnapshot, FormStore } from '@halogenhq/core';
+import { storeAt, type FieldSnapshot, type FormSnapshot, type FormStore } from '@halogenhq/core';
 import { createFormSession, type FormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -19,11 +19,14 @@ export function useFormStore(options: UseFormStoreOptions): FormStore {
     return session;
 }
 
-export function useFormSelector<Selected>(store: FormStore, select: (form: FormSnapshot) => Selected): Selected {
-    return useSnapshot(store, select);
+// `shown` is the store as `form` has it, which `select` reads in place of the store itself.
+export function useFormSelector<Selected>(
+    store: FormStore,
+    select: (form: FormSnapshot, shown: FormStore) => Selected,
+): Selected {
+    return useSnapshot(store, (form) => select(form, storeAt(store, form)));
 }
 
 export function useFormField(store: FormStore, name: string): FieldSnapshot {
-    const read = () => store.getField(name);
-    return useSyncExternalStore(store.subscribe, read, read);
+    return useFormSelector(store, (_, shown) => shown.getField(name));
 }

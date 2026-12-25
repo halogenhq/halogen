@@ -1,1 +1,1 @@
-| [Laravel PHP](php/README.md) | [`{{ package }}`](https://packagist.org/packages/{{ package }}) |
+| PHP | `composer require {{ package }}` | [Guide](php/README.md) |

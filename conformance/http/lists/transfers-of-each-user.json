@@ -1,0 +1,50 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The list of posts sends its import to an author, who writes posts, and leaves it out for a moderator, who reads them. Both export the list from its toolbar, which a viewer's read-only table doesn't have, so the page has no state of the export for them.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "importer": { "$etc": true }, "exporter": { "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "headerActions": { "$contains": [{ "name": "import", "$etc": true }] },
+                    "actionStates": { "export": { "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "moderator" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "importer": "$absent", "exporter": { "$etc": true }, "$etc": true },
+                        "$etc": true
+                    },
+                    "headerActions": [{ "name": "tags", "$etc": true }],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "persona": "viewer" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "table": { "toolbarActions": [], "readOnly": true, "$etc": true }, "$etc": true },
+                    "actionStates": { "export": "$absent", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

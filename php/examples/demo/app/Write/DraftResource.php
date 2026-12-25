@@ -15,6 +15,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Form\RichEditor;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
@@ -87,10 +88,14 @@ final class DraftResource extends Resource
             // The editors take a post on from there.
             ToggleButtons::make($post->stage)
                 ->options([Stage::Pitch->value => __('Pitch'), Stage::Draft->value => __('Draft')])
+                ->colors([Stage::Pitch->value => Stage::Pitch->color(), Stage::Draft->value => Stage::Draft->color()])
+                ->icons([Stage::Pitch->value => Stage::Pitch->icon(), Stage::Draft->value => Stage::Draft->icon()])
                 ->default(Stage::Pitch)
                 ->grouped()
                 ->hiddenOn(Operation::Edit),
-            Textarea::make($post->excerpt)->rows(3)->nullable()->maxLength(500),
+            Textarea::make($post->excerpt)->rows(3)->autosize()->nullable()->maxLength(500),
+            // The article's images stay on the private disk beside those that the editors attach in `/admin`.
+            RichEditor::make($post->content)->nullable()->fileAttachmentsDisk('local')->fileAttachmentsDirectory('posts'),
         ]);
     }
 

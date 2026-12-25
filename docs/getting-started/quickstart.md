@@ -128,7 +128,7 @@ Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`php arti
 
 ## Changing the form
 
-The generated form is a starting point. Change it so that a price has a dollar sign, stock has a unit and neither can be negative:
+Change the generated form so that the price has a dollar sign, the stock has a unit and neither can be negative:
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/quickstart/form]{meta='title="src/admin/resources/products.rs" preview="An empty form with a name, an SKU, a price with a dollar sign and a stock field with a units suffix."'}
 
@@ -168,7 +168,7 @@ Add the function to the file, and replace the `Delete` line of the resource's po
 
 Open the row menu of the desk lamp. **Delete** is missing, because the policy refuses it. Edit the lamp, set its stock to 0, and **Delete** is there.
 
-The menu isn't the only thing that asks. The policy also runs when a request arrives, so nobody can delete the product by calling its address.
+The policy is also asked when a request arrives, so nobody can delete the product by calling its address.
 
 ## Running the test
 

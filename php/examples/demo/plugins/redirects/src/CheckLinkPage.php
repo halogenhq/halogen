@@ -80,7 +80,7 @@ final class CheckLinkPage extends FormPage
                 ->label(__('Link'))
                 ->required()
                 ->maxLength(2048)
-                ->helperText(__('For example, https://theforge.example/posts/a-headline')),
+                ->helperText(__('For example, https://theforge.example/read/forge/a-headline')),
             TextEntry::make($overview->answer)->label(__('Where it leads'))->placeholder(__('Check a link to see where it leads')),
             TextEntry::make($overview->post_links)->label(__('Post links')),
             TextEntry::make($overview->kept)->label(__('Old links kept')),
@@ -92,7 +92,7 @@ final class CheckLinkPage extends FormPage
         $link = $this->session->get(self::CHECKED);
         $link = is_string($link) ? $link : '';
 
-        return new LinksOverview($link, $link === '' ? '' : self::answer($link)[0], config()->string('redirects.post_path').'{slug}', Redirect::query()->count());
+        return new LinksOverview($link, $link === '' ? '' : self::answer($link)[0], config()->string('redirects.post_path').'…', Redirect::query()->count());
     }
 
     public function submit(Input $data): Notification

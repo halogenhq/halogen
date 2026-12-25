@@ -24,6 +24,7 @@ export {
     type TableColumns,
     ACTIONS,
     EXPAND,
+    PIN_END_OVERLAP,
     SELECT,
     SELECT_WIDTH,
     ariaSort,

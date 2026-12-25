@@ -1,3 +1,3 @@
 kind: Changed
-body: 'The command palette is wider, and fills the screen on a phone. The assistant''s panel is 400 pixels wide until a user sizes it, and its answers list records by title and badge.'
+body: 'You can resize the assistant, which starts at 400 px wide. Its answers list records by title and badge.'
 time: 2026-12-24T18:04:00.000000+07:00

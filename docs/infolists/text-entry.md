@@ -26,7 +26,7 @@ A text entry shows a value of the record as text. For example, to show a custome
 
 You may change how a value looks without changing what you store. For example, a status may appear as a badge and a total as an amount in dollars.
 
-See [entries](entries.md) for labels, placeholders, links and access. If you know the [text column](../tables/text-column.md) from tables, most of the methods here work the same way.
+For labels, placeholders, links and access, see [entries](entries.md). If you know the [text column](../tables/text-column.md) of a table, most of its methods work the same way here.
 
 ## Adding text before or after a value
 
@@ -38,7 +38,7 @@ You may put a number sign before an order number using :rust[`prefix`]:go[`Prefi
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/4]{meta='title="app/Admin/OrderResource.php"'}
 
-To name the unit of a quantity, use :rust[`suffix`]:go[`Suffix`]:php[`suffix`]. The text sits right against the value, so start it with a space:
+To name the unit of a quantity, use :rust[`suffix`]:go[`Suffix`]:php[`suffix`]. Halogen adds no space, so start the text with one:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A stock of 25 units."'}
 
@@ -68,7 +68,7 @@ Here, `EnumLabels` and `EnumColors` read the `Label` and `Color` methods of each
 Here, the names and colors come from the `OrderStatus` enum. You may also pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
 :::
 
-A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last one.
+A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last name.
 
 To put an icon in the badge of each value, use :rust[`icons`]:go[`EnumIcons`, or `Icons` with pairs from `table.ValueIcon`]:php[`icons`]:
 
@@ -78,7 +78,7 @@ To put an icon in the badge of each value, use :rust[`icons`]:go[`EnumIcons`, or
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/badge-icon]{meta='title="app/Admin/OrderResource.php"'}
 
-The :rust[`color`]:go[`Color`]:php[`color`] method sets one color for every value. It also works on text without a badge:
+If every value should have the same color, use :rust[`color`]:go[`Color`]:php[`color`]. It also works on text without a badge:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones in green."'}
 
@@ -98,7 +98,7 @@ If an entry names a person, you may show their initials before the name using :r
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/avatar]{meta='title="app/Admin/CustomerResource.php"'}
 
-The name decides the avatar's color, so a person has the same color everywhere in the panel.
+Halogen picks the avatar's color from the name, so a person has the same color everywhere in the panel.
 
 ## Adding an icon
 
@@ -130,7 +130,7 @@ If the icon should replace the text, use an [icon entry](icon-entry.md).
 
 ## Formatting numbers and prices
 
-Use :rust[`numeric`]:go[`Numeric`]:php[`numeric`] to group the digits of a number. Pass the number of decimal places to show:
+You may group the digits of a number using :rust[`numeric`]:go[`Numeric`]:php[`numeric`]. Pass the number of decimal places to show:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="A price of 249.00 without a currency sign."'}
 
@@ -156,7 +156,7 @@ By default, Halogen uses the currency's own decimal places. You may change them 
 
 ### Choosing a locale
 
-By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to fix its format. Here, the total is in euros and uses German punctuation:
+By default, a number follows the [language of the viewer](../panels/languages.md). If its format should stay the same for everyone, pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`]. Here, the total is in euros and uses German punctuation:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs" preview="A total of 378,00 € in the German format."'}
 
@@ -250,7 +250,7 @@ If the age of an order matters more than its date, use :rust[`since`]:go[`Since`
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/since]{meta='title="app/Admin/OrderResource.php"'}
 
-You may keep the exact moment within reach. The :rust[`date_time_tooltip`]:go[`DateTimeTooltip`]:php[`dateTooltip`] method shows it when someone hovers over the value or focuses it:
+You may keep the exact moment within reach using :rust[`date_time_tooltip`]:go[`DateTimeTooltip`]:php[`dateTooltip`]. It appears when someone hovers over the value or focuses it:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/21]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -278,7 +278,9 @@ You may choose another format, such as `DateFormat::Date` for the date alone or 
 
 ### Choosing a time zone
 
-By default, a timestamp uses the [panel's time zone](../panels/languages.md#time-zones), :rust[which is UTC until you set another. You may also let each user have their own.]:go[which is UTC until you set another. You may also let each user have their own.]:php[which is your application's unless you change it. You may also let each user have their own.] If the time at the warehouse matters, pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:php[`timezone`]:
+By default, a timestamp uses the [panel's time zone](../panels/languages.md#time-zones), :rust[which is UTC until you set another.]:go[which is UTC until you set another.]:php[which is your application's unless you change it.] You may also let each user have their own.
+
+If the time at the warehouse matters, pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:php[`timezone`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="Shipped, warehouse time showing Nov 15, 2026, 10:05 AM."'}
 
@@ -286,7 +288,7 @@ By default, a timestamp uses the [panel's time zone](../panels/languages.md#time
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/22]{meta='title="app/Admin/OrderResource.php"'}
 
-A calendar date or a time of day has no time zone to convert. Halogen rejects a time zone on either kind of field.
+A calendar date or a time of day has no time zone to convert, so Halogen rejects a time zone on either kind of field.
 
 ## Showing phone numbers
 
@@ -298,11 +300,11 @@ If your team enters phone numbers with a [phone input](../forms/phone-input.md),
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/phone]{meta='title="app/Admin/CustomerResource.php"'}
 
-The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`]:php[`PhoneFormat::National`] format leaves out the calling code, as in `(415) 555-0142`. An entry with a URL or a tooltip of its own keeps that in place of the call. Text that isn't a phone number stays as it is.
+The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`]:php[`PhoneFormat::National`] format leaves out the calling code, as in `(415) 555-0142`. If the entry has a link or a tooltip of its own, it keeps that in place of the call. Text that isn't a phone number stays as it is.
 
 ## Showing names in place of codes
 
-If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`]:php[`countryName`] to show the country's name in the viewer's language:
+If you store a two-letter country code such as `US`, you may show the country's name in the viewer's language using :rust[`country_name`]:go[`CountryName`]:php[`countryName`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/country-name]{meta='title="src/admin/resources/customers.rs" preview="A customer’s country showing United States for the code US."'}
 
@@ -330,7 +332,7 @@ If the browser doesn't know a code, the entry shows the stored value.
 
 ## Fitting long text
 
-By default, text continues on another line and keeps its own line breaks. You may stop after a number of characters using :rust[`limit`]:go[`Limit`]:php[`limit`]:
+By default, long text continues on another line and keeps its own line breaks. You may cut it after a number of characters using :rust[`limit`]:go[`Limit`]:php[`limit`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="The name cut to Aria Wirel and an ellipsis."'}
 
@@ -338,7 +340,7 @@ By default, text continues on another line and keeps its own line breaks. You ma
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/6]{meta='title="app/Admin/ProductResource.php"'}
 
-To stop at the end of a word, use :rust[`words`]:go[`Words`]:php[`words`]. In both cases, hovering over the text shows the full value:
+To cut it at the end of a word, use :rust[`words`]:go[`Words`]:php[`words`]. In both cases, hovering over the text shows the full value:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="The name cut to Aria Wireless and an ellipsis."'}
 
@@ -346,7 +348,7 @@ To stop at the end of a word, use :rust[`words`]:go[`Words`]:php[`words`]. In bo
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/7]{meta='title="app/Admin/ProductResource.php"'}
 
-If you'd rather limit the height, use :rust[`line_clamp`]:go[`LineClamp`]:php[`lineClamp`] to set the number of lines:
+If you'd rather limit the height, pass the number of lines to :rust[`line_clamp`]:go[`LineClamp`]:php[`lineClamp`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="The first line of a delivery note, ending in an ellipsis."'}
 
@@ -366,7 +368,7 @@ Each limit must be at least one.
 
 ### Changing the size, weight and font
 
-An entry uses small text at a normal weight by default. You may make a value stand out like a heading using :rust[`size`]:go[`Size`]:php[`size`] and :rust[`weight`]:go[`Weight`]:php[`weight`]:
+By default, an entry uses small text at a normal weight. You may make a value stand out like a heading using :rust[`size`]:go[`Size`]:php[`size`] and :rust[`weight`]:go[`Weight`]:php[`weight`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="The name Aria Wireless Headphones in large, semibold text."'}
 
@@ -384,7 +386,7 @@ A monospace font helps your team tell similar codes apart. Choose one using :rus
 
 ## Showing a list
 
-If the field holds a list, the entry separates its items with commas. Use :rust[`list`]:go[`List`]:php[`list`] to give each item its own line:
+If the field holds a list, the entry separates its items with commas. To give each item its own line, use :rust[`list`]:go[`List`]:php[`list`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags showing wholesale and vip on two lines."'}
 
@@ -440,7 +442,7 @@ The `list` and `bulleted` methods need a JSON column, a list that you calculate 
 
 ## Showing formatted text
 
-If your notes are written in Markdown, the :rust[`markdown`]:go[`Markdown`]:php[`markdown`] method shows them with their formatting:
+If your notes are written in Markdown, you may show them with their formatting using :rust[`markdown`]:go[`Markdown`]:php[`markdown`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs" preview="A delivery note with front desk in bold above two bullet points."'}
 
@@ -456,7 +458,7 @@ If the field already holds HTML, use :rust[`html`]:go[`HTML`]:php[`html`]:
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/32]{meta='title="app/Admin/ProductResource.php"'}
 
-In both cases, the server keeps only the HTML that the [rich editor](../forms/rich-editor.md) allows before it sends the text.
+In both cases, the server removes any HTML that the [rich editor](../forms/rich-editor.md) doesn't allow before it sends the text.
 
 ### Showing images from a disk
 
@@ -468,17 +470,17 @@ A rich editor saves its images on a disk and keeps their paths in the HTML. To s
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/attachments]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[By default, images on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes.]:go[By default, images on the `public` disk have public URLs. On other disks, Halogen signs URLs that last 30 minutes.]:php[By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs. On other disks, Halogen signs URLs that last 30 minutes. A private disk only works with a column of the record itself.] The :rust[`file_attachments_visibility`]:go[`FileAttachmentsVisibility`]:php[`fileAttachmentsVisibility`] method in this example chooses public URLs for a bucket anyone may read.
+:rust[By default, images on the `public` disk have public URLs.]:go[By default, images on the `public` disk have public URLs.]:php[By default, images on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes.:php[ A private disk only works with a column of the record itself.]
 
-If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need :rust[`html`]:go[`HTML`]:php[`html`], and the panel fails to start without it.
+In this example, anyone may read the bucket, so :rust[`file_attachments_visibility`]:go[`FileAttachmentsVisibility`]:php[`fileAttachmentsVisibility`] asks for public URLs. If you set the visibility without naming a disk, Halogen uses the default disk. Both methods need :rust[`html`]:go[`HTML`]:php[`html`], and the panel fails to start without it.
 
 ### Showing custom blocks
 
-If the rich editor has [custom blocks](../forms/rich-editor.md#showing-blocks-on-the-view-page), :rust[name each one on the entry using `custom_block`]:go[name each one on the entry using `CustomBlock`]:php[pass their classes to `customBlocks`]. The entry shows the block's HTML and leaves out any block that you don't name. This method needs :rust[`html`]:go[`HTML`]:php[`html`] too.
+If the rich editor has [custom blocks](../forms/rich-editor.md#showing-blocks-on-the-view-page), :rust[name each one on the entry using `custom_block`]:go[name each one on the entry using `CustomBlock`]:php[pass their classes to `customBlocks`]. The entry leaves out any block that you don't name. This method needs :rust[`html`]:go[`HTML`]:php[`html`] too.
 
 ## Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
+Your team chooses a content language on the page. To show a [translated field](../forms/translatable-fields.md) in that language, use :rust[`translatable`]:go[`Translatable`]:php[`translatable`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/translated]{meta='title="src/admin/resources/products.rs" preview="A product summary in Spanish."'}
 
@@ -486,7 +488,7 @@ Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [tran
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/translated]{meta='title="app/Admin/ProductResource.php"'}
 
-Configure the panel's content languages and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If a translation is missing and the driver falls back to another language, the entry names that language.
+The panel needs its content languages and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If a translation is missing and the driver falls back to another language, the entry names that language.
 
 ## Reading related records
 
@@ -498,9 +500,9 @@ You may show a field of a related record using :rust[`TextEntry::relationship`]:
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/33]{meta='title="app/Admin/ProductResource.php"'}
 
-If the relationship holds many records, the entry shows a list. The methods for lists above work on it too.
+If the relationship holds many records, the entry shows a list. The [methods for lists](#showing-a-list) work on it too.
 
-The View page loads the related records, so use this entry in an infolist and not in a form.
+This entry only works in an infolist, because a form doesn't load related records.
 
 :::rust
 Write the relationship as a path, such as `Product::category`, inside the resource's own `infolist` method. The resource reads the relationship's name from there.
@@ -516,7 +518,7 @@ Pass a pointer to the relationship and the name of the column. Halogen checks th
 
 ### Peeking at the related record
 
-While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`]:php[`peek`] method shows more of the related record in a small card, so nobody has to leave the page:
+While your team looks at an order, they may need the customer's phone number. You may show more of the related record in a small card using :rust[`peek`]:go[`Peek`]:php[`peek`], so nobody has to leave the page:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs" preview="A card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
@@ -542,14 +544,14 @@ A peek needs a relationship to one record, whose model has a resource with an in
 
 ### Counting and adding up records
 
-You may also summarize related records. :rust[Each method takes the relationship, and a sum or an average also takes the field to use:]:go[Each method takes the relationship, and a sum or an average also takes the field to use:]:php[A count takes the relationship, and a sum or an average takes the field to use:]
+You may also show a summary of the related records. :rust[Each method takes the relationship, and a sum or an average also takes the field to use:]:go[Each method takes the relationship, and a sum or an average also takes the field to use:]:php[A count takes the relationship, and a sum or an average takes the field to use:]
 
 - :rust[`TextEntry::count`]:go[`entries.NewCountTextEntry`]:php[`TextEntry::count`] shows how many records there are.
 - :rust[`TextEntry::sum`]:go[`entries.NewSumTextEntry`]:php[`TextEntry::sum`] adds up a field.
 - :rust[`TextEntry::avg`]:go[`entries.NewAvgTextEntry`]:php[`TextEntry::avg`] shows the average of a field.
 - :rust[`TextEntry::exists`]:go[`entries.NewExistsTextEntry`]:php[`TextEntry::exists`] shows whether there are any records.
 
-Here, an order summarizes its lines:
+Here, an order shows a summary of its lines:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs" preview="Two order lines, two units, an average line price of $189.00 and Yes for Has items."'}
 
@@ -557,7 +559,7 @@ Here, an order summarizes its lines:
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/36]{meta='title="app/Admin/OrderResource.php"'}
 
-If there are no records, the sum is zero. An average has nothing to show, so its placeholder appears.
+If there are no records, the sum is zero and the average shows its placeholder.
 
 :::go
 The model needs a field for each result. Name it after the relationship, the calculation and the field, then add the tag that Halogen fills it from:
@@ -570,11 +572,11 @@ The model needs a field for each result. Name it after the relationship, the cal
 | `ItemsExists` | `*bool` | `model:"exists=items"` |
 :::
 
-Halogen only counts the records the user may list. Someone who can't list them receives no number at all.
+If the panel has a resource for the related records, Halogen only counts those the user may list. Someone who can't list them receives no number at all.
 
 ## Calculating a value
 
-Use :rust[`TextEntry::computed`]:go[`entries.NewComputedTextEntry`]:php[`TextEntry::computed`] to work out a value from the record. Give the entry a name, then a function that returns the value. Here, the margin is the price without the cost:
+You may work out a value from the record using :rust[`TextEntry::computed`]:go[`entries.NewComputedTextEntry`]:php[`TextEntry::computed`]. Give the entry a name, then a function that returns the value. Here, the margin is the price without the cost:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs" preview="A margin of $130.50."'}
 
@@ -582,7 +584,7 @@ Use :rust[`TextEntry::computed`]:go[`entries.NewComputedTextEntry`]:php[`TextEnt
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/35]{meta='title="app/Admin/ProductResource.php"'}
 
-The function runs on the server. Return :rust[`None`]:go[nil]:php[`null`] to show the placeholder. A margin gives away the cost, so it uses [the same ability](entries.md#deciding-who-sees-a-value).
+The function runs on the server. To show the placeholder, return :rust[`None`]:go[nil]:php[`null`]. A margin gives away the cost, so it uses [the same ability](entries.md#deciding-who-sees-a-value).
 
 ## Loading a value from another service
 
@@ -594,7 +596,7 @@ If the value comes from another service, use :rust[`TextEntry::loaded`]:go[`entr
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/delivery]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[The second function, `deliveries`, receives a list of keys and returns a value for each.]:go[The second function, `deliveries`, receives a list of keys and returns a value for each.]:php[The function receives a list of records and returns their values by ID.] This lets you share it with a [column that loads a page of values](../tables/relationship-columns.md) at once. On the View page, the list holds one :rust[key]:go[key]:php[record]. If the answer leaves the :rust[key]:go[key]:php[record] out, the entry shows its placeholder.
+:rust[The second function, `deliveries`, receives a list of keys and returns a value for each.]:go[The second function, `deliveries`, receives a list of keys and returns a value for each.]:php[The function receives a list of records and returns their values by ID.] You may share it with a [column that loads a page of values](../tables/relationship-columns.md) at once. On the View page, the list holds one :rust[key]:go[key]:php[record]. If the answer leaves the :rust[key]:go[key]:php[record] out, the entry shows its placeholder.
 
 If a [plugin](../plugins/index.md) stores a value in its own table, you may show it using :rust[`TextEntry::related`]:go[`entries.NewRelatedTextEntry`]:php[`TextEntry::loaded`]. :rust[Pass the plugin's related value as the type and its name as the argument.]:go[Pass a pointer to the model's field that the plugin fills.]:php[Pass the `load` method of the plugin's related value.] Here, the products show the reorder point of a stock plugin in both a column and an entry:
 
@@ -634,7 +636,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Formatted text | `markdown`, `html` | `Markdown`, `HTML` | `markdown`, `html` | Show Markdown or HTML. |
 | Images in HTML | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | `fileAttachmentsDisk`, `fileAttachmentsVisibility` | Choose the disk and public or signed URLs. |
 | Blocks in HTML | `custom_block` | `CustomBlock` | `customBlocks` | Show a rich editor's custom blocks. |
-| Translation | `translatable` | `Translatable` | | Follow the content language. |
+| Translation | `translatable` | `Translatable` | `translatable` | Follow the content language. |
 | Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | `TextEntry::relationship` | Read a field from related records. |
 | Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | Count, add up, average or check related records. |

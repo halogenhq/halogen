@@ -1,27 +1,25 @@
 # halogen/halogen
 
-Open-source admin panels for Laravel.
+**Open-source admin panels for Laravel.** This package is for Laravel PHP.
 
-This package is Halogen for Laravel PHP: the panel, the resource builders and the request handlers. It has no release yet, so Composer installs the `main` branch.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
 
-Pass a model's columns and relations into the builders. PHPStan checks each one with Larastan, and the panel checks them against your tables and policies before it opens. The package holds the React renderer's bundle, so the panel runs without Node.
+[Documentation](https://halogenhq.dev/php/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins)
 
 ## Install
 
-Use PHP 8.4 or later and Laravel 13.47 or a later 13 release.
-
 ```sh
-composer require halogen/halogen:dev-main
+composer require halogen/halogen
 php artisan halogen:install --renderer='Halogen\React\React'
 php artisan migrate
 php artisan make:halogen-user
 ```
 
-Open `/admin` and sign in. The installer's panel lets every user in, but only while you develop and test. Follow the [installation guide](https://halogenhq.dev/php/docs/main/getting-started/installation) to choose who gets in before you deploy.
+Open `/admin` and sign in. The [installation guide](https://halogenhq.dev/php/docs/main/getting-started/installation) covers Vue and Svelte, and how to choose who gets in before you deploy.
 
-## Example
+## A resource
 
-`php artisan make:halogen-resource Product` writes a resource and its policy from your model. This one is from [PHP Shop](https://github.com/halogenhq/halogen/blob/main/php/examples/shop):
+A resource describes one model: its form and its table. `php artisan make:halogen-resource Product` writes one from your model:
 
 ```php
 /** @extends \Halogen\Resource<Product> */
@@ -47,10 +45,10 @@ class ProductResource extends Resource
 }
 ```
 
-List it in the panel's `resources()`. The model's policy decides each page and each write, and what it leaves out is denied.
+PHPStan checks every column's name through Larastan. The model's policy decides who can open the list and who can save, and what it leaves out is denied.
 
-The [docs](https://halogenhq.dev/php/docs) cover the rest, from forms and tables to tenants, tests and deployment.
+The [quickstart](https://halogenhq.dev/php/docs/main/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/php/docs/main/forms) and [Tables](https://halogenhq.dev/php/docs/main/tables).
 
 ## License
 
-[MIT](LICENSE.md).
+[MIT](LICENSE.md)

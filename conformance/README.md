@@ -1,17 +1,46 @@
 # Halogen's conformance data
 
-Every implementation and every renderer passes the cases here. The data names no language: each language's own test runner reads it, and an accepted difference between languages is data in the case, with its reason. Expected values come from the [contract](../contract/README.md) and its rules, never from one language's output.
+Read this if you write a backend or a renderer for Halogen, or change how one behaves.
 
-| Folder      | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `corpus`    | What the builders emit for every built-in in its states, frozen by `v1.sha256`. Every renderer draws it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `contract`  | The presence cases: each field that may be absent or `null`, in each state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `vectors`   | The cases that every implementation's logic answers the same: expressions (`expr-cases.json`), field states (`field-state-cases.json`), which core runs too, wire names (`names.json`), the abilities that a panel checks (`ability-names.json`), the names and keys stored in the framework's string columns (`stored-names.json`), a decimal column's average (`averages.json`), the periods that a stat's range compares (`stat-ranges.json`), the codes that a select of a standard offers and a write takes (`codes.json`), and what such a select boots with, takes and refuses (`code-cases.json`) |
-| `parity`    | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `http`      | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource, `smoke/` walks each resource of every Shop, and `samples/` runs the docs' samples that need a database                                                                                                                                                                                                                                                                                                                                          |
-| `dev-mcp`   | The development server's tools with what each takes and answers (`server.json`), the calls that every Forge answers the same (`cases.json`) and the docs search's rule with its cases (`search.json`)                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `previews`  | The scenes of the docs' live previews, frozen. Each Shop builds them and compares, and nothing writes them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `assistant` | The assistant's data: `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, described by `script.schema.json`                                                                                                                                                                                                                                                                                                                                                     |
-| `browser`   | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_LANGUAGE` names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+Every backend and every renderer passes the cases here, each with its own test runner. The data names no language. If a difference between languages is accepted, it is in the data with its reason. Expected values come from the [contract](../contract/README.md) and its rules, never from one language's output.
 
-The commands that run each suite are in the `testing-halogen` skill, under `.agents/skills`.
+| Folder | What it holds |
+|---|---|
+| `corpus` | What the builders emit for every built-in in its states, frozen by `v1.sha256`. Every renderer draws it |
+| `contract` | The presence cases: each field that may be absent or `null`, in each state |
+| `vectors` | The [cases that every backend's logic answers the same](#vectors) |
+| `parity` | What builder parity allows. `known-missing.json` lists the corpus files that a language doesn't build, with the phase that will. `accepted.json` lists the differences kept on purpose, with their reason |
+| `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
+| `dev-mcp` | The development server: its tools with what each takes and answers (`server.json`), the calls that every Forge answers the same (`cases.json`), and the rule of the docs search with its cases (`search.json`) |
+| `previews` | The scenes of the docs' live previews, frozen. Each Shop builds them and compares. Nothing writes them |
+| `assistant` | The [assistant's data](#assistant) |
+| `browser` | The browser suite: Playwright scenarios and accessibility, against the Forge that `HALOGEN_LANGUAGE` names. See [Running the browser scenarios](../examples/forge/README.md#running-the-browser-scenarios) |
+
+## Vectors
+
+| File | What its cases cover |
+|---|---|
+| `expr-cases.json`, `field-state-cases.json` | Expressions and field states. Core runs them too |
+| `names.json` | Wire names |
+| `ability-names.json` | The names of the abilities that a panel checks |
+| `stored-names.json` | The names and keys that a backend stores in the framework's string columns |
+| `averages.json` | A decimal column's average |
+| `stat-ranges.json` | The periods that a stat's range compares |
+| `codes.json`, `code-cases.json` | The codes that a select of time zones, countries, currencies or languages offers, and what such a select boots with, takes and refuses |
+| `phone-numbers.json` | What a phone input writes and refuses |
+| `file-types.json` | The files that a panel opens, by their first bytes |
+| `icon-search.json`, `icon-sets.json` | What an icon picker's search finds and in which order, and the rules of an icon set |
+| `validation-messages.json` | The key of core's catalog that words each validation message |
+
+## Assistant
+
+| Path | What it holds |
+|---|---|
+| `streams/` | What a run streams, and the message that core builds of it |
+| `providers/<wire>/` | What each provider sends and reads on its wire |
+| `instructions.json` | Halogen's own instructions for the model, the same in every language |
+| `script.json` | The Forge's scripted provider, described by `script.schema.json` |
+
+## Running the suites
+
+The `testing-halogen` skill, in [`.agents/skills`](../.agents/skills/testing-halogen/SKILL.md), has the command for each suite. [Verify the contract](../contract/README.md#verify-the-contract) has those for the corpus, the presence cases and builder parity.

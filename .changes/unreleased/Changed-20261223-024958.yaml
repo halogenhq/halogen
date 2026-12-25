@@ -1,3 +1,3 @@
 kind: Changed
-body: A group whose list summarizes one column shows the summary in its heading, in place of a row under its records.
+body: 'When a grouped list sums up one column, the total is in the group''s heading instead of a row below its records.'
 time: 2026-12-23T02:49:58.255753+07:00

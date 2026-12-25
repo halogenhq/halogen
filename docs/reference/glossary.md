@@ -11,9 +11,9 @@ related:
 
 ## Introduction
 
-These docs use one word for one thing. If a word is unclear, look it up here.
+These docs use one word for one thing, and this page says what each word means.
 
-Three of them appear on almost every page. A **resource** describes how your team works with one kind of record. Its **table** lists the records, and its **form** changes them.
+Three of them are on almost every page. A **resource** describes how your team works with one kind of record. Its **table** lists the records, and its **form** changes them.
 
 If you know the words from Filament, use the [Filament map](filament-map.md).
 

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The archive lists the posts again under its own registration, whose table and header are its own: the whole shelf's list has the editors' queues in tabs, the partners' feed and spreadsheet above it and the feed in its empty state, and the archive, which no tab matches and which takes no new posts, has none of them.",
+    "description": "The archive lists the posts again under its own registration, whose table and header are its own: the whole shelf's list has the editors' queues in tabs, the partners' feed and spreadsheet above it and the feed in its empty state, and the archive, which no tab matches and which takes no new posts, has none of them, nor the dialog of an import.",
     "persona": "editor",
     "steps": [
         {
@@ -11,6 +11,7 @@
                 "props": {
                     "resource": {
                         "table": {
+                            "importer": { "$etc": true },
                             "tabs": [
                                 { "name": "all", "$etc": true },
                                 { "name": "needs_review", "$etc": true },
@@ -38,7 +39,7 @@
                 "component": "Halogen/Resources/Index",
                 "props": {
                     "resource": {
-                        "table": { "tabs": "$absent", "emptyStateActions": "$absent", "$etc": true },
+                        "table": { "tabs": "$absent", "emptyStateActions": "$absent", "importer": "$absent", "$etc": true },
                         "$etc": true
                     },
                     "headerActions": [],

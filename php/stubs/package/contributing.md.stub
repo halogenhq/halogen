@@ -1,0 +1,9 @@
+{{ contributing_checkout }}PHP, from the root of the repository:
+
+```shell
+composer install
+cd php
+vendor/bin/pint
+vendor/bin/phpstan analyse
+vendor/bin/phpunit
+```

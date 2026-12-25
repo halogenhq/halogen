@@ -5,6 +5,7 @@ use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::lang;
 use laravel::time::ToSpan;
+use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 
 use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
@@ -16,7 +17,7 @@ pub struct LinksOverview {
     pub link: String,
     /// Where the link that the user checked last leads.
     pub answer: String,
-    /// Where the website serves a post, as `/posts/{slug}`.
+    /// Where the website serves the posts, as `/read/…`.
     pub post_links: String,
     pub kept: u64,
 }
@@ -38,7 +39,7 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
                 .label("Link")
                 .required()
                 .max_length(2048)
-                .helper_text("For example, https://theforge.example/posts/a-headline"),
+                .helper_text("For example, https://theforge.example/read/forge/a-headline"),
             TextEntry::new(LinksOverview::answer)
                 .label("Where it leads")
                 .placeholder("Check a link to see where it leads"),
@@ -58,7 +59,7 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
         Ok(Some(LinksOverview {
             link: link.unwrap_or_default(),
             answer,
-            post_links: format!("{post_path}{{slug}}"),
+            post_links: format!("{post_path}…"),
             kept: Redirect::query().count().await?,
         }))
     }
@@ -101,19 +102,24 @@ async fn where_it_leads(link: &str) -> laravel::Result<(String, Status)> {
     })
 }
 
-/// The path of `link`, without its scheme and host, its query string and fragment, or a trailing
-/// slash: `https://theforge.example/posts/a/?utm_source=x` is `/posts/a`.
+/// The path of `link`, decoded, without its scheme and host, its query string and fragment, or a
+/// trailing slash: `https://theforge.example/b%C3%A0i/?utm_source=x` is `/bài`.
 pub fn path_of(link: &str) -> String {
     let link = link.trim();
     let after_host = match link.split_once("://") {
-        Some((_, rest)) => rest.find('/').map_or("/", |slash| &rest[slash..]),
-        None => link,
+        Some((_, rest)) if !link.starts_with('/') => rest.find('/').map_or("/", |slash| &rest[slash..]),
+        _ => link,
     };
     let path = after_host.split(['?', '#']).next().unwrap_or_default();
     let path = path.trim_end_matches('/');
-    match path.strip_prefix('/') {
+    let path = match path.strip_prefix('/') {
         Some(_) => path.to_owned(),
         None => format!("/{path}"),
+    };
+    // No database keeps a path that decodes to anything but text.
+    match percent_decode_str(&path).decode_utf8() {
+        Ok(decoded) if !decoded.contains(|c: char| c.is_ascii_control()) => decoded.into_owned(),
+        _ => path,
     }
 }
 
@@ -131,5 +137,8 @@ mod tests {
         assert_eq!(path_of("posts/a-headline"), "/posts/a-headline");
         assert_eq!(path_of("https://theforge.example"), "/");
         assert_eq!(path_of("/"), "/");
+        assert_eq!(path_of("https://theforge.example/b%C3%A0i-c%C5%A9"), "/bài-cũ");
+        assert_eq!(path_of("/share?url=https://example.com/a"), "/share");
+        assert_eq!(path_of("/%00"), "/%00");
     }
 }

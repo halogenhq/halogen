@@ -31,8 +31,8 @@ trait AssertsTenantIsolation
 {
     /**
      * Asserts that the user reaches nothing of another tenant's record, and that none of the requests writes to it: the
-     * lists, the searches, the record's pages, a save, a cell, the order of a list, each action, the options of the panel's selects, an upload to it and
-     * an export of its key.
+     * lists, their searches, the global search, the record's pages, a save, a cell, the order of a list, each action, the
+     * options of the panel's selects, an upload to it and an export of its key.
      *
      *     $this->panel('admin', $home)->resource(CouponResource::class)->assertTenantIsolation($theirs);
      */
@@ -48,6 +48,7 @@ trait AssertsTenantIsolation
             $list->index()->assertCanNotSeeTableRecords($other);
             $list->search($title)->index()->assertCanNotSeeTableRecords($other);
         }
+        $this->findsNothingOf($other, $title);
         $this->readsNothingOf($other);
         $this->writesNothingTo($other);
         $this->offersNothingOf($other, $title);
@@ -83,6 +84,29 @@ trait AssertsTenantIsolation
         }
 
         return $this;
+    }
+
+    /** By the pages of the record that the results and their buttons lead to. */
+    private function findsNothingOf(Model $other, string $title): void
+    {
+        $answer = $this->panel->fetch('global-search?'.Arr::query(['search' => $title]));
+        // A panel may have none.
+        if ($answer->getStatusCode() !== 200) {
+            return;
+        }
+        $key = WireNames::key($other);
+        $page = '/'.$this->path(rawurlencode($key)).'/';
+        $groups = (array) $answer->json();
+        array_walk_recursive($groups, function (mixed $value, int|string $name) use ($key, $page): void {
+            if ($name !== 'url' || ! is_string($value)) {
+                return;
+            }
+            $path = (string) parse_url($value, PHP_URL_PATH);
+            parse_str((string) parse_url($value, PHP_URL_QUERY), $query);
+            // A simple resource opens the record on its list.
+            $isOnList = str_ends_with($path, '/'.$this->path()) && ($query['edit'] ?? null) === $key;
+            Assert::assertFalse($isOnList || str_contains("{$path}/", $page), $this->told("finds the record [{$key}] of another tenant in the global search"));
+        });
     }
 
     private function readsNothingOf(Model $other): void

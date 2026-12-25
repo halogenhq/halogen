@@ -1,0 +1,6 @@
+Go, in `go/`:
+
+```shell
+go vet ./...
+go test ./...
+```

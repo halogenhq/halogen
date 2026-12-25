@@ -11,7 +11,7 @@
 </script>
 
 <TabsList
-    class="grid! h-auto! w-full auto-cols-[minmax(7rem,1fr)] grid-flow-col gap-0 overflow-x-auto p-0"
+    class="grid! h-auto! w-full auto-cols-[minmax(7rem,1fr)] grid-flow-col justify-start gap-0 overflow-x-auto p-0"
     variant="line"
     data-halogen-tabs=""
     aria-label={t('table.tabs', { label })}

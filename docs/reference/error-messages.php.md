@@ -133,7 +133,7 @@ A field that doesn't suit the type of its column isn't found here, but in the pa
 |---|---|
 | `can't run there: it runs on` | Read the end of the message, which names the places for this action. |
 | `two actions are` | Give one of them another `name`. |
-| `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself. |
+| `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
 | `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |
 | `acts as the user of a row` | Turn on `impersonation` on the panel, and use the action on the resource of your users. |
 | `takes one` | A policy method that decides about a page takes only the user. Remove its record. |

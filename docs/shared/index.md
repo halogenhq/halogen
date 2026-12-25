@@ -12,7 +12,7 @@ related:
 
 ## Introduction
 
-A renderer is the package that draws a panel in the browser. If you want to draw the whole panel in your own way, or with another framework, you may build one. The pages of this section describe everything it needs to know.
+A renderer is the package that draws a panel in the browser. If you want to draw the whole panel in your own way, or with another framework, you may build one. The pages of this section describe what the server sends and what your renderer must do.
 
 Halogen comes with three renderers, for React, Vue and Svelte, and most teams use one of them. If you only want to change the look of the panel, write a [theme](../customization/themes.md). If you want to draw one control yourself, write a [custom component](../customization/custom-components.md) or a [custom element](../customization/custom-elements.md).
 
@@ -46,7 +46,7 @@ A renderer may also [draw the first page on the server](renderer-contract.md#ren
 
 ## Why the server sends data
 
-The same description works on both sides. Take a field that only shows when an order is shipped. The server sends the condition with the form, and the renderer checks it while the user types. When the form is saved, the server checks the same condition again.
+The server and the browser use the same description. For example, a field may only show when an order is shipped. The server sends this condition with the form, and the renderer checks it while the user types. When the form is saved, the server checks it again.
 
 This also means that you may change how a field looks without touching its value, its validation or how it is saved.
 

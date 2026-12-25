@@ -27,9 +27,13 @@ For example, this action cancels an order after your team confirms:
 
 ::include[../../php/examples/shop/docs/app/Actions/CancelOrder.php#actions/index/write-an-action-2]{meta='title="app/Admin/Actions/CancelOrder.php"'}
 
-:rust[`definition`]:go[`Definition`]:php[`definition`] describes the button and its modal. :rust[`authorize`]:go[`Authorize`]:php[`ability`] :rust[asks your [policy](../users/authorization.md) whether the user may cancel this order.]:go[asks your [policy](../users/authorization.md) whether the user may cancel this order.]:php[names the method of your [policy](../users/authorization.md) that says who may cancel this order.] :rust[`handle`]:go[`Handle`]:php[`handle`] changes the record and returns the message to show.
+It has three parts:
 
-Since those parts live in one type, you may put the same action in a row and a page header. Both places run the same checks.
+- :rust[`definition`]:go[`Definition`]:php[`definition`] describes the button and its modal.
+- :rust[`authorize`]:go[`Authorize`]:php[`ability`] :rust[asks your [policy](../users/authorization.md) whether the user may cancel this order.]:go[asks your [policy](../users/authorization.md) whether the user may cancel this order.]:php[names the method of your [policy](../users/authorization.md) that says who may cancel this order.]
+- :rust[`handle`]:go[`Handle`]:php[`handle`] changes the record and returns the message to show.
+
+You may put the same action in a row and in a page's header. The same checks run in both places.
 
 Halogen also comes with actions for [editing, deleting, copying and more](built-in-actions.md).
 
@@ -75,7 +79,7 @@ The parameters of `handle` keep the types of the base class. The `@extends` line
 
 ### Adding the action to a resource
 
-Pass the action to :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] on your resource:php['s table] to show it on every row. Use :rust[`add` for each action and `group` for a menu]:go[`action.NewRecordAction` for each action of your own and `action.NewActionGroup` for a menu]:php[the class name for an action of your own and `ActionGroup::make` for a menu]:
+To show the action on every row, pass it to :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] on your resource:php['s table]. Use :rust[`add` for each action and `group` for a menu]:go[`action.NewRecordAction` for each action of your own and `action.NewActionGroup` for a menu]:php[the class name for an action of your own and `ActionGroup::make` for a menu]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/write-an-action-3]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu offering Cancel order, Edit and Delete."'}
 
@@ -99,11 +103,11 @@ Most actions run on one record. If yours doesn't, :rust[implement another trait]
 | The signed-in user | `PanelAction` | `action.Panel` | `PageAction` | The user menu |
 | Values in an unsaved form | `FormAction` | `action.Form` | `FormAction` | [A form](../forms/form-actions.md) |
 
-A form action runs on the server and changes the values on the page. If you only need to copy a value or fill one field from another, use :rust[`ClientAction`]:go[`action.NewSetClientAction` or `action.NewCopyClientAction`]:php[`ClientAction`], which runs in the browser. In both cases, your team still has to save the form to keep the new values. See [Form actions](../forms/form-actions.md) for examples.
+A form action runs on the server and changes the values on the page. If you only need to copy a value or fill one field from another, use :rust[`ClientAction`]:go[`action.NewSetClientAction` or `action.NewCopyClientAction`]:php[`ClientAction`], which runs in the browser. In both cases, your team still has to save the form. See [Form actions](../forms/form-actions.md) for examples.
 
 ### Running an action without a record
 
-Suppose an admin wants to cancel every order that waited too long for payment. No single order is involved, so use a resource action:
+Some actions aren't about a single record. For example, an admin may cancel every order that waited too long for payment. Use a resource action for this:
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/2]{meta='title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."'}
 
@@ -113,7 +117,9 @@ Suppose an admin wants to cancel every order that waited too long for payment. N
 
 ::include[../../php/examples/shop/docs/app/Actions/CancelStaleOrders.php#actions/placing-actions/2]{meta='title="app/Admin/Actions/CancelStaleOrders.php"'}
 
-Put it in the list's header or toolbar:rust[ with `add_resource_action`]:go[ with `action.NewResourceAction`]. Halogen checks access once, before the action runs. If your team may only change some orders, narrow the query and check each order yourself.
+Put it in the list's header or toolbar:rust[ with `add_resource_action`]:go[ with `action.NewResourceAction`].
+
+Halogen checks access once, before the action runs. If a user may only change some of the orders, narrow the query or check each order yourself.
 
 ### Adding an action to a page
 
@@ -185,15 +191,15 @@ Four pages of a resource have a header. The list and the create page have no rec
 
 ::include[../../php/examples/shop/docs/app/Actions/Headers/OrderResource.php#actions/index/resource-headers]{meta='title="app/Admin/OrderResource.php"'}
 
-The demo shows the edit page. A header keeps **Delete** in the menu behind the three dots.
+In a header, **Delete** is always in the menu behind the three dots.
 
 :::rust
-The second argument of `index_header_actions` is the resource's `Configuration`. It's `&()` unless you [set one](../resources/labels-and-urls.md#registering-the-same-resource-twice). Use it if one resource is registered several times and each list needs its own buttons.
+The second argument of `index_header_actions` is the resource's `Configuration`. It's `&()` unless you [set one](../resources/labels-and-urls.md#registering-the-same-resource-twice). Use it if you register a resource several times and each list needs its own buttons.
 :::
 
 ### Grouping actions in a menu
 
-A row with many buttons is hard to read. Put the less common ones in :rust[an `ActionGroup`]:go[an `action.NewActionGroup`]:php[an `ActionGroup`]. A group inside another becomes a section with its own label:
+If a row has many buttons, you may put the less common ones in a menu using :rust[an `ActionGroup`]:go[an `action.NewActionGroup`]:php[an `ActionGroup`]. A group inside another becomes a section with its own label:
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs" preview="An order row with a truck button and an open menu holding a Customer section with Open customer, then Edit and Delete."'}
 
@@ -221,7 +227,7 @@ By default, a menu opens from a button with three dots. You may give the group a
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/group-trigger]{meta='title="app/Admin/OrderResource.php"'}
 
-By default, the menu opens below the button, aligned with its trailing edge. Use :rust[`dropdown_placement`]:go[`DropdownPlacement`]:php[`dropdownPlacement`] to open it somewhere else. It's as wide as its longest label. To make a long menu scroll, set its height in pixels with :rust[`max_height`]:go[`MaxHeight`]:php[`maxHeight`]:
+The menu opens below the button, aligned with its trailing edge. You may open it somewhere else using :rust[`dropdown_placement`]:go[`DropdownPlacement`]:php[`dropdownPlacement`]. If the menu is long, set its height in pixels using :rust[`max_height`]:go[`MaxHeight`]:php[`maxHeight`] to make it scroll:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/group-menu]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -243,7 +249,7 @@ The same methods work on a page. This :rust[dashboard]:go[dashboard]:php[page] h
 
 ### Joining buttons together
 
-If two buttons belong together, use :rust[`button_group`]:go[`ButtonGroup`]:php[`buttonGroup`] to join them. A group inside it becomes a menu at the end:
+If two buttons belong together, you may join them using :rust[`button_group`]:go[`ButtonGroup`]:php[`buttonGroup`]. A group inside it becomes a menu at the end:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/button-group]{meta='title="src/admin/resources/orders.rs" preview="A Ship button joined to a three-dot button, whose open menu holds Packing slip and Resend confirmation."'}
 
@@ -265,11 +271,13 @@ If two panels show the same resource, they may need different actions. For examp
 Actions outside `in_panel` appear in every panel. You can't call `in_panel` inside another `in_panel`. An action that belongs to another panel answers `404`.
 :::
 
+:::warning
 Leaving out a button doesn't protect the record. Your [policy](../users/authorization.md) decides who may edit or delete it.
+:::
 
 ## Customizing the button
 
-By default, an action's label comes from its name, so `CancelOrder` becomes "Cancel order". You may change the text with :rust[`label`]:go[`Label`]:php[`label`], the icon with :rust[`icon`]:go[`Icon`]:php[`icon`] and the color with :rust[`color`]:go[`Color`]:php[`color`]:
+By default, an action's label comes from its name, so `CancelOrder` becomes "Cancel order". You may change the text using :rust[`label`]:go[`Label`]:php[`label`], the icon using :rust[`icon`]:go[`Icon`]:php[`icon`] and the color using :rust[`color`]:go[`Color`]:php[`color`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-label]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a solid green Ship button that has a parcel icon."'}
 
@@ -277,17 +285,17 @@ By default, an action's label comes from its name, so `CancelOrder` becomes "Can
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/trigger-label]{meta='title="app/Admin/OrderResource.php"'}
 
-In a row, a toolbar or a modal, the button takes this color. A page's header fills one action with the panel's primary color: the first with a color of its own that isn't outlined. The others there stay neutral. Only `danger` keeps its red, in the header and in its three-dot menu, since it warns of what the action does.
+If you call these methods in the action's definition, they apply everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action]:php[Call them in `using` on the listed class] to change one place.
 
-You may call these methods in the action's definition to change it everywhere. :rust[Call them in `add_with`]:go[Call them on the listed action]:php[Call them in `using` on the listed class] to change one place.
+A page's header fills one button with color, so your team sees the main action first. It's the first action that has a color and isn't outlined, and it takes the panel's primary color. The others there stay neutral, except that `danger` stays red. In a row, a toolbar or a modal, each button has the color you chose.
 
 ### Naming what it did
 
-The [activity log](../resources/activity-log.md) writes "Ran Cancel order" when someone runs this action. Use :rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`] in the definition to give it words of its own, such as "Cancelled the order".
+When someone runs this action, the [activity log](../resources/activity-log.md) says "Ran Cancel order". You may give it better words, such as "Cancelled the order", using :rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`] in the definition.
 
 ### Choosing a style
 
-An action may look like a :rust[`button`]:go[`Button`]:php[`button`], a :rust[`link`]:go[`Link`]:php[`link`], an :rust[`icon_button`]:go[`IconButton`]:php[`iconButton`] or a :rust[`badge`]:go[`Badge`]:php[`badge`]. An icon button shows its label when someone points at it. Use :rust[`tooltip`]:go[`Tooltip`]:php[`tooltip`] to say something more helpful:
+An action may look like a :rust[`button`]:go[`Button`]:php[`button`], a :rust[`link`]:go[`Link`]:php[`link`], an :rust[`icon_button`]:go[`IconButton`]:php[`iconButton`] or a :rust[`badge`]:go[`Badge`]:php[`badge`]. An icon button shows its label when someone points at it. You may show something more helpful using :rust[`tooltip`]:go[`Tooltip`]:php[`tooltip`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-styles]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Ship button, a Resend link, a download icon and an Open customer badge."'}
 
@@ -295,11 +303,11 @@ An action may look like a :rust[`button`]:go[`Button`]:php[`button`], a :rust[`l
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/trigger-styles]{meta='title="app/Admin/OrderResource.php"'}
 
-If the header has no room for all of its actions, the rest go into a menu. On a phone, a list keeps its main action beside the title. A record's actions move to a bar at the bottom of the screen, with the main one as a button and the rest in a menu. On the edit page, that menu sits beside **Save**.
+If the header has no room for all of its actions, the rest go into a menu. On a phone, a list keeps its main action beside the title. A record's actions move to a bar at the bottom of the screen, with the main one as a button and the rest in a menu. On the edit page, that menu is beside **Save**.
 
 ### Changing the size and icon position
 
-By default, a button is medium in a header or toolbar, and small in a row or the selection bar. Use :rust[`size`]:go[`Size`]:php[`size`] to change that and :rust[`outlined`]:go[`Outlined`]:php[`outlined`] to draw a border. The icon comes before the label unless you move it with :rust[`icon_position`]:go[`IconPosition`]:php[`iconPosition`]:
+By default, a button is medium in a header or toolbar, and small in a row or the selection bar. You may change this using :rust[`size`]:go[`Size`]:php[`size`], and draw a border using :rust[`outlined`]:go[`Outlined`]:php[`outlined`]. To move the icon after the label, use :rust[`icon_position`]:go[`IconPosition`]:php[`iconPosition`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/trigger-size]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a very small outlined Mark as shipped button whose truck comes after the label."'}
 
@@ -309,7 +317,7 @@ By default, a button is medium in a header or toolbar, and small in a row or the
 
 ### Hiding the label on a narrow list
 
-If a table would scroll sideways, its rows show an action's icon alone, and an action without an icon moves into the row's menu. An action with an icon also hides its label when the list is narrower than `4xl`. Use :rust[`labeled_from`]:go[`LabeledFrom`]:php[`labeledFrom`] to choose the width from which the label shows:
+On a narrow list, an action with an icon hides its label to save room. By default, this happens below the width `4xl`. You may choose another width using :rust[`labeled_from`]:go[`LabeledFrom`]:php[`labeledFrom`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/labeled-from]{meta='title="src/admin/resources/orders.rs" preview="A Mark as shipped button with its label in an order row."'}
 
@@ -317,11 +325,11 @@ If a table would scroll sideways, its rows show an action's icon alone, and an a
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/labeled-from]{meta='title="app/Admin/OrderResource.php"'}
 
-An action without an icon always shows its label.
+An action without an icon keeps its label. But if the table would scroll sideways, rows show icons alone, and an action without one moves into the row's menu.
 
 ### Adding a badge
 
-Use :rust[`count_badge`]:go[`CountBadge`]:php[`countBadge`] to show a short note or a number inside the button:
+You may show a short note or a number inside the button using :rust[`count_badge`]:go[`CountBadge`]:php[`countBadge`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/count-badge]{meta='title="src/admin/resources/orders.rs" preview="Order 10265 with a Mark as shipped button that carries a blue Beta badge."'}
 
@@ -329,7 +337,7 @@ Use :rust[`count_badge`]:go[`CountBadge`]:php[`countBadge`] to show a short note
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/index/count-badge]{meta='title="app/Admin/OrderResource.php"'}
 
-To count something when the page opens, use :rust[`count_badge_with`]:go[`CountBadgeFunc`]:php[`countBadgeUsing`] on an action that has no record. The count loads after the page, so a slow query doesn't hold it up. This link shows how many products are still drafts:
+If an action has no record, its badge may count something. Use :rust[`count_badge_with`]:go[`CountBadgeFunc`]:php[`countBadgeUsing`], which runs after the page loads, so a slow query doesn't hold the page up. This link shows how many products are still drafts:
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -337,7 +345,7 @@ To count something when the page opens, use :rust[`count_badge_with`]:go[`CountB
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/placing-actions/url-actions-5]{meta='title="app/Admin/ProductResource.php"'}
 
-If you return :rust[`None`]:go[`nil`]:php[`null`], the button shows its fixed badge or none. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach.
+Return :rust[`None`]:go[`nil`]:php[`null`] to show the fixed badge, or none if there isn't one. Start the count with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only includes products the user can reach.
 
 :::rust
 The function receives the user, so its user type must be the one your resource or page has. The panel won't start with another type. An action you [add to every resource from the panel](../resources/listing-records.md#extend-several-lists) can't count this way. Give it a fixed `count_badge` instead.
@@ -349,7 +357,7 @@ The function receives the user, so its user type must be the one your resource o
 
 ### Changing the button for each record
 
-A row's action may read its record. For example, a button may say **Feature** or **Unfeature** depending on the product. Use :rust[`label_with`]:go[`LabelFunc`]:php[`labelUsing`], :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`] and :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], and :rust[`badge_with`]:go[`BadgeFunc`]:php[`countBadgeUsing`] for a badge:
+An action on a record may read it to choose how the button looks. For example, the button may say **Feature** or **Unfeature** depending on the product. Use :rust[`label_with`]:go[`LabelFunc`]:php[`labelUsing`], :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`] and :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], and :rust[`badge_with`]:go[`BadgeFunc`]:php[`countBadgeUsing`] for a badge:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/per-record]{meta='title="src/admin/actions/toggle_featured.rs"'}
 
@@ -357,11 +365,11 @@ A row's action may read its record. For example, a button may say **Feature** or
 
 ::include[../../php/examples/shop/docs/app/Actions/ToggleFeatured.php#actions/index/per-record]{meta='title="app/Admin/Actions/ToggleFeatured.php"'}
 
-If :rust[`badge_with`]:go[`BadgeFunc`]:php[`countBadgeUsing`] returns :rust[`None`]:go[`nil`]:php[`null`], the button falls back to its fixed badge. Without one, it shows no badge. These methods work on record actions only.
+If the badge function returns :rust[`None`]:go[`nil`]:php[`null`], the button shows its fixed badge, or none if there isn't one.
 
 ## Adding a keyboard shortcut
 
-If your team runs an action all day, give it a shortcut with :rust[`key_bindings`]:go[`KeyBindings`]:php[`keyBindings`]. This one ships the order with `Ctrl+Shift+S`, or `⌘⇧S` on a Mac:
+If your team runs an action all day, you may give it a shortcut using :rust[`key_bindings`]:go[`KeyBindings`]:php[`keyBindings`]. This one ships the order with `Ctrl+Shift+S`, or `⌘⇧S` on a Mac:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/key-bindings]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -373,7 +381,7 @@ The shortcut works in a page's header and on the focused row of a list. See [the
 
 ## Hiding and disabling an action
 
-Use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`] to show an action only when it makes sense, as **Cancel order** does for open orders. Use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`] to keep the button in view but stop anyone pressing it. Here an archived product can't receive stock, and the tooltip says why:
+To show an action only when it makes sense, use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`], as **Cancel order** does for open orders. To keep the button in view but stop anyone from pressing it, use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`]. Here an archived product can't receive stock, and the tooltip says why:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-5]{meta='title="src/admin/actions/restock.rs"'}
 
@@ -387,10 +395,10 @@ The server checks both again when the action runs. :rust[An action without a rec
 
 By default, an action disappears when :rust[`authorize`]:go[`Authorize`]:php[your policy] denies it. You may explain the denial instead:
 
-- :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`]:php[`authorizationTooltip`] disables the button and shows the reason in a tooltip, as in the sample above.
+- :rust[`authorization_tooltip`]:go[`AuthorizationTooltip`]:php[`authorizationTooltip`] disables the button and shows the reason in a tooltip.
 - :rust[`authorization_notification`]:go[`AuthorizationNotification`]:php[`authorizationNotification`] keeps the button and shows the reason in a toast when someone presses it.
 
-Both use the message your policy returns. If it returns none, the action stays hidden unless you set :rust[`authorization_message`]:go[`AuthorizationMessage`]:php[`authorizationMessage`]. This check only answers yes or no, so the action brings its own message:
+Both show the message that your policy returns. If it returns none, the action stays hidden unless you set :rust[`authorization_message`]:go[`AuthorizationMessage`]:php[`authorizationMessage`]. The check in this example only answers yes or no, so the action brings its own message:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/denial-notification]{meta='title="src/admin/actions/archive_order.rs"'}
 
@@ -402,7 +410,7 @@ Both use the message your policy returns. If it returns none, the action stays h
 
 ## Linking to another page [#url-actions]
 
-If a button only opens a page, you don't need a handler. Give a :rust[`UrlAction`]:go[`action.NewURLAction`]:php[`UrlAction`] a label and build its address from the record with :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. :rust[Add it to a row, a menu or a record's header with `add_url`:]:go[Add it to a row, a menu or a record's header like any other action:]:php[Add it to a row, a menu or a record's header like any other action:]
+If a button only opens a page, you don't need a handler. Give a :rust[`UrlAction`]:go[`action.NewURLAction`]:php[`UrlAction`] a label, and build its address from the record using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. :rust[Add it to a row, a menu or a record's header with `add_url`:]:go[Add it to a row, a menu or a record's header like any other action:]:php[Add it to a row, a menu or a record's header like any other action:]
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-1]{meta='title="src/admin/resources/customers.rs" preview="A customer row with an envelope button and an open menu offering New order, Edit and Delete."'}
 
@@ -410,13 +418,13 @@ If a button only opens a page, you don't need a handler. Give a :rust[`UrlAction
 
 ::include[../../php/examples/shop/docs/actions/index.php#actions/placing-actions/url-actions-1]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may link to a relative path or an address that starts with `http`, `https`, `mailto` or `tel`. The link hides when you return :rust[`None`]:go[an empty string]:php[`null`] or any other scheme. The panel won't start if you forget :rust[`url_with`]:go[`URLFunc`]:php[to set an address].
+You may link to a relative path or an address that starts with `http`, `https`, `mailto` or `tel`. If you return :rust[`None`]:go[an empty string]:php[`null`] or any other scheme, the link hides. The panel won't start if you forget :rust[`url_with`]:go[`URLFunc`]:php[to set an address].
 
 See [resource links](../resources/labels-and-urls.md#linking) for the address of a list, a record or a [form that's already filled in](../resources/labels-and-urls.md#prefill).
 
 ### Opening the link in a tab
 
-Use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`] to keep the panel open. You may also use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`] to show the link for some records only:
+To keep the panel open, use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]. You may also show the link for some records only using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/index.rs#actions/index/new-tab]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -426,7 +434,7 @@ Use :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`] to
 
 ### Checking a policy before showing a link
 
-Halogen doesn't check where a link leads. The page it opens does that. To hide a link from someone who would only be turned away, pass the policy's check to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]:
+Halogen doesn't check where a link leads. The page it opens does that. If you want to hide the link from someone who can't open that page, pass the policy's check to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/url-actions-3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -436,7 +444,7 @@ Halogen doesn't check where a link leads. The page it opens does that. To hide a
 
 ### Linking from a list's header [#list-header-links]
 
-The header of a list or a create page has no record, so :rust[use `ResourceUrlAction` and add it with `add_resource_url`]:go[use `action.NewResourceURLAction`]:php[give the `UrlAction` a fixed address with `url`]. The **Drafts** link in [Adding a badge](#adding-a-badge) opens the products list with a filter already set.
+The header of a list or a create page has no record, so :rust[use `ResourceUrlAction` and add it with `add_resource_url`]:go[use `action.NewResourceURLAction`]:php[give the `UrlAction` a fixed address with `url`]. The **Drafts** link in [Adding a badge](#adding-a-badge) does this to open the products list with a filter already set.
 
 ### Adding a link beside a value
 
@@ -468,17 +476,7 @@ If two resources show the same model, both may list the same action:
 
 ::include[../../php/examples/shop/docs/app/Actions/Shared/CancelOrder.php#actions/index/write-an-action-4]{meta='title="app/Admin/Actions/CancelOrder.php"'}
 
-:::rust
 If an action should appear on resources with different models, [add it from the panel](../resources/listing-records.md#extend-several-lists).
-:::
-
-:::go
-If an action should appear on resources with different models, [add it from the panel](../resources/listing-records.md#extend-several-lists).
-:::
-
-:::php
-An action runs on one model, which its `$model` property names. Another model needs an action of its own.
-:::
 
 ## Understanding what happens on a click
 
@@ -486,7 +484,7 @@ When someone runs an action, the server checks everything again. It doesn't trus
 
 1. It finds the record among those the user can reach. If the record is gone, the answer is `404`.
 2. It checks that the action is visible, enabled and allowed. If not, the answer is `403`.
-3. It :rust[asks for a [password](modals.md#asking-for-a-password) if the action needs one, then ]:go[asks for a [password](modals.md#asking-for-a-password) if the action needs one, then ]counts the run against its [rate limit](queued-actions.md#rate-limits).
+3. It asks for a [password](modals.md#asking-for-a-password) if the action needs one, then counts the run against its [rate limit](queued-actions.md#rate-limits).
 4. It validates the fields. A mistake returns `422` and shows beside its field.
 5. It calls your handler.
 
@@ -499,7 +497,9 @@ If you turn on `DatabaseTransactions` for the panel, Halogen also locks the reco
 :::
 
 :::php
-An action on a record runs in a transaction. Halogen locks the record and checks access once more before your handler. Throw an exception to undo everything the handler wrote. An action without a record runs in no transaction, so open one yourself if it writes several rows.
+An action on a record runs in a transaction. Halogen locks the record and checks access once more before your handler. Throw an exception to undo everything the handler wrote.
+
+An action without a record runs in no transaction, so open one yourself if it writes several rows. The same goes for an action that [downloads a file](results-and-undo.md#downloading-a-file).
 :::
 
 ### Calling another service [#call-a-service]
@@ -561,7 +561,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Text and color | `label`, `icon`, `color` | `Label`, `Icon`, `Color` | `label`, `icon`, `color` | Name the button and set its icon and color. |
-| Activity | `past_label` | `PastLabel` | | Say in the activity log what a run did. |
+| Activity | `past_label` | `PastLabel` | `pastLabel` | Say in the activity log what a run did. |
 | Per record | `label_with`, `icon_with`, `color_with`, `badge_with` | `LabelFunc`, `IconFunc`, `ColorFunc`, `BadgeFunc` | `labelUsing`, `iconUsing`, `colorUsing`, `countBadgeUsing` | Read the text, icon, color or badge from the record. |
 | Style | `button`, `link`, `icon_button`, `badge` | `Button`, `Link`, `IconButton`, `Badge` | `button`, `link`, `iconButton`, `badge` | Choose how the action looks. |
 | Border and size | `outlined`, `size` | `Outlined`, `Size` | `outlined`, `size` | Draw a border or change the size. |

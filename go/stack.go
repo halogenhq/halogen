@@ -28,7 +28,9 @@ import (
 	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/panelsession"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/tenant"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -157,6 +159,19 @@ func (p *panel) checkImpersonator(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return next(r)
+}
+
+// Whether the panel at path, where an impersonation started, is still one to start it from for the user on ctx. It may
+// go on in another of the application's panels of the same users, p.
+func (p *panel) impersonatesFrom(ctx context.Context, path string) (bool, error) {
+	// Panels on hosts of their own may share the path.
+	for _, registered := range append([]registry.Panel{p}, registry.From(ctx).All()...) {
+		if origin, ok := registered.(*panel); ok && origin.path == path && origin.accounts.Impersonation && origin.users.Type() == p.users.Type() {
+			return users.Check(origin.access.Check).Allows(context.WithValue(ctx, panelKey{}, origin))
+		}
+	}
+
+	return false, nil
 }
 
 // Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,
@@ -385,9 +400,9 @@ func (l sessionLock) block(r *web.Request, next web.Next) *web.Response {
 	}
 	sum := sha256.Sum256([]byte(id.Value))
 	// The ID is hashed, so that the cache never holds it.
-	lock := cache.Lock("halogen.session:"+hex.EncodeToString(sum[:]), *cmp.Or(l.lock, new(sessionLockDefault)))
+	name := "halogen.session:" + hex.EncodeToString(sum[:])
 	var res *web.Response
-	err = lock.BlockRun(r, *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
+	err = turn.Run(r, name, *cmp.Or(l.lock, new(sessionLockDefault)), *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
 		res = next(r)
 		return nil
 	})

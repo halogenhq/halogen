@@ -21,7 +21,10 @@ impl halogen::RelationManagerHooks for TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
             TextInput::new(Tag::name).required().max_length(255),
-            TextInput::new(Tag::handle).required().alpha_num(),
+            TextInput::new(Tag::handle)
+                .strip_characters([" ", "-"])
+                .required()
+                .alpha_num(),
         ))
     }
 

@@ -37,7 +37,7 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
         .assert_halogen();
     page.assert_can_see_table_records([archived.id])
         .assert_can_not_see_table_records([recent.id, draft.id])
-        .equals("resource.pluralModelLabel", "Archived posts")
+        .equals("resource.pluralModelLabel", "archived posts")
         .equals("heading.subheading", "Published more than 90 days ago")
         .equals("canCreate", false);
     // The whole shelf keeps every post.

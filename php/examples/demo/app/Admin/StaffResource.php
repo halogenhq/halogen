@@ -154,6 +154,8 @@ final class StaffResource extends Resource
                         ->visibility(FileVisibility::Public)
                         ->maxSize(1_024)
                         ->hiddenOn(Operation::Create),
+                    // Only the profile tells when the email was verified.
+                    TextEntry::make($user->email_verified_at)->label(__('Email verified'))->placeholder(__('Not verified'))->dateTime()->visibleOn(Operation::View),
                 ]),
                 // An invited colleague sets their own password.
                 Tab::make(__('Security'))->key('security')->icon(Icon::KeyRound)->hiddenOn(Operation::Create)->schema([

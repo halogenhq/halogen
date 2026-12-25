@@ -14,6 +14,12 @@ type Props = Record<string, unknown>;
 
 /** Changes the props of each page and partial reload that the panel answers. */
 async function changeProps(page: Page, change: (props: Props) => void) {
+    // Chrome lets no document that Playwright answers reach the loopback address, where Pusher's connection to Reverb goes,
+    // so a socket that answers nothing stands in for it.
+    await page.routeWebSocket(
+        (url) => url.pathname.startsWith('/app/'),
+        () => {},
+    );
     await page.route(
         ({ pathname }) => pathname.startsWith('/admin/forge'),
         async (route) => {

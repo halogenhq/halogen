@@ -13,7 +13,7 @@ related:
 
 Your team may work together in two ways. They may write the same text at the same time, such as the description of a product. And they may discuss a record, such as an order that a customer asked about, without leaving the panel.
 
-This page explains how to set up each of them. You may use one without the other.
+You may use one without the other.
 
 ## Writing together [#collaborative-editing]
 
@@ -35,26 +35,22 @@ This command writes the migration :rust[and a model]:go[of the table]:php[of the
 ```bash
 laravel halogen:install --collaboration
 ```
+
+The model looks like this:
 :::
 
 :::go
 ```bash
 laravel halogen:install --collaboration
 ```
+
+You name the table once, for the panel to use:
 :::
 
 :::php
 ```bash
 php artisan halogen:install --collaboration
 ```
-:::
-
-:::rust
-The model looks like this:
-:::
-
-:::go
-You name the table once, for the panel to use:
 :::
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/1]{meta='title="src/models/collaboration_draft.rs"'}
@@ -69,7 +65,7 @@ Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], t
 
 ::include[../../php/examples/shop/docs/app/Collaboration/Snippets.php#panels/collaboration/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-If a field is collaborative and the panel has no table for it, the application doesn't start. If there is no socket server, users get an ordinary editor.
+If a field is collaborative and the panel has no table for it, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error while `APP_DEBUG` is on]. If there is no socket server, users get an ordinary editor.
 
 ### How the text is saved
 
@@ -158,7 +154,7 @@ A [page of your own](custom-pages.md) may have one discussion as a whole. In a p
 
 ## Choosing who may write [#control-posting-and-moderation]
 
-Anyone who may open the record may read its discussion and write in it. People may edit and delete their own messages. You may change this in the policy of the record:
+By default, anyone who may open the record may read its discussion and write in it. People may edit and delete their own messages. You may change this in the policy of the record:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-5]{meta='title="src/models/order.rs"'}
 
@@ -173,7 +169,7 @@ A page isn't tied to a policy, so it names :rust[its moderators itself]:go[its m
 
 ## Mentioning a colleague [#mentions]
 
-When someone types `@`, a list of colleagues appears. It offers up to eight people who may read the record. By default it searches their name. You may search other columns too, such as the email address, :rust[using `search` where you declare the model]:go[using `Search` where you create the discussions]:php[by naming all of them in `discussions`]:
+When someone types `@`, a list of colleagues appears. It offers up to eight people who may read the record. By default, it searches their name. You may search other columns too, such as the email address, :rust[using `search` where you declare the model]:go[using `Search` where you create the discussions]:php[by naming all of them in `discussions`]:
 
 ::include[../../rust/examples/shop/src/models/discussion_message.rs#panels/collaboration/mention-search]{meta='title="src/models/discussion_message.rs"'}
 
@@ -185,7 +181,11 @@ When someone types `@`, a list of colleagues appears. It offers up to eight peop
 If your users aren't in a model called `User`, name it in the same attribute with `user`.
 :::
 
-A few limits keep discussions readable. A message may have 10,000 characters of Markdown and mention 20 people. A person may post or edit 30 times a minute in the discussions of one resource, or of one page. Replies go one level deep, and the discussion loads 50 messages at a time.
+A few limits keep discussions readable:
+
+- A message may have 10,000 characters of Markdown and mention 20 people.
+- A person may post or edit 30 times a minute in the discussions of one resource, or of one page.
+- Replies go one level deep, and the discussion loads 50 messages at a time.
 
 ## Notifying people
 
@@ -216,6 +216,8 @@ You may check who was notified, and that the link leads to the record:
 ::include[../../php/examples/shop/tests/Samples/MentionTest.php#panels/collaboration/discussions-7]{meta='title="tests/Feature/MentionTest.php"'}
 
 ## Available methods
+
+These methods turn on shared text and discussions, and decide who may take part.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

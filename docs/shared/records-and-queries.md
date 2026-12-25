@@ -207,7 +207,7 @@ Once the page shows, ask for `recordNavigation`:
 ```
 
 - `previous` and `next` are route keys. They are `null` at the ends of the list.
-- `position` is `null` when the record isn't in the list any more, for example because it was shipped. It is also `null` when the record is further down than the server counts.
+- `position` is `null` when the record has left the list, for example because it was shipped. It is also `null` when the record is further down than the server counts.
 - `total` is `null` when the list has more rows than the server counts. `position` may still be there, for a record near the start.
 
 The prop itself is `null` if the user can't open that list. It is missing if the URL has no `list`, or if the resource has `withoutRecordNavigation`.

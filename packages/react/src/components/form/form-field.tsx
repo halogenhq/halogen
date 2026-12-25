@@ -144,7 +144,7 @@ export function ZoneItem({
     style?: CSSProperties;
 }) {
     const values = useFormSelector(store, (form) => inputs.map(({ name }) => form.values[name]));
-    const hidden = useFormSelector(store, () => inputs.every(({ name }) => store.getField(name).state.hidden));
+    const hidden = useFormSelector(store, (_, shown) => inputs.every(({ name }) => shown.getField(name).state.hidden));
     return (
         <div hidden={hidden} className={className} style={style}>
             <Suspense fallback={null}>

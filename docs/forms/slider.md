@@ -14,7 +14,7 @@ api:
 
 ## Introduction
 
-A slider lets your team set a number by dragging a handle. It works best when a rough position is enough, such as for a discount:
+A slider lets your team set a number by dragging a handle. It suits a number that doesn't need to be exact, such as a discount:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A Discount slider at 10 out of 100, with the number at the right of its label."'}
 
@@ -22,9 +22,9 @@ A slider lets your team set a number by dragging a handle. It works best when a 
 
 ::include[../../php/examples/shop/docs/forms/slider.php#forms/slider/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-:rust[Bind it to an integer, floating-point or decimal column.]:go[Bind it to an integer, floating-point or decimal field.]:php[Bind it to an integer, floating-point or decimal column.] The current number appears beside the label, and the form saves it as that type.
+The :rust[column]:go[field]:php[column] may hold whole numbers, floating-point numbers or decimals. The current number appears beside the label.
 
-A slider can also set [two numbers at once](#choosing-a-range). If your team needs to type an exact amount, use a [text input](text-input.md#entering-numbers).
+A slider may also set [two numbers at once](#choosing-a-range). If your team needs to type an exact amount, use a [text input](text-input.md#entering-numbers).
 
 Like every field, a slider has methods for its [label and help](fields.md).
 
@@ -38,9 +38,9 @@ By default, a slider goes from 0 to 100. You may change both ends using :rust[`m
 
 ::include[../../php/examples/shop/docs/forms/slider.php#forms/slider/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-Both numbers are included. The server rejects a number outside of them.
+Your team may choose both of these numbers, and the server refuses a number outside them.
 
-:rust[Pass numbers of the column's type. For a `Decimal` column, pass an `f64` such as `2.5`.]:go[The minimum must be lower than the maximum, or the panel fails to start.]:php[The minimum must be lower than the maximum, or the panel fails to start.]
+:rust[Pass numbers of the column's type. For a `Decimal` column, pass an `f64` such as `2.5`.]:go[The minimum must be lower than the maximum, or the panel doesn't start.]:php[The minimum must be lower than the maximum, or the panel doesn't start.]
 
 ## Changing the step
 
@@ -52,13 +52,13 @@ By default, each move adds or takes away 1. You may change this using the :rust[
 
 ::include[../../php/examples/shop/docs/forms/slider.php#forms/slider/step]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen counts the steps from the minimum. With a minimum of 2 and a step of 5, the slider stops at 2, 7, 12 and so on. If no step lands on the maximum, the handle ends at the last step below it.
+The steps count from the minimum. With a minimum of 2 and a step of 5, the slider stops at 2, 7, 12 and so on. If no step lands on the maximum, the slider ends at the last step below it.
 
-The step only affects the browser. The server accepts any number between the minimum and maximum.
+The step only affects the browser. The server accepts any number between the minimum and the maximum.
 
 ## Choosing a range
 
-:rust[If you bind the slider to a pair of numbers, it shows two handles.]:go[If you bind the slider to a pair of numbers, it shows two handles.]:php[The `Slider::range` method shows two handles and saves both numbers.] The product here keeps a low and a high stock level in one JSON column:
+:rust[If the column holds a pair of numbers, the slider shows two handles.]:go[If the field holds a pair of numbers, the slider shows two handles.]:php[The `Slider::range` method shows two handles and saves both numbers.] In this example, a product keeps a low and a high stock level in one JSON column:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/mod.rs#forms/slider/4]{meta='title="src/admin/resources/products.rs" preview="A Stock levels slider with handles at 10 and 60."'}
 
@@ -66,9 +66,9 @@ The step only affects the browser. The server accepts any number between the min
 
 ::include[../../php/examples/shop/docs/forms/slider.php#forms/slider/4]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[The column's type is `Json<[i32; 2]>`, or an `Option` of it.]:go[The field's type is `db.JSON[[2]int]`, or a pointer to it.]:php[The column holds a list of two numbers, such as `[20, 80]`, and your model casts it to `array`.] :rust[There's no separate method to call because Halogen reads the type.]:go[There's no separate method to call because Halogen reads the type.]
+:rust[The column's type is `Json<[i32; 2]>`, or an `Option` of it.]:go[The field's type is `db.JSON[[2]int]`, or a pointer to it.]:php[The column holds a list of two numbers, such as `[20, 80]`, and your model casts it to `array`.]
 
-The server rejects a pair whose first number is higher than its second. It also checks both numbers against the minimum and maximum.
+The server refuses a pair whose first number is higher than its second. It also checks both numbers against the minimum and the maximum.
 
 ## Leaving the slider empty
 

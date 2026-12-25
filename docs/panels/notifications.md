@@ -24,13 +24,13 @@ A notification is a short message for the user. You create one with a title:
 
 ::include[../../php/examples/shop/docs/panels/notifications.php#panels/notifications/reference-1]
 
-There are :rust[three]:go[three]:php[two] ways to deliver it:
+There are three ways to deliver it:
 
 - **As a toast**, for the person whose click caused it. It appears in a corner and goes away by itself.
-- **To the bell**, for a message the user should find later. Halogen keeps it in your database until they remove it.
-:rust[- **To open tabs**, for something that just happened. The user sees a toast in every tab they have open.]:go[- **To open tabs**, for something that just happened. The user sees a toast in every tab they have open.]
+- **To the bell**, for a message the user should find later. It stays in your database until they remove it.
+- **To open tabs**, for something that just happened. The user sees a toast in every tab they have open.
 
-The next sections explain each way. How the message looks is the same for all of them, and you may read about it [further down](#options).
+You may change [how the message looks](#options) in the same way for all three.
 
 ## Showing a toast [#toasts]
 
@@ -56,13 +56,15 @@ In a hook or a handler, use the :rust[`send`]:go[`Send`]:php[`send`] method. In 
 
 ::include[../../php/examples/shop/docs/app/Notifications/ProductResource.php#panels/notifications/toasts-2]{meta='title="app/Admin/ProductResource.php"'}
 
-You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell:rust[ or a broadcast]:go[ or a broadcast] there.
+You may send several during one request. They appear on the next page, in the order you sent them.
 
-When a save fails, Halogen shows a toast by itself. You may [change its text](index.md#errors). Validation errors appear on the fields instead.
+Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell or a broadcast there.
+
+If a save fails, the user sees a toast without any work of yours. You may [change its text](index.md#errors). Validation errors appear on the fields instead.
 
 ### Moving the toasts
 
-Toasts appear at the bottom of the page, at the end of the line: on the right in English, and on the left in Arabic. You may move them using :rust[`notifications_position`]:go[`NotificationsPosition`]:php[`notificationsPosition`]:
+By default, toasts appear at the bottom of the page, at the end of the line: on the right in English, and on the left in Arabic. You may move them using :rust[`notifications_position`]:go[`NotificationsPosition`]:php[`notificationsPosition`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/toasts-3]{meta='title="src/admin/mod.rs"'}
 
@@ -130,7 +132,7 @@ You may replace the icon of the status using :rust[`icon`]:go[`Icon`]:php[`icon`
 
 ### Duration
 
-A toast closes by itself after five seconds. A danger one stays until the user closes it, since it often says that something wasn't saved. To choose the time yourself, use the :rust[`duration`]:go[`Duration`]:php[`duration`] method:php[, in seconds]:
+By default, a toast closes by itself after five seconds. A danger one stays until the user closes it, since it often says that something wasn't saved. To choose the time yourself, use the :rust[`duration`]:go[`Duration`]:php[`duration`] method:php[, in seconds]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-13]{meta='title="src/notifications/saved.rs"'}
 
@@ -138,7 +140,7 @@ A toast closes by itself after five seconds. A danger one stays until the user c
 
 ::include[../../php/examples/shop/docs/panels/notifications.php#panels/notifications/reference-13]
 
-If the user must not miss a toast of another status, :rust[`persistent`]:go[`Persistent`]:php[`persistent`] keeps it open until they close it:
+If the user must not miss a toast of another status, you may keep it open until they close it using :rust[`persistent`]:go[`Persistent`]:php[`persistent`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/reference-12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
 
@@ -156,7 +158,9 @@ You may add actions below the message using :rust[`actions`]:go[`Actions`]:php[`
 
 ::include[../../php/examples/shop/docs/panels/notifications.php#panels/notifications/reference-9]
 
-An action is a link unless you call :rust[`button`]:go[`Button`]:php[`button`] or :rust[`icon_button`]:go[`IconButton`]:php[`iconButton`]. To turn it back into a link, use :rust[`link`]:go[`Link`]:php[`link`].:rust[ To change its text later, use `label`.]:go[ To change its text later, use `Label`.] You may also set its :rust[`icon`]:go[`Icon`]:php[`icon`] and :rust[`tooltip`]:go[`Tooltip`]:php[`tooltip`], and open the address in another tab with :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]:
+An address may be a path of your application, or start with `https`, `http`, `mailto` or `tel`. Halogen refuses anything else.
+
+By default, an action is a link. You may make it a :rust[`button`]:go[`Button`]:php[`button`] or an :rust[`icon_button`]:go[`IconButton`]:php[`iconButton`], and turn it back using :rust[`link`]:go[`Link`]:php[`link`].:rust[ To change its text later, use `label`.]:go[ To change its text later, use `Label`.] You may also set its :rust[`icon`]:go[`Icon`]:php[`icon`] and :rust[`tooltip`]:go[`Tooltip`]:php[`tooltip`], and open the address in another tab with :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/action-looks]{meta='preview="A toast titled Order #10263 was cancelled with a Refund button and a printer icon in the primary color."'}
 
@@ -164,7 +168,7 @@ An action is a link unless you call :rust[`button`]:go[`Button`]:php[`button`] o
 
 ::include[../../php/examples/shop/docs/panels/notifications.php#panels/notifications/action-looks]
 
-The :rust[`color`]:go[`Color`]:php[`color`] method changes a link or an icon button. A button keeps its neutral color. An icon button still needs a label, because people who use a screen reader hear it. An address may be a path of your application, or start with `https`, `http`, `mailto` or `tel`. Halogen refuses anything else.
+The :rust[`color`]:go[`Color`]:php[`color`] method changes a link or an icon button. A button keeps its neutral color. An icon button still needs a label, because people who use a screen reader hear it.
 
 ### Running an action from a notification
 
@@ -176,13 +180,15 @@ A button may also run an [action](../actions/index.md) of a resource on a record
 
 ::include[../../php/examples/shop/docs/app/Notifications/Messages.php#panels/notifications/reference-10]
 
-Halogen checks that the user may run the action when they press the button, and shows its result. The action's rate limit applies too. The first message stays open unless you add :rust[`close`]:go[`Close`]:php[`close`]. It runs at once, without a confirmation or a form, so only use it for actions that need neither.:php[ An action with a form is refused when you ask for its address.]
+Halogen checks that the user may run the action when they press the button, and shows its result. The action's rate limit applies too. The first message stays open unless you add :rust[`close`]:go[`Close`]:php[`close`].
+
+It runs at once, without a confirmation or a form, so only use it for actions that need neither.:php[ An action with a form is refused when you ask for its address.]
 
 ## Keeping notifications in the bell [#database]
 
 A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. A message's title links to the first page that its actions open. The list loads 20 messages at a time, the latest first.
 
-The messages live in your database. To create the table, run this command:
+The messages are in your database. To create the table, run this command:
 
 :::rust
 ```bash
@@ -205,7 +211,7 @@ Fill in the migration as follows. The `read_at` column stays empty until the use
 php artisan make:notifications-table
 ```
 
-It writes a migration. For a panel that you don't have yet, `php artisan halogen:install --notifications` writes the panel with a bell and the migration.
+It writes a migration. If you don't have a panel yet, `php artisan halogen:install --notifications` writes one with a bell and the migration.
 :::
 
 ::include[../../rust/examples/shop/src/models/database_notification.rs#panels/notifications/database-2]{meta='title="src/models/database_notification.rs"'}
@@ -220,7 +226,7 @@ Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], t
 
 ::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/database-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md), a [queued export](../resources/exporting.md) or a [queued action](../actions/queued-actions.md) is done, and when a colleague [mentions them](collaboration.md#discussions).] A panel with one of these features needs the bell, and doesn't start without it.
+Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md), a [queued export](../resources/exporting.md) or a [queued action](../actions/queued-actions.md) is done, and when a colleague [mentions them](collaboration.md#discussions).] A panel with one of these features needs the bell:rust[, and doesn't start without it]:go[, and doesn't start without it]:php[. Without it, the panel shows an error while `APP_DEBUG` is on].
 
 :::go
 A store holds the messages of one type of user. If a panel with another type shares the store, that panel has no bell and stores no messages.
@@ -228,7 +234,7 @@ A store holds the messages of one type of user. If a panel with another type sha
 
 ### Sending to a user
 
-The :rust[`send_to_database`]:go[`SendToDatabase`]:php[`sendToDatabase`] method stores the notification for one user at once:
+You may store the notification for one user at once using the :rust[`send_to_database`]:go[`SendToDatabase`]:php[`sendToDatabase`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-4]{meta='title="src/admin/stock.rs"'}
 
@@ -254,7 +260,7 @@ The link here also calls :rust[`mark_as_read`]:go[`MarkAsRead`]:php[`markAsRead`
 
 ### Sending to many users
 
-If you write to a whole team, let the queue do the work with :rust[`queue_to_database`]:go[`QueueToDatabase`]:php[`queueToDatabase`]:
+If you write to a whole team, you may let the queue do the work using :rust[`queue_to_database`]:go[`QueueToDatabase`]:php[`queueToDatabase`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/queue-to-database]{meta='title="src/admin/stock.rs"'}
 
@@ -262,7 +268,7 @@ If you write to a whole team, let the queue do the work with :rust[`queue_to_dat
 
 ::include[../../php/examples/shop/docs/notifications/StockAlerts.php#panels/notifications/queue-to-database]{meta='title="app/Notifications/StockAlerts.php"'}
 
-If you call it inside a database transaction, the messages go out once the transaction is saved. You need a running [queue worker](../production/queues-and-files.md).
+You need a running [queue worker](../production/queues-and-files.md). If you call it inside a database transaction, the messages go out once the transaction is saved.
 
 :::rust
 Each user may read the message in their own language. [Translate its text](languages.md#translating-your-own-texts) as you do any other, and tell the panel [which language each user prefers](languages.md#notifications).
@@ -288,7 +294,7 @@ You may already have a Laravel notification that sends an email. To show it in t
 
 ### Refreshing the count
 
-The bell asks the server for the number of unread messages every 30 seconds. You may change this using :rust[`database_notifications_polling_interval`]:go[`DatabaseNotificationsPollingInterval`]:php[`databaseNotificationsPollingInterval`]:
+By default, the bell asks the server for the number of unread messages every 30 seconds. You may change this using :rust[`database_notifications_polling_interval`]:go[`DatabaseNotificationsPollingInterval`]:php[`databaseNotificationsPollingInterval`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/database-10]{meta='title="src/admin/mod.rs"'}
 

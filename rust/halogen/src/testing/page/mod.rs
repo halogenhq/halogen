@@ -343,11 +343,7 @@ impl<R> AssertableHalogenPage<R> {
 
     #[track_caller]
     fn header_actions(&self) -> Vec<&str> {
-        let states = self.expect("actionStates");
         action_names(self.expect("headerActions"))
-            .into_iter()
-            .filter(|name| states.get(name).is_some())
-            .collect()
     }
 
     #[track_caller]

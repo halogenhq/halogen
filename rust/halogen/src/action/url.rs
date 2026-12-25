@@ -147,15 +147,15 @@ impl UrlActionSpec {
 
     pub(crate) fn on_record(&self, record: &ErasedRecord<'_>) -> Option<schema::EntryAction> {
         let url = self.url.as_ref()?;
-        let shown = self.visible.as_ref().is_none_or(|visible| visible.call(record));
-        Some(schema::EntryAction {
+        if self.visible.as_ref().is_some_and(|visible| !visible.call(record)) {
+            return None;
+        }
+        safe_url(url, record).map(|url| schema::EntryAction {
             action: self.to_schema(),
-            state: safe_url(url, record)
-                .filter(|_| shown)
-                .map(|url| schema::RecordActionState {
-                    url: Some(url),
-                    ..schema::RecordActionState::default()
-                }),
+            state: Some(schema::RecordActionState {
+                url: Some(url),
+                ..schema::RecordActionState::default()
+            }),
         })
     }
 

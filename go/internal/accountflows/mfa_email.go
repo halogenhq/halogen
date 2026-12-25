@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -71,7 +72,7 @@ func (m *MultiFactor) sendEmailCode(ctx context.Context, challenge accountsessio
 	minutes := int((ttl + time.Minute - 1) / time.Minute)
 	key := stateKey("halogen.email.code", challenge)
 
-	return cache.Lock(key+":lock", 10*time.Second).BlockRun(ctx, 10*time.Second, func(ctx context.Context) error {
+	return turn.Run(ctx, key+":lock", 10*time.Second, 10*time.Second, func(ctx context.Context) error {
 		if err := cache.Put(ctx, key, emailCode{digest, date.Now(ctx).Add(ttl)}, ttl); err != nil {
 			return err
 		}
@@ -83,7 +84,7 @@ func (m *MultiFactor) sendEmailCode(ctx context.Context, challenge accountsessio
 func (m *MultiFactor) VerifyEmailCode(ctx context.Context, challenge accountsession.Challenge, code string) (bool, error) {
 	key := stateKey("halogen.email.code", challenge)
 	var accepted bool
-	err := cache.Lock(key+":lock", 10*time.Second).BlockRun(ctx, 10*time.Second, func(ctx context.Context) error {
+	err := turn.Run(ctx, key+":lock", 10*time.Second, 10*time.Second, func(ctx context.Context) error {
 		stored, found, err := cache.Get[emailCode](ctx, key)
 		if err != nil || !found {
 			return err

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -24,10 +25,10 @@ const followEvery = time.Second
 // lines alone, where the framework's event stream names each event.
 func (p *panel) streamAnswer(r *web.Request, conversation, answerID string, live *liveRun) *web.Response {
 	return web.Stream(func(w io.Writer) error {
-		var stream chunker
-		write := func(events []runEvent) error {
+		var stream assistantstream.Chunker
+		write := func(events []assistantstream.Event) error {
 			for _, event := range events {
-				chunks, err := stream.chunks(event)
+				chunks, err := stream.Chunks(event)
 				if err != nil {
 					return err
 				}
@@ -65,7 +66,7 @@ func (p *panel) streamAnswer(r *web.Request, conversation, answerID string, live
 		WithHeader("x-vercel-ai-ui-message-stream", "v1")
 }
 
-func followLive(r *web.Request, live *liveRun, write func([]runEvent) error) error {
+func followLive(r *web.Request, live *liveRun, write func([]assistantstream.Event) error) error {
 	sent := 0
 	for {
 		events, done, changed := live.since(sent)
@@ -86,7 +87,7 @@ func followLive(r *web.Request, live *liveRun, write func([]runEvent) error) err
 
 // followRow replays the answer's events from its row, then reads the row
 // once a second until the run ends.
-func (p *panel) followRow(r *web.Request, conversation, answerID string, write func([]runEvent) error) error {
+func (p *panel) followRow(r *web.Request, conversation, answerID string, write func([]assistantstream.Event) error) error {
 	sent := 0
 	for {
 		message, found, err := p.ai.conversations.Message(r, conversation, answerID)

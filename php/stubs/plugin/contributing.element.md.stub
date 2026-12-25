@@ -1,0 +1,12 @@
+## Change the frontend
+
+`ui/` holds the plugin's custom element and the schema of its props. After a change there, run:
+
+```shell
+cd ui
+npm ci
+npm test
+npm run build
+```
+
+The build copies the result into `{{ language }}/`. Commit the copies, and don't edit them by hand. CI checks that they match.

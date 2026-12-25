@@ -25,7 +25,7 @@ A checkbox lets your team answer yes or no. You may add one by passing a boolean
 
 A checked box saves `true`, and an unchecked box saves `false`.
 
-A checkbox waits for the user to save the form, so it is the usual choice for a boolean column, and `make:halogen-resource --generate` writes one. If the change is saved at once, use a [toggle](toggle.md). To let your team check several options, use a [checkbox list](checkbox-list.md).
+A checkbox suits a form that your team saves with a button. If the change is saved at once, use a [toggle](toggle.md). To offer several options, use a [checkbox list](checkbox-list.md). For a boolean column, `make:halogen-resource --generate` writes a checkbox.
 
 Like every field, a checkbox also has methods such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`helper_text`]:go[`HelperText`]:php[`helperText`]. You may read about them on the [fields page](fields.md).
 
@@ -47,11 +47,11 @@ If the answer depends on who is creating the record, pass a function to :rust[`d
 
 ::include[../../php/examples/shop/docs/forms/checkbox.php#forms/toggle/checkbox-default-with]{meta='title="app/Admin/OrderResource.php"'}
 
-A default is only used when creating a record. It never changes a record that already exists.
+A default never changes a record that already exists.
 
 ## Requiring the box to be checked
 
-Sometimes a form should only go through when someone agrees to a statement. You may require this using the :rust[`accepted`]:go[`Accepted`]:php[`accepted`] method. In this example, an action asks about the refund before it cancels an order:
+Sometimes nobody should submit a form without agreeing to a statement. You may require this using the :rust[`accepted`]:go[`Accepted`]:php[`accepted`] method. In this example, an action asks about the refund before it cancels an order:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
@@ -59,7 +59,7 @@ Sometimes a form should only go through when someone agrees to a statement. You 
 
 ::include[../../php/examples/shop/docs/forms/checkbox.php#forms/toggle/checkbox-4]{meta='title="app/Admin/Actions/CancelOrder.php"'}
 
-Halogen checks this on the server when the form is submitted. If the box isn't checked, an error appears below it.
+The server checks the answer when someone submits the form. If the box isn't checked, an error appears below it.
 
 :::warning
 The :rust[`required`]:go[`Required`]:php[`required`] method doesn't do this. An unchecked box still sends `false`, which counts as a value.
@@ -67,7 +67,7 @@ The :rust[`required`]:go[`Required`]:php[`required`] method doesn't do this. An 
 
 ### Requiring the box to be unchecked
 
-You may also ask for the opposite using the :rust[`declined`]:go[`Declined`]:php[`declined`] method. Here, the person cancelling an order must confirm that its parcel hasn't left:
+You may ask for the opposite using the :rust[`declined`]:go[`Declined`]:php[`declined`] method. Here, the person who cancels an order must confirm that its parcel hasn't left:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-declined]{meta='title="src/admin/actions/cancel_order.rs"'}
 
@@ -77,11 +77,11 @@ You may also ask for the opposite using the :rust[`declined`]:go[`Declined`]:php
 
 This only checks the answer. If the action should look at the parcel itself, check that in the action.
 
-A checkbox can't be both accepted and declined. If you call both methods, the panel doesn't start.
+If you call both methods on one checkbox, the panel doesn't start.
 
 ## Available methods
 
-This table lists every method on this page. A checkbox also has the [methods that all fields share](fields.md).
+A checkbox also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

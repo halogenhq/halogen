@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-In the [last chapter](catalog.md) you gave Shop its catalog. In this one Sam gets what he works with all day: the customers, their orders and what to pack for each one.
+In the [last chapter](catalog.md) you gave Shop its catalog. In this one you add what Sam works with all day: the customers, their orders and what to pack for each one.
 
 ![The orders list of Shop, with customers, items, totals and a tab for each status.](../../art/orders-light.webp)
 
@@ -378,7 +378,7 @@ Open **Orders** and choose **Pending**. The tab is part of the address, so Sam m
 
 ## The order page [#view-page]
 
-Sam reads an order far more often than he changes it. So far, the list only offers him Edit. In this section you add a page that shows the order and what to pack.
+So far, the list only offers Edit. Sam mostly reads an order, so in this section you add a page that shows the order and what to pack.
 
 ### Showing the order
 

@@ -1,7 +1,6 @@
 // A user who turned a second factor on confirms with it, since they protect their account with what they hold rather
 // than what they know.
 
-use laravel::cache;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -13,6 +12,7 @@ use crate::PanelId;
 use crate::accounts::confirmation::{self, PATH};
 use crate::accounts::multi_factor_authentication as mfa;
 use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::cache_lock::locked;
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
@@ -166,21 +166,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(throttled(&panel, field, &too_many));
     }
     let network_key = format!("halogen.password_confirmation.ip:{network}");
-    let confirmed = cache::lock(
+    let confirmed = locked(
         &format!("halogen.password_confirmation.turn:{network}"),
-        TURN_SECONDS.seconds(),
-    )?
-    .block(TURN_SECONDS.seconds())
-    .get(async || {
-        if let Err(too_many) = rate_limit::check(&network_key, panel.auth.login_rate_limit).await? {
-            return Err(throttled(&panel, field, &too_many));
-        }
-        let confirmed = verify(&panel, &user, &enabled, &session.id(), &answer).await?;
-        if !confirmed {
-            rate_limit::hit(&network_key, panel.auth.login_rate_limit).await?;
-        }
-        Ok(confirmed)
-    })
+        TURN_SECONDS,
+        async || {
+            if let Err(too_many) = rate_limit::check(&network_key, panel.auth.login_rate_limit).await? {
+                return Err(throttled(&panel, field, &too_many));
+            }
+            let confirmed = verify(&panel, &user, &enabled, &session.id(), &answer).await?;
+            if !confirmed {
+                rate_limit::hit(&network_key, panel.auth.login_rate_limit).await?;
+            }
+            Ok(confirmed)
+        },
+    )
     .await?;
     if !confirmed {
         dispatch_security(PasswordConfirmationFailed {

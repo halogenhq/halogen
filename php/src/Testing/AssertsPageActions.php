@@ -65,6 +65,6 @@ trait AssertsPageActions
         };
         Assert::assertNotNull($header, $this->told('is no page beside the resources. For a page of a resource, use assertHeaderActionVisible() or assertHeaderActionHidden()'));
 
-        return $this->shown($this->names($header));
+        return $this->names($header);
     }
 }

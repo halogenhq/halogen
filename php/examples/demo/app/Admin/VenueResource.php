@@ -138,6 +138,22 @@ final class VenueResource extends Resource
         ])->columns(2);
     }
 
+    /**
+     * What a meetup asks of a venue that it books.
+     *
+     * @param  Columns<Venue>  $venue
+     */
+    public static function bookingForm(Columns $venue): Form
+    {
+        return Form::make([
+            TextInput::make($venue->name)->required()->maxLength(255),
+            TextInput::make($venue->capacity)->required()->minValue(1)->suffix(__('seats')),
+            TextInput::make($venue->address)->required()->maxLength(255)->columnSpanFull(),
+            TextInput::make($venue->city)->required()->maxLength(100),
+            Select::country($venue->country_code)->label(__('Country'))->only(...self::COUNTRIES)->required(),
+        ])->columns(2);
+    }
+
     public function infolist(Columns $venue): Infolist
     {
         return Infolist::make([

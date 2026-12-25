@@ -95,6 +95,8 @@ export function AssistantButton() {
                 <Button
                     variant="ghost"
                     size="icon-sm"
+                    // The narrowest bar keeps its room for the link back: the command palette has the assistant.
+                    className="pointer-coarse:max-xs:hidden"
                     aria-expanded={isOpen}
                     onClick={toggleAssistant}
                     onPointerDown={() => void load()}

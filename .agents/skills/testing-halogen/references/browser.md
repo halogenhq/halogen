@@ -91,7 +91,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 ## Layout and accessibility
 
-- **`reflow.spec.ts`** walks every page that the admin reaches, and the editor in Vietnamese, at 390, 768, 1024, 1280, 1440 and 1920 pixels. It checks overflow, overlap and clipped labels.
+- **`reflow.spec.ts`** walks every page that the admin reaches, and the editor in Vietnamese, at 320, 390, 768, 1024, 1280, 1440 and 1920 pixels. It checks overflow, overlap and clipped labels.
 - **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes, with the contrast of boundaries and focus rings that axe has no rule for. A call leaves out a rule only where another check measures it.
 - **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
 - **`csp.spec.ts`** holds the enforced policy.

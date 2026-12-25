@@ -35,6 +35,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\FormAction;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
+use Halogen\Schema\RecordActionState;
 use Halogen\Schema\SectionAction;
 use Halogen\Schema\Width;
 use Illuminate\Database\Eloquent\Model;
@@ -55,6 +56,37 @@ final readonly class ActionSchema
     public function of(Resource $resource, BoundActions $actions): array
     {
         return $this->items($resource, $actions->items);
+    }
+
+    /**
+     * The actions of a page's header that the user sees, which are those with a state.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Map<RecordActionState>  $states
+     * @return list<ActionItem>
+     */
+    public function header(Resource $resource, BoundActions $actions, Map $states): array
+    {
+        return $this->items($resource, self::withState($actions->items, $states));
+    }
+
+    /**
+     * @param  list<BoundAction|BoundGroup>  $items
+     * @param  Map<RecordActionState>  $states
+     * @return list<BoundAction|BoundGroup>
+     */
+    private static function withState(array $items, Map $states): array
+    {
+        $kept = [];
+        foreach ($items as $item) {
+            if ($item instanceof BoundAction) {
+                array_push($kept, ...(isset($states->entries[$item->name]) ? [$item] : []));
+            } elseif (($held = self::withState($item->items, $states)) !== []) {
+                $kept[] = new BoundGroup($item->group, $held);
+            }
+        }
+
+        return $kept;
     }
 
     /**

@@ -11,11 +11,11 @@ related:
 
 ## Introduction
 
-In the [last chapter](actions-and-dashboard.md) you finished the features of Shop. Before Olivia and Sam use it, you make sure that it works and that it keeps working. Then you put it on a server.
+In the [last chapter](actions-and-dashboard.md) you finished the features of Shop. In this one you write its tests, check its database and put it on a server.
 
 ## Testing the store [#tests]
 
-You will test that the panel starts, that each resource works, that only the right orders ship and what each role sees.
+You write four tests: the panel starts, each resource works, only open orders ship, and each role sees what it should.
 
 :::go
 Your application's tests are in the `tests` directory, and its `New` function starts the application with an empty database. In the samples, replace `shop/docs/getting-started/tutorial/admin` with the path of your own `admin` package. Start each file in `tests` with `package tests`.
@@ -91,7 +91,7 @@ Both roles may change the items of an order, :rust[so that line names no staff.]
 
 ### Testing the shipping rule
 
-The rule about shipping is your own, so it gets a test of its own. This file ships a pending order, tries to ship a delivered one, and ships a selection that holds one of each. :rust[The address uses the order's number, and the test then finds the order by its ID:]:go[The address uses the order's number, and the test then finds the order by its ID:]:php[Create it with `php artisan make:test MarkAsShippedTest --pest`:]
+You wrote the rule about shipping yourself, so test it too. This file ships a pending order, tries to ship a delivered one, and ships a selection that holds one of each. :rust[The address uses the order's number, and the test then finds the order by its ID:]:go[The address uses the order's number, and the test then finds the order by its ID:]:php[Create it with `php artisan make:test MarkAsShippedTest --pest`:]
 
 ::include[../../rust/examples/shop/tests/mark_as_shipped.rs#getting-started/tutorial-ship/tests-3]{meta='title="tests/mark_as_shipped.rs"'}
 
@@ -155,7 +155,7 @@ When you change the resource on purpose, the test fails once more and writes the
 
 ## Checking the database
 
-The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database and points at columns that need an index:
+The tests don't tell you whether the store will be fast. The [doctor](../production/health-checks.md) compares your panel with your real database, and names the columns that need an index:
 
 :::rust
 ```sh
@@ -377,7 +377,7 @@ Open `https://shop.example.com/admin` and sign in as an admin. Look at the dashb
 
 ## Next steps
 
-You have built a panel from an empty application and put it to work. From here:
+The store is running. These pages take you further:
 
 - [Deployment](../production/deployment.md) covers backups, storage and monitoring.
 - [Global Search](../resources/global-search.md) finds any record from anywhere in the panel.

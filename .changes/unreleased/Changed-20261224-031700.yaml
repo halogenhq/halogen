@@ -1,3 +1,3 @@
 kind: Changed
-body: '**Rust and Go:** a filter''s form with a `unique` rule, an upload, a hook on a change or an option''s own form or table stops the boot, since no filter can serve it.'
+body: 'Rust and Go: the panel doesn''t start if a filter''s form has a `unique` rule, a file upload, a hook that runs on a change, or an option with a form or a table of its own. No filter can use them, so remove them.'
 time: 2026-12-24T03:17:00.000000+07:00

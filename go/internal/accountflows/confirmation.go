@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
@@ -22,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -307,7 +307,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	}
 	byNetwork := "halogen.password_confirmation.ip:" + network
 	var valid bool
-	err := cache.Lock("halogen.password_confirmation.turn:"+network, confirmationTurn).BlockRun(r, confirmationTurn, func(context.Context) error {
+	err := turn.Run(r, "halogen.password_confirmation.turn:"+network, confirmationTurn, confirmationTurn, func(context.Context) error {
 		if _, err := rate.Check(r, byNetwork, a.services.LoginLimit); err != nil {
 			return err
 		}

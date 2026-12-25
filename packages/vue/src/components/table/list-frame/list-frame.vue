@@ -131,7 +131,10 @@ const headsCard = computed(() => embedded && isCard);
                 </TabsContent>
             </Tabs>
             <template v-else>
-                <div v-if="headsCard && isHeaded" class="flex flex-col gap-0.5 px-4 pt-3">
+                <div
+                    v-if="headsCard && isHeaded"
+                    class="flex flex-col gap-0.5 px-4 py-3 [&+*_[data-slot=list-card-band]:first-child]:pt-0"
+                >
                     <ListHeading v-bind="heading" />
                 </div>
                 <RenderHook v-if="!embedded" hook="listRecordsTabsEnd" />

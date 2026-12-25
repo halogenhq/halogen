@@ -12,9 +12,9 @@ filament: TrashedFilter
 
 ## Introduction
 
-By default, deleting a record removes it from the database. If your team sometimes deletes the wrong customer, you may keep the record and its files in the trash.
+By default, deleting a record removes it from the database. If your team might delete the wrong customer, you may keep deleted records in a trash instead. This is called soft deleting.
 
-:rust[Use `soft_deletes` to tell Halogen which column holds the deletion time.]:go[Use `SoftDeletes` to tell Halogen which column holds the deletion time.]:php[Halogen does so for every model that uses Laravel's `SoftDeletes` trait.] Add :rust[`TrashedFilter::new`]:go[`NewTrashedFilter`]:php[`TrashedFilter::make`] to the table so your team can find those customers again:
+:rust[Use `soft_deletes` to tell Halogen which column holds the deletion time.]:go[Use `SoftDeletes` to tell Halogen which column holds the deletion time.]:php[Halogen does so for every model that uses Laravel's `SoftDeletes` trait.] To let your team find deleted customers again, add a :rust[`TrashedFilter::new`]:go[`NewTrashedFilter`]:php[`TrashedFilter::make`] to the table:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Filters open and a Deleted customers filter above two customer names and email addresses."'}
 
@@ -22,7 +22,7 @@ By default, deleting a record removes it from the database. If your team sometim
 
 ::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/soft-deletes/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-Deleting a customer sets the timestamp and removes the customer from the usual list. Restoring the customer clears the timestamp.
+Deleting a customer sets the timestamp and takes the customer off the usual list. The row and its files stay. Restoring the customer clears the timestamp.
 
 ## Storing the deletion time
 
@@ -35,11 +35,11 @@ Add a nullable timestamp to the customers table in a migration:
 ::include[../../php/examples/shop/docs/database/samples/2026_12_24_000002_add_deleted_at_to_customers_table.php#resources/soft-deletes/1]{meta='title="database/migrations/2026_12_24_000002_add_deleted_at_to_customers_table.php"'}
 
 :::rust
-Expose the column on the model as `deleted_at: Option<Timestamp>`. The resource uses that column for both deletion and filtering.
+Then add the column to the model as `deleted_at: Option<Timestamp>`.
 :::
 
 :::go
-Expose the column on the model as `DeletedAt *time.Time`. The resource uses that column for both deletion and filtering.
+Then add the column to the model as `DeletedAt *time.Time`.
 :::
 
 :::php
@@ -50,7 +50,7 @@ Then add the trait to the model. The resource needs no setting of its own:
 
 ## Deciding who can delete and restore records
 
-The :rust[`delete`]:go[`Delete`]:php[`delete`] ability decides who may move a customer to the trash. You may let someone recover a customer with :rust[`restore`]:go[`Restore`]:php[`restore`] and reserve :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`] for people who may remove the record permanently:
+Three abilities of the policy control the trash. :rust[`delete`]:go[`Delete`]:php[`delete`] decides who may move a customer there, :rust[`restore`]:go[`Restore`]:php[`restore`] who may bring one back, and :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`] who may remove one for good. In this example, all three are for admins:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/2]{meta='title="src/models/customer.rs"'}
 
@@ -58,25 +58,25 @@ The :rust[`delete`]:go[`Delete`]:php[`delete`] ability decides who may move a cu
 
 ::include[../../php/examples/shop/docs/app/Trash/CustomerPolicy.php#resources/soft-deletes/2]{meta='title="app/Policies/CustomerPolicy.php"'}
 
-:rust[A resource with soft deletes needs both recovery and permanent deletion abilities, even if you leave the buttons out.]:go[A resource with soft deletes needs both recovery and permanent deletion abilities, even if you leave the buttons out.]:php[The panel's test fails if a resource offers one of these actions and its policy lacks the ability.] In this example, only an admin may perform any of the three operations.
+:rust[A resource with soft deletes needs both recovery and permanent deletion abilities, even if you leave the buttons out.]:go[A resource with soft deletes needs both recovery and permanent deletion abilities, even if you leave the buttons out.]:php[The panel's test fails if a resource offers one of these actions and its policy lacks the ability.]
 
 ## Offering actions on the list
 
-You may choose the actions for a single customer using :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] and for a selection using :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`]. The first example offers three pairs of actions.
+You may choose the actions of each row using the :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] method, and those of a selection using :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`]. The first example offers three pairs:
 
-- :rust[`DeleteAction`]:go[`NewDeleteAction`]:php[`DeleteAction`] moves a customer to the trash. :rust[`DeleteBulkAction`]:go[`NewDeleteBulkAction`]:php[`DeleteBulkAction`] does the same for the selected customers.
-- :rust[`RestoreAction`]:go[`NewRestoreAction`]:php[`RestoreAction`] brings back a deleted customer. :rust[`RestoreBulkAction`]:go[`NewRestoreBulkAction`]:php[`RestoreBulkAction`] brings back a selection.
-- :rust[`ForceDeleteAction`]:go[`NewForceDeleteAction`]:php[`ForceDeleteAction`] and :rust[`ForceDeleteBulkAction`]:go[`NewForceDeleteBulkAction`]:php[`ForceDeleteBulkAction`] permanently remove records that are already in the trash.
+- :rust[`DeleteAction`]:go[`NewDeleteAction`]:php[`DeleteAction`] and :rust[`DeleteBulkAction`]:go[`NewDeleteBulkAction`]:php[`DeleteBulkAction`] move customers to the trash.
+- :rust[`RestoreAction`]:go[`NewRestoreAction`]:php[`RestoreAction`] and :rust[`RestoreBulkAction`]:go[`NewRestoreBulkAction`]:php[`RestoreBulkAction`] bring deleted customers back.
+- :rust[`ForceDeleteAction`]:go[`NewForceDeleteAction`]:php[`ForceDeleteAction`] and :rust[`ForceDeleteBulkAction`]:go[`NewForceDeleteBulkAction`]:php[`ForceDeleteBulkAction`] permanently remove customers that are already in the trash.
 
 :::warning
-Permanent deletion also removes the record's files, unless another record uses them. Use Delete if your team may need to recover them.
+Permanent deletion also removes the record's files, unless another record uses them. Your team can't undo it.
 :::
 
-To keep an upload after its record is gone, use :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files). If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).
+To keep an upload after its record is gone, call :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`] on the [file field](../forms/file-upload.md#keep-or-remove-stored-files). If the disk fails to delete a file, Halogen dispatches [`FilesNotDeleted`](../reference/events.md).
 
-If the user may restore the customer, the [deletion notification](../actions/results-and-undo.md) offers **Restore**. Deleting a record dispatches `RecordDeleted`. Restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
+After a delete, the [notification](../actions/results-and-undo.md) offers **Restore** to a user who may restore the customer. Deleting a record dispatches `RecordDeleted`, and restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
 
-A [replacement delete](lifecycle-hooks.md#replacing-writes) takes over the write, including the decision to set the timestamp.
+If you [replace the delete](lifecycle-hooks.md#replacing-writes) with a write of your own, that write also decides whether to set the timestamp.
 
 :::php
 A deleted customer keeps their email address in the table, so a [unique rule](../forms/validation.md) still refuses it for someone else.
@@ -84,19 +84,23 @@ A deleted customer keeps their email address in the table, so a [unique rule](..
 
 ## When other records still use one
 
-Your database may refuse a delete. Suppose each order belongs to a customer, and the foreign key doesn't say what to do with the orders when the customer goes. The database then keeps the customer, because their orders would point to nobody.
+Your database may refuse a delete. For example, each order belongs to a customer. Unless the foreign key says what to do with the orders, the database keeps the customer.
 
-Your team sees the message "Other records use it. Change those first." and nothing changes. In a selection, the other records are deleted, and the message names the ones that stayed.:rust[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]:go[ An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.]
+Your team then sees "Other records use it. Change those first." and nothing changes. In a selection, the other records are deleted, and the message names the ones that stayed. An AI app gets the same reason with the error `refused`, and a script gets it with the status `409`.
 
-You choose this behavior in the migration. Leave the foreign key without a rule, or restrict it, to protect a record that others need. To let the delete go through, add :rust[`cascade_on_delete`]:go[`CascadeOnDelete`]:php[`cascadeOnDelete`] to delete the other records too, or :rust[`null_on_delete`]:go[`NullOnDelete`]:php[`nullOnDelete`] to empty their column.
+You choose this behavior in the migration:
 
-If you would rather explain what to do first, check it in a :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] [hook](lifecycle-hooks.md) or in your policy. A soft delete never meets this rule, since the row stays in the table. A permanent delete does.
+- To protect a record that others need, leave the foreign key without a rule or restrict it.
+- To delete the other records too, use :rust[`cascade_on_delete`]:go[`CascadeOnDelete`]:php[`cascadeOnDelete`].
+- To empty their column instead, use :rust[`null_on_delete`]:go[`NullOnDelete`]:php[`nullOnDelete`].
+
+To explain what your team should do first, check it in a :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] [hook](lifecycle-hooks.md) or in your policy. The foreign key only matters for a permanent delete. A soft delete keeps the row.
 
 ## Finding deleted records [#trashed-filter]
 
 :rust[The trash filter reads the column you chose on the resource. If you add it to a resource without soft deletes, the panel refuses to boot.]:go[The trash filter reads the column you chose on the resource. If you add it to a resource without soft deletes, the panel refuses to boot.]:php[The trash filter reads the column of the trait. If you add it to a resource whose model lacks the trait, the panel's test fails.]
 
-Use :rust[`name`]:go[`Name`]:php[`name`] to change the query string key and :rust[`label`]:go[`Label`]:php[`label`] to change the label. To put the [filters](../tables/filters.md) above the table, use :rust[`filters_layout`]:go[`FiltersLayout`]:php[`filtersLayout`]. Use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to keep **Deleted products** in sight even when the user hasn't chosen a filter:
+You may change the filter's label using :rust[`label`]:go[`Label`]:php[`label`], and its key in the address using :rust[`name`]:go[`Name`]:php[`name`]. The :rust[`filters_layout`]:go[`FiltersLayout`]:php[`filtersLayout`] method puts the [filters](../tables/filters.md) above the table, and :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] shows this one even when the user hasn't picked it:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-1]{meta='title="src/admin/resources/products.rs" preview="A Products list with the Deleted products filter open and set to Without deleted records."'}
 
@@ -104,7 +108,9 @@ Use :rust[`name`]:go[`Name`]:php[`name`] to change the query string key and :rus
 
 ::include[../../php/examples/shop/docs/app/Trash/ProductResource.php#resources/soft-deletes/trashed-filter-1]{meta='title="app/Admin/ProductResource.php"'}
 
-On a narrow screen, the filters open from the **Filters** button. The list always starts with active records. You can't change that default. When linking to the list, use `filter[trashed]` for the customer example or `filter[deleted]` for products:
+On a narrow screen, the filters open from the **Filters** button.
+
+The list always starts with active records, and you can't change that. To link to deleted ones, add the filter to the address. Its key is `filter[trashed]`, or `filter[deleted]` in this example:
 
 | Value | Records shown |
 |---|---|
@@ -112,7 +118,7 @@ On a narrow screen, the filters open from the **Filters** button. The list alway
 | `1` or `true` | Active and deleted records |
 | `0` or `false` | Deleted records only |
 
-On the product policy, you may reserve recovery and permanent deletion for admins:
+As with customers, the product policy decides who may restore and permanently delete:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/trashed-filter-3]{meta='title="src/models/product.rs"'}
 
@@ -122,11 +128,9 @@ On the product policy, you may reserve recovery and permanent deletion for admin
 
 ## Keeping deleted records out of related data
 
-A deleted customer may still appear by name in an order's belongs-to column. Your team can see who placed the order without being able to choose that customer for another order.
+An order still shows the name of a deleted customer, so your team knows who placed it. But nobody can choose that customer for another order.
 
-Relationship choices, relation managers and [columns listing several related records](../tables/relationship-columns.md) leave out deleted records.
-
-Use :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`] to count active records. To check whether any remain, use :rust[`TextColumn::exists` or `IconColumn::exists`]:go[`NewExistsTextColumn` or `NewExistsIconColumn`]:php[`IconColumn::exists`]. The :rust[`TextColumn::sum`]:go[`NewSumTextColumn`]:php[`TextColumn::sum`] and :rust[`TextColumn::avg`]:go[`NewAvgTextColumn`]:php[`TextColumn::avg`] columns calculate totals and averages over those records. Use the [scoped query](../users/authorization.md) to get the same result in your own code.
+Relationship selects, relation managers and [columns that list several related records](../tables/relationship-columns.md) leave out deleted records. So do columns that count, check, total or average them: :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`], :rust[`TextColumn::exists` or `IconColumn::exists`]:go[`NewExistsTextColumn` or `NewExistsIconColumn`]:php[`IconColumn::exists`], :rust[`TextColumn::sum`]:go[`NewSumTextColumn`]:php[`TextColumn::sum`] and :rust[`TextColumn::avg`]:go[`NewAvgTextColumn`]:php[`TextColumn::avg`]. To get the same result in your own code, use the [scoped query](../users/authorization.md).
 
 :::rust
 A [nested resource](nested-resources.md) can't use soft deletes. A [record store](custom-data-sources.md) decides how to delete its own records.
@@ -137,7 +141,7 @@ A [nested resource](nested-resources.md) can't use soft deletes. A [record store
 :::
 
 :::php
-If a deleted record has [nested pages](nested-resources.md), they answer `404` until you restore it.
+If a deleted record has [nested pages](nested-resources.md), they answer `404` until you restore it. A [record store](custom-data-sources.md) decides how to delete its own records.
 :::
 
 ## Available methods

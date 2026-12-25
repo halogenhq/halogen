@@ -1,3 +1,3 @@
 kind: Fixed
-body: An inline edit or an optimistic action that the network drops says that nothing was saved.
+body: 'If the connection drops while you edit a value in a list or run an action, the panel says that nothing was saved.'
 time: 2026-12-23T03:19:04.396546+07:00

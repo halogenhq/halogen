@@ -68,6 +68,31 @@ test('a cut title', async ({ page }) => {
     expect(overflow, 'a cut title ends in an ellipsis').toBe('ellipsis');
 });
 
+test("a grouped header's names stand in its middle, and no column shows past the pinned actions", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto('/admin/forge/posts');
+    await page.waitForLoadState('networkidle');
+    const table = page.getByRole('table');
+    const [head, title] = await Promise.all([
+        table.locator('[data-halogen-table-header]').boundingBox(),
+        table.getByRole('columnheader', { name: 'Title' }).getByText('Title').boundingBox(),
+    ]);
+    const off = title!.y + title!.height / 2 - (head!.y + head!.height / 2);
+    expect(Math.abs(off), 'a name outside the group is centred in both rows').toBeLessThan(2);
+
+    const over = await table.evaluate((element) => {
+        const box = element.parentElement!;
+        box.scrollTo(120, 0);
+        const edge = box.getBoundingClientRect().right;
+        return [...element.querySelectorAll('[data-pin-edge="end"]')].map(
+            (cell) => cell.getBoundingClientRect().right - edge,
+        );
+    });
+    expect(over.length).toBeGreaterThan(1);
+    // Chromium may paint a pinned cell a pixel short.
+    expect(Math.min(...over), 'the actions stand over the end of the box').toBeGreaterThanOrEqual(1);
+});
+
 test('the filters beside a list stay in view', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/admin/forge/subscribers');
@@ -137,6 +162,35 @@ test.describe('on a phone', () => {
             .evaluate((fact) => [fact, fact.querySelector('time')!].map((box) => box.getBoundingClientRect().right));
         expect(date[1], 'the date ends inside its fact').toBeLessThanOrEqual(date[0] + 1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), 'nothing scrolls sideways').toBe(390);
+
+        // On the narrowest list a value too wide for its label's line goes under the label, whole.
+        await page.setViewportSize({ width: 320, height: 844 });
+        await page.goto('/admin/forge/staff/lenses/top-writers');
+        const fees = page.locator('dd[data-column$="sum_fee"]');
+        await fees.first().waitFor();
+        const cut = await fees.evaluateAll(
+            (facts) =>
+                facts
+                    .flatMap((fact) => [...fact.querySelectorAll('.truncate')])
+                    .filter((value) => value.scrollWidth > value.clientWidth + 1).length,
+        );
+        expect(cut, 'an amount shows whole').toBe(0);
+    });
+
+    test("a card's action stands on its first fact's line, however wide the fact is", async ({ page }) => {
+        await page.goto('/admin/forge');
+        const cards = page.getByRole('list', { name: 'Pending comments' }).getByRole('listitem');
+        await cards.first().getByRole('button', { name: 'Approve' }).waitFor();
+        const offsets = await cards.evaluateAll((items) =>
+            items.map((item) => {
+                const [action, fact] = ['button[aria-label="Approve"]', 'dl dd'].map((part) =>
+                    item.querySelector(part)!.getBoundingClientRect(),
+                );
+                return Math.abs(action.top + action.height / 2 - fact.top - fact.height / 2);
+            }),
+        );
+        expect(offsets.length, 'the queue has comments').toBeGreaterThan(0);
+        expect(Math.max(...offsets), 'the action is beside each first fact').toBeLessThanOrEqual(6);
     });
 
     test('the filters’ sheet keeps Close and Apply in reach', async ({ page }) => {

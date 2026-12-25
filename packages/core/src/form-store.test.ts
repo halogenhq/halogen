@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FormField } from './components';
-import { changeField, fieldReader, leaveField, type FormSnapshot, type FormStore } from './form-store';
+import type { FormAction } from './contract.gen';
+import { changeField, fieldReader, leaveField, storeAt, type FormSnapshot, type FormStore } from './form-store';
 
 const field = (rest: object = {}) =>
     ({ component: 'TextInput', name: 'title', label: 'Title', required: false, ...rest }) as FormField;
@@ -99,5 +100,36 @@ describe('fieldReader', () => {
         const suggestion = { value: 'Async Rust', label: 'Async Rust' };
         form = { ...form, suggestions: { title: suggestion } };
         expect(getField('title')).toEqual({ ...taken, suggestion });
+    });
+});
+
+describe('storeAt', () => {
+    const form = {
+        operation: 'create',
+        fields: [field()],
+        values: { title: 'a' },
+        states: new Map([['title', { hidden: false, required: false, disabled: false }]]),
+        errors: {},
+        patches: {},
+        suggestions: {},
+        locale: null,
+    } as unknown as FormSnapshot;
+    const clears = { name: 'clear', transform: { type: 'set', field: 'title', value: null } } as unknown as FormAction;
+    const locked = new Map([['title', { hidden: false, required: false, disabled: true }]]);
+    const changed: FormSnapshot = { ...form, values: { title: 'b' }, states: locked };
+    const store = { getSnapshot: () => changed, setValue: vi.fn() } as unknown as FormStore;
+
+    it('is the store itself for what the store holds', () => {
+        expect(storeAt(store, changed)).toBe(store);
+    });
+
+    it('answers what the form was, and writes to the store', () => {
+        const shown = storeAt(store, form);
+        expect(shown.getSnapshot()).toBe(form);
+        expect(shown.getField('title').value).toBe('a');
+        expect(shown.actionState(clears)).toEqual({ disabled: false });
+        expect(storeAt(store, { ...changed }).actionState(clears)).toEqual({ disabled: true });
+        shown.setValue('title', 'c');
+        expect(store.setValue).toHaveBeenCalledWith('title', 'c');
     });
 });

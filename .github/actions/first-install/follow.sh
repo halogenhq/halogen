@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Follows the "Installation" and "Quickstart" pages in a new application, as a reader does: it runs their commands in
-# order and, after some of them, makes the edits that the page's text asks for. PAGES is the docs of APP_LANGUAGE with
-# their samples, as scripts/docs.mjs writes them. HALOGEN is a checkout to install in place of the release that the page
-# names, or empty.
+# order, React's where each renderer has its own, and, after some of them, makes the edits that the page's text asks
+# for. PAGES is the docs of APP_LANGUAGE with their samples, as scripts/docs.mjs writes them. HALOGEN is a checkout to
+# install in place of the release that the page names, or empty.
 
 # shellcheck disable=SC2094 # `sample` reads a page, whatever file it is asked for.
 set -euo pipefail
@@ -70,6 +70,12 @@ stop() {
   if [ -n "$server" ]; then
     kill -- "-$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
+    # The application may outlive the group, and would then answer in place of the next server.
+    fuser --silent --kill -TERM "${PORT:-8000}/tcp" || true
+    for _ in {1..30}; do
+      curl -s -o /dev/null "$url" || break
+      sleep 1
+    done
     server=
   fi
 }
@@ -158,7 +164,7 @@ after() {
 
 follow() {
   local commands written command
-  mapfile -t commands < <(page "$1" | awk '/^```/ { shell = $0 == "```sh"; next } shell')
+  mapfile -t commands < <(page "$1" | awk '/^```/ { shell = $0 == "```sh" || /^```sh tab="React"/; next } shell')
   [ "${#commands[@]}" != 0 ] || fail "$1 has no commands."
   if [ "$1" = installation ] && [[ "${commands[*]}" != *'git clone '* ]]; then
     laravel new my-app "--$APP_LANGUAGE" </dev/null

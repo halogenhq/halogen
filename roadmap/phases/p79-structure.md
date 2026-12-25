@@ -1,6 +1,6 @@
 # P79: The repository's structure
 
-- **Status:** in progress
+- **Status:** done
 - **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
@@ -21,11 +21,11 @@
 | T79.7 | **An AGENTS.md for each language.** `rust/AGENTS.md` and `go/AGENTS.md` hold that language's commands, names and rules; the root's keeps what every language shares, with one row a language in its tables. | AGENTS.md, `rust/AGENTS.md`, `go/AGENTS.md` and the `CLAUDE.md` beside each | done |
 | T79.8 | **One reusable workflow a language.** `rust.yml` and `go.yml` hold a language's lints, tests, engines, first install and benchmark, and take the round and the framework's version as inputs. `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call them, and `ci` stays the one required check. | `.github/workflows` | done |
 | T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace for every renderer, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and every Forge reads or links `examples/forge`, or embeds a copy of it. | `examples/`, `rust/examples`, `go/examples`, `php/examples`, the Copies table | done |
-| T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo: one cluster at a time |
+| T79.10 | **The Go engine's own topics in `internal`.** The panel, the resource and their pages stay in the root package: they depend on each other and on 97 exported names, so moving them takes aliases or hooks. A topic that reaches no exported name, that the root calls through a few names and that has its own test has a package of its own: the passwords in a list's items in `go/internal/itempasswords` and the assistant's stream in `go/internal/assistantstream`. No exported name changes. | `go/*.go`, `go/internal` | done |
 | T79.11 | **One name for the account area.** Rust's `halogen::auth` becomes `halogen::accounts`, the name Go's package has, in 0.6.0, with its upgrade note. | `rust/halogen/src/accounts`, docs, the skills | done |
 | T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | done |
 
-**Order.** T79.10 can start at any time, one cluster a pull request.
+**Order.** T79.10 waits for no other task, and each of its topics is a commit of its own.
 
 **Record**
 
@@ -50,6 +50,12 @@
 - **T79.9:** One npm workspace, `examples/forge/frontend`, builds the components and the theme of the three renderers into one `dist`, so each Forge has one link, `public/build`, and the addresses stay the same. A workspace for each renderer would need three links in each language and three rows in `copies.json` for the same build. The themes came out byte for byte the same, and the modules but for the source paths in their comments.
   - **Links:** Laravel Rust's `ServeDir`, Laravel Go's `public` handler and PHP's servers follow a link under `public`. Go's `//go:embed` refuses one and reads nothing above its module, so what Go embeds stays a copy. Shop's schemas are links in every language, since only tests read them.
   - **The deploy's image** took its files with `git archive`, which keeps a link as a link and `public/build` as the commit has it. `prepare.sh` follows the links to the files that the run built.
+- **T79.10:** A graph of the root package's declarations, with each type counted with its methods and the tests left out, says why the engine stays. The package has 69,678 lines and 1,466 declarations, 187 of them exported.
+  - **One cycle is the engine:** 185 declarations and 39,225 lines that depend on each other, `panel`, `resource`, `resourcePages`, `exposed`, `toolbox` and `run` among them. It reaches 97 of the exported declarations and reads unexported members of 16.
+  - **Go's rules:** a method stays in its type's package, and `panel` has methods in 114 files and `resource` in 90. An engine in `internal` can't import the root that imports it, so the root would alias the 97 names or register hooks.
+  - **No cluster of files stands alone:** the assistant's and the tools' call each other, as do the resource's and the plugins'.
+  - **The helpers around the cycle** are 11,248 lines that reach no exported name. As one package they need 1,464 capitalised names, which 94 files read.
+  - **The two topics** are 525 lines. Each has a boundary that the compiler holds and a test that builds without the root. The summaries, the exposed schema and the schema's checks stay: the root reads 17 names or more of each.
 - **T79.12:** The removals from the public API shipped in 0.6.0, and its upgrade guide lists them. The rest removes no public API and changes no behaviour.
   - **The renderers** each held a copy of logic that names no UI framework: 4,700 lines in the three, 1,800 in core with one set of tests. A static class stays with its component, as do a hook's binding and the tables that each renderer generates.
   - **The tests** share their helpers: the browser suite's steps in `support.ts`, the Rust crate's `ready` and the Rust Forge's `tests/support`.

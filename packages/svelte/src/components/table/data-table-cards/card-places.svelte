@@ -13,8 +13,12 @@
     import CardCell from './card-cell.svelte';
     import DescriptionCell from './description-cell.svelte';
 
-    // Its margins are the gaps, whose last one the list's own margin takes back.
-    const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
+    // Its margins are the gaps, whose last one the list's own margin takes back. In the narrowest list, a value too
+    // wide for its label's line goes under the label.
+    const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-x-1 @max-xs/list:flex-wrap';
+
+    // Beside the action's float, a box takes the room that is left and cuts itself, where a line of text would drop below.
+    const BESIDE_ACTION = 'me-0 flex max-w-full pe-3 @max-xs/list:flex-nowrap';
 
     let {
         columns,
@@ -99,8 +103,7 @@
                 (under || places.description ? 'pointer-coarse:pt-2' : 'clear-end pointer-coarse:pt-5'),
         )}
     >
-        <!-- As high as the line whose middle it stands on, however high its button is. A finger's target reaches past
-                 that line, so a fact too wide to stand beside it starts under it. -->
+        <!-- As high as the line whose middle it stands on, however high its button is. -->
         {#if rows.reserved.primary}
             <div class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                 <ActionsCell place="primary" />
@@ -115,8 +118,14 @@
                             <CardCell column={places.badge} {record} />
                         </dd>
                     </div>
-                {/if}{#each facts as column (column.name)}
-                    <div class={cn(FACT, WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline')}>
+                {/if}{#each facts as column, index (column.name)}
+                    <div
+                        class={cn(
+                            FACT,
+                            !places.badge && index === 0 && rows.reserved.primary && BESIDE_ACTION,
+                            WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
+                        )}
+                    >
                         <!-- An avatar or a swatch marks what the value is, as the label would. -->
                         <dt class={cn('shrink-0 text-muted-foreground', showsMark(column, record) && 'sr-only')}>
                             {column.label}

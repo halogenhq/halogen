@@ -22,6 +22,7 @@
 
 /* Always emitted, since a component that switches with the window reads them through `matchMedia`. */
 @theme static {
+    --breakpoint-xs: 22.5rem;
     --breakpoint-sm: 40rem;
     --breakpoint-md: 48rem;
     --breakpoint-lg: 64rem;

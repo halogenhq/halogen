@@ -1,9 +1,7 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
-// venues, the newsletter's readers and issues, and the staff, as far as
-// Halogen's Go implementation declares them. The coverage map, in
-// examples/forge/README.md, names what this panel doesn't have yet, with
-// the task that brings it.
+// venues, the newsletter's readers and issues, and the staff. The coverage
+// map, examples/forge/coverage-map.md, leads from each feature to its code.
 package admin
 
 import (
@@ -217,7 +215,8 @@ func Panel() *halogen.Panel[models.User] {
 				return NewLive(provider, script.For(user)), nil
 			}
 			return script.For(user), nil
-		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
+		}).Instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.").
+			SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().

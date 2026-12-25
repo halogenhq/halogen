@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An error page outside a tenant shows no navigation. A page that doesn't exist under a writer's own title keeps it.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/posts" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": {
+                    "panel": { "path": "/admin", "navigation": "$absent", "creatableResources": "$absent", "tenant": "$any", "$etc": true },
+                    "$etc": true
+                },
+                "rust": {
+                    "replace": { "/props/panel/navigation": [], "/props/panel/creatableResources": [] },
+                    "note": "Laravel Rust names the props before the tenant is known, so they are there and empty."
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/none" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": {
+                    "panel": { "path": "/admin/forge", "navigation": { "$contains": [{ "$etc": true }] }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

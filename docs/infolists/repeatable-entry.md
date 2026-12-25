@@ -25,7 +25,7 @@ A repeatable entry shows the same entries for each item of a list. For example, 
 
 By default, the items stack with a line between them. In a modal or an expanded table row, each item gets a card instead. A customer without addresses shows the entry's [placeholder](entries.md#explaining-a-value).
 
-:rust[A repeatable entry only works in an infolist. In a form, use a [repeater](../forms/repeater.md).]:go[A repeatable entry only works in an infolist. In a form, use a [repeater](../forms/repeater.md).]:php[To let your team edit the list, use a [repeater](../forms/repeater.md) in the form.]
+:rust[A repeatable entry only works in an infolist. In a form, use a]:go[A repeatable entry only works in an infolist. In a form, use a]:php[To let your team edit the list, use a] [repeater](../forms/repeater.md):php[ in the form].
 
 ## Reading items from a field
 
@@ -65,7 +65,7 @@ error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
 
 ## Showing related records
 
-To show the records of a relationship, use :rust[`RepeatableEntry::relationship`]:go[`entries.NewRelationshipRepeatableEntry`]:php[`RepeatableEntry::relationship`]. :rust[It works with any relationship to many records.]:go[It works with a `has_many` or a `belongs_to_many` relationship.]:php[It works with any relationship to many records.] Here, the customer's orders appear in a [table](#showing-the-items-in-a-table):
+You may show the records of a relationship using :rust[`RepeatableEntry::relationship`]:go[`entries.NewRelationshipRepeatableEntry`]:php[`RepeatableEntry::relationship`]. :rust[It works with any relationship to many records.]:go[It works with a `has_many` or a `belongs_to_many` relationship.]:php[It works with any relationship to many records.] Here, the customer's orders appear in a [table](#showing-the-items-in-a-table):
 
 ::include[../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/1]{meta='title="src/admin/resources/customers.rs" preview="A table of three orders with their number, status badge, total and date."'}
 
@@ -73,13 +73,13 @@ To show the records of a relationship, use :rust[`RepeatableEntry::relationship`
 
 ::include[../../php/examples/shop/docs/infolists/repeatable-entry.php#infolists/repeatable-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen only loads the records that the user may list.
+If the panel has a resource for the related records, Halogen only loads those the user may list.
 
 The entries inside read the item itself. They can't show another relationship or sit in a section that loads later.
 
 ## Arranging the items
 
-You may put the items side by side using :rust[`grid`]:go[`Grid`]:php[`grid`] and arrange the entries inside each item using :rust[`columns`]:go[`Columns`]:php[`columns`]:
+By default, the items stack and their entries share one column. You may put the items side by side using :rust[`grid`]:go[`Grid`]:php[`grid`] and arrange the entries inside each item using :rust[`columns`]:go[`Columns`]:php[`columns`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/4]{meta='title="src/admin/resources/customers.rs" preview="A View page with Home and Office side by side, each with a check or a cross, a street, a city and a country."'}
 
@@ -87,7 +87,7 @@ You may put the items side by side using :rust[`grid`]:go[`Grid`]:php[`grid`] an
 
 ::include[../../php/examples/shop/docs/infolists/repeatable-entry.php#infolists/repeatable-entry/4]{meta='title="app/Admin/CustomerResource.php"'}
 
-By default, the items stack and their entries share one column. When there's less room, fewer items share a row.
+When there's less room, fewer items share a row.
 
 If the items are short, you may leave out the lines and the cards using :rust[`without_container`]:go[`WithoutContainer`]:php[`withoutContainer`]:
 
@@ -105,7 +105,7 @@ The first heading belongs to the first entry in :rust[`schema`]:go[`Schema`]:php
 
 If you put several entries in a [group](../forms/layout.md), they share one cell and need one heading. :rust[If you call `schema` again, its entries come after the ones you already added.]:go[If you call `Schema` again, its entries come after the ones you already added.]:php[If you call `schema` again, its entries replace the ones you already added.]
 
-The orders place their totals at the end of the column using :rust[`alignment`]:go[`Alignment`]:php[`alignment`] and give that column a fixed CSS width using :rust[`width`]:go[`Width`]:php[`width`].
+You may align a column using :rust[`alignment`]:go[`Alignment`]:php[`alignment`] and give it a fixed CSS width using :rust[`width`]:go[`Width`]:php[`width`]. The orders use both for their totals.
 
 ### Changing the headings
 
@@ -127,7 +127,7 @@ By default, a repeatable entry shows up to 1,000 items. You may set another limi
 
 ::include[../../php/examples/shop/docs/infolists/repeatable-entry.php#infolists/repeatable-entry/9]{meta='title="app/Admin/OrderResource.php"'}
 
-If an order has more items than that, the View page fails with a 413 error. Your team never sees part of an order without knowing it.
+If a record has more items than that, the View page fails with a 413 error. This way, your team never reads part of a list as if it were all of it.
 
 If the list can keep growing, show the records in a [table below the page](../resources/managing-relationships.md) instead, which loads them a page at a time.
 

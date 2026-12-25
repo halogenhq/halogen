@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::auth::Access;
 #[cfg(feature = "dev-mcp")]
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -294,6 +295,15 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         Ok(self.to_schema_for(&self.access(user).await?))
     }
 
+    /// The actions of a page's header that `user` sees, which are those that `states` holds.
+    pub(crate) async fn header_for(
+        &self,
+        user: &U,
+        states: &BTreeMap<String, schema::RecordActionState>,
+    ) -> laravel::Result<Vec<schema::ActionItem>> {
+        Ok(with_state(self.schema_for(user).await?, states))
+    }
+
     /// What `user` may do in the modals of the actions, by the policy methods of their fields'
     /// `visible_for` and `editable_for`: everything that [`schema_for`](Self::schema_for) asks of the
     /// user.
@@ -405,15 +415,17 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
 
     /// What each action is on `record` for `user`, by name, as the page receives it beside the
     /// record: the actions that the record hides are left out, and so are the actions that run on no
-    /// record and that the user may not run.
+    /// record and that the user may not run. `update` is what a relation manager's related policy
+    /// answers of an update of the record, which the actions that change it need too.
     pub async fn states(
         &self,
         user: &U,
         record: &ErasedRecord<'_>,
+        update: Option<&Access>,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         let mut states = self.record_less_states(user).await?;
         for action in self.actions() {
-            if let Some(state) = action.record_state(user, record).await? {
+            if let Some(state) = action.record_state(user, record, update).await? {
                 states.insert(action.name().to_owned(), state);
             }
         }
@@ -442,7 +454,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         let Some(action) = self.actions().find(|action| action.name() == name) else {
             return Ok(None);
         };
-        let mut state = action.record_state(user, record).await?;
+        let mut state = action.record_state(user, record, None).await?;
         if let Some(state) = state.as_mut().filter(|_| action.requires_version) {
             state.version = version.cloned();
         }
@@ -605,6 +617,22 @@ pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
             panel.name, inner.name
         );
     }
+}
+
+fn with_state(
+    items: Vec<schema::ActionItem>,
+    states: &BTreeMap<String, schema::RecordActionState>,
+) -> Vec<schema::ActionItem> {
+    items
+        .into_iter()
+        .filter_map(|item| match item {
+            schema::ActionItem::Action(action) => states.contains_key(&action.name).then(|| (*action).into()),
+            schema::ActionItem::Group(mut group) => {
+                group.group = with_state(group.group, states);
+                (!group.group.is_empty()).then_some(schema::ActionItem::Group(group))
+            }
+        })
+        .collect()
 }
 
 pub(super) async fn record_less_states<'a, U: Send + Sync + 'static>(

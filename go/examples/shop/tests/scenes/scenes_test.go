@@ -22,6 +22,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -1095,6 +1096,12 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 				options.Packages = []laravel.Package{panel}
 			}))
 			admin := client.Create(factories.User)
+			// The seed gives an order the status of its age, which the actions on it depend on.
+			if status, ok := scene.Record["status"]; ok && sample.path == "orders" {
+				if _, err := db.Table("orders").WhereEq("number", scene.Record["number"]).Update(client.Context(), db.Values{"status": status}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			at := "/admin/" + sample.path
 			if scene.ResourcePage == "create" {
 				at += "/create"

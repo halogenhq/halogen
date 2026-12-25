@@ -14,7 +14,6 @@ import PartSuspense from '@/components/suspense.vue';
 import { CELL, FixedWidth, SortIcon, useRows } from '@/components/table/data-table-cells';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
 import { TableHead } from '@/components/ui/table';
-import { Bare } from '@/lib/bare';
 import { cn } from '@/lib/cn';
 import type { ListFeatures } from '@/lib/table-features';
 import { cellStyles, HEAD_SURFACE, SELECT_CELL, type CellLayout } from './cell-styles';
@@ -56,7 +55,6 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 'text-muted-foreground',
                 HEAD_SURFACE,
                 grouped && 'h-8',
-                rowSpan && 'align-bottom',
                 header.column.id === SELECT ? SELECT_CELL : columnClass(column),
                 grouped && !rowSpan && !isFirst && underGroupClass(column),
                 column?.wrapHeader && 'whitespace-normal',
@@ -70,53 +68,42 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 : undefined
         "
     >
-        <!-- A name that spans the header's two rows stands in the height of the second. -->
-        <component
-            :is="rowSpan === undefined ? Bare : 'div'"
-            v-bind="rowSpan === undefined ? {} : { class: 'min-h-8 content-center' }"
-        >
-            <FixedWidth :width="column && styles.fixedWidth(header.column)">
-                <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
+        <FixedWidth :width="column && styles.fixedWidth(header.column)">
+            <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and
                      the two stay within the cell's own padding, so that neighbours never overlap. An end-aligned label ends
                      the button, its arrows before it, so it lines up with the values' end whether the arrows show or not. -->
-                <Button
-                    v-if="!header.isPlaceholder && sorts"
-                    :tabindex="tabIndex"
-                    variant="ghost"
-                    :class="
-                        cn('px-1.5', isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75', direction && 'text-foreground')
-                    "
-                    @click="(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)"
-                >
-                    <FlexRender :header="header" />
-                    <SortIcon :direction="direction" />
-                    <span v-if="level" aria-hidden="true" class="text-xs text-muted-foreground tabular-nums">{{
-                        level
-                    }}</span>
-                </Button>
-                <!-- The list's own order may start with a column that the user can't sort by. -->
-                <span
-                    v-else-if="!header.isPlaceholder && direction"
-                    :class="
-                        cn(
-                            'inline-flex items-center gap-1.5 text-foreground [&_svg]:size-4',
-                            isEnd && 'flex-row-reverse',
-                        )
-                    "
-                >
-                    <FlexRender :header="header" />
-                    <SortIcon :direction="direction" />
-                    <span v-if="level" aria-hidden="true" class="text-xs text-muted-foreground tabular-nums">{{
-                        level
-                    }}</span>
-                </span>
-                <FlexRender v-else-if="!header.isPlaceholder" :header="header" />
-                <PartSuspense v-if="column?.headerTooltip">
-                    <HeaderTooltip :text="column.headerTooltip" :tab-index="tabIndex" />
-                    <template #fallback><span class="ms-1 inline-block size-3.5 align-middle" /></template>
-                    <template #failed />
-                </PartSuspense>
-            </FixedWidth>
-        </component>
+            <Button
+                v-if="!header.isPlaceholder && sorts"
+                :tabindex="tabIndex"
+                variant="ghost"
+                :class="cn('px-1.5', isEnd ? '-me-1.75 flex-row-reverse' : '-ms-1.75', direction && 'text-foreground')"
+                @click="(event: MouseEvent) => header.column.getToggleSortingHandler()?.(event)"
+            >
+                <FlexRender :header="header" />
+                <SortIcon :direction="direction" />
+                <span v-if="level" aria-hidden="true" class="text-xs text-muted-foreground tabular-nums">{{
+                    level
+                }}</span>
+            </Button>
+            <!-- The list's own order may start with a column that the user can't sort by. -->
+            <span
+                v-else-if="!header.isPlaceholder && direction"
+                :class="
+                    cn('inline-flex items-center gap-1.5 text-foreground [&_svg]:size-4', isEnd && 'flex-row-reverse')
+                "
+            >
+                <FlexRender :header="header" />
+                <SortIcon :direction="direction" />
+                <span v-if="level" aria-hidden="true" class="text-xs text-muted-foreground tabular-nums">{{
+                    level
+                }}</span>
+            </span>
+            <FlexRender v-else-if="!header.isPlaceholder" :header="header" />
+            <PartSuspense v-if="column?.headerTooltip">
+                <HeaderTooltip :text="column.headerTooltip" :tab-index="tabIndex" />
+                <template #fallback><span class="ms-1 inline-block size-3.5 align-middle" /></template>
+                <template #failed />
+            </PartSuspense>
+        </FixedWidth>
     </TableHead>
 </template>

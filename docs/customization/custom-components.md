@@ -16,27 +16,27 @@ related:
 
 ## Introduction
 
-Halogen has a field for most kinds of data. Sometimes your data needs a control of its own, such as a stepper for counting stock or a map for picking an address. You may write that control yourself and use it like any other field.
+When none of Halogen's fields fits your data, you may write your own control and use it like any other field. For example, you may write a stepper for counting stock, or a map for picking an address.
 
 A custom component has two halves:
 
-- On the server, you give the component a name and say what data it receives.
-- In the browser, you write the component that draws it, in React, Vue or Svelte. This is the framework of [your panel's renderer](../getting-started/installation.md#choosing-a-renderer).
+- **On the server**, you name the component and describe the data that it receives.
+- **In the browser**, you write the component that draws it with React, Vue or Svelte, whichever [your panel's renderer](../getting-started/installation.md#choosing-a-renderer) uses.
 
-Halogen does the rest. It shows the label, the help text and the errors, checks the value, and saves it with the form.
+Halogen shows the label, the help text and the errors, validates the value and saves it with the form.
 
-This page starts with a field. :rust[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:go[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:php[[Columns, entries](#drawing-a-column-or-an-entry)] and [layouts](#drawing-a-layout) work the same way. To give a component the buttons and menus of the panel, read [Panel Controls](panel-controls.md). If you would rather write plain JavaScript that needs no build, read [Custom Elements](custom-elements.md).
+This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work in the same way. To use the panel's own buttons and menus in your component, see [Panel Controls](panel-controls.md). To write plain JavaScript without a build step, see [Custom Elements](custom-elements.md).
 
 ## Creating a field
 
-This command creates the files of a field:
+You may create the files of a field using this command:
 
 :::rust
 ```shell
 laravel make:halogen-component StockStepper
 ```
 
-The command also adds the component to your panel.
+It also adds the component to your panel.
 :::
 
 :::go
@@ -44,7 +44,7 @@ The command also adds the component to your panel.
 laravel make:halogen-component StockStepper
 ```
 
-The command prints the `AssetModules` line for your panel. [Add it yourself](#registering-the-component).
+It prints the `AssetModules` line, which you [add to your panel](#registering-the-component).
 :::
 
 :::php
@@ -52,20 +52,20 @@ The command prints the `AssetModules` line for your panel. [Add it yourself](#re
 php artisan make:halogen-component StockStepper
 ```
 
-The command prints the `assetModules` line for your panel. [Add it yourself](#registering-the-component).
+It prints the `assetModules` line, which you [add to your panel](#registering-the-component).
 :::
 
-Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a :rust[filter or a layout]:go[filter or a layout]:php[layout] by hand.
+For a table column, add `--column`. For an infolist entry, add `--entry`. For a filter or a layout, you write the server half yourself.
 
 Then install the packages that build the component and its types:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/install.{ext}]
 
-In Vue, the build reads the types of your props with TypeScript 5 or 6, so the command installs version 6 beside the others.
+In Vue, the build needs TypeScript 5 or 6 to read the types of your props, so the command installs version 6.
 
 ### Describing the field on the server
 
-The stepper receives the number of units that one press adds:
+This stepper receives the number of units that one press adds:
 
 ::include[../../rust/examples/shop/src/admin/components/stock_stepper.rs#extending/custom-components/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
@@ -76,26 +76,26 @@ The stepper receives the number of units that one press adds:
 :::rust
 - `COMPONENT` is the name that you register the component with.
 - `Props` is the data that the component receives. Use `()` if it needs none.
-- `Value` is the type of the value. The column in the database holds the same type, or an `Option` of it. Numbers, texts, booleans and dates work as they are. A type of your own must implement `FormValue`.
+- `Value` is the type of the value. The database column must have the same type, or an `Option` of it. You may use numbers, texts, booleans and dates. A type of your own must implement `FormValue`.
 :::
 
 :::go
 - `StockStepper` is the name that you register the component with.
-- `Props` takes the data that the component receives. Give its fields `json` tags, so that JavaScript reads them in camelCase. Leave `Props` out if the component needs no data.
-- The parameter's type is the type of the value. For a column that may be empty, take a `**int`.
+- `Props` takes the data that the component receives. Add `json` tags to its fields, so that JavaScript reads them in camelCase. If the component needs no data, leave `Props` out.
+- The type of the parameter is the type of the value. For a column that may be empty, use `**int`.
 :::
 
 :::php
 - `StockStepper` in `CustomField::make` is the name that you register the component with.
-- `props` takes the data that the component receives. Leave it out if the component needs no data.
-- The column's cast says what value the field takes. This one is an integer, so Halogen refuses text. For a cast of your own, add a [rule](../forms/validation.md).
+- `props` takes the data that the component receives. If the component needs no data, leave it out.
+- The column's cast says which values the field accepts. This one is an integer, so Halogen refuses text. For a cast of your own, add a [rule](../forms/validation.md).
 :::
 
-The browser can read the props, so don't put anything in them that the user may not see.
+Users can read the props in their browser, so only send what they may see.
 
 ### Adding the field to a form
 
-Use the component like a built-in field. It has the [methods that all fields have](../forms/fields.md), such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`required`]:go[`Required`]:php[`required`]:
+Add the component to a form like any other field. You may call the [methods that all fields have](../forms/fields.md) on it, such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`required`]:go[`Required`]:php[`required`]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -104,7 +104,7 @@ Use the component like a built-in field. It has the [methods that all fields hav
 ::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/5]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-If you use the field for a column of another type, your code doesn't compile. A stepper for numbers can't edit the SKU:
+Your code doesn't compile if you use the field for a column of another type, such as the SKU:
 :::
 
 ::include[../../rust/examples/shop/tests/compile_fail/extending/custom_components/bind_field_column_2.rs#extending/custom-components/6]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
@@ -122,12 +122,12 @@ The function takes an `*int`, so your code doesn't compile if you pass `&p.SKU`,
 :::
 
 :::php
-The `Column<Product, int>` comment tells PHPStan which columns the field may edit. It reports `$product->sku`, which is a string.
+The `Column<Product, int>` comment tells PHPStan which columns the field may edit. It then reports an error for `$product->sku`, which is a string.
 :::
 
 ### Setting a default value
 
-You may fill the field in on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
+You may fill in the field on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/default]{meta='title="src/admin/resources/products.rs"'}
 
@@ -137,7 +137,7 @@ You may fill the field in on the create page using the :rust[`default`]:go[`Defa
 
 ## Drawing the field [#draw]
 
-The command also wrote a JSON Schema, which describes the props and the value. Update it when you change the server half:
+The command also creates a JSON Schema that describes the props and the value. Keep it the same as the server half:
 
 ```json {title="resources/js/halogen/stock-stepper.schema.json"}
 {
@@ -150,45 +150,45 @@ The command also wrote a JSON Schema, which describes the props and the value. U
 }
 ```
 
-You may then generate the TypeScript types from it:
+You may generate TypeScript types from the schema:
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
-The component reads the value from `field.value` and sends every change with `field.onChange`:
+Your component shows `field.value`, and calls `field.onChange` when the user changes it:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-stepper.{ext}]{meta='title="resources/js/halogen/components/stock-stepper.{ext}"'}
 
-A field receives these props, under the same names in every framework:
+A field receives these props, with the same names in every framework:
 
 | Prop | Use |
 |---|---|
 | `component.props` | The data from the server. |
 | `value` | The current value, or `null` when the field is empty. |
-| `onChange` | Call it with the next value. Send `null` when the user clears the field. |
+| `onChange` | Call it with the next value, or with `null` when the user clears the field. |
 | `onBlur` | Call it when the user leaves the control. Halogen then sends a value that it held back, and checks the field if it uses [live validation](../forms/validation.md). |
 | `id` | Put it on the control, so that a click on the label focuses it. |
 | `ariaDescribedBy`, `error` | Put them on the control, so that a screen reader reads the help text and the error. |
-| `disabled` | Don't let the user change the value while it is true. |
-| `options` | :rust[[Search for options](#searching-for-options).]:go[[Search for options](#searching-for-options).]:php[Not sent in PHP.] |
-| `upload` | :rust[[Upload a file](#uploading-files).]:go[[Upload a file](#uploading-files).]:php[Not sent in PHP.] |
+| `disabled` | Don't let the user change the value while it is `true`. |
+| `options` | [Search for options](#searching-for-options), when the field offers them. |
+| `upload` | [Upload a file](#uploading-files), when the field accepts files. |
 
-In Vue too, you call `onChange` and `onBlur` as functions, and don't emit an event.
+In Vue, `onChange` and `onBlur` are also functions that you call, and not events that you emit.
 
 ### Translating the text [#give-the-component-words]
 
-If the component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]:php[a call to `__()`]. The user then reads it in the language of the panel, once you [add the translations](../panels/languages.md). Replace a placeholder such as `:count` in the component.
+If your component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]:php[a call to `__()`]. Once you [add the translations](../panels/languages.md), users read it in the language of the panel. Replace placeholders such as `:count` in the component.
 
 ## Registering the component
 
-The browser finds the component by its name. The command writes this file for you:
+The browser finds your component by its name, which you register in this file. The command creates it for you:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen-extensions.{ext}]{meta='title="resources/js/halogen-extensions.{ext}"'}
 
-The name must be the same as on the server, and different from Halogen's own components.
+Use the same name as on the server. It can't be the name of one of Halogen's own components.
 
-An asset module is the built JavaScript file with a list of the components in it. The panel loads it with the :rust[`asset_module`]:go[`AssetModules`]:php[`assetModules`] method. It only has the stepper so far:
+Your panel loads the built file as an asset module, which also lists the components in it. Add it using the :rust[`asset_module`]:go[`AssetModules`]:php[`assetModules`] method:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/7]{meta='title="src/admin/mod.rs"'}
 
@@ -196,11 +196,11 @@ An asset module is the built JavaScript file with a list of the components in it
 
 ::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/custom-components/7]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-When you write another component, register it in the file above and add its name to this list. If a page uses a component that no module lists, or two modules list the same one, the panel doesn't start.
+For each component that you write later, register it in the file above and add its name to this list. :rust[If a page uses a component that no module lists, or two modules list the same name, the application doesn't start.]:go[If a page uses a component that no module lists, or two modules list the same name, the application doesn't start.]:php[If a page uses a component that no module lists, or two modules list the same name, `assertPanelBoots` fails, and so does the panel while `APP_DEBUG` is on.]
 
 ### Building the JavaScript
 
-Build the file before you :rust[start the application]:go[start the application]:php[open the panel], because the panel checks that it exists:
+Build the file before you :rust[start the application]:go[start the application]:php[open the panel], which checks that it exists:
 
 ```shell
 npm run build:halogen
@@ -208,13 +208,13 @@ npm run build:halogen
 
 While you work on a component, run `npm run watch:halogen` instead. It builds the file again after each change.
 
-The build empties `public/build/halogen-extensions` first, so don't keep other files there. Deploy the whole directory, with its `manifest.json`:rust[, and restart the application afterwards]:go[, and restart the application afterwards]. The manifest tells browsers when a file has changed.
+Each build empties `public/build/halogen-extensions`, so don't keep other files there. When you deploy, include the whole directory with its `manifest.json`:rust[, and restart the application]:go[, and restart the application]. The panel uses this file to tell browsers when your components have changed.
 
 If your components use Tailwind classes, also [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that includes them.
 
 ### Loading more than one module [#targets]
 
-A module holds either components for the panel's renderer or [custom elements](custom-elements.md). :rust[The first value says which, so a panel]:go[The first value says which, so a panel]:php[A panel] that has both adds two modules:
+An asset module contains either components for the panel's renderer or [custom elements](custom-elements.md). :rust[Its first argument says which.]:go[Its first argument says which.] If your panel uses both, add two modules:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
@@ -222,13 +222,13 @@ A module holds either components for the panel's renderer or [custom elements](c
 
 ::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/asset-modules/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-List the components of [custom pages](../panels/custom-pages.md#custom-pages) with :rust[`pages`]:go[`Pages`]:php[`pages`], and everything else with :rust[`components`]:go[`Components`]:php[`components`].
+List the components of [custom pages](../panels/custom-pages.md#custom-pages) with :rust[`pages`]:go[`Pages`]:php[`pages`], and all others with :rust[`components`]:go[`Components`]:php[`components`].
 
-:rust[A plugin embeds its files in its own package, which [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin) explains.]:go[A plugin embeds its files in its own package, which [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin) explains.]
+A plugin ships its JavaScript inside its own package. See [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin).
 
 ### Loading a stylesheet
 
-If you have plain CSS that needs no Tailwind, load it using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheet`] method. It comes after Halogen's own CSS, so your rules win:
+You may load plain CSS, which doesn't need Tailwind, using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheet`] method. It loads after Halogen's own CSS, so your rules win:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/stylesheet]{meta='title="src/admin/mod.rs"'}
 
@@ -236,17 +236,17 @@ If you have plain CSS that needs no Tailwind, load it using the :rust[`styleshee
 
 ::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/asset-modules/stylesheet]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The file is under `public/`. :rust[For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).]:go[For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).]:php[A stylesheet on another site isn't accepted.]
+The path is relative to `public/`. :rust[You may also load a stylesheet from another site, if you allow its address in the [content security policy](../production/security.md#csp).]:go[You may also load a stylesheet from another site, if you allow its address in the [content security policy](../production/security.md#csp).]:php[You can't load a stylesheet from another site.]
 
 ### When a component fails
 
-If a component throws an error or its file doesn't load, a short notice takes its place, with a **Try again** button. The rest of the page keeps working, and your users can still fill in and save the form.
+If a component throws an error or its file doesn't load, the panel shows a short notice in its place, with a **Try again** button. The rest of the page keeps working, so users can still fill in and save the form.
 
-You don't have to catch the error yourself. It is written to the console of the browser, so look there first.
+You find the error in the browser's console.
 
 ## Drawing a column or an entry
 
-A column shows a value in the table, and an entry shows it on the view page. This bar shows how full a shelf is. Both use the same data:
+A column shows a value in a table, and an entry shows it on the View page. Here, both show how full a shelf is, using the same data:
 
 ::include[../../rust/examples/shop/src/admin/components/stock_level.rs#extending/custom-components/8]{meta='title="src/admin/components/stock_level.rs"'}
 
@@ -254,7 +254,7 @@ A column shows a value in the table, and an entry shows it on the view page. Thi
 
 ::include[../../php/examples/shop/docs/app/Components/StockLevel.php#extending/custom-components/8]{meta='title="app/Admin/Components/StockLevel.php"'}
 
-Add the column to the table. It has the [methods that all columns have](../tables/columns.md), so your team may sort by it or read more in a tooltip:
+Add the column to your table. You may call the [methods that all columns have](../tables/columns.md) on it, such as those for sorting and tooltips:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/9]{meta='title="src/admin/resources/products.rs"'}
 
@@ -262,7 +262,7 @@ Add the column to the table. It has the [methods that all columns have](../table
 
 ::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/9]{meta='title="app/Admin/ProductResource.php"'}
 
-Add the entry to the infolist:
+Then add the entry to the infolist:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/10]{meta='title="src/admin/resources/products.rs"'}
 
@@ -270,7 +270,7 @@ Add the entry to the infolist:
 
 ::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/10]{meta='title="app/Admin/ProductResource.php"'}
 
-Describe the data of the column in its schema, then [generate the types](#draw) again:
+Describe the data in the column's schema, then [generate the types](#draw) again:
 
 ```json {title="resources/js/halogen/stock-level.schema.json"}
 {
@@ -283,15 +283,15 @@ Describe the data of the column in its schema, then [generate the types](#draw) 
 }
 ```
 
-The component of a column receives `column`, `value` and `record`. Your data is in `column.props`:
+A column receives `column`, `value` and `record`. Your data is in `column.props`:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-level.{ext}]{meta='title="resources/js/halogen/components/stock-level.{ext}"'}
 
-An entry receives `component` and `value`, so its data is in `component.props`. The type is `CustomEntryProps`. In both, `value` is `null` if the database column is empty.
+An entry receives `component` and `value`, with the type `CustomEntryProps`. Your data is in `component.props`. In both, `value` is `null` if the database column is empty.
 
 ## Drawing a filter
 
-A filter component lets the user choose which records to see. This slider keeps the products with a stock between two numbers:
+You may write a filter with a control of your own. This slider keeps the products whose stock is between two numbers:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
 
@@ -301,17 +301,17 @@ A filter component lets the user choose which records to see. This slider keeps 
 
 ::include[../../php/examples/shop/docs/app/Components/Slider/ProductResource.php#extending/custom-components/11]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] receives what the user chose and narrows the query. Every custom filter needs it. :rust[`indicators_with`]:go[`IndicatorsFunc`]:php[`indicatorsUsing`] returns the labels that show above the table while the filter is on.
+:rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] receives what the user chose and narrows the query. Every custom filter needs it. :rust[`indicators_with`]:go[`IndicatorsFunc`]:php[`indicatorsUsing`] returns the labels that appear above the table while the filter is on.
 
-By default, the filter is behind the filter button. Use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead, as [Filters](../tables/filters.md) explains.
+By default, users open the filter with the filter button. Call :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead. See [Filters](../tables/filters.md) for more.
 
-The component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
+Your component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
 
 - Read your data from `filter.props`.
-- Call `onChange` with an object whose values are strings, such as `{ min: '10', max: '50' }`. Call it with `undefined` to clear the filter.
-- Put `labelId` in the `aria-labelledby` attribute of the control.
+- Call `onChange` with an object whose values are strings, such as `{ min: '10', max: '50' }`. To clear the filter, call it with `undefined`.
+- Set the `aria-labelledby` attribute of the control to `labelId`.
 
-The value is part of the page's address. If someone changes it to something that the server can't read, Halogen ignores that filter. The other filters still apply.
+The value is part of the page's address, where a user may change it. If the server can't read the value, Halogen ignores this filter and still applies the others.
 
 ## Drawing a layout
 
@@ -323,17 +323,17 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 ::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/13]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[Put the fields in `schema`.]:go[Pass the fields after the name.]:php[Put the fields in `schema`.] They keep their own names and validation, as if the layout weren't there. If you hide the layout, its fields are hidden too.
+:rust[Pass the fields to `schema`.]:go[Pass the fields after the name.]:php[Pass the fields to `schema`.] They keep their names and validation, as if the layout weren't there. When the layout is hidden, its fields are hidden too.
 
-By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
+By default, a layout is as wide as the form. You may make it narrower using :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`], and place it using :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`]. These methods, and those that show or hide it such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`], work as they do for a [field](../forms/fields.md).
 
-The component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them. In React, each item is an element that you put in your markup. In Vue and Svelte, each one is a component that you draw:
+Your component receives your data in `component.props` and the fields in `slots`, with the type `CustomLayoutProps`. `slots` is a list, in the order that you wrote the fields. In React, each item is an element that you put in your markup. In Vue and Svelte, each item is a component that you draw:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 
 ## Storing a value in another table
 
-Usually a field edits one column of its record. If the value is in a table of your own, :rust[implement `RelatedValue`]:go[implement `form.RelatedValue`]:php[extend `RelatedValue`]. It has one method that loads the value and one that saves it. This one keeps the stock at which a product must be ordered again:
+A field usually edits a column of its record. To store its value in another table, :rust[implement `RelatedValue`]:go[implement `form.RelatedValue`]:php[extend `RelatedValue`], with one method that loads the value and one that saves it. This one stores the stock at which a product must be ordered again:
 
 ::include[../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#extending/build-a-plugin/reorder-points]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
@@ -341,14 +341,14 @@ Usually a field edits one column of its record. If the value is in a table of yo
 
 ::include[../../php/examples/shop/app/Admin/Plugins/ReorderPoints.php#extending/build-a-plugin/reorder-points]{meta='title="app/Admin/Plugins/ReorderPoints.php"'}
 
-:rust[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:go[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:php[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own, with the ID of the product as its key.]
+Create a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) for the table. :php[Use the ID of the product as its key.]
 
-:php[`cast` says what the value is, as the `casts` of a model do.]
+:php[`cast` returns the type of the value, as in the `casts` of a model.]
 
-:rust[`load`]:go[`Load`]:php[`load`] receives all the records of a page at once. :rust[Return one value for each, in the same order.]:go[Return one value for each, in the same order.]:php[Return the values by the ID of their record. You may leave out a record without a value.] :rust[`save`]:go[`Save`]:php[`save`] runs in the same transaction as the record, so either both are saved or neither is.
+:rust[`load`]:go[`Load`]:php[`load`] receives all the records of a page at once, so that you can read their values with one query. :rust[Return one value for each record, in the same order.]:go[Return one value for each record, in the same order.]:php[Return the values by the ID of their record. You may leave out a record without a value.] :rust[`save`]:go[`Save`]:php[`save`] runs in the same transaction as the record, so both are saved or neither is.
 
 ::::rust
-The field takes a name, the props and the value. The name must differ from the model's columns and relationships:
+Add the field to your form with a name, the props and the value. The name can't be that of a column or a relationship of the model:
 
 :::warning
 The type of the value must implement `Serialize`, `Deserialize` and `JsonSchema`. For a field, it must also implement `FormValue`, and be the `Value` of your component or an `Option` of it.
@@ -356,11 +356,11 @@ The type of the value must implement `Serialize`, `Deserialize` and `JsonSchema`
 ::::
 
 :::go
-The model needs a field for the value, with the tag `db:"-"` because it isn't a column. Pass a pointer to it:
+Add a field for the value to your model, with the tag `db:"-"` because it isn't a column. Then pass a pointer to it:
 :::
 
 :::php
-Name the field with `input`, since no column holds its value. The name must differ from the model's columns and relationships:
+Name the field with `input`, since no column holds its value. The name can't be that of a column or a relationship of the model:
 :::
 
 ::include[../../rust/examples/shop/src/admin/resources/products.rs#extending/build-a-plugin/reorder-point-field]{meta='title="src/admin/resources/products.rs"'}
@@ -370,16 +370,16 @@ Name the field with `input`, since no column holds its value. The name must diff
 ::include[../../php/examples/shop/app/Admin/ProductResource.php#extending/build-a-plugin/reorder-point-field]{meta='title="app/Admin/ProductResource.php"'}
 
 :::php
-The [HTTP API](../ai-and-api/http-api.md) and AI clients read and write the value too. Return a JSON Schema from `schema` if they should know more about it than its cast says.
+The [HTTP API](../ai-and-api/http-api.md) and AI clients also read and write the value. To tell them more about it than its cast does, return a JSON Schema from `schema`.
 :::
 
-This needs a model in your database. A [resource that reads from an API](../resources/custom-data-sources.md) saves everything in its own store instead.
+You need a database model for this. A [resource that reads from an API](../resources/custom-data-sources.md) saves all of its values in its own store.
 
-If the user only picks from a list of options, use a [checkbox list](../forms/checkbox-list.md#store-related-values), which needs no JavaScript. Its value is a list, and your type must also return the options. The reorder point has neither, so it needs a field of its own.
+If users only choose from a list, use a [checkbox list](../forms/checkbox-list.md#store-related-values) instead. It needs no JavaScript.
 
 ### Knowing who saves and what changed
 
-The next examples belong to a field that edits a product's tags. Its :rust[`save`]:go[`Save`]:php[`save`] returns the old and the new names for the [activity log](../resources/activity-log.md), or :rust[`None`]:go[`nil`]:php[`null`] if there is nothing to log:
+The next examples edit the tags of a product. :rust[`save`]:go[`Save`]:php[`save`] returns the old and the new names for the [activity log](../resources/activity-log.md), or :rust[`None`]:go[`nil`]:php[`null`] if there is nothing to log:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-save]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -388,15 +388,15 @@ The next examples belong to a field that edits a product's tags. Its :rust[`save
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-save]{meta='title="app/Admin/TagSlugs.php"'}
 
 :::rust
-`Change::new` takes the two values. The last argument of `save` and `check` tells you about the request:
+Pass the old and the new value to `Change::new`. The last argument of `save` and `check` tells you about the request:
 :::
 
 :::go
-`form.Change` holds the two values. The last argument of `Save` and `Check` tells you about the field and the record, and the context about the request:
+Return the old and the new value in a `form.Change`. The last argument of `Save` and `Check` tells you about the field and the record, and the context tells you about the request:
 :::
 
 :::php
-`Change` holds the two values. The last argument of `save` and `check` tells you about the field and the record:
+Return the old and the new value in a `Change`. The last argument of `save` and `check` tells you about the field and the record:
 :::
 
 | To read | Rust | Go | PHP |
@@ -410,7 +410,7 @@ The next examples belong to a field that edits a product's tags. Its :rust[`save
 
 ### Showing the value in a table
 
-A text column or entry may show the same value:
+You may show the same value in a text column or a text entry:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-columns]{meta='title="src/admin/resources/products.rs"'}
 
@@ -418,11 +418,15 @@ A text column or entry may show the same value:
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/ReorderedProductResource.php#extending/custom-components/related-columns]{meta='title="app/Admin/ProductResource.php"'}
 
-The column only needs :rust[`load`, but its type must implement the whole trait]:go[the `Load` method, which is the `form.RelatedLoader` interface]:php[the `load` method]. It loads its values after the table is on the page, with one call for all rows. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
+The column only uses :rust[`load`, but its type must implement the whole trait]:go[the `Load` method, which is the `form.RelatedLoader` interface]:php[the `load` method]. It calls it once for all rows, after the table is on the page. Users can't sort or search by this column. :rust[In a relation manager or a table widget, the column stays empty.]:go[In a relation manager or a table widget, the column stays empty.]:php[In a relation manager or a table widget, the values load with the rows.]
 
-:rust[The entry reads its value from the form, so the form must have a field with the same name.]:go[The entry reads its value from the form, so the form must have a field with the same name.]:php[The entry calls `load` with one record.] If only some users may see :rust[that field, give the column]:go[that field, give the column]:php[the form's field, give the column and the entry] the same :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
+:rust[The entry reads its value from the form, so the form must have a field with the same name.]:go[The entry reads its value from the form, so the form must have a field with the same name.]:php[The entry calls `load` with one record.]
 
-You may also draw the value with a component of your own:
+:::warning
+The column doesn't check who may see the form's field. If only some users may, give :rust[the column]:go[the column]:php[the column and the entry] the same :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
+:::
+
+You may also draw the value with your own component:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-custom-columns]{meta='title="src/admin/resources/products.rs"'}
 
@@ -430,7 +434,7 @@ You may also draw the value with a component of your own:
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/ProductResource.php#extending/custom-components/related-custom-columns]{meta='title="app/Admin/ProductResource.php"'}
 
-:php[A custom column loads its values with the table, in one call.]
+:php[A custom column loads its values together with the table, in one call.]
 
 ### Validating the value
 
@@ -442,11 +446,11 @@ To refuse a value, :rust[implement `check`]:go[implement `form.RelatedChecker`]:
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-check]{meta='title="app/Admin/TagSlugs.php"'}
 
-This always runs before the record is saved. If the field uses [live validation](../forms/validation.md), it also runs when the user changes the value and leaves the field. The error shows under the field. For an error about one item of a list, add its position to the name of the field.
+Halogen always calls this method before it saves the record. If the field uses [live validation](../forms/validation.md), Halogen also calls it when the user changes the value and leaves the field. The error appears under the field. For an error about one item of a list, add its position to the name of the field.
 
 ### Noticing changes by someone else
 
-Halogen warns the user when someone else changed the value while they were editing it. It compares the whole value as JSON. If two values can look different and mean the same, return a version of your own from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]:php[`version`]. Here, the order of the tags doesn't matter:
+Halogen warns users when someone else changed the value while they were editing it. By default, it compares the whole value as JSON. If two different values may mean the same, return what to compare from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]:php[`version`]. Here, the order of the tags doesn't matter:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-version]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -456,7 +460,7 @@ Halogen warns the user when someone else changed the value while they were editi
 
 ### Searching for options
 
-If there are too many options to send at once, let the component search for them. :rust[Set `SEARCHES` to `true` and implement `search` and `labels`:]:go[Implement `form.RelatedSearcher`:]:php[Implement the `SearchesOptions` interface:]
+If there are too many options to send at once, let the component search for them. :rust[Set `SEARCHES` to `true`, and implement `search` and `labels`:]:go[Implement `form.RelatedSearcher`:]:php[Implement the `SearchesOptions` interface:]
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-search]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -464,11 +468,11 @@ If there are too many options to send at once, let the component search for them
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-search]{meta='title="app/Admin/TagSlugs.php"'}
 
-In the browser, `options.search(text)` returns the options that match. `options.labels(values)` returns the names of the values that are already saved, up to 50 at a time.
+In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the labels of the values that are already saved, for up to 50 values at a time.
 
 ### Uploading files
 
-The component may also take files. Use :rust[`uploads`]:go[`Uploads`]:php[`uploads`] to say which ones:
+Your component may also accept files. Say which ones using :rust[`uploads`]:go[`Uploads`]:php[`uploads`]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-upload-field]{meta='title="src/admin/resources/products.rs"'}
 
@@ -476,9 +480,9 @@ The component may also take files. Use :rust[`uploads`]:go[`Uploads`]:php[`uploa
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/ProductResource.php#extending/custom-components/related-upload-field]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[`accepted_file_types`]:go[`AcceptedFileTypes`]:php[`acceptedFileTypes`] takes MIME types, such as `application/pdf`, or extensions. :rust[`max_size`]:go[`MaxSize`]:php[`maxSize`] is the largest size in kilobytes of 1,024 bytes. You may also set the smallest size using :rust[`min_size`]:go[`MinSize`]:php[`minSize`], or only accept images using :rust[`image`]:go[`Image`]:php[`image`].
+:rust[`accepted_file_types`]:go[`AcceptedFileTypes`]:php[`acceptedFileTypes`] takes MIME types, such as `application/pdf`, or extensions. :rust[`max_size`]:go[`MaxSize`]:php[`maxSize`] is the largest size in kilobytes of 1,024 bytes. You may also set the smallest size using :rust[`min_size`]:go[`MinSize`]:php[`minSize`], or accept only images using :rust[`image`]:go[`Image`]:php[`image`].
 
-In the browser, `upload(file, { signal, onProgress })` sends the file and returns a token. Put the token in the value. When the user saves the form, your code exchanges it for the file:
+In your component, `upload(file, { signal, onProgress })` sends the file and returns a token. Put the token in the value. When the user saves the form, your code exchanges the token for the file:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-uploads]{meta='title="src/admin/certificates.rs"'}
 
@@ -486,18 +490,18 @@ In the browser, `upload(file, { signal, onProgress })` sends the file and return
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/Certificates.php#extending/custom-components/related-uploads]{meta='title="app/Admin/Certificates.php"'}
 
-Both methods find the file by its token, but they do different things:
+Call :rust[`upload`]:go[`Upload`]:php[`upload`] in both methods:
 
-- In :rust[`check`, `upload` only looks at the file. It returns `None`]:go[`Check`, `Upload` only looks at the file. It returns `nil`]:php[`check`, `upload` only looks at the file. It returns `null`] if the token isn't valid. :rust[Imports have no uploaded files, so it returns `None` there too.]:go[Imports have no uploaded files, so it returns `nil` there too.]
-- In :rust[`save`, `upload`]:go[`Save`, `Upload`]:php[`save`, `upload`] takes the file. Halogen deletes the uploaded copy once the record is saved, so store the file somewhere else. If the save fails, the copy stays and the user can save again.
+- In :rust[`check`]:go[`Check`]:php[`check`], it only looks at the file, and returns :rust[`None`]:go[`nil`]:php[`null`] if the token isn't valid. :rust[An import has no uploaded files, so it returns `None` there too.]:go[An import has no uploaded files, so it returns `nil` there too.]
+- In :rust[`save`]:go[`Save`]:php[`save`], it takes the file. Store the file somewhere else, because Halogen deletes the uploaded copy once the record is saved. If the save fails, the copy stays, and the user can save again.
 
-:rust[`name` returns]:go[`Name` returns]:php[`name` is] the file's name on the user's device. :rust[`read` returns its contents as a stream, so a large file doesn't fill the memory.]:go[`Open` returns its contents as a stream, so a large file doesn't fill the memory. Close the stream when you are done.]:php[`file()` returns the file itself, which `putFile` stores without reading it into memory.]
+:rust[`name` returns]:go[`Name` returns]:php[`name` is] the file's name on the user's device. :rust[`read` returns the contents as a stream, so a large file doesn't fill the memory.]:go[`Open` returns the contents as a stream, so a large file doesn't fill the memory. Close the stream when you are done.]:php[`file()` returns the file itself, which `putFile` stores without reading it into memory.]
 
-If the save fails later, the database goes back to how it was, but the file that you stored is still on the disk. :rust[`on_rollback`]:go[`OnRollback`]:php[`onRollback`] runs your code in that case, so you can delete it. :rust[It never runs for a save without a transaction.]:go[It never runs for a save without a transaction.]
+If the save fails after you stored the file, the database goes back to how it was, but your file is still on the disk. Delete it in :rust[`on_rollback`]:go[`OnRollback`]:php[`onRollback`], which runs in that case. :rust[It never runs for a save without a transaction.]:go[It never runs for a save without a transaction.]
 
 ### Copying and importing the value
 
-When the user [replicates a record](../actions/built-in-actions.md), the copy starts without the value. :rust[Implement `replicate`]:go[Implement `form.RelatedReplicator`]:php[Write a `replicate` method] to copy it:
+When a user [replicates a record](../actions/built-in-actions.md), the copy doesn't have the value by default. To copy it, :rust[implement `replicate`]:go[implement `form.RelatedReplicator`]:php[write a `replicate` method]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-replicate]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -505,9 +509,9 @@ When the user [replicates a record](../actions/built-in-actions.md), the copy st
 
 ::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-replicate]{meta='title="app/Admin/TagSlugs.php"'}
 
-The person who writes the action can still leave the value out, with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]:php[`excludedAttributes`]. Your method isn't called then, or when the user may not see or change the field.
+Halogen doesn't call this method if the user may not see or change the field, or if the action leaves the value out with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]:php[`excludedAttributes`].
 
-An [import](../resources/importing.md) reads the value from one cell of a file. :rust[Set `IMPORTS` to `true` and implement `import`]:go[Implement `form.RelatedImporter`]:php[Implement the `ImportsValue` interface] to turn that text into a value:
+An [import](../resources/importing.md) reads the value from one cell of a file. To turn the text of the cell into a value, :rust[set `IMPORTS` to `true` and implement `import`]:go[implement `form.RelatedImporter`]:php[implement the `ImportsValue` interface]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-import]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -517,7 +521,7 @@ An [import](../resources/importing.md) reads the value from one cell of a file. 
 
 ### Checking your settings at startup
 
-If your type has settings that could be wrong, return a message for each problem from :rust[`problems`]:go[a method named `Problems`]:php[`problems`]. The application then stops at startup and prints them:
+If your type has settings that may be wrong, return a message for each problem from :rust[`problems`]:go[a method named `Problems`]:php[`problems`]. :rust[The application then doesn't start, and prints the messages:]:go[The application then doesn't start, and prints the messages:]:php[The panel then shows the messages as an error while `APP_DEBUG` is on, and `assertPanelBoots` fails:]
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-problems]{meta='title="src/admin/tag_slugs.rs"'}
 
@@ -527,11 +531,11 @@ If your type has settings that could be wrong, return a message for each problem
 
 ## Testing the component
 
-A test can check that the props match the JSON Schema, so that the two halves don't drift apart. Use :rust[`assert_custom_props`, which [Testing plugins](../testing/plugins-and-apis.md) shows.]:go[`halogentest.AssertCustomProps`, which [Testing plugins](../testing/plugins-and-apis.md) shows.]:php[`assertCustomProps` on a page that shows the component, with the component's name and the path of its schema.]
+You may test that the props match the JSON Schema, so that both halves of your component stay the same. Use :rust[`assert_custom_props`, as shown in [Testing plugins](../testing/plugins-and-apis.md).]:go[`halogentest.AssertCustomProps`, as shown in [Testing plugins](../testing/plugins-and-apis.md).]:php[`assertCustomProps` on a page that shows the component, with the component's name and the path of its schema.]
 
 ## Available methods
 
-A custom field, column or entry also has the methods that every [field](../forms/fields.md#available-methods), [column](../tables/columns.md#available-methods) or [entry](../infolists/entries.md#available-methods) has.
+A custom field, column or entry also has the methods of every [field](../forms/fields.md#available-methods), [column](../tables/columns.md#available-methods) or [entry](../infolists/entries.md#available-methods).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
@@ -558,7 +562,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 |---|---|---|---|---|
 | Field | `CustomField::related` | `form.NewRelatedCustomField` | `CustomField::related` | Edit the value. |
 | Column | `TextColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` | `TextColumn::loaded`, `CustomColumn::loaded` | Show the value in a table. |
-| Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `CustomEntry::loaded` | Show the value on the view page. |
+| Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `CustomEntry::loaded` | Show the value on the View page. |
 | Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
 | Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
 | Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
@@ -572,4 +576,4 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Copy | `replicate` | `RelatedReplicator` | `replicate` | Copy the value with its record. |
 | Import | `IMPORTS`, `import` | `RelatedImporter` | `ImportsValue` | Read the value from a file's cell. |
 | Description | | | `schema` | Tell scripts and AI clients what the value is. |
-| Problems | `problems` | `Problems` | `problems` | Stop the application if a setting is wrong. |
+| Problems | `problems` | `Problems` | `problems` | Report a setting that is wrong. |

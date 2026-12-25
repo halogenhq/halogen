@@ -1,7 +1,7 @@
 // The panel's layout at every width (D45), in light mode, since the scheme changes colours alone: every page of The
-// Forge that the admin reaches, and again that the editor reaches in Vietnamese, whose labels run longer, at 390 and
-// 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. Beside the walk: the sidebar, the phone's top
-// bar, the meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, a row's main action, and the
+// Forge that the admin reaches, and again that the editor reaches in Vietnamese, whose labels run longer, at 320,
+// 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. WCAG's reflow asks for 320 px, which is
+// also a 1280 px window at 400%. Beside the walk: the sidebar, the phone's top bar, a list's controls at 320 px, the meetups' calendar on a phone, the comment queue's row (U19), a fieldset's legend, a row's main action, and the
 // panel's details at 1440 px in both densities and at 390 px with touch. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
@@ -21,6 +21,7 @@ import { forge } from './forge';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
+    { width: 320, touch: true },
     { width: 390, touch: true },
     { width: 768, touch: true },
     { width: 1024, touch: false },
@@ -225,6 +226,14 @@ function layout(page: Page) {
                     part.bottom > box.bottom + 1,
             );
             if (spills) findings.push(`${name(tab)} doesn't hold its label`);
+        }
+
+        // A row centred in less room than it needs starts before the point that its scroll reaches.
+        for (const row of document.querySelectorAll('[role="tablist"]')) {
+            const start = row.querySelector('[role="tab"]')?.getBoundingClientRect().left ?? 0;
+            if (shown(row) && row.scrollLeft === 0 && start < row.getBoundingClientRect().left - 1) {
+                findings.push(`${name(row)} starts out of its scroll's reach`);
+            }
         }
 
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -539,9 +548,12 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     const back = bar.getByRole('link', { name: 'Back to Comments' });
     const isWhole = (link: Locator) =>
         link.locator('.truncate').evaluate((title) => title.scrollWidth <= title.clientWidth);
-    expect(await isWhole(back), 'the link back keeps its title').toBe(true);
-    for (const { name, side } of await targets(bar.locator('a, button')))
-        soft(side, `${name} in the top bar`).toBeGreaterThanOrEqual(44);
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect.poll(() => isWhole(back), { message: `the link back keeps its title at ${width}px` }).toBe(true);
+        for (const { name, side } of await targets(bar.locator('a, button')))
+            soft(side, `${name} in the top bar at ${width}px`).toBeGreaterThanOrEqual(44);
+    }
 
     // The heading of a post's own page names the page alone.
     await page.goto('/admin/forge/posts/1');
@@ -572,6 +584,29 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     await card.tap({ position: { x: 20, y: box.height - 5 } });
     await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
     await context.close();
+});
+
+test('at 320 px a list keeps its search, its bulk actions and the way to the assistant', async ({ browser }) => {
+    const page = await open(browser, { width: 320, density: 'comfortable', touch: true });
+    const main = page.getByRole('main');
+
+    await page.goto('/admin/forge/posts');
+    await cards(page, 'Posts').first().getByRole('checkbox', { name: SELECT_RECORD }).check();
+    // What the bar has no room for goes into its menu.
+    const bar = main.getByRole('region', { name: 'Selected posts' });
+    await expect(bar.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.goto('/admin/forge/posts/1/comments');
+    const search = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!;
+    expect(search.width, "the manager's search takes the whole of its field").toBeGreaterThanOrEqual(156);
+
+    await main.locator('header').first().getByRole('button', { name: 'Search' }).click();
+    await page.getByRole('option', { name: 'Ask the assistant' }).click();
+    await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeVisible();
+    await page.context().close();
 });
 
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {

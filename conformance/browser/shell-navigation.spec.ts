@@ -50,6 +50,23 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
     await expect(group(page, 'Audience')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('the links of a scrolled sidebar fade under its header, and the focus lands clear of the fade', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await signIn(page, 'admin');
+    await openDashboard(page);
+    const navigation = sidebar(page).getByRole('navigation', { name: 'Navigation' });
+    const scroller = navigation.locator('xpath=..');
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const fade = () => scroller.evaluate((element) => getComputedStyle(element).maskImage);
+    if (await page.evaluate(() => CSS.supports('animation-timeline: scroll()'))) {
+        expect(await fade()).toContain('linear-gradient');
+    }
+    const comments = sidebar(page).getByRole('link', { name: /^Comments/ });
+    await comments.focus();
+    const [link, view] = [await comments.boundingBox(), await scroller.boundingBox()];
+    expect(link!.y - view!.y, 'the focused link shows whole').toBeGreaterThanOrEqual(39);
+});
+
 test("a viewer's 403 renders inside the panel's layout", async ({ browser, errors }) => {
     const context = await browser.newContext();
     const page = await context.newPage();

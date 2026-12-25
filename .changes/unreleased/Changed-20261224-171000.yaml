@@ -1,3 +1,3 @@
 kind: Changed
-body: 'A row''s action with a label stays beside its menu at every width. In a table too narrow for its columns, the gaps shrink first, then the title, and then the table scrolls under the actions.'
+body: 'A row''s action that has a label stays beside the row''s menu at every width. If the table is too narrow, its columns scroll under the actions.'
 time: 2026-12-24T17:10:00.000000+07:00

@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
@@ -719,12 +720,12 @@ func (pg *schemaPage) recordOf(ctx context.Context, data any, access bind.Access
 			record[input.Field.Column] = formatted
 		}
 	}
-	passwords, err := itemPasswordsOf(ctx, pg.inputs)
+	passwords, err := itempasswords.Of(ctx, pg.inputs)
 	if err != nil {
 		return nil, err
 	}
 	if passwords != nil {
-		if err := passwords.hide(record, all); err != nil {
+		if err := passwords.Hide(record, all); err != nil {
 			return nil, err
 		}
 	}
@@ -756,7 +757,7 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, access bind.Acc
 	for _, name := range secretNames(reflect.TypeOf(data)) {
 		delete(states.Values, name)
 	}
-	if err := hideEntryPasswords(pg.inputs, shown, states.Values); err != nil {
+	if err := itempasswords.HideForEntries(pg.inputs, shown, states.Values); err != nil {
 		return err
 	}
 	access.HideEntries(states)
@@ -818,13 +819,13 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	passwords, err := itemPasswordsOf(r, pg.inputs)
+	passwords, err := itempasswords.Of(r, pg.inputs)
 	if err != nil {
 		return web.Fail(err)
 	}
 	var lost map[string]validation.Rule
 	if passwords != nil && data != nil {
-		if values, lost, err = passwords.keep(values, stored); err != nil {
+		if values, lost, err = passwords.Keep(values, stored); err != nil {
 			return web.Fail(err)
 		}
 	}

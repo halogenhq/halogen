@@ -45,7 +45,7 @@ pub struct EntryBase {
     /// Where the component sits in its grid's order: before the others below zero, after them above it.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_order: Responsive<i16>,
-    /// The action whose button follows the value.
+    /// The action whose button follows the value. Absent on a record that doesn't offer it to the user.
     pub suffix_action: Option<Box<EntryAction>>,
 }
 
@@ -56,7 +56,7 @@ pub struct EntryBase {
 pub struct EntryAction {
     /// The action, as the user may see it.
     pub action: Action,
-    /// What the action is on the record. None when the record hides it.
+    /// What the action is on the record. None where no record is, as in the resource's schema.
     pub state: Option<RecordActionState>,
 }
 

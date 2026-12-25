@@ -1,3 +1,3 @@
 kind: Fixed
-body: A link shows one outline when the keyboard focuses it, and a tab one ring.
+body: 'A link or a tab that you reach with the keyboard shows one outline instead of two.'
 time: 2026-12-23T03:30:07.000000+07:00

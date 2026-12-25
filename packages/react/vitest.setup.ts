@@ -111,12 +111,17 @@ if (typeof window !== 'undefined') {
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
     Range.prototype.getBoundingClientRect = () => new DOMRect();
     // Nor a layout: a chart draws nothing until its container has a size.
-    const rectOf = Element.prototype.getBoundingClientRect;
-    Element.prototype.getBoundingClientRect = function () {
-        return this.classList.contains('recharts-responsive-container')
-            ? new DOMRect(0, 0, 640, 256)
-            : rectOf.call(this);
-    };
+    for (const [side, size] of [
+        ['clientWidth', 640],
+        ['clientHeight', 256],
+    ] as const) {
+        Object.defineProperty(HTMLElement.prototype, side, {
+            configurable: true,
+            get(this: HTMLElement) {
+                return this.classList.contains('recharts-responsive-container') ? size : 0;
+            },
+        });
+    }
 
     // UI SDK's live regions sit on the body, outside what Testing Library's `cleanup` unmounts, and write each message
     // 100 ms after it came, so a test would find the last test's message in them. Taken away after each test, they

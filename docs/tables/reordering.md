@@ -19,25 +19,25 @@ Some lists have an order that only your team can decide, such as the categories 
 
 ::include[../../php/examples/shop/docs/app/Tables/Reordering/CategoryResource.php#tables/reordering/1]{meta='title="app/Admin/CategoryResource.php"'}
 
-The table has a **Reorder records** button. It adds a handle to each row, which your team can drag or move with the keyboard. Halogen saves the order after each move and numbers the positions from 1.
+The table gets a **Reorder records** button. It adds a handle to each row, which your team can drag or move with the keyboard. Halogen saves the order after each move and numbers the positions from 1.
 
 ## Preparing the table
 
-Moving one category changes the position of others, so the user needs to see the whole list. Halogen checks these rules when the panel starts:
+Moving one category changes the position of others, so the user needs to see the whole list. When the panel starts, Halogen checks that:
 
-- The table shows its records on [one page](sorting-and-pagination.md). A [client-side table](custom-data.md#client-side) does this too.
-- The position column is the only default sort.
-- The table has no [groups](grouping.md).
+- the table shows its records on [one page](sorting-and-pagination.md#showing-everything-on-one-page), as a [client-side table](custom-data.md#client-side) also does
+- the position column is the only default sort
+- the table has no [groups](grouping.md)
 
-The button is disabled while the user searches, filters, opens a tab or sorts in another way. A table that shows [cards](layout.md) or appears inside another page doesn't offer it.
+The button is disabled while the user searches, filters, opens a tab or sorts in another way.
 
-A phone shows cards too. To reorder there, keep the rows using :rust[`without_stacked_on_mobile`]:go[`WithoutStackedOnMobile`]:php[`withoutStackedOnMobile`].
+A table that shows [cards](layout.md#showing-records-as-cards) or appears inside another page doesn't offer it. A phone shows cards too, so to reorder there, keep the rows using :rust[`without_stacked_on_mobile`]:go[`WithoutStackedOnMobile`]:php[`withoutStackedOnMobile`].
 
-One page holds up to 1,000 records. To allow a different number, change the table's [selection limit](../actions/bulk-actions.md).
+One page holds up to 1,000 records. To allow a different number, change the table's [selection limit](sorting-and-pagination.md#limiting-bulk-selection).
 
 ## Choosing who may reorder
 
-Since a move affects the whole list, the policy decides without looking at a record. Add a :rust[`reorder` method to the policy]:go[`Reorder` ability to the policy]:php[`reorder` method to the policy]:
+Since a move affects the whole list, the policy's answer can't depend on one record. Add a :rust[`reorder` method to the policy]:go[`Reorder` ability to the policy]:php[`reorder` method to the policy]:
 
 ::include[../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/2]{meta='title="src/models/category.rs"'}
 
@@ -57,7 +57,7 @@ If the policy has no such ability, the panel doesn't start. Users who fail the c
 If the policy has no such method, the panel doesn't start. Users who fail the check see the list without the button.
 :::
 
-A [read-only table](layout.md) doesn't offer reordering either.
+A [read-only table](layout.md#making-a-table-read-only) doesn't offer reordering either.
 
 ## Counting down
 
@@ -85,17 +85,15 @@ Register both hooks on the resource with `BeforeReorder(topLevelFirst)` and `Aft
 
 The hooks and the save share one transaction. If a hook :rust[returns an error]:go[returns an error]:php[throws an exception], every record keeps its old position.
 
-Halogen writes only the positions that changed. It doesn't run your model's own hooks for them.
+Halogen only writes the positions that changed, and it doesn't run your model's own hooks for them.
 
 ### Handling changes from someone else
 
-Each move sends the whole list in its order. Halogen compares it with the records that the resource shows at that time.
-
-If someone added a category after the page loaded, Halogen saves nothing and asks the user to reorder the updated list. If someone deleted one, the move fails with a `404` and nothing is saved.
+If someone added a category after the page loaded, Halogen saves nothing and asks the user to reorder the updated list. If someone deleted one, nothing is saved either, and the move fails with a `404`.
 
 ## Testing the order
 
-You may reorder the list from a test. Pass the key of every record to :rust[`reorder`]:go[`halogentest.Reorder`]:php[`reorder`], in the order you want:
+You may reorder the list in a test. Pass the key of every record to :rust[`reorder`]:go[`halogentest.Reorder`]:php[`reorder`], in the order you want:
 
 ::include[../../rust/examples/shop/docs/tables/tests/samples/reordering.rs#tables/reordering/test]{meta='title="tests/categories.rs"'}
 

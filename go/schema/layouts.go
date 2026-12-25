@@ -52,7 +52,7 @@ type Section struct {
 	// than taking the room that the row leaves.
 	Grow *bool `json:"grow,omitzero"`
 	// HeaderActions is the actions in the section's header, beside its heading: a form section's form
-	// actions, or an infolist section's record actions with their states on the record.
+	// actions, or those of an infolist section's record actions that the record offers the user.
 	HeaderActions []SectionHeaderAction `json:"headerActions,omitzero"`
 	// Heading is the section's heading.
 	Heading string `json:"heading"`
@@ -174,7 +174,7 @@ func (a *SectionHeaderAction) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 type EntryAction struct {
 	// Action is the action, as the user may see it.
 	Action Action `json:"action"`
-	// State is what the action is on the record. Nil when the record hides it.
+	// State is what the action is on the record. Nil where no record is, as in the resource's schema.
 	State *RecordActionState `json:"state,omitzero"`
 }
 

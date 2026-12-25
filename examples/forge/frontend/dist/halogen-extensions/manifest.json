@@ -1,34 +1,34 @@
 {
-  "resources/js/halogen-extensions.ts": {
-    "file": "extensions.js",
-    "name": "halogen-extensions",
-    "src": "resources/js/halogen-extensions.ts",
-    "isEntry": true,
-    "dynamicImports": [
-      "resources/js/halogen/components/location.tsx",
-      "resources/js/halogen/components/map-picker.tsx",
-      "resources/js/halogen/components/next-meetup.tsx"
-    ]
-  },
-  "resources/js/halogen/components/location.tsx": {
-    "file": "location-DqR9Y_6V.js",
+  "react/components/location.tsx": {
+    "file": "location-DTu6hgo9.js",
     "name": "location",
-    "src": "resources/js/halogen/components/location.tsx",
+    "src": "react/components/location.tsx",
     "isDynamicEntry": true
   },
-  "resources/js/halogen/components/map-picker.tsx": {
-    "file": "map-picker-iGspce4r.js",
+  "react/components/map-picker.tsx": {
+    "file": "map-picker-D-J88ODu.js",
     "name": "map-picker",
-    "src": "resources/js/halogen/components/map-picker.tsx",
+    "src": "react/components/map-picker.tsx",
     "isDynamicEntry": true
   },
-  "resources/js/halogen/components/next-meetup.tsx": {
-    "file": "next-meetup-CdQj-ZxW.js",
+  "react/components/next-meetup.tsx": {
+    "file": "next-meetup-DP-3coJW.js",
     "name": "next-meetup",
-    "src": "resources/js/halogen/components/next-meetup.tsx",
+    "src": "react/components/next-meetup.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "resources/js/halogen/components/location.tsx"
+      "react/components/location.tsx"
+    ]
+  },
+  "react/halogen-extensions.ts": {
+    "file": "extensions.js",
+    "name": "halogen-extensions",
+    "src": "react/halogen-extensions.ts",
+    "isEntry": true,
+    "dynamicImports": [
+      "react/components/location.tsx",
+      "react/components/map-picker.tsx",
+      "react/components/next-meetup.tsx"
     ]
   }
 }

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -24,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
@@ -205,7 +205,7 @@ func (p *panel) upload(r *web.Request) *web.Response {
 		return err
 	}
 	if p.maxPendingUploadBytes > 0 {
-		err = cache.Lock(names.CacheKey("halogen.uploads.quota", auth.ID(r)), quotaLock).BlockRun(r, quotaLock, keep)
+		err = turn.Run(r, names.CacheKey("halogen.uploads.quota", auth.ID(r)), quotaLock, quotaLock, keep)
 	} else {
 		err = keep(r)
 	}

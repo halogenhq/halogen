@@ -61,3 +61,24 @@ func TestTheSidebarAsksThePoliciesUnderTheTitleOfThePage(t *testing.T) {
 		t.Error("The Anvil's sidebar lists letters that it doesn't have")
 	}
 }
+
+func TestAnErrorPageOutsideATenantShowsNoNavigation(t *testing.T) {
+	var asked []int64
+	client := tests.New(t, withPanel(lettersDesk(func(title int64) bool {
+		asked = append(asked, title)
+		return true
+	})))
+	author := tests.As(t, client, models.RoleAuthor)
+
+	for _, path := range []string{"/press/anvil/masthead", "/press/nowhere/masthead"} {
+		author.Get(path).AssertNotFound().AssertInertia("Halogen/Error").AssertProp("panel.path", "/press").
+			AssertPropMissing("panel.navigation").AssertPropMissing("panel.creatableResources")
+	}
+	if slices.Contains(asked, 0) {
+		t.Error("the error page asks a policy without a title")
+	}
+	page := author.Get("/press/forge/gone").AssertNotFound().AssertProp("panel.path", "/press/forge")
+	if len(page.Prop[[]schema.NavigationGroup]("panel.navigation")) == 0 {
+		t.Error("an error page under the author's own title shows no navigation")
+	}
+}

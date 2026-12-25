@@ -1,0 +1,79 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A field with a rule on its characters sends the pattern that the browser checks: the letters and digits of a tag's handle, and those with dashes and underscores of a speaker's GitHub account.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": {
+                                "$contains": [{ "name": "handle", "pattern": "^[\\p{L}\\p{M}\\p{N}]+$", "$etc": true }]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": {
+                                "$contains": [
+                                    {
+                                        "children": {
+                                            "$contains": [
+                                                {
+                                                    "children": {
+                                                        "$contains": [
+                                                            {
+                                                                "children": {
+                                                                    "$contains": [
+                                                                        {
+                                                                            "children": {
+                                                                                "$contains": [
+                                                                                    {
+                                                                                        "name": "github",
+                                                                                        "pattern": "^[\\p{L}\\p{M}\\p{N}_\\-]+$",
+                                                                                        "$etc": true
+                                                                                    }
+                                                                                ]
+                                                                            },
+                                                                            "$etc": true
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "$etc": true
+                                                            }
+                                                        ]
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

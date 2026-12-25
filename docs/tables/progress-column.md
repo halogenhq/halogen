@@ -14,7 +14,7 @@ api:
 
 ## Introduction
 
-A progress column shows a number beside a bar. For example, if a shelf holds 100 units, you may pass the stock to :rust[`ProgressColumn::new`]:go[`table.NewProgressColumn`]:php[`ProgressColumn::make`] and the capacity to :rust[`max_value`]:go[`MaxValue`]:php[`maxValue`]:
+A progress column shows a number beside a bar. For example, if a shelf holds 100 units, pass the stock to :rust[`ProgressColumn::new`]:go[`table.NewProgressColumn`]:php[`ProgressColumn::make`] and the capacity to :rust[`max_value`]:go[`MaxValue`]:php[`maxValue`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-1]{meta='preview="A sortable Stock column with a quarter-full bar for 25 of 100 and a longer bar for 64 of 100."'}
 
@@ -30,7 +30,7 @@ The field must hold a number. If it doesn't, Halogen reports an error when the p
 The column must hold a number. If it doesn't, the panel fails to start.
 :::
 
-The bar stops at either end. If you have 110 units, the bar is full and the text still reads **110 of 100**. [Sorting](columns.md#sorting-and-searching) uses the actual number, even when each row has a different maximum.
+If you have 110 units, the bar is full and the text still reads **110 of 100**. [Sorting](columns.md#sorting-and-searching) uses the actual number, even when each row has a different maximum.
 
 ## Choosing a maximum
 
@@ -46,11 +46,11 @@ To compare a sale price with the regular price, pass the regular price to :rust[
 
 ::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-3]{meta='title="app/Admin/ProductResource.php"'}
 
-If the maximum is missing, zero or withheld from the user, the cell shows the value alone.
+If the maximum is missing or zero, or if the user may not see it, the cell shows the value alone.
 
 ### Calculating the maximum
 
-You may use :rust[`max_with`]:go[`MaxFunc`]:php[`maxUsing`] when the maximum depends on the record. In this example, the warehouse keeps a minimum and a maximum stock level for each product. The function runs on the server and returns the second number:
+If the maximum depends on the record, use :rust[`max_with`]:go[`MaxFunc`]:php[`maxUsing`]. In this example, the warehouse keeps a minimum and a maximum stock level for each product. The function runs on the server and returns the second number:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-4]{meta='preview="A Stock column showing 25 of 60 for one product and 64 of 120 for another."'}
 
@@ -58,13 +58,17 @@ You may use :rust[`max_with`]:go[`MaxFunc`]:php[`maxUsing`] when the maximum dep
 
 ::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-4]{meta='title="app/Admin/ProductResource.php"'}
 
-Return :rust[`None`]:go[`0`]:php[`null`] if you want to show the number without a bar. Everyone who sees the column also sees the maximum, so don't return a number that only some of them may know.
+To show the number without a bar, return :rust[`None`]:go[`0`]:php[`null`].
+
+:::warning
+Everyone who sees the column can read the maximum. If you calculate it from a private value, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
 
 ## Changing the bar's color [#thresholds]
 
-By default, a bar starts in the primary color and changes to the success color when full. You may set the starting color using :rust[`color`]:go[`Color`]:php[`color`] and change it at specific percentages using :rust[`thresholds`]:go[`Thresholds`]:php[`thresholds`].
+By default, a bar uses the primary color and changes to the success color when it's full. You may set the starting color using :rust[`color`]:go[`Color`]:php[`color`] and change it at certain percentages using :rust[`thresholds`]:go[`Thresholds`]:php[`thresholds`].
 
-For example, the bar may start red, turn amber at 20% and turn green at 50%:
+In this example, the bar starts red, turns amber at 20% and green at 50%:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-5]{meta='preview="A Stock column with an amber bar beside 25 of 100 and a green bar beside 64 of 100."'}
 
@@ -80,7 +84,7 @@ Each `table.ProgressThreshold` pairs a percentage with the color to use from tha
 
 ### Warning when a value gets too high
 
-If a product's cost reaches its selling price, you earn nothing from it. The :rust[`lower_is_better`]:go[`LowerIsBetter`]:php[`lowerIsBetter`] method uses the warning color from 75% and the danger color from 100%:
+Sometimes a full bar is bad news. If a product's cost reaches its selling price, you earn nothing from it. In that case, use :rust[`lower_is_better`]:go[`LowerIsBetter`]:php[`lowerIsBetter`]. The bar shows a warning from 75% and the danger color from 100%:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-6]{meta='preview="An amber bar for a cost of 80 out of 100, a full red bar for 110 out of 100 and No cost yet for a missing cost."'}
 
@@ -108,11 +112,11 @@ To show text on hover or focus, use :rust[`tooltip_with`]:go[`TooltipFunc`]:php[
 
 ::include[../../php/examples/shop/docs/tables/progress-column.php#tables/progress-column/tooltip]{meta='title="app/Admin/ProductResource.php"'}
 
-Both functions run on the server for each record. Return :rust[`None`]:go[an empty string] for rows that don't need an explanation.
+Both functions run on the server for each record. If a row doesn't need an explanation, return :rust[`None`]:go[an empty string].
 
 ## Measuring related records
 
-If your team rewards customers on their tenth order, use :rust[`ProgressColumn::count`]:go[`table.NewCountProgressColumn`]:php[`ProgressColumn::count`] to show how close each customer is:
+You may measure how many related records there are using :rust[`ProgressColumn::count`]:go[`table.NewCountProgressColumn`]:php[`ProgressColumn::count`]. Here, the shop rewards customers on their tenth order:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="Ethan Carter with a bar for 7 of 10 orders and Poppy Turner with a bar for 1 of 10."'}
 
@@ -136,7 +140,9 @@ If the reward depends on how much a customer spends, use :rust[`ProgressColumn::
 Here, the model needs a field tagged `model:"sum=orders.total"`.
 :::
 
-A count or a sum includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.]
+:::warning
+A count or a sum includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.] If the number is private, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
 
 As with [relationship columns](relationship-columns.md), you may sort by a count unless the table uses cursor pagination. You can't sort by a related sum.
 

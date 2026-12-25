@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Redirects;
 
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -18,13 +17,13 @@ final class BrokenLinks
     public static function get(): Collection
     {
         $path = config()->string('redirects.post_path');
-        /** @var class-string<Model> $posts */
+        /** @var class-string<HasLink> $posts */
         $posts = config()->string('redirects.post_model');
         $redirects = Redirect::query()->whereLike('to_path', "{$path}%", caseSensitive: true)->orderBy('id')->get();
-        $served = $posts::query()->whereIn(config()->string('redirects.slug'), $redirects->map(self::slug(...))->unique())->pluck(config()->string('redirects.slug'))->flip();
+        $served = array_flip($posts::linkEndings());
 
         // LIKE's _ matches any character.
-        return $redirects->filter(fn (Redirect $redirect): bool => str_starts_with($redirect->to_path, $path) && ! $served->has(self::slug($redirect)))->values();
+        return $redirects->filter(fn (Redirect $redirect): bool => str_starts_with($redirect->to_path, $path) && ! isset($served[Str::after($redirect->to_path, $path)]))->values();
     }
 
     public function __invoke(): StreamedResponse
@@ -39,10 +38,5 @@ final class BrokenLinks
                 fputcsv($csv, [$link->from_path, $link->to_path], escape: '');
             }
         }, 'broken-links.csv', ['Content-Type' => 'text/csv; charset=utf-8']);
-    }
-
-    private static function slug(Redirect $redirect): string
-    {
-        return Str::after($redirect->to_path, config()->string('redirects.post_path'));
     }
 }

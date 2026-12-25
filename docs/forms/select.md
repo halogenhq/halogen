@@ -23,9 +23,9 @@ A select lets your team choose from a list of options. You may pass the options 
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/3]{meta='title="app/Admin/OrderResource.php"'}
 
-Each option has a value and a label. Your team sees the label, and only the value is saved. This means you may change a label later without updating your records.
+Each option has a value and a label. Your team sees the label, and only the value is saved, so you may change a label later without updating your records.
 
-You don't need to write a validation rule for the options. When the form is submitted, Halogen checks that the value is one of them and shows an error on the field if it isn't.
+You don't need to write a validation rule for the options. When the form is submitted, the server checks that the value is one of them.
 
 Like every field, a select also has methods such as :rust[`label`]:go[`Label`]:php[`label`], :rust[`required`]:go[`Required`]:php[`required`] and :rust[`helper_text`]:go[`HelperText`]:php[`helperText`]. You may read about them on the [fields page](fields.md).
 
@@ -55,7 +55,7 @@ The options appear in the order you declare the cases. Each label comes from the
 
 ### Grouping options
 
-If the list is long, you may group related options under a heading using the :rust[`option_groups`]:go[`OptionGroups`]:php[`optionGroups`] method:
+If the list is long, you may put related options under a heading using the :rust[`option_groups`]:go[`OptionGroups`]:php[`optionGroups`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs" preview="An open Country select with Canada and United States under North America, and France and Germany under Europe."'}
 
@@ -63,7 +63,7 @@ If the list is long, you may group related options under a heading using the :ru
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/5]{meta='title="app/Admin/CustomerResource.php"'}
 
-A value may only appear once, even when the options are in different groups.
+A value may only appear once, even in different groups.
 
 ### Boolean options
 
@@ -76,12 +76,12 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`]:php[`Select::boolean`] 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/6]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-If you would like other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
+For other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
 ### Countries, currencies, languages and time zones
 
-Halogen includes these lists, so you don't have to write them yourself. A country select saves a two-letter code, such as `VN`, and shows the country's name in the language of the person using the panel:
+Halogen includes these lists, so you don't have to write them yourself. A country select saves a two-letter code, such as `VN`, and shows the country's name in the user's language:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/country]{meta='preview="An open Country select with a search field, listing every country from Afghanistan on."'}
 
@@ -89,7 +89,7 @@ Halogen includes these lists, so you don't have to write them yourself. A countr
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/country]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may do the same for a time zone, which is saved by its name, such as `Asia/Ho_Chi_Minh`:
+A time zone is saved by its name, such as `Asia/Ho_Chi_Minh`:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/time-zone]
 
@@ -101,9 +101,9 @@ You may do the same for a time zone, which is saved by its name, such as `Asia/H
 Debian's and Ubuntu's own PHP packages leave out the former names of time zones, such as `Asia/Saigon`. If your records still hold one, install the `tzdata-legacy` package.
 :::
 
-For the other two, use :rust[`Select::currency`]:go[`form.NewCurrencySelect`]:php[`Select::currency`] and :rust[`Select::language`]:go[`form.NewLanguageSelect`]:php[`Select::language`]. A currency is saved as a code such as `VND`, and a language as a tag such as `vi`.
+For a currency, use :rust[`Select::currency`]:go[`form.NewCurrencySelect`]:php[`Select::currency`], which saves a code such as `VND`. For a language, use :rust[`Select::language`]:go[`form.NewLanguageSelect`]:php[`Select::language`], which saves a tag such as `vi`.
 
-These lists are long, so they include a search box. To move the options your team uses most to the top, use the :rust[`preferred`]:go[`Preferred`]:php[`preferred`] method:
+All four lists have a search box. To move the options your team uses most to the top, use the :rust[`preferred`]:go[`Preferred`]:php[`preferred`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/preferred]{meta='preview="An open Country select with United States and United Kingdom above the other countries."'}
 
@@ -111,7 +111,7 @@ These lists are long, so they include a search box. To move the options your tea
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/preferred]{meta='title="app/Admin/CustomerResource.php"'}
 
-Or, to offer only some of them, use the :rust[`only`]:go[`Only`]:php[`only`] method. In this example, the team may choose between two languages:
+To offer only some of them, use the :rust[`only`]:go[`Only`]:php[`only`] method. In this example, your team chooses between two languages:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/only]{meta='preview="An open Locale select offering English, which is chosen, and Spanish."'}
 
@@ -133,9 +133,9 @@ The search runs in the browser, over the options that are already on the page.
 
 ### Searching on the server [#search-on-the-server]
 
-If you have too many options to load at once, you may search for them on the server instead. The :rust[`search_results_with`]:go[`SearchResultsFunc`]:php[`searchResultsUsing`] method receives what the user typed and returns the options that match. It runs on the server, so it may query your database or call another service.
+If you have too many options to load at once, you may search for them on the server instead. Pass a function to :rust[`search_results_with`]:go[`SearchResultsFunc`]:php[`searchResultsUsing`]. It receives what the user typed and returns the options that match, so it may query your database or call another service.
 
-You also need the :rust[`option_label_with`]:go[`OptionLabelsFunc`]:php[`optionLabelsUsing`] method, which returns the label of a value that is already saved:
+You also need the :rust[`option_label_with`]:go[`OptionLabelsFunc`]:php[`optionLabelsUsing`] method, which returns the label of a value that is already saved. When someone opens a record to edit it, they haven't searched for anything yet, and the saved value has no label:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/7]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -143,13 +143,11 @@ You also need the :rust[`option_label_with`]:go[`OptionLabelsFunc`]:php[`optionL
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/7]{meta='title="app/Admin/OrderResource.php"'}
 
-Why both? When someone opens a record to edit it, they haven't searched for anything yet. Halogen only knows the saved value, so it asks you for the label.
-
 :::warning
 Halogen also uses this label to validate the form. If you return a label for a value, users may save that value. Only return labels for values they are allowed to choose.
 :::
 
-If your options are records of another model, you don't need to write any of this. Use a [relationship select](relationship-select.md) instead.
+If your options are records of another model, use a [relationship select](relationship-select.md) instead. It searches them for you.
 
 ### Changing the search delay
 
@@ -163,7 +161,7 @@ Halogen waits for the user to stop typing before it searches on the server. If y
 
 ## Options that depend on another field
 
-Sometimes the options depend on what the user chose in another field. For example, the regions you offer depend on the country. You may load them using the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method:
+Sometimes the options depend on another field, as the regions of a country do. You may load them using the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/dependent]{meta='title="src/admin/resources/customers.rs" preview="A customer in the United States, with an open Region select offering California, New York and Texas."'}
 
@@ -171,18 +169,18 @@ Sometimes the options depend on what the user chose in another field. For exampl
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/dependent]{meta='title="app/Admin/CustomerResource.php"'}
 
-Until the user chooses a country, the region has no options. When they change the country, Halogen loads the new regions and clears the selected one if it isn't among them. When the form is saved, Halogen checks that the region belongs to the country.
+Until the user chooses a country, there are no regions to choose. When they change the country, Halogen loads the regions again and clears the chosen one if it isn't among them. When the form is saved, the server checks that the region belongs to the country.
 
 :::rust
-To depend on more than one field, pass a tuple of up to four columns. Your function receives their values in the same order:
+To depend on several fields, pass a tuple of up to four columns. Your function receives their values in the same order:
 :::
 
 :::go
-To depend on more than one field, pass more fields after the function. It receives their values as strings, in the same order:
+To depend on several fields, pass them all after the function. It receives their values as strings, in the same order:
 :::
 
 :::php
-To depend on more than one field, pass more columns after the function. It receives their values as strings, in the same order:
+To depend on several fields, pass their columns after the function. It receives their values as strings, in the same order:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/dependent-fields]{meta='title="src/admin/resources/orders.rs"'}
@@ -193,7 +191,7 @@ To depend on more than one field, pass more columns after the function. It recei
 
 ## Selecting multiple options
 
-If your column stores a list, you may let users select more than one option using the :rust[`multiple`]:go[`Multiple`]:php[`multiple`] method:
+If your column stores a list, your team may choose several options. Use the :rust[`multiple`]:go[`Multiple`]:php[`multiple`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/11]{meta='preview="An open Newsletters select with New arrivals and Offers chosen, and Back in stock not."'}
 
@@ -205,7 +203,7 @@ The column must be able to hold a list, such as :rust[`Json<Vec<String>>`]:go[`d
 
 ### Limiting the number of options
 
-You may set how many options users must select, and how many they may select, using the :rust[`min_items`]:go[`MinItems`]:php[`minItems`] and :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`] methods:
+You may set how many options your team must choose using :rust[`min_items`]:go[`MinItems`]:php[`minItems`], and how many they may choose using :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/12]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -215,7 +213,7 @@ You may set how many options users must select, and how many they may select, us
 
 ### Reordering the selected options
 
-If the order matters, the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method lets users drag what they selected into order, or move it with the arrows on it. The list is saved in that order:
+If the order matters, use the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderable`] method. Your team may then drag the chosen options or move them with the arrows, and the list is saved in that order:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/13]{meta='preview="A Newsletters select holding the first two choices, each with a drag handle, two arrows and a remove button."'}
 
@@ -225,7 +223,7 @@ If the order matters, the :rust[`reorderable`]:go[`Reorderable`]:php[`reorderabl
 
 ### Limiting the size of a request
 
-To protect your server, Halogen refuses a request that selects more than 500 options. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`] method:
+By default, the server refuses a request with more than 500 chosen options. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -235,7 +233,7 @@ To protect your server, Halogen refuses a request that selects more than 500 opt
 
 ## Setting a default option
 
-You may select an option in advance on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
+You may choose an option in advance on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/9]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -251,11 +249,11 @@ If the default depends on who is creating the record, pass a function to :rust[`
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/10]{meta='title="app/Admin/OrderResource.php"'}
 
-A default is only used when creating a record. It never changes a record that already exists.
+A default never changes a record that already exists.
 
 ## Disabling options
 
-Sometimes you want to show an option without letting anyone select it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptionsUsing`] method. In this example, only the carrier marks an order as delivered:
+Sometimes you want to show an option without letting anyone choose it. You may do this using the :rust[`disabled_options_with`]:go[`DisabledOptionsFunc`]:php[`disabledOptionsUsing`] method. In this example, only the carrier marks an order as delivered:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/18]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with Delivered faded, since it is disabled."'}
 
@@ -263,14 +261,14 @@ Sometimes you want to show an option without letting anyone select it. You may d
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/18]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen checks this on the server too, so nobody can submit the value by hand.
+The server refuses a disabled option too.
 
 :::go
-If you already know which values to disable, you may pass them to the `DisabledOptions` method instead of writing a function.
+If you already know which values to disable, pass them to the `DisabledOptions` method instead of writing a function.
 :::
 
 :::php
-If you already know which values to disable, you may pass them to the `disabledOptions` method instead of writing a function.
+If you already know which values to disable, pass them to the `disabledOptions` method instead of writing a function.
 :::
 
 ### Preventing the same option twice in a repeater
@@ -283,7 +281,7 @@ Inside a [repeater](repeater.md), you may want each item to have a different opt
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/distinct-sibling-options]{meta='title="app/Admin/CustomerResource.php"'}
 
-If two items are submitted with the same option anyway, the later one shows a validation error.
+If two items are submitted with the same option anyway, the later one shows an error.
 
 ## Customizing the options
 
@@ -299,7 +297,17 @@ If a label isn't enough, you may show a line of text under each option using the
 
 ### Adding icons
 
-You may show an icon beside each option. The :rust[`icons`]:go[`EnumIcons`]:php[`icons`] method takes them from your enum:
+:::rust
+You may show an icon beside each option. If your enum implements `HasIcon`, pass its icons to the `icons` method:
+:::
+
+:::go
+You may show an icon beside each option. If your enum has an `Icon` method, pass its constants to `EnumIcons`:
+:::
+
+:::php
+You may show an icon beside each option by passing the icons by value to the `icons` method. An enum that implements `HasIcon` shows its icons without this call:
+:::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs" preview="An open Status select with an icon before each status."'}
 
@@ -309,7 +317,7 @@ You may show an icon beside each option. The :rust[`icons`]:go[`EnumIcons`]:php[
 
 ### Opening the list above the field
 
-The list opens below the field, or above it when there isn't enough room. To always open it above, use the :rust[`position`]:go[`Position`]:php[`position`] method:
+By default, the list opens below the field, or above it when there isn't enough room. To always open it above, use the :rust[`position`]:go[`Position`]:php[`position`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/20]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -321,7 +329,7 @@ The list opens below the field, or above it when there isn't enough room. To alw
 
 ### Preventing the selection from being cleared
 
-If your column is nullable and the field isn't required, users may clear their selection. You may stop this using the :rust[`without_selectable_placeholder`]:go[`WithoutSelectablePlaceholder`]:php[`withoutSelectablePlaceholder`] method. Users may still leave the field empty, but once they have selected an option, they can only change it to another one:
+:rust[If your column is nullable and the field isn't required,]:go[If your column is nullable and the field isn't required,]:php[If you call the `nullable` method on the field,] your team may clear their choice. You may stop this using the :rust[`without_selectable_placeholder`]:go[`WithoutSelectablePlaceholder`]:php[`withoutSelectablePlaceholder`] method. They may still leave the field empty, but once they have chosen an option, they can only change it to another one:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/placeholder]{meta='title="src/admin/resources/customers.rs" preview="An open Region select reading Choose a state, offering California, New York and Texas."'}
 
@@ -341,7 +349,7 @@ When a list has no options, or a search finds none, it says "No options found". 
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/empty-message]{meta='title="app/Admin/CustomerResource.php"'}
 
-A good message tells your team what to do next. In this example, it sends them to the page where they can add the missing customer:
+A good message says what to do next. This one sends your team to the page where they can add the missing customer:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/19]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -349,11 +357,11 @@ A good message tells your team what to do next. In this example, it sends them t
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/19]{meta='title="app/Admin/OrderResource.php"'}
 
-To change the text for every select in the panel, [change the panel's own text](../panels/languages.md#reword-english-messages) instead.
+To change the text of every select in the panel, [change the panel's own text](../panels/languages.md#reword-english-messages) instead.
 
 ## Adding text or an icon beside the field
 
-You may show text before or after the field using the :rust[`prefix`]:go[`Prefix`]:php[`prefix`] and :rust[`suffix`]:go[`Suffix`]:php[`suffix`] methods. Neither is saved with the value:
+You may show text before the field using :rust[`prefix`]:go[`Prefix`]:php[`prefix`] and after it using :rust[`suffix`]:go[`Suffix`]:php[`suffix`]. The text isn't saved with the value:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/22]{meta='preview="A Discount select on 10 with a % off add-on after it."'}
 
@@ -371,7 +379,7 @@ To show an icon instead, use :rust[`prefix_icon`]:go[`PrefixIcon`]:php[`prefixIc
 
 ## Available methods
 
-This table lists every method on this page. A select also has the [methods that all fields share](fields.md).
+A select also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

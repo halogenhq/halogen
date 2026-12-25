@@ -19,7 +19,7 @@ final class RedirectsServiceProvider extends ServiceProvider
     {
         $path = config()->string('redirects.post_path');
         if (preg_match('~^/([^?#]*/)?$~D', $path) !== 1) {
-            throw new InvalidArgumentException("REDIRECTS_POST_PATH [{$path}] is no path that ends before a post's slug, such as /posts/.");
+            throw new InvalidArgumentException("REDIRECTS_POST_PATH [{$path}] is no path that ends before a post's slug, such as /read/.");
         }
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadJsonTranslationsFrom(__DIR__.'/../lang');

@@ -544,7 +544,7 @@
     const calendarShown = $derived(infinite ? undefined : calendar);
     const states = $derived(listTable.shownRows.map(stateOf));
     const strip = $derived(toolbar && (cards || !!calendar));
-    const selectsPage = $derived(cards && !board && listTable.rows.length > 0 && choosesMany);
+    const selectsPage = $derived(cards && !board && !calendar && listTable.rows.length > 0 && choosesMany);
 </script>
 
 {#snippet savedViewsMenu()}

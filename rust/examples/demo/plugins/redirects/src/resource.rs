@@ -27,7 +27,7 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
             TextInput::new(Redirect::from_path)
                 .label("Old link")
                 .prefix_icon(Icon::Link)
-                .placeholder("/posts/an-old-headline")
+                .placeholder("/read/forge/an-old-headline")
                 .required()
                 .max_length(512)
                 .unique()
@@ -37,10 +37,12 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                 }),
             TextInput::new(Redirect::to_path)
                 .label("Leads to")
-                .placeholder("/posts/the-new-headline")
+                .placeholder("/read/forge/the-new-headline")
                 .required()
                 .max_length(512)
-                .starts_with(["/"]),
+                .starts_with(["/"])
+                // A browser reads these as another website's address.
+                .doesnt_start_with(["//", "/\\"]),
             Select::new(Redirect::status)
                 .label("Redirect status")
                 .enum_options()

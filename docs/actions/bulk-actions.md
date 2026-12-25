@@ -16,9 +16,9 @@ api:
 
 ## Introduction
 
-A bulk action runs on the records someone selects in a list. Your team can ship twenty orders at once instead of opening each one.
+A bulk action runs on the records that your team selects in a list. They can ship twenty orders at once instead of opening each one.
 
-:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.]:php[Extend `BulkAction` and name the resource's model.] Halogen asks :rust[`authorize`]:go[`Authorize`]:php[the policy's method that `ability` names] about each selected order, then calls :rust[`handle`]:go[`Handle`]:php[`handle`] once for each one the user may ship:
+:rust[Implement `BulkAction` for the resource.]:go[Implement `action.Bulk` for the model.]:php[Extend `BulkAction` and name the resource's model.] For each selected order, Halogen asks :rust[`authorize`]:go[`Authorize`]:php[the policy's method that `ability` names], then calls :rust[`handle`]:go[`Handle`]:php[`handle`] if the user may ship it:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
@@ -26,7 +26,7 @@ A bulk action runs on the records someone selects in a list. Your team can ship 
 
 ::include[../../php/examples/shop/docs/app/BulkActions/MarkSelectedAsShipped.php#actions/bulk-actions/1]{meta='title="app/Admin/Actions/MarkSelectedAsShipped.php"'}
 
-An order the user may not ship is skipped, and the others go through. The :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletion`]:php[`deselectRecordsAfterCompletion`] call clears the checkboxes at the end.
+Orders that the user may not ship are skipped, and the others go through. The :rust[`deselect_records_after_completion`]:go[`DeselectRecordsAfterCompletion`]:php[`deselectRecordsAfterCompletion`] method clears the checkboxes at the end.
 
 The button, the modal and the fields work as they do in [any other action](index.md).
 
@@ -40,13 +40,13 @@ The button, the modal and the fields work as they do in [any other action](index
 
 ::include[../../php/examples/shop/docs/actions/placements.php#actions/bulk-actions/2]{meta='title="app/Admin/OrderResource.php"'}
 
-The bar covers the column names once something is selected. It shows every bulk action as a button of its own, including the ones you put in a :rust[`BulkActionGroup`]:go[group]:php[group]. Red actions come last, and those without room go in a **More** menu. The search and the filters stay above it. Your team clears the selection with the cross or Escape.
+When your team selects a record, a bar with the bulk actions covers the column names. Each action has a button of its own, even if you put it in a :rust[`BulkActionGroup`]:go[group]:php[group]. Red actions come last. If there isn't room for all of them, the rest go in a **More** menu. To clear the selection, the user presses the cross or Escape.
 
 ### Limiting the selection
 
-A list shows checkboxes when it has a bulk action. :rust[Use `selectable` on the table to show them without one, for example when a [row action reads the selection](#reading-the-selection-from-a-row).]:go[Use `Selectable` on the table to show them without one, for example when a [row action reads the selection](#reading-the-selection-from-a-row).]:php[A list without one shows none, so keep a bulk action such as **Delete** when a [row action reads the selection](#reading-the-selection-from-a-row).]
+A list shows checkboxes when it has a bulk action. If a [row action reads the selection](#reading-the-selection-from-a-row), you may show them without one using :rust[`selectable`]:go[`Selectable`]:php[`selectable`] on the table.
 
-By default, your team may select up to 1,000 records. Use :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`] to change that. A page can't hold more records than the limit, and the largest page has 100 by default. If your limit is below 100, choose smaller pages too:
+By default, your team may select up to 1,000 records. You may change this using :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`]. A page can't hold more records than the limit. If yours is below 100, choose smaller pages too:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/selectable]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -56,20 +56,22 @@ By default, your team may select up to 1,000 records. Use :rust[`max_selectable_
 
 ### Selecting every match
 
-When someone selects a whole page, the bar offers to select every record that matches. They may still leave some out. Halogen then runs the list's search, filters and tab again on the server, and takes the records that match at that moment.
+When someone selects a whole page, the bar offers to select every record that matches the search and filters. They may still leave some out. The action then runs on the records that match at that moment, not on those that matched when the page loaded.
 
-The list may have changed since the page loaded, for example because you removed a filter or one of its options. The action would then run on more records than your team saw, so Halogen runs it on none. The user goes back to the list, where a toast asks them to check the filters. A filter the user isn't allowed to see gets the same answer.:rust[ A [script](../ai-and-api/http-api.md) that sends such a filter gets a `422` that names it.]:go[ A [script](../ai-and-api/http-api.md) that sends such a filter gets a `422` that names it.]
+If you change the list's filters in your code while someone has the page open, their filter may be gone. The action would then run on more records than they saw, so Halogen runs it on none and asks them to check the filters. The same happens with a filter that the user isn't allowed to see.:rust[ A [script](../ai-and-api/http-api.md) that sends such a filter gets a `422` that names it.]:go[ A [script](../ai-and-api/http-api.md) that sends such a filter gets a `422` that names it.]
 
-Use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`] on the table to remove the offer. Your team may still tick rows on several pages. See [Limiting bulk selection](../tables/sorting-and-pagination.md#limiting-bulk-selection) for an example.
+You may remove the offer using :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`] on the table. Your team may still select rows on several pages. See [Limiting bulk selection](../tables/sorting-and-pagination.md#limiting-bulk-selection) for an example.
 
 ## Checking each record
 
-Halogen takes the records one by one, in the order they were ticked. With every match selected, it takes them in the order of their keys. Each record must still be visible, enabled and allowed for this action. :rust[If you turn on `database_transactions`, each record gets a transaction of its own, and access is checked again inside it.]:go[If you turn on `DatabaseTransactions`, each record gets a transaction of its own, and access is checked again inside it.]:php[Each record gets a transaction of its own, which locks it before access is checked.]
+Halogen takes the records one by one, in the order they were selected. If every match is selected, it goes by their keys. It only runs the action on a record that the user can still see, and for which the action is visible, enabled and allowed.
 
-If you use :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with every match selected.
+:rust[If you turn on `database_transactions`, each record gets a transaction of its own, and access is checked again inside it.]:go[If you turn on `DatabaseTransactions`, each record gets a transaction of its own, and access is checked again inside it.]:php[Each record gets a transaction of its own, which locks it before access is checked.]
+
+If you use :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) is skipped. This doesn't work when every match is selected.
 
 :::warning
-After 20 seconds, Halogen doesn't start on another record. It lets the current one finish and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
+After 20 seconds, Halogen doesn't start on another record. It finishes the current one and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
 
 This limit doesn't apply when you [change all records or none](#changing-all-records-or-none) or [handle the selection in one call](#handling-the-selection-in-one-call).
 :::
@@ -84,11 +86,13 @@ Your handler may find that a record needs nothing, or can't be changed. :rust[Re
 
 ::include[../../php/examples/shop/docs/app/BulkActions/RefundSelected.php#actions/bulk-actions/skip]{meta='title="app/Admin/Actions/RefundSelected.php"'}
 
-The toast groups the records by reason. It shows up to three reasons and names up to three records for each. Records with any other reason are counted together without it. :rust[Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.]:go[Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.]:php[`Skip` and `Fail` are exceptions in the `Halogen\Action` namespace. Any other exception also counts as a failure. If it's an HTTP exception with a status such as `409`, its message is the reason. If not, Laravel reports it and the toast gives no reason.]
+The toast groups the records by reason. It shows up to three reasons, with up to three records for each, and counts the others.
+
+:rust[Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.]:go[Any other error also counts as a failure. If it has a status such as `409`, its message is the reason.]:php[`Skip` and `Fail` are exceptions in the `Halogen\Action` namespace. Any other exception also counts as a failure. If it's an HTTP exception with a status such as `409`, its message is the reason. If not, Laravel reports it and the toast gives no reason.]
 
 ### Understanding the result
 
-Halogen reports one of four outcomes for each selected record. You'll see these names in [events](../reference/events.md) and [tests](../testing/actions-and-accounts.md):
+Each selected record ends in one of four outcomes. You'll see these names in [events](../reference/events.md) and [tests](../testing/actions-and-accounts.md):
 
 | Outcome | What happened |
 |---|---|
@@ -99,7 +103,7 @@ Halogen reports one of four outcomes for each selected record. You'll see these 
 
 ### Changing the message
 
-By default, the toast counts the records. Use :rust[`success_notification_title`]:go[`SuccessNotificationTitle`]:php[`successNotificationTitle`] for a run where every record went through, and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`]:php[`failureNotificationTitle`] for one where some didn't:
+By default, the toast counts the records. You may set its title using :rust[`success_notification_title`]:go[`SuccessNotificationTitle`]:php[`successNotificationTitle`] for a run where every record went through, and :rust[`failure_notification_title`]:go[`FailureNotificationTitle`]:php[`failureNotificationTitle`] for one where some didn't:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/titles]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
@@ -111,7 +115,7 @@ The reasons still appear below the title. To change the default titles in the wh
 
 ## Changing all records or none
 
-A sale should start for every product at once, or not at all. Use :rust[`atomic`]:go[`Atomic`]:php[`atomic`] to run the whole selection in one transaction:
+Sometimes a change should reach every record or none of them. For example, a sale should start for all its products at once. You may run the whole selection in one transaction using :rust[`atomic`]:go[`Atomic`]:php[`atomic`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs" preview="A Put on sale modal for one selected product with a required Discount field in percent."'}
 
@@ -123,11 +127,11 @@ A sale should start for every product at once, or not at all. Use :rust[`atomic`
 
 If one product fails, Halogen takes back the discounts it already saved. A product that is only skipped or refused doesn't stop the others.
 
-A rollback covers your database only. It can't take back an email or a payment.
+This only covers your database. It can't take back an email or a payment.
 
 ## Handling the selection in one call
 
-Sometimes you need all the records together, for example to send one email to many customers. :rust[Implement `BulkCollectionAction` and add it with `add_collection`]:go[Implement `action.BulkCollection` and add it with `action.NewBulkCollectionAction`]:php[Extend `BulkCollectionAction` and list it like any bulk action]. The handler receives a list and returns one [result](results-and-undo.md):
+If you need all the records together, for example to send one email to many customers, :rust[Implement `BulkCollectionAction` and add it with `add_collection`]:go[Implement `action.BulkCollection` and add it with `action.NewBulkCollectionAction`]:php[Extend `BulkCollectionAction` and list it like any bulk action]. The handler receives a list and returns one [result](results-and-undo.md):
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
 
@@ -137,13 +141,15 @@ Sometimes you need all the records together, for example to send one email to ma
 
 ::include[../../php/examples/shop/docs/app/BulkActions/Message.php#actions/bulk-actions/4]{meta='title="app/Admin/Actions/Message.php"'}
 
-Your message is the whole toast, and Halogen doesn't count the records it left out. Without a message of your own, the toast counts them as usual.
+The list only holds the customers that this user may write to. All of them are in memory at once, so limit the selection if the records are large.
 
-The list holds only the customers this user may write to. All of them are in memory at once, so keep the selection to a sensible size.
+Your message is the whole toast, and it doesn't say how many records were left out. Without a message, the toast counts them as usual.
 
 ## Reading the selection from a row
 
-Suppose one product has the right category and you want to copy it to others. Your team selects the others, then runs an action on the product's own row. Use :rust[`access_selected_records`]:go[`AccessSelectedRecords`]:php[`accessSelectedRecords`] to put the selection in the action's input:
+An action on one record may also use the selection. For example, one product has the right category and your team wants to copy it to others. They select the others, then run the action on the product's own row.
+
+You may put the selection in the action's input using :rust[`access_selected_records`]:go[`AccessSelectedRecords`]:php[`accessSelectedRecords`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/5]{meta='title="src/admin/actions/copy_category.rs"'}
 
@@ -153,9 +159,11 @@ Suppose one product has the right category and you want to copy it to others. Yo
 
 ::include[../../php/examples/shop/docs/app/BulkActions/CopyCategoryToSelected.php#actions/bulk-actions/5]{meta='title="app/Admin/Actions/CopyCategoryToSelected.php"'}
 
-The input receives the keys used in the records' addresses, which are slugs here. Halogen only checked access to the row's own product, so check each of the others yourself. The sample also skips the product it copies from.
+:::warning
+Halogen only checks access to the row's own product. Check each of the others yourself, as the example does.
+:::
 
-In a page's header there's no list, so the selection is empty.
+The input receives the keys used in the records' addresses, which are slugs here. In a page's header there's no list, so the selection is empty.
 
 ## Available methods
 
@@ -163,7 +171,7 @@ An action on a selection also has the [methods every action shares](index.md#ava
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Checkboxes | `selectable` | `Selectable` | | Show them on a table without a bulk action. |
+| Checkboxes | `selectable` | `Selectable` | `selectable` | Show them on a table without a bulk action. |
 | Limit | `max_selectable_records` | `MaxSelectableRecords` | `maxSelectableRecords` | Change the limit of 1,000 records. |
 | Current page | `select_current_page_only` | `SelectCurrentPageOnly` | `selectCurrentPageOnly` | Remove the offer to select every matching record. |
 | After the run | `deselect_records_after_completion` | `DeselectRecordsAfterCompletion` | `deselectRecordsAfterCompletion` | Clear the selection. |

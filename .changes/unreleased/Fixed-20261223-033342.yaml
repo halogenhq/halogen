@@ -1,3 +1,3 @@
 kind: Fixed
-body: A list that scrolls infinitely leaves no doubled gap under its toolbar.
+body: 'A list that loads more records as you scroll has no extra gap under its toolbar.'
 time: 2026-12-23T03:33:42+07:00

@@ -10,7 +10,13 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { hasShownAction, recordActionRun, rowSlots, type SelectedRecords } from '@halogenhq/core/action-items';
+import {
+    actionLabel,
+    hasShownAction,
+    recordActionRun,
+    rowSlots,
+    type SelectedRecords,
+} from '@halogenhq/core/action-items';
 import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
@@ -207,7 +213,7 @@ export function useRowsContext({
                 const action = tableActions.find((candidate) => candidate.name === name);
                 const { states, run } = recordActionRun(runOf(row, selected), t, toast);
                 if (!action || !states[name] || states[name].disabled) return null;
-                return { label: action.label, run: (trigger) => run(action, trigger) };
+                return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
             },
             readsSelection: (name) => !!tableActions.find((action) => action.name === name)?.selectedRecordsField,
             edit: (row, column) => {

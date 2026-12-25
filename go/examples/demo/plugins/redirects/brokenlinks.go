@@ -39,17 +39,17 @@ func BrokenLinks(ctx context.Context, links PostLinks) ([]Redirect, error) {
 	if err != nil {
 		return nil, err
 	}
-	slugs, err := links.Slugs(ctx)
+	endings, err := links.LinkEndings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	served := make(map[string]bool, len(slugs))
-	for _, slug := range slugs {
-		served[slug] = true
+	served := make(map[string]bool, len(endings))
+	for _, ending := range endings {
+		served[ending] = true
 	}
 	var broken []Redirect
 	for _, redirect := range redirects {
-		if slug, ok := strings.CutPrefix(redirect.ToPath, postPath); ok && !served[slug] {
+		if ending, ok := strings.CutPrefix(redirect.ToPath, postPath); ok && !served[ending] {
 			broken = append(broken, redirect)
 		}
 	}

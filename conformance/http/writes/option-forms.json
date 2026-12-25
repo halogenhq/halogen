@@ -1,0 +1,84 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator books a venue from the meetup's own form: the select says that it creates and edits its option, the short form asks for what the night needs, its save chooses the venue under the select's label, a country where the magazine runs no meetup is refused, and the edit modal starts from the whole venue and relabels the choice.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create" },
+            "response": { "status": 200, "component": "Halogen/Resources/Create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/fields/venue_id/option-form", "headers": { "Accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "heading": "Tạo địa điểm",
+                    "resource": "venues",
+                    "form": {
+                        "components": [
+                            { "component": "TextInput", "name": "name", "$etc": true },
+                            { "component": "TextInput", "name": "capacity", "$etc": true },
+                            { "component": "TextInput", "name": "address", "$etc": true },
+                            { "component": "TextInput", "name": "city", "$etc": true },
+                            { "component": "Select", "name": "country_code", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "record": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form",
+                "json": { "name": "Elsewhere", "capacity": 80, "address": "3 Lê Lợi", "city": "Huế", "country_code": "FR" }
+            },
+            "response": { "status": 422, "json": { "errors": { "country_code": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": { "name": "Toong Hoàn Kiếm", "capacity": 80, "address": "12 Lý Thái Tổ", "city": "Hà Nội", "country_code": "VN" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "flash": { "option": { "value": "5", "label": "Toong Hoàn Kiếm (Hà Nội)", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/fields/venue_id/option-form/5", "headers": { "Accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": { "heading": "Sửa địa điểm", "record": { "name": "Toong Hoàn Kiếm", "city": "Hà Nội", "details": [], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/fields/venue_id/option-form/5",
+                "inertia": true,
+                "from": "/admin/forge/meetups/create",
+                "json": { "name": "Toong Hoàn Kiếm", "capacity": 80, "address": "12 Lý Thái Tổ", "city": "Hanoi", "country_code": "VN" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/create", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "flash": { "option": { "value": "5", "label": "Toong Hoàn Kiếm (Hanoi)", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

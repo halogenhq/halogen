@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -92,9 +93,9 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	x.spent = assistant.Usage{InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}
 	x.begin()
 	// The answer goes on from its last step, as one message whose start says that it runs.
-	x.steps.Events = slices.DeleteFunc(x.steps.Events, func(event runEvent) bool { return event.Event == "end" })
+	x.steps.Events = slices.DeleteFunc(x.steps.Events, func(event assistantstream.Event) bool { return event.Event == "end" })
 	for _, event := range x.steps.Events {
-		_ = x.built.apply(event)
+		_ = x.built.Apply(event)
 		x.live.publish(event, false)
 	}
 	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), written.Answers) })
@@ -119,11 +120,11 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 		if given != nil {
 			reason = given.Reason
 		}
-		x.emit(runEvent{Event: "answer", ApprovalID: proposal.ID, Approved: approved, Reason: optional.Value(reason)})
+		x.emit(assistantstream.Event{Event: "answer", ApprovalID: proposal.ID, Approved: approved, Reason: optional.Value(reason)})
 		call := assistant.ToolCall{ID: proposal.ToolCallID, Name: proposal.Tool, Arguments: proposal.Arguments}
 		tool, found := assistantTool(proposal.Tool)
 		if !approved || !found {
-			x.emit(runEvent{Event: "denied", ToolCallID: proposal.ToolCallID})
+			x.emit(assistantstream.Event{Event: "denied", ToolCallID: proposal.ToolCallID})
 			output, _ := json.Marshal(declined{Error: "declined", Message: "The user declined this call, so nothing ran.", Reason: reason})
 			results[proposal.ToolCallID] = assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(output), Denied: true}
 			continue
@@ -175,16 +176,16 @@ func declineWaiting(stored assistant.StoredMessage) (assistant.Written, error) {
 	if err := json.Unmarshal(stored.Steps, &steps); err != nil {
 		return assistant.Written{}, err
 	}
-	steps.Events = slices.DeleteFunc(steps.Events, func(event runEvent) bool { return event.Event == "end" })
-	var built answer
+	steps.Events = slices.DeleteFunc(steps.Events, func(event assistantstream.Event) bool { return event.Event == "end" })
+	var built assistantstream.Answer
 	for _, event := range steps.Events {
-		if err := built.apply(event); err != nil {
+		if err := built.Apply(event); err != nil {
 			return assistant.Written{}, err
 		}
 	}
-	happened := func(event runEvent) {
+	happened := func(event assistantstream.Event) {
 		steps.Events = append(steps.Events, event)
-		_ = built.apply(event)
+		_ = built.Apply(event)
 	}
 	output, err := json.Marshal(map[string]string{"error": "declined", "message": "The user sent a message instead of approving this call, so nothing ran."})
 	if err != nil {
@@ -192,18 +193,18 @@ func declineWaiting(stored assistant.StoredMessage) (assistant.Written, error) {
 	}
 	results := map[string]assistant.ToolResult{}
 	for _, proposal := range steps.Proposals {
-		happened(runEvent{Event: "answer", ApprovalID: proposal.ID})
-		happened(runEvent{Event: "denied", ToolCallID: proposal.ToolCallID})
+		happened(assistantstream.Event{Event: "answer", ApprovalID: proposal.ID})
+		happened(assistantstream.Event{Event: "denied", ToolCallID: proposal.ToolCallID})
 		results[proposal.ToolCallID] = assistant.ToolResult{ID: proposal.ToolCallID, Name: proposal.Tool, Output: string(output), Denied: true}
 	}
 	steps.answered(results)
 	for i := range steps.Messages {
 		steps.Messages[i].ReplayBlocks = nil
 	}
-	metadata := built.message.Metadata
+	metadata := built.Message.Metadata
 	metadata.Status = schema.MessageStatusCompleted
-	happened(runEvent{Event: "end", Metadata: &metadata})
-	parts, err := json.Marshal(built.message.Parts)
+	happened(assistantstream.Event{Event: "end", Metadata: &metadata})
+	parts, err := json.Marshal(built.Message.Parts)
 	if err != nil {
 		return assistant.Written{}, err
 	}

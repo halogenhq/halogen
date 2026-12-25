@@ -43,6 +43,16 @@ type Overrides = Partial<Pick<FormStore, 'validate'> & Pick<FormSnapshot, 'error
 
 const form: { store?: FormStore } = {};
 
+// The same object until the form changes, as `FormStore` says.
+function snapshotWith(store: FormStore, waiting: Partial<FormSnapshot>) {
+    let last: { from: FormSnapshot; form: FormSnapshot } | undefined;
+    return () => {
+        const from = store.getSnapshot();
+        if (last?.from !== from) last = { from, form: { ...from, ...waiting } };
+        return last.form;
+    };
+}
+
 // `overrides` stand in for the server: the errors that the page came with, and what the store waits for.
 function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides }) {
     const { errors, validate, ...waiting } = overrides;
@@ -50,11 +60,7 @@ function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides
     useLayoutEffect(() => {
         form.store = opened;
     });
-    const store: FormStore = {
-        ...opened,
-        ...(validate && { validate }),
-        getSnapshot: () => ({ ...opened.getSnapshot(), ...waiting }),
-    };
+    const store: FormStore = { ...opened, ...(validate && { validate }), getSnapshot: snapshotWith(opened, waiting) };
     return (
         <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
             <form>

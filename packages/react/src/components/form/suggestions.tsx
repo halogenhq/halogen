@@ -77,7 +77,7 @@ export function SuggestionsBanner({ store }: { store: FormStore }) {
 // The value that the assistant suggests for the field, under it, until the user accepts or dismisses it.
 export function FieldSuggestion({ store, component, id }: { store: FormStore; component: FormField; id: string }) {
     const t = useTranslator();
-    const suggestion = useFormSelector(store, () => store.getField(component.name).suggestion);
+    const suggestion = useFormSelector(store, (_, shown) => shown.getField(component.name).suggestion);
     if (!suggestion) return null;
     const { value } = suggestion;
     return (

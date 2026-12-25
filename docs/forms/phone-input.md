@@ -22,27 +22,29 @@ A phone input lets your team enter a phone number and choose its country:
 
 ::include[../../php/examples/shop/docs/forms/phone-input.php#forms/phone-input/1]{meta='title="app/Admin/CustomerResource.php"'}
 
+:::php
+The field reads numbers with a package that you install yourself. Without it, the panel doesn't start:
+
+```shell
+composer require giggsey/libphonenumber-for-php-lite
+```
+:::
+
 The button at the start of the input opens a list of countries. Your team may search it by name, by code or by calling code, such as "Canada", "CA" or "+1".
 
-If someone pastes a number that starts with a calling code, the input finds the country by itself. While they type, the digits stay as they typed them. The input groups them once they leave the field.
+If someone pastes a number that starts with a calling code, the input finds the country by itself. It groups the digits once they leave the field.
 
 Like every field, a phone input has methods for its [label, help and required mark](fields.md).
 
 ## Storing the number
 
-However your team writes a number, Halogen saves it in one format, called E.164. It has a plus sign, the calling code and the digits, without spaces. For example, `(415) 555-0142` in the United States becomes `+14155550142`. This is also the format that many services for calls and text messages expect.
+However your team writes a number, Halogen saves it in one format, called E.164. It has a plus sign, the calling code and the digits, without spaces. For example, `(415) 555-0142` in the United States becomes `+14155550142`. Many services for calls and text messages expect this format.
 
 Use a text column of at least 16 characters.
 
-The server checks every number again and rejects one that its country doesn't use. It also rejects an extension, such as "ext. 5", because the format has no place for it. If you need extensions, add a [text input](text-input.md) for them.
+The server refuses a number that its country doesn't use. It also refuses an extension, such as "ext. 5", because the format has no place for it. If you need extensions, add a [text input](text-input.md) for them.
 
-:::rust
 [Imports](../resources/importing.md), the [HTTP API](../ai-and-api/http-api.md) and AI clients follow the same rules.
-:::
-
-:::go
-[Imports](../resources/importing.md), the [HTTP API](../ai-and-api/http-api.md) and AI clients follow the same rules.
-:::
 
 :::note
 Your column may already hold numbers in another format. They keep working, and each one changes to E.164 when someone saves its record. If a number can't be read, the form asks for a valid one.
@@ -52,11 +54,11 @@ Your column may already hold numbers in another format. They keep working, and e
 
 If most of your customers live in one country, pass its two-letter code to :rust[`default_country`]:go[`DefaultCountry`]:php[`defaultCountry`], as in the first example. The input starts with that country, and a number without a calling code belongs to it.
 
-Without a default country, your team has to choose the country or type the calling code. :rust[An import file or an API client then has to send the calling code too.]:go[An import file or an API client then has to send the calling code too.]
+Without a default country, your team has to choose the country or type the calling code. An import file or an API client then has to send the calling code too.
 
 ## Limiting the countries
 
-You may accept numbers of a few countries only. Pass their codes to the :rust[`only`]:go[`Only`]:php[`only`] method:
+You may accept the numbers of a few countries only. Pass their codes to the :rust[`only`]:go[`Only`]:php[`only`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/phone_input.rs#forms/phone-input/only]{meta='title="src/admin/resources/customers.rs" preview="A Phone input holding +1 415 555 0142, with a US country button at its start."'}
 
@@ -64,11 +66,11 @@ You may accept numbers of a few countries only. Pass their codes to the :rust[`o
 
 ::include[../../php/examples/shop/docs/forms/phone-input.php#forms/phone-input/only]{meta='title="app/Admin/CustomerResource.php"'}
 
-The list shows them in this order, and the server rejects a number of any other country. If you also set a default country, it must be one of them, or the panel fails to start.
+The list shows them in this order, and the server refuses a number of any other country. If you also set a default country, it must be one of them, or the panel doesn't start.
 
 ## Changing the format
 
-The input shows a number with its calling code. If your team mostly works with one country, they may prefer the way that people write a number at home. Use the :rust[`format`]:go[`Format`]:php[`format`] method:
+By default, the input shows a number with its calling code. If your team mostly works with one country, you may show numbers as people write them there. Use the :rust[`format`]:go[`Format`]:php[`format`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/phone_input.rs#forms/phone-input/national]{meta='title="src/admin/resources/customers.rs" preview="A Phone input holding (415) 555-0142, with US and +1 on the country button."'}
 
@@ -77,6 +79,8 @@ The input shows a number with its calling code. If your team mostly works with o
 ::include[../../php/examples/shop/docs/forms/phone-input.php#forms/phone-input/national]{meta='title="app/Admin/CustomerResource.php"'}
 
 The calling code moves to the country button. The saved number stays the same.
+
+You may choose from two formats:
 
 | Format | Rust | Go | PHP | Example |
 |---|---|---|---|---|
@@ -87,7 +91,7 @@ The calling code moves to the country button. The saved number stays the same.
 
 ## Turning off autofill
 
-The browser may suggest the user's own phone number. If the field asks for someone else's, turn the suggestion off with the :rust[`autocomplete`]:go[`Autocomplete`]:php[`autocomplete`] method:
+The browser may suggest the user's own phone number. If the field asks for someone else's, you may turn this off using the :rust[`autocomplete`]:go[`Autocomplete`]:php[`autocomplete`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/phone_input.rs#forms/phone-input/autocomplete]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -97,7 +101,7 @@ The browser may suggest the user's own phone number. If the field asks for someo
 
 ## Showing the number
 
-To show the number in a list, use the :rust[`phone`]:go[`Phone`]:php[`phone`] method of a [text column](../tables/text-column.md#showing-phone-numbers). A click on it starts a call:
+To show the number in a list, use the :rust[`phone`]:go[`Phone`]:php[`phone`] method of a [text column](../tables/text-column.md#showing-phone-numbers). A click on the number starts a call:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-phone]{meta='title="src/admin/resources/customers.rs" preview="A Phone column with +1 415 555 0142 and +44 20 7946 0018 as links."'}
 
@@ -105,13 +109,7 @@ To show the number in a list, use the :rust[`phone`]:go[`Phone`]:php[`phone`] me
 
 ::include[../../php/examples/shop/docs/forms/phone-input.php#tables/text-column/text-formatting-phone]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
 On the View page, a [text entry](../infolists/text-entry.md#showing-phone-numbers) does the same.
-:::
-
-:::go
-On the View page, a [text entry](../infolists/text-entry.md#showing-phone-numbers) does the same.
-:::
 
 A search looks at the saved number, so your team has to type its digits without spaces.
 

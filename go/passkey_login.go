@@ -9,13 +9,13 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/middleware"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -123,7 +123,7 @@ func (p *panel) passkeyLogin(r *web.Request) *web.Response {
 	limit := *cmp.Or(p.loginRateLimit, &loginLimit)
 	var user auth.Authenticatable
 	var lockedOut *web.Response
-	err = cache.Lock("halogen.login.turn:"+network, loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
+	err = turn.Run(r, "halogen.login.turn:"+network, loginTurn, loginTurn, func(context.Context) error {
 		if _, err := rate.Check(r, bucket, limit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 				dispatch(r, Lockout{Panel: p.path, Login: passkeyFactor, IP: r.IP()})

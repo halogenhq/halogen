@@ -2,21 +2,11 @@
 
 [![crates.io](https://img.shields.io/crates/v/halogen-macros)](https://crates.io/crates/halogen-macros) [![docs.rs](https://img.shields.io/docsrs/halogen-macros)](https://docs.rs/halogen-macros)
 
-Procedural macros for Halogen, open-source admin panels for Laravel.
+The macros of [Halogen](https://crates.io/crates/halogen), open-source admin panels for Laravel.
 
-This crate provides procedural macros for resources, pages, actions and typed inputs. Applications normally use the macros re-exported by `halogen`. Macro expansions use Halogen's runtime traits.
+You don't need to install this crate: `halogen` exports every macro, such as `#[halogen::resource]` and `#[derive(halogen::HasLabel)]`.
 
-## Install
-
-For direct macro imports, keep both crates on the same release:
-
-```shell
-cargo add halogen halogen-macros
-```
-
-## Example
-
-Derive labels for product statuses:
+## Label an enum
 
 ```rust
 use halogen::HasLabel;
@@ -31,8 +21,8 @@ enum ProductStatus {
 assert_eq!(ProductStatus::Active.label(), "For sale");
 ```
 
-Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources) for resource declarations and [select enum choices](https://halogenhq.dev/rust/docs/0.x/forms/select#enum_options) for using labels in a form.
+The docs cover [resources](https://halogenhq.dev/rust/docs/0.x/resources) and [labels in a select](https://halogenhq.dev/rust/docs/0.x/forms/select#enum_options).
 
 ## License
 
-[MIT](LICENSE.md).
+[MIT](LICENSE.md)

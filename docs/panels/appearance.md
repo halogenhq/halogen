@@ -28,7 +28,7 @@ This page covers the name and logo, colors, fonts, icons and the size of the lay
 
 ## Setting the name and logo
 
-The name of your application appears at the top of the sidebar and in the browser tab. Halogen reads it from `APP_NAME`. To use another name for the panel, use the :rust[`brand_name`]:go[`BrandName`]:php[`brandName`] method:
+By default, the name of your application appears at the top of the sidebar and in the browser tab. It comes from `APP_NAME`. To use another name for the panel, use the :rust[`brand_name`]:go[`BrandName`]:php[`brandName`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/name]{meta='title="src/admin/mod.rs"'}
 
@@ -36,7 +36,7 @@ The name of your application appears at the top of the sidebar and in the browse
 
 ::include[../../php/examples/shop/docs/app/Appearance/Snippets.php#panels/branding/name]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-If you have a logo, it takes the place of the name. Set it using :rust[`brand_logo`]:go[`BrandLogo`]:php[`brandLogo`]:
+If you have a logo, you may show it in place of the name using :rust[`brand_logo`]:go[`BrandLogo`]:php[`brandLogo`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/logo]{meta='title="src/admin/mod.rs"'}
 
@@ -64,7 +64,7 @@ You may set the icon of the browser tab using :rust[`favicon`]:go[`Favicon`]:php
 
 ### Installing the panel as an app
 
-The :rust[`manifest`]:go[`Manifest`]:php[`manifest`] method lets your team install the panel on their computer or phone, where it opens in a window of its own. :rust[`theme_color`]:go[`ThemeColor`]:php[`themeColor`] colors the browser's bar around it, and :rust[`dark`]:go[`Dark`]:php[`dark`] sets another color for dark mode:
+You may let your team install the panel on their computer or phone, where it opens in a window of its own. Use the :rust[`manifest`]:go[`Manifest`]:php[`manifest`] method for this. :rust[`theme_color`]:go[`ThemeColor`]:php[`themeColor`] colors the browser's bar around it, and :rust[`dark`]:go[`Dark`]:php[`dark`] sets another color for dark mode:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/manifest]{meta='title="src/admin/mod.rs"'}
 
@@ -86,7 +86,9 @@ A panel has six colors, and you may change them using the :rust[`colors`]:go[`Co
 - :rust[`success`]:go[`Success`]:php[`success`], :rust[`warning`]:go[`Warning`]:php[`warning`], :rust[`danger`]:go[`Danger`]:php[`danger`] and :rust[`info`]:go[`Info`]:php[`info`] are for badges, messages and buttons that have a meaning.
 - :rust[`gray`]:go[`Gray`]:php[`gray`] is for neutral badges, switches and buttons. The page's background and text stay as they are.
 
-Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. The color can't be transparent. If your theme changes the backgrounds, check the contrast again.
+Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. If your theme changes the backgrounds, check the contrast again.
+
+The color can't be transparent.
 
 ### Adding a color
 
@@ -142,7 +144,7 @@ By default, the panel follows the user's system, and users may choose another mo
 
 ::include[../../php/examples/shop/docs/app/Appearance/Dark/AdminPanelProvider.php#panels/branding/3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Suppose your panel only looks right in light mode. Set that mode, then take the choice out of the menu using :rust[`without_theme_switcher`]:go[`WithoutThemeSwitcher`]:php[`withoutThemeSwitcher`]. Every user then gets light mode, whatever they chose before:
+If your panel only looks right in one mode, set that mode, then take the choice out of the menu using :rust[`without_theme_switcher`]:go[`WithoutThemeSwitcher`]:php[`withoutThemeSwitcher`]. Every user then gets light mode here, whatever they chose before:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/light-only]{meta='title="src/admin/mod.rs"'}
 
@@ -152,7 +154,7 @@ Suppose your panel only looks right in light mode. Set that mode, then take the 
 
 ## Showing the environment [#mark-the-environment]
 
-If your team uses a test version of the panel, it's easy to mistake it for the real one. The :rust[`environment_indicator`]:go[`EnvironmentIndicator`]:php[`environmentIndicator`] method shows a badge and a colored line at the top:
+If your team uses a test version of the panel, it's easy to mistake it for the real one. You may show a badge and a colored line at the top using the :rust[`environment_indicator`]:go[`EnvironmentIndicator`]:php[`environmentIndicator`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/environment-indicator]{meta='title="src/admin/mod.rs"'}
 
@@ -196,11 +198,13 @@ If you need an icon that Lucide doesn't have, such as your logo, you may add an 
 
 ::include[../../php/examples/shop/docs/app/Appearance/Drawings/AdminPanelProvider.php#panels/branding/icons-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Each drawing is on a grid of 24 by 24. Its name starts with the ID of the set, so `shop-icons` has a drawing called `shop-icons-mark`. Write both in lowercase, with hyphens between words. :php[In this sample, the file is `resources/icons.json`.] The [same page](../shared/catalog-and-icons.md) lists the SVG elements that a drawing may have. You use the drawing anywhere with :rust[`Icon::custom`]:go[`schema.CustomIcon`]:php[`CustomIcon`].
+Each drawing is on a grid of 24 by 24. Its name starts with the ID of the set, so `shop-icons` has a drawing called `shop-icons-mark`. Write both in lowercase, with hyphens between words. :php[In this sample, the file is `resources/icons.json`.] The [icon list](../shared/catalog-and-icons.md) also names the SVG elements that a drawing may have.
+
+You use the drawing anywhere with :rust[`Icon::custom`]:go[`schema.CustomIcon`]:php[`CustomIcon`].
 
 You may add several sets with :rust[`icon_set`]:go[`IconSet`]:php[`iconSet`]. If two of them replace the same icon, the last one wins. What you set with :rust[`icons`]:go[`Icons`]:php[`icon`] wins over every set.
 
-If a drawing is only used by your own frontend components, you may register it in the browser with `registerHalogenIcon` from `@halogenhq/core/registry`. It appears once your frontend code has loaded.
+If only your own frontend components use a drawing, you may register it in the browser with `registerHalogenIcon` from `@halogenhq/core/registry`. It appears once your frontend code has loaded.
 
 If you plan to publish a set that replaces all of the panel's icons, the :rust[`laravel make:halogen-icon-set`]:go[`laravel make:halogen-icon-set`]:php[`php artisan make:halogen-icon-set`] command writes a repository for it. Its test uses :rust[`assert_icon_set_conforms`]:go[`halogentest.AssertIconSetConforms`]:php[`assertIconSetConforms`], which fails if a place has no icon.
 
@@ -226,7 +230,7 @@ A resource or a page may have a width of its own. If a table has many columns, y
 
 ### Resizing the sidebar
 
-The :rust[`sidebar`]:go[`Sidebar`]:php[`sidebar`] method sets up the sidebar. It is `16rem` wide, and `3rem` when collapsed. You may change these using :rust[`width`]:go[`Width`]:php[`width`] and :rust[`collapsed_width`]:go[`CollapsedWidth`]:php[`collapsedWidth`]:
+The sidebar is `16rem` wide, and `3rem` when collapsed. You may change this using the :rust[`sidebar`]:go[`Sidebar`]:php[`sidebar`] method, with :rust[`width`]:go[`Width`]:php[`width`] and :rust[`collapsed_width`]:go[`CollapsedWidth`]:php[`collapsedWidth`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/sidebar-width]{meta='title="src/admin/mod.rs"'}
 
@@ -238,15 +242,9 @@ The :rust[`sidebar`]:go[`Sidebar`]:php[`sidebar`] method sets up the sidebar. It
 
 Users may collapse the sidebar with the button at the top, or with `Ctrl+B` (`Cmd+B` on a Mac). Only the icons remain, and the panel remembers this on their next visit.
 
-:::rust
 On a window narrower than `80rem`, the sidebar also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
-:::
 
-:::go
-On a window narrower than `80rem`, the sidebar also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
-:::
-
-If you would rather hide the sidebar completely, use :rust[`fully_collapsible`]:go[`FullyCollapsible`]:php[`fullyCollapsible`]:
+If you want to hide the whole sidebar instead of keeping its icons, use :rust[`fully_collapsible`]:go[`FullyCollapsible`]:php[`fullyCollapsible`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/fully-collapsible]{meta='title="src/admin/mod.rs"'}
 
@@ -258,7 +256,7 @@ To keep it open at all times, use :rust[`without_collapsing`]:go[`WithoutCollaps
 
 ### Opening the sidebar over the page
 
-On a small screen there is no room beside the page, so the sidebar opens over it from a button. This happens below `64rem`, so a tablet held upright gives its whole width to the page. Once the title has scrolled away, the top bar shows the page's name. You may choose another width using :rust[`breakpoint`]:go[`Breakpoint`]:php[`breakpoint`]:
+On a small screen there is no room beside the page, so the sidebar opens over it from a button. This happens below `64rem`, which includes a tablet held upright. Once the title has scrolled away, the top bar shows the page's name. You may choose another width using :rust[`breakpoint`]:go[`Breakpoint`]:php[`breakpoint`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/sidebar-breakpoint]{meta='title="src/admin/mod.rs"'}
 

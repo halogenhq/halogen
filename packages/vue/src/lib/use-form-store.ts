@@ -1,4 +1,4 @@
-import type { FieldSnapshot, FormSnapshot, FormStore } from '@halogenhq/core';
+import { storeAt, type FieldSnapshot, type FormSnapshot, type FormStore } from '@halogenhq/core';
 import { createFormSession, type FormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
 import { toValue, watchEffect, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useTranslator } from '@/lib/i18n';
@@ -20,13 +20,15 @@ export function useFormStore(options: () => UseFormStoreOptions): FormStore {
     return session;
 }
 
+// `shown` is the store as `form` has it, which `select` reads in place of the store itself: a lazy part hydrates from
+// what the server drew, and the store may have changed since.
 export function useFormSelector<Selected>(
     store: FormStore,
-    select: (form: FormSnapshot) => Selected,
+    select: (form: FormSnapshot, shown: FormStore) => Selected,
 ): ComputedRef<Selected> {
-    return useSnapshot(store, select);
+    return useSnapshot(store, (form) => select(form, storeAt(store, form)));
 }
 
 export function useFormField(store: FormStore, name: MaybeRefOrGetter<string>): ComputedRef<FieldSnapshot> {
-    return useSnapshot(store, () => store.getField(toValue(name)));
+    return useFormSelector(store, (_, shown) => shown.getField(toValue(name)));
 }

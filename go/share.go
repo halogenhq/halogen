@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"sync"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -33,7 +34,8 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	// panel on it and the tenant's route identifies the tenant, and a
 	// navigation item's URLFunc builds the panel's URLs, under the tenant
 	// that the path names, as the panel prop's own path is.
-	ctx := context.WithValue(r.Context(), panelKey{}, p)
+	bare := context.WithValue(r.Context(), panelKey{}, p)
+	ctx := bare
 	if _, identified := tenantOf(ctx); !identified && p.tenancy != nil && r.PathValue("tenant") != "" {
 		ctx = p.withTenant(ctx, tenant.Current{Segment: r.PathValue("tenant")})
 	}
@@ -65,12 +67,19 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	if member {
 		admitted = logged
 	}
-	base, opens := p.openBase(r, member)
+	inside, err := p.isInTenant(r, logged, member)
+	if err != nil {
+		return nil, err
+	}
+	if !inside {
+		r = r.WithContext(bare)
+	}
+	base, opens := p.openBase(r, member, inside)
 	shared := p.sharePanel(r, base, member, opens)
 	if logged == nil {
 		shared["loginUrl"] = p.loginURL(r)
 	}
-	home, err := p.homeURLFor(r, admitted)
+	home, err := p.homeURLFor(r, admitted, inside)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +125,11 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 			p.shareQueuedRuns(r, props, logged.AuthIdentifier(), base)
 		}
 	}
+	if member && !opens {
+		props["navigationBadges"] = inertia.Optional(func(context.Context) (map[string]schema.NavigationBadge, error) {
+			return map[string]schema.NavigationBadge{}, nil
+		})
+	}
 	if hasBadges {
 		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			ctx, open, err := p.openPage(ctx, r, logged)
@@ -146,7 +160,7 @@ func (p *panel) openPage(ctx context.Context, r *web.Request, user auth.Authenti
 	if p.tenancy == nil || p.isOutsideTenant(r) {
 		return ctx, true, nil
 	}
-	current, err := openTenants(ctx, openTenant{p, r, user})
+	current, err := p.openTenant(r, user)
 	switch {
 	case err == nil:
 		return p.withTenant(ctx, current), true, nil
@@ -157,19 +171,45 @@ func (p *panel) openPage(ctx context.Context, r *web.Request, user auth.Authenti
 	return ctx, false, err
 }
 
-type openTenant struct {
-	panel *panel
-	page  *web.Request
-	user  auth.Authenticatable
+type tenantVisit struct {
+	panel   *panel
+	segment string
+	user    any
 }
 
-// Several props of an error page ask for its tenant.
-var openTenants = laravel.OnceFor(func(_ context.Context, at openTenant) (tenant.Current, error) {
-	return at.panel.tenancy.identify(at.page, at.user)
-})
+type openedTenant struct {
+	once    sync.Once
+	current tenant.Current
+	err     error
+}
 
-// The panel asks its policies under the tenant that the page's route identified, as the page itself does. An error page
-// under a tenant that the user may not access keeps the one that its URL names.
+// The tenant's route and the page's shared props ask for one tenant, which a request identifies once.
+var openedTenants = laravel.OnceFor(func(context.Context, tenantVisit) (*openedTenant, error) { return &openedTenant{}, nil })
+
+func (p *panel) openTenant(r *web.Request, user auth.Authenticatable) (tenant.Current, error) {
+	opened, err := openedTenants(r, tenantVisit{p, r.PathValue("tenant"), user.AuthIdentifier()})
+	if err != nil {
+		return tenant.Current{}, err
+	}
+	opened.once.Do(func() { opened.current, opened.err = p.tenancy.identify(r, user) })
+
+	return opened.current, opened.err
+}
+
+// Whether a member may access the tenant that the page's URL names. A panel without tenants has every page inside.
+func (p *panel) isInTenant(r *web.Request, user auth.Authenticatable, member bool) (bool, error) {
+	if p.tenancy == nil || !member || p.isOutsideTenant(r) {
+		return !p.isOutsideTenant(r), nil
+	}
+	_, err := p.openTenant(r, user)
+	if web.StatusOf(err) == http.StatusNotFound {
+		return false, nil
+	}
+
+	return err == nil, err
+}
+
+// The panel asks its policies under the tenant that the page's route identified, as the page itself does.
 func (p *panel) pageOf(ctx context.Context, r *web.Request, user auth.Authenticatable) (*web.Request, error) {
 	page, open, err := p.openPage(ctx, r, user)
 	if err != nil || !open {
@@ -455,11 +495,11 @@ func (p *panel) sharePanel(r *web.Request, base string, member, opens bool) iner
 
 // The path that the renderer builds the URLs of the tenant's pages on, "" at the root of a host, and whether the user has
 // resources to open there, unlike a denied user and a member outside a tenant.
-func (p *panel) openBase(r *web.Request, member bool) (string, bool) {
+func (p *panel) openBase(r *web.Request, member, inside bool) (string, bool) {
 	switch {
 	case p.accounts.IsGuestRead(r):
 		return p.basePath(), true
-	case !member || p.isOutsideTenant(r):
+	case !member || !inside:
 		return p.basePath(), false
 	}
 

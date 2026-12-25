@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A checkbox list lets your team choose several options, with every option in view. You may pass the options to the :rust[`options`]:go[`Options`]:php[`options`] method:
+A checkbox list shows every option at once and lets your team check several. You may pass the options to the :rust[`options`]:go[`Options`]:php[`options`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/3]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with What’s new this week and Sales and coupons, both checked."'}
 
@@ -23,7 +23,7 @@ A checkbox list lets your team choose several options, with every option in view
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-The values of the checked boxes are saved as a list, so the column must be able to hold one, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]:php[a JSON column that your model casts to `array`]. When the form is submitted, Halogen checks that each value is one of the options.
+The values of the checked boxes are saved as a list. The column must be able to hold one, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]:php[a JSON column that your model casts to `array`]. When the form is submitted, the server checks that each value is one of the options.
 
 If you have many options, a [select](select.md#selecting-multiple-options) takes less space. If your team should choose only one, use a [radio](radio.md).
 
@@ -42,15 +42,15 @@ If your options are an enum, you don't need to write the labels again. :rust[The
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/4]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::rust
-The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order you declare the variants.
+The enum must derive `HasOptions`, which lists its variants, and `HasLabel`, which gives each one a label. The options appear in the order of the variants in your enum.
 :::
 
 :::go
-The options appear in the order you pass the constants, and each label comes from the enum's `Label` method.
+The options appear in the order you pass the constants. Each label comes from the enum's `Label` method.
 :::
 
 :::php
-To use an enum, cast the column with `AsEnumCollection::of(Newsletter::class)` in your model. The options appear in the order you declare the cases. By default, each label is the case's name in words, so `NewArrivals` reads "New arrivals". If you would like other words, implement the `HasLabel` interface on your enum.
+In your model, cast the column with `AsEnumCollection::of(Newsletter::class)`. The options appear in the order of the cases in your enum. By default, each label is the case's name in words, so `NewArrivals` reads "New arrivals". For other words, implement the `HasLabel` interface on your enum.
 :::
 
 ### Grouping options
@@ -75,7 +75,7 @@ Each group is a pair of its heading and its options.
 Each key is a heading, and its value holds the options under it.
 :::
 
-You may leave some options out of the groups by adding them with :rust[`options`]:go[`Options`]:php[`options`], and they come first. A value may only appear once, even when the options are in different groups.
+You may also add options without a heading using :rust[`options`]:go[`Options`]:php[`options`]. They come before the groups. A value may only appear once, even in different groups.
 
 ## Setting the default options
 
@@ -87,7 +87,7 @@ You may check some options in advance on the create page using the :rust[`defaul
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/5]{meta='title="app/Admin/CustomerResource.php"'}
 
-If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. When staff add a customer here, New arrivals is checked. When an admin adds one, every box starts unchecked:
+If the default depends on who is creating the record, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. In this example, "New arrivals" is checked when staff add a customer, and nothing is checked when an admin adds one:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/default-with]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -95,7 +95,7 @@ If the default depends on who is creating the record, pass a function to :rust[`
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/default-with]{meta='title="app/Admin/CustomerResource.php"'}
 
-A default is only used when creating a record. It never changes a record that already exists.
+A default never changes a record that already exists.
 
 ## Selecting all options at once
 
@@ -107,7 +107,7 @@ If your team often checks every option, you may add a "Select all" link using th
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/bulk-toggleable]{meta='title="app/Admin/CustomerResource.php"'}
 
-Once every option is checked, the link reads "Deselect all". It leaves disabled options alone. If the list is being searched, it only changes the options in view.
+Once every option is checked, the link reads "Deselect all". It never changes a disabled option. While someone searches the list, it only changes the options they see.
 
 The link doesn't appear when the list has a [maximum](#limiting-the-number-of-options).
 
@@ -129,11 +129,11 @@ To set the lowest number, use the :rust[`min_items`]:go[`MinItems`]:php[`minItem
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/min-items]{meta='title="app/Admin/CustomerResource.php"'}
 
-A form with nothing checked sends an empty list, which is below the minimum, so Halogen refuses it. The minimum is only skipped when a request leaves the field out or sends `null`.
+If nothing is checked, the form sends an empty list, and the server refuses it when there is a minimum. The minimum is only skipped when a request leaves the field out or sends `null`.
 
 ### Limiting the size of a request
 
-To protect your server, Halogen refuses a request that sends more than 500 values for the field. It checks this before any other rule. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`] method:
+By default, the server refuses a request with more than 500 values for the field. You may change this number using the :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/max-items-for-processing]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -151,7 +151,7 @@ Sometimes you want to show an option without letting anyone check it. You may do
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/7]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen checks this on the server too, so nobody can submit the value by hand.
+The server refuses a disabled option too.
 
 :::rust
 Your function runs for each request. Its second argument gives you the user and their language, so you may disable an option for some people only.
@@ -162,7 +162,7 @@ Your function runs for each request. You may read the user from its context, so 
 :::
 
 :::php
-If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It receives each value as text and runs for each request.
+If the answer depends on the user, pass a function to `disabledOptionsUsing` instead. It runs for each request and receives each value as text.
 :::
 
 ## Adding descriptions
@@ -185,20 +185,20 @@ By default, the options are stacked. You may split them into columns using the :
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/columns]{meta='title="app/Admin/CustomerResource.php"'}
 
-Halogen shows fewer columns when the form is too narrow for them.
+If the form is too narrow, the list shows fewer columns.
 
 ### Changing the columns with the width [#responsive-columns]
 
 :::rust
-If you would like to choose the number for each width yourself, pass a `Responsive` value. This list has one column, and three once its container is at least `Md` wide:
+To choose the number of columns for each width yourself, pass a `Responsive` value. This list has one column, and three once the space around it is at least `Md` wide:
 :::
 
 :::go
-If you would like to choose the number for each width yourself, use the `ResponsiveColumns` method. This list has one column, and three once its container is at least `MD` wide:
+To choose the number of columns for each width yourself, use the `ResponsiveColumns` method. This list has one column, and three once the space around it is at least `MD` wide:
 :::
 
 :::php
-If you would like to choose the number for each width yourself, pass an array of sizes. This list has one column, and three once its container is at least `md` wide:
+To choose the number of columns for each width yourself, pass an array of sizes. This list has one column, and three once the space around it is at least `md` wide:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/9]{meta='title="src/admin/resources/customers.rs" preview="The three newsletters side by side in one row."'}
@@ -207,9 +207,11 @@ If you would like to choose the number for each width yourself, pass an array of
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/9]{meta='title="app/Admin/CustomerResource.php"'}
 
+The layout page lists [how wide each size is](layout.md#container-sizes).
+
 ### Filling the columns from top to bottom
 
-By default, the options fill each row from the start. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
+By default, the options fill each row before the next. You may fill the first column before the second using the :rust[`grid_direction`]:go[`GridDirection`]:php[`gridDirection`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/grid-direction]{meta='title="src/admin/resources/customers.rs" preview="New arrivals above Offers in the first column, with Back in stock in the second."'}
 
@@ -219,7 +221,7 @@ By default, the options fill each row from the start. You may fill the first col
 
 ## Choosing related records
 
-If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and the column to show as the label to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]:php[`CheckboxList::belongsToMany`]. You may also add a search box using the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
+If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and the column to show as the label to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]:php[`CheckboxList::belongsToMany`]. This example also has a search box, which you add using the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/10]{meta='title="src/admin/resources/products.rs" preview="Six tags in columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked."'}
 
@@ -227,19 +229,19 @@ If your options are records in a many-to-many relationship, you may show a check
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/10]{meta='title="app/Admin/ProductResource.php"'}
 
-When the form is saved, Halogen adds and removes rows in the join table to match the checked boxes. The records come from the related model's resource, so register that resource in your panel.
+When the form is saved, Halogen adds and removes rows in the join table to match the checked boxes. The related model needs a resource in the same panel, and the list offers the records of that resource.
 
-The search runs in the browser and looks at the labels. It works with any checkbox list, not only with related records.
+The search looks at the labels, in the browser. You may add it to any checkbox list.
 
 :::warning
 The list shows the first 50 records, in the order of their labels. If you have more, use a [relationship select](relationship-select.md#many-to-many-relationships), which searches all of them.
 :::
 
-A list of related records doesn't take fixed options or disabled options.
+You can't add your own options to a list of related records, or disable some of them.
 
 ## Loading and saving the options yourself [#store-related-values]
 
-Sometimes neither a column nor a relationship holds the checked values. For example, you may keep them in a table that another package manages. In that case, you may write a [related value](../customization/custom-components.md), which loads the options and saves the choice.
+Sometimes neither a column nor a relationship holds the checked values. For example, another package may keep them in a table of its own. You may then write a [related value](../customization/custom-components.md), which loads the options and saves the choice.
 
 :::rust
 Implement `RelatedValue` for your type, set `OPTIONS` to `true` and return the options from its `options` method. Then pass a name and your type to `CheckboxList::related`:
@@ -261,29 +263,29 @@ Extend `RelatedValue`, implement the `OffersOptions` interface and return the op
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/related]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[`load`]:go[`Load`]:php[`load`] returns the saved values of each record, and :rust[`save`]:go[`Save`]:php[`save`] receives the values that your team checked. Halogen saves them in the same transaction as the record, so a failure undoes both.
+The :rust[`load`]:go[`Load`]:php[`load`] method returns the saved values of each record, and :rust[`save`]:go[`Save`]:php[`save`] receives the values that your team checked. Halogen saves them in the same transaction as the record, so a failure undoes both.
 
-The options can differ for each record and user. In this example, only an admin can add the "On sale" tag.
+The options may differ for each record and user. In this example, only an admin can add the "On sale" tag.
 
 :::rust
-Build the list with `RelatedOptions::new`. Add options with its `options` method, and add options under a heading with `group`. Each one is a `RelatedOption::new` with a value and a label. You may give it a line of text with `description`, or stop anyone from checking it with `disabled`.
+Build the list with `RelatedOptions::new`. Add options with its `options` method, and options under a heading with `group`. Each one is a `RelatedOption::new` with a value and a label. You may add a line of text with `description`, or stop anyone from checking it with `disabled`.
 :::
 
 :::go
-`Options` returns a `schema.CheckboxListOptions`. Its `Options` field holds the options, and its `OptionGroups` field holds the ones under a heading. You may give an option a line of text with its `Description` field. To stop anyone from checking an option, add its value to `DisabledOptions`.
+`Options` returns a `schema.CheckboxListOptions`. Its `Options` field holds the options, and its `OptionGroups` field holds those under a heading. You may add a line of text to an option with its `Description` field. To stop anyone from checking an option, add its value to `DisabledOptions`.
 :::
 
 :::php
-Build the list with `Options::make`. It takes labels by value, or options from `Option::make`. Add options under a heading with `group`. You may give an option a line of text with `description`, or stop anyone from checking it with `disabled`.
+Build the list with `Options::make`. It takes labels by value, or options from `Option::make`. Add options under a heading with `group`. You may add a line of text to an option with `description`, or stop anyone from checking it with `disabled`.
 :::
 
-If a value isn't offered or is disabled, nobody can add it. A record that already holds the value may keep it. Halogen checks this first, then calls the :rust[`check`]:go[`Check`]:php[`check`] method of your type, if you wrote one.
+Nobody can add a value that is disabled or that you don't offer, but a record that already holds it may keep it. The server checks this first, then calls the :rust[`check`]:go[`Check`]:php[`check`] method of your type, if you wrote one.
 
 These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions` and `DisabledOptionsFunc`]:php[`options`, `optionGroups`, `descriptions` and `disabledOptionsUsing`] don't apply to them.
 
 ## Available methods
 
-This table lists every method on this page. A checkbox list also has the [methods that all fields share](fields.md).
+A checkbox list also has the [methods that all fields share](fields.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

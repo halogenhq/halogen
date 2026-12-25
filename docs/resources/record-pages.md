@@ -12,9 +12,9 @@ filament: getRecordSubNavigation
 
 ## Introduction
 
-A record has a View page and an Edit page. You may add more pages under the same record, each with its own URL and permission. For example, a **Stock** page may let the whole team count a product's stock, although only an admin edits the product.
+A record has a View page and an Edit page. You may add more pages for it, each with its own address and permission. For example, a **Stock** page may let the whole team count a product's stock, although only an admin edits the product.
 
-The links to a record's pages are its sub-navigation. This page shows how to add three kinds of link:
+The links to a record's pages are its sub-navigation. You may add three kinds of link:
 
 - a form for one task
 - a table of related records
@@ -22,7 +22,7 @@ The links to a record's pages are its sub-navigation. This page shows how to add
 
 ## Adding a page with a form [#add-a-record-page]
 
-A record page has a form of its own. Describe the form's data with a :rust[struct]:go[struct]:php[class], since it often differs from the model. :rust[Then name the resource and the title in `#[halogen::page]` and implement `RecordPage`:]:go[Then name the resource and the title using `NewRecordPage`:]:php[Then name that class in `$data` and extend `RecordFormPage`:]
+A record page has a form of its own. Describe the data of the form with a :rust[struct]:go[struct]:php[class], since it often differs from the model. :rust[Then name the resource and the title in `#[halogen::page]` and implement `RecordPage`:]:go[Then name the resource and the title using `NewRecordPage`:]:php[Then name that class in `$data` and extend `RecordFormPage`:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/pages/stock.rs" preview="The form of the Stock page, with a field for the number of units."'}
 
@@ -34,9 +34,9 @@ A record page has a form of its own. Describe the form's data with a :rust[struc
 
 The page has three parts:
 
-- :rust[`components`]:go[`Form`]:php[`form`] builds the form with the usual [fields](../forms/fields.md).
+- :rust[`components`]:go[`Form`]:php[`form`] builds the form from the usual [fields](../forms/fields.md).
 - :rust[`mount`]:go[`MountFunc`]:php[`mount`] reads the current values from the record when the page opens.
-- :rust[`submit`]:go[`SubmitFunc`]:php[`submit`] receives the validated data and writes it. It returns the message to show.
+- :rust[`submit`]:go[`SubmitFunc`]:php[`submit`] receives the validated data, writes it and returns the message to show.
 
 :::rust
 If you leave out `submit`, the form is read-only.
@@ -47,16 +47,18 @@ If you return no message, your team sees "Saved". If you leave out `SubmitFunc`,
 :::
 
 :::php
-If you return `null`, your team sees "Saved". To show a form that is read-only, extend `RecordPage`, which has no `submit`.
+If you return `null`, your team sees "Saved". For a read-only form, extend `RecordPage`, which has no `submit`.
+
+The `submit` method runs in a transaction, with the record locked.
 :::
 
 Like the Edit page, a record page refuses to save over [someone else's change](editing-records.md#stale-saves).
 
-The resource's save hooks don't run here, because the page writes the record itself. The change still dispatches [`RecordUpdated`](../reference/events.md).:rust[ It also appears in the [activity log](activity-log.md), unless the resource turns the log off.]:go[ It also appears in the [activity log](activity-log.md), unless the resource turns the log off.]:php[ `submit` runs in a transaction, with the record locked.]
+The page writes the record itself, so the resource's save hooks don't run. The change still dispatches [`RecordUpdated`](../reference/events.md) and appears in the [activity log](activity-log.md), unless the resource turns the log off.
 
 ### Adding the page to the sub-navigation
 
-A page opens only after you add it to the resource. Use :rust[`record_sub_navigation`]:go[`RecordSubNavigation`]:php[`recordSubNavigation`] to list the record's pages in the order you want:
+A page only opens once you add it to the resource. List the record's pages in the order you want using the :rust[`record_sub_navigation`]:go[`RecordSubNavigation`]:php[`recordSubNavigation`] method:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/register]{meta='title="src/admin/resources/products.rs"'}
 
@@ -64,11 +66,11 @@ A page opens only after you add it to the resource. Use :rust[`record_sub_naviga
 
 ::include[../../php/examples/shop/docs/app/RecordPages/ProductResource.php#resources/record-pages/register]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`view`]:go[`View`]:php[`view`] and :rust[`edit`]:go[`Edit`]:php[`edit`] to include the two standard pages. :rust[`page`]:go[`Page`]:php[`page`] adds a page of your own, and :rust[`resource`]:go[`Resource`]:php[`resource`] adds the list of a [nested resource](nested-resources.md#linking-from-the-parents-pages). A user only sees the links they may open.
+:rust[`view`]:go[`View`]:php[`view`] and :rust[`edit`]:go[`Edit`]:php[`edit`] are the two standard pages. :rust[`page`]:go[`Page`]:php[`page`] adds a page of your own, and :rust[`resource`]:go[`Resource`]:php[`resource`] adds the list of a [nested resource](nested-resources.md#linking-from-the-parents-pages). Users only see the links they may open.
 
 ### Deciding who can open and save a page
 
-By default, a user who can view the record can open the page. A user who can update the record can save it. The Stock page asks for its own `restock` ability in both cases, so your team can count stock without permission to update the product:
+By default, a user who can view the record can open the page, and a user who can update the record can save it. You may ask for another ability. Here the policy has a `restock` ability, so your team can count stock without permission to update the product:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/policy]{meta='title="src/policies/stock_policy.rs"'}
 
@@ -76,17 +78,17 @@ By default, a user who can view the record can open the page. A user who can upd
 
 ::include[../../php/examples/shop/docs/app/RecordPages/ProductPolicy.php#resources/record-pages/policy]{meta='title="app/Policies/ProductPolicy.php"'}
 
-The page checks this ability through :rust[`policy`]:go[`VisibleFor`]:php[`ability`] when it opens, and through :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`] when it saves. Opening it always asks for permission to view the product too.
+:rust[`policy`]:go[`VisibleFor`]:php[`ability`] names the ability that opens the page, and :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`] names the one that saves it. To open the page, a user must also be able to view the product. If they may open it but not save it, the form is read-only.
 
 :::rust
 The `policy` argument writes the page's `authorize` function for you. If a policy isn't enough, leave it out and implement `authorize` yourself.
 :::
 
-If a user may open the page but not save it, they see the form read-only.
-
 ### Changing the name, URL and width
 
-:rust[By default, the URL comes from the name of the page's type, so `StockPage` is at `stock`. The title is the text of the link.]:go[By default, the title gives the page its URL and the text of its link.]:php[By default, the URL and the title come from the name of the page's class, so `StockPage` is at `stock` and called Stock. The title is also the text of the link.] You may change each part, along with the icon and the width of the content:
+:rust[By default, the URL comes from the name of the page's type, so `StockPage` is at `stock`. The title is the text of the link.]:go[By default, the title gives the page its URL and the text of its link.]:php[By default, the URL and the title come from the name of the page's class, so `StockPage` is at `stock` and called Stock. The title is also the text of the link.]
+
+You may change each part, along with the icon and the width of the content:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/names]{meta='title="src/admin/pages/search.rs"'}
 
@@ -100,7 +102,7 @@ To change the text of the save button, :rust[return it from `submit_label`, whic
 
 ### Writing the heading
 
-By default, the heading is the page's title. You may write one from the record and the form's data using :rust[`heading`]:go[`HeadingFunc`]:php[`heading`]:
+By default, the heading is the page's title. You may build one from the record and the form's data using the :rust[`heading`]:go[`HeadingFunc`]:php[`heading`] method:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/heading]{meta='title="src/admin/pages/search.rs"'}
 
@@ -110,7 +112,7 @@ By default, the heading is the page's title. You may write one from the record a
 
 ### Linking to the page
 
-:rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`]:php[Pass the record to the page's `url`] to link to it from an action or a notification:
+To link to the page from an action or a notification, pass the record to the page's :rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`]:php[Pass the record to the page's `url`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/url]{meta='title="src/admin/links.rs"'}
 
@@ -130,11 +132,9 @@ A page's form may use relationship selects and file uploads. This **Shelf** page
 
 ::include[../../php/examples/shop/docs/app/RecordPages/Shelf/ShelfPage.php#resources/record-pages/2]{meta='title="app/Admin/ShelfPage.php"'}
 
-The form's data isn't a table, so a unique rule must name the column to check. Use :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`] for that. It ignores the product you're editing.
-
-An uploaded file belongs to this page and this field. Another form can't save it, so your team has to upload it again there.
-
-To fill the category select, register a resource for categories in the panel. The options then follow that resource's scope and policy.
+- **Unique values**: the form's data isn't a table, so name the column to check using the :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`] method. It ignores the product you're editing.
+- **Uploads**: an uploaded file belongs to this page and this field. Another form can't save it.
+- **Relationship selects**: register a resource for the related model in the panel. The options follow that resource's scope and policy.
 
 The form can't call the server while your team types. If you use any of these, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's test fails]:
 
@@ -145,7 +145,7 @@ The form can't call the server while your team types. If you use any of these, :
 
 ## Showing related records on their own page [#show-a-manager-on-its-own-page]
 
-A [relation manager](managing-relationships.md) usually sits below the record's form. If a customer has many orders, you may give the table a page of its own using :rust[`relation`]:go[`Relation`]:php[`relation`]:
+A [relation manager](managing-relationships.md) usually sits below the record's form. If a customer has many orders, you may give the table a page of its own using the :rust[`relation`]:go[`Relation`]:php[`relation`] method:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/4]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -153,13 +153,13 @@ A [relation manager](managing-relationships.md) usually sits below the record's 
 
 ::include[../../php/examples/shop/docs/app/RecordPages/Orders/CustomerResource.php#resources/record-pages/4]{meta='title="app/Admin/CustomerResource.php"'}
 
-The orders of customer 12 are then at `/admin/customers/12/orders`. The last part is the relation's name with dashes, so :rust[`support_tickets`]:go[`support_tickets`]:php[`supportTickets`] becomes `support-tickets`. To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there.
+The orders of customer 12 are then at `/admin/customers/12/orders`. The last part is the relation's name with dashes, so :rust[`support_tickets`]:go[`support_tickets`]:php[`supportTickets`] becomes `support-tickets`.
 
-If the manager has :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`], the page follows it. A customer without the manager has no link to the page, and opening its address answers `404`.
+To open the page, a user needs permission to view the customer and to list orders. The orders' policy decides what they can change there. If the manager's :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`] hides it for a customer, the page has no link and its address answers `404`.
 
 ### Linking to the related records
 
-Use the resource's :rust[`relation_url`]:go[`RelationURL`]:php[`relationUrl`] to link to this page from an action or a notification. Pass :rust[the manager as a type and the customer's route key]:go[the customer and the manager]:php[the customer and the manager's class]:
+To link to this page from an action or a notification, use the resource's :rust[`relation_url`]:go[`RelationURL`]:php[`relationUrl`] method. Pass :rust[the manager as a type and the customer's route key]:go[the customer and the manager]:php[the customer and the manager's class]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/relation-url]{meta='title="src/admin/links.rs"'}
 
@@ -179,7 +179,7 @@ If the resource has no page for the manager, you get an exception.
 
 ## Moving the sub-navigation
 
-By default, the links appear in a column before the content. You may move them for every record in the panel using :rust[`sub_navigation_position`]:go[`SubNavigationPosition`]:php[`subNavigationPosition`]:
+By default, the links are in a column before the content. You may move them for every record in the panel using the :rust[`sub_navigation_position`]:go[`SubNavigationPosition`]:php[`subNavigationPosition`] method:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/5]{meta='title="src/admin/mod.rs"'}
 
@@ -187,7 +187,7 @@ By default, the links appear in a column before the content. You may move them f
 
 ::include[../../php/examples/shop/docs/app/RecordPages/Snippets.php#resources/record-pages/5]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-`Top` shows the links as tabs above the content, which suits a short row. `End` places the column after the content.
+`Top` shows the links as tabs above the content, which suits a short list. `End` puts the column after the content.
 
 ## Available methods
 

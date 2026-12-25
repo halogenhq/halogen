@@ -18,7 +18,7 @@ api:
 
 ## Introduction
 
-An access token lets a script or an AI app work as one of your users, without their password. A user creates it on their profile page, chooses what it may do, and can revoke it at any time. You turn tokens on using the panel's :rust[`access_tokens`]:go[`AccessTokens`]:php[`accessTokens`] method. In this example, they work on the [MCP server](mcp-server.md):
+An access token lets a script or an AI app work as one of your users, without their password. The user creates it on their profile page, chooses what it may do and may revoke it at any time. To accept tokens, call the panel's :rust[`access_tokens`]:go[`AccessTokens`]:php[`accessTokens`] method. Here, they work on the [MCP server](mcp-server.md):
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
 
@@ -26,17 +26,17 @@ An access token lets a script or an AI app work as one of your users, without th
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The same tokens also work on the [HTTP API](http-api.md), if the panel has one. The program sends the token in the `Authorization` header of each request:
+If the panel has an [HTTP API](http-api.md), the same tokens work there. A program sends its token in the `Authorization` header of each request:
 
 ```sh
 curl -H "Authorization: Bearer $SHOP_TOKEN" https://shop.example.com/admin/api/orders
 ```
 
-For an AI app that your team connects from its own settings, [OAuth](oauth.md) is easier. The user doesn't have to copy anything. You may offer both.
+For an AI app that your team connects from the app's own settings, [OAuth](oauth.md) is easier, because the user has nothing to copy. You may offer both.
 
 ## Setting up the table
 
-:rust[This command writes what you need]:go[This command writes what you need]:php[Halogen keeps its tokens with Laravel Sanctum. These commands install it and create the tables you need] to store tokens and the clients of [OAuth](oauth.md):
+:rust[This command writes the tables for]:go[This command writes the tables for]:php[Halogen keeps its tokens with Laravel Sanctum. These commands install it and create the tables for] tokens and for the apps that connect through [OAuth](oauth.md):
 
 :::rust
 ```sh
@@ -59,11 +59,11 @@ php artisan migrate
 :::
 
 :::rust
-It writes the models and their migrations. Run `laravel migrate`, then pass the token model to the panel's `access_tokens` method:
+You get the models and their migrations. Run `laravel migrate`, then pass the token model to the panel's `access_tokens` method:
 :::
 
 :::go
-It writes the migrations. Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
+You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
 :::
 
 ::include[../../rust/examples/shop/src/models/access_token.rs#integrations/access/2]{meta='title="src/models/access_token.rs"'}
@@ -71,14 +71,14 @@ It writes the migrations. Add the lines it prints to `All` in `database/migratio
 ::include[../../go/examples/shop/database/migrations/ai_access.go#integrations/access/2]{meta='title="database/migrations/create_access_tokens_table.go"'}
 
 :::rust
-If your user model isn't `crate::models::User`, name it with `#[access_token(user = ...)]` on the model.
+If your user model isn't `crate::models::User`, name it with `#[access_token(user = ...)]` on the token model.
 :::
 
-The table never holds the token itself, only a hash of it. The time of the last use is updated at most once a minute.
+The table holds a hash of each token, never the token itself. The time of the last use is saved at most once a minute.
 
 ## Letting users create tokens [#let-users-create-tokens]
 
-Users manage their tokens on their own [profile page](../users/profile.md). Add the section to its form using :rust[`AiAccess::new`]:go[`form.NewAIAccess`]:php[`AiAccess::make`]:
+Users manage their tokens on their [profile page](../users/profile.md). To add this section to its form, use :rust[`AiAccess::new`]:go[`form.NewAIAccess`]:php[`AiAccess::make`]:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs" preview="A profile form with a name and an AI access section, which lists a token of the warehouse script and the connected client Claude, each with a Revoke button, beside a New token button."'}
 
@@ -86,11 +86,11 @@ Users manage their tokens on their own [profile page](../users/profile.md). Add 
 
 ::include[../../php/examples/shop/docs/app/Integrations/ProfilePage.php#integrations/access/4]{meta='title="app/Admin/Pages/ProfilePage.php"'}
 
-**New token** asks for a name, what the token may do, the resources it may reach and when it expires. In a panel with tenants, the user also chooses the tenants. Only what this user may do is offered, and any other choice is refused with a `422`. If they haven't entered their password recently, Halogen asks for it first.
+**New token** asks for a name, what the token may do, the resources it may reach and when it expires. In a panel with tenants, the user also chooses the tenants. The form offers only what this user may do, and any other choice is refused with a `422`. If the user hasn't entered their password recently, Halogen asks for it first.
 
-The token is shown once, right after it is created. The user must copy it then, because nobody can read it again.
+The token appears once, right after it is created. The user must copy it then, because nobody can read it again.
 
-The section also lists the AI apps the user connected through [OAuth](oauth.md), and shows the address of the MCP server if the panel has one. If the panel has neither tokens nor OAuth, the section stays empty.
+The section also lists the AI apps the user connected through [OAuth](oauth.md). If the panel has an MCP server, it shows the server's address. The section is empty in a panel that has neither tokens nor OAuth.
 
 ## Choosing what a token may do
 
@@ -103,16 +103,16 @@ A token has one or more scopes:
 | `delete` | :rust[`Scope::Delete`]:go[`ai.ScopeDelete`]:php[`AiScope::Delete`] | Delete records |
 | `actions` | :rust[`Scope::Actions`]:go[`ai.ScopeActions`]:php[`AiScope::Actions`] | Run actions |
 
-A scope covers every resource unless the user limits it to some. A program that asks for more gets a `403`, and the answer names the scope it lacks.
+A scope covers every resource unless the user limits it to some. If a program asks for more, it gets a `403` that names the missing scope.
 
-A scope never gives a user more than they already have. If staff may not delete orders, a token with `delete` can't delete them either. Your resources must also [open the operation to AI](resource-access.md) or [to scripts](http-api.md#opening-a-resource).
+A scope never gives a user more than they already have. If staff may not delete orders, a token with `delete` can't delete them either. Your resource must also open the operation [to AI](resource-access.md) or [to scripts](http-api.md#opening-a-resource).
 
-The profile page offers `write`, `delete` and `actions` when the user may use them:
+The profile page offers `write`, `delete` and `actions` to the users who can make use of them:
 
-- A user who may create records in a resource gets each of these scopes that the resource opens.
-- For any other user, Halogen asks your policy about the 100 latest records that they can reach. They get `write` if they may update one of them, `delete` if they may delete one, and `actions` if they may run an opened action.
+- A user who may create records in a resource is offered each of these scopes that the resource opens.
+- For any other user, Halogen asks your policy about the 100 latest records they can reach. It offers `write` if they may update one of them, `delete` if they may delete one, and `actions` if they may run an opened action.
 
-In a panel with tenants, a record of any of the user's tenants counts. A user who may do none of this gets `read`.
+In a panel with tenants, a record of any of the user's tenants counts. A user who may do none of this is offered `read`.
 
 ### Creating a token in code [#creating-a-token-in-code]
 
@@ -125,8 +125,8 @@ You may also create a token without the profile page, for example in a command t
 ::include[../../php/examples/shop/docs/app/Integrations/CreateWarehouseToken.php#integrations/access/create]{meta='title="app/Console/Commands/CreateWarehouseToken.php"'}
 
 :::rust
-- `AccessTokens::of` opens the store that your model keeps, and `create` names the panel, the user and the token.
-- `grant` sets what the token may do. A token without any scope is refused.
+- `AccessTokens::of` opens the store of your token model. Its `create` method takes the panel, the user and the token.
+- `grant` sets what the token may do. A token without a scope is refused.
 - `expires_in` sets how long it lasts. By default, it lasts as long as the panel allows.
 - `plain_text` returns the token to hand over, and `into_token` returns its details, such as its ID.
 :::
@@ -134,18 +134,18 @@ You may also create a token without the profile page, for example in a command t
 :::php
 - `create` takes the panel's ID, the user, a name, the grant and the time when the token expires.
 - The grant sets what the token may do.
-- Without a time, the token lasts for 30 days, or for your limit if that is shorter.
+- If you pass no time, the token lasts for 30 days, or for your limit if that is shorter.
 - `plainText` is the token to hand over. Its details, such as its ID, are in `token`.
 :::
 
 :::go
 - `Create` takes the panel, the ID of the user and the options.
-- `Grant` sets what the token may do. A token without any scope is refused.
+- `Grant` sets what the token may do. A token without a scope is refused.
 - `ExpiresIn` sets how long it lasts. By default, it lasts as long as the panel allows.
 - `PlainText` returns the token to hand over. Its details, such as its ID, are fields of the same value.
 :::
 
-The plain text is only available here, so hand it over at once and never write it to a log.
+You can read the plain text only here. Hand it over at once and never write it to a log.
 
 :::go
 The second argument is the panel's path. If the panel has a domain, put it before the path, as in `shop.example.com/admin`.
@@ -153,7 +153,7 @@ The second argument is the panel's path. If the panel has a domain, put it befor
 
 ### Building a grant
 
-What a token may do is called a grant. You build one from scopes with :rust[`Grant::new`]:go[`ai.NewGrant`]:php[`Grant::make`], and limit it to some resources with :rust[`only`]:go[`Only`]:php[`only`]:
+A grant says what a token may do. You build one from scopes with :rust[`Grant::new`]:go[`ai.NewGrant`]:php[`Grant::make`], and limit it to some resources with :rust[`only`]:go[`Only`]:php[`only`]:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/3]{meta='title="src/admin/ai_access.rs"'}
 
@@ -161,7 +161,7 @@ What a token may do is called a grant. You build one from scopes with :rust[`Gra
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/3]{meta='title="app/Ai/Grants.php"'}
 
-If the scopes don't all cover the same resources, :rust[list them one by one]:go[list them one by one]:php[build a grant for each and join them using the `with` method]. This grant may read everything, but write only orders:
+If the scopes don't all cover the same resources, :rust[list them one by one]:go[list them one by one]:php[build a grant for each and join them with the `with` method]. This grant may read everything, but write only orders:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/mixed-scopes]{meta='title="src/admin/ai_access.rs"'}
 
@@ -169,7 +169,7 @@ If the scopes don't all cover the same resources, :rust[list them one by one]:go
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/mixed-scopes]{meta='title="app/Ai/Grants.php"'}
 
-[OAuth](oauth.md) writes the same grant as `read write:orders`.:rust[ You may also build it from such a text, with `"read write:orders".parse::<Grant>()`.]:go[ You may also build it from such a text, with `ai.ParseGrant`.]
+In [OAuth](oauth.md), the same grant is written as `read write:orders`.:rust[ You may also build it from such a text, with `"read write:orders".parse::<Grant>()`.]:go[ You may also build it from such a text, with `ai.ParseGrant`.]
 
 :::rust
 To look at a grant, for example in a listener, use these methods:
@@ -203,7 +203,7 @@ A listener gets the same grant as text. The `abilities` of its [event](#followin
 
 ### Limiting a token to some tenants
 
-In a [panel with tenants](../users/tenancy.md), a token works in every tenant the user belongs to, even those they join later. You may limit it using the :rust[`only_tenants`]:go[`OnlyTenants`]:php[`onlyTenants`] method:
+In a [panel with tenants](../users/tenancy.md), a token works in every tenant the user belongs to, even those they join later. To limit it, use the :rust[`only_tenants`]:go[`OnlyTenants`]:php[`onlyTenants`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/only-tenants]{meta='title="src/admin/ai_access.rs"'}
 
@@ -211,15 +211,15 @@ In a [panel with tenants](../users/tenancy.md), a token works in every tenant th
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/only-tenants]{meta='title="app/Ai/Grants.php"'}
 
-In any other tenant, the program gets a `404`. The grant remembers the tenant itself, so it doesn't follow an address that another tenant takes over.
+In any other tenant, the program gets a `404`. The grant remembers the tenant and not its address. If another tenant takes over the address, the token doesn't work there.
 
 :::go
-If you only have the IDs of the tenants, use `OnlyTenantIDs`.
+If you only have the IDs of the tenants, use `OnlyTenantIDs`. It takes them as a grant's `Tenants` method returns them.
 :::
 
 ### One panel for each token [#token-panel]
 
-A token only works in the panel where it was created, even if two panels share the table. Another panel answers with a `401`, and doesn't list the token on its profile page. The `panel` column holds :rust[the panel's path, such as `/admin`, after its domain if it has one]:go[the panel's path, such as `/admin`, after its domain if it has one]:php[the panel's ID, such as `admin`].
+A token works only in the panel where it was created, even if two panels share the table. Another panel answers with a `401`, and doesn't list the token on its profile page. The `panel` column holds :rust[the panel's path, such as `/admin`, after its domain if it has one]:go[the panel's path, such as `/admin`, after its domain if it has one]:php[the panel's ID, such as `admin`].
 
 :::warning
 If you :rust[move a panel to another path or domain]:go[move a panel to another path or domain]:php[change the ID of a panel], its tokens stop working. Update the `panel` column at the same time, or ask your users to create other tokens.
@@ -227,9 +227,11 @@ If you :rust[move a panel to another path or domain]:go[move a panel to another 
 
 ## Changing the lifetime and prefix
 
-By default, a token lasts 90 days at most. You may change this limit using the :rust[`max_token_lifetime`]:go[`MaxLifetime`]:php[`maxTokenLifetime`] method. The profile page offers 7, 30 and 90 days, and leaves out those above your limit. If your limit is below 7 days, it offers the limit itself. It suggests 30 days, or the longest it offers. The first example on this page allows 30 days.
+By default, a token lasts 90 days at most. To change this limit, use the :rust[`max_token_lifetime`]:go[`MaxLifetime`]:php[`maxTokenLifetime`] method. The first example on this page allows 30 days.
 
-Each token starts with `halogen_`:rust[. If you choose a prefix of your own with `token_prefix`, a tool that looks for leaked secrets can recognize your tokens. The tokens that already exist keep working.]:go[. If you choose a prefix of your own with `Prefix`, a tool that looks for leaked secrets can recognize your tokens. The tokens that already exist keep working.]:php[ and ends with a checksum, so a tool that looks for leaked secrets can recognize it.]
+The profile page offers 7, 30 and 90 days, and leaves out those above your limit. If your limit is below 7 days, it offers the limit itself. It suggests 30 days, or the longest time it offers.
+
+Each token starts with `halogen_`:rust[. With `token_prefix`, you may choose a prefix of your own, which a tool that looks for leaked secrets can recognize. The tokens that already exist keep working.]:go[. With `Prefix`, you may choose a prefix of your own, which a tool that looks for leaked secrets can recognize. The tokens that already exist keep working.]:php[ and ends with a checksum, so a tool that looks for leaked secrets can recognize it.]
 
 :::rust
 Both are methods of `Mcp`, so you set them where you turn on the MCP server. A panel with only an HTTP API uses the defaults.
@@ -241,13 +243,13 @@ Both are methods of the store that `ai.NewAccessTokens` returns.
 
 ## Revoking a token
 
-When a user chooses **Revoke** on their profile, the token stops working at the next request. A [queued action](../actions/queued-actions.md) that the token already started still runs, as long as the user has access.
+When a user chooses **Revoke** on their profile, the token stops working at the next request. A [queued action](../actions/queued-actions.md) that it already started still runs, as long as the user has access.
 
-A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) ends all of a user's tokens. Changing the password on the profile keeps them.
+A [password reset](../users/password-reset.md#access-tokens-and-connected-apps) ends all of a user's tokens. If the user changes their password on the profile page, the tokens keep working.
 
 ### Letting an admin revoke tokens
 
-An admin may need to do this for someone who left. Add the ability to the policy of your users, which denies it by default:
+When someone leaves, an admin may need to revoke their tokens. Nobody may do this until you add the ability to the policy of your users:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/7]{meta='title="src/policies/user.rs"'}
 
@@ -263,7 +265,7 @@ The ability belongs to the policy of the resource that lists your users. Until y
 
 ### Revoking tokens in code
 
-To end someone's access when they leave, list their tokens and revoke each one:
+To end someone's access in code, list their tokens and revoke each one:
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/revoke]{meta='title="src/admin/ai_access.rs"'}
 
@@ -271,14 +273,14 @@ To end someone's access when they leave, list their tokens and revoke each one:
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/revoke]{meta='title="app/Ai/RevokeTokens.php"'}
 
-:rust[`tokens`]:go[`List`]:php[The query of `of`] returns the tokens that weren't revoked, the latest first, including expired ones. :rust[To leave those out, check `is_active`.]:go[To leave those out, check `ExpiresAt`.]:php[To leave those out, add a condition on `expires_at`.]
+:rust[`tokens`]:go[`List`]:php[The query of `of`] returns the tokens that weren't revoked, the latest first. Expired ones are included. :rust[To leave those out, check `is_active`.]:go[To leave those out, check `ExpiresAt`.]:php[To leave those out, add a condition on `expires_at`.]
 
 :::rust
-To find out whose token you received, for example in a route of your own, use `authenticate`. It only accepts a token that works in the panel you name.
+To find out whose token you received, for example in a route of your own, use `authenticate`. It accepts only a token that works in the panel you name.
 :::
 
 :::go
-To find out whose token you received, for example in a route of your own, use `Authenticate`. It only accepts a token that works in the panel you name.
+To find out whose token you received, for example in a route of your own, use `Authenticate`. It accepts only a token that works in the panel you name.
 :::
 
 ### Cleaning up
@@ -287,7 +289,7 @@ Old tokens stay in the table until you clean up. The :rust[`laravel halogen:prun
 
 ## Following what happens
 
-Halogen dispatches an event when someone creates or revokes a token, or connects or disconnects an app. You may listen to them to keep a log or to warn your team:
+Halogen dispatches an event when someone creates or revokes a token, or connects or disconnects an app. Listen to these [events](../reference/events.md) to keep a log or to warn your team:
 
 | Event | When |
 |---|---|
@@ -296,11 +298,7 @@ Halogen dispatches an event when someone creates or revokes a token, or connects
 | :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives a connected app more than it had. |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](oauth.md#enterprise). |
 
-None of them holds the token itself.
-
-Creating or revoking a token in your own code dispatches the same events.
-
-See [events](../reference/events.md) for how to listen.
+No event holds the token itself. Creating or revoking a token in your own code dispatches the same events.
 
 ## Available methods
 

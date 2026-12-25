@@ -2143,8 +2143,9 @@ final class Declarations
         }
         $this->keys(self::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
         $this->keys(self::at($resource).": the create page's", $bound['createHeaderActions()'] ?? [], $save);
-        $this->keys(self::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], []);
-        $this->keys(self::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], $save);
+        $neighbours = $resource->hasRecordNavigation() && $resource->recordStore() === null ? ['j' => 'opens the next record', 'k' => 'opens the previous record'] : [];
+        $this->keys(self::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], $neighbours);
+        $this->keys(self::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], [...$save, ...$neighbours]);
         foreach ($bound['table() toolbarActions'] ?? [] as $action) {
             if ($action->own() !== null && $action->own()->keyBindings !== []) {
                 $this->problems[] = self::at($resource).": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";

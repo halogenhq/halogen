@@ -85,9 +85,8 @@ it('shows the record actions of the entries and the sections with their states',
     expect(data_get(shownIn($components, 'status'), 'suffixAction.action.name'))->toBe('publish')
         ->and(data_get(shownIn($components, 'status'), 'suffixAction.state'))->toBeArray()
         ->and(array_column((array) shownIn($components, 'Publishing')['headerActions'], 'action'))->toHaveCount(2)
-        // A published post has no publish action, and the link that has no URL shows nowhere.
-        ->and(data_get(shownIn($featured->inertiaProps('resource.infolist.components'), 'Publishing'), 'headerActions'))->toHaveCount(1)
-        ->and(data_get(shownIn($featured->inertiaProps('resource.infolist.components'), 'Publishing'), 'headerActions.0'))->not->toHaveKey('state')
+        // A published post has no publish action, and the link has no URL.
+        ->and(data_get(shownIn($featured->inertiaProps('resource.infolist.components'), 'Publishing'), 'headerActions', []))->toBe([])
         ->and($featured->inertiaProps('entryUrls'))->toBe([]);
 });
 

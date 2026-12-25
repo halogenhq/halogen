@@ -175,7 +175,7 @@ One owner for each concern:
 | Run | `assistant/run.rs` | `assistant_run.go` | The steps, the limits, and what each step sends | A provider's wire, how a tool works |
 | Approvals | `assistant/approvals.rs` | `assistant_approvals.go` | A proposal's one use | What it changes |
 | Store | `assistant/store.rs`, the host's models | `assistant/conversations.go`, `assistant/screens.go` | Rows, by owner and place | What a message says |
-| Stream | `assistant/stream.rs` | `assistant_stream.go` | A message's parts as the AI SDK's chunks, live or from its row | Tools, providers |
+| Stream | `assistant/stream.rs` | `internal/assistantstream` | A message's parts as the AI SDK's chunks, live or from its row | Tools, providers |
 | Screens | `screens/` | `screens_*.go` | A screen, resolved for one viewer | The assistant, a provider |
 | Core | `@halogenhq/core/assistant`, `/screens`, `/markdown` | the same | The stream's reader, a message's state, every request | A UI framework |
 | Renderer | `packages/react` | the same | Drawing | The rules |

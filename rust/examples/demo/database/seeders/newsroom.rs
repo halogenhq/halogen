@@ -342,7 +342,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     let config = laravel::config();
     let post_path = &config.section::<RedirectsConfig>().post_path;
     for post in published.iter().take(3) {
-        let to = format!("{post_path}{}", post.slug);
+        let to = format!("{post_path}{}/{}", forge.slug, post.slug);
         create!(Redirect {
             post_id: post.id,
             from_path: format!("{to}-first-look"),

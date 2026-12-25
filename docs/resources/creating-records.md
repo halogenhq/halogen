@@ -12,9 +12,9 @@ filament: CreateRecord
 
 ## Introduction
 
-When someone adds a customer from the list, Halogen opens the resource's form. The :rust[`create`]:go[`Create`]:php[`create`] ability on the [policy](../users/policies.md) decides who may add a customer. Halogen checks it again when the user submits the form.
+When someone adds a customer from the list, Halogen opens the resource's form. The policy's :rust[`create`]:go[`Create`]:php[`create`] ability decides who may do this. Halogen checks it when the page opens and again when the form is submitted.
 
-Use the :rust[`form`]:go[`Form`]:php[`form`] method to choose the fields. For example, a team taking calls may only need a name, an email address and a country:
+You may choose the fields using the :rust[`form`]:go[`Form`]:php[`form`] method. A team that takes calls may only need a name, an email address and a country:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/form]{meta='title="src/admin/resources/customers.rs" preview="A Create customer page with Name, Email and Country fields, an All customers link and a single Create button beside Cancel."'}
 
@@ -22,33 +22,27 @@ Use the :rust[`form`]:go[`Form`]:php[`form`] method to choose the fields. For ex
 
 ::include[../../php/examples/shop/docs/app/Pages/Creating/CustomerResource.php#resources/creating-records/form]{meta='title="app/Admin/CustomerResource.php"'}
 
-If the email address is already in use, the form shows an error beside it. You may set [defaults](../forms/fields.md) for fields or [fill them from a link](labels-and-urls.md#prefill).
+If the email address is already in use, the form shows an error beside it. You may give fields a [default value](../forms/fields.md) or [fill them from a link](labels-and-urls.md#prefill).
 
 ## Arranging the form
 
-By default, the form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) and the buttons stay at the bottom of the window. The bar also tells your team whether they have unsaved changes.
+By default, the form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form). The buttons stay at the bottom of the window, in a bar that also tells the user whether they have unsaved changes.
 
-For a short form like the one above, you may limit its width using :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`]. :rust[Use `without_sticky_form_actions` on the resource to put the buttons at the end of the form. Both settings also apply]:go[Use `WithoutStickyFormActions` on the resource to put the buttons at the end of the form. Both settings also apply]:php[The width also applies] when [editing a record](editing-records.md).
+The example above makes the form narrower using the :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`] method. To put the buttons at the end of the form instead, :rust[use `without_sticky_form_actions` on the resource]:go[use `WithoutStickyFormActions` on the resource]:php[return `false` from the `hasStickyFormActions` method of your resource]. Both settings also apply when [editing a record](editing-records.md).
 
 ### Adding a link above the form
 
-The Create page has no header actions by default. In the example above, :rust[`create_header_actions`]:go[`CreateHeaderActions`]:php[`createHeaderActions`] adds **All customers** so the user can check the list before entering another customer.
+The Create page has no header actions by default. You may add some using the :rust[`create_header_actions`]:go[`CreateHeaderActions`]:php[`createHeaderActions`] method. In the example above, **All customers** lets the user check the list before they enter another customer.
 
-The customer doesn't exist yet, so the link needs to work without a record. Use :rust[`ResourceUrlAction::new`]:go[`NewResourceURLAction`]:php[`UrlAction::make`] with :rust[`url_with`]:go[`URLFunc`]:php[`url`] to build it.:rust[ Pass it to `add_resource_url`.]
+The customer doesn't exist yet, so the link must work without a record. Create it using :rust[`ResourceUrlAction::new`]:go[`NewResourceURLAction`]:php[`UrlAction::make`] and build its address with :rust[`url_with`]:go[`URLFunc`]:php[`url`].:rust[ Pass it to `add_resource_url`.]
 
-You may also offer an [action](../actions/index.md) that runs on the resource.
+You may also add an [action](../actions/index.md) that runs on the resource.
 
 ## Creating several records in a row
 
-By default, **Create and add another** saves the record and clears the form for the next one.:rust[ It keeps the user on Create even if you choose a different destination after saving.]:go[ It keeps the user on Create even if you choose a different destination after saving.]
+The **Create and add another** button saves the record, clears the form and keeps the user on Create. It does this even if you choose a different page to open after saving.
 
-:::rust
-If your team usually adds one record at a time, use `without_create_another` on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):
-:::
-
-:::go
-If your team usually adds one record at a time, use `WithoutCreateAnother` on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):
-:::
+If your team usually adds one record at a time, you may remove this button using the :rust[`without_create_another`]:go[`WithoutCreateAnother`]:php[`withoutCreateAnother`] method on the table. It also works in a [simple resource](listing-records.md#simple-resources).
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -56,7 +50,7 @@ If your team usually adds one record at a time, use `WithoutCreateAnother` on th
 
 ## Choosing where to go after creation
 
-By default, Halogen opens the record for editing. To return to the list instead, use :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]:php[`createPageRedirect`]. The method receives the customer you just created:
+By default, Halogen opens the record for editing. To go somewhere else, use the :rust[`create_page_redirect`]:go[`CreatePageRedirectFunc`]:php[`createPageRedirect`] method. It receives the customer you just created. This example returns to the list:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/create-page-1]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -64,7 +58,7 @@ By default, Halogen opens the record for editing. To return to the list instead,
 
 ::include[../../php/examples/shop/docs/app/Pages/Redirect/CustomerResource.php#resources/pages/create-page-1]{meta='title="app/Admin/CustomerResource.php"'}
 
-To choose a default for every resource, use :rust[`resource_create_page_redirect`]:go[`ResourceCreatePageRedirect`]:php[`resourceCreatePageRedirect`] on the panel. This example opens View after creation and returns to the list after an edit:
+To choose a page for every resource, use the :rust[`resource_create_page_redirect`]:go[`ResourceCreatePageRedirect`]:php[`resourceCreatePageRedirect`] method on the panel. This example opens View after creation and returns to the list after an edit:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-2]{meta='title="src/admin/mod.rs"'}
 
@@ -72,11 +66,11 @@ To choose a default for every resource, use :rust[`resource_create_page_redirect
 
 ::include[../../php/examples/shop/docs/app/Pages/Redirect/AdminPanelProvider.php#resources/pages/edit-page-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The resource's choice takes precedence over the panel's default. If the user can't open the requested page, Halogen tries Edit, then View, then the list.
+A resource's own choice wins over the panel's. If the user can't open the page you chose, Halogen tries Edit, then View, then the list.
 
 ## Changing the confirmation
 
-By default, Halogen shows a success notification after creating a record. You may include the customer's name in your own [notification](../panels/notifications.md). :rust[Define this method in a separate `impl CustomerResource` block:]:go[For example, you may build the message in a function that takes the customer's name:]:php[For example, you may build the message in a method that takes the customer's name:]
+After creating a record, Halogen shows a success notification. You may write your own [notification](../panels/notifications.md), such as one with the customer's name. :rust[Define this method in a separate `impl CustomerResource` block:]:go[For example, you may build the message in a function that takes the customer's name:]:php[For example, you may build the message in a method that takes the customer's name:]
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/welcome]{meta='title="src/admin/resources/customers.rs" preview="A success notification titled Customer created with Ethan Carter underneath."'}
 
@@ -84,7 +78,7 @@ By default, Halogen shows a success notification after creating a record. You ma
 
 ::include[../../php/examples/shop/docs/app/Pages/Confirmed/CustomerResource.php#resources/creating-records/welcome]{meta='title="app/Admin/CustomerResource.php"'}
 
-To skip the notification, return :rust[`None`]:go[`nil, nil`]:php[`null`]. To show the message above, return it from :rust[`created_notification`]:go[`CreatedNotificationFunc`]:php[`createdNotification`]:
+Return it from :rust[`created_notification`]:go[`CreatedNotificationFunc`]:php[`createdNotification`], which receives the saved record. To show no notification at all, return :rust[`None`]:go[`nil, nil`]:php[`null`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/notification]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -92,20 +86,20 @@ To skip the notification, return :rust[`None`]:go[`nil, nil`]:php[`null`]. To sh
 
 ::include[../../php/examples/shop/docs/app/Pages/Confirmed/CustomerResource.php#resources/creating-records/notification]{meta='title="app/Admin/CustomerResource.php"'}
 
-If you need to change the values before the insert, use a [lifecycle hook](lifecycle-hooks.md). The notification receives the saved record.
+To change the values before they are saved, use a [lifecycle hook](lifecycle-hooks.md).
 
 ## Available methods
 
-These methods control the Create page and what happens when the form succeeds.
+These methods control the Create page and what happens after it.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Permission | `create` | `Create` | `create` | Decide who may add a record. |
 | Fields | `form` | `Form` | `form` | Define the shared Create and Edit form. |
 | Width | `max_width` | `MaxWidth` | `maxWidth` | Set the width of the form. |
-| Buttons | `without_sticky_form_actions` | `WithoutStickyFormActions` | | Keep the buttons at the end of the form. |
+| Buttons | `without_sticky_form_actions` | `WithoutStickyFormActions` | `hasStickyFormActions` | Keep the buttons at the end of the form. |
 | Header | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Offer actions above the form. |
 | Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | `UrlAction::make`, `url` | Build a link without a record. |
-| Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Remove the second Create button. |
+| Repeat entry | `without_create_another` | `WithoutCreateAnother` | `withoutCreateAnother` | Remove the second Create button. |
 | Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | `createPageRedirect`, `resourceCreatePageRedirect` | Choose a page for this resource or the whole panel. |
 | Confirmation | `created_notification` | `CreatedNotificationFunc` | `createdNotification` | Change or omit the success notification. |

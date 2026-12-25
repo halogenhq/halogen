@@ -1,3 +1,3 @@
 kind: Added
-body: A board tells you when a card you moved leaves the list.
+body: 'If a filter hides the card that you just moved on a board, the board tells you.'
 time: 2026-12-23T22:03:51.613566+07:00

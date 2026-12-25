@@ -1,3 +1,3 @@
 kind: Fixed
-body: The search box of a list that searches more than two columns reads "Search", since their names were cut off.
+body: 'The search box of a list that searches more than two columns reads "Search", since their names were cut off.'
 time: 2026-12-23T02:50:03.410282+07:00

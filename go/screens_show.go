@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/assistantstream"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/internal/pages"
@@ -180,7 +181,7 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
 	// The row holds the call's output before the browser reads it, since the screen's parts, which the browser asks for
 	// from any server, answer only a call that showed its screen.
-	event := runEvent{Event: "output", ToolCallID: call.ID, Output: output}
+	event := assistantstream.Event{Event: "output", ToolCallID: call.ID, Output: output}
 	x.keep(event)
 	x.write(x.r)
 	x.live.publish(event, false)
@@ -217,7 +218,7 @@ func (p *panel) calledScreen(r *web.Request, conversation, called string) (schem
 		if len(message.Steps) == 0 || json.Unmarshal(message.Steps, &steps) != nil {
 			continue
 		}
-		if !slices.ContainsFunc(steps.Events, func(event runEvent) bool { return event.Event == "output" && event.ToolCallID == called }) {
+		if !slices.ContainsFunc(steps.Events, func(event assistantstream.Event) bool { return event.Event == "output" && event.ToolCallID == called }) {
 			continue
 		}
 		for _, step := range steps.Messages {

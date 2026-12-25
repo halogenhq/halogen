@@ -223,20 +223,7 @@ trait AssertsTable
         $headers = array_filter(['headerActions', 'resource.table.headerActions'], fn (string $path): bool => Arr::has($table, $path));
         Assert::assertNotSame([], $headers, $this->told('has no header of a resource. For a page or a dashboard, use assertPageActionVisible() or assertPageActionHidden()'));
 
-        return $this->shown(array_merge([], ...array_map($this->names(...), array_values($headers))));
-    }
-
-    /**
-     * The header hides an action without a state. A relation manager sends only those that the user may run, and no states.
-     *
-     * @param  list<string>  $names
-     * @return list<string>
-     */
-    private function shown(array $names): array
-    {
-        $states = $this->table()['actionStates'] ?? null;
-
-        return is_array($states) ? array_values(array_filter($names, fn (string $name): bool => array_key_exists($name, $states))) : $names;
+        return array_merge([], ...array_map($this->names(...), array_values($headers)));
     }
 
     /** @return list<string> The names of a list of actions, columns or filters, with those inside its groups. */

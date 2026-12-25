@@ -23,21 +23,31 @@ A count tells you how many orders a customer has placed, but not whether they st
 
 ::include[../../php/examples/shop/docs/tables/sparkline-column.php#tables/sparkline-column/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). Someone who uses a screen reader hears the lowest, the highest and the last value.
-
-The line includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.]
+The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). A screen reader announces the lowest, the highest and the last value.
 
 One query reads the orders of every customer on the page, so a long page doesn't mean a query for each row.
+
+Your team can't sort or search by this column, and an [export](../resources/exporting.md) leaves it out.
 
 :::go
 The relationship must lead to several records. It may be a `has_many`, a `morph_many` or a relationship through a join table.
 :::
 
 :::php
-The relationship must lead to several records. It may be a `HasMany`, a `MorphMany` or a `BelongsToMany`. If the panel has a resource for the related records, the line only counts those the user may see.
+The relationship must lead to several records. It may be a `HasMany`, a `MorphMany` or a `BelongsToMany`.
 :::
 
-Your team can't sort or search by this column, and an [export](../resources/exporting.md) leaves it out.
+:::rust
+The line includes every related record that isn't in the trash, even those the user may not view. In a panel with tenants, it also includes related records of other tenants. If that is private, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
+
+:::go
+The line includes every related record that isn't in the trash, even those the user may not view. In a panel with tenants, it also includes related records of other tenants. If that is private, [restrict the column](columns.md#restricting-access-to-a-column).
+:::
+
+:::php
+If the panel has a resource for the related records, the line only counts those the user may see. Someone who can't list them sees the cell's placeholder. Without such a resource, the line includes every related record that isn't in the trash.
+:::
 
 ## Choosing the period
 
@@ -61,7 +71,7 @@ By default, the line counts the related records. To draw what the customers spen
 
 ::include[../../php/examples/shop/docs/tables/sparkline-column.php#tables/sparkline-column/sum]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may use :rust[`avg`]:go[`Avg`]:php[`avg`], :rust[`min`]:go[`Min`]:php[`min`] and :rust[`max`]:go[`Max`]:php[`max`] in the same way for an average, the smallest or the largest value.
+You may use :rust[`avg`]:go[`Avg`]:php[`avg`], :rust[`min`]:go[`Min`]:php[`min`] and :rust[`max`]:go[`Max`]:php[`max`] in the same way for the average, the smallest or the largest value.
 
 A table may only hold one trend for the same relationship and date. For example, you can't show the orders per month and the amount per month side by side.
 
@@ -77,7 +87,7 @@ The line has the primary color. You may choose another using the :rust[`color`]:
 
 ## Loading the numbers from elsewhere
 
-The numbers may live in another service, such as the visits that your analytics count. Use :rust[`SparklineColumn::loaded`]:go[`table.NewLoadedSparklineColumn`]:php[`SparklineColumn::loaded`] to ask once for the whole page:
+The numbers may live in another service, such as the visits that your analytics count. You may ask once for the whole page using :rust[`SparklineColumn::loaded`]:go[`table.NewLoadedSparklineColumn`]:php[`SparklineColumn::loaded`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/sparkline-column/loaded]{meta='title="src/admin/resources/products.rs" preview="A Views column with a rising line for Aria Wireless Headphones and No visits yet for Pulse Sport Earbuds."'}
 
@@ -91,7 +101,7 @@ This works like a [text column that loads its values](relationship-columns.md#te
 
 The rows appear before the numbers arrive. :rust[If a record is missing from the map]:go[If a record is missing from the map]:php[If a record is missing from the array], its cell shows the text you pass to :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`].
 
-Since you decide on the numbers, methods such as :rust[`per`]:go[`Per`]:php[`per`] and :rust[`sum`]:go[`Sum`]:php[`sum`] don't apply here.
+Your function decides on the numbers, so methods such as :rust[`per`]:go[`Per`]:php[`per`] and :rust[`sum`]:go[`Sum`]:php[`sum`] don't apply here.
 
 ## Available methods
 

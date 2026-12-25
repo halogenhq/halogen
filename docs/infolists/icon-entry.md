@@ -30,7 +30,7 @@ You may use the built-in icons or [register your own](../panels/appearance.md#ic
 
 ## Showing a yes or no answer
 
-For a boolean value, the :rust[`boolean`]:go[`Boolean`]:php[`IconEntry::boolean`] method shows a green check with Yes or a gray cross with No:
+For a boolean value, use :rust[`boolean`]:go[`Boolean`]:php[`IconEntry::boolean`]. It shows a green check with Yes or a gray cross with No:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/4]{meta='title="src/admin/resources/products.rs" preview="A green check beside Yes for a featured product."'}
 
@@ -96,7 +96,7 @@ The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`
 
 ## Showing the icon alone
 
-If the label above already says enough, you may hide the text beside the icon using :rust[`icon_only`]:go[`IconOnly`]:php[`iconOnly`]. The value's label, or Yes or No, still appears when someone hovers over the icon or focuses it:
+If the label above already says enough, you may hide the text beside the icon using :rust[`icon_only`]:go[`IconOnly`]:php[`iconOnly`]. The text still appears when someone hovers over the icon or focuses it:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/9]{meta='title="src/admin/resources/products.rs" preview="A green check without the word Yes beside it."'}
 
@@ -118,7 +118,7 @@ Icons are large by default, which is 20 pixels. You may choose another size usin
 
 If the field holds a list, the entry shows an icon for each item. An item without an icon shows a dash. If you don't call :rust[`icons`]:go[`Icons`]:php[`icons`], each item names its own icon.
 
-By default, the items stay on one line. The :rust[`wrap`]:go[`Wrap`]:php[`wrap`] method lets them continue on another:
+By default, the items stay on one line. You may let them continue on another using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/11]{meta='title="src/admin/resources/customers.rs" preview="A mail icon beside Email and a speech bubble beside SMS."'}
 

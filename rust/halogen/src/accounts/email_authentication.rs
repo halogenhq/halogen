@@ -12,6 +12,7 @@ use laravel::{cache, hash};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
+use crate::cache_lock::locked;
 use crate::mail::{EmailAuthenticationCode, Reader};
 use crate::resource::BoxFuture;
 
@@ -95,18 +96,16 @@ impl<U: HasEmailAuthentication> EmailAuthentication<U> {
     pub async fn verify_code(&self, challenge: Challenge<'_, U>, code: &str) -> laravel::Result<bool> {
         let key = challenge.cache_key("email_authentication.code")?;
         let code = code.trim().to_owned();
-        cache::lock(&format!("{key}:lock"), LOCK_SECONDS.seconds())?
-            .block(LOCK_SECONDS.seconds())
-            .get(async || {
-                let Some(stored) = cache::get::<StoredCode>(&key).await? else {
-                    return Ok(false);
-                };
-                if stored.expires_at < laravel::now().timestamp() || !hash::check(&code, &stored.hash).await {
-                    return Ok(false);
-                }
-                cache::forget(&key).await
-            })
-            .await
+        locked(&format!("{key}:lock"), LOCK_SECONDS, async || {
+            let Some(stored) = cache::get::<StoredCode>(&key).await? else {
+                return Ok(false);
+            };
+            if stored.expires_at < laravel::now().timestamp() || !hash::check(&code, &stored.hash).await {
+                return Ok(false);
+            }
+            cache::forget(&key).await
+        })
+        .await
     }
 }
 
@@ -138,10 +137,10 @@ where
         };
         let key = challenge.cache_key("email_authentication.code")?;
         let expiry = self.code_expiry;
-        cache::lock(&format!("{key}:lock"), LOCK_SECONDS.seconds())?
-            .block(LOCK_SECONDS.seconds())
-            .get(async || cache::put(&key, &stored, expiry).await)
-            .await?;
+        locked(&format!("{key}:lock"), LOCK_SECONDS, async || {
+            cache::put(&key, &stored, expiry).await
+        })
+        .await?;
         let minutes = crate::time::exact(self.code_expiry).as_secs().div_ceil(60);
         let minutes = u32::try_from(minutes).unwrap_or(u32::MAX);
         let reader = Reader::of(challenge.user).await?;

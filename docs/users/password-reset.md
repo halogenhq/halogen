@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-Sooner or later someone forgets their password. You may let them choose another one by calling the :rust[`password_reset`]:go[`PasswordReset`]:php[`passwordReset`] method on your panel:
+If someone forgets their password, you may let them choose another one. Call the :rust[`password_reset`]:go[`PasswordReset`]:php[`passwordReset`] method on your panel:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/password_reset.rs#users-and-access/password-reset/password-reset]{meta='title="src/admin/mod.rs" preview="A form with one Email address field, which asks for a password reset link."'}
 
@@ -23,7 +23,7 @@ Sooner or later someone forgets their password. You may let them choose another 
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/password-reset/password-reset]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The login page then shows a "Forgot password?" link. It opens this form at `/admin/forgot-password`. The user enters their email address and gets a link to a page where they set a new password.
+The login page then shows a "Forgot password?" link, which opens this form at `/admin/forgot-password`. The user enters their email address and gets a link to a page where they set a new password.
 
 :rust[They always enter their email address here, even if they [log in with a username](login.md#logging-in-with-a-username).]:go[They always enter their email address here, even if they [log in with a username](login.md#logging-in-with-a-username).]:php[Halogen keeps the tokens where Laravel's password broker does, in the `password_reset_tokens` table that comes with a Laravel application.]
 
@@ -39,7 +39,7 @@ Halogen emails the user, so it needs their address. :rust[Implement `From<&User>
 
 ::include[../../go/examples/shop/models/user.go#users-and-access/password-reset/mail-address]{meta='title="models/user.go"'}
 
-Halogen queues the email. Set up the mail of your application and [run a queue worker](../production/queues-and-files.md), or nothing arrives.
+The email is queued. Set up your application's mail and [run a queue worker](../production/queues-and-files.md), or nothing arrives.
 
 ::::php
 :::warning
@@ -51,13 +51,13 @@ The link takes its host from the request. Turn on Laravel's `trustHosts` in `boo
 
 ## What the user sees
 
-Whatever valid address someone enters, the form gives way to this answer: "If the address has an account, a reset link is on its way". It says the same when no account has the address, or when your [access rule](index.md#panel-access) refuses the user. From there the user may send the link again or enter another address. :rust[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:go[The answer also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long).]:php[The answer also takes [as long as a login](login.md#make-every-attempt-take-as-long).]
+After a valid address, the form gives way to this answer: "If sam@example.com has an account, a reset link is on its way", with the address they entered. The answer is the same if no account has the address, or if your [access rule](index.md#panel-access) refuses the user. It also takes at least [the time you set for logins](login.md#make-every-attempt-take-as-long). The user may then send the link again, or enter another address.
 
 The link works once, for 60 minutes. After that, the page offers to send another one. A user gets at most one email a minute, and each link replaces the one before it.:php[ You may change both times with `expire` and `throttle` in `config/auth.php`.]
 
 When the password is saved, the user is logged out :rust[everywhere else]:go[everywhere else]:php[of the panel on every device] and returns to the login page.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.]
 
-A network may send the first form twice a minute. It may also send the second one twice a minute, and so may one address.
+Both forms have a limit. One network may send each of them twice a minute, and the second form may only be sent twice a minute for one address.
 
 ### Access tokens and connected apps
 
@@ -65,7 +65,7 @@ A reset also ends the user's [access tokens](../ai-and-api/access-tokens.md) and
 
 Why? People often reset a password because someone else got into their account. That person may have created a token of their own, which would keep working after the password changed.
 
-If anything ended, the login page tells the user: "Your access tokens and connected apps have stopped working. Set up the ones you still need again." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
+If anything ended, the login page tells the user: "Your access tokens and connected apps have stopped working. Set up again the ones you still need." The [activity log](../resources/activity-log.md#changes-to-an-account) has an entry for each one.
 
 [Changing the password](profile.md#changing-the-password) on the profile keeps them, because the user has just typed their old password.
 
@@ -103,7 +103,7 @@ Then pass both pages to :rust[`password_reset_pages`]:go[`PasswordResetPages`]:p
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/password-reset/password-reset-pages]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Keep the email field on the first page, and both password fields on the second. Your application doesn't start without them.
+Keep the email field on the first page, and both password fields on the second. Without them, :rust[your application doesn't start]:go[your application doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 ### Checking the request first
 
@@ -121,16 +121,21 @@ Each page may also have [fields of its own](login.md#asking-for-something-else):
 
 ## Listening for resets
 
+:rust[Halogen dispatches two events, which are in `halogen::events`:]:go[Halogen dispatches two events, which are in the `halogen` package:]:php[You may listen for Laravel's own events, which are in `Illuminate\Auth\Events`:]
+
 :::rust
-Halogen dispatches `PasswordResetRequested` each time it accepts a request for a link, and `PasswordReset` once a password is saved. Both are in `halogen::events`. The first is dispatched for unknown addresses too, which helps you notice someone trying many of them. It isn't dispatched for an invalid form, a request that your own check refuses, or one over the limit.
+- `PasswordResetRequested` each time Halogen accepts a request for a link, for an unknown address too. This helps you notice someone trying many of them. It isn't dispatched for an invalid form, a request that your own check refuses, or one over the limit.
+- `PasswordReset` once a password is saved.
 :::
 
 :::go
-Halogen dispatches `PasswordResetRequested` each time it accepts a request for a link, and `PasswordReset` once a password is saved. Both are in the `halogen` package. The first is dispatched for unknown addresses too, which helps you notice someone trying many of them. It isn't dispatched for an invalid form, a request that your own check refuses, or one over the limit.
+- `PasswordResetRequested` each time Halogen accepts a request for a link, for an unknown address too. This helps you notice someone trying many of them. It isn't dispatched for an invalid form, a request that your own check refuses, or one over the limit.
+- `PasswordReset` once a password is saved.
 :::
 
 :::php
-You may listen for Laravel's own events, which are in `Illuminate\Auth\Events`. `PasswordResetLinkSent` is dispatched when a link goes out, so never for an unknown address. `PasswordReset` is dispatched once a password is saved.
+- `PasswordResetLinkSent` when a link goes out, so never for an unknown address.
+- `PasswordReset` once a password is saved.
 :::
 
 ## Available methods

@@ -15,11 +15,11 @@ use Halogen\Icons\IconDrawings;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Illuminate\Auth\Events\Lockout;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as Redirect;
 
 /** @internal */
 final readonly class LoginController
@@ -44,7 +44,7 @@ final readonly class LoginController
         ]);
     }
 
-    public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
+    public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): Redirect
     {
         try {
             return $this->login($request, $guard, $throttle, $flow);
@@ -56,7 +56,7 @@ final readonly class LoginController
     }
 
     /** @throws ValidationException */
-    private function login(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
+    private function login(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): Redirect
     {
         $catalog = Catalog::current();
         $page = $this->form->page($this->panel->accounts->login);
@@ -71,6 +71,6 @@ final readonly class LoginController
             ?? throw ValidationException::withMessages([$this->panel->accounts->loginField => $catalog->message('auth.login.failed')]);
         $throttle->forgive($request, $data->login);
 
-        return $flow->afterPassword($request, $user, $data->remember);
+        return $flow->afterPassword($request, $user, $data->password, $data->remember);
     }
 }

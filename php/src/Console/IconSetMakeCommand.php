@@ -55,7 +55,10 @@ final class IconSetMakeCommand extends Command implements PromptsForMissingInput
             ...$this->testCaseValues([]),
         ], [
             'readme_part' => ['package/readme.icon-set.md'],
-            'frontend' => ['plugin/readme.icon-set.md'],
+            'contributing_tests' => ['package/contributing.md'],
+            'frontend' => ['plugin/contributing.icon-set.md'],
+            'contributing_release' => ['package/contributing.release.md'],
+            'contributing_first_release' => ['package/contributing.first-release.md'],
             'test_job' => ['package/ci.test.yml'],
             'dependabot_languages' => ['package/dependabot.yml'],
             'release_checks' => ['package/release.check.yml'],

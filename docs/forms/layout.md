@@ -25,7 +25,7 @@ This page covers grids, rows and the notes you may add between fields. For field
 
 ## Choosing the number of columns [#grid-and-flex]
 
-A grid has two columns unless you choose another number with :rust[`columns`]:go[`Columns`]:php[`columns`]. You may also call this method on the form. A field of the form still takes the full row until you give it a [column span](fields.md#arranging-fields-in-columns):
+By default, a grid has two columns. You may choose another number using :rust[`columns`]:go[`Columns`]:php[`columns`]. The form has this method too, but its fields still take the full row until you give them a [column span](fields.md#arranging-fields-in-columns):
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/compose-2]{meta='title="src/admin/resources/orders.rs" preview="Number and Total side by side, Shipping country below them, and a Notes textarea across the full row."'}
 
@@ -33,7 +33,7 @@ A grid has two columns unless you choose another number with :rust[`columns`]:go
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/compose-2]{meta='title="app/Admin/OrderResource.php"'}
 
-The number is a maximum. If the form is too narrow for three columns, Halogen shows two, and one on a phone.
+The number is a maximum. If the form is too narrow for three columns, it shows two, and one on a phone.
 
 ### Adapting to the available width [#container-sizes]
 
@@ -45,9 +45,9 @@ You may choose the number of columns for each width yourself. Start with the nar
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/compose-3]{meta='title="app/Admin/CustomerResource.php"'}
 
-This grid has one column at first, two from 24rem and four from 36rem. The width is that of the space around the grid, not of the window. This means a form in a narrow modal uses fewer columns than the same form on a full page.
+This form has one column at first, two from 24rem and four from 36rem. The width is that of the space around the grid, not of the window, so a form in a narrow modal has fewer columns than on a full page.
 
-The sizes are:
+These are the sizes:
 
 | Size | Width | Size | Width |
 |---|---|---|---|
@@ -72,11 +72,11 @@ In the array, use the names above and `default` for the narrowest form. Methods 
 
 ### Placing a layout in a grid
 
-A layout may take several columns of the grid around it, as a field does. The :rust[`column_span`, `column_start` and `column_order`]:go[`ColumnSpan`, `ColumnSpanFull`, `ColumnStart` and `ColumnOrder`]:php[`columnSpan`, `columnSpanFull`, `columnStart` and `columnOrder`] methods work the same way as [on a field](fields.md#arranging-fields-in-columns). For a span that changes with the width, :rust[pass a `Responsive` value to `column_span`]:go[use `ResponsiveColumnSpan`]:php[pass such an array to `columnSpan`].
+A layout may take several columns of the grid around it, as a field does. The :rust[`column_span`, `column_start` and `column_order`]:go[`ColumnSpan`, `ColumnSpanFull`, `ColumnStart` and `ColumnOrder`]:php[`columnSpan`, `columnSpanFull`, `columnStart` and `columnOrder`] methods work as they do [on a field](fields.md#arranging-fields-in-columns). For a span that changes with the width, :rust[pass a `Responsive` value to `column_span`]:go[use `ResponsiveColumnSpan`]:php[pass such an array to `columnSpan`].
 
 ## Putting a sidebar beside the form
 
-A `Flex` puts its children side by side and lets them share the row. In this example, a small section with the status sits beside the details:
+A `Flex` puts its children in one row. In this example, a small section with the status sits beside the details:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/grid_and_flex.rs#forms/layout/grid-and-flex-4]{meta='title="src/admin/resources/products.rs" preview="A Details section with the name and price beside a Status section with Featured on."'}
 
@@ -84,15 +84,15 @@ A `Flex` puts its children side by side and lets them share the row. In this exa
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/grid-and-flex-4]{meta='title="app/Admin/ProductResource.php"'}
 
-The :rust[`from`]:go[`From`]:php[`from`] method sets the width from which the row is used. Below it, the children are stacked. If you leave it out, they stay side by side on every screen.
+The :rust[`from`]:go[`From`]:php[`from`] method sets the width from which the children share a row. Below it, they are stacked. If you leave it out, they stay side by side on every screen.
 
-The :rust[`without_grow`]:go[`WithoutGrow`]:php[`withoutGrow`] method keeps a section or a group at a fixed width, and the others take the rest. On a full page, `3xl` is a good width for a form with a sidebar.
+By default, the children share the row equally. The :rust[`without_grow`]:go[`WithoutGrow`]:php[`withoutGrow`] method keeps a section or a group at 20rem, and the others take the rest. On a full page, `3xl` is a good width for a form with a sidebar.
 
 ## Grouping fields
 
-A `Group` puts fields together without drawing anything around them. You may use it to stack several sections on one side of a `Flex`, or to give several fields [one condition](conditional-fields.md#showing-several-fields-together).
+A `Group` keeps fields together without drawing anything around them. You may use it to stack several sections on one side of a `Flex`, or to give several fields [one condition](conditional-fields.md#showing-several-fields-together).
 
-A group has one column. You may give it more with :rust[`columns`]:go[`Columns`]:php[`columns`]. Its fields may also belong to a [related record](sections.md#edit-one-related-record), such as the customer of an order.
+A group has one column, and you may give it more using :rust[`columns`]:go[`Columns`]:php[`columns`]. Its fields may also belong to a [related record](sections.md#edit-one-related-record), such as the customer of an order.
 
 ## Joining inputs under one label [#fused-group]
 
@@ -104,13 +104,13 @@ Some values read as one, such as a region and its country. A `FusedGroup` joins 
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/fused-group-1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Each input takes an equal part of the box. To make one wider, choose the number of parts with :rust[`columns`]:go[`Columns`]:php[`columns`] and give the input a :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`].
+Each input takes an equal part of the box. To make one wider, set the number of parts using :rust[`columns`]:go[`Columns`]:php[`columns`], then give the input a :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`].
 
 Each field keeps its own rules, and any errors appear together below the box. Screen readers still read each field's own label. If the box is too narrow, the inputs are stacked.
 
 ## Placing labels beside the inputs
 
-By default, a label sits above its input. The :rust[`inline_label`]:go[`InlineLabel`]:php[`inlineLabel`] method moves every label of a layout to the side:
+By default, a label sits above its input. The :rust[`inline_label`]:go[`InlineLabel`]:php[`inlineLabel`] method moves every label of a layout beside its input:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/compose-5]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with the Email and Phone labels to the left of their inputs."'}
 
@@ -118,11 +118,11 @@ By default, a label sits above its input. The :rust[`inline_label`]:go[`InlineLa
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/compose-5]{meta='title="app/Admin/CustomerResource.php"'}
 
-You may call it on a grid, a group, a section, a fieldset or tabs. On a narrow screen, the labels move back above their inputs. To move one label only, call it [on the field](fields.md#placing-the-label-beside-the-input).
+You may call it on a grid, a group, a section, a fieldset or tabs. On a narrow screen, the labels move back above. To move one label only, call it [on the field](fields.md#placing-the-label-beside-the-input).
 
 ## Choosing the width of the form [#limiting-the-width-of-the-form]
 
-A form is up to 48 rem wide. It takes the whole page if its sections sit side by side, or if a section has its title beside its fields. A section that holds only repeaters, builders or editors takes the whole page too.
+By default, a form is up to 48rem wide. It takes the whole page in two cases: when its sections sit side by side, and when a section has its heading beside its fields. A section that holds only repeaters, builders or editors takes the whole page too.
 
 If your form only has a few short fields, you may make it narrower using :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`]:
 
@@ -132,7 +132,7 @@ If your form only has a few short fields, you may make it narrower using :rust[`
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/compose-6]{meta='title="app/Admin/CustomerResource.php"'}
 
-To fill the page with any form, use :rust[`Width::Full`]:go[`schema.WidthFull`]:php[`Width::Full`].
+To always fill the page, pass :rust[`Width::Full`]:go[`schema.WidthFull`]:php[`Width::Full`].
 
 ## Listing the sections of a long form
 
@@ -144,11 +144,11 @@ If a form has many [sections](sections.md), you may show links to them above the
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/compose-7]{meta='title="app/Admin/ProductResource.php"'}
 
-The links stay at the top while someone scrolls, and the current section is highlighted. If the sections sit side by side in a `Flex`, the links are hidden.
+The links stay at the top as someone scrolls, and the current section is highlighted. If the sections sit side by side in a `Flex`, the links are hidden.
 
 ## Showing or hiding a layout
 
-You may hide a layout on a page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`], and show it only to some users using :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. In this example, the cost and the sale price aren't on the create page. On the edit page, only those who may see the cost see them:
+You may hide a layout on a page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`], and show it only to some users using :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. In this example, the cost and the sale price aren't on the create page. On the edit page, only users who may see the cost see them:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/visibility]{meta='title="src/admin/resources/products.rs"'}
 
@@ -156,9 +156,11 @@ You may hide a layout on a page using :rust[`hidden_on`]:go[`HiddenOn`]:php[`hid
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/visibility]{meta='title="app/Admin/ProductResource.php"'}
 
-Halogen neither validates nor saves these fields while they're hidden, even if someone sends a value for them. If a column must have a value, keep its field on the create page.
+Hidden fields are neither validated nor saved, even if a request sends a value for them. If a column needs a value, keep its field on the create page.
 
-To decide from the values in the form, use :rust[`visible_when` or `hidden_when`]:go[`VisibleWhen` or `HiddenWhen`]:php[`visibleWhen` or `hiddenWhen`] with a [condition](conditional-fields.md#showing-several-fields-together). A field may then [keep its value](conditional-fields.md#keeping-the-value-of-a-hidden-field) while it's hidden. In an infolist, you may also decide from the record itself, using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]. See [entries](../infolists/entries.md) for an example. :go[A form can't use `VisibleFunc`, and the panel doesn't start if it does.]:php[A form can't use `visibleUsing`, and the panel doesn't start if it does.]
+To show a layout depending on the values in the form, give it a [condition](conditional-fields.md#showing-several-fields-together) using :rust[`visible_when` or `hidden_when`]:go[`VisibleWhen` or `HiddenWhen`]:php[`visibleWhen` or `hiddenWhen`].
+
+In an [infolist](../infolists/entries.md), you may also decide from the record itself, using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]. A form can't use this method.:go[ If it does, the panel doesn't start.]:php[ If it does, the panel doesn't start.]
 
 ## Showing a callout
 
@@ -172,11 +174,11 @@ You may need to tell your team something before they save. A callout shows a not
 
 The :rust[`description`]:go[`Description`]:php[`description`] is optional. Without a status, a callout is gray and has no icon. Screen readers announce the status too.
 
-To show a callout only when it matters, give it a [condition](conditional-fields.md#comparing-numbers-and-dates). It never saves anything.
+To show a callout only when it matters, give it a [condition](conditional-fields.md#comparing-numbers-and-dates).
 
 ### Changing the icon and color
 
-If no status fits, choose an icon and a color of your own using :rust[`icon`]:go[`Icon`]:php[`icon`] and :rust[`color`]:go[`Color`]:php[`color`]:
+If no status fits, you may choose an icon and a color of your own using :rust[`icon`]:go[`Icon`]:php[`icon`] and :rust[`color`]:go[`Color`]:php[`color`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/content.rs#forms/layout/content-5]{meta='title="src/admin/resources/orders.rs" preview="A green Gift order callout with a gift icon."'}
 
@@ -184,11 +186,11 @@ If no status fits, choose an icon and a color of your own using :rust[`icon`]:go
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/content-5]{meta='title="app/Admin/OrderResource.php"'}
 
-You may use them with a status too. They then replace the ones it gives.
+If you also set a status, your icon and color replace the ones it gives.
 
 ### Adding an action to a callout
 
-A callout may hold the [form actions](form-actions.md) that help with its message. Place them below the text using :rust[`footer_actions`]:go[`FooterActions`]:php[`footerActions`]. This one copies the number from the field below it:
+A callout may hold the [form actions](form-actions.md) that help with its message. Place them below the text using :rust[`footer_actions`]:go[`FooterActions`]:php[`footerActions`]. This one copies the number from the field below:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/content.rs#forms/layout/content-7]{meta='title="src/admin/resources/orders.rs" preview="A Gift order callout with a Copy number button below its heading, above the Number input."'}
 
@@ -196,7 +198,7 @@ A callout may hold the [form actions](form-actions.md) that help with its messag
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/content-7]{meta='title="app/Admin/OrderResource.php"'}
 
-Or, place them at the end of the heading's row using :rust[`control_actions`]:go[`ControlActions`]:php[`controlActions`]:
+To place them at the end of the heading's row instead, use :rust[`control_actions`]:go[`ControlActions`]:php[`controlActions`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/content.rs#forms/layout/content-8]{meta='title="src/admin/resources/orders.rs" preview="A Gift order callout with a Copy number button at the end of its heading row, above the Number input."'}
 
@@ -206,7 +208,7 @@ Or, place them at the end of the heading's row using :rust[`control_actions`]:go
 
 ## Explaining an empty list
 
-If a list starts empty, you may say what belongs in it using an `EmptyState`. This one disappears once the customer has an address:
+If a list starts empty, you may say what belongs in it using an `EmptyState`. In this example, a condition hides it once the customer has an address:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/content.rs#forms/layout/content-9]{meta='title="src/admin/resources/customers.rs" preview="An empty Addresses repeater above a No address yet panel with a map pin."'}
 
@@ -238,7 +240,7 @@ If the note is about one field, prefer its [helper text](fields.md#helping-your-
 
 ## Adding an icon or an image
 
-You may place an icon using :rust[`prime::Icon`]:go[`form.NewIcon`]:php[`Halogen\Form\Icon`]. If it means something, say what with a :rust[`label`]:go[`Label`]:php[`label`], which appears on hover and is read by screen readers:
+You may place an icon using :rust[`prime::Icon`]:go[`form.NewIcon`]:php[`Halogen\Form\Icon`]. If it means something, say what with a :rust[`label`]:go[`Label`]:php[`label`]. The label appears when someone points at the icon, and screen readers read it:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/content.rs#forms/layout/content-11]{meta='title="src/admin/resources/orders.rs" preview="An amber lock icon."'}
 
@@ -260,7 +262,7 @@ For an image, pass its URL and a text that describes it to :rust[`prime::Image::
 
 ::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/image]{meta='title="app/Admin/ProductResource.php"'}
 
-An image fills its column by default. The :rust[`width`]:go[`Width`]:php[`width`] and :rust[`height`]:go[`Height`]:php[`height`] methods set its size in pixels. If you only set the width, the height follows. If you only set the height, the image still fills its column and may look stretched, so set both.
+By default, an image fills its column. The :rust[`width`]:go[`Width`]:php[`width`] and :rust[`height`]:go[`Height`]:php[`height`] methods set its size in pixels. If you only set the width, the height follows. If you only set the height, the image still fills its column and may look stretched, so set both.
 
 ## Available methods
 

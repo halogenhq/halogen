@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/importrun"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -86,7 +87,7 @@ func (i *queuedImport) uniqueKey() string {
 func (i *queuedImport) inTurn(ctx context.Context, start func(ctx context.Context, going workflow.RunID) error) error {
 	list := i.uniqueKey()
 
-	return cache.Lock(names.CacheKey("halogen.imports.turn", list), importTurn).BlockRun(ctx, importTurn, func(ctx context.Context) error {
+	return turn.Run(ctx, names.CacheKey("halogen.imports.turn", list), importTurn, importTurn, func(ctx context.Context) error {
 		runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importrun.List: list}, Limit: importListRuns})
 		if err != nil {
 			return err

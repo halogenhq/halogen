@@ -433,11 +433,11 @@ func (c *customPage) show(p *panel, r *web.Request) *web.Response {
 	if err := c.authorize(r); err != nil {
 		return web.Fail(err)
 	}
-	header, err := actionSchema(r, c.bound)
+	states, err := headerActionStates(p, r, c.bound)
 	if err != nil {
 		return web.Fail(err)
 	}
-	states, err := headerActionStates(p, r, c.bound)
+	header, err := headerSchema(r, c.bound, states)
 	if err != nil {
 		return web.Fail(err)
 	}

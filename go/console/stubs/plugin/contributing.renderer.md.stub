@@ -1,0 +1,13 @@
+## Change the frontend
+
+`ui/` holds the plugin's components for the `{{ renderer_id }}` renderer and the schemas of their props. After a change there, run:
+
+```shell
+cd ui
+npm ci
+npm run build
+```
+
+The build copies the result into `{{ language }}/`. Commit the copies, and don't edit them by hand. CI checks that they match.
+
+To build again on each change, run `npm run watch -- --outDir ../{{ language }}/dist` in `ui/`.

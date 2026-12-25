@@ -32,7 +32,7 @@ DB_QUEUE_TABLE=panel_jobs
 DB_QUEUE_FAILED_TABLE=panel_failed_jobs
 ```
 
-Why not use the tables that are there? Laravel PHP has tables with the same names, but it stores the times in them as numbers. The panel stores dates. Neither application can read the other's rows.
+The panel can't use the tables that are there. Laravel PHP stores the times in them as numbers and the panel stores dates, so neither application can read the other's rows.
 
 The tables for [job batches](https://laravel.com/rust/docs/0.x/queues#job-batches) have no variable in `.env`. Name them in a config section, in a file that `src/config/mod.rs` lists as `mod queue;`:
 

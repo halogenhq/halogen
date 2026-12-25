@@ -27,6 +27,7 @@
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "larastan/larastan": "3.16.0",
         "laravel/ai": "^1.6",
+        "laravel/fortify": "^1.45",
         "laravel/mcp": "^1.4",
         "laravel/pint": "1.33.0",
         "laravel/sanctum": "^4.5",
@@ -44,6 +45,7 @@
     "conflict": {
         "firebase/php-jwt": "<7.3",
         "laravel/ai": "<1.6",
+        "laravel/fortify": "<1.45",
         "laravel/mcp": "<1.4",
         "laravel/sanctum": "<4.5",
         "laravel/socialite": "<5.33"

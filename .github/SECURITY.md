@@ -1,23 +1,19 @@
 # Security policy
 
-## Supported versions
-
-Before 1.0, security fixes go to the minor line of the [latest release](https://github.com/halogenhq/halogen/releases/latest) alone. This covers Rust and Go starting with Halogen 0.5.0, the first Go release.
-
-Check the [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) for coverage by release and the [Rust](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#requirements) and [Go](https://halogenhq.dev/go/docs/0.x/getting-started/installation#requirements) references for supported frameworks and databases.
-
 ## Report a vulnerability
 
-Use [GitHub's private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for this repository. Keep details out of public issues, pull requests and discussions.
+[Report it privately on GitHub](https://github.com/halogenhq/halogen/security/advisories/new). Don't open an issue, a pull request or a discussion about it.
 
-- Identify the affected crate, npm package or Go package and its version or commit.
-- Give the steps to reproduce the problem.
-- Describe the access an attacker needs and what they could gain.
+Include:
 
-You get an answer within 7 days. Maintainers confirm the report and prepare fixes for supported versions, with no promised date. They publish a GitHub security advisory with the release that fixes the problem and credit you unless you decline.
+- the package and its version or commit;
+- the steps to reproduce the problem;
+- what access an attacker needs, and what they gain.
 
-## Other projects and your application
+You get an answer within 7 days. If the report is confirmed, the fix ships in a release with a GitHub security advisory that credits you, unless you decline. There is no promised date for a fix.
 
-Report defects in [Laravel Rust](https://github.com/laravel/rust-framework), [Laravel Go](https://github.com/laravel/go-framework) or another dependency to that project. If you're unsure which project owns the problem, report it here and the maintainers will forward it.
+Not sure whether the problem is in Halogen or in Laravel? Report it here, and the maintainers pass it on.
 
-Read the [security guide](https://halogenhq.dev/rust/docs/0.x/production/security) for the protections the panel provides and the responsibilities your application retains.
+## Supported versions
+
+Before 1.0, only the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) gets security fixes. The [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) has the details, and the [security guide](https://halogenhq.dev/rust/docs/0.x/production/security) says what the panel protects and what stays with your application.

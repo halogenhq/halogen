@@ -1,16 +1,14 @@
-# {{ name }}
+# Halogen {{ title }} for Laravel Go
 
-The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+The {{ title }} plugin for your [Halogen](https://halogenhq.dev) panel.
 
-## Installation
-
-Add the module to your application:
+## Install
 
 ```shell
 go get {{ module }}
 ```
 
-Then add the plugin to the panel, in `admin/panel.go`:
+Add the plugin to the panel, in `admin/panel.go`:
 
 ```go
 import {{ package }} "{{ module }}"
@@ -18,34 +16,19 @@ import {{ package }} "{{ module }}"
 halogen.NewPanel("admin", viewPanel).
 	Plugins({{ package }}.New[models.User]())
 ```
-
-The panel installs the rest: the plugin's settings{{ readme_installs }}, once for the application, whichever of its panels list the plugin.
-
-## Configuration
-
-`Install` reads each field of `Config` from an environment variable of its own, such as `{{ env }}_ENABLED`, into the application's services. The settings hold for every panel of the application, and `{{ package }}.ConfigOf(ctx)` returns them.
 {{ readme_database }}
+The panel installs the plugin, so don't add it to your application's packages.
+
 ## Compatibility
 
-| {{ module }} | halogenhq.dev/halogen |
+| halogen | {{ name }} |
 |---|---|
-| v0.1.0 | {{ halogen_version }} |
+| {{ halogen_version }} | v0.1.0 |
 
-`go list -m halogenhq.dev/halogen` prints the version that a release was built and tested on. The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on it, and on each later Halogen release that is compatible with it.
+## Help
 
-## Development
-
-`dist` and `resources/js` are copies of what `ui` builds. The tests run on SQLite in memory, or on the database that `DATABASE_URL` names:
-
-```shell
-cd go
-go vet ./...
-go test ./...
-DATABASE_URL=postgres://127.0.0.1/{{ snake }} go test ./...{{ readme_engines }}
-```
-
-The `release` workflow tags the module `go/vX.Y.Z` on the commit of the plugin's tag, and the Go module proxy fetches it from there.
+Ask a question or report a bug in the [repository](../README.md#help). Report a vulnerability [privately](../SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

@@ -17,7 +17,7 @@ api:
 
 ## Introduction
 
-By default, the [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) may read every resource. They can't change anything. You may open more, or less, in the resource's :rust[`ai`]:go[`AI`]:php[`ai`] method:
+By default, the [assistant](assistant.md) and the AI apps that connect to your [MCP server](mcp-server.md) may read every resource. They can't change anything. To open more, or less, add the :rust[`ai`]:go[`AI`]:php[`ai`] method to the resource:
 
 ::include[../../rust/examples/shop/src/admin/resources/orders.rs#integrations/resource-access/orders]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -25,9 +25,9 @@ By default, the [assistant](assistant.md) and the AI apps that connect to your [
 
 ::include[../../php/examples/shop/app/Admin/OrderResource.php#integrations/resource-access/orders]{meta='title="app/Admin/OrderResource.php"'}
 
-With this method, a user may ask the assistant to ship an order or delete one. The order's notes stay private, even if the user can read them on the page.
+A user may then ask the assistant to ship an order or delete one. The order's notes stay hidden from AI, even if the user can read them on the page.
 
-One method covers both the assistant and the MCP server. The [HTTP API](http-api.md) has a method of its own. A resource with [data from another source](../resources/custom-data-sources.md) has the same method.
+This method covers the assistant and the MCP server together. The [HTTP API](http-api.md) has a method of its own. You may use both on a resource with [data from another source](../resources/custom-data-sources.md) too.
 
 The user's own permissions still apply. Opening an operation here never lets a user do more than your [policies](../users/authorization.md) allow.
 
@@ -35,7 +35,7 @@ The user's own permissions still apply. Opening an operation here never lets a u
 
 ### Letting AI write records
 
-:rust[`AiAccess::read`]:go[`ai.NewReadAccess`]:php[`AiAccess::read`] opens the lists, the records and the search. To let AI write as well, add the :rust[`create`]:go[`Create`]:php[`create`], :rust[`update`]:go[`Update`]:php[`update`] and :rust[`delete`]:go[`Delete`]:php[`delete`] methods you need. In this example, AI may add and edit categories, but not delete them:
+:rust[`AiAccess::read`]:go[`ai.NewReadAccess`]:php[`AiAccess::read`] opens the lists, the records and the search. To let AI write as well, add the :rust[`create`]:go[`Create`]:php[`create`], :rust[`update`]:go[`Update`]:php[`update`] and :rust[`delete`]:go[`Delete`]:php[`delete`] methods you need. Here, AI may add and edit categories, but not delete them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/writes]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -43,7 +43,9 @@ The user's own permissions still apply. Opening an operation here never lets a u
 
 ::include[../../php/examples/shop/docs/app/Integrations/CategoryResource.php#integrations/resource-access/writes]{meta='title="app/Admin/CategoryResource.php"'}
 
-AI writes through the resource's form, so your validation rules check every value. If the form requires something that AI can't send, such as a file, AI can't create the record and is told which field is the reason. To open `delete`, the resource must have a delete button on its rows or in the header of a record's page. The default menu of a row includes one.
+AI writes through the resource's form, so your validation rules check every value. If the form requires something AI can't send, such as a file, AI can't create the record. It is told which field is the reason.
+
+Before you open `delete`, the resource needs a delete button on its rows or in the header of a record's page. The default menu of a row has one.
 
 ### Closing a resource
 
@@ -63,25 +65,25 @@ Turning off a resource's View page doesn't hide its records from AI. To hide som
 
 ### Describing a resource
 
-The model decides by itself which resource to look at. If the name isn't enough, explain what the resource holds using the :rust[`description`]:go[`Description`]:php[`description`] method. The first example on this page does so for orders.
+The model decides by itself which resource to look at. If the name isn't enough, use the :rust[`description`]:go[`Description`]:php[`description`] method to say what the resource holds. The first example on this page does so for orders.
 
 ## Hiding fields [#keep-fields-from-every-ai]
 
-AI sees the same fields as the user it works for. A field that a user can't see because of :rust[`visible_for` or `visible_with`]:go[`VisibleFor` or `VisibleFunc`]:php[`visibleFor`] is hidden from AI too. A field that shows a related record also needs that record to be visible.
+AI sees the same fields as the user it works for. If :rust[`visible_for` or `visible_with`]:go[`VisibleFor` or `VisibleFunc`]:php[`visibleFor`] hides a field from a user, it hides the field from AI too. A field that shows a related record also needs that record to be visible.
 
-To hide a column from AI for everyone, pass it to the :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`] method, as the orders do with their notes. AI can't read the column, write it, search in it, filter by it or sort by it. It can't group by it or add it up either, and the assistant doesn't receive it when a user [shares a form](assistant.md#sharing-what-is-on-the-page).
+To hide a column from AI for everyone, pass it to the :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`] method, as the orders do with their notes. AI can't read, write, search, filter, sort, group or add up that column. The assistant doesn't receive it either when a user [shares a form](assistant.md#sharing-what-is-on-the-page).
 
-Halogen also removes what could give the value away:
+On a resource where you hide a column, Halogen also removes what could give its value away:
 
-- If you exclude a foreign key, its relationship is hidden too.
+- If you hide a foreign key, its relationship is hidden too.
 - Columns and entries with a computed value are left out.
 - A record is named by its :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle` column] or its key, and never by :rust[`record_title`]:go[`RecordTitleFunc`]:php[`recordTitleUsing`].
-- Search results have no details, and the outcome of an action doesn't name its records.
+- Search results have no details.:rust[ The outcome of an action doesn't name its records.]:go[ The outcome of an action doesn't name its records.]
 
-Your own closures still see every column. If a filter, a tab or a computed column reads a field that you left out, AI may learn something about its value from the results.
+Your own closures still see every column. If a filter, a tab or an action reads a field you hid, AI may learn something about its value from the results.
 
 :::warning
-The assistant sends what it reads to your AI provider, and an AI app sends it to the company that makes it. Exclude every column that must not leave your application.
+The assistant sends what it reads to your AI provider, and an AI app sends it to the company that makes it. Hide every column that must not leave your application.
 :::
 
 ## Opening actions
@@ -90,11 +92,11 @@ The assistant sends what it reads to your AI provider, and an AI app sends it to
 
 To let AI run an [action](../actions/index.md), pass it to the :rust[`action`]:go[`Action`]:php[`action`] method. For a [bulk action](../actions/bulk-actions.md), use :rust[`bulk_action`]:go[`BulkAction`]:php[`bulkAction`]. The orders above open one of each, so AI can ship one order or many.
 
-The resource must also show the action to your team. An action goes among the row's actions, in the header of a page or in the toolbar, and a bulk action goes in the toolbar. If you open one that the resource doesn't have, the panel doesn't start and tells you which.
+The resource must also show the action to your team. An action goes on the rows, in the header of a page or in the toolbar, and a bulk action goes in the toolbar. If you open one that the resource doesn't have, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on]. The message says which.
 
 ### Explaining an action to the model
 
-The model only knows an action by its label. If that isn't clear, use :rust[`action_with`]:go[`ActionWith`]:php[`actionTool`] instead of :rust[`action`]:go[`Action`]:php[`action`]. It :rust[passes you a tool, whose `description` method]:go[takes a tool from `ai.NewActionTool`, whose `Description` method]:php[takes a tool from `ActionTool::make`, whose `description` method] tells the model what the action does and when to run it:
+The model knows an action only by its label. If that isn't clear, use :rust[`action_with`]:go[`ActionWith`]:php[`actionTool`] instead of :rust[`action`]:go[`Action`]:php[`action`]. It :rust[passes you a tool, whose `description` method]:go[takes a tool from `ai.NewActionTool`, whose `Description` method]:php[takes a tool from `ActionTool::make`, whose `description` method] tells the model what the action does and when to run it:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/describe-action]{meta='title="src/admin/resources/products.rs"'}
 
@@ -110,10 +112,10 @@ This action opens a [modal](../actions/modals.md) that asks for a number of unit
 
 ::include[../../php/examples/shop/docs/app/Integrations/Restocked/Delivery.php#integrations/resource-access/tool-input]{meta='title="app/Admin/Actions/Delivery.php"'}
 
-After the conversion, the modal's rules check the result. The action still decides who may run it.
+The modal's rules then check the result, and the action still decides who may run it.
 
 :::rust
-With `#[serde(deny_unknown_fields)]`, the call is refused if the model sends a value that your type doesn't have. Without it, the extra value is ignored.
+If the model sends a value that your type doesn't have, the value is ignored. To refuse the call instead, add `#[serde(deny_unknown_fields)]` to the type.
 :::
 
 :::go
@@ -138,7 +140,7 @@ The closure takes your class and returns the modal's values by field. The call i
 
 ### Linking related records
 
-A [relation manager](../resources/managing-relationships.md) can link records that already exist, such as the tags of a product. Open it to AI using the :rust[`relation_manager`]:go[`RelationManager`]:php[`relationManager`] method:
+A [relation manager](../resources/managing-relationships.md) can link records that already exist, such as the tags of a product. To open it to AI, use the :rust[`relation_manager`]:go[`RelationManager`]:php[`relationManager`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/relationships]{meta='title="src/admin/resources/products.rs"'}
 
@@ -146,15 +148,15 @@ A [relation manager](../resources/managing-relationships.md) can link records th
 
 ::include[../../php/examples/shop/docs/app/Integrations/Linked/ProductResource.php#integrations/resource-access/relationships]{meta='title="app/Admin/ProductResource.php"'}
 
-The resource must show the manager on its record pages or in their [sub-navigation](../resources/record-pages.md). AI may then attach and detach records, or associate and dissociate them, depending on the relationship. If a link holds values of its own, AI fills in the fields of your :rust[`join_row_form`]:go[`JoinRowForm`]:php[`joinRowForm`].
+The resource must show the manager on its Edit page or as a [page of its own](../resources/record-pages.md). A manager that appears only on the View page stays closed to AI. Depending on the relationship, AI may then attach and detach records, or associate and dissociate them. If a link holds values of its own, AI fills in the fields of your :rust[`join_row_form`]:go[`JoinRowForm`]:php[`joinRowForm`].
 
-The user must be allowed to edit the owner, because the manager is part of its edit page. If you show the manager as a [page of its own](../resources/record-pages.md), being allowed to see the owner is enough. The policy of the related resource also checks each record. An access token needs the `write` scope for this.
+The user must be allowed to edit the owner.:rust[ If the manager is a page of its own, being allowed to see the owner is enough.]:go[ If the manager is a page of its own, being allowed to see the owner is enough.] The policy of the related resource also checks each record. An access token needs the `write` scope.
 
 ### Actions outside a resource [#open-an-action-outside-a-resource]
 
-Some actions belong to no resource. One may sit in the header of a [page or dashboard](../panels/custom-pages.md). :rust[Another may have no button at all, because only AI and scripts run it.]:go[Another may have no button at all, because only AI and scripts run it.]:php[Another may be in the user menu.]
+Some actions belong to no resource. One may be in the header of a [page or dashboard](../panels/custom-pages.md). :rust[Another may have no button at all, because only AI and scripts run it.]:go[Another may have no button at all, because only AI and scripts run it.]:php[Another may be in the user menu.]
 
-:rust[For an action without a button, add it to the panel with `Panel::action`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:go[For an action without a button, add it to the panel with `Actions` and `action.NewPanelAction`. Then open it on each service that may run it. This panel lets all three cancel the unpaid orders:]:php[Open it on each service that may run it, using the `action` method. This panel lets all three cancel the unpaid orders, as its user menu does:]
+:rust[To add an action without a button to the panel, use `Panel::action`. Then open it on each service that may run it.]:go[To add an action without a button to the panel, use `Actions` with `action.NewPanelAction`. Then open it on each service that may run it.]:php[Open such an action with the `action` method of each service that may run it.] This panel lets the assistant, AI apps and scripts cancel the unpaid orders:php[, as its user menu does]:
 
 ::include[../../rust/examples/shop/docs/integrations/src/resource_access.rs#integrations/resource-access/panel-action]{meta='title="src/admin/mod.rs"'}
 
@@ -162,9 +164,9 @@ Some actions belong to no resource. One may sit in the header of a [page or dash
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/resource-access/panel-action]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You define such an action as you would an action of the [user menu](../panels/navigation.md#user-menu). Neither of them needs a record. For an action in a page's header, leave out the :rust[first line]:go[first line]:php[menu item] and open it on the service alone. The user then needs access to that page too.
+You write such an action like one of the [user menu](../panels/navigation.md#user-menu), because neither needs a record. For an action in a page's header, leave out the :rust[first line]:go[first line]:php[menu item] and open it on the service alone. The user then needs access to that page too.
 
-Each action must be in one place, either one page or the :rust[panel. If you add an action to the panel and open it nowhere, the panel doesn't start.]:go[panel. If you add an action to the panel and open it nowhere, the panel doesn't start.]:php[user menu. If you open an action that is in neither, the panel doesn't start.]
+Each action must be in one place, either one page or the :rust[panel. If you add an action to the panel and open it nowhere, the panel doesn't start.]:go[panel. If you add an action to the panel and open it nowhere, the panel doesn't start.]:php[user menu. If you open an action that is in neither, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on.]
 
 ## Available methods
 

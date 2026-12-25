@@ -12,9 +12,9 @@ filament: getGloballySearchableAttributes
 
 ## Introduction
 
-Global search finds a record from any page of the panel. Your team opens the [command palette](../panels/command-palette.md) with `Cmd+K` or `Ctrl+K`, types part of a customer's name and opens the customer. The matches are grouped by resource.
+Global search finds a record from any page of the panel. Your team opens the [command palette](../panels/command-palette.md) with `Cmd+K` or `Ctrl+K`, types part of a customer's name and opens the customer. The results are grouped by resource.
 
-A resource takes part once you choose the columns to search. Use :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
+A resource only appears there once you choose the columns to search, using :rust[`globally_searchable_attributes`]:go[`GloballySearchableAttributes`]:php[the `globalSearch` method]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -22,9 +22,9 @@ A resource takes part once you choose the columns to search. Use :rust[`globally
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/CustomerResource.php#resources/global-search/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the View page if the user may view the record. If they may only update it, it opens the Edit page.
+Each result shows the record's title, which comes from :rust[`record_title_attribute`]:go[`RecordTitleAttribute`]:php[`recordTitle`]. It opens the View page if the user may view the record, or the Edit page if they may only update it.
 
-A user only finds records they could reach from the list. They need permission to list the resource, and to view or update the record itself. If they may do neither, the record is left out. The resource's scope applies too.
+Users only find records they could reach from the list. They need permission to list the resource, and to view or update the record. The [resource's scope](../users/authorization.md) applies too.
 
 ## Choosing what to search
 
@@ -38,13 +38,13 @@ Your team may know the customer's name but not the order number. To search a col
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/OrderResource.php#resources/global-search/2]{meta='title="app/Admin/OrderResource.php"'}
 
-Typing "Olivia" then finds both the customer and her orders. This works for a `belongs_to` relationship. :go[The related column must hold text.]
+Typing "Olivia" then finds both the customer and her orders. This only works for a `belongs_to` relationship. :go[The related column must hold text.]
 
 If the table hides a column from some users, global search doesn't look in that column for them. Otherwise, a search could reveal the hidden value.
 
 ### Matching the whole phrase
 
-The search follows the [table's search settings](../tables/searching.md). By default, Halogen splits the text into words, and a record must match every word. "headphones black" finds "Black wireless headphones". The words may even match different columns.
+By default, Halogen splits the search into words, and a record must match every word. "headphones black" finds "Black wireless headphones". The words may even match different columns. The other [search settings](../tables/searching.md) of the table apply here too.
 
 If the exact phrase matters, turn this off using :rust[`split_global_search_terms = false`]:go[`WithoutSplitGlobalSearchTerms`]:php[`withoutSplitTerms`]:
 
@@ -54,13 +54,13 @@ If the exact phrase matters, turn this off using :rust[`split_global_search_term
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Phrase/ProductResource.php#resources/global-search/whole-phrase]{meta='title="app/Admin/ProductResource.php"'}
 
-You may call :rust[`without_split_global_search_terms`]:go[`WithoutSplitGlobalSearchTerms`]:php[`withoutSplitGlobalSearchTerms`] on the panel to change the default for every resource. A resource can turn splitting back on using :rust[`split_global_search_terms = true`]:go[`SplitGlobalSearchTerms`]:php[`splitTerms`].
+To change the default for every resource, call :rust[`without_split_global_search_terms`]:go[`WithoutSplitGlobalSearchTerms`]:php[`withoutSplitGlobalSearchTerms`] on the panel. A resource can turn splitting back on using :rust[`split_global_search_terms = true`]:go[`SplitGlobalSearchTerms`]:php[`splitTerms`].
 
 ## Changing the results
 
 ### Adding details
 
-Two orders can look alike in a list of numbers. You may show a few values below each title using :rust[`global_search_result_details`]:go[`GlobalSearchResultDetailsFunc`]:php[`detailsUsing`]. If a value comes from a relationship, load it with the results in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`]:
+Two orders can look alike in a list of numbers. You may show a few values below each title using the :rust[`global_search_result_details`]:go[`GlobalSearchResultDetailsFunc`]:php[`detailsUsing`] method. If a value comes from a relationship, load it with the results in :rust[`modify_global_search_query`]:go[`ModifyGlobalSearchQueryFunc`]:php[`queryUsing`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/4]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -74,7 +74,7 @@ Everyone who finds the order sees these details. Leave out a value that only som
 
 ### Changing the title and link
 
-You may build the title yourself using :rust[`global_search_result_title`]:go[`GlobalSearchResultTitleFunc`]:php[`titleUsing`]. You may also open another page using :rust[`global_search_result_url`]:go[`GlobalSearchResultURLFunc`]:php[`urlUsing`]. In this example, an order opens on the filtered list, where your team has the row's buttons:
+You may build the title yourself using :rust[`global_search_result_title`]:go[`GlobalSearchResultTitleFunc`]:php[`titleUsing`], and open another page using :rust[`global_search_result_url`]:go[`GlobalSearchResultURLFunc`]:php[`urlUsing`]. In this example, an order opens in the filtered list, where your team has the row's buttons:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/5]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -82,11 +82,11 @@ You may build the title yourself using :rust[`global_search_result_title`]:go[`G
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Titles/OrderResource.php#resources/global-search/5]{meta='title="app/Admin/OrderResource.php"'}
 
-A link must use `http`, `https`, `mailto` or `tel`, or be a path in your application. Any other kind of link could run code in the browser, so Halogen drops the result.
+A link must use `http`, `https`, `mailto` or `tel`, or be a path in your application. Any other kind could run code in the browser, so Halogen drops the result.
 
 ### Adding more links
 
-You may offer other links beside a result using :rust[`global_search_result_actions`]:go[`GlobalSearchResultActionsFunc`]:php[`actions`]. This example writes to the customer or opens their orders in another tab. The second link sets the customer filter that the Orders list [has above](#searching-a-related-record):
+You may offer other links beside a result using the :rust[`global_search_result_actions`]:go[`GlobalSearchResultActionsFunc`]:php[`actions`] method. This example writes to the customer, or opens their orders in another tab with the customer filter [from above](#searching-a-related-record):
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/6]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -110,7 +110,7 @@ If a link's address isn't allowed, Halogen drops that link and keeps the result.
 
 ### Limiting and ordering the results
 
-By default, each resource shows up to ten results. You may change the number using :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]:php[`limit`]. You may also order the groups using :rust[`global_search_sort`]:go[`GlobalSearchSort`]:php[`sort`], where smaller numbers come first. The limit must be at least one:
+By default, each resource shows up to ten results. You may change this using :rust[`global_search_results_limit`]:go[`GlobalSearchResultsLimit`]:php[`limit`], which takes at least one. To order the groups, use :rust[`global_search_sort`]:go[`GlobalSearchSort`]:php[`sort`]. Smaller numbers come first:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/7]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -122,7 +122,7 @@ Inside a group, :rust[a full-text search puts the closest matches first. After t
 
 ## Including nested records [#include-nested-records]
 
-The list of a [nested resource](nested-resources.md) is under each parent. Global search lets your team find an item without opening its order first. Name the parent in the details, since "Desk lamp" alone doesn't say which order it's in:
+Global search also finds the records of a [nested resource](nested-resources.md), so your team doesn't have to open the parent first. Name the parent in the details, since "Desk lamp" alone doesn't say which order it's in:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/12]{meta='title="src/admin/resources/order_items.rs"'}
 
@@ -130,7 +130,7 @@ The list of a [nested resource](nested-resources.md) is under each parent. Globa
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/OrderItemResource.php#resources/global-search/12]{meta='title="app/Admin/OrderItemResource.php"'}
 
-A user only finds an item if they can reach its order. The link opens the item under that order.
+Users only find an item if they can reach its order. The link opens the item under that order.
 
 ## Searching your own sources
 
@@ -142,7 +142,7 @@ You may add results that don't come from a resource, such as the pages of your t
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Handbook.php#resources/global-search/9]{meta='title="app/Search/Handbook.php"'}
 
-The :rust[`id`]:go[`ID`]:php[`id`] must be unique in the panel and written in kebab case. Add the provider to the panel using :rust[`global_search_provider`]:go[`GlobalSearchProviders`]:php[`globalSearchProviders`]:
+The :rust[`id`]:go[`ID`]:php[`id`] must be unique in the panel and written in kebab case. Add the provider to the panel using the :rust[`global_search_provider`]:go[`GlobalSearchProviders`]:php[`globalSearchProviders`] method:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/10]{meta='title="src/admin/mod.rs"'}
 
@@ -160,7 +160,7 @@ These groups come after those of the resources. A search has two seconds in tota
 
 ## Configuring the palette's search
 
-The palette waits half a second after the last key before it searches. You may change this using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds], up to five seconds. You may also choose the shortcuts that open it using :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`]:
+The palette waits half a second after the last key before it searches. You may change this using :rust[`global_search_debounce`]:go[`GlobalSearchDebounce`]:php[`globalSearchDebounce`, in milliseconds], up to five seconds. You may also choose the shortcuts that open the palette using :rust[`global_search_key_bindings`]:go[`GlobalSearchKeyBindings`]:php[`globalSearchKeyBindings`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/11]{meta='title="src/admin/mod.rs"'}
 
@@ -168,13 +168,13 @@ The palette waits half a second after the last key before it searches. You may c
 
 ::include[../../php/examples/shop/docs/app/GlobalSearch/Snippets.php#resources/global-search/11]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:rust[`primary` is `Cmd` on a Mac and `Ctrl` elsewhere.]:go[`mod` is `Cmd` on a Mac and `Ctrl` elsewhere.]:php[`primary` is `Cmd` on a Mac and `Ctrl` elsewhere.] The list replaces the default shortcut and needs at least one entry.
+:rust[`primary` is `Cmd` on a Mac and `Ctrl` elsewhere.]:go[`mod` is `Cmd` on a Mac and `Ctrl` elsewhere.]:php[`primary` is `Cmd` on a Mac and `Ctrl` elsewhere.] Your list replaces the default shortcut and needs at least one entry.
 
-Halogen searches the first 1,000 characters and ignores an empty search. Each user may send 60 searches per minute.
+Halogen searches for the first 1,000 characters. Each user may send 60 searches per minute.
 
 ### Turning search off
 
-If the palette should only list pages and commands, turn off the search for records using :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:php[`withoutGlobalSearch`]:
+If the palette should only list pages and commands, turn off the search for records using the :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:php[`withoutGlobalSearch`] method:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/off]{meta='title="src/admin/mod.rs"'}
 

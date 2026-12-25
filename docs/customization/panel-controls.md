@@ -11,17 +11,17 @@ related:
 
 ## Introduction
 
-When you draw a [component](custom-components.md) or a [page](../panels/custom-pages.md) of your own, you often need a button, a dialog or a form. You may use the ones that the panel itself is made of. Your component then looks like the rest of the panel, and follows its theme, its density and dark mode.
+When you write a [component](custom-components.md) or a [page](../panels/custom-pages.md), you often need a button, a dialog or a form. You may use the ones that the panel is made of. They follow the panel's theme, density and dark mode.
 
-The controls come from the npm package of your panel's renderer. In this example, a widget lists the products that run low:
+Import them from the npm package of your panel's renderer. This widget lists the products that run low:
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/low-stock.{ext}]{meta='title="resources/js/halogen/components/low-stock.{ext}"'}
 
-The names on this page are the exports of that package. Leave the package out of your build, as the file that the commands write for Vite does. The panel gives your component its own copy.
+Every name on this page is an export of that package. Don't bundle the package with your components, since the panel provides its own copy. The Vite file that the commands write already leaves it out.
 
 ## Using them in your framework [#frameworks]
 
-The packages for React, Vue and Svelte export the same names, and the props have the same names too. A hook is a function that gives your component what the panel knows, which Vue calls a composable. How you pass content or read a value depends on the framework:
+The packages for React, Vue and Svelte export the same names, with the same props. They also export hooks, which are functions that tell your component what the panel knows. Vue calls them composables. Content and values are passed the way each framework does it:
 
 | To | React | Vue | Svelte |
 |---|---|---|---|
@@ -31,15 +31,15 @@ The packages for React, Vue and Svelte export the same names, and the props have
 | Give a hook a value that changes | The value itself | A function that returns it | A function that returns it, also for a fixed value: `useIsBelow(() => 'sm')` |
 | Read what a hook returns | The value itself | A ref, so write `isPhone.value` in the script and `isPhone` in the template | An object, so write `isPhone.current` |
 
-If a hook returns a function, such as `useTranslator`, you call it directly in all three. The tables on this page use the names of the props in React.
+When a hook returns a function, as `useTranslator` does, call that function directly in all three frameworks. The tables on this page use React's names for the props.
 
 ## Basic controls [#controls]
 
-You may use controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They follow the parts and names of shadcn/ui, so the examples for [React](https://ui.shadcn.com/docs/components), [Vue](https://www.shadcn-vue.com/docs/components) and [Svelte](https://www.shadcn-svelte.com/docs/components) also show how to put them together.
+The package has controls such as `Button`, `Input`, `Select`, `Combobox`, `Checkbox`, `Dialog`, `DropdownMenu`, `Popover`, `Table`, `Tabs`, `Card` and `Tooltip`. They have the same parts and names as shadcn/ui, so you may follow its examples for [React](https://ui.shadcn.com/docs/components), [Vue](https://www.shadcn-vue.com/docs/components) and [Svelte](https://www.shadcn-svelte.com/docs/components).
 
 ## Pieces of a page
 
-These larger pieces draw what you see on the panel's own pages:
+You may also use the larger pieces that the panel's own pages are built from:
 
 | Component | Use it for |
 |---|---|
@@ -48,11 +48,11 @@ These larger pieces draw what you see on the panel's own pages:
 | `DescriptionList` | Names and values, as on a View page. |
 | `Toolbar` | A row of tools above a table. |
 | `FilterButton`, `FilterChips` | Opening filters, and showing the active ones. |
-| `SelectionBar` | What a user may do with the rows they selected. Its place gives it a height, as a table's header does. |
+| `SelectionBar` | What a user may do with the rows they selected. Set its height where you place it, as the header of a table does. |
 | `StickyActionBar` | The buttons of a long form, which stay in view. |
 | `Banner`, `EmptyState`, `StatusBadge` | A message, a list without content, and a state. Use `size="compact"` for an `EmptyState` in a small area. |
 | `ResponsiveDialog`, `ResponsiveDialogContent` | A dialog that becomes a sheet on a phone. |
-| `DialogContent`, `SheetContent` | The content of a dialog or a sheet that you choose yourself. |
+| `DialogContent`, `SheetContent` | The content of a `Dialog` or a `Sheet`. |
 | `ActionButton` | A button that looks like an action. |
 | `Icon`, `UnknownComponent` | An icon by its name, and the notice for a missing component. |
 
@@ -72,7 +72,7 @@ A `Section` puts a title above a part of a page. It accepts these props:
 | `defaultOpen` | Whether it starts open. The default is `true`. |
 | `open`, `onOpenChange` | Control it yourself. |
 
-A closed section keeps its fields, so a form still sends them.
+A closed section keeps its fields, so a form still sends their values.
 
 ### Action buttons
 
@@ -83,7 +83,7 @@ An `ActionButton` looks like the button of an [action](../actions/index.md). It 
 | `view` | `button` by default. The others are `link`, `iconButton` and `badge`. |
 | `size` | `sm` by default. The others are `xs`, `md` and `lg`. |
 | `color` | A color of the panel, such as `danger`. |
-| `pending` | Shows a spinner while your code waits for the server. The button keeps its width and its focus, and it doesn't run twice. |
+| `pending` | Shows a spinner while your code waits for the server. The button keeps its width and its focus, and can't be clicked again. |
 | `outlined` | Keeps the background neutral and colors the outline. |
 | `joined` | Fits the button into a group. |
 | `inline` | Fits it into a line of text. |
@@ -91,21 +91,21 @@ An `ActionButton` looks like the button of an [action](../actions/index.md). It 
 
 ### Filters
 
-`FilterButton` opens the filters, and takes the number of active ones as `count`. `FilterChips` shows the active ones, and takes a list of `chips`. Each chip has a `key`, a `label`, and an `onRemove` function if the user may remove it.
+`FilterButton` opens the filters. Pass the number of active filters as `count`. `FilterChips` shows the active filters from a list of `chips`. Each chip has a `key` and a `label`. Add an `onRemove` function if the user may remove it.
 
 ## Forms [#forms]
 
-You may show one of the panel's forms in a page of your own. `useFormStore` keeps its values, `FormRenderer` draws the fields, and `submit` saves them:
+You may show a form of the panel on your own page. `useFormStore` keeps the values, `FormRenderer` draws the fields, and `submit` saves them:
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/order-form.{ext}]{meta='title="resources/js/halogen/components/order-form.{ext}"'}
 
-`components` are the fields from the server, and `operation` is `create`, `edit` or `view`. `resourceUrl` is where the selects of the form find their options.
+Pass the fields that your server sent as `components`, and `create`, `edit` or `view` as the `operation`. The selects of the form load their options from `resourceUrl`.
 
-The store doesn't draw your component again when a value changes. Read what you need using `useFormSelector`, as the button does with `processing`. You may read `values`, `submitted`, `errors`, `isDirty`, `processing`, `uploading` and `validating`. `submitted` holds only the values that would be sent. It leaves out disabled fields, and hidden ones unless they have `dehydratedWhenHidden`.
+A change to a value doesn't draw your component again. To follow a value, read it with `useFormSelector`, as the button does with `processing`. You may read `values`, `submitted`, `errors`, `isDirty`, `processing`, `uploading` and `validating`. `submitted` holds only the values that the form sends. It leaves out disabled fields, and hidden fields without `dehydratedWhenHidden`.
 
 ### Options of a form
 
-`useFormStore` also takes these options:
+`useFormStore` also accepts these options:
 
 | Option | Does |
 |---|---|
@@ -118,7 +118,7 @@ The store doesn't draw your component again when a value changes. Read what you 
 
 ### Changing a form
 
-The store has methods for everything that a user may do in the form. These change its values:
+You may change the values of a form through its store:
 
 ```ts
 store.setValue('status', 'shipped');
@@ -128,11 +128,11 @@ store.setErrors({ status: 'Choose another status.' });
 const { value, error, state } = store.getField('status');
 ```
 
-If you draw a field yourself, call `changeField(store, field, value)` and `leaveField(store, field, operation)` from `@halogenhq/core`. They also start the live updates and the validation that the field asks for. To follow one field, read it with `useFormSelector(store, () => store.getField('status'))`.
+If you draw a field yourself, call `changeField(store, field, value)` when its value changes and `leaveField(store, field, operation)` when the user leaves it. Both come from `@halogenhq/core`, and start the live updates and validation that the field asks for. To follow one field, use `useFormSelector(store, () => store.getField('status'))`.
 
 ### Saving a form
 
-These methods talk to the server:
+These methods send requests to the server:
 
 | Method | Does |
 |---|---|
@@ -144,29 +144,29 @@ These methods talk to the server:
 | `trackUpload()` | Marks an upload as running. Call the function that it returns when the upload ends. |
 | `actionState(action)`, `runAction(action)` | Read the state of an action of the form, and run it. |
 
-A form inside the form is a store too. `item(list, index)` returns the one of an item in a repeater, and `related(relationship)` the one of a related record. After you move items, call `moveItems(list, from)`. `from` holds the old position of each item, or `-1` for one that you added.
+A repeater and a related record have stores of their own. `item(list, index)` returns the store of one item in a repeater, and `related(relationship)` returns the store of a related record. After you move items, call `moveItems(list, from)`. `from` holds the old position of each item, or `-1` for an item that you added.
 
 ### Solving conflicts
 
-Two people may change the same field. If a save finds this, the snapshot lists the fields in `conflicts`. If the page finds it while the user types, they are in `recordConflicts`. Pass the names of the fields that take the other user's value:
+Another user may change a field while someone edits the same record. When a save finds this, the snapshot of the store lists the fields in `conflicts`. When the page finds it before a save, they are in `recordConflicts`. You answer with the names of the fields that take the other user's value:
 
-- `resolveConflicts(names)` answers `conflicts`. It takes these values, keeps yours in the other fields, and saves.
-- `dismissConflicts()` closes the question, and nothing is saved.
+- `resolveConflicts(names)` answers `conflicts`. It takes the other user's values for these fields, keeps yours for the rest, and saves.
+- `dismissConflicts()` closes the question without saving.
 - `resolveRecordConflicts(names)` answers `recordConflicts` without saving.
 
-[`createLiveRecord`](../shared/index.md#following-notifications-and-other-users) finds what others save. If you reload the record yourself, pass it to `mergeRecord(record, values)`, with the values of the form from before the reload.
+To find what other users save, use [`createLiveRecord`](../shared/index.md#following-notifications-and-other-users). If you reload the record yourself, pass it to `mergeRecord(record, values)`, where `values` are those of the form before the reload.
 
 ### Showing suggestions
 
-The [assistant](../ai-and-api/assistant.md) may suggest values. `suggest(suggestions)` shows them beside the fields. `acceptSuggestion(name)` and `dismissSuggestion(name)` answer one, and `acceptSuggestions()` and `dismissSuggestions()` answer all of them.
+The [assistant](../ai-and-api/assistant.md) may suggest values for a form. `suggest(suggestions)` shows them beside the fields. Use `acceptSuggestion(name)` or `dismissSuggestion(name)` to answer one, and `acceptSuggestions()` or `dismissSuggestions()` to answer all of them.
 
 ## Hooks
 
-This component uses four hooks to show a number of results in words, or as a short number on a phone:
+Hooks give your component the panel's language, the state of a save and the width of the window. This component shows a number of results in words, or as a short number on a phone:
 
 ::include[../../packages/{renderer}/samples/customization/panel-controls/halogen/components/result-count.{ext}]{meta='title="resources/js/halogen/components/result-count.{ext}"'}
 
-These hooks are available:
+You may use these hooks:
 
 | Hook | Returns |
 |---|---|
@@ -178,4 +178,4 @@ These hooks are available:
 
 ## Messages and the frame of the page
 
-`toast` shows a message in the corner of the panel. `AppLayout` is the frame of the panel, with the sidebar and the top bar. A custom page already has it.
+Call `toast` to show a message in the corner of the panel. `AppLayout` is the frame of the panel, with the sidebar and the top bar. A custom page already has it, so you don't need to add it.

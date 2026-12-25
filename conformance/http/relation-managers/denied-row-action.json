@@ -1,0 +1,32 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relation manager's row asks the action's own policy before the related record's update, and shows either refusal as the action does: a writer, who may neither moderate nor edit a comment, finds Mark as spam disabled on the thread with the reason that its policy gives, and no Approve, which hides its refusal.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/comments" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "recordActions": {
+                            "1": {
+                                "approve": "$absent",
+                                "mark-as-spam": {
+                                    "disabled": true,
+                                    "tooltip": "Only moderators and editors moderate comments",
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

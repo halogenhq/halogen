@@ -59,7 +59,7 @@ test('an editor’s clients publish posts in review once he confirms each', asyn
 
     await panel.goto('/admin/forge/profile');
     const name = `MCP client ${run}`;
-    const section = panel.getByRole('region', { name: 'Truy cập AI' });
+    const section = panel.getByRole('region', { name: 'Quyền truy cập của AI' });
     const modal = panel.getByRole('dialog', { name: 'Mã mới' });
     await section.getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);

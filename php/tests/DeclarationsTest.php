@@ -103,6 +103,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
 
@@ -1126,3 +1127,52 @@ it('lists what no bar fills, no sparkline draws and no card shows', function () 
         'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Harbor\PierResource::infolist() has no such entry.',
     ]);
 });
+
+it('keeps the keys of the next and the previous record free on the pages of a record', function (bool $hasNavigation, array $expected) {
+    $resource = new class extends Resource
+    {
+        public static bool $hasNavigation = true;
+
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+
+        public function hasRecordNavigation(): bool
+        {
+            return self::$hasNavigation;
+        }
+
+        public function createHeaderActions(): array
+        {
+            return [Desk\SyncFeed::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::J)))];
+        }
+
+        public function viewHeaderActions(Columns $columns): array
+        {
+            return [Desk\Publish::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::K)))];
+        }
+
+        public function editHeaderActions(Columns $columns): array
+        {
+            return [Desk\Publish::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::J), KeyBinding::make(Key::K)->alt()))];
+        }
+    };
+    $resource::$hasNavigation = $hasNavigation;
+    $found = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
+
+    expect(array_values(array_map(fn (string $problem): string => Str::after($problem, ': '), array_filter($found, fn (string $problem): bool => str_contains($problem, 'binds')))))->toBe($expected);
+})->with([
+    'which lead there' => [true, [
+        "the View page's [publish] binds k, which opens the previous record. Give it another key.",
+        "the edit page's [publish] binds j, which opens the next record. Give it another key.",
+    ]],
+    'which lead nowhere' => [false, []],
+]);

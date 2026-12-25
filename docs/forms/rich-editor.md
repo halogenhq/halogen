@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A rich editor lets your team format text as they would in a word processor. :rust[Bind it to a text column:]:go[Bind it to a string field:]:php[Pass it a text column:]
+A rich editor lets your team format text as they would in a word processor. You may add it for a :rust[text column]:go[string field]:php[text column]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A Description editor holding a sentence with bold words and a list, under a toolbar of formatting buttons."'}
 
@@ -23,11 +23,13 @@ A rich editor lets your team format text as they would in a word processor. :rus
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
 
-The column holds HTML. When the form is saved, the server keeps only the formatting that the editor can write and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
+The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
 
-You may store a JSON document instead of HTML. :rust[Give the column the type `serde_json::Value`, or an `Option` of one, and Halogen saves the document that TipTap, the editor's library, uses.]:go[Give the field the type `db.JSON[map[string]any]`, or a pointer to one, and Halogen saves the document that TipTap, the editor's library, uses.]:php[Cast the column to `array` on the model, and Halogen saves the document that TipTap, the editor's library, uses.]
+You may store a JSON document instead of HTML. :rust[Give the column the type `serde_json::Value`, or an `Option` of one.]:go[Give the field the type `db.JSON[map[string]any]`, or a pointer to one.]:php[Cast the column to `array` in your model.] The document has the format of TipTap, the library that the editor is built on.
 
-If your team prefers to write Markdown, use a [Markdown editor](markdown-editor.md). For text without formatting, use a [textarea](textarea.md). Like every field, a rich editor has methods for its [label, help and required mark](fields.md).
+If your team prefers to write Markdown, use a [Markdown editor](markdown-editor.md). For text without formatting, use a [textarea](textarea.md).
+
+Like every field, a rich editor has methods for its [label, help and required mark](fields.md).
 
 ## Customizing the toolbar
 
@@ -39,11 +41,11 @@ You may choose the buttons using the :rust[`toolbar_buttons`]:go[`ToolbarButtons
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/3]{meta='title="app/Admin/ProductResource.php"'}
 
-Buttons that don't fit on a narrow screen move into a menu at the end of the toolbar. Point at a button to see its name and its keyboard shortcut.
+On a narrow screen, the buttons that don't fit move into a menu at the end of the toolbar. When someone points at a button, they see its name and its keyboard shortcut.
 
 ### Available buttons
 
-The default toolbar has the buttons marked below. The names are those of :rust[`RichEditorTool`, such as `RichEditorTool::Bold`]:go[the `schema.RichEditorTool` constants, such as `schema.RichEditorToolBold`]:php[`RichEditorTool`, such as `RichEditorTool::Bold`]:
+This table lists the buttons and says which ones the toolbar has by default. The names are those of :rust[`RichEditorTool`, such as `RichEditorTool::Bold`]:go[the `schema.RichEditorTool` constants, such as `schema.RichEditorToolBold`]:php[`RichEditorTool`, such as `RichEditorTool::Bold`]:
 
 | Buttons | In the default toolbar |
 |---|---|
@@ -58,9 +60,14 @@ The default toolbar has the buttons marked below. The names are those of :rust[`
 | `AttachFiles`, `Undo`, `Redo` | Yes |
 | `CustomBlocks`, `MergeTags` | No |
 
-`Lead` marks an opening paragraph, and `Details` adds a section that the reader can fold. `Table` inserts three columns and two rows, and `Grid` puts text in two columns.
+Some names need an explanation:
 
-More buttons change a table or a grid that is already there. Their names start with `Table` and `Grid`, such as `TableAddRowAfter` and `GridDeleteColumn`. They fit best in a [floating toolbar](#showing-tools-beside-the-text).
+- `Lead` marks an opening paragraph.
+- `Details` adds a section that the reader can fold.
+- `Table` inserts a table of three columns and two rows.
+- `Grid` puts text in two columns.
+
+There are more buttons, which change a table or a grid that is already there. Their names start with `Table` and `Grid`, such as `TableAddRowAfter` and `GridDeleteColumn`. They fit best in a [floating toolbar](#showing-tools-beside-the-text).
 
 ### Removing buttons
 
@@ -76,7 +83,7 @@ This also removes the buttons from any menu that holds them.
 
 ### Grouping buttons in a menu
 
-You may put several buttons under one menu using :rust[`ToolbarButtonGroup::new`. Convert each item with `into`, so buttons and menus can share a list:]:go[`form.NewToolbarButtonGroup`. Pass the groups to `ToolbarItems`, and wrap each plain button in `form.Tool`:]:php[`ToolbarButtonGroup::make`. Buttons and menus can share a list:]
+You may put several buttons under one menu using :rust[`ToolbarButtonGroup::new`. Convert each item with `into`, so buttons and menus may share a list:]:go[`form.NewToolbarButtonGroup`. Pass the groups to `ToolbarItems`, and wrap each plain button in `form.Tool`:]:php[`ToolbarButtonGroup::make`. Buttons and menus may share a list:]
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/4]{meta='title="src/admin/resources/products.rs" preview="An editor with an open Heading menu that lists Heading 2 and Heading 3, beside an alignment menu."'}
 
@@ -86,11 +93,11 @@ You may put several buttons under one menu using :rust[`ToolbarButtonGroup::new`
 
 By default, a menu shows its buttons as icons. The :rust[`textual_buttons`]:go[`TextualButtons`]:php[`textualButtons`] method adds their names, as in the heading menu above.
 
-The menu's own icon follows the button that is active in the text. You may choose an icon that stays the same using the :rust[`icon`]:go[`Icon`]:php[`icon`] method.
+The menu itself shows the icon of the button that is active in the text. You may choose an icon that stays the same using the :rust[`icon`]:go[`Icon`]:php[`icon`] method.
 
 ### Showing tools beside the text
 
-A floating toolbar appears next to the text when the cursor is in a certain place, such as a table. Add one using :rust[`floating_toolbars`]:go[`FloatingToolbar`]:php[`floatingToolbar`]. In this example, your team inserts a table from the main toolbar, then changes its rows from the floating one:
+A floating toolbar appears next to the text while the cursor is in a certain place, such as a table. You may add one using :rust[`floating_toolbars`]:go[`FloatingToolbar`]:php[`floatingToolbar`]. In this example, your team inserts a table from the main toolbar, then changes its rows from the floating one:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/6]{meta='title="src/admin/resources/products.rs" preview="A table of product features, with a floating toolbar of three buttons above the cell that holds the cursor."'}
 
@@ -98,7 +105,9 @@ A floating toolbar appears next to the text when the cursor is in a certain plac
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/6]{meta='title="app/Admin/ProductResource.php"'}
 
-:rust[List every floating toolbar in one call, since a second call replaces the first.]:go[Call the method again for each place.]:php[Call the method once for each place, with all of its buttons.] You may choose :rust[`RichEditorNode::Paragraph`]:go[`form.RichEditorNodeParagraph`]:php[`RichEditorNode::Paragraph`] and the same names for `Heading`, `Lead`, `Blockquote`, `CodeBlock`, `BulletList`, `OrderedList`, `Image`, `Details`, `Table` and `Grid`. If the cursor is in two of them, the innermost one shows its toolbar.
+:rust[List every floating toolbar in one call, since a second call replaces the first.]:go[Call the method again for each place.]:php[Call the method once for each place, with all of its buttons.]
+
+A place is a value such as :rust[`RichEditorNode::Paragraph`]:go[`form.RichEditorNodeParagraph`]:php[`RichEditorNode::Paragraph`]. You may also choose `Heading`, `Lead`, `Blockquote`, `CodeBlock`, `BulletList`, `OrderedList`, `Image`, `Details`, `Table` or `Grid`. If the cursor is in two of them, the innermost one shows its toolbar.
 
 ### Letting the toolbar scroll away
 
@@ -112,7 +121,7 @@ By default, the toolbar stays in view while your team scrolls through a long tex
 
 ## Setting the height
 
-The editor starts 10rem tall and grows with its text. You may change where it starts and where it stops using :rust[`min_height` and `max_height`]:go[`MinHeight` and `MaxHeight`]:php[`minHeight` and `maxHeight`]:
+By default, the editor is 10rem tall and grows with its text. You may choose the height it starts at and the height it stops at using :rust[`min_height` and `max_height`]:go[`MinHeight` and `MaxHeight`]:php[`minHeight` and `maxHeight`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/8]{meta='title="src/admin/resources/products.rs" preview="An editor with room for more text under a short description."'}
 
@@ -120,11 +129,11 @@ The editor starts 10rem tall and grows with its text. You may change where it st
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/8]{meta='title="app/Admin/ProductResource.php"'}
 
-Text beyond the maximum scrolls inside the editor. Both methods take a CSS length, such as `16rem` or `400px`.
+Longer text scrolls inside the editor. Both methods take a CSS length, such as `16rem` or `400px`.
 
 ## Choosing the text colors
 
-The `TextColor` button offers eight colors by default. You may offer your own using the :rust[`text_colors`]:go[`TextColors`]:php[`textColors`] method. Add the button to the toolbar too:
+By default, the `TextColor` button offers eight colors. You may offer your own using the :rust[`text_colors`]:go[`TextColors`]:php[`textColors`] method. The button isn't in the default toolbar, so add it too:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/7]{meta='title="src/admin/resources/products.rs" preview="An open color menu offering the default color, Brand and Sale, over a description with colored words."'}
 
@@ -134,13 +143,13 @@ The `TextColor` button offers eight colors by default. You may offer your own us
 
 Each color has a name, a label and a CSS color. :rust[The `dark` method sets the color for dark mode. Without it, both modes use the same one.]:go[The `Dark` method sets the color for dark mode. Without it, both modes use the same one.]:php[The third argument is the color for dark mode, and the `label` method sets the label.]
 
-The text stores the name, so you may change the color later. If you remove a color from the list, the text loses it at the next save. A name may hold letters, digits, hyphens and underscores.
+The text stores the name, so you may change the color later. If you remove a color from the list, the text loses it the next time someone saves. A name may hold letters, digits, hyphens and underscores.
 
-To add to the default colors rather than replace them, start from :rust[`TextColor::defaults()`]:go[`richcontent.DefaultTextColors()`]:php[`TextColor::defaults()`].
+To keep the default colors and add your own, start from :rust[`TextColor::defaults()`]:go[`richcontent.DefaultTextColors()`]:php[`TextColor::defaults()`].
 
 ## Allowing other links
 
-A link may start with `http`, `https`, `mailto` or `tel`. You may allow others using the :rust[`link_protocols`]:go[`LinkProtocols`]:php[`linkProtocols`] method:
+By default, a link may start with `http`, `https`, `mailto` or `tel`. You may allow others using the :rust[`link_protocols`]:go[`LinkProtocols`]:php[`linkProtocols`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/link-protocols]{meta='title="src/admin/resources/products.rs"'}
 
@@ -148,7 +157,7 @@ A link may start with `http`, `https`, `mailto` or `tel`. You may allow others u
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/link-protocols]{meta='title="app/Admin/ProductResource.php"'}
 
-Protocols that can run code or hold a file, such as `javascript` and `data`, are refused. The panel doesn't start if you list one.
+You can't allow a protocol that may run code or hold a file, such as `javascript` or `data`. If you list one, the panel doesn't start.
 
 ## Adding images
 
@@ -171,7 +180,7 @@ The upload also has to fit your server's own limit on the size of a request.
 :::
 
 :::php
-The upload also has to fit the `upload_max_filesize` and `post_max_size` of your `php.ini`.
+The upload also has to fit PHP's own limits, `upload_max_filesize` and `post_max_size`.
 :::
 
 ### Choosing where images go
@@ -184,7 +193,7 @@ By default, images go to the root of your application's default disk. You may ch
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/9]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, images are private, and the editor shows them with signed URLs that expire after 30 minutes. :rust[If you choose the disk named `public`, they have public URLs. For any other public disk, such as the bucket above, set the visibility yourself.]:go[If you choose the disk named `public`, they have public URLs. For any other public disk, such as the bucket above, set the visibility yourself.]:php[If `config/filesystems.php` sets the disk's `visibility` to `public`, they have public URLs. For any other public disk, set the visibility yourself, as above.]
+By default, images are private, and the editor shows them with signed URLs that expire after 30 minutes. :rust[If you choose the disk named `public`, they have public URLs.]:go[If you choose the disk named `public`, they have public URLs.]:php[If `config/filesystems.php` sets the disk's `visibility` to `public`, they have public URLs.] For any other public disk, set the visibility yourself, as above.
 
 The text keeps the path of a private image, not its URL. Use Halogen to [render the text](#rendering-the-text), so each image gets a URL that works.
 
@@ -215,7 +224,7 @@ When someone removes an image from the text and saves, Halogen deletes its file.
 You may let your team insert blocks of your own, such as a card that suggests another product. A block has a form for its values and a function that returns its HTML.
 
 :::rust
-Implement `CustomBlock` on a struct that holds the values. Derive `halogen::Input` so you can bind the select to `ProductCard::product_id`. The `label` method names the block in the menu, `form` returns its fields and `render` returns its HTML:
+Implement `CustomBlock` on a struct that holds the values. Derive `halogen::Input` on it, so the select can use `ProductCard::product_id`. The `label` method names the block in the menu, `form` returns its fields and `render` returns its HTML:
 :::
 
 :::go
@@ -248,11 +257,11 @@ Then add the block to the editor using :rust[`custom_block`]:go[`CustomBlock`]:p
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/11]{meta='title="app/Admin/ProductResource.php"'}
 
-The text stores the block's ID and its values. If you remove a block from the editor, the text loses it at the next save.
+The text stores the block's ID and its values. If you remove a block from the editor, the text loses it the next time someone saves.
 
 ### Changing the preview
 
-In the editor, a block looks as it does on your site. You may show something shorter using :rust[`preview`]:go[`PreviewFunc`]:php[`preview`]:
+By default, a block looks the same in the editor as on your site. You may show something shorter in the editor using :rust[`preview`]:go[`PreviewFunc`]:php[`preview`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/block-preview]{meta='title="src/admin/blocks/product_card.rs"'}
 
@@ -270,7 +279,7 @@ If the resource has an [infolist](../infolists/index.md), name the block on the 
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/block-entry]{meta='title="app/Admin/ProductResource.php"'}
 
-The page shows the HTML that the block returns, as your site does. It leaves out a block that the entry doesn't name. Without an infolist, the View page shows the editor's own blocks as the editor previews them.
+The page shows the HTML that the block returns, as your site does. It leaves out a block that the entry doesn't name. Without an infolist, the View page shows the blocks of the editor as the editor previews them.
 
 ## Mentioning records
 
@@ -282,7 +291,7 @@ You may let your team mention a record by typing `@` and a few letters of its na
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/12]{meta='title="app/Admin/OrderResource.php"'}
 
-The model needs a [resource](../resources/index.md) in the same panel. The editor offers up to 50 matches, and only the records that this resource lets the user list.
+The model needs a [resource](../resources/index.md) in the same panel. The editor only offers the records that this resource lets the user list, up to 50 at a time.
 
 The text stores the record's key and the name it had at that moment. If the record is renamed later, the mention keeps the old name.
 
@@ -304,11 +313,11 @@ A merge tag stands for a value that you fill in later, such as the first name of
 
 ::include[../../php/examples/shop/docs/app/RichText/EmailCustomer.php#forms/rich-editor/13]{meta='title="app/Admin/Actions/EmailCustomer.php"'}
 
-Your team inserts a tag by typing `{{`, or with the `MergeTags` button if you add it to the toolbar. The text keeps only the tags that you list. You choose the values when you [render the text](#rendering-the-text).
+Your team types `{{` to insert a tag. They may also use the `MergeTags` button if you add it to the toolbar. The text only keeps the tags that you list. You choose the values when you [render the text](#rendering-the-text).
 
 ## Writing together
 
-Several people may write in the same editor at once using the :rust[`collaborative`]:go[`Collaborative`]:php[`collaborative`] method:
+You may let several people write in the same editor at once using the :rust[`collaborative`]:go[`Collaborative`]:php[`collaborative`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
 
@@ -318,11 +327,11 @@ Several people may write in the same editor at once using the :rust[`collaborati
 
 What they type is a shared draft. The record only changes when someone saves the form.
 
-The panel keeps the drafts in a table that you add using :rust[`collaboration_drafts`]:go[`CollaborationDrafts`]:php[`collaborationDrafts`], and it needs a connection between the browsers. See [collaboration](../panels/collaboration.md#collaborative-editing) to set them up. It works on the Edit page, and not inside a repeater.
+You need two things first: a table for the drafts, which you add using :rust[`collaboration_drafts`]:go[`CollaborationDrafts`]:php[`collaborationDrafts`], and a live connection between the browsers. The [collaboration page](../panels/collaboration.md#collaborative-editing) shows how to set up both. Writing together works on the edit page, and not inside a repeater.
 
 ## Adding TipTap extensions
 
-You may add features to the editor with a [TipTap](https://tiptap.dev) extension. Declare the HTML and the nodes that it writes, so the server keeps them when the form is saved:
+You may add features to the editor with a [TipTap](https://tiptap.dev) extension. List the HTML and the nodes that it writes, or the server removes them when someone saves the form:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
 
@@ -354,9 +363,9 @@ If the text has merge tags, fill them in using :rust[`merge_tags_with`]:go[`Merg
 
 ::include[../../php/examples/shop/docs/mail/OrderMessage.php#forms/rich-editor/16]{meta='title="app/Mail/OrderMessage.php"'}
 
-Halogen checks the HTML again before it returns it, and escapes the values. A tag without a value shows its name in braces. :go[For a JSON document, call `Document` instead of `HTML`.]:php[The method takes a JSON document too.]
+The renderer checks the HTML again before it returns it, and escapes the values. A tag without a value shows its name in braces. :go[For a JSON document, call `Document` instead of `HTML`.]:php[The method takes a JSON document too.]
 
-Repeat the options of the editor that wrote the text, such as its blocks, colors and disk. Anything that the renderer doesn't know is left out:
+Give the renderer the same options as the editor that wrote the text, such as its blocks, colors and disk. It leaves out anything it doesn't know:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/render-options]{meta='title="src/storefront/description.rs"'}
 
@@ -364,7 +373,7 @@ Repeat the options of the editor that wrote the text, such as its blocks, colors
 
 ::include[../../php/examples/shop/docs/app/RichText/Storefront.php#forms/rich-editor/render-options]{meta='title="app/Storefront.php"'}
 
-In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) can show the HTML.
+In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) may show the HTML.
 
 ## Available methods
 

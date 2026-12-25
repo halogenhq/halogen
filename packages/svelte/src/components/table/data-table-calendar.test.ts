@@ -39,11 +39,13 @@ async function renderCalendar(
         recordTitleAttribute: 'title',
         table: {
             calendar: { start: 'starts_at', end: 'ends_at', color },
+            // Cards at every width, as on a phone, for the layouts that show them.
+            columnsLayout: [{ type: 'column', name: 'title' }],
             columns: [{ component: 'TextColumn', name: 'title', label: 'Title', sortable: false, toggleable: false }],
             filters: [],
             filtersLayout: 'dropdown',
             recordActions: [],
-            toolbarActions: [],
+            toolbarActions: [{ name: 'delete', label: 'Delete', requiresConfirmation: true }],
             headerActions: [],
             paginationPageOptions: [10],
             defaultPaginationPageOption: 10,
@@ -56,6 +58,7 @@ async function renderCalendar(
             url: `/admin/meetups?calendar=${view}`,
             records: { data: meetups, per_page: 10, total: 2 } as never,
             can: { '1': can, '2': can },
+            bulkActions: { '1': ['delete'], '2': ['delete'] },
             query: {
                 search: null,
                 searchColumns: {},
@@ -105,6 +108,12 @@ describe('DataTableCalendar', () => {
         expect(screen.queryByText('Async Rust in anger')).toBeNull();
         await fireEvent.click(day);
         expect(get.mock.lastCall?.[1]).toMatchObject({ calendar: 'agenda', date: '2026-12-30' });
+    });
+
+    it('offers no selection, which no event takes', async () => {
+        await renderCalendar('agenda', 366);
+        await screen.findByText('Async Rust in anger');
+        expect(screen.queryByText('Select page')).toBeNull();
     });
 
     it('heads each day of the agenda with its number, its month and its weekday', async () => {

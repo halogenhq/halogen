@@ -1,0 +1,165 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An entry offers its action where it can do something for the user. An editor changes a post's author beside the name, and a moderator, who can't, reads the name alone. The address where a post first ran has a link, and a post written for the magazine has none to open.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": {
+                                "$contains": [
+                                    {
+                                        "children": {
+                                            "$contains": [
+                                                {
+                                                    "children": {
+                                                        "$contains": [
+                                                            {
+                                                                "children": {
+                                                                    "$contains": [
+                                                                        {
+                                                                            "name": "user__name",
+                                                                            "suffixAction": {
+                                                                                "action": {
+                                                                                    "name": "change-author",
+                                                                                    "$etc": true
+                                                                                },
+                                                                                "state": {}
+                                                                            },
+                                                                            "$etc": true
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "$etc": true
+                                                            }
+                                                        ]
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    },
+                                    {
+                                        "children": {
+                                            "$contains": [
+                                                {
+                                                    "children": {
+                                                        "$contains": [
+                                                            {
+                                                                "children": {
+                                                                    "$contains": [
+                                                                        {
+                                                                            "name": "canonical_url",
+                                                                            "suffixAction": "$absent",
+                                                                            "$etc": true
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "$etc": true
+                                                            }
+                                                        ]
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/8", "persona": "moderator" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "resource": {
+                        "infolist": {
+                            "components": {
+                                "$contains": [
+                                    {
+                                        "children": {
+                                            "$contains": [
+                                                {
+                                                    "children": {
+                                                        "$contains": [
+                                                            {
+                                                                "children": {
+                                                                    "$contains": [
+                                                                        {
+                                                                            "name": "user__name",
+                                                                            "suffixAction": "$absent",
+                                                                            "$etc": true
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "$etc": true
+                                                            }
+                                                        ]
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    },
+                                    {
+                                        "children": {
+                                            "$contains": [
+                                                {
+                                                    "children": {
+                                                        "$contains": [
+                                                            {
+                                                                "children": {
+                                                                    "$contains": [
+                                                                        {
+                                                                            "name": "canonical_url",
+                                                                            "suffixAction": {
+                                                                                "action": {
+                                                                                    "name": "open-original",
+                                                                                    "$etc": true
+                                                                                },
+                                                                                "state": {
+                                                                                    "url": "https://example.org/accessible-forms-in-practice"
+                                                                                }
+                                                                            },
+                                                                            "$etc": true
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "$etc": true
+                                                            }
+                                                        ]
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

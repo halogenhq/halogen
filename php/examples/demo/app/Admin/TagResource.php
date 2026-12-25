@@ -46,7 +46,7 @@ final class TagResource extends Resource
     {
         return Form::make([
             TextInput::make($tag->name)->required()->maxLength(255)->unique(),
-            TextInput::make($tag->handle)->deriveFrom($tag->name, Derive::Lowercase)->prefix('#')->required()->maxLength(255)->alphaNum()->unique(),
+            TextInput::make($tag->handle)->deriveFrom($tag->name, Derive::Lowercase)->prefix('#')->stripCharacters(' ', '-')->required()->maxLength(255)->alphaNum()->unique(),
         ])->maxWidth(Width::Lg);
     }
 

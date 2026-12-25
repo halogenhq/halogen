@@ -10,7 +10,7 @@ related:
 
 ## Introduction [#grouping]
 
-Grouping puts records with the same value together under a heading. You may offer your team one or more ways to group a [table](index.md) using the :rust[`groups`]:go[`Groups`]:php[`groups`] method. Pass the column to :rust[`Group::new`]:go[`table.NewGroup`]:php[`Group::make`]:
+Grouping puts records with the same value together under a heading. You may offer your team one or more ways to group a [table](index.md) using :rust[`groups`]:go[`Groups`]:php[`groups`]. Pass the column to :rust[`Group::new`]:go[`table.NewGroup`]:php[`Group::make`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings France, United Kingdom and United States, one order in each."'}
 
@@ -24,7 +24,7 @@ The groups come in order, and your [sorting](sorting-and-pagination.md) then app
 
 ## Grouping by default
 
-To open the table with a group already chosen, use the :rust[`default_group`]:go[`DefaultGroup`]:php[`defaultGroup`] method. Here the **Display** panel shows the choice:
+To open the table with a group already chosen, use :rust[`default_group`]:go[`DefaultGroup`]:php[`defaultGroup`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the Display panel open and Group by set to Shipping country, ascending."'}
 
@@ -48,7 +48,7 @@ Your team may still choose **Not grouped**. A link does the same with an empty g
 
 ## Naming a group
 
-Halogen names a group after its column or its relationship. You may choose another name for the select using the :rust[`label`]:go[`Label`]:php[`label`] method:
+By default, Halogen names a group after its column or its relationship. You may choose another name for the select using :rust[`label`]:go[`Label`]:php[`label`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the Display panel open and Group by set to Destination."'}
 
@@ -58,7 +58,7 @@ Halogen names a group after its column or its relationship. You may choose anoth
 
 ### Naming each group
 
-By default, each heading shows the value from the database. You may write your own headings using the :rust[`labels`]:go[`Labels`]:php[`labels`] method:
+By default, each heading shows the value from the database. You may write your own headings using :rust[`labels`]:go[`Labels`]:php[`labels`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/labels]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings Being packed, Waiting for payment and With the carrier."'}
 
@@ -86,7 +86,7 @@ If you group by a date and time, almost every record gets its own group. To put 
 
 ::include[../../php/examples/shop/docs/tables/grouping.php#tables/grouping/3]{meta='title="app/Admin/OrderResource.php"'}
 
-Days start and end in the user's time zone. The :rust[`descending`]:go[`Descending`]:php[`descending`] method puts the latest day first, and your team may reverse the order under **Display**.
+Days start and end in the user's time zone. In this example, :rust[`descending`]:go[`Descending`]:php[`descending`] puts the latest day first. Your team may reverse the order under **Display**.
 
 ## Grouping by a related record
 
@@ -102,7 +102,7 @@ Two categories with the same name stay apart, because Halogen groups by the reco
 
 ## Folding a group
 
-To let your team close the groups they don't need, use the :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method. Clicking a heading then hides its records:
+To let your team close the groups they don't need, use :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`]. Clicking a heading then hides its records:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/collapsible]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the United Kingdom group closed."'}
 
@@ -110,7 +110,7 @@ To let your team close the groups they don't need, use the :rust[`collapsible`]:
 
 ::include[../../php/examples/shop/docs/tables/grouping.php#tables/grouping/collapsible]{meta='title="app/Admin/OrderResource.php"'}
 
-A long list may be easier to read with every group closed. The :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`] method opens the list on its headings alone, and your team opens the groups they need:
+A long list may be easier to read with every group closed. To open the list on its headings alone, use :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`]. Your team then opens the groups they need:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/collapsed]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with every group closed but the United Kingdom."'}
 
@@ -122,7 +122,9 @@ You don't need :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] beside 
 
 ## Adding totals to a group
 
-If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category. If only one column has a summary, it's in the group's heading. With more, an open group ends with a row of its own, and a closed one shows them all in its heading.
+If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category.
+
+If only one column has a summary, it's in the group's heading. With more, an open group ends with a row of its own, and a closed one shows them all in its heading.
 
 ## Available methods
 

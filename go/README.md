@@ -2,27 +2,23 @@
 
 [![Go Reference](https://pkg.go.dev/badge/halogenhq.dev/halogen.svg)](https://pkg.go.dev/halogenhq.dev/halogen)
 
-Open-source admin panels for Laravel.
+**Open-source admin panels for Laravel.** This module is for Laravel Go.
 
-This module is Halogen for Laravel Go: the panel, the resource builders and the request handlers.
+Describe a form and a table for a model. Halogen gives you the pages, and your policies decide who can use them.
 
-Pass pointers to model fields into the builders. The panel resolves them to columns at registration and checks policies before sending records and schema through Inertia. The React renderer in `halogenhq.dev/halogen/react` embeds its bundle, so the panel runs without Node.
+[Documentation](https://halogenhq.dev/go/docs) · [Demo](https://demo.halogenhq.dev) · [Plugins](https://halogenhq.dev/plugins)
 
 ## Install
-
-Use Go 1.27 or later. Halogen 0.6 runs on Laravel Go 0.5, and Halogen 0.5 on Laravel Go 0.4.
 
 ```shell
 go get halogenhq.dev/halogen@latest
 ```
 
-Each release tags the module with `go/vX.Y.Z` on the same commit as `vX.Y.Z`, the tag of the crates and npm packages. The first is 0.5.0. See the [support policy](https://halogenhq.dev/go/docs/0.x/prologue/support-policy) for fix coverage.
+The module draws the panel with React, Vue or Svelte: you pick one when you run the installer. The [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) takes you to your first login.
 
-Follow the [installation guide](https://halogenhq.dev/go/docs/0.x/getting-started/installation) to register the commands, panel and renderer.
+## A resource
 
-## Example
-
-[Go Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/products.go) defines `panels`, `Resource` and `Policy` once for the panel's user type. This excerpt uses Shop's `models` and `policies` with `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/table`.
+A resource describes one model: its form and its table.
 
 ```go
 func Products() *Resource[models.Product] {
@@ -40,8 +36,14 @@ func Products() *Resource[models.Product] {
 }
 ```
 
-Include the product's other required fields when you build its form.
+Every field and column is a pointer to a field of your model, so a wrong name doesn't compile. The policy decides who can open the list and who can save. `panels`, `Resource` and `Policy` are the panel's own names for your user type, as in [Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/panel.go).
+
+The [quickstart](https://halogenhq.dev/go/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/go/docs/0.x/forms) and [Tables](https://halogenhq.dev/go/docs/0.x/tables).
+
+## Upgrade
+
+Each Halogen minor runs on one Laravel minor, and a minor may change the public API before 1.0. Read the [upgrade guide](https://halogenhq.dev/go/docs/0.x/prologue/upgrade) first.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE)

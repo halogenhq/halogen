@@ -15,18 +15,18 @@ related:
 
 ## Introduction
 
-Sometimes you only want to add one thing to a page that Halogen draws. For example, a new employee can't log in yet, and the login page should say whom to ask. A render hook puts a component of yours at a place that Halogen names, such as the one under the login form.
+A render hook adds a component of yours to a page that Halogen draws. For example, you may tell people under the login form whom to ask for an account.
 
 You write two things:
 
 1. A component, which draws the content in the browser.
 2. A line on the panel, which says where the component goes and what data it receives.
 
-If you need a whole page of your own, write a [custom page](../panels/custom-pages.md) instead.
+To add a whole page, write a [custom page](../panels/custom-pages.md) instead.
 
 ## Writing the component
 
-This command creates a component for a render hook:
+You may create a component for a render hook using this command:
 
 :::rust
 ```shell
@@ -46,7 +46,7 @@ php artisan make:halogen-component LoginHelp --element --hook
 ```
 :::
 
-It writes a [custom element](custom-elements.md), which is plain JavaScript and needs no build step. The panel puts your data in the `props` property, and the element draws it:
+It writes a [custom element](custom-elements.md), which is plain JavaScript without a build step. The panel puts your data in the `props` property, and the element draws it:
 
 ```js {title="public/halogen/components/login-help.js"}
 class LoginHelp extends HTMLElement {
@@ -71,25 +71,25 @@ class LoginHelp extends HTMLElement {
 customElements.define('app-login-help', LoginHelp);
 ```
 
-:rust[On the server, describe what the component receives:]:go[On the server, describe what the component receives:]:php[The command also writes `resources/js/halogen/login-help.schema.json`. Describe there what the component receives, so that a [test can check it](../testing/resources.md#testing-a-render-hook). The server sends the values as an array, so it needs no class.]
+:rust[On the server, describe the data that the component receives:]:go[On the server, describe the data that the component receives:]:php[The command also writes `resources/js/halogen/login-help.schema.json`. Describe the data there, so that a [test can check it](../testing/resources.md#testing-a-render-hook). In PHP, you send the data as an array and don't need a class for it.]
 
 ::include[../../rust/examples/shop/src/admin/components/login_help.rs#extending/render-hooks/1]{meta='title="src/admin/components/login_help.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/render-hooks/admin/login_help.go#extending/render-hooks/1]{meta='title="admin/login_help.go"'}
 
 :::rust
-`COMPONENT` is the name that the JavaScript is registered with. `Props` may be any type that Serde can turn into JSON.
+`COMPONENT` is the name that you register the JavaScript with. `Props` may be any type that Serde can turn into JSON.
 :::
 
 :::go
-`LoginHelp` is the name that the JavaScript is registered with. The props may be any type that encodes to JSON.
+`LoginHelp` is the name that you register the JavaScript with. The props may be any type that encodes to JSON.
 :::
 
-If you would rather write a component for the panel's renderer, [register it](custom-components.md#registering-the-component) under the same name. It receives your data in a prop called `props`, which the `RenderHookProps` type of `@halogenhq/core` describes.
+You may also write the component for your panel's renderer, and [register it](custom-components.md#registering-the-component) under the same name. It receives your data in a prop called `props`. Its type is `RenderHookProps`, from `@halogenhq/core`.
 
 ## Adding the component to the panel
 
-Use the :rust[`render_hook`]:go[`RenderHooks`]:php[`renderHooks`] method to say where the component goes:
+Add the component to a place using the :rust[`render_hook`]:go[`RenderHooks`]:php[`renderHooks`] method:
 
 ::include[../../rust/examples/shop/docs/extending/src/render_hooks.rs#extending/render-hooks/2]{meta='title="src/admin/mod.rs"'}
 
@@ -97,15 +97,15 @@ Use the :rust[`render_hook`]:go[`RenderHooks`]:php[`renderHooks`] method to say 
 
 ::include[../../php/examples/shop/docs/app/RenderHooks/Snippets.php#extending/render-hooks/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-:rust[The last value holds the data.]:go[`panels.NewRenderHook` takes the place and the name of the component, and `Props` gives it its data.]:php[`HookComponent::make` takes the place and the name of the component, and `props` gives it its data.] This data is the same for everyone, and guests receive it too when the place is on a login page. Don't put private data in it.
+:rust[The method takes the place, then the data for the component.]:go[`panels.NewRenderHook` takes the place and the name of the component, and `Props` sets its data.]:php[`HookComponent::make` takes the place and the name of the component, and `props` sets its data.] Everyone receives the same data, and so do guests if the place is on a login page. Don't put anything private in it.
 
-:rust[`asset_module`]:go[`AssetModules`]:php[`assetModules`] loads your JavaScript and lists the components it has. If the component isn't in a list, :rust[the application doesn't start]:go[the application doesn't start]:php[`assertPanelBoots` fails, and so does the panel while `APP_DEBUG` is on].
+:rust[`asset_module`]:go[`AssetModules`]:php[`assetModules`] loads your JavaScript file and lists the components in it. If a component isn't in any list, :rust[the application doesn't start]:go[the application doesn't start]:php[`assertPanelBoots` fails, and so does the panel while `APP_DEBUG` is on].
 
-You may add several components at the same place. They appear in the order that you add them.
+You may add several components to the same place. They appear in the order that you add them.
 
 ## Choosing the resources and pages
 
-By default, a component appears on every page that has the place. You may limit it to some resources using :rust[`resource`]:go[`Resources`]:php[`resources`], and to some kinds of page using :rust[`pages`]:go[`Pages`]:php[`pages`]. This note only appears while your team creates or edits a product:
+By default, a component appears on every page that has its place. You may limit it to some resources using :rust[`resource`]:go[`Resources`]:php[`resources`], and to some kinds of page using :rust[`pages`]:go[`Pages`]:php[`pages`]. This note only appears when someone creates or edits a product:
 
 ::include[../../rust/examples/shop/docs/extending/src/render_hooks.rs#extending/render-hooks/3]{meta='title="src/admin/mod.rs"'}
 
@@ -114,11 +114,11 @@ By default, a component appears on every page that has the place. You may limit 
 ::include[../../php/examples/shop/docs/app/RenderHooks/Snippets.php#extending/render-hooks/3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 :::rust
-Use `render_hook_with` when you need more than a place and fixed data. Its function receives the hook, and `props` sets the data. To choose several resources, call `resource` once for each.
+Use `render_hook_with` to set more than a place and fixed data. Its function receives the hook, on which you call `props` and the other methods. To choose several resources, call `resource` once for each.
 :::
 
 :::go
-`Resources` takes one or more resources. Pass the same values that you add to the panel, because a resource that isn't on the panel has no pages to show the component on.
+`Resources` takes one or more resources. Pass the same values that you add to the panel. If a resource isn't on the panel, the component doesn't appear for it.
 :::
 
 :::php
@@ -127,7 +127,7 @@ Use `render_hook_with` when you need more than a place and fixed data. Its funct
 
 ## Loading data for each user
 
-If the data depends on the user or the page, load it in a function using :rust[`props_with`]:go[`PropsFunc`]:php[`propsUsing`]. This component counts the orders that wait to be shipped:
+You may load data that depends on the user or the page in a function, using :rust[`props_with`]:go[`PropsFunc`]:php[`propsUsing`]. This component counts the orders that wait to be shipped:
 
 ::include[../../rust/examples/shop/docs/extending/src/render_hooks.rs#extending/render-hooks/4]{meta='title="src/admin/mod.rs"'}
 
@@ -135,19 +135,17 @@ If the data depends on the user or the page, load it in a function using :rust[`
 
 ::include[../../php/examples/shop/docs/app/RenderHooks/Snippets.php#extending/render-hooks/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The page doesn't wait for this function. The browser asks for the data once the component comes into view, so a slow query doesn't slow the page down.
+:rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] takes an ability of a policy. If the user doesn't have it, Halogen doesn't call the function, and the browser receives nothing about the component. Without it, every user of the panel gets the data that your function returns.
 
-The browser asks once for the whole page. Halogen then runs the function of every component that the page may show, including those further down. Keep each query fast, because the browser waits for all of them.
+The page doesn't wait for your function. The browser asks for the data when the component comes into view, so a slow query doesn't delay the page. Around the heading of a page, the browser asks at once, and shows a gray box in place of the header until the data arrives.
 
-The places around the heading are an exception. If a component there uses a function, the browser asks for the data at once. The user sees a gray box in place of the header until it arrives.
+The browser asks once for all components. Halogen then runs the function of every component that the user may see on this resource, even one that isn't on the current page. The browser waits for all of them, so keep each query fast.
 
-:rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] takes an ability of a policy. If the user doesn't have it, Halogen doesn't call the function, and the browser receives nothing about the component.
-
-Guests have no user to check. On the login and password pages, use fixed data and no ability.
+Guests receive no component that has a function or an ability. On the login and password pages, use fixed data instead.
 
 ## Reading the current record
 
-The function also receives the page that the user is on. You may read :rust[the key of its record using `record_key`]:go[the key of its record using `RecordKey`]:php[its record from `$page->record`]. This component shows how many order lines contain the product:
+Your function also receives the page that the user is on. You may read :rust[the key of its record using `record_key`]:go[the key of its record from `RecordKey`]:php[its record from `$page->record`]. This component counts the order lines that contain the product:
 
 ::include[../../rust/examples/shop/docs/extending/src/render_hooks.rs#extending/render-hooks/5]{meta='title="src/admin/mod.rs"'}
 
@@ -155,22 +153,24 @@ The function also receives the page that the user is on. You may read :rust[the 
 
 ::include[../../php/examples/shop/docs/app/RenderHooks/Snippets.php#extending/render-hooks/5]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Pages such as the list have no record, so :rust[handle `None`]:go[check that the key is there]:php[it's `null` there]. If your component appears on several resources, :rust[`resource_slug`]:go[`Resource`]:php[`$page->resource`] tells you which one the page belongs to.
+A page such as the list has no record. There, :rust[`record_key` returns `None`]:go[`RecordKey` is `nil`]:php[`$page->record` is `null`]. If your component appears on several resources, :rust[`resource_slug`]:go[`Resource`]:php[`$page->resource`] tells you which one the page belongs to.
 
-:rust[`pages`]:go[`Pages`]:php[`pages`] only decides where the browser shows the component. The function may run on other pages of the resource. Check the user's permissions inside it.
+:::warning
+The :rust[`pages`]:go[`Pages`]:php[`pages`] method only decides where the browser shows the component. Your function may also run on the other pages of the resource, so check the user's permissions inside it.
+:::
 
 ## Places [#places]
 
 :::rust
-For each place, use the corresponding `RenderHook` variant, such as `RenderHook::LoginFormAfter` for `loginFormAfter`.
+Each place is a variant of `RenderHook`. For example, `loginFormAfter` is `RenderHook::LoginFormAfter`.
 :::
 
 :::go
-For each place, use the corresponding constant of the `schema` package, such as `schema.RenderHookLoginFormAfter` for `loginFormAfter`.
+Each place is a constant of the `schema` package. For example, `loginFormAfter` is `schema.RenderHookLoginFormAfter`.
 :::
 
 :::php
-For each place, use the corresponding case of `Halogen\Schema\RenderHook`, such as `RenderHook::LoginFormAfter` for `loginFormAfter`.
+Each place is a case of `Halogen\Schema\RenderHook`. For example, `loginFormAfter` is `RenderHook::LoginFormAfter`.
 :::
 
 ### Every page
@@ -191,7 +191,7 @@ For each place, use the corresponding case of `Halogen\Schema\RenderHook`, such 
 | `requestPasswordResetFormBefore`, `requestPasswordResetFormAfter` | Around the form that sends a reset link |
 | `resetPasswordFormBefore`, `resetPasswordFormAfter` | Around the form that sets a new password |
 
-Guests also receive `headEnd` and `bodyEnd`. Every other place is only for users who are logged in.
+Guests receive these places, `headEnd` and `bodyEnd`. All others are only for users who are logged in.
 
 ### Sidebar and menus
 
@@ -225,7 +225,7 @@ Guests also receive `headEnd` and `bodyEnd`. Every other place is only for users
 | `tableEmptyStateEnd` | Under the message of an empty table |
 | `relationManagerBefore`, `relationManagerAfter` | Around the relation managers of a record |
 
-A component beside a row's buttons appears once for each row. Every copy receives the same data, and the key of its own row as `recordKey`.
+A component beside the buttons of a row appears once for each row. Each copy receives the same data, with the key of its row as `recordKey`.
 
 ### Forms and dialogs
 

@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-If you know :rust[[Filament 6](https://filamentphp.com/docs/6.x)]:go[[Filament 6](https://filamentphp.com/docs/6.x)]:php[[Filament 5](https://filamentphp.com/docs/5.x)], you know most of Halogen's names too. Search this page for the Filament name, and you find the Halogen name beside it.
+If you know :rust[[Filament 6](https://filamentphp.com/docs/6.x)]:go[[Filament 6](https://filamentphp.com/docs/6.x)]:php[[Filament 5](https://filamentphp.com/docs/5.x)], you know most of Halogen's names too. Search this page for a Filament name to find the Halogen name beside it.
 
 For a guided start, read [Coming from Filament](../getting-started/coming-from-filament.md). To see how the names are made, read [Method names](method-names.md).
 
@@ -373,24 +373,16 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 | The Spatie plugins and Shield | Your own models and policies |
 
 :::php
-A few habits change as well:
+Three habits change as well:
 
-- You list your classes in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
-- In Filament, most methods take a closure that sees the record or the form. In Halogen, use the method whose name ends in `Using` or `When` for that.
-- A field takes a column of your model. Use `$order->input('notify')` for a [value that you don't save](../forms/fields.md#extra-inputs).
-:::
-
-:::php
-Three habits of Filament change as well:
-
-- You list your classes in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
-- A closure in a form or a table runs once, when Halogen reads the declaration. For something that depends on a record or on what the user types, look for a method that ends in `Using` or `When`.
-- A field takes a column, so you give a name of your own only to a field that the table has no column for. [Fields without a column](../forms/index.md) shows it.
+- **Listing your classes.** You name them in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
+- **Closures.** In Filament, most methods take a closure that sees the record or the form. In Halogen, use the method whose name ends in `Using` or `When` for that.
+- **Fields without a column.** A field takes a column of your model. Use `$order->input('notify')` for a [value that you don't save](../forms/fields.md#extra-inputs).
 :::
 
 ## What Halogen adds
 
-Halogen also has features that you may not expect. Each of these has a page or a section of its own:
+These features of Halogen have no row above. Each has a page or a section of its own:
 
 | To | Use |
 |---|---|

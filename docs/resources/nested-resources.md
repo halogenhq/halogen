@@ -12,22 +12,22 @@ filament: ParentResourceRegistration
 
 ## Introduction
 
-A nested resource has its pages under a parent record. For example, the items of order 10263 are at `/admin/orders/10263/order-items`. The order has one page for creating items. Each item has its own Edit page.
+A nested resource has its pages under a parent record. For example, the items of order 10263 are at `/admin/orders/10263/order-items`, and each item has its own Edit page.
 
-A [relation manager](managing-relationships.md) opens its forms over the parent's page. That works well for a short form. If the form is long, or your team needs to share a link to one item, use a nested resource.:rust[ You may also use both, since a manager can show the [nested list](#list-the-records-in-a-relation-manager).]:go[ You may also use both, since a manager can show the [nested list](#list-the-records-in-a-relation-manager).]
+A [relation manager](managing-relationships.md) also shows related records, but opens its forms over the parent's page. That works well for a short form. If the form is long, or your team needs to share a link to one item, use a nested resource. You may also use both, since a manager can show the [nested list](#list-the-records-in-a-relation-manager).
 
 ## Nesting a resource under its parent
 
 :::rust
-Set `parent` to the parent's resource. Set `parent_relationship` to the relationship on the child that leads to it:
+Set `parent` to the parent's resource and `parent_relationship` to the relationship on the child that leads to it:
 :::
 
 :::go
-Call `ParentResource` with the parent's resource and the child's relationship that leads to it:
+Call `ParentResource` with the parent's resource and the relationship on the child that leads to it:
 :::
 
 :::php
-Return the relationship that leads to the parent from `parentRelationship`. Halogen finds the parent's resource by its model:
+Return the relationship that leads to the parent from the `parentRelationship` method. Halogen finds the parent's resource by its model:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/nested-resources-1]{meta='title="src/admin/resources/order_items.rs" preview="The items of one order with their product, quantity and price each."'}
@@ -38,7 +38,7 @@ Return the relationship that leads to the parent from `parentRelationship`. Halo
 
 The list only has the items of that order. When your team creates an item, Halogen fills in the order, so the form needs no order field.
 
-Register both resources in the panel. A nested resource has no item in the sidebar, because its list only makes sense for one order. You need to link to it from the order's pages.
+Register both resources in the panel. A nested resource doesn't appear in the sidebar, because its list only makes sense for one order. Link to it from the order's pages instead.
 
 ## Linking from the parent's pages
 
@@ -52,7 +52,7 @@ Add the nested resource to the order's [sub-navigation](record-pages.md) using :
 
 ### Showing a count
 
-You may show the number of items beside the link using :rust[`navigation_badge`]:go[`ParentNavigationBadgeFunc`]:php[`navigationBadge`]. :rust[On a nested resource, the function also receives the parent record:]:go[On a nested resource, the function also receives the parent record:]:php[On a nested resource, `scopedQuery` holds the records of the parent that is open:]
+You may show the number of items beside the link using the :rust[`navigation_badge`]:go[`ParentNavigationBadgeFunc`]:php[`navigationBadge`] method. :rust[On a nested resource, the function also receives the parent record:]:go[On a nested resource, the function also receives the parent record:]:php[On a nested resource, `scopedQuery` holds the records of the parent that is open:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/nested-resources/badge]{meta='title="src/admin/resources/order_items.rs"'}
 
@@ -62,7 +62,7 @@ You may show the number of items beside the link using :rust[`navigation_badge`]
 
 ### Linking from elsewhere
 
-A URL to an item needs its order too. :rust[Pass the order's route key as the first argument of `url`:]:go[Name the order using `Under`, then ask for the page you want:]:php[Pass the order as `parent`:]
+The address of an item needs its order too. :rust[Pass the order's route key as the first argument of `url`:]:go[Name the order using `Under`, then ask for the page you want:]:php[Pass the order as `parent`:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/nested-resources/url]{meta='title="src/admin/links.rs"'}
 
@@ -70,11 +70,11 @@ A URL to an item needs its order too. :rust[Pass the order's route key as the fi
 
 ::include[../../php/examples/shop/docs/app/Nested/ItemLinks.php#resources/nested-resources/url]{meta='title="app/Admin/ItemLinks.php"'}
 
-The other pages work [as on any resource](labels-and-urls.md#linking).:rust[ Your team can also find an item in the command palette if you [include nested records in search](global-search.md#include-nested-records).]:go[ Your team can also find an item in the command palette if you [include nested records in search](global-search.md#include-nested-records).]:php[ `createUrl` takes `parent` too. `viewUrl` and `editUrl` find the order through the item.]
+The other pages work [as on any resource](labels-and-urls.md#linking).:php[ `createUrl` takes `parent` too. `viewUrl` and `editUrl` find the order through the item.] Your team can also find an item in the command palette if you [include nested records in search](global-search.md#include-nested-records).
 
 ## Showing the nested list on the parent's page [#list-the-records-in-a-relation-manager]
 
-You may also show the items below the order's form. :rust[Call `resource` in `relation_managers`]:go[Pass the nested resource to `NewResourceRelationManager`]:php[Pass the nested resource to `ResourceRelationManager::make` in `relationManagers`]. You then don't have to write a second form and table:
+You may also show the items below the order's form, without writing a second form and table. :rust[Call `resource` in `relation_managers`]:go[Pass the nested resource to `NewResourceRelationManager`]:php[Pass the nested resource to `ResourceRelationManager::make` in `relationManagers`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/nested-resources-relation-manager]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -94,18 +94,18 @@ You may load it with the page or leave it out of one page, as with [any manager]
 
 ## Understanding who can open a nested page
 
-Before each request, Halogen looks for the parent within its resource's scope. If the parent isn't there, the response is `404`. The user must then be able to view the parent. Otherwise, the response is `403`.
+To open a nested page, a user must be able to reach the parent. If the parent isn't in its resource's scope, the response is `404`. If the user may not view it, the response is `403`.
 
-The nested resource's own policy decides what the user can do with an item. An item opened under another order also returns `404`, so changing the number in the URL doesn't reach it.
+The nested resource's own policy decides what the user can do with an item. An item opened under another order also returns `404`, so changing the number in the address doesn't reach it.
 
 ## What a nested resource can't do
 
-A nested resource depends on one parent record, so some options of a resource don't apply:
+A nested resource depends on one parent record, so some options don't apply:
 
 - You can nest one level deep. A nested resource can't be the parent of another.
 - It can't have :rust[soft deletes, ]:go[soft deletes, ][lenses](lenses.md) or a [cluster](../panels/navigation.md).:php[ It can't have [record pages](record-pages.md) of its own either.]
 - It can't be a [simple resource](listing-records.md#simple-resources), since its records have their own pages.
-- It needs a slug that no other resource under the same parent uses. The slug can't be a word that a record's URL already uses, such as `edit` or `create`.
+- It needs a slug that no other resource under the same parent uses. The slug can't be a word that a record's address already uses, such as `edit` or `create`.
 
 If you break one of these rules, :rust[the code doesn't compile or the panel doesn't start]:go[the panel doesn't start]:php[the panel's test fails]. The error names the option to remove.
 

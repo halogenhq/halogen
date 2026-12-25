@@ -1,5 +1,8 @@
 kind: Feature
-body: A `FileEntry` lists a record's files on its View page with their name, type and size. Images, PDFs, audio and video open over the page, where your team may zoom an image, walk through the files with the arrow keys, download one or open it in a tab. `openable` on an `ImageEntry`, an `ImageColumn` or a `FileUpload` (`entries.NewFileEntry` and `Openable` in Go) opens its files in the same viewer, where a form's Open link led to another tab. The server decides what opens from each file's first bytes, so HTML, SVG and XML only download. [File entry](https://halogenhq.dev/rust/docs/0.x/infolists/file-entry).
+body: |-
+    A `FileEntry` lists a record's files on its View page, with their name, type and size. Click an image, a PDF, a sound or a video to open it over the page. You can zoom an image, go to the next file with the arrow keys, download a file or open it in a tab.
+
+    Use `openable` on an `ImageEntry`, an `ImageColumn` or a `FileUpload` to open its files the same way (`entries.NewFileEntry` and `Openable` in Go). HTML, SVG and XML files only download. See [File Entry](https://halogenhq.dev/rust/docs/0.x/infolists/file-entry).
 time: 2026-12-23T03:22:49.144735+07:00
 custom:
     Title: Look at a file without leaving the page

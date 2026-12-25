@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin creates a tag of two words, whose handle the browser derives from its name in lowercase: the characters that a hashtag can't hold leave the handle before its rules read it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Vận hành", "handle": "vận hành" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "query": { "search": "hành" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Tag created", "$etc": true }] },
+                "props": {
+                    "records": { "data": [{ "id": "$any", "name": "Vận hành", "handle": "vậnhành", "posts_count": 0 }], "total": 1, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

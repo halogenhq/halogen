@@ -206,7 +206,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
         .assert_halogen()
         .assert_notified(
             Status::Danger,
-            "Select the records on this page: this action runs on the records as you saw them",
+            "Select the records on this page. This action can't run on every match at once.",
         );
     assert!(!Post::find_or_fail(laravel.id).await?.published);
     Ok(())

@@ -77,11 +77,8 @@ func (a *Accounts) standsFor(r *web.Request, state accountsession.Impersonation)
 			return false, err
 		}
 	}
-	if state.Panel != a.services.Path {
-		return true, nil
-	}
 
-	return a.services.Access.Allows(a.users.With(r, actor))
+	return a.services.Impersonates(a.users.With(r, actor), state.Panel)
 }
 
 // The user's other devices stay logged in: it's the impersonator whom this one belongs to.
