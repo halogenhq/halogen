@@ -67,14 +67,14 @@ func (a *CreateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, er
 	return bind.ActionItem{Action: action}, nil
 }
 
-type picker[T any] struct {
-	self   T
+type picker[Self any] struct {
+	self   Self
 	picked bind.Picker
 }
 
 // Preload loads the picker's first options when its modal opens, rather
 // than as the user types.
-func (p *picker[T]) Preload() T {
+func (p *picker[Self]) Preload() Self {
 	p.picked.Preload = true
 
 	return p.self
@@ -83,7 +83,7 @@ func (p *picker[T]) Preload() T {
 // PickFromTable lets the user pick the records from the related resource's
 // table too, in a modal over this one: its columns, search, sort, filters
 // and tabs, over the records that the action offers, without its actions.
-func (p *picker[T]) PickFromTable() T {
+func (p *picker[Self]) PickFromTable() Self {
 	p.picked.TableSelect = true
 
 	return p.self
@@ -92,7 +92,7 @@ func (p *picker[T]) PickFromTable() T {
 // SearchColumns searches the related model's columns as the user types, in
 // place of the manager's record title attribute, such as a tag's handle and
 // name.
-func (p *picker[T]) SearchColumns(columns ...string) T {
+func (p *picker[Self]) SearchColumns(columns ...string) Self {
 	p.picked.SearchColumns = append(p.picked.SearchColumns, columns...)
 
 	return p.self
@@ -108,7 +108,7 @@ func (p *picker[T]) SearchColumns(columns ...string) T {
 //
 // The manager checks R against its related model and U against the panel's
 // user when the panel registers.
-func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) T {
+func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) Self {
 	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
 	p.picked.Narrow = bind.NarrowedFor(narrow)
 

@@ -13,10 +13,10 @@ import (
 	"halogenhq.dev/halogen/internal/rows"
 )
 
-type builtin[T any] struct {
+type builtin[Self any] struct {
 	actionBinding
-	trigger[T]
-	modal[T]
+	trigger[Self]
+	modal[Self]
 
 	kind    bind.Builtin
 	inModal bool
@@ -24,13 +24,13 @@ type builtin[T any] struct {
 
 // InModal opens the record in a modal over the list, rather than going to
 // its page.
-func (b *builtin[T]) InModal() T {
+func (b *builtin[Self]) InModal() Self {
 	b.inModal = true
 
 	return b.trigger.self
 }
 
-func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
+func (b *builtin[Self]) bind(kind bind.ActionKind) *bind.Action {
 	action := bind.NewBuiltinAction(b.kind, kind)
 	if b.label != "" {
 		action.LabelKey = ""
@@ -43,8 +43,8 @@ func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 	return action
 }
 
-type visibility[T any] struct {
-	self  T
+type visibility[Self any] struct {
+	self  Self
 	check bind.RecordCheck
 }
 
@@ -58,13 +58,13 @@ type visibility[T any] struct {
 //
 // A resource's edit and View pages open for the users whom its policy
 // allows, whether or not Edit and View show on the record.
-func (v *visibility[T]) VisibleFunc[M any](visible func(record *M) bool) T {
+func (v *visibility[Self]) VisibleFunc[M any](visible func(record *M) bool) Self {
 	v.check = bind.NewRecordCheck(visible)
 
 	return v.self
 }
 
-func (v *visibility[T]) shown(action *bind.Action, target bind.ActionTarget) (bind.ActionItem, error) {
+func (v *visibility[Self]) shown(action *bind.Action, target bind.ActionTarget) (bind.ActionItem, error) {
 	if err := v.check.ShowOn(action, target); err != nil {
 		return bind.ActionItem{}, err
 	}

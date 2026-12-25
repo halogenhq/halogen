@@ -146,7 +146,7 @@ type fieldActions struct {
 
 // HintAction adds an action next to the field's hint, such as one that
 // shortens its value.
-func (f *field[F]) HintAction(action Action) F {
+func (f *field[Self]) HintAction(action Action) Self {
 	f.actions.hint = append(f.actions.hint, action)
 
 	return f.self

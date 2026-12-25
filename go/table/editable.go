@@ -20,8 +20,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type editable[C any] struct {
-	self              C
+type editable[Self any] struct {
+	self              Self
 	disabledModel     reflect.Type
 	disabled          func(record any) bool
 	withoutOptimistic bool
@@ -35,7 +35,7 @@ type editable[C any] struct {
 //
 // It runs on the server, over each row that the list reads and over the
 // record that a write reaches.
-func (e *editable[C]) DisabledFunc[M any](disabled func(record *M) bool) C {
+func (e *editable[Self]) DisabledFunc[M any](disabled func(record *M) bool) Self {
 	e.disabledModel = reflect.TypeFor[M]()
 	e.disabled = func(record any) bool { return disabled(rows.As[M](record)) }
 
@@ -44,13 +44,13 @@ func (e *editable[C]) DisabledFunc[M any](disabled func(record *M) bool) C {
 
 // WithoutOptimistic shows the new value only once the server saved it,
 // rather than at once.
-func (e *editable[C]) WithoutOptimistic() C {
+func (e *editable[Self]) WithoutOptimistic() Self {
 	e.withoutOptimistic = true
 
 	return e.self
 }
 
-func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(ctx context.Context, record any) *schema.CellState, *bool, error) {
+func (e *editable[Self]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(ctx context.Context, record any) *schema.CellState, *bool, error) {
 	var optimistic *bool
 	if e.withoutOptimistic {
 		optimistic = new(true)
@@ -515,7 +515,7 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &input.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
 }
 
-func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {
+func (c *column[Self]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	if c.kind != kindField {
 		return source{}, schema.ColumnBase{}, errors.New("an editable column writes a column of the record: give it a field of the probe")
 	}

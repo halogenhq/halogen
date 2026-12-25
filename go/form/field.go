@@ -27,8 +27,8 @@ import (
 
 var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
-type field[F any] struct {
-	self F
+type field[Self any] struct {
+	self Self
 	site callsite.Site
 	ptr  any
 	// column, when set, resolves the field's column in place of ptr, as a relationship's field does.
@@ -109,24 +109,24 @@ type field[F any] struct {
 	localeMap bool
 }
 
-func newField[F any](self F, ptr any) field[F] {
-	return field[F]{self: self, site: callsite.Here(), ptr: ptr}
+func newField[Self any](self Self, ptr any) field[Self] {
+	return field[Self]{self: self, site: callsite.Here(), ptr: ptr}
 }
 
-func (f *field[F]) declaredAt() callsite.Site { return f.site }
+func (f *field[Self]) declaredAt() callsite.Site { return f.site }
 
 // Label sets the field's label in place of the one its column's name gives,
 // "Created at" for created_at:
 //
 //	form.NewTextInput(&p.Title).Label("Headline")
-func (f *field[F]) Label[T i18n.Words](label T) F {
+func (f *field[Self]) Label[T i18n.Words](label T) Self {
 	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f.self
 }
 
 // Required requires a value on every page the field is on.
-func (f *field[F]) Required() F {
+func (f *field[Self]) Required() Self {
 	f.required = true
 
 	return f.self
@@ -136,7 +136,7 @@ func (f *field[F]) Required() F {
 // address that only a new customer has to give:
 //
 //	form.NewTextInput(&c.Email).Email().RequiredOn(schema.OperationCreate)
-func (f *field[F]) RequiredOn(operations ...schema.Operation) F {
+func (f *field[Self]) RequiredOn(operations ...schema.Operation) Self {
 	f.requiredOn = appendNew(f.requiredOn, operations...)
 
 	return f.self
@@ -155,7 +155,7 @@ func (f *field[F]) RequiredOn(operations ...schema.Operation) F {
 // panel's TranslationDriver reads and writes the column, and the panel fails
 // to boot without one, when the driver doesn't translate the column, and when
 // the field's column isn't a db.JSON[any].
-func (f *field[F]) Translatable() F {
+func (f *field[Self]) Translatable() Self {
 	f.translatable = true
 
 	return f.self
@@ -165,7 +165,7 @@ func (f *field[F]) Translatable() F {
 // field is on, where Required requires one in the panel's first content
 // locale alone. The panel fails to boot when one isn't a content locale of
 // the panel.
-func (f *field[F]) RequiredLocales(locales ...string) F {
+func (f *field[Self]) RequiredLocales(locales ...string) Self {
 	f.requiredLocales = locales
 	f.required = true
 
@@ -175,13 +175,13 @@ func (f *field[F]) RequiredLocales(locales ...string) F {
 // RequiredWhen requires a value while expression holds over the form's
 // values, in the browser and on the server. It replaces the expressions that
 // RequiredIf and the like gave the field before it.
-func (f *field[F]) RequiredWhen(expression *Expression) F {
+func (f *field[Self]) RequiredWhen(expression *Expression) Self {
 	f.requiredWhen = expression
 
 	return f.self
 }
 
-func (f *field[F]) addRequiredWhen(expression *Expression) F {
+func (f *field[Self]) addRequiredWhen(expression *Expression) Self {
 	if f.requiredWhen == nil {
 		f.requiredWhen = expression
 	} else {
@@ -193,14 +193,14 @@ func (f *field[F]) addRequiredWhen(expression *Expression) F {
 
 // Disabled shows the field without letting the user change it, and the
 // panel never writes it, whatever value a request carries for it.
-func (f *field[F]) Disabled() F {
+func (f *field[Self]) Disabled() Self {
 	f.disabled = true
 
 	return f.self
 }
 
 // DisabledOn disables the field on the pages of operations alone.
-func (f *field[F]) DisabledOn(operations ...schema.Operation) F {
+func (f *field[Self]) DisabledOn(operations ...schema.Operation) Self {
 	f.disabledOn = appendNew(f.disabledOn, operations...)
 
 	return f.self
@@ -208,7 +208,7 @@ func (f *field[F]) DisabledOn(operations ...schema.Operation) F {
 
 // DisabledWhen disables the field while expression holds over the form's
 // values. A disabled field submits nothing.
-func (f *field[F]) DisabledWhen(expression *Expression) F {
+func (f *field[Self]) DisabledWhen(expression *Expression) Self {
 	f.disabledWhen = expression
 
 	return f.self
@@ -216,7 +216,7 @@ func (f *field[F]) DisabledWhen(expression *Expression) F {
 
 // HiddenOn hides the field on the pages of operations, where the panel never
 // writes it.
-func (f *field[F]) HiddenOn(operations ...schema.Operation) F {
+func (f *field[Self]) HiddenOn(operations ...schema.Operation) Self {
 	f.hiddenOn = appendNew(f.hiddenOn, operations...)
 
 	return f.self
@@ -224,7 +224,7 @@ func (f *field[F]) HiddenOn(operations ...schema.Operation) F {
 
 // VisibleOn shows the field on the pages of operations alone, and hides it
 // on the others, as HiddenOn does. Each call adds to the earlier ones.
-func (f *field[F]) VisibleOn(operations ...schema.Operation) F {
+func (f *field[Self]) VisibleOn(operations ...schema.Operation) Self {
 	f.visibleOn = appendNew(f.visibleOn, operations...)
 
 	return f.self
@@ -232,7 +232,7 @@ func (f *field[F]) VisibleOn(operations ...schema.Operation) F {
 
 // HiddenWhen hides the field while expression holds over the form's values.
 // A hidden field submits nothing, unless it is DehydratedWhenHidden.
-func (f *field[F]) HiddenWhen(expression *Expression) F {
+func (f *field[Self]) HiddenWhen(expression *Expression) Self {
 	f.hiddenWhen = expression
 
 	return f.self
@@ -242,7 +242,7 @@ func (f *field[F]) HiddenWhen(expression *Expression) F {
 // values, such as a publish date while the post is published:
 //
 //	form.NewDateTimePicker(&p.PublishedAt).VisibleWhen(form.Field(&p.Published).IsTrue())
-func (f *field[F]) VisibleWhen(expression *Expression) F {
+func (f *field[Self]) VisibleWhen(expression *Expression) Self {
 	f.visibleWhen = expression
 
 	return f.self
@@ -251,7 +251,7 @@ func (f *field[F]) VisibleWhen(expression *Expression) F {
 // DehydratedWhenHidden keeps the field's value while a condition hides it:
 // the form submits it, and the panel validates and writes it, as it does a
 // shown field's.
-func (f *field[F]) DehydratedWhenHidden() F {
+func (f *field[Self]) DehydratedWhenHidden() Self {
 	f.dehydratedWhenHide = true
 
 	return f.self
@@ -259,7 +259,7 @@ func (f *field[F]) DehydratedWhenHidden() F {
 
 // ReadOnly shows the field's value without letting the user change it. Like
 // a disabled field, it submits nothing, and the panel never writes it.
-func (f *field[F]) ReadOnly() F {
+func (f *field[Self]) ReadOnly() Self {
 	f.readOnly = true
 
 	return f.self
@@ -271,7 +271,7 @@ func (f *field[F]) ReadOnly() F {
 // field and its value out, and the panel neither validates nor writes it:
 //
 //	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
-func (f *field[F]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) F {
+func (f *field[Self]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) Self {
 	f.visibleFor = bind.AbilityOf(ability)
 
 	return f.self
@@ -280,14 +280,14 @@ func (f *field[F]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) F {
 // EditableFor lets only the users whom ability allows change the field, as
 // VisibleFor lets them see it. Any other user sees it read-only, and the
 // panel neither validates nor writes it.
-func (f *field[F]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) F {
+func (f *field[Self]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) Self {
 	f.editableFor = bind.AbilityOf(ability)
 
 	return f.self
 }
 
 // Placeholder sets the text that the empty field shows.
-func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
+func (f *field[Self]) Placeholder[T i18n.Words](placeholder T) Self {
 	f.placeholder, f.placeholderKey = messages.WordsOf(placeholder)
 
 	return f.self
@@ -297,7 +297,7 @@ func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
 // words or as form.Markdown:
 //
 //	form.NewTextInput(&p.Title).HelperText(form.Markdown("Read [the style guide](https://theforge.test/style)."))
-func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) F {
+func (f *field[Self]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) Self {
 	f.helperText, f.helperTextHTML, f.helperTextKey, f.helperTextHTMLKey = labelledTextOf(text)
 
 	return f.self
@@ -305,14 +305,14 @@ func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T
 
 // Hint sets a short note beside the label, as words or as
 // form.Markdown.
-func (f *field[F]) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) F {
+func (f *field[Self]) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) Self {
 	f.hint, f.hintHTML, f.hintKey, f.hintHTMLKey = labelledTextOf(hint)
 
 	return f.self
 }
 
 // HintIcon sets the icon beside the hint, such as "info".
-func (f *field[F]) HintIcon(icon schema.Icon) F {
+func (f *field[Self]) HintIcon(icon schema.Icon) Self {
 	f.hintIcon = icon
 
 	return f.self
@@ -320,21 +320,21 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
 // button that the keyboard reaches.
-func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
+func (f *field[Self]) HintIconTooltip[T i18n.Words](tooltip T) Self {
 	f.hintIconTooltip, f.hintIconTooltipKey = messages.WordsOf(tooltip)
 
 	return f.self
 }
 
 // HintColor sets the color of the hint and its icon.
-func (f *field[F]) HintColor(color schema.Color) F {
+func (f *field[Self]) HintColor(color schema.Color) Self {
 	f.hintColor = color
 
 	return f.self
 }
 
 // HiddenLabel reads the label out to screen readers alone.
-func (f *field[F]) HiddenLabel() F {
+func (f *field[Self]) HiddenLabel() Self {
 	f.hiddenLabel = true
 
 	return f.self
@@ -342,7 +342,7 @@ func (f *field[F]) HiddenLabel() F {
 
 // InlineLabel puts the label beside the input rather than above it, from the
 // sm container size up.
-func (f *field[F]) InlineLabel() F {
+func (f *field[Self]) InlineLabel() Self {
 	f.inlineLabel = true
 
 	return f.self
@@ -350,28 +350,28 @@ func (f *field[F]) InlineLabel() F {
 
 // WithoutRequiredMark leaves out the mark that a required field's label
 // shows.
-func (f *field[F]) WithoutRequiredMark() F {
+func (f *field[Self]) WithoutRequiredMark() Self {
 	f.withoutRequiredMark = true
 
 	return f.self
 }
 
 // Autofocus focuses the field when the page opens.
-func (f *field[F]) Autofocus() F {
+func (f *field[Self]) Autofocus() Self {
 	f.autofocus = true
 
 	return f.self
 }
 
 // ColumnSpan spans columns of the form's grid, from 1 to 255.
-func (f *field[F]) ColumnSpan(columns int) F {
+func (f *field[Self]) ColumnSpan(columns int) Self {
 	f.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))}
 
 	return f.self
 }
 
 // ColumnSpanFull spans every column of the form's grid.
-func (f *field[F]) ColumnSpanFull() F {
+func (f *field[Self]) ColumnSpanFull() Self {
 	f.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
 
 	return f.self
@@ -381,7 +381,7 @@ func (f *field[F]) ColumnSpanFull() F {
 // size, as ColumnSpan does at every size:
 //
 //	field.ResponsiveColumnSpan(schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeLG, schema.NewColumnSpan(2)))
-func (f *field[F]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) F {
+func (f *field[Self]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) Self {
 	f.columnSpan = &span
 
 	return f.self
@@ -391,7 +391,7 @@ func (f *field[F]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan
 // follow the container's size:
 //
 //	field.ColumnStart(schema.NewResponsive(1).From(schema.ContainerSizeXL, 2))
-func (f *field[F]) ColumnStart(start schema.Responsive[int]) F {
+func (f *field[Self]) ColumnStart(start schema.Responsive[int]) Self {
 	f.columnStart = new(grid.Counts(start))
 
 	return f.self
@@ -399,7 +399,7 @@ func (f *field[F]) ColumnStart(start schema.Responsive[int]) F {
 
 // ColumnOrder sets where the field sits in the grid's order: before the
 // others below zero, after them above it.
-func (f *field[F]) ColumnOrder(order schema.Responsive[int]) F {
+func (f *field[Self]) ColumnOrder(order schema.Responsive[int]) Self {
 	f.columnOrder = &order
 
 	return f.self
@@ -410,7 +410,7 @@ func (f *field[F]) ColumnOrder(order schema.Responsive[int]) F {
 // as derive turns it, such as a slug from a title:
 //
 //	form.NewTextInput(&p.Slug).DeriveFrom(&p.Title, schema.DeriveTransformSlug)
-func (f *field[F]) DeriveFrom[V any](other *V, derive schema.DeriveTransform) F {
+func (f *field[Self]) DeriveFrom[V any](other *V, derive schema.DeriveTransform) Self {
 	f.deriveFrom = &derivation{fields: []any{other}, transform: derive}
 
 	return f.self
@@ -421,7 +421,7 @@ func (f *field[F]) DeriveFrom[V any](other *V, derive schema.DeriveTransform) F 
 // {{ and }} write a brace:
 //
 //	form.NewTextInput(&p.Keywords).DeriveFromTemplate("{} | {}", &p.Title, &p.Category)
-func (f *field[F]) DeriveFromTemplate(template string, fields ...any) F {
+func (f *field[Self]) DeriveFromTemplate(template string, fields ...any) Self {
 	f.deriveFrom = &derivation{fields: fields, template: template, isTemplate: true}
 
 	return f.self
@@ -430,7 +430,7 @@ func (f *field[F]) DeriveFromTemplate(template string, fields ...any) F {
 // Unique requires a value that no other record of the resource's model
 // holds, leaving out the record that the edit page updates. A page's form
 // has no model, and takes UniqueIn.
-func (f *field[F]) Unique() F {
+func (f *field[Self]) Unique() Self {
 	f.unique = true
 
 	return f.self
@@ -441,7 +441,7 @@ func (f *field[F]) Unique() F {
 // the later of two items alike. A toggle or checkbox may be on in one item at
 // most, and each option of a multiple choice may be chosen in one item at
 // most. Blank values don't count.
-func (f *field[F]) Distinct() F {
+func (f *field[Self]) Distinct() Self {
 	f.distinct = true
 
 	return f.self
@@ -451,17 +451,17 @@ func (f *field[F]) Distinct() F {
 // the request sends for the field after the field's own:
 //
 //	form.NewTextInput(&p.SKU).Rules(rule.AlphaDash)
-func (f *field[F]) Rules(rules ...validation.Rule) F {
+func (f *field[Self]) Rules(rules ...validation.Rule) Self {
 	f.rules = append(f.rules, rules...)
 
 	return f.self
 }
 
-func (f *field[F]) setDefault(value any) {
+func (f *field[Self]) setDefault(value any) {
 	f.defaultValue, f.hasDefault = value, true
 }
 
-func (f *field[F]) defaultUnlessSet(value any) {
+func (f *field[Self]) defaultUnlessSet(value any) {
 	if !f.hasDefault && f.defaultFunc == nil {
 		f.setDefault(value)
 	}
@@ -475,7 +475,7 @@ func (f *field[F]) defaultUnlessSet(value any) {
 //	form.NewDateTimePicker(&i.SendsAt).DefaultFunc(func(ctx context.Context) (time.Time, error) {
 //		return nextMondayMorning(), nil
 //	})
-func (f *field[F]) DefaultFunc[V any](fill func(ctx context.Context) (V, error)) F {
+func (f *field[Self]) DefaultFunc[V any](fill func(ctx context.Context) (V, error)) Self {
 	f.defaultFunc = func(ctx context.Context) (any, error) { return fill(ctx) }
 	f.defaultType = reflect.TypeFor[V]()
 
@@ -489,7 +489,7 @@ type resolved struct {
 }
 
 // The rules of the field's own type come before the shared ones.
-func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved, error) {
+func (f *field[Self]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved, error) {
 	column, err := f.columnOf(probe)
 	if err != nil {
 		return resolved{}, err
@@ -691,7 +691,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
 }
 
-func (f *field[F]) translationProblems(column bind.Field) []error {
+func (f *field[Self]) translationProblems(column bind.Field) []error {
 	var problems []error
 	switch {
 	case f.translatable && !isLocaleMap(column.Type):
@@ -709,7 +709,7 @@ func isLocaleMap(t reflect.Type) bool {
 	return valueType(t) == reflect.TypeFor[db.JSON[any]]()
 }
 
-func (f *field[F]) hiddenOnAll() []schema.Operation {
+func (f *field[Self]) hiddenOnAll() []schema.Operation {
 	var hidden []schema.Operation
 	for _, operation := range operations {
 		if slices.Contains(f.hiddenOn, operation) || (len(f.visibleOn) > 0 && !slices.Contains(f.visibleOn, operation)) {
@@ -741,7 +741,7 @@ func attributeOf(label string) string {
 	return str.LowerFirst(label)
 }
 
-func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
+func (f *field[Self]) columnOf(probe *bind.Probe) (bind.Field, error) {
 	if f.column != nil {
 		return f.column(probe)
 	}

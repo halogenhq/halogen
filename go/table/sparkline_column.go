@@ -143,7 +143,7 @@ func (c *SparklineColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &line.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{SparklineColumn: line}}, nil
 }
 
-func (c *column[C]) trendSource(probe *bind.Probe) (source, error) {
+func (c *column[Self]) trendSource(probe *bind.Probe) (source, error) {
 	trend, err := c.trend.Bind(probe)
 	if err != nil {
 		return source{}, err

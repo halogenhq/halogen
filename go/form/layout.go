@@ -74,7 +74,7 @@ func joined(op schema.ExprOp, exprs ...*schema.Expr) *schema.Expr {
 	return &schema.Expr{Op: op, Exprs: operands}
 }
 
-func (f *field[F]) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+func (f *field[Self]) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	binder, ok := any(f.self).(interface {
 		bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	})
@@ -196,8 +196,8 @@ func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (v
 	return shown, nil
 }
 
-type layout[C any] struct {
-	placed[C]
+type layout[Self any] struct {
+	placed[Self]
 	audience
 }
 
@@ -205,7 +205,7 @@ type layout[C any] struct {
 // ability allows, a policy's function without a record, as a field's
 // VisibleFor does. For any other user the pages leave it out, and the panel
 // neither validates nor writes its fields.
-func (l *layout[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
+func (l *layout[Self]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) Self {
 	l.visibleFor = bind.AbilityOf(ability)
 
 	return l.self
@@ -215,28 +215,28 @@ func (l *layout[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 // for which visible holds, as an entry's VisibleFunc does: on any other
 // record the View page leaves it out, with its entries' values. An
 // infolist's layout alone takes it.
-func (l *layout[C]) VisibleFunc[M any](visible func(record *M) bool) C {
+func (l *layout[Self]) VisibleFunc[M any](visible func(record *M) bool) Self {
 	l.visibleModel = reflect.TypeFor[M]()
 	l.visibleOn = func(record any) bool { return visible(rows.As[M](record)) }
 
 	return l.self
 }
 
-func (l *layout[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+func (l *layout[Self]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	shown, err := l.shown.visibility(probe, outer, what)
 	restricted, restrictErr := l.restrict(probe, shown, what)
 
 	return restricted, errors.Join(err, restrictErr)
 }
 
-type pane[C any] struct {
-	shown[C]
+type pane[Self any] struct {
+	shown[Self]
 	audience
 }
 
 // VisibleFor shows it, with the components it holds, only to the users whom
 // ability allows, as a layout's VisibleFor does.
-func (p *pane[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
+func (p *pane[Self]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) Self {
 	p.visibleFor = bind.AbilityOf(ability)
 
 	return p.self
@@ -244,33 +244,33 @@ func (p *pane[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 
 // VisibleFunc shows it, with the entries it holds, only on the records of M
 // for which visible holds, as a layout's VisibleFunc does.
-func (p *pane[C]) VisibleFunc[M any](visible func(record *M) bool) C {
+func (p *pane[Self]) VisibleFunc[M any](visible func(record *M) bool) Self {
 	p.visibleModel = reflect.TypeFor[M]()
 	p.visibleOn = func(record any) bool { return visible(rows.As[M](record)) }
 
 	return p.self
 }
 
-func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+func (p *pane[Self]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	shown, err := p.shown.visibility(probe, outer, what)
 	restricted, restrictErr := p.restrict(probe, shown, what)
 
 	return restricted, errors.Join(err, restrictErr)
 }
 
-type shown[C any] struct {
-	self        C
+type shown[Self any] struct {
+	self        Self
 	site        callsite.Site
 	hiddenOn    []schema.Operation
 	visibleWhen []*Expression
 	hiddenWhen  []*Expression
 }
 
-func (s *shown[C]) declaredAt() callsite.Site { return s.site }
+func (s *shown[Self]) declaredAt() callsite.Site { return s.site }
 
 // HiddenOn hides it, with the components it holds, on the pages of
 // operations.
-func (s *shown[C]) HiddenOn(operations ...schema.Operation) C {
+func (s *shown[Self]) HiddenOn(operations ...schema.Operation) Self {
 	s.hiddenOn = appendNew(s.hiddenOn, operations...)
 
 	return s.self
@@ -278,7 +278,7 @@ func (s *shown[C]) HiddenOn(operations ...schema.Operation) C {
 
 // VisibleWhen shows it, with the components it holds, only while expression
 // holds over the form's values. Each call adds an expression that must hold.
-func (s *shown[C]) VisibleWhen(expression *Expression) C {
+func (s *shown[Self]) VisibleWhen(expression *Expression) Self {
 	s.visibleWhen = append(s.visibleWhen, expression)
 
 	return s.self
@@ -286,13 +286,13 @@ func (s *shown[C]) VisibleWhen(expression *Expression) C {
 
 // HiddenWhen hides it, with the components it holds, while expression holds
 // over the form's values. Each call adds an expression that hides it.
-func (s *shown[C]) HiddenWhen(expression *Expression) C {
+func (s *shown[Self]) HiddenWhen(expression *Expression) Self {
 	s.hiddenWhen = append(s.hiddenWhen, expression)
 
 	return s.self
 }
 
-func (s *shown[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+func (s *shown[Self]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	own := visibility{hiddenOn: s.hiddenOn}
 	var problems []error
 	for _, condition := range []struct {
@@ -318,8 +318,8 @@ func (s *shown[C]) visibility(probe *bind.Probe, outer visibility, what string) 
 	return own.within(outer), errors.Join(problems...)
 }
 
-type placed[C any] struct {
-	shown[C]
+type placed[Self any] struct {
+	shown[Self]
 
 	columnSpan  *schema.Responsive[schema.ColumnSpan]
 	columnStart *schema.Responsive[int]
@@ -328,14 +328,14 @@ type placed[C any] struct {
 
 // ColumnSpan spans columns of its parent's grid, from 1 to 255. It spans
 // all of them unless set.
-func (p *placed[C]) ColumnSpan(columns int) C {
+func (p *placed[Self]) ColumnSpan(columns int) Self {
 	p.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.NewColumnSpan(columns))}
 
 	return p.self
 }
 
 // ColumnSpanFull spans every column of its parent's grid.
-func (p *placed[C]) ColumnSpanFull() C {
+func (p *placed[Self]) ColumnSpanFull() Self {
 	p.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
 
 	return p.self
@@ -343,7 +343,7 @@ func (p *placed[C]) ColumnSpanFull() C {
 
 // ResponsiveColumnSpan spans columns of its parent's grid by the
 // container's size, as ColumnSpan does at every size.
-func (p *placed[C]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) C {
+func (p *placed[Self]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) Self {
 	p.columnSpan = &span
 
 	return p.self
@@ -351,7 +351,7 @@ func (p *placed[C]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpa
 
 // ColumnStart starts it at a column of its parent's grid, which may follow
 // the container's size.
-func (p *placed[C]) ColumnStart(start schema.Responsive[int]) C {
+func (p *placed[Self]) ColumnStart(start schema.Responsive[int]) Self {
 	p.columnStart = new(grid.Counts(start))
 
 	return p.self
@@ -359,7 +359,7 @@ func (p *placed[C]) ColumnStart(start schema.Responsive[int]) C {
 
 // ColumnOrder sets where it sits in its parent's grid's order: before the
 // others below zero, after them above it.
-func (p *placed[C]) ColumnOrder(order schema.Responsive[int]) C {
+func (p *placed[Self]) ColumnOrder(order schema.Responsive[int]) Self {
 	p.columnOrder = &order
 
 	return p.self
