@@ -10005,7 +10005,7 @@
                 },
                 "exporter": {
                     "$ref": "#/$defs/Exporter",
-                    "description": "The export of the list's records, or of the selected ones, which the built-in `export`\naction's dialog chooses the columns and the kind of file of. Absent for a user who may not export."
+                    "description": "The export of the list's records, or of the selected ones, which the built-in `export`\naction's dialog chooses the columns and the kind of file of. Absent for a user who may not export, and where the resource doesn't place the action."
                 },
                 "extremePaginationLinks": {
                     "description": "Whether the pages' links lead to the first and the last page as well.",
@@ -10061,7 +10061,7 @@
                 },
                 "importer": {
                     "$ref": "#/$defs/Importer",
-                    "description": "The import that writes the list's records from a CSV file, which the built-in `import` action\nopens wherever the resource places it. Absent for a user who may not import."
+                    "description": "The import that writes the list's records from a CSV file, which the built-in `import` action\nopens wherever the resource places it. Absent for a user who may not import, and where the resource doesn't place the action."
                 },
                 "infiniteScroll": {
                     "description": "Whether the list pages by cursor and loads the next page as its end scrolls into view, the\nrecords of each joining those above them.",

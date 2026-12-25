@@ -68,8 +68,12 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	query = pg.panel.accounts.GuestQuery(r, query, table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
-	// The list's states hold its toolbar's too, which run on no record.
-	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
+	// The list's states hold its toolbar's too, which run on no record. A read-only table has no toolbar.
+	shown := []actionPlace{placeIndexHeader, placeToolbar}
+	if seen.readOnly {
+		shown = shown[:1]
+	}
+	headerStates, err := pg.recordLessStates(r, shown...)
 	if err != nil {
 		return web.Fail(err)
 	}

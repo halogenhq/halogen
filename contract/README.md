@@ -108,7 +108,9 @@ A page’s own `headerActions` and an infolist’s actions belong to one user an
 | `headerActions` of a page, a dashboard or a host page | The actions that `actionStates` has |
 | An entry’s `suffixAction` and an infolist section’s `headerActions`, on a record | The actions with a `state`. A URL action has one where the record gives it a URL. |
 | `recordActions`, `toolbarActions` and a form’s actions | Every action, with its states in `recordActions`, `bulkActions`, `actionStates` and `formActions` beside `resource` |
-| `importer` and `exporter` of a table | The dialog of a user who may import or export |
+| `importer` and `exporter` of a table | The dialog of a user who may import or export, where a page or the toolbar has the action that opens it. A relation manager’s header always has its own. |
+
+A read-only table has no toolbar, so the page’s `actionStates` leave the toolbar’s actions out.
 
 A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
 

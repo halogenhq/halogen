@@ -31,6 +31,22 @@ use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
+    // Whether a page or the toolbar holds the built-in action that opens the dialog. A relation manager's header
+    // always holds its own.
+    fn places(&self, action: BuiltinActionName) -> bool {
+        let parts = &self.parts;
+        self.related_resource().is_some()
+            || parts.toolbar_actions.has_builtin(action)
+            || [
+                &parts.index_actions,
+                &parts.create_actions,
+                &parts.edit_actions,
+                &parts.view_actions,
+            ]
+            .into_iter()
+            .any(|actions| actions.has_builtin(action))
+    }
+
     // What the dialog of the export or the import asks of the user, or none for one who may not run it.
     async fn transfer_access(
         &self,
@@ -42,7 +58,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             _ => (BuiltinActionName::Export, self.parts.export.is_some()),
         };
         match user {
-            Some(user) if declared && self.can(user, ability).await? => {
+            Some(user) if declared && self.places(action) && self.can(user, ability).await? => {
                 modal_access(self.parts.options_form(action), user).await.map(Some)
             }
             _ => Ok(None),
@@ -495,7 +511,8 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 RecordLessPage::Create => &parts.create_actions,
             };
             let mut states = actions.record_less_states(user).await?;
-            if page == RecordLessPage::Index {
+            let shows_toolbar = page == RecordLessPage::Index && !self.is_table_read_only(user).await?;
+            if shows_toolbar {
                 states.extend(parts.toolbar_actions.record_less_states(user).await?);
             }
             for (ability, name) in [
@@ -507,7 +524,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 }
             }
             let mut badges = actions.badges(user, &states);
-            if page == RecordLessPage::Index {
+            if shows_toolbar {
                 badges.extend(parts.toolbar_actions.badges(user, &states));
             }
             let mut header = PageHeader {

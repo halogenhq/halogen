@@ -14635,7 +14635,7 @@ export interface Table {
     expansion?: Infolist;
     /**
      * The export of the list's records, or of the selected ones, which the built-in `export`
-     * action's dialog chooses the columns and the kind of file of. Absent for a user who may not export.
+     * action's dialog chooses the columns and the kind of file of. Absent for a user who may not export, and where the resource doesn't place the action.
      */
     exporter?: Exporter;
     /**
@@ -14687,7 +14687,7 @@ export interface Table {
     heading?: string;
     /**
      * The import that writes the list's records from a CSV file, which the built-in `import` action
-     * opens wherever the resource places it. Absent for a user who may not import.
+     * opens wherever the resource places it. Absent for a user who may not import, and where the resource doesn't place the action.
      */
     importer?: Importer;
     /**

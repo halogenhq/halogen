@@ -1632,7 +1632,7 @@ type Table struct {
 	Expansion *Infolist `json:"expansion,omitzero"`
 	// Exporter is the export of the list's records, or of the selected ones, which the built-in
 	// `export` action's dialog chooses the columns and the kind of file of. Nil for a user who may
-	// not export.
+	// not export, and where the resource doesn't place the action.
 	Exporter *Exporter `json:"exporter,omitzero"`
 	// ExtremePaginationLinks is whether the pages' links lead to the first and the last page as well.
 	ExtremePaginationLinks *bool `json:"extremePaginationLinks,omitzero"`
@@ -1664,7 +1664,8 @@ type Table struct {
 	// Heading is the heading above the table.
 	Heading *string `json:"heading,omitzero"`
 	// Importer is the import that writes the list's records from a CSV file, which the built-in
-	// `import` action opens wherever the resource places it. Nil for a user who may not import.
+	// `import` action opens wherever the resource places it. Nil for a user who may not import,
+	// and where the resource doesn't place the action.
 	Importer *Importer `json:"importer,omitzero"`
 	// InfiniteScroll is whether the list pages by cursor and loads the next page as its end scrolls
 	// into view, the records of each joining those above them.
