@@ -301,6 +301,7 @@ it('reports a date format over what holds no moment, and a search of a list', fu
 });
 
 it('reports a relation given for a column, and a column of another model', function () {
+    ini_set('zend.exception_ignore_args', '0');
     $relation = new /** @extends Halogen\Resource<Post> */ class extends Resource
     {
         protected string $model = Post::class;
@@ -338,6 +339,7 @@ it('reports a relation given for a column, and a column of another model', funct
 });
 
 it('names the constructor that takes the column', function (Closure $build, string $reason) {
+    ini_set('zend.exception_ignore_args', '0');
     $posts = new /** @extends Halogen\Resource<Post> */ class($build) extends Resource
     {
         protected string $model = Post::class;
@@ -367,6 +369,26 @@ it('names the constructor that takes the column', function (Closure $build, stri
     'a string' => [fn () => TextColumn::make('title'), '[title] is a string. Take the column from the argument of the method: TextColumn::make($post->title).'], // @phpstan-ignore argument.type
     'a string of a relation' => [fn () => TextColumn::make('author.name'), '[author.name] is a string. Take the column from the argument of the method: TextColumn::relationship($post->author->name).'], // @phpstan-ignore argument.type
 ]);
+
+it('names the constructor where PHP leaves the arguments out of its errors', function () {
+    ini_set('zend.exception_ignore_args', '1');
+    $posts = new /** @extends Halogen\Resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([TextColumn::make($post->author->name)]); // @phpstan-ignore argument.type
+        }
+    };
+
+    expect(problems(fn (Declarations $declarations) => $declarations->check([$posts]))[0])->toEndWith('::table(): The argument is a column of a relation. Use TextColumn::relationship().');
+});
 
 it('names a resource that has no model', function () {
     $nameless = new /** @extends Halogen\Resource<Post> */ class extends Resource
