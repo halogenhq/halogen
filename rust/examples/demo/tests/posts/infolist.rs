@@ -322,10 +322,6 @@ async fn the_actions_beside_the_entries_show_as_the_post_offers_them(app: Applic
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
-    let original = &component(&view, "name", "canonical_url")["suffixAction"];
-    assert!(
-        original["action"].is_object() && original["state"].is_null(),
-        "{original}"
-    );
+    assert!(component(&view, "name", "canonical_url")["suffixAction"].is_null());
     Ok(())
 }
