@@ -158,12 +158,12 @@ it('lists every problem that the models show in PHP, with no query', function ()
 it('lists the columns that the tables lack too', function () {
     expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
         'version(): [title] takes a number, and the column holds text.',
-        'form(): TextInput [titel]: the table [posts] has no column [titel].',
+        'form(): TextInput [titel]: the table [posts] has no column [titel]. Did you mean [title]?',
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Toggle [title] takes a boolean, and the column holds text.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
-        'form(): Select [author.nmae]: the table [users] has no column [nmae].',
+        'form(): Select [author.nmae]: the table [users] has no column [nmae]. Did you mean [name]?',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
         'form(): two fields write [title] on one page. Keep one, or hide one there.',
@@ -991,7 +991,7 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'It::table() recordActions: [detach] works on the records of a relation: place it in a relation manager.',
         'It: two relation managers are of [articles]. Keep one.',
         'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
-        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel].',
+        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel]. Did you mean [title]?',
         'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
         'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
         'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',

@@ -49,11 +49,12 @@ final readonly class PanelChecks
     /**
      * @param  array<class-string, \Halogen\Resource<Model>>  $resources
      * @param  bool  $withSchema  Whether to read the migrated database too.
+     * @param  string|null  $served  The key of the resource that the request serves, whose tables find a misspelt column.
      * @return Declarations What the check read.
      *
      * @throws InvalidDeclarations
      */
-    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): Declarations
+    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false, ?string $served = null): Declarations
     {
         $modules = new AssetModules($panel);
         // A request under debug checks the panel too, and its user may see fewer actions than the code places.
@@ -78,8 +79,8 @@ final readonly class PanelChecks
             ...$this->container->make(TranslationProblems::class, ['panel' => $panel])->problems($resources),
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
-        $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
-        $check($checked, $panel->tenant, $problems, $panel->renderer === null ? null : $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+        $settings = [$checked, $panel->tenant, $problems, $panel->renderer === null ? null : $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null];
+        $withSchema ? $this->declarations->checkWithSchema(...$settings) : $this->declarations->check(...[...$settings, $served]);
 
         return $this->declarations;
     }

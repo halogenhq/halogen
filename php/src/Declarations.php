@@ -132,6 +132,7 @@ use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Container\BindingResolutionException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -142,10 +143,13 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 use Inertia\LiveProp;
 use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
+use Throwable;
 use TypeError;
 
 final class Declarations
@@ -156,8 +160,10 @@ final class Declarations
     /** @var list<string> */
     private array $problems = [];
 
-    /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
-    private ?array $tables = null;
+    private bool $readsTables = false;
+
+    /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>> The columns of each table that the check read. */
+    private array $tables = [];
 
     /** @var array<PageResource> */
     private array $pages = [];
@@ -181,6 +187,9 @@ final class Declarations
 
     private ?string $impersonated = null;
 
+    /** @var \Halogen\Resource<Model>|null What the request serves, while it is checked. */
+    private ?Resource $served = null;
+
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     private array $queued = [];
 
@@ -196,13 +205,14 @@ final class Declarations
      * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
      * @param  list<string>|null  $colors  The names of those that the panel registers.
      * @param  string|null  $impersonated  The model of the users whom an ImpersonateAction may act as.
+     * @param  string|null  $served  The key of the resource that the request serves, whose misspelt columns its tables tell.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null, ?string $impersonated = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null, ?string $impersonated = null, ?string $served = null): void
     {
-        $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors, $impersonated);
+        $this->readsTables = false;
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors, $impersonated, $served);
     }
 
     /**
@@ -220,7 +230,7 @@ final class Declarations
      */
     public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null, ?string $impersonated = null): void
     {
-        $this->tables = [];
+        $this->readsTables = true;
         $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors, $impersonated);
     }
 
@@ -230,7 +240,7 @@ final class Declarations
      * @param  list<string>  $problems
      * @param  list<string>|null  $colors
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, bool $allowsPublicDisk, ?array $colors, ?string $impersonated): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, bool $allowsPublicDisk, ?array $colors, ?string $impersonated, ?string $served = null): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
@@ -239,10 +249,11 @@ final class Declarations
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
         $this->impersonated = $impersonated;
         [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors, $this->missing] = [$problems, $resources, $pages, $tenants, [], false, [], $colors, []];
-        $checked = $this->tables;
-        foreach ($resources as $resource) {
+        [$checked, $this->tables] = [$this->readsTables, []];
+        foreach ($resources as $class => $resource) {
             // The records of a store have no table whose columns to check.
-            $this->tables = $resource->recordStore() === null ? $checked : null;
+            $this->readsTables = $checked && $resource->recordStore() === null;
+            $this->served = $class === $served && $resource->recordStore() === null ? $resource : null;
             $this->policy($resource);
             $this->tenant($resource);
             $this->nesting($resource);
@@ -262,8 +273,12 @@ final class Declarations
             $this->managers($resource);
             $this->widgetsOf($resource);
         }
-        $this->tables = $checked;
-        array_map($this->lens(...), $lenses);
+        $this->readsTables = $checked;
+        foreach ($lenses as $name => $lens) {
+            $this->served = $name === $served && $lens->recordStore() === null ? $lens : null;
+            $this->lens($lens);
+        }
+        $this->served = null;
         array_map($this->page(...), $pages);
         array_map($this->accountPage(...), $accounts);
         if ($filesDisk !== null) {
@@ -295,7 +310,7 @@ final class Declarations
                 $this->problems[] = "{$at} may run for {$timeout} seconds, and the queue [{$connection}] takes its job for lost after {$retryAfter}: raise the connection's `retry_after`.";
             }
         }
-        if ($this->tables !== null) {
+        if ($this->readsTables) {
             $this->problems = array_values(array_unique([...$this->problems, ...$this->transfers->batches()]));
         }
     }
@@ -549,10 +564,10 @@ final class Declarations
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => $source->source::class.": {$problem}", $problems));
         // The rows have no table whose columns to check.
-        [$tables, $this->tables] = [$this->tables, null];
+        [$readsTables, $this->readsTables] = [$this->readsTables, false];
         $this->each($source, 'table', fn (): array => [...($table = $source->resolveTable())->columns, ...$table->filters]);
         $this->list($source);
-        $this->tables = $tables;
+        $this->readsTables = $readsTables;
     }
 
     /** @param Page<*> $page */
@@ -1611,6 +1626,8 @@ final class Declarations
             return;
         }
         $managed = $this->managers->bind($resource, $registered, new ($registered->owner), 'update', related: $related);
+        $served = $this->served;
+        $this->served = $served === null || $related->recordStore() !== null ? null : $managed;
         if ($this->each($managed, 'form', fn (): array => $managed->resolveForm()->fields)) {
             $this->form("{$at}::form()", $managed, $managed->resolveForm());
         }
@@ -1625,6 +1642,7 @@ final class Declarations
                 $this->problems[] = "{$at}::form(): [{$field->name()}] opens an option form, which a relation manager's form can't. Drop createOptionForm() and editOptionForm().";
             }
         }
+        $this->served = $served;
     }
 
     private function joinRow(string $at, ManagedResource $resource): void
@@ -1709,7 +1727,7 @@ final class Declarations
         }
         if ($action instanceof DissociateAction || $action instanceof DissociateBulkAction) {
             foreach (array_keys($resource->foreignKey()) as $column) {
-                if ($this->tables !== null && ! $this->isNullable(new ($resource->model()), $column)) {
+                if ($this->readsTables && ! $this->isNullable(new ($resource->model()), $column)) {
                     $this->problems[] = "{$at} empties [{$column}], which holds no null.";
                 }
             }
@@ -1791,7 +1809,7 @@ final class Declarations
         // The schema builder's timestamps() may hold null, and Eloquent never leaves them so.
         $isTimestamp = $model->usesTimestamps() && in_array($column, [$model->getCreatedAtColumn(), $model->getUpdatedAtColumn()], true);
 
-        return ! $isTimestamp && $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
+        return ! $isTimestamp && $this->readsTables && ($this->columnsOf($model)[$column]['nullable'] ?? false);
     }
 
     /**
@@ -1866,7 +1884,11 @@ final class Declarations
         }
         $isRelated = $item instanceof RelatedRecord || $item instanceof Repeater && ! $item->isJson() || $item instanceof Field && $item->related !== null;
         if (! $isRelated && (! $item instanceof Field || ! $item->isInput())) {
+            // A hook may take a value away before the save, which no table shows.
+            $served = $this->served;
+            $this->served = $served !== null && $item instanceof Field && self::hooksWrites($served) ? null : $served;
             $this->column($at, $holder, $name, $item->accepts());
+            $this->served = $served;
         }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
@@ -1919,7 +1941,7 @@ final class Declarations
         }
         if (! $column instanceof ModelColumn || ! $column->isInput) {
             $this->problems[] = "{$at} keeps its value in a table of its own: name it with `input()`, since it's no column of the model.";
-        } elseif ($this->tables !== null && isset($this->columnsOf($column->holder())[$name]) || method_exists($column->holder(), $name)) {
+        } elseif ($this->readsTables && isset($this->columnsOf($column->holder())[$name]) || method_exists($column->holder(), $name)) {
             $this->problems[] = "{$at} keeps its value in a table of its own, and the model has a column or a relation of that name. Rename the field.";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $field->related?->problems() ?? []));
@@ -2493,7 +2515,7 @@ final class Declarations
         if (array_any($beside, fn (Field $field): bool => $this->isNamed($field) && $field->name() === $key)) {
             $this->problems[] = "{$at} edits the related record, and a field writes [{$key}], which relates another. Keep one of the two.";
         }
-        $column = $this->tables === null ? null : $this->columnsOf(new ($resource->model()))[$key] ?? null;
+        $column = ! $this->readsTables ? null : $this->columnsOf(new ($resource->model()))[$key] ?? null;
         $base = $record->base();
         if ($column !== null && ! $column['nullable'] && (! $record->showsOn(Operation::Create) || $base->visibleWhen instanceof Expr || $base->hiddenWhen instanceof Expr || $record->abilitiesToSee() !== [])) {
             $this->problems[] = "{$at} may be hidden on the create page, and [{$key}] takes no null.";
@@ -2788,25 +2810,92 @@ final class Declarations
     {
         $cast = $model->getCasts()[$name] ?? null;
         $kind = $cast === null ? null : ValueKind::ofCast($cast);
-        if ($this->tables !== null) {
+        if ($this->readsTables) {
             $columns = $this->columnsOf($model);
             if (! isset($columns[$name])) {
                 $this->problems[] = $this->missing[] = $columns === []
                     ? "The database has no table [{$model->getTable()}], which ".$model::class.' reads: run its migration.'
-                    : "{$at}: the table [{$model->getTable()}] has no column [{$name}].";
+                    : "{$at}: the table [{$model->getTable()}] has no column [{$name}].".self::suggestion(self::nearest($name, array_keys($columns)));
 
                 return;
             }
             $kind ??= $cast === null ? ValueKind::ofColumn($columns[$name]) : null;
+        } elseif ($this->served !== null) {
+            $this->misspelt($at, $model, $name, $this->served);
         }
         if ($kind !== null && ! in_array($kind, $accepted, true)) {
             $this->problems[] = "{$at} takes ".implode(' or ', array_column($accepted, 'value')).", and the column holds {$kind->value}.";
         }
     }
 
+    /**
+     * Refuses a name only where a column has nearly the same and nothing else could give the value, so that no page fails
+     * that works. The doctor and the panel's test report every name that a table lacks.
+     *
+     * @param  \Halogen\Resource<Model>  $served
+     */
+    private function misspelt(string $at, Model $model, string $name, Resource $served): void
+    {
+        try {
+            $columns = $this->columnsOf($model);
+        } catch (QueryException) {
+            // The page may read another database than this table's.
+            return;
+        }
+        $nearest = isset($columns[$name]) ? null : self::nearest($name, array_keys($columns));
+        if ($nearest === null || self::isComputed($model, $name) || self::selectsItsOwn($model::class === $served->model() ? $served->scopedQuery(...) : $model->newQuery(...))) {
+            return;
+        }
+        $this->problems[] = $this->missing[] = "{$at}: the table [{$model->getTable()}] has no column [{$name}].".self::suggestion($nearest);
+    }
+
+    /** Whether the model itself makes the value, or takes it apart. */
+    private static function isComputed(Model $model, string $name): bool
+    {
+        $cast = Str::before((string) ($model->getCasts()[$name] ?? ''), ':');
+
+        return $model->hasGetMutator($name) || $model->hasSetMutator($name) || $model->hasAttributeMutator($name) || class_exists($cast) && ! enum_exists($cast);
+    }
+
+    /** @param Closure(): Builder<covariant Model> $query */
+    private static function selectsItsOwn(Closure $query): bool
+    {
+        try {
+            return $query()->toBase()->columns !== null;
+        } catch (Throwable) {
+            // The host's query may need the user, whom nothing has read yet.
+            return true;
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private static function hooksWrites(Resource $resource): bool
+    {
+        return array_any(
+            ['mutateBeforeFill', 'mutateBeforeCreate', 'mutateBeforeSave', 'beforeCreate', 'beforeSave', 'createRecord', 'saveRecord'],
+            fn (string $hook): bool => $resource instanceof ManagedResource
+                ? $resource->registered->overrides($hook)
+                : (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() !== Resource::class,
+        );
+    }
+
+    /** @param list<string> $names */
+    private static function nearest(string $name, array $names): ?string
+    {
+        // Symfony's console allows a third of the name, which is too little for `titel` to find `title`.
+        $distances = array_filter(array_combine($names, array_map(fn (string $other): int => levenshtein($name, $other), $names)), fn (int $distance): bool => $distance <= max(2, strlen($name) / 3));
+
+        return $distances === [] ? null : (string) array_search(min($distances), $distances, true);
+    }
+
+    private static function suggestion(?string $nearest): string
+    {
+        return $nearest === null ? '' : " Did you mean [{$nearest}]?";
+    }
+
     private function nullability(string $at, Model $model, Field $field): void
     {
-        $column = $this->tables === null ? null : $this->columnsOf($model)[$field->name()] ?? null;
+        $column = ! $this->readsTables ? null : $this->columnsOf($model)[$field->name()] ?? null;
         if ($column !== null && ! $column['nullable'] && ! $field->isTranslatable() && $field->mayWriteNull()) {
             $this->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
         }
