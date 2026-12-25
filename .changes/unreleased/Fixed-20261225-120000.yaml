@@ -1,0 +1,3 @@
+kind: Fixed
+body: A page that the user leaves while it loads no longer makes the next one wait 10 seconds or answer that the panel is busy.
+time: 2026-12-25T12:00:00.000000+07:00
