@@ -13,9 +13,9 @@ api:
 
 ## Introduction
 
-A one-time code input shows a box for each digit. Your team may type the digits or paste the whole code at once. If the browser offers to fill the code, it fills all the boxes.
+A one-time code input shows a box for each digit. Your team may type the digits or paste the whole code at once. If the browser offers to fill in the code, it fills in all the boxes.
 
-Use :rust[`OneTimeCodeInput::new`]:go[`form.NewOneTimeCodeInput`]:php[`OneTimeCodeInput::make`] with a text field so a code like `047219` keeps its first zero:
+Pass a text field to :rust[`OneTimeCodeInput::new`]:go[`form.NewOneTimeCodeInput`]:php[`OneTimeCodeInput::make`], so a code like `047219` keeps its first zero:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/one_time_code_input.rs#forms/text-input/one-time-code-input-1]{meta='title="src/admin/actions/confirm_phone.rs" preview="A required Code field with six empty boxes."'}
 
@@ -25,11 +25,13 @@ Use :rust[`OneTimeCodeInput::new`]:go[`form.NewOneTimeCodeInput`]:php[`OneTimeCo
 
 ::include[../../php/examples/shop/docs/app/Forms/ConfirmPhoneInput.php#forms/text-input/one-time-code-input-1]{meta='title="app/Admin/Actions/ConfirmPhoneInput.php"'}
 
-By default, Halogen checks that a supplied code contains exactly six digits. Use :rust[`required`]:go[`Required`]:php[`required`] to make sure the user supplies one. Your action still needs to check that the code matches the one you sent.
+By default, a code must have exactly six digits. If you don't call :rust[`required`]:go[`Required`]:php[`required`], your team may also leave the field empty.
+
+Your action still needs to check that the code is the one you sent.
 
 ## Changing the number of digits
 
-If you send eight digits, pass `8` to the :rust[`length`]:go[`Length`]:php[`length`] method. This changes both the number of boxes and the number of digits the server expects:
+If you send eight digits, pass `8` to the :rust[`length`]:go[`Length`]:php[`length`] method. This changes the number of boxes and the number of digits that the server accepts:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/one_time_code_input.rs#forms/text-input/one-time-code-input-2]{meta='title="src/admin/actions/confirm_phone.rs" preview="An empty Code input of eight separate digit boxes, on a phone confirmation form."'}
 
@@ -37,11 +39,11 @@ If you send eight digits, pass `8` to the :rust[`length`]:go[`Length`]:php[`leng
 
 ::include[../../php/examples/shop/docs/app/Forms/Long/ConfirmPhone.php#forms/text-input/one-time-code-input-2]{meta='title="app/Admin/Actions/ConfirmPhone.php"'}
 
-The length must be between 1 and 255. :rust[Passing zero causes a panic when you build the field.]:go[Halogen rejects a length of zero when the panel starts.]:php[Halogen rejects a length of zero when the panel starts.]
+The length must be between 1 and 255. :rust[If you pass zero, your code panics when it builds the field.]:go[If you pass zero, the panel doesn't start.]:php[If you pass another number, the panel doesn't start.]
 
 ## Submitting a complete code
 
-By default, the user submits the form after entering the code. If the code is the last thing you need, you may submit the form as soon as every box is filled using :rust[`submit_on_completion`]:go[`SubmitOnCompletion`]:php[`submitOnCompletion`]:
+By default, someone enters the code and then submits the form. If the code is the last thing you need, you may submit the form as soon as every box is filled using :rust[`submit_on_completion`]:go[`SubmitOnCompletion`]:php[`submitOnCompletion`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/one_time_code_input.rs#forms/text-input/one-time-code-input-3]{meta='title="src/admin/actions/confirm_phone.rs"'}
 
