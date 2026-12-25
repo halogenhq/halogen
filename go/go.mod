@@ -21,7 +21,7 @@ require (
 	github.com/xuri/excelize/v2 v2.11.1
 	github.com/xuri/nfp v0.0.2-0.20250530014748-2ddeb826f9a9
 	github.com/yuin/goldmark v1.8.8
-	go.laravel.com v0.5.1-0.20261224224400-8ad156d9ce45
+	go.laravel.com v0.5.1-0.20261225023355-4af18b3ecc5b
 	go.opentelemetry.io/otel v1.48.0
 	golang.org/x/image v0.49.0
 	golang.org/x/mod v0.44.0

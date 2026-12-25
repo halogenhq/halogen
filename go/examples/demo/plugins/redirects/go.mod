@@ -3,7 +3,7 @@ module redirects
 go 1.27
 
 require (
-	go.laravel.com v0.5.1-0.20261224224400-8ad156d9ce45
+	go.laravel.com v0.5.1-0.20261225023355-4af18b3ecc5b
 	halogenhq.dev/halogen v0.0.0
 )
 
