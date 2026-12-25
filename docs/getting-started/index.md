@@ -25,7 +25,7 @@ Most panels start with a **resource**, which gives one model its pages: a list, 
 
 ::include[../../php/examples/shop/docs/app/Introduction/CustomerResource.php#getting-started/index/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-Your team can search and sort this list, and the form checks what they type. The columns come from your model, so a typo or a wrong type is found :rust[when you compile]:go[when you compile or start the application]:php[by your editor, by PHPStan or by the test of your panel], before anyone opens the page.
+Your team can search and sort this list, and the form checks what they type. The columns come from your model, so a typo or a wrong type is found :rust[when you compile]:go[when you compile or start the application]:php[by PHPStan or by the test of your panel], before anyone opens the page.
 
 ## Where to start
 

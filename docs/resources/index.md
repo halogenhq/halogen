@@ -51,7 +51,7 @@ Your form and table functions receive the model. Give each field and column a po
 :::php
 Set `$model` to the class of your model. Laravel finds its [policy](../users/policies.md) as it does in the rest of your application, so a `Customer` has an `App\Policies\CustomerPolicy`.
 
-Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan and your editor which model it is, so they can report a column that doesn't exist or a field that can't hold its type.
+Your form and table methods receive the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan which model it is, so it can report a column that doesn't exist.
 :::
 
 If your records aren't in your database, you may use a [record store](custom-data-sources.md) instead of a model.
