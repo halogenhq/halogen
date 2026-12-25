@@ -8,7 +8,7 @@ Halogen is the admin panel framework for Laravel, in every language that Laravel
 - Every backend and renderer must pass the cases in `conformance/`. The data is independent of the language and renderer.
 - Each backend embeds a renderer's prebuilt npm bundle so the host can serve the panel without Node. The panel selects and registers its renderer: React (`@halogenhq/react`), Vue (`@halogenhq/vue`) or Svelte (`@halogenhq/svelte`). The three draw the same panel, so a change to one goes into all three. Put framework-independent code in `@halogenhq/core` (D57).
 
-Rust and Go ship together, and Laravel PHP is next (P78). `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
+Rust, Go and PHP ship together. `roadmap/README.md` says what comes in which order, `roadmap/phases/README.md` lists the phases (P-numbers), and `roadmap/decisions.md` is the authority for decisions (D-numbers).
 
 ## Languages
 
@@ -18,7 +18,7 @@ Each implementation has its own directory, toolchain and guide. **Read a languag
 |---|---|---|---|---|
 | [Laravel Rust](https://laravel.com/rust) | [`rust/AGENTS.md`](rust/AGENTS.md) | `rust` | The crate `laravel-rust` | The crates `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `halogen-vue` and `halogen-svelte` |
 | [Laravel Go](https://laravel.com/go) | [`go/AGENTS.md`](go/AGENTS.md) | `go` | The module `go.laravel.com` | The module `halogenhq.dev/halogen` |
-| [Laravel PHP](https://laravel.com/php), unpublished | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogen/halogen` |
+| [Laravel PHP](https://laravel.com/php) | [`php/AGENTS.md`](php/AGENTS.md) | `php` | The package `laravel/framework` | The package `halogen/halogen` |
 
 Another language joins with a row here and a directory that holds its `AGENTS.md` and a `CLAUDE.md` of one line, `@AGENTS.md`. Claude Code reads a nested guide through that import, once it opens a file beside it. Codex joins the guides from the root to the directory it starts in and drops what passes 32 KiB, so keep this file and any one language's under that together.
 
@@ -127,10 +127,10 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **The contract defines the wire.** When you change what a backend emits or a renderer reads, change `contract/v1` in the same commit (D31).
 - **Derive expected values from the contract and its rules.** Never take them from one language's output. Record each intentional difference in the data with its reason.
 - **Stay out of framework internals.** Use only what the framework documents as public. Each language's guide names what that rules out.
-- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one Laravel minor per Halogen minor and name it in the upgrade guide and compatibility pages. Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.5.0 ships from `release/0.5`. Halogen 0.6.0 moves to Laravel 0.5.
+- **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.7 on Laravel PHP 13.47 or later too. The minor after 0.7 moves to Laravel 1.0 (D98).
   - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, and `nightly.yml` the latest patch and `0.x`.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
-- **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit, from 0.5.0 on.
+- **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on.
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
 - **Run the panel on Halogen's own middleware stack.** Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
 - **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, a backend's packages other than its renderer's, `@halogenhq/core` or `@halogenhq/conformance`. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.
@@ -148,7 +148,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 Consult `.agents/skills/halogen-components/references/vocabulary.md` for Halogen's terms, the words to avoid and the full setter grammar. Use one word per concept in every language, on the wire and in the docs. Only the affixes vary by language, and each guide lists its own.
 
 - **Name sources.** Use Filament 6.x names for its concepts (`TextInput`, `max_length`, `hidden_on`). Never take a name it deprecated. Use the names that each Laravel gives a Laravel concept (`required_with`, `HandleInertiaRequests`). Follow the language's guidelines for the surrounding syntax.
-- **Languages (D85).** Say "Laravel Rust" and "Laravel Go". In text for users, one language's Halogen is "Halogen for Laravel Rust", or "in Rust" once the context is set. In text for contributors, it is "the Rust implementation". A data key or a control that picks one is `language`, with the values `rust`, `go` and `php`. Code that names each language reads one list. Never use "edition" for a language's code.
+- **Languages (D85).** Say "Laravel Rust", "Laravel Go" and "Laravel PHP". In text for users, one language's Halogen is "Halogen for Laravel Rust", or "in Rust" once the context is set. In text for contributors, it is "the Rust implementation". A data key or a control that picks one is `language`, with the values `rust`, `go` and `php`. Code that names each language reads one list. Never use "edition" for a language's code.
 - **Setters.** Name each setter for the argument it takes: a fixed value or a flag, a default turned off, an `Operation`, an expression evaluated in the browser and on the server, a closure run on the server, a policy's ability or a container's size. Use the same suffix across builders. Never overload a setter or give it a `bool` argument.
 - **Callbacks.** Name a callback for when it runs: on, before or after an event. Keep Laravel's validation names as spelled, without a callback form.
 - **Predicates and getters.** Start a predicate with `is`, `has`, `can` or `should`. Name a getter for what it returns and omit `get`.
