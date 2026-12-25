@@ -1,6 +1,7 @@
 package halogen_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/middleware"
@@ -43,13 +45,17 @@ func (p heldPage) Props(_ context.Context, _ *staffer, query heldQuery) (struct{
 	return struct{}{}, nil
 }
 
+func heldPanel(page heldPage) *halogen.Panel[staffer] {
+	renderer := halogentest.NewFixtureRenderer()
+
+	return halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)).AssetModules(testModule(renderer).Pages("Held"))
+}
+
 func openHeld(t *testing.T, page heldPage, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *laraveltest.Client {
 	t.Helper()
-	renderer := halogentest.NewFixtureRenderer()
-	panel := configure(halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
-		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)).AssetModules(testModule(renderer).Pages("Held")))
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{configure(heldPanel(page))}})
 }
 
 func overlap(t *testing.T, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *webtest.Response {
@@ -88,6 +94,42 @@ func TestAVisitThatOverlapsAnotherOfItsSessionWaitsForItsLock(t *testing.T) {
 	refused.AssertStatus(http.StatusLocked).AssertHeader("Retry-After", "1")
 
 	overlap(t, func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] { return panel.WithoutSessionLock() }).AssertOK()
+}
+
+// As a database can, it takes the lock of a request that is canceled before the answer.
+type remoteLocks struct {
+	cache.Store
+	cancel context.CancelFunc
+}
+
+func (s *remoteLocks) AcquireLock(ctx context.Context, name, owner string, ttl time.Duration) (bool, error) {
+	acquired, err := s.Store.AcquireLock(context.WithoutCancel(ctx), name, owner, ttl)
+	if s.cancel != nil {
+		s.cancel()
+	}
+
+	return acquired, cmp.Or(err, ctx.Err())
+}
+
+func TestARequestCanceledWhileTheStoreTakesItsLockLeavesNone(t *testing.T) {
+	locks := &remoteLocks{Store: cache.NewMemoryStore()}
+	panel := heldPanel(heldPage{}).SessionLockWait(0)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}, Cache: locks})
+	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
+		return auth.WithUser(ctx, &staffer{ID: 1})
+	})
+	browser.Get("/admin/held").AssertOK()
+
+	browser.WithContext(func(ctx context.Context) context.Context {
+		ctx, locks.cancel = context.WithCancel(auth.WithUser(ctx, &staffer{ID: 1}))
+		return ctx
+	}).Get("/admin/held")
+	if locks.cancel == nil {
+		t.Fatal("the request took no lock")
+	}
+	locks.cancel = nil
+
+	browser.Get("/admin/held").AssertOK()
 }
 
 // The notes are a fixture of requests that overlap: each write adds its note to the session, and with ?hold=1 a
