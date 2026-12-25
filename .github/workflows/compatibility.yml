@@ -50,3 +50,11 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-translatable/go
       plugin: translatable.New
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/translatable
+      plugin: Halogen\Translatable\CheckTranslatable::on
+      mode: panel
