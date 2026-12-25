@@ -16,7 +16,6 @@ Add tags to the records of your [Halogen](https://halogenhq.dev) panel, with [Sp
 
 | Laravel | Command | Setup |
 |---|---|---|
-| PHP | `composer require halogen/tags` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-tags` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-tags/go` | [Guide](go/README.md) |
 
