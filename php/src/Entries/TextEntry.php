@@ -28,6 +28,7 @@ use Halogen\Schema\IconPosition;
 use Halogen\Schema\TextEntry as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
+use Halogen\Support\ShowsEnum;
 use Halogen\Table\Computed;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +36,7 @@ use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
 {
-    use FormatsText, PeeksAtRelated;
+    use FormatsText, PeeksAtRelated, ShowsEnum;
 
     private Color|CustomColor|null $iconColor = null;
 
@@ -63,6 +64,16 @@ final class TextEntry extends Entry
     public static function make(ModelColumn $column): self
     {
         return new self($column);
+    }
+
+    /**
+     * Shows the label, the color and the icon of the case that the column holds, of the enum that the model casts it to.
+     *
+     * @param  ModelColumn<*, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     */
+    public static function enum(ModelColumn $column): self
+    {
+        return (new self($column))->ofEnum($column->cast());
     }
 
     /**
@@ -254,6 +265,7 @@ final class TextEntry extends Entry
             ...parent::problems(),
             ...$this->formatProblems(),
             ...$this->peekProblems(),
+            ...$this->enumProblems(),
             ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
