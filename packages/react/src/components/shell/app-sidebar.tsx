@@ -165,7 +165,14 @@ export const AppSidebar = memo(function AppSidebar() {
             aria-label={t('layout.sidebar.heading')}
         >
             {content}
-            {collapsible !== 'none' && <SidebarRail aria-label={t('layout.sidebar.toggle')} title={undefined} />}
+            {/* Its line runs beside the page's frame, between the round corners. */}
+            {collapsible !== 'none' && (
+                <SidebarRail
+                    aria-label={t('layout.sidebar.toggle')}
+                    title={undefined}
+                    className="after:-ms-0.5 after:inset-y-[calc(var(--spacing)*2+var(--radius-xl))]"
+                />
+            )}
         </Sidebar>
     );
 });

@@ -70,6 +70,12 @@ const fixed = { 'data-variant': 'inset', class: 'peer sticky top-0 h-svh p-2' };
         :aria-label="t('layout.sidebar.heading')"
     >
         <SidebarBody />
-        <SidebarRail v-if="collapsible !== 'none'" :aria-label="t('layout.sidebar.toggle')" :title="undefined" />
+        <!-- Its line runs beside the page's frame, between the round corners. -->
+        <SidebarRail
+            v-if="collapsible !== 'none'"
+            :aria-label="t('layout.sidebar.toggle')"
+            :title="undefined"
+            class="after:-ms-0.5 after:inset-y-[calc(var(--spacing)*2+var(--radius-xl))]"
+        />
     </Sidebar>
 </template>
