@@ -41,11 +41,11 @@ describe('AccountDeletion', () => {
         await waitFor(() => expect(router.delete).toHaveBeenCalledExactlyOnceWith(url, { preserveScroll: true }));
     });
 
-    it('keeps the account when the user cancels', () => {
+    it('keeps the account when the user cancels', async () => {
         render(<AccountDeletion state={{ url }} />);
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-        expect(screen.queryByRole('alertdialog')).toBeNull();
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
         expect(router.delete).not.toHaveBeenCalled();
     });
 
