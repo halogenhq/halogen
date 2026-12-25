@@ -195,6 +195,15 @@ function regions(text) {
   return new Set([...marked("//#region ")].filter((id) => closed.has(id)));
 }
 
+// The lines of a source file's region, with the number of its first one.
+function regionOf(file, id) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  const marks = (marker) => (line) => line.trim().replace(/^\/\/ #/, "//#") === `//#${marker} ${id}`;
+  const start = lines.findIndex(marks("region")) + 1;
+  const end = lines.findIndex((line, index) => index >= start && marks("endregion")(line));
+  return { line: start + 1, text: lines.slice(start, end).join("\n") };
+}
+
 const isSampleName = (name) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name ?? "");
 // Whether the page at `file` has text or a sample of `language`, or none of any language, as a page that they all share.
 const isWritten = (file, language) => {
@@ -514,6 +523,31 @@ test("each include names a region of its language’s Shop", () => {
         if (!regionsOf(include.file).has(include.region)) {
           problems.push(`${where()}: ${at(include.file)} has no region \`${include.region}\``);
         }
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test("a sample is code of the reader’s application", () => {
+  const problems = [];
+  for (const language of slugs) {
+    for (const [page, { includes }] of renderings.get(language)) {
+      if (isUpgradeGuide(page)) continue;
+      for (const { file, region, meta } of includes.filter(({ file }) => languageOfFile(file))) {
+        const { line, text } = regionOf(file, region);
+        const home = /.*(?:\bDocs\\|\bshop\/docs\/).*/.exec(text)?.[0].trim();
+        if (home)
+          problems.push(`${at(file, line)}: the reader has no \`${home}\`. Leave the line out, or move the class`);
+        const declared = [
+          ...text.matchAll(/^(?:final |abstract |readonly )*(?:class|enum|interface|trait) (\w+)/gm),
+        ].map(([, name]) => name);
+        if (
+          language === "php" &&
+          declared.length > 0 &&
+          !declared.includes(basename(meta?.title ?? "", ".php"))
+        )
+          problems.push(`${at(file, line)}: \`${meta?.title}\` isn't the file of \`${declared[0]}\``);
       }
     }
   }

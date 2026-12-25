@@ -528,7 +528,7 @@ Register both resources in `Panel`, before it returns, under a group in the side
 :::
 
 :::php
-Register both resources in the panel, under a group in the sidebar. Add these calls to the chain in `AdminPanelProvider`, and import `NavigationGroup` from `Halogen\Navigation`, `Icon` from `Halogen\Schema` and both resources:
+Register both resources in the panel, under a group in the sidebar. This is the whole file:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/products-11]{meta='title="src/admin/mod.rs"'}

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Tables\TextColumn\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Schema\DateFormat;
@@ -33,11 +34,7 @@ $shippable = Table::make([
 
 return [
     'tables/text-column/32' => $shippable,
-    'tables/text-column/1' => Table::make([
-        // #region tables/text-column/1
-        TextColumn::make($order->number),
-        // #endregion tables/text-column/1
-    ]),
+    'tables/text-column/1' => (new OrderResource)->table($order),
     'tables/text-column/10' => Table::make([
         // #region tables/text-column/10
         TextColumn::make($order->number)->prefix('#'),

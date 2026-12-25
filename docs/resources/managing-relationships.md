@@ -61,7 +61,7 @@ A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/admin/customers.go#resources/relation-managers/3]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/app/Relations/CustomerOrders.php#resources/relation-managers/3]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+::include[../../php/examples/shop/docs/admin/RelationManagers/CustomerOrders.php#resources/relation-managers/3]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
 ::include[../../php/examples/shop/docs/app/Relations/CustomerResource.php#resources/relation-managers/3]{meta='title="app/Admin/CustomerResource.php"'}
 
@@ -196,9 +196,9 @@ In a many-to-many relationship, both records already exist and a join table link
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/models/supplier.go#resources/relation-managers/4]{meta='title="models/supplier.go"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supplier.php#resources/relation-managers/4]{meta='title="app/Models/Supplier.php"'}
+::include[../../php/examples/shop/docs/models/Supplier.php#resources/relation-managers/4]{meta='title="app/Models/Supplier.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supply.php#resources/relation-managers/4]{meta='title="app/Models/Supply.php"'}
+::include[../../php/examples/shop/docs/models/Supply.php#resources/relation-managers/4]{meta='title="app/Models/Supply.php"'}
 
 :rust[`AttachAction`]:go[`NewAttachAction`]:php[`AttachAction`] adds a button above the table, so your team can choose a product to link. :rust[`DetachAction`]:go[`NewDetachAction`]:php[`DetachAction`] removes one link, and :rust[`DetachBulkAction`]:go[`NewDetachBulkAction`]:php[`DetachBulkAction`] removes the selected ones:
 
@@ -293,7 +293,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 
 ::include[../../php/examples/shop/docs/app/Relations/TeammatePhoneOrders.php#resources/managing-relationships/associate]{meta='title="app/Admin/RelationManagers/TeammatePhoneOrders.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Teammate.php#resources/managing-relationships/associate]{meta='title="app/Models/Teammate.php"'}
+::include[../../php/examples/shop/docs/models/Teammate.php#resources/managing-relationships/associate]{meta='title="app/Models/Teammate.php"'}
 
 :rust[`DissociateAction`]:go[`NewDissociateAction`]:php[`DissociateAction`] and :rust[`DissociateBulkAction`]:go[`NewDissociateBulkAction`]:php[`DissociateBulkAction`] clear the key and keep the order, so the column must accept null. To keep some records with their owner, [show the action on the others only](../actions/built-in-actions.md#showing-it-on-some-records).
 
@@ -313,9 +313,9 @@ A polymorphic relationship stores the owner's type beside its key. For example, 
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/notes/models/note.go#resources/relation-managers/supplier-notes-models]{meta='title="models/note.go"'}
 
-::include[../../php/examples/shop/docs/app/Models/Note.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Note.php"'}
+::include[../../php/examples/shop/docs/models/Note.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Note.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supplier.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Supplier.php"'}
+::include[../../php/examples/shop/docs/models/Supplier.php#resources/relation-managers/supplier-notes-models]{meta='title="app/Models/Supplier.php"'}
 
 The same actions write both columns, and dissociating clears both. :rust[Name the relationship in `morph_to` in place of `foreign_key`:]:go[Halogen reads the two columns from the model:]:php[Halogen reads the two columns from the relationship:]
 

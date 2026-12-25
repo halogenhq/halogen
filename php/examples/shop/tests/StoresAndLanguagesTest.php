@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Admin\CategoryResource;
+use App\Admin\CouponResource;
 use App\Admin\CustomerResource;
 use App\Admin\OrderItemResource;
 use App\Admin\ProductResource;
@@ -117,7 +118,7 @@ it('serves the billing page at another address', function () {
 
 it('counts the coupons of each store in a command', function () {
     Gate::before(fn (): bool => true);
-    serveStores((new Tenancy\AdminPanelProvider(app()))->panel()->resources([Tenancy\CouponResource::class]));
+    serveStores((new Tenancy\AdminPanelProvider(app()))->panel()->resources([CouponResource::class]));
     foreach (['home' => 1, 'audio' => 2] as $slug => $count) {
         foreach (range(1, $count) as $number) {
             Coupon::query()->forceCreate(['store_id' => Store::query()->where('slug', $slug)->sole()->id, 'code' => "SAVE{$number}", 'percent_off' => 10]);

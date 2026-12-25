@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Admin\Items\BannerBlock;
+use App\Admin\Items\ProductBlock;
+use App\Admin\Items\TextBlock;
 use App\Models\Category;
-use Docs\Items\BannerBlock;
-use Docs\Items\ProductBlock;
-use Docs\Items\TextBlock;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Builder;
 use Halogen\Form\BuilderBlock;

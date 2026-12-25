@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
-use Docs\Models\Customer;
 use Docs\Models\Product;
+use Docs\Trash\Customer;
 use Docs\Trash\CustomerPolicy;
 use Docs\Trash\CustomerResource;
 use Docs\Trash\ProductPolicy;

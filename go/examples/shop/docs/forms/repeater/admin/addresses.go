@@ -9,26 +9,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/repeater/1
-
-// AddressesForm writes the addresses that a customer ships to.
-func AddressesForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewRepeater(&c.Addresses).Schema(addressFields),
-	)
-}
-
-func addressFields(a *models.Address) []form.Component {
-	return []form.Component{
-		form.NewTextInput(&a.Label).Required(),
-		form.NewTextInput(&a.Street).Required(),
-		form.NewTextInput(&a.City).Required(),
-		form.NewTextInput(&a.Country).Required(),
-	}
-}
-
-//#endregion forms/repeater/1
-
 // TwoColumnAddressesForm puts two fields of an address in a row.
 func TwoColumnAddressesForm(c *models.Customer) *form.Form {
 	return form.New(

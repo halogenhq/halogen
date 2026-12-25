@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Docs\Relations\Sales;
 
+use App\Admin\RelationManagers\CustomerOrders;
 use Docs\Relations;
 use Docs\Relations\CustomerItems;
-use Docs\Relations\CustomerOrders;
 use Halogen\RelationGroup;
 use Halogen\Schema\Icon;
 

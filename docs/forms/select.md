@@ -17,11 +17,11 @@ api:
 
 A select lets your team choose from a list of options. You may pass the options to the :rust[`options`]:go[`Options`]:php[`options`] method:
 
-::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/3]{meta='preview="An open Status select offering Waiting for payment, Being packed and With the carrier, which is chosen."'}
+::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/3]{meta='title="src/admin/resources/orders.rs" preview="An open Status select offering Waiting for payment, Being packed and With the carrier, which is chosen."'}
 
-::include[../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/3]{meta='title="admin/order_forms.go"'}
+::include[../../go/examples/shop/docs/forms/select/admin/resource.go#forms/select/3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/select.php#forms/select/3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Select/OrderResource.php#forms/select/3]{meta='title="app/Admin/OrderResource.php"'}
 
 Each option has a value and a label. Your team sees the label, and only the value is saved, so you may change a label later without updating your records.
 

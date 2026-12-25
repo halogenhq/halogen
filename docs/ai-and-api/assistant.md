@@ -374,15 +374,15 @@ To fall back to a second provider, call it when the first one fails to start wit
 :::
 
 :::php
-Implement `StepTextGateway`. Yield a `TextDelta` for each piece of text, then return a `StepResponse` with the whole text, the tool calls and the tokens. Register the gateway as a driver, and add a provider with this driver to `config/ai.php`:
+Implement `StepTextGateway`. Yield a `TextDelta` for each piece of text, then return a `StepResponse` with the whole text, the tool calls and the tokens. Then register the gateway as a driver in a service provider, which `php artisan make:provider PausedServiceProvider` creates. Add a provider with this driver to `config/ai.php`:
 :::
 
-::include[../../php/examples/shop/docs/app/Integrations/Assistant/PausedServiceProvider.php#integrations/assistant/providers-provider-of-your-own]{meta='title="app/Providers/AppServiceProvider.php"'}
+::include[../../php/examples/shop/docs/app/Integrations/Assistant/PausedServiceProvider.php#integrations/assistant/providers-provider-of-your-own]{meta='title="app/Providers/PausedServiceProvider.php"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Assistant/config/ai.php#integrations/assistant/providers-provider-of-your-own]{meta='title="config/ai.php"'}
 
 :::php
-Then name it with `provider('paused')`.
+To use it, name it with `provider('paused')`.
 :::
 
 ## Available methods
