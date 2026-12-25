@@ -16,7 +16,6 @@ Edit your translated models in a [Halogen](https://halogenhq.dev) panel, with [S
 
 | Laravel | Command | Setup |
 |---|---|---|
-| PHP | `composer require halogen/translatable` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-translatable` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-translatable/go` | [Guide](go/README.md) |
 
