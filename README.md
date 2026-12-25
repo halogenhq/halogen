@@ -1,71 +1,32 @@
-# halogen-backup
+# Halogen Backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the `backups` queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, and the application's log says why.
+See your application's backups in your [Halogen](https://halogenhq.dev) panel, download them and make one, with [Spatie's laravel-backup](https://spatie.be/docs/laravel-backup).
 
-| Language | Package |
-|---|---|
-| [Laravel Rust](rust/README.md) | `halogen-backup` |
-| [Laravel Go](go/README.md) | `github.com/halogenhq/halogen-backup/go` |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/backup/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/backup/cover-light.webp" alt="The Backups page: the destination's card says Healthy with the newest archive's age and size, above the list of archives">
+</picture>
 
-## Installation
+- A card for each backup disk that says if it's healthy.
+- A list of every archive, to download or delete.
+- A **Back up now** button that follows the backup to its end.
+- A download asks for the user's password.
+- The newest backup of a disk can't be deleted.
 
-The plugin requires Halogen 0.6 on Laravel 0.5. The crate takes your database driver's feature.
+## Install
 
-```shell
-cargo add halogen-backup --features database-postgres
-go get github.com/halogenhq/halogen-backup/go
-```
-
-Each language's README has its settings and its tests.
-
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. It speaks English and Vietnamese, the same in Rust and Go.
-
-## What the page does
-
-- **A card for each destination** that `backup:monitor` watches: healthy, unhealthy with the checks that failed, or unreachable. It says how old the newest archive is and how much room the archives take, and a destination whose last run failed says when until a run succeeds. It counts the application's own checks that fail, and leaves their messages, the disk's error and the run's to the application's log, where the plugin writes them. The reader's browser writes each size and moment in their locale and time zone.
-- **The archives** of every destination in one list, which a search narrows by name, backup or disk. The disks are read once a minute at most, since laravel-backup asks a disk for each archive's size.
-- **Back up now** makes a backup on the `backups` queue, one at a time, five an hour at most for each user, with six hours and one try. The panel follows the run, and a database notification tells who pressed it how it went, so the panel keeps database notifications. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and its notification says when it made none for one. A run that fails is reported to the application's error reporting.
-- **The last run** that failed as a whole, scheduled or not, has a card that says when, until a run succeeds. The application's log has its error.
-- **A download** streams the archive from its disk, behind an ability of its own and the user's password. A forged key answers `404`: the archive has to be in the listing.
-- **A delete** removes an archive, but for the newest of its destination, which the disks are read again for.
-- **The sidebar** counts the destinations that the page or `backup:monitor` last found unhealthy.
-
-## Who may see them
-
-A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
-
-The panel lists the plugin's checks among its abilities, by the same names in Rust and Go, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
-
-| Ability | What it decides | Who, unless a hook answers |
+| Laravel | Command | Setup |
 |---|---|---|
-| `BackupPolicy::view_any` | Opening the page | Who sees the backups |
-| `BackupPolicy::view` | An archive in the list | Who sees the backups |
-| `BackupPolicy::create` | A form for an archive, which only a run makes | Nobody |
-| `BackupPolicy::update` | Editing an archive | Nobody |
-| `BackupPolicy::delete` | Deleting an archive | Who makes the backups, but for the newest archive of its destination |
-| `DownloadArchive::authorize` | A download | Who downloads the backups |
-| `BackUpNow::authorize` | **Back up now** | Who makes the backups |
+| PHP | `composer require halogen/backup` | [Guide](php/README.md) |
+| Rust | `cargo add halogen-backup --features database-postgres` | [Guide](rust/README.md) |
+| Go | `go get github.com/halogenhq/halogen-backup/go` | [Guide](go/README.md) |
 
-The newest archive of a destination stays even for a role granted `BackupPolicy::delete`: the delete reads the disks again and refuses it.
+In Rust, use the feature of your own database, such as `database-mysql`.
 
-In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
+## Help
 
-## What it leaves out
-
-- **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.
-- **A restore**, which neither package has, and a clean-up button: retention stays `backup:clean`'s, on the schedule.
-
-## Releases
-
-A tag `vX.Y.Z` releases the crate at that version and tags the Go module `go/vX.Y.Z`, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
-
-## Reporting a vulnerability
-
-Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
-
-- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), and [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-backup/issues) or a vulnerability [privately](SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+[MIT](LICENSE)
