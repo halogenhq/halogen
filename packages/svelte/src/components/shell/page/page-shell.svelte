@@ -16,7 +16,13 @@
 </script>
 
 <script lang="ts">
-    import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type SubNavigationItem } from '@halogenhq/core';
+    import {
+        hasLoadedProp,
+        MAX_WIDTHS,
+        navigationPlace,
+        watchSlowVisits,
+        type SubNavigationItem,
+    } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { prepareAnnouncements } from '@ui-sdk/core';
     import { onMount, untrack, type Snippet } from 'svelte';
@@ -102,7 +108,9 @@
     }
     const headingProps = { id: CONTENT_ID, tabindex: -1, [createAttachmentKey()]: holdHeading };
     const isHeadingPast = useScrolledPast(() => heading);
-    const headingWaits = $derived(renderHooksOn(page).some(needsHeadingProps));
+    const headingWaits = $derived(
+        renderHooksOn(page).some(needsHeadingProps) && !hasLoadedProp(page, 'renderHookProps'),
+    );
 
     const palette = $state({ open: false, loaded: false });
     const sheet = $state({ open: false, loaded: false });
@@ -143,8 +151,9 @@
     const hasActions = $derived(!!actions || actionsBefore.current.length > 0 || actionsAfter.current.length > 0);
     const isPhone = useIsBelow(() => 'sm');
     const docked = useIsDocked();
+    // The bar has no actions until the header can take them back, or it would hand them over without end.
     const isActionsBarShown = $derived(
-        isPhone.current && !docked.current && (docksActions || isHeadingPast.current) && hasActions,
+        isPhone.current && !headingWaits && !docked.current && (docksActions || isHeadingPast.current) && hasActions,
     );
     const actionsPlace = $derived.by(() => {
         if (!hasActions) return 'none' as const;

@@ -1,4 +1,5 @@
 import {
+    hasLoadedProp,
     MAX_WIDTHS,
     navigationItems,
     navigationPlace,
@@ -161,7 +162,10 @@ function Shell({
         );
     const isPhone = useIsBelow('sm');
     const isDocked = useIsDocked();
-    const isActionsBarShown = isPhone && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
+    const headingWaits = renderHooksOn(page).some(needsHeadingProps) && !hasLoadedProp(page, 'renderHookProps');
+    // The bar has no actions until the header can take them back, or it would hand them over without end.
+    const isActionsBarShown =
+        isPhone && !headingWaits && !isDocked && (docksActions || isHeadingPast) && Boolean(pageActions);
     const header = (
         <PageHeader
             data-halogen-page-header=""
@@ -246,7 +250,7 @@ function Shell({
                             {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
                             <div hidden={slowVisit} className="contents">
                                 <RenderHook hook="contentBefore" />
-                                {renderHooksOn(page).some(needsHeadingProps) ? (
+                                {headingWaits ? (
                                     <WhenShown
                                         prop="renderHookProps"
                                         eager

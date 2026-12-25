@@ -11,6 +11,7 @@ const CONTENT_ID = 'halogen-content';
 
 <script setup lang="ts">
 import {
+    hasLoadedProp,
     MAX_WIDTHS,
     navigationPlace,
     watchSlowVisits,
@@ -113,7 +114,9 @@ watch(
 );
 const headingProps = { id: CONTENT_ID, ref: setHeading, tabindex: -1 };
 const isHeadingPast = useScrolledPast(heading);
-const headingWaits = computed(() => renderHooksOn(page).some(needsHeadingProps));
+const headingWaits = computed(
+    () => renderHooksOn(page).some(needsHeadingProps) && !hasLoadedProp(page, 'renderHookProps'),
+);
 
 const palette = reactive({ open: false, loaded: false });
 const sheet = reactive({ open: false, loaded: false });
@@ -156,8 +159,14 @@ const actionsBefore = useRenderHook('pageHeaderActionsBefore');
 const actionsAfter = useRenderHook('pageHeaderActionsAfter');
 const hasActions = computed(() => !!actions || actionsBefore.value.length > 0 || actionsAfter.value.length > 0);
 const isPhone = useIsBelow('sm');
+// The bar has no actions until the header can take them back, or it would hand them over without end.
 const isActionsBarShown = computed(
-    () => isPhone.value && !isDocked.value && (docksActions || isHeadingPast.value) && hasActions.value,
+    () =>
+        isPhone.value &&
+        !headingWaits.value &&
+        !isDocked.value &&
+        (docksActions || isHeadingPast.value) &&
+        hasActions.value,
 );
 const header = computed(() => ({
     title,

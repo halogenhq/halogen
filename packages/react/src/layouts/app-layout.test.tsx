@@ -424,6 +424,20 @@ describe("the page's name in the top bar", () => {
         expect(action().closest('[data-halogen-page-header]')).toBeTruthy();
     });
 
+    it("leaves the page's actions out of a phone's bar while the heading waits for its notice", () => {
+        vi.spyOn(router, 'reload').mockImplementation(() => {});
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const notice = {
+            hook: 'pageHeaderHeadingAfter',
+            component: 'notice',
+            propsKey: 'notice',
+            props: null,
+        } as const;
+        renderLayout('/admin/categories', { renderHooks: [notice] }, null, {}, [], <button>New category</button>);
+        report(above);
+        expect(document.querySelector('[data-page-actions-bar]')).toBeNull();
+    });
+
     it('stays out beside the open sidebar, whose item names the page', () => {
         renderLayout('/admin/categories', {}, null, {}, []);
         report(above);

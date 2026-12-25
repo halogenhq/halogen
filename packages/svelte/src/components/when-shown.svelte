@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { isWriting, yieldToWrites } from '@halogenhq/core';
+    import { hasLoadedProp, isWriting, yieldToWrites } from '@halogenhq/core';
     import { router, usePage } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import { useIsWriting } from '@/lib/writes';
@@ -16,8 +16,7 @@
     }: { prop: string; eager?: boolean; wait?: boolean; fallback?: Snippet; children: Snippet } = $props();
 
     const page = usePage();
-    // The server leaves `rescuedProps` out when it rescued none.
-    const loaded = $derived(page.props[prop] !== undefined || !!page.rescuedProps?.includes(prop));
+    const loaded = $derived(hasLoadedProp(page, prop));
     const writing = useIsWriting();
     let shown = $state(false);
     let fetching = false;
