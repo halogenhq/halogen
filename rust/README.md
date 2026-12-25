@@ -4,7 +4,7 @@ Add tags to the records of your [Halogen](https://halogenhq.dev) panel, with Spa
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 cargo add halogen-tags
@@ -43,7 +43,7 @@ use halogen_tags::{TagsPage, TagsPlugin};
 
 Panel::new(AdminPolicy::view_panel).plugin_with(
     TagsPlugin::default()
-        .page(TagsPage::of_type("topic").plural_model_label("Topics"))
+        .page(TagsPage::of_type("topic").navigation_label("Topics"))
         .owner::<Meetup>(),
 )
 ```
@@ -109,7 +109,8 @@ The field changes the tags of its own type and leaves the others alone. A tag of
 |---|---|
 | `TagsPage::untyped()` | A page for the tags without a type, at `{panel}/tags` |
 | `slug("topics")` | Moves the page to `{panel}/topics` |
-| `model_label(..)`, `plural_model_label(..)` | Names a tag and the tags, in English |
+| `model_label("topic")`, `plural_model_label("topics")` | Names a tag and the tags, in English |
+| `navigation_label("Topics")` | Names the page in your sidebar and in its heading |
 | `navigation_group(..)`, `navigation_sort(2)` | Places the page in your sidebar |
 | `cluster::<C>()` | Puts the page in your cluster |
 
@@ -165,6 +166,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-tags |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 

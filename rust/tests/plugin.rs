@@ -220,7 +220,11 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
 
 fn plugin() -> TagsPlugin {
     TagsPlugin::default()
-        .page(TagsPage::of_type("topic").plural_model_label("Topics"))
+        .page(
+            TagsPage::of_type("topic")
+                .plural_model_label("topics")
+                .navigation_label("Topics"),
+        )
         .owner::<Meetup>()
 }
 
@@ -446,6 +450,8 @@ async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Applicat
         .await
         .assert_ok()
         .assert_halogen()
+        .equals("resource.pluralModelLabel", "topics")
+        .equals("resource.navigationLabel", "Topics")
         .assert_count_table_records(2)
         .equals("records.data.0.id", rust.id)
         .equals("records.data.1.id", go.id);

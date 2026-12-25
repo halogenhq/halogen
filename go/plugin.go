@@ -20,7 +20,7 @@
 // The panel lists the plugin, which brings Spatie's tables:
 //
 //	halogen.NewPanel("admin", policies.ViewPanel).Plugins(
-//		tags.New[models.User]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[models.Meetup](),
+//		tags.New[models.User]().Page(tags.NewPage("topic").PluralModelLabel("topics").NavigationLabel("Topics")).Owner[models.Meetup](),
 //	)
 //
 // The plugin speaks English and Vietnamese, and the application's language

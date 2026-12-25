@@ -35,6 +35,7 @@ type Page struct {
 	slug             string
 	modelLabel       i18n.Label
 	pluralModelLabel i18n.Label
+	navigationLabel  i18n.Label
 	placement        halogen.Placement
 	sort             *int
 }
@@ -48,13 +49,14 @@ func NewPage(tagType string) *Page {
 		slug:             str.Kebab(tagType) + "-tags",
 		modelLabel:       i18n.LabelWith(":type tag", "type", tagType),
 		pluralModelLabel: i18n.LabelWith(":type tags", "type", tagType),
+		navigationLabel:  i18n.LabelWith(":type Tags", "type", str.Headline(tagType)),
 	}
 }
 
 // NewUntypedPage returns the page of the tags without a type, at
 // {panel}/tags.
 func NewUntypedPage() *Page {
-	return &Page{slug: "tags", modelLabel: i18n.LabelOf("tag"), pluralModelLabel: i18n.LabelOf("tags")}
+	return &Page{slug: "tags", modelLabel: i18n.LabelOf("tag"), pluralModelLabel: i18n.LabelOf("tags"), navigationLabel: i18n.LabelOf("Tags")}
 }
 
 // Slug sets the page's URL segment in place of {type}-tags, one segment in
@@ -72,10 +74,18 @@ func (p *Page) ModelLabel[T i18n.Words](label T) *Page {
 	return p
 }
 
-// PluralModelLabel sets the name of the type's tags, such as Topics, which
-// the page's title and its navigation item follow.
+// PluralModelLabel sets the name of several of the type's tags, such as
+// topics, as in "10 topics".
 func (p *Page) PluralModelLabel[T i18n.Words](label T) *Page {
 	p.pluralModelLabel = i18n.LabelOf(label)
+
+	return p
+}
+
+// NavigationLabel sets the label of the page's navigation item, such as
+// Topics, in place of "Topic Tags".
+func (p *Page) NavigationLabel[T i18n.Words](label T) *Page {
+	p.navigationLabel = i18n.LabelOf(label)
 
 	return p
 }
@@ -112,7 +122,7 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 		Slug(p.slug).
 		ModelLabel(p.modelLabel).
 		PluralModelLabel(p.pluralModelLabel).
-		NavigationLabel(p.pluralModelLabel).
+		NavigationLabel(p.navigationLabel).
 		NavigationIcon(schema.IconTags).
 		Placement(&p.placement).
 		WithoutTenantScope().

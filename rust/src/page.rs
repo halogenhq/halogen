@@ -24,7 +24,7 @@ use crate::{TagsModel, TagsUser, types};
 /// tenant it lists the tenant's own tags of the type, unless the plugin shares the type.
 ///
 /// ```ignore
-/// TagsPage::of_type("topic").model_label("topic").plural_model_label("Topics")
+/// TagsPage::of_type("topic").model_label("topic").plural_model_label("topics").navigation_label("Topics")
 /// ```
 #[derive(Clone)]
 pub struct TagsPage {
@@ -33,6 +33,7 @@ pub struct TagsPage {
     slug: String,
     model_label: Label,
     plural_model_label: Label,
+    navigation_label: Label,
     placement: Placement,
     navigation_sort: Option<i32>,
 }
@@ -52,6 +53,7 @@ impl TagsPage {
             slug: format!("{}-tags", tag_type.kebab()),
             model_label: Label::with(":type tag", &[("type", &tag_type)]),
             plural_model_label: Label::with(":type tags", &[("type", &tag_type)]),
+            navigation_label: Label::with(":type Tags", &[("type", &tag_type.headline())]),
             ..Self::of(Some(tag_type))
         }
     }
@@ -68,6 +70,7 @@ impl TagsPage {
             slug: "tags".to_owned(),
             model_label: "tag".into(),
             plural_model_label: "tags".into(),
+            navigation_label: "Tags".into(),
             placement: Placement::default(),
             navigation_sort: None,
         }
@@ -85,9 +88,15 @@ impl TagsPage {
         self
     }
 
-    /// The name of the type's tags, such as `Topics`, which the page's title and its navigation item follow.
+    /// The name of several of the type's tags, such as `topics`, as in "10 topics".
     pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
         self.plural_model_label = label.into();
+        self
+    }
+
+    /// The label of the page's navigation item, such as `Topics`, in place of "Topic Tags".
+    pub fn navigation_label(mut self, label: impl Into<Label>) -> Self {
+        self.navigation_label = label.into();
         self
     }
 
@@ -129,6 +138,10 @@ impl ResourceConfiguration for TagsPage {
 
     fn plural_model_label(&self) -> Option<Label> {
         Some(self.plural_model_label.clone())
+    }
+
+    fn navigation_label(&self) -> Option<Label> {
+        Some(self.navigation_label.clone())
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {

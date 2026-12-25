@@ -94,7 +94,7 @@ func languages() *tags.Tags[meetup] {
 var panels = halogen.For[user]()
 
 func plugin() *tags.Plugin[user] {
-	return tags.New[user]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[meetup]()
+	return tags.New[user]().Page(tags.NewPage("topic").PluralModelLabel("topics").NavigationLabel("Topics")).Owner[meetup]()
 }
 
 func panel() *halogen.Panel[user] {
@@ -304,7 +304,9 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 		return tag
 	}
 
-	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/topic-tags").AssertOK()).
+	page := client.ActingAs(&ada).Get("/admin/topic-tags").AssertOK().
+		AssertProp("resource.pluralModelLabel", "topics").AssertProp("resource.navigationLabel", "Topics")
+	halogentest.ReadList(t, page).
 		AssertCountTableRecords(2).AssertCanSeeTableRecords(rust.ID, golang.ID)
 	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/topic-tags?search=ru").AssertOK()).
 		AssertCountTableRecords(1).AssertCanSeeTableRecords(rust.ID)
