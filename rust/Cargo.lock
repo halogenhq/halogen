@@ -5779,9 +5779,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-medialibrary"
-version = "0.1.12"
+version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bcb96ca0c2502f381eb36b684d9b268a08169d3e635bc24b7a22c33a55e97407"
+checksum = "cac424be0bcb5c938c0655600922090851e7905227da70dd109fd2e72f023992"
 dependencies = [
  "aws-sdk-s3",
  "base64 0.23.1",
