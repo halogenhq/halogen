@@ -4,7 +4,7 @@ See the queues, failed jobs, batches, workflows and scheduled tasks of your appl
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 cargo add halogen-operations
@@ -131,6 +131,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-operations |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 

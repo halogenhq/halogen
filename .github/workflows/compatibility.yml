@@ -49,3 +49,10 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-operations/go
       plugin: operations.New[operations.CheckUser]
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/operations
+      plugin: Halogen\Operations\CheckOperations::make
