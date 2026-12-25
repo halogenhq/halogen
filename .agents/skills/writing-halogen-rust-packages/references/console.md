@@ -42,7 +42,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 
 ## Generators
 
-Every `make:halogen-*` command flattens the shared `Flags` (`console/project.rs`): `--model`, `--path`, `-G/--generate` and `-F/--force`. A command refuses the ones that mean nothing to it. `--generate` reads the model's fields with syn and its table from the database.
+Every `make:halogen-*` command flattens the shared `Flags` (`console/project.rs`): `--model`, `--path` and `-F/--force`. A command refuses the ones that mean nothing to it. A resource and a relation manager read the model's fields with syn and refine them with its table from the database. Without the table, the command warns and writes from the model alone.
 
 A generator does all of the work that has one right answer:
 
@@ -70,7 +70,7 @@ A component's generator writes three files and a registration:
 - **An application's copy** in `stubs/halogen/` wins over both.
 - A stub's placeholders are `{{ name }}`. A template that only one command fills belongs to that command's file.
 
-Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `--generate` on The Forge's tables, and the `first-install` job of `nightly.yml` compiles what they write in a real application.
+Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `make:halogen-resource` on The Forge's tables, and the `first-install` job of `nightly.yml` compiles what they write in a real application.
 
 ## The skill that a host gets
 

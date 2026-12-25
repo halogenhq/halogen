@@ -235,7 +235,7 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
         "{app_rs}"
     );
 
-    app.command("make:halogen-resource -G")
+    app.command("make:halogen-resource")
         .expects_question("Which model is the resource for?", "User")
         .await
         .assert_successful()
@@ -357,8 +357,8 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
 /// with each option that writes other templates.
 const GENERATORS: [&str; 35] = [
     "make:halogen-resource --model User --view --simple -F",
-    "make:halogen-resource --model User -G -F",
-    "make:halogen-exporter --model User -G -F",
+    "make:halogen-resource --model User -F",
+    "make:halogen-exporter --model User -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
     "make:halogen-panel Write -F",
@@ -437,7 +437,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "make:halogen-panel Write -F --model User",
         "make:halogen-cluster Website -F --model User",
         "make:halogen-page Reports -F --model User",
-        "make:halogen-component MapPicker -F -G",
+        "make:halogen-component MapPicker -F --model User",
         "make:halogen-action Reindex --page Reports -F --model User",
         "make:halogen-plugin Redirects -F --model User",
         "make:halogen-theme -F --model User",

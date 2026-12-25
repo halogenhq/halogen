@@ -1,4 +1,4 @@
-//! The manager that `make:halogen-resource Customer --generate` writes beside the resource.
+//! The manager that `make:halogen-resource Customer` writes beside the resource.
 
 use halogen::form::{
     DateTimePicker, Form, Select, TextInput, Textarea, TimePicker, Toggle,

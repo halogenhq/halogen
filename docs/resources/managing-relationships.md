@@ -27,7 +27,7 @@ The `make:halogen-relation-manager` command writes a manager for a relationship.
 
 :::rust
 ```sh
-laravel make:halogen-relation-manager Customer orders --generate
+laravel make:halogen-relation-manager Customer orders
 ```
 :::
 
@@ -44,7 +44,7 @@ php artisan make:halogen-relation-manager Customer orders
 :::
 
 :::rust
-The `--generate` option reads the related table and fills in the form and the columns. Without it, you start with an empty manager.
+The command reads the related model and its table, and fills in the form and the columns. Run your migrations first.
 :::
 
 :::go

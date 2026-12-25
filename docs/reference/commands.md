@@ -16,7 +16,7 @@ Some of Halogen's commands write the first version of your resources, pages and 
 
 :::rust
 ```sh
-laravel make:halogen-resource Product --generate
+laravel make:halogen-resource Product
 ```
 :::
 
@@ -234,12 +234,11 @@ The `make:halogen-*` commands write ordinary code for you to change. A few optio
 :::rust
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Read the columns of your database and fill in the fields. Run your migrations first. |
 | `--model` | Name the model, when you don't give it as the first argument. |
 | `--path` | Give the model's file, such as `src/models/product.rs`, when `src/lib.rs` doesn't lead to it. |
 | `--force`, `-F` | Replace a file that exists. Without it, the command stops. |
 
-A command that needs no model, such as the one for a cluster, refuses the first three. Halogen registers most of what it writes for you, and prints any step that is left.
+A command that needs no model, such as the one for a cluster, refuses the first two. Halogen registers most of what it writes for you, and prints any step that is left.
 :::
 
 :::go
@@ -269,7 +268,7 @@ This command writes a [resource](../resources/index.md) for a model, with its :r
 
 :::rust
 ```sh
-laravel make:halogen-resource Product --generate --view
+laravel make:halogen-resource Product --view
 ```
 :::
 
@@ -286,9 +285,10 @@ php artisan make:halogen-resource Product
 :::
 
 :::rust
+The command reads the model and the columns of its table, so run your migrations first. It fills in the fields, the columns, the filters and the relation managers.
+
 | Option | Does |
 |---|---|
-| `--generate`, `-G` | Add the fields, columns, filters and relation managers of the model. |
 | `--record-title-attribute` | Name each record by this column, such as `sku`. |
 | `--view` | Give the View page [a permission of its own](../resources/viewing-records.md#letting-someone-read-a-record-they-cant-edit). |
 | `--simple` | Create and edit records [in a modal](../resources/listing-records.md#simple-resources) instead of on pages. |
@@ -319,8 +319,10 @@ This command writes a [relation manager](../resources/managing-relationships.md)
 
 :::rust
 ```sh
-laravel make:halogen-relation-manager Customer orders --generate
+laravel make:halogen-relation-manager Customer orders
 ```
+
+It reads the related model and its table, and fills in the fields, the columns and the filters.
 
 It works with `has_one`, `has_many`, `has_many_through`, `morph_many`, `belongs_to_many`, `morph_to_many` and `morphed_by_many`.
 :::
@@ -349,7 +351,7 @@ This command adds an [export](../resources/exporting.md) of the table's columns:
 
 :::rust
 ```sh
-laravel make:halogen-exporter Order --generate
+laravel make:halogen-exporter Order
 ```
 :::
 
@@ -365,10 +367,25 @@ php artisan make:halogen-exporter Order --generate
 ```
 :::
 
+:::rust
 | Option | Does |
 |---|---|
-| :rust[`--generate`, `-G`]:go[`--generate`, `-G`]:php[`--generate`] | Export the model's own columns too. |
-| `--xlsx` | Write an Excel workbook in the queue, :rust[instead of]:go[beside]:php[beside] the CSV file.:php[ It needs OpenSpout [5.16.1 or later](../resources/exporting.md).] |
+| `--xlsx` | Write an Excel workbook in the queue, instead of the CSV file. |
+:::
+
+:::go
+| Option | Does |
+|---|---|
+| `--generate`, `-G` | Export the model's own columns too. |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. |
+:::
+
+:::php
+| Option | Does |
+|---|---|
+| `--generate` | Export the model's own columns too. |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.16.1 or later](../resources/exporting.md). |
+:::
 
 ### make:halogen-importer
 

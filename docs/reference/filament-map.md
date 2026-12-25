@@ -41,7 +41,7 @@ These examples show how a few common lines look:
 | `filament:install --panels` | `halogen:install` |
 | `make:filament-user` | `make:halogen-user` |
 | `make:filament-panel` | :rust[`make:halogen-panel`]:go[`make:halogen-panel`]:php[`halogen:install warehouse`] |
-| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product --generate`]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
+| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product`, which always reads the model and its table]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
 | `make:filament-resource Category --simple` | :rust[`make:halogen-resource Category --simple`]:go[`make:halogen-resource Category --simple`]:php[`make:halogen-resource Category`, then return `true` from `isSimple`] |
 | `make:filament-relation-manager` | `make:halogen-relation-manager` |
 | `make:filament-page` | `make:halogen-page` |

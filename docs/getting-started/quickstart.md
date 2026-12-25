@@ -88,11 +88,11 @@ The factory file imports `strings`, `go.laravel.com/factory` and your `models` p
 
 ## Generating the resource
 
-A [resource](../resources/index.md) gives a model its pages in the panel. :rust[With the `--generate` flag, the command reads your model and its table, and writes the fields and columns for you.]:go[With the `--generate` flag, the command reads your model and its table, and writes the fields and columns for you.]:php[The command reads your model and its table, and writes the fields and columns for you.] It leaves out of the form what a user never fills in, such as the ID and the dates:
+A [resource](../resources/index.md) gives a model its pages in the panel. :rust[The command reads your model and its table, and writes the fields and columns for you.]:go[With the `--generate` flag, the command reads your model and its table, and writes the fields and columns for you.]:php[The command reads your model and its table, and writes the fields and columns for you.] It leaves out of the form what a user never fills in, such as the ID and the dates:
 
 :::rust
 ```sh
-laravel make:halogen-resource Product --generate
+laravel make:halogen-resource Product
 ```
 :::
 

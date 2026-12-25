@@ -67,7 +67,7 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 - **An action is a type** that implements `Action` or `BulkAction`, added with `add::<MarkAsShipped>()`. Tests name it the same way.
 - **A policy is required,** and the compiler asks for the methods that it lacks. Deny there. Hiding a field or an action from the page isn't a permission.
 
-`laravel make:halogen-resource Product --generate` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+`laravel make:halogen-resource Product` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
 ## Read a setter's name
 

@@ -84,12 +84,6 @@ struct Names {
 /// Writes `src/admin/actions/<name>.rs` and `tests/<name>_action.rs` under the project at `base`, and
 /// exports the action from the `actions` module of the panel.
 pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags: &Flags) -> Result<Vec<Note>, String> {
-    if flags.generate {
-        return Err(
-            "An action's modal asks for its input, not a model's columns: `make:halogen-action` takes no --generate."
-                .to_owned(),
-        );
-    }
     let action = name.studly();
     let snake = action.snake();
     let project = Project { base };
@@ -579,8 +573,6 @@ mod tests {
         let project = blog();
         let record = Target::Record("PostResource".into());
 
-        let error = make(&project.0, "Publish", &record, false, &Flags::with(true, false)).unwrap_err();
-        assert!(error.contains("takes no --generate"), "{error}");
         let tag = Flags {
             model: Some("Tag".into()),
             ..Flags::default()
