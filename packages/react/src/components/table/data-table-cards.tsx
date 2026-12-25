@@ -57,6 +57,14 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
 
+// The first fact stays beside the action, however wide it is: cut before an icon, and on a line of its own before a label,
+// whose width no rule knows.
+const BESIDE_ACTION = [
+    'peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*11.5)]',
+    'pointer-coarse:peer-has-[[aria-label]]/action:[&>:first-child]:max-w-[calc(100%-var(--spacing)*14.5)]',
+    'peer-has-[:is(a,button):not([aria-label]),[role=group]]/action:[&>:first-child]:flex',
+];
+
 type CardProps = {
     state: RowState;
     columns: Column[];
@@ -362,16 +370,15 @@ function Placed({
                 )}
             >
                 {rows.hasPrimaryAction && (
-                    // As high as the line whose middle it stands on, however high its button is. A finger's target reaches
-                    // past that line, so a fact too wide to stand beside it starts under it.
-                    <div className="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
+                    // As high as the line whose middle it stands on, however high its button is.
+                    <div className="peer/action float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                         {rows.actions(state, 'primary')}
                     </div>
                 )}
                 {(badge || facts.length > 0) && (
                     // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                     // the row's controls can be right under it, on a line that stays as high as its text.
-                    <dl className="-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6">
+                    <dl className={cn('-my-0.5 -me-3 [&_a]:-my-1 [&_a]:min-h-6', BESIDE_ACTION)}>
                         {/* First, so that the badges of a list's cards line up. */}
                         {badge && (
                             <div className={FACT}>
