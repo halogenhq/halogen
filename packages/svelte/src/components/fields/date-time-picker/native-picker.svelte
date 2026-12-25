@@ -43,7 +43,7 @@
         'aria-describedby': describedByAll(note.current.zoneId, ariaDescribedBy),
         onblur: onBlur,
     });
-    const box = $derived(component.withoutTime ? INPUT_WIDTH : 'max-w-80');
+    const box = $derived(component.withoutTime ? INPUT_WIDTH : 'max-w-96');
 
     function type(text: string | undefined) {
         const next = toWire(text ?? '', zoneless, zone.current) || null;

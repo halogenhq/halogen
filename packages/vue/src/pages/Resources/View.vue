@@ -8,6 +8,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { computed, h } from 'vue';
 import { preload } from '@/components/form/form-chunks';
 import RecordView from '@/components/record-view.vue';
@@ -38,6 +39,15 @@ defineOptions({
                 {
                     title: name,
                     maxContentWidth: resource.maxContentWidth,
+                    formWidth: formPageWidth(resource.form, 'view', [
+                        resource.infolist,
+                        props.relationManagers,
+                        props.headerWidgets,
+                        props.footerWidgets,
+                        props.subNavigation,
+                        props.hasActivity,
+                        props.aiAccess,
+                    ]),
                     breadcrumbs: [
                         ...breadcrumbItems(resource.breadcrumbs),
                         { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },

@@ -409,7 +409,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    const box = withoutTime ? INPUT_WIDTH : 'max-w-80';
+    const box = withoutTime ? INPUT_WIDTH : 'max-w-96';
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>

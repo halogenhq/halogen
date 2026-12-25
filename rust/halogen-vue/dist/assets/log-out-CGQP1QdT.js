@@ -1,0 +1,1 @@
+import{Zs as e}from"./app-BmVVQXMG.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

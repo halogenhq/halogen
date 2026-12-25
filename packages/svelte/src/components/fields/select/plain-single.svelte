@@ -30,7 +30,7 @@
     readOnly={choice.readOnly}
     bind:value={() => value, (key) => onChange(key ?? null)}
 >
-    <div data-slot="select" class="relative @md:max-w-80">
+    <div data-slot="select" class="relative @md:max-w-96">
         <Trigger {choice} clears={clears && value !== null} {onBlur}><ChosenValue {choice} /></Trigger>
         {#if clears}
             <SelectClear>
