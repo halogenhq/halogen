@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Resources
 description: Give your team a table and a form for managing the records of a model.
 type: explanation
 related:

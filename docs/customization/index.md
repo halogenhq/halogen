@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Customization
 description: Choose how to change the look of a panel, add your own content to its pages or draw a part of it yourself.
 type: explanation
 related:

@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Forms
 description: Build a resource form and follow a field from the moment the form opens until the record is saved.
 type: explanation
 related:

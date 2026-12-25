@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Dashboards & Widgets
 description: Show figures, charts and tables on your panel's pages, and choose who sees them and when they refresh.
 type: explanation
 related:

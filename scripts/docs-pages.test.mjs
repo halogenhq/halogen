@@ -226,8 +226,13 @@ test("every folder lists its pages in its meta.json", () => {
       problems.push(`${at(folder)}: no meta.json`);
       continue;
     }
-    const { title, pages: listed = [] } = meta(folder);
+    const { title, index, pages: listed = [] } = meta(folder);
     if (typeof title !== "string") problems.push(`${at(folder)}/meta.json: no title`);
+    const first = written.find(({ file }) => file === join(folder, "index.md"));
+    if (index !== undefined && first?.data?.title !== title)
+      problems.push(`${at(folder)}/index.md: title it \`${title}\`, since its menu says \`${index}\``);
+    if (first && ["Introduction", "Getting Started"].includes(first.data?.title) && first.data.title !== title)
+      problems.push(`${at(folder)}/index.md: title it \`${title}\` and put its word for the menu in \`index\``);
     const seen = new Set();
     for (const item of listed.filter((item) => !isSeparator(item))) {
       if (seen.has(item)) problems.push(`${at(folder)}/meta.json: \`${item}\` twice`);

@@ -70,7 +70,7 @@ See [live previews](shop.md#live-previews) for how to make one.
 
 ## Files and navigation
 
-`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension.
+`docs/meta.json` orders the sections and each folder's `meta.json` orders its pages, with a title and separators such as `---Available fields---`. List each page once, without its extension. A section's first page, `index.md`, has the section's title, which search and the browser's tab show, and `index` in the folder's `meta.json` is the word that the menu shows for it, such as "Introduction".
 
 Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mjs` renders it for Rust, Go and PHP. `docs/shared` is the guide for building a renderer. Its pages name no backend language, so they have no language blocks, includes, previews or `api`.
 
@@ -95,7 +95,7 @@ api:
 ---
 ```
 
-`title` is the page's H1 and matches the menu. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
+`title` is the page's H1, and its name in the menu unless the folder's `meta.json` has an `index` for it. `description` is one sentence for search. `type` is `tutorial`, `how-to`, `explanation` or `reference`. `related` and `prerequisites` take paths from the docs root. `filament` names the equivalent Filament concept and `api` each language's item. Leave out unused keys.
 
 ### Language blocks and spans
 

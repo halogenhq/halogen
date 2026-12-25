@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Getting Started
 description: See what a Halogen panel looks like, choose where to start and run the example store.
 type: explanation
 related:

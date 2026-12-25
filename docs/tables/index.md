@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Tables
 description: Build a table your team can search, sort and filter on a resource's list page.
 type: explanation
 related:
