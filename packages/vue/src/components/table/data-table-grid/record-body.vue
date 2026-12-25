@@ -20,7 +20,7 @@ import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { CellLayout } from './cell-styles';
+import type { CellLayout } from './cell-layout';
 import PlainGroupRow from './plain-group-row.vue';
 import RecordTableRow from './record-table-row.vue';
 import SkeletonRows from './skeleton-rows.vue';

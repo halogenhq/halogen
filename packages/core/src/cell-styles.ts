@@ -1,15 +1,19 @@
-import type { Column, ResourceRecord, TableLayout } from '@halogenhq/core';
-import { ACTIONS, columnClass, EXPAND, PIN_END_OVERLAP, SELECT, verticalClass } from '@halogenhq/core/table';
-import type { Column as TanStackColumn } from '@tanstack/vue-table';
-import type { StyleValue } from 'vue';
-import { CELL } from '@/components/table/data-table-cells';
-import { cn } from '@/lib/cn';
-import type { ListFeatures } from '@/lib/table-features';
+import type { Column, TableLayout } from './contract.gen';
+import { ACTIONS, columnClass, EXPAND, PIN_END_OVERLAP, SELECT, verticalClass } from './table-cells';
 
-export type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
+// What the styles read of a column of the renderer's table.
+type PlacedColumn = {
+    id: string;
+    getSize: () => number;
+    getIsPinned: () => false | 'start' | 'end';
+    getPinnedIndex: () => number;
+    getStart: (position: 'start') => number;
+    getAfter: (position: 'end') => number;
+};
 
-// What a row's cells read of the table's columns. It keeps its identity while the columns stay as they are.
-export type CellLayout = {
+// What a row's cells read of the table's columns, whose own methods read their place, pin and width out of sight of a
+// renderer that compares it. It keeps its identity while the columns stay as they are.
+export type CellLayout<TableColumn extends PlacedColumn> = {
     schemaColumns: Map<string, Column>;
     recordTitleColumn: string | undefined;
     // In the order they show.
@@ -19,6 +23,12 @@ export type CellLayout = {
     startEdge: string | undefined;
     endEdge: string | undefined;
 };
+
+type CellStyle = { width?: string; minWidth?: string; insetInlineStart?: string; insetInlineEnd?: string };
+
+// A cell's room at its sides. At the card's edges it is the card's own.
+export const CELL =
+    'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it: `SELECT_WIDTH` in
 // every density, where the pinned column after it starts.
@@ -37,22 +47,23 @@ const PIN_EDGE = {
     end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
 };
 
-export function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLayout) {
+export function cellStyles<TableColumn extends PlacedColumn>({
+    schemaColumns,
+    columnSizing,
+    startEdge,
+    endEdge,
+}: CellLayout<TableColumn>) {
     // The width the viewer gave a column, or kept as they pinned it, holds whatever its content.
     const fixedWidth = (column: TableColumn) => (columnSizing[column.id] !== undefined ? column.getSize() : undefined);
     const edgeOf = (column: TableColumn) =>
         column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
     return {
         fixedWidth,
-        cellStyle: (column: TableColumn): StyleValue => {
+        cellStyle: (column: TableColumn): CellStyle => {
             const width = fixedWidth(column);
             const own = schemaColumns.get(column.id)?.width;
             return {
-                ...(width === undefined
-                    ? own
-                        ? { width: own }
-                        : {}
-                    : { width: `${width}px`, minWidth: `${width}px` }),
+                ...(width === undefined ? own && { width: own } : { width: `${width}px`, minWidth: `${width}px` }),
                 ...pinnedInset(column),
             };
         },
@@ -67,25 +78,27 @@ export function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: 
         },
         // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow
         // while some do: a shadow alone barely shows on a dark surface.
-        pinnedClassName: (column: TableColumn, layer: string, surface: string) => {
+        pinnedClass: (column: TableColumn, layer: string, surface: string) => {
             if (!column.getIsPinned()) return undefined;
             const edge = edgeOf(column);
-            return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
+            return joined('sticky', layer, surface, edge && PIN_EDGE[edge]);
         },
-        cellClassName: (column: TableColumn) =>
-            column.id === ACTIONS
-                ? cn(CELL, 'w-px text-end whitespace-nowrap')
-                : column.id === SELECT
-                  ? SELECT_CELL
-                  : column.id === EXPAND
-                    ? 'w-10 ps-(--cell-padding) pe-0'
-                    : cn(CELL, columnClass(schemaColumns.get(column.id)), verticalClass(schemaColumns.get(column.id))),
+        cellClass: ({ id }: TableColumn) => {
+            if (id === ACTIONS) return joined(CELL, 'w-px text-end whitespace-nowrap');
+            if (id === SELECT) return SELECT_CELL;
+            if (id === EXPAND) return 'w-10 ps-(--cell-padding) pe-0';
+            return joined(CELL, columnClass(schemaColumns.get(id)), verticalClass(schemaColumns.get(id)));
+        },
     };
 }
 
-// Past the pinned columns before it, by TanStack's sizes of them until `usePinnedOffsets` finds another width. The
+function joined(...classes: (string | undefined)[]): string {
+    return classes.filter(Boolean).join(' ');
+}
+
+// Past the pinned columns before it, by the table's sizes of them until `watchPinnedOffsets` finds another width. The
 // selection's is exact, so a list that pins its title after it alone lays out once.
-function pinnedInset(column: TableColumn) {
+function pinnedInset(column: PlacedColumn): CellStyle {
     const side = column.getIsPinned();
     if (!side) return {};
     const size = side === 'start' ? column.getStart('start') : column.getAfter('end') - PIN_END_OVERLAP;

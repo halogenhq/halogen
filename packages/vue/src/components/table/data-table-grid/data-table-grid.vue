@@ -8,10 +8,18 @@ const SortableInstructions = lazyPart(() => import('@/components/fields/sortable
 
 <script setup lang="ts">
 import type { Column, RecordGroup, Resource, TableLayout } from '@halogenhq/core';
-import { groupClass, groupSpans, summarizers, type GroupedRows } from '@halogenhq/core/table';
+import {
+    groupClass,
+    groupSpans,
+    summarizers,
+    type GroupedRows,
+    CELL,
+    cellStyles,
+    HEAD_SURFACE,
+} from '@halogenhq/core/table';
 import { computed, inject, shallowRef, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
-import { CELL, useRows } from '@/components/table/data-table-cells';
+import { useRows } from '@/components/table/data-table-cells';
 import { useIsOnCard } from '@/components/table/list-frame';
 import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
@@ -21,7 +29,7 @@ import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader, useTableFit } from '@/lib/use-table-scrolling';
-import { cellStyles, HEAD_SURFACE, type CellLayout } from './cell-styles';
+import type { CellLayout } from './cell-layout';
 import HeadCell from './head-cell.vue';
 import RecordBody from './record-body.vue';
 import RowCells from './row-cells.vue';
@@ -149,12 +157,12 @@ const pinnedOrder = computed(() => [
     ...table.getEndVisibleLeafColumns(),
 ]);
 const summaryCells = computed(() => {
-    const { pinnedProps, cellClassName, pinnedClassName, cellStyle } = cellStyles(cellLayout.value);
+    const { pinnedProps, cellClass, pinnedClass, cellStyle } = cellStyles(cellLayout.value);
     return pinnedOrder.value.map((column) => ({
         id: column.id,
         props: {
             ...pinnedProps(column),
-            class: cn(cellClassName(column), pinnedClassName(column, 'z-2', 'bg-card')),
+            class: cn(cellClass(column), pinnedClass(column, 'z-2', 'bg-card')),
             style: cellStyle(column),
         },
     }));

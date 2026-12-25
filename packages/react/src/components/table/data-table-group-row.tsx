@@ -1,6 +1,7 @@
+import { CELL } from '@halogenhq/core/table';
 import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/patterns/button';
-import { CELL } from '@/components/table/data-table-cells';
+
 import type { HeadingLevel } from '@/components/table/list-frame';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';

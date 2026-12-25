@@ -41,10 +41,6 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
 
 // What a row or a card shows of its record, as values that compare as JSON, so that a visit renders the rows it
 // changed. A row that moves by its handle leads nowhere, and takes no click, edit or action.
-// A cell's room at its sides. At the card's edges it is the card's own.
-export const CELL =
-    'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
-
 export type RowState = {
     key: string;
     record: ResourceRecord;
