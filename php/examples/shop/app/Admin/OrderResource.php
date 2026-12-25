@@ -171,7 +171,6 @@ class OrderResource extends Resource
         return [OrderItems::class];
     }
 
-    // #region integrations/resource-access/orders
     public function ai(Columns $order): AiAccess
     {
         return AiAccess::read()
@@ -181,7 +180,6 @@ class OrderResource extends Resource
             ->bulkAction(MarkSelectedAsShipped::class)
             ->withoutFields([$order->notes]);
     }
-    // #endregion integrations/resource-access/orders
 
     // #region forms/field-basics/hidden-1
     public function mutateBeforeCreate(array $attributes): array

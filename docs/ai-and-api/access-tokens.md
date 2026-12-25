@@ -22,7 +22,7 @@ An access token lets a script or an AI app work as one of your users, without th
 
 ::include[../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
 
-::include[../../go/examples/shop/docs/integrations/access/admin/panel.go#integrations/access/1]{meta='title="admin/panel.go"'}
+::include[../../go/examples/shop/docs/integrations/access/admin/access_tokens.go#integrations/access/1]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/access/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
