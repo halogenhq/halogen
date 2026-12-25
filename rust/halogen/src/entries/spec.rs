@@ -313,13 +313,11 @@ impl ShownAction {
             Self::Url(action) => (action, action.on_record(record)),
         };
         Box::pin(async move {
-            let Some(mut shown) = shown else {
+            let Some(shown) = shown else {
                 return Ok(None);
             };
-            if !action.is_visible_for(user).await? {
-                shown.state = None;
-            }
-            Ok(Some(SuffixAction::Shown(Box::new(shown))))
+            let is_visible = action.is_visible_for(user).await?;
+            Ok(is_visible.then(|| SuffixAction::Shown(Box::new(shown))))
         })
     }
 }

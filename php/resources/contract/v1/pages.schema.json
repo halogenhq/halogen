@@ -1490,7 +1490,7 @@
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
-                            "description": "The actions in the page's header that the user may see."
+                            "description": "The actions in the page's header that the user sees."
                         },
                         "actionBadges": {
                             "additionalProperties": {
@@ -2658,7 +2658,7 @@
                             "type": "object"
                         },
                         "headerActions": {
-                            "description": "The header's actions, which run on no record.",
+                            "description": "The header's actions that the user sees, which run on no record.",
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
@@ -2774,7 +2774,7 @@
                             "type": "object"
                         },
                         "headerActions": {
-                            "description": "The header's actions, by default the built-in View and Delete.",
+                            "description": "The header's actions that the user sees on the record, by default the built-in View and Delete.",
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
@@ -2990,7 +2990,7 @@
                             ]
                         },
                         "headerActions": {
-                            "description": "The header's actions, such as the import, which run on no record.",
+                            "description": "The header's actions that the user sees, such as the import, which run on no record.",
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
@@ -3325,7 +3325,7 @@
                             "type": "boolean"
                         },
                         "headerActions": {
-                            "description": "The header's actions, by default the built-in Edit.",
+                            "description": "The header's actions that the user sees on the record, by default the built-in Edit.",
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },

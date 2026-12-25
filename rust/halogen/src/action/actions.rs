@@ -294,6 +294,15 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         Ok(self.to_schema_for(&self.access(user).await?))
     }
 
+    /// The actions of a page's header that `user` sees, which are those that `states` holds.
+    pub(crate) async fn header_for(
+        &self,
+        user: &U,
+        states: &BTreeMap<String, schema::RecordActionState>,
+    ) -> laravel::Result<Vec<schema::ActionItem>> {
+        Ok(with_state(self.schema_for(user).await?, states))
+    }
+
     /// What `user` may do in the modals of the actions, by the policy methods of their fields'
     /// `visible_for` and `editable_for`: everything that [`schema_for`](Self::schema_for) asks of the
     /// user.
@@ -605,6 +614,22 @@ pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
             panel.name, inner.name
         );
     }
+}
+
+fn with_state(
+    items: Vec<schema::ActionItem>,
+    states: &BTreeMap<String, schema::RecordActionState>,
+) -> Vec<schema::ActionItem> {
+    items
+        .into_iter()
+        .filter_map(|item| match item {
+            schema::ActionItem::Action(action) => states.contains_key(&action.name).then(|| (*action).into()),
+            schema::ActionItem::Group(mut group) => {
+                group.group = with_state(group.group, states);
+                (!group.group.is_empty()).then_some(schema::ActionItem::Group(group))
+            }
+        })
+        .collect()
 }
 
 pub(super) async fn record_less_states<'a, U: Send + Sync + 'static>(

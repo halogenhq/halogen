@@ -30,6 +30,26 @@ use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
 
+impl<U: PanelUser> DeclaredResource<'_, U> {
+    // What the dialog of the export or the import asks of the user, or none for one who may not run it.
+    async fn transfer_access(
+        &self,
+        ability: ResourceAbility,
+        user: Option<&U>,
+    ) -> laravel::Result<Option<FieldAccess>> {
+        let (action, declared) = match ability {
+            ResourceAbility::Import => (BuiltinActionName::Import, self.parts.import.is_some()),
+            _ => (BuiltinActionName::Export, self.parts.export.is_some()),
+        };
+        match user {
+            Some(user) if declared && self.can(user, ability).await? => {
+                modal_access(self.parts.options_form(action), user).await.map(Some)
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
 impl<U: PanelUser> ResourceParts<U> {
     // The resource's own, then its lenses'.
     fn tables(&self) -> impl Iterator<Item = &TableSpec> {
@@ -82,13 +102,6 @@ impl<U: PanelUser> ResourceParts<U> {
             })
         });
         own.chain(lenses).collect()
-    }
-
-    async fn transfer_access(&self, action: BuiltinActionName, user: Option<&U>) -> laravel::Result<FieldAccess> {
-        match user {
-            Some(user) => modal_access(self.options_form(action), user).await,
-            None => Ok(FieldAccess::default()),
-        }
     }
 
     fn table_schema(&self, table: &TableSpec) -> schema::Table {
@@ -268,8 +281,8 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             let mut answer = TableAnswer {
                 access: table.seen().clone(),
                 reorderable,
-                export_options: self.parts.transfer_access(BuiltinActionName::Export, user).await?,
-                import_options: self.parts.transfer_access(BuiltinActionName::Import, user).await?,
+                export_options: self.transfer_access(ResourceAbility::Export, user).await?,
+                import_options: self.transfer_access(ResourceAbility::Import, user).await?,
                 ..TableAnswer::default()
             };
             self.add_to_table_answer(&mut answer);
@@ -308,12 +321,20 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         let mut table = self.parts.table_schema(&seen);
         table.reorderable &= answer.reorderable;
         let options = |action, access| modal_with(self.parts.options_form(action), access);
-        if let Some(exporter) = &mut table.exporter {
-            exporter.options = options(BuiltinActionName::Export, &answer.export_options);
-        }
-        if let Some(importer) = &mut table.importer {
-            importer.options = options(BuiltinActionName::Import, &answer.import_options);
-        }
+        table.exporter = table
+            .exporter
+            .zip(answer.export_options.as_ref())
+            .map(|(exporter, access)| schema::Exporter {
+                options: options(BuiltinActionName::Export, access),
+                ..exporter
+            });
+        table.importer = table
+            .importer
+            .zip(answer.import_options.as_ref())
+            .map(|(importer, access)| schema::Importer {
+                options: options(BuiltinActionName::Import, access),
+                ..importer
+            });
         for filter in &self.parts.facts.relation_filters {
             seen.fill_relationship_options(&mut table, filter, Vec::new());
         }
@@ -490,7 +511,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 badges.extend(parts.toolbar_actions.badges(user, &states));
             }
             let mut header = PageHeader {
-                actions: actions.schema_for(user).await?,
+                actions: actions.header_for(user, &states).await?,
                 states,
                 badges,
             };

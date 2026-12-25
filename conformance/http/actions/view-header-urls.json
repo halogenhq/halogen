@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A post's View page offers its links beside its actions, in the order that the resource gives them. Its tabs lead to the edit page. Open original leads to where the post first ran, Preview to the website's page of it, and Add comment to the comments' create page with the post filled in. A viewer, who files no comment, gets no link to it.",
+    "description": "A post's View page offers its links beside its actions, in the order that the resource gives them, and leaves out those that would change a published post. Its tabs lead to the edit page. Open original leads to where the post first ran, Preview to the website's page of it, and Add comment to the comments' create page with the post filled in. A viewer, who files no comment, gets no link to it.",
     "persona": "moderator",
     "steps": [
         {
@@ -10,8 +10,6 @@
                 "component": "Halogen/Resources/View",
                 "props": {
                     "headerActions": [
-                        { "name": "publish", "$etc": true },
-                        { "name": "change-author", "$etc": true },
                         { "name": "open-original", "openUrlInNewTab": true, "$etc": true },
                         { "name": "preview", "openUrlInNewTab": true, "$etc": true },
                         { "name": "add-comment", "$etc": true }
@@ -31,7 +29,14 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/View",
-                "props": { "actionStates": { "preview": { "url": "$any" }, "add-comment": "$absent", "$etc": true }, "$etc": true }
+                "props": {
+                    "headerActions": [
+                        { "name": "open-original", "$etc": true },
+                        { "name": "preview", "$etc": true }
+                    ],
+                    "actionStates": { "preview": { "url": "$any" }, "add-comment": "$absent", "$etc": true },
+                    "$etc": true
+                }
             }
         }
     ]

@@ -34,7 +34,7 @@ pub struct Dashboard {
     /// Whether the filters open in a modal from the page's header, rather than above the widgets.
     #[serde(default, skip_serializing_if = "is_false")]
     pub filters_in_modal: bool,
-    /// The actions in the dashboard's header, which run on no record.
+    /// The actions in the dashboard's header that the user sees, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
     /// The widgets, in order.

@@ -32,7 +32,8 @@ type EntryBase struct {
 	// OpenURLInNewTab is whether the entry's URL, when the record gives it one, opens in a new
 	// tab.
 	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
-	// SuffixAction is the action whose button follows the value.
+	// SuffixAction is the action whose button follows the value. Nil on a record that
+	// doesn't offer it to the user.
 	SuffixAction *EntryAction `json:"suffixAction,omitzero"`
 	// Tooltip is text shown on hover or focus of the value.
 	Tooltip *string `json:"tooltip,omitzero"`

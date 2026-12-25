@@ -1,0 +1,59 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The header of a page holds the actions that its user sees there. The settings' Tools have Invite staff for an admin, and for an author the two that show why they are disabled.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "page": {
+                        "headerActions": [
+                            {
+                                "label": "Tools",
+                                "group": [
+                                    { "name": "invite-staff", "$etc": true },
+                                    { "name": "purge-cache", "$etc": true },
+                                    { "name": "rebuild-search-index", "$etc": true }
+                                ],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "actionStates": { "invite-staff": {}, "purge-cache": {}, "rebuild-search-index": {} },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "page": {
+                        "headerActions": [
+                            {
+                                "label": "Tools",
+                                "group": [
+                                    { "name": "purge-cache", "$etc": true },
+                                    { "name": "rebuild-search-index", "$etc": true }
+                                ],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "actionStates": {
+                        "purge-cache": { "disabled": true, "tooltip": "$any" },
+                        "rebuild-search-index": { "disabled": true, "tooltip": "$any" }
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

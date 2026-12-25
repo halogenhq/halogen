@@ -91,7 +91,12 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     ).toBeVisible();
 });
 
-test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
+test("a list returns to the user's last search, which a logout forgets for the next user", async ({
+    page,
+    errors,
+}) => {
+    // What a page still loads as the user logs out, such as its channels, is refused.
+    errors.allow(/status of 401/);
     await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/posts?search=rust');
     await page.getByText(/^(1 to \d+ of \d+|\d+ posts?)$/).waitFor();

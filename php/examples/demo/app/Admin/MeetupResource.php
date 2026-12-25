@@ -474,7 +474,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->label('GitHub')
                 ->validationAttribute(__('GitHub account'))
                 ->nullable()
-                ->rule('alpha_dash')
+                ->alphaDash()
                 ->maxLength(39)
                 ->prefix('github.com/')
                 ->distinct(),
