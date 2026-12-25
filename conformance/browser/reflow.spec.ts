@@ -563,7 +563,7 @@ test("a phone's top bar names the page above whole, and its controls and cards a
     const post = await page.getByRole('heading', { level: 1 }).innerText();
     for (const own of ['comments', 'tags', 'seo-preview']) {
         await page.goto(`/admin/forge/posts/1/${own}`);
-        await soft(page.getByRole('main').locator('p').getByText(post, { exact: true }), own).toBeVisible();
+        await soft(page.locator('[data-halogen-page-header]').getByText(post, { exact: true }), own).toBeVisible();
     }
 
     await page.goto('/admin/forge');
