@@ -43,7 +43,7 @@ func TestADashboardsWidgetsReachTheSlotsOfTheUsersMeetupsAlone(t *testing.T) {
 	meetups := panels.NewResource[models.Meetup]().
 		WithoutTenantScope().
 		Policy(Policy[models.Meetup]{ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+		Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 			return query.Where("id", "=", reached)
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })

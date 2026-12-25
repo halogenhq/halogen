@@ -83,6 +83,10 @@ Sometimes a user shouldn't see a record at all. You may narrow the resource's qu
 
 ::include[../../php/examples/shop/docs/app/Authorization/ProductResource.php#users-and-access/authorization/scoping-1]{meta='title="app/Admin/ProductResource.php"'}
 
+:::go
+A function that needs the query alone goes to `Scope`, as in `Scope(models.Published)`. If you use both, both apply. When `QueryFunc` returns an error, the request fails with it.
+:::
+
 The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
 
 A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.
@@ -325,7 +329,7 @@ These belong to a resource:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Policy | `policy` | `Policy` | The model's policy | Decide what each user may do. |
-| Records | `query` | `QueryFunc` | `query` | Choose the records that a user reaches. |
+| Records | `query` | `Scope`, `QueryFunc` | `query` | Choose the records that a user reaches. |
 | Your own query | `scoped_query` | `ScopedQuery` | `scopedQuery` | Start a query from the records that a user reaches. |
 | Rules | `rules` | `RulesFunc` | A field's `rule` | Add validation that depends on the user. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Stop changes to some records. |

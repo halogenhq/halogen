@@ -361,7 +361,11 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 		states.Values[entry.Name] = encoded
 		if entry.URL != nil {
-			if location := entry.URL(record); location != "" {
+			location, err := entry.URL(ctx, record)
+			if err != nil {
+				return states, err
+			}
+			if location != "" {
 				states.URLs[entry.Name] = location
 			}
 		}

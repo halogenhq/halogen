@@ -114,7 +114,7 @@ func TestARecordsCellsReadTheSameWhereverItsTableShows(t *testing.T) {
 		Form(func(p *models.Post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {

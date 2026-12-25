@@ -59,7 +59,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | model column | A typed model member such as `Post::title` or a pointer to a probe's field such as `&p.Title`. In PHP, a property read from `Columns`, such as `$post->title` | attribute, property, key |
 | probe | The zero value whose field addresses identify Go model columns or input members | template, dummy, instance |
 | option group | A heading and the choices under it in a select or checkbox list | category, section |
-| filter | A table control that narrows the matching records | scope, condition |
+| filter | A table control that narrows the matching records | condition |
 | tab | A preset restriction of the table's records, with its badge | view, filter |
 | saved view | A list query and column layout a user keeps under a name | preset, tab |
 | layout | How a list draws its records: rows, cards, a board or a calendar | view, mode, display |
@@ -127,8 +127,8 @@ A secret stays plain text in memory and JSON. A page store or action handler enc
 | ability name | A declared `Owner::method`, such as `ProductPolicy::view_cost`. The owner starts with a letter and the method uses snake case in every implementation | permission name, function name, key |
 | grant hook | What the panel asks before a named access check. Restrictions such as `required_for` and `read_only_for` stay with the policy | policy override, role check |
 | policy | The type whose abilities govern access to records | guard, ACL |
-| query | A database query a callback can narrow | scope, filter |
-| scope | The resource restriction every read and write keeps | query, filter, tenant |
+| query | A database query a callback can narrow | filter |
+| scope | The restriction every read and write of a resource keeps. As a setter, a function over the model's query alone, in the framework's own scope shape | filter, tenant |
 | boot check | A check of declarations at startup. Rust panics and Go's `Register` returns the joined problems | request validation, assertion |
 
 ### Locales
@@ -285,8 +285,8 @@ Rust checks typed paths and trait bounds at compile time. Go checks probe addres
 | Pairs | Tuples in `colors`, `labels`, `icons`, `thresholds` and `floating_toolbars` | `table.ValueColor`, `table.ValueLabel` and `table.ValueIcon` pair an `any` value with its presentation. `table.ValueLabel` returns an `i18n.ValueLabel` for the request to resolve. `table.ProgressThreshold` pairs a share with its color. `FloatingToolbar` takes one node per call |
 | Choices with data | `Is::Above(100)`, `Sort::asc` and `Sort::named` | `table.IsAbove(100)` builds the constraint. `table.NewSort` and `table.NewNamedSort` take the direction explicitly because constants can't carry arguments |
 | One setting with two shapes | `columns`, `column_span` and `toolbar_buttons` take conversions | `Columns` and `ResponsiveColumns`, `ColumnSpan` and `ResponsiveColumnSpan`, `ToolbarButtons` and `ToolbarItems` name both shapes. Responsive values use `from` or `From` |
-| Callbacks | `_with` runs a server closure or configures a builder | `Func` runs a server function. Pass configured builders directly to setters such as `RecordActions`. Use `ctx context.Context` first and return an error for I/O. A pure formatter needs neither |
-| Query closures | `Tab::query_with`, `TernaryFilter::query(..).query_with`, `QueryFilter::new(..).query_with`, `CustomFilter::new(..).query_with`, `Sort::named(..).query_with` and `Table::search_with` take the model query first in the closure | Use `QueryFunc` on tabs, ternary, query, custom and select filters and named sorts. Use `SearchFunc` on a table. A filter form passes its input last |
+| Callbacks | `_with` runs a server closure or configures a builder | `Func` runs a server function. Pass configured builders directly to setters such as `RecordActions`. Use `ctx context.Context` first and return an error for I/O, as every `QueryFunc` and `URLFunc` does. A pure formatter needs neither |
+| Query closures | `Tab::query_with`, `TernaryFilter::query(..).query_with`, `QueryFilter::new(..).query_with`, `CustomFilter::new(..).query_with`, `Sort::named(..).query_with` and `Table::search_with` take the model query first in the closure | `Scope` takes a function over the query, as in `NewTab("published").Scope(models.Published)`. `QueryFunc` takes `ctx`, the query, the user and a filter's value last, and returns an `error`. Resources, lenses, tabs, query filters, relationship selects and filters and relation dialogs have both, and table and calendar widgets have `Scope`. `NewNamedSort(..).OrderFunc` takes the query and the direction. `SearchFunc` on a table takes the search last |
 | Action | `add::<Publish>()`, `suffix_action::<Publish>()` and `call_action::<PostResource, Publish>(key, input)` use the action type | `action.NewRecordAction(Publish{})` infers types from methods. Use `action.Record`, `action.Bulk`, `action.Form`, `action.Resource` and `action.Page`. Reference a registered action by type with `SuffixAction[Publish]()` and by name in `halogentest.CallAction(browser, record, "publish", input)` |
 | Ability names | `ability!(ProductPolicy::view_cost)` takes the last two path segments. A resource's or page's `policy` and `#[derive(Action)]` name their checks. A custom page, dashboard or handler supplies `const OWNER` for `authorize` | `ability.New[U]` and `ability.NewRecord[U, R]` take owner and method strings because function names aren't stable. `halogen.Policy.Owner` defaults to `<Model>Policy` |
 | AI access | `ResourceHooks::ai` returns `AiAccess<Self>`, as in `AiAccess::read().update().without_fields([Post::fee])` | `AI` passes the probe `p *models.Post` to the callback that returns `ai.NewReadAccess().Update().WithoutFields(&p.Fee)` |

@@ -1,7 +1,6 @@
 package events
 
 import (
-	"context"
 	"net/url"
 	"testing"
 	"time"
@@ -124,7 +123,7 @@ func TestANumberRuleComparesAnIntegerColumnExactly(t *testing.T) {
 			Renderer(renderer).
 			// A join has a column of the name.
 			Resources(hiding("bookings").
-				QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+				Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 					return query.LeftJoin("meetups as others", "others.id", "=", "meetups.id")
 				}).
 				Table(func(m *models.Meetup) *table.Table {

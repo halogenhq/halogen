@@ -30,8 +30,8 @@ func StockBetween() *table.CustomFilter[StockBounds] {
 	return table.NewCustomFilter[StockBounds]("stock", "StockSlider").
 		Props(StockSliderProps{Most: 100}).
 		Label("Stock").
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User, bounds *StockBounds) *model.Builder[models.Product] {
-			return query.Where("stock", ">=", bounds.Min).Where("stock", "<=", bounds.Max)
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User, bounds *StockBounds) (*model.Builder[models.Product], error) {
+			return query.Where("stock", ">=", bounds.Min).Where("stock", "<=", bounds.Max), nil
 		}).
 		IndicatorsFunc(func(_ context.Context, bounds *StockBounds) []*table.Indicator {
 			label := fmt.Sprintf("%d to %d units", bounds.Min, bounds.Max)

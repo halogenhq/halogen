@@ -186,12 +186,14 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
 			table.NewQueryFilter("mine").Label("My stories").Toggle().
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }),
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) (*model.Builder[story], error) {
+					return query, nil
+				}),
 			table.NewFormQueryFilter("words", func(i *span) *form.Form {
 				return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1), form.NewTextInput(&i.Max).Integer())
 			}).
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
-					return query
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) (*model.Builder[story], error) {
+					return query, nil
 				}).
 				IndicatorsFunc(func(_ context.Context, i *span) []*table.Indicator {
 					var chips []*table.Indicator
@@ -204,8 +206,8 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 					return chips
 				}),
 			table.NewQueryTernaryFilter("long").
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] {
-					return query
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) (*model.Builder[story], error) {
+					return query, nil
 				}),
 		)
 	})
@@ -250,8 +252,8 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 		t.Errorf("the form holds %v of a value that its rules refuse (%v)", values, err)
 	}
 	for _, filter := range []bind.Filter{mine, words} {
-		if filter.Query == nil || filter.Query.User != reflect.TypeFor[staff]() || filter.Query.Model != reflect.TypeFor[story]() {
-			t.Errorf("the %s filter's query is %+v", filter.Name, filter.Query)
+		if want := []bind.Callback{{Model: reflect.TypeFor[story](), User: reflect.TypeFor[staff]()}}; !slices.Equal(filter.Callbacks, want) {
+			t.Errorf("the %s filter's functions take %+v", filter.Name, filter.Callbacks)
 		}
 	}
 	shown := mustJSON(t, bound.Schema.Filters[1])
@@ -284,9 +286,9 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 					form.NewSeparatedTagsInput(&i.Topics, ","),
 				)
 			}).
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, i *pick) (*model.Builder[story], error) {
 					got = *i
-					return query
+					return query, nil
 				}),
 		)
 	})
@@ -327,7 +329,9 @@ func TestAFormQueryFilterRefusesAFormThatRunsOnTheServer(t *testing.T) {
 	withAction := func(i *span) *form.Form {
 		return form.New(form.NewTextInput(&i.Min).Integer().SuffixAction(action.NewFormAction(widen{})))
 	}
-	byInput := func(_ context.Context, q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }
+	byInput := func(_ context.Context, q *model.Builder[story], _ *staff, _ *span) (*model.Builder[story], error) {
+		return q, nil
+	}
 	if _, err := table.New().Filters(table.NewFormQueryFilter("words", withAction).QueryFunc(byInput)).BindTable(probe, ""); err == nil {
 		t.Error("a form's server action binds")
 	}
@@ -339,7 +343,7 @@ func TestAFormQueryFilterRefusesAFormThatRunsOnTheServer(t *testing.T) {
 func TestAFilterMayTakeTheNameTab(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).
-			Filters(table.NewQueryFilter("tab").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query })).
+			Filters(table.NewQueryFilter("tab").Scope(func(query *model.Builder[story]) *model.Builder[story] { return query })).
 			Tabs(table.NewTab("all"))
 	})
 	if err != nil {
@@ -349,19 +353,19 @@ func TestAFilterMayTakeTheNameTab(t *testing.T) {
 		t.Errorf("the table filters by %s and opens %s", bound.Filters[0].Name, bound.Tabs[0].Name)
 	}
 	probe, _ := bind.NewProbe[story]()
-	narrow := func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
-	twice := table.New().Filters(table.NewQueryFilter("words").QueryFunc(narrow), table.NewQueryFilter("words").QueryFunc(narrow))
+	narrow := func(query *model.Builder[story]) *model.Builder[story] { return query }
+	twice := table.New().Filters(table.NewQueryFilter("words").Scope(narrow), table.NewQueryFilter("words").Scope(narrow))
 	if _, err := twice.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "the table has two filters named words: keep one") {
 		t.Errorf("two filters of one name bind with %v", err)
 	}
 }
 
 func TestMorePromotedFiltersThanTheToolbarHoldsFailTheBoot(t *testing.T) {
-	narrow := func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	narrow := func(query *model.Builder[story]) *model.Builder[story] { return query }
 	promoting := func(count int, layout schema.FiltersLayout) error {
 		promoted := table.New().FiltersLayout(layout)
 		for place := range count {
-			promoted.Filters(table.NewQueryFilter(fmt.Sprintf("f%d", place)).QueryFunc(narrow).Promoted())
+			promoted.Filters(table.NewQueryFilter(fmt.Sprintf("f%d", place)).Scope(narrow).Promoted())
 		}
 		probe, _ := bind.NewProbe[story]()
 		_, err := promoted.BindTable(probe, "")
@@ -384,7 +388,7 @@ func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 		return table.New(table.NewTextColumn(&s.Title)).Tabs(
 			table.NewTab("needs_review").Filter(&s.Status, "review").Constraint(&s.WriterID, table.IsNull()),
 			table.NewTab("long").Constraint(&s.Words, table.IsAtLeast(1000)).Constraint(&s.Status, table.IsOneOf("draft", "review")),
-			table.NewTab("recent").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }).BadgeCount(),
+			table.NewTab("recent").Scope(func(query *model.Builder[story]) *model.Builder[story] { return query }).BadgeCount(),
 		)
 	})
 	if err != nil {
@@ -405,7 +409,7 @@ func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 			t.Errorf("the %s tab keeps %+v, not %+v", test.tab.Name, test.tab.Constraints, test.want)
 		}
 	}
-	if recent := bound.Tabs[2]; len(recent.Constraints) != 1 || recent.Constraints[0].Op != bind.ConstraintScope || recent.Query == nil {
+	if recent := bound.Tabs[2]; len(recent.Constraints) != 1 || recent.Constraints[0].Op != bind.ConstraintScope || len(recent.Callbacks) != 1 {
 		t.Errorf("the recent tab keeps %+v", recent)
 	}
 
@@ -444,8 +448,8 @@ func TestATableOpensItsDefaultTabUntilTheQueryNamesAnother(t *testing.T) {
 func TestATernaryFilterOfAColumnTakesNoQueryFunc(t *testing.T) {
 	_, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Featured).
-			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] {
-				return query
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) (*model.Builder[story], error) {
+				return query, nil
 			}))
 	})
 	if err == nil || !strings.Contains(err.Error(), "a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter") {
@@ -485,8 +489,8 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 				return form.New(form.NewTextInput(&i.Min).Label("At least").Integer())
 			}).
 				Label(i18n.LabelOf("Words")).
-				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
-					return query
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) (*model.Builder[story], error) {
+					return query, nil
 				}),
 		).Tabs(
 			table.NewTab("all"),

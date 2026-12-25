@@ -32,7 +32,7 @@ func ActiveProductsForm(b *models.Banner) *form.Form {
 		//#region forms/relationship-select/morph-to-select-active-products
 		form.NewMorphToSelectType[models.Product]("name").
 			Label("Catalog product").
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+			Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
 				return query.WhereEq("status", models.ProductStatusActive)
 			}).
 			SearchableColumns("name", "sku").

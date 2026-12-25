@@ -361,7 +361,10 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 		}
 		states.Values[entry.Name] = encoded
 		if entry.URL != nil {
-			if location := entry.URL(item); location != "" {
+			location, err := entry.URL(ctx, item)
+			if err != nil {
+				problems = append(problems, err)
+			} else if location != "" {
 				states.URLs[entry.Name] = location
 			}
 		}

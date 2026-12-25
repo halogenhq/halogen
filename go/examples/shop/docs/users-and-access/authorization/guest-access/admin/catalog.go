@@ -43,11 +43,11 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		// Guests and the staff read the active products; admins see every
 		// product.
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) (*model.Builder[models.Product], error) {
 			if isAdmin(user) {
-				return query
+				return query, nil
 			}
-			return query.WhereEq("status", models.ProductStatusActive)
+			return query.WhereEq("status", models.ProductStatusActive), nil
 		}).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))

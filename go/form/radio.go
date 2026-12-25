@@ -72,7 +72,7 @@ func (r *Radio) Descriptions[T i18n.Words](given map[string]T) *Radio {
 }
 
 func (r *Radio) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
-	return r.descriptions.requestOwnProps()
+	return disabling{r.values(), r.disabledFunc}.props(r.descriptions.requestOwnProps())
 }
 
 // Inline lays the options out in a row rather than stacked.
@@ -107,8 +107,10 @@ func (r *Radio) GridDirection(direction schema.GridDirection) *Radio {
 }
 
 // DisabledOptionsFunc shows the options whose values disabled reports
-// without letting the user choose them, which the panel refuses too.
-func (r *Radio) DisabledOptionsFunc(disabled func(value string) bool) *Radio {
+// without letting the user choose them, which the panel refuses too. The
+// panel asks it on each request, with the request's ctx, which carries its
+// user and locale.
+func (r *Radio) DisabledOptionsFunc(disabled func(ctx context.Context, value string) bool) *Radio {
 	r.disabledFunc = disabled
 
 	return r
@@ -138,7 +140,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words)})...)
-	own := []validation.Rule{in(r.allowed()...)}
+	own := []validation.Rule{r.rule()}
 	if r.boolean {
 		own = r.booleanRules()
 	}
@@ -150,17 +152,16 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
-	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.allowed()))
+	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.values()))
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	radio := &schema.Radio{
-		FieldBase:       resolved.base,
-		Columns:         r.columns,
-		Descriptions:    r.descriptions.words,
-		DisabledOptions: r.disabledValues(),
-		GridDirection:   r.gridDirection,
-		Options:         r.options,
+		FieldBase:     resolved.base,
+		Columns:       r.columns,
+		Descriptions:  r.descriptions.words,
+		GridDirection: r.gridDirection,
+		Options:       r.options,
 	}
 	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
 	input := resolved.input

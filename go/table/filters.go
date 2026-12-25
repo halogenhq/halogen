@@ -107,8 +107,7 @@ type TernaryFilter struct {
 	filter
 
 	shown schema.TernaryFilter
-	query *bind.Callback
-	scope func(ctx context.Context, query rows.Rows, value bool) rows.Rows
+	query *bind.ValuedNarrowing[bool]
 }
 
 // NewTernaryFilter returns a filter of the column of field, a pointer to a
@@ -135,11 +134,8 @@ func NewQueryTernaryFilter(name string) *TernaryFilter {
 // true for yes and false for no.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, value bool) *model.Builder[M]) *TernaryFilter {
-	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query rows.Rows, value bool) rows.Rows {
-		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), value))
-	}
+func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, value bool) (*model.Builder[M], error)) *TernaryFilter {
+	f.query = bind.ValuedQueryOf(narrow)
 
 	return f
 }
@@ -242,7 +238,7 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	if f.ptr == nil {
 		return f.bindQuery()
 	}
-	if f.scope != nil {
+	if f.query != nil {
 		return schema.Filter{}, bind.Filter{}, errors.New("a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter")
 	}
 	field, err := probe.Resolve(f.ptr)
@@ -283,19 +279,19 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 	label := cmp.Or(f.label, bind.Field{Column: f.name}.Label())
 	filter, err := f.schema(f.name, label)
-	scope := f.scope
+	narrow := f.query
 	bound := bind.Filter{
 		Name:         f.name,
 		Default:      defaultOf(f.shown.Default),
-		Query:        f.query,
-		WithoutQuery: scope == nil,
+		Callbacks:    narrow.Callbacks(),
+		WithoutQuery: narrow == nil,
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			keep, ok := choice(value)
 			if !ok {
 				return nil, nil
 			}
 			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
-				return scope(ctx, query, keep)
+				return narrow.Apply(ctx, query, keep)
 			}}}, nil
 		},
 	}
@@ -316,8 +312,7 @@ type SelectFilter struct {
 	loadOptions  func(ctx context.Context) ([]schema.SelectOption, error)
 	optionsUser  reflect.Type
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
-	narrow       func(ctx context.Context, query rows.Rows) rows.Rows
-	narrowed     reflect.Type
+	narrowed     bind.Narrowed
 	optionLabel  func(ctx context.Context, record any) string
 	labelled     reflect.Type
 }
@@ -354,9 +349,12 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if found.Kind != "belongs_to" {
 			return relationshipFilter{}, fmt.Errorf("the %s relationship's kind is %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
-		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Label: f.optionLabel, Narrow: f.narrow}
-		if f.narrow != nil && f.narrowed != found.Related {
-			return relationshipFilter{}, fmt.Errorf("the filter's QueryFunc narrows a query of %s, but the %s relationship's records are %s", f.narrowed, found.Name, found.Related)
+		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Label: f.optionLabel}
+		if err := f.narrowed.CheckRelated("the filter", "the "+found.Name+" relationship's", found.Related); err != nil {
+			return relationshipFilter{}, err
+		}
+		if f.narrowed.IsSet() {
+			choices.Narrow = f.narrowed.Apply
 		}
 		if f.optionLabel != nil && f.labelled != found.Related {
 			return relationshipFilter{}, fmt.Errorf("the filter's OptionLabelFunc labels records of %s, but the %s relationship's records are %s", f.labelled, found.Name, found.Related)
@@ -366,9 +364,9 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 			return relationshipFilter{}, err
 		}
 		filter := relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: found.Related, records: records}
-		if f.narrow != nil {
+		if f.narrowed.IsSet() {
 			filter.offered = func(ctx context.Context) *db.Query {
-				return f.narrow(ctx, choices.Model.Query()).Select(found.OwnerKey)
+				return f.narrowed.Apply(ctx, choices.Model.Query()).Select(found.OwnerKey)
 			}
 		}
 
@@ -378,27 +376,22 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 	return f
 }
 
-// QueryFunc narrows the related records that a relationship's filter
-// offers, for the user, such as the writers among the staff. The filter
-// keeps the records related to a chosen record among those alone, and a
-// guest, who is offered none, no record:
+// Scope keeps the related records that a relationship's filter offers to
+// those that scope keeps, such as the writers among the staff. The filter
+// keeps the records related to a chosen record among those alone:
 //
-//	table.NewRelationshipSelectFilter(&p.Author, "name").
-//		QueryFunc(func(ctx context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
-//			return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
-//		})
-func (f *SelectFilter) QueryFunc[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
-	f.narrowed = reflect.TypeFor[R]()
-	f.narrow = nil
-	if narrowed := bind.NarrowedFor(narrow); narrowed != nil {
-		f.narrow = func(ctx context.Context, query rows.Rows) rows.Rows {
-			if auth.User[U](ctx) == nil {
-				return query.WhereRaw("1 = 0")
-			}
+//	table.NewRelationshipSelectFilter(&p.Author, "name").Scope(models.Writers)
+func (f *SelectFilter) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) *SelectFilter {
+	f.narrowed.Scope = bind.ScopeOf(scope)
 
-			return narrowed(ctx, query)
-		}
-	}
+	return f
+}
+
+// QueryFunc narrows the related records as Scope does, for the request on
+// ctx and its user. A guest is offered none, and the filter keeps no record
+// for one.
+func (f *SelectFilter) QueryFunc[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *SelectFilter {
+	f.narrowed.Query = bind.QueryOf(narrow).ForUsersAlone[U](func(query rows.Rows) rows.Rows { return query.WhereRaw("1 = 0") })
 
 	return f
 }

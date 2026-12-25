@@ -382,9 +382,9 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 
 | Message | What to do |
 |---|---|
-| `filter applies a query that it has none of` | Give the filter a `QueryFunc`. |
-| `filter has no query` | Do the same for a filter of your own. |
-| `default sort` … `has no function` | Give the named sort a `QueryFunc`. |
+| `filter applies a query that it has none of` | Give the filter a `Scope` or a `QueryFunc`. |
+| `filter has no query` | Give your own filter a `QueryFunc`. |
+| `default sort` … `has no function` | Give the named sort an `OrderFunc`. |
 | `a sort by a column orders by its column` | Use `NewNamedSort` for an order of your own. |
 | `sort orders a *model.Builder` | Accept the resource's own model in your function. |
 | `function narrows` … `for the user type` | Accept the panel's user type in your function. |

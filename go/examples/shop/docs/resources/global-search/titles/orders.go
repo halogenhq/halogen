@@ -33,8 +33,8 @@ func Orders() *Resource[models.Order] {
 		GlobalSearchResultTitleFunc(func(_ context.Context, o *models.Order) string {
 			return "Order #" + o.Number
 		}).
-		GlobalSearchResultURLFunc(func(o *models.Order) string {
-			return "/admin/orders?search=" + url.QueryEscape(o.Number)
+		GlobalSearchResultURLFunc(func(_ context.Context, o *models.Order) (string, error) {
+			return "/admin/orders?search=" + url.QueryEscape(o.Number), nil
 		}).
 		//#endregion resources/global-search/5
 		Form(func(o *models.Order) *form.Form {

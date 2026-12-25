@@ -43,7 +43,7 @@ You may compare your numbers with [the benchmark of our demo application](https:
 
 A [relationship column](../tables/relationship-columns.md) loads the related records of the whole page in one query. Counts and sums are part of the list's own query.
 
-A function of your own is different, since Halogen can't see what it reads. If it uses a related record, load that record with the list. Add it to the query in the resource's :rust[`query` method, as in `query.with(Order::customer)`]:go[`QueryFunc`, as in `query.With("customer")`]:php[`query` method, as in `$query->with('customer')`].
+A function of your own is different, since Halogen can't see what it reads. If it uses a related record, load that record with the list. Add it to the query in the resource's :rust[`query` method, as in `query.with(Order::customer)`]:go[`Scope`, as in `query.With("customer")`]:php[`query` method, as in `$query->with('customer')`].
 
 :::php
 To find what you missed, call Laravel's `Model::shouldBeStrict` while you develop. It reports each related record that loads by itself. Halogen's own pages work with it.

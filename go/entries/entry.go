@@ -87,7 +87,7 @@ type entry[Self any] struct {
 	// The labels of the entry's texts by their prop, which each request reads in its locale.
 	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
-	url             func(record any) string
+	url             func(ctx context.Context, record any) (string, error)
 	urlModel        reflect.Type
 	openURLInNewTab bool
 	columnSpan      *schema.Responsive[schema.ColumnSpan]
@@ -249,10 +249,10 @@ func (e *entry[Self]) Alignment(alignment schema.Alignment) Self {
 
 // URLFunc links the value to the URL that url gives a record of M. A URL
 // that is empty, or isn't relative nor over the web, mail or the phone,
-// links nowhere.
-func (e *entry[Self]) URLFunc[M any](url func(record *M) string) Self {
+// links nowhere, and an error fails the page.
+func (e *entry[Self]) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) Self {
 	e.urlModel = reflect.TypeFor[M]()
-	e.url = func(record any) string { return url(rows.As[M](record)) }
+	e.url = func(ctx context.Context, record any) (string, error) { return url(ctx, rows.As[M](record)) }
 
 	return e.self
 }
@@ -462,11 +462,16 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			problems = append(problems, fmt.Errorf("the %s entry's URLFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.urlModel.Name(), probe.Model(), probe.Model()))
 		}
 		link := e.url
-		b.entry.URL = func(record any) string {
-			if location := link(record); location != "" && safeurl.IsSafe(location) {
-				return location
+		b.entry.URL = func(ctx context.Context, record any) (string, error) {
+			location, err := link(ctx, record)
+			if err != nil {
+				return "", fmt.Errorf("the %s entry's URL: %w", name, err)
 			}
-			return ""
+			if !safeurl.IsSafe(location) {
+				return "", nil
+			}
+
+			return location, nil
 		}
 	}
 	b.entry.SuffixAction = e.suffixAction

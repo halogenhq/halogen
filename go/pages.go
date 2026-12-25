@@ -246,7 +246,11 @@ func (pg *resourcePages) rows(r *web.Request, query schema.TableQuery) (indexRow
 		}
 		if link := pg.resource.resolved.list.RecordURL; link != nil {
 			read.recordURLs[key] = nil
-			if location := link(row); location != "" && safeurl.IsSafe(location) {
+			location, err := link(r, row)
+			if err != nil {
+				return indexRows{}, err
+			}
+			if location != "" && safeurl.IsSafe(location) {
 				read.recordURLs[key] = &location
 			}
 		} else if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {

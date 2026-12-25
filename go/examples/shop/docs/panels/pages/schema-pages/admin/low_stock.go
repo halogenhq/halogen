@@ -28,7 +28,7 @@ func (LowStock) Heading(context.Context, *widgets.Context[models.User, struct{}]
 func (LowStock) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.Product], error) {
 	return widgets.NewTableWidget[models.Product]().
 		Columns(func(p *models.Product) []any { return []any{&p.Name, &p.Stock} }).
-		QueryFunc(func(products *model.Builder[models.Product]) *model.Builder[models.Product] {
+		Scope(func(products *model.Builder[models.Product]) *model.Builder[models.Product] {
 			return products.WhereLt("stock", 10)
 		}).
 		DefaultSort(func(p *models.Product) *int { return &p.Stock }, table.SortDirectionAsc), nil

@@ -387,7 +387,7 @@ func TestALoadedEntryShowsWhatItsLoadReadsForTheRecordsKey(t *testing.T) {
 
 func TestAnEntryLinksOnlyOverTheWebMailOrThePhone(t *testing.T) {
 	shown := bound(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewTextEntry(&p.Slug).URLFunc(func(p *post) string { return p.Slug }))
+		return entries.New(entries.NewTextEntry(&p.Slug).URLFunc(func(_ context.Context, p *post) (string, error) { return p.Slug, nil }))
 	})
 
 	for location, want := range map[string]string{
@@ -397,8 +397,8 @@ func TestAnEntryLinksOnlyOverTheWebMailOrThePhone(t *testing.T) {
 		"javascript:alert(1)":    "",
 		"":                       "",
 	} {
-		if got := shown.Entries[0].URL(&post{Slug: location}); got != want {
-			t.Errorf("%q links to %q", location, got)
+		if got, err := shown.Entries[0].URL(t.Context(), &post{Slug: location}); err != nil || got != want {
+			t.Errorf("%q links to %q (%v)", location, got, err)
 		}
 	}
 }
@@ -803,7 +803,7 @@ func TestAnEntryThatOpensFilesRefusesWhatItCantDo(t *testing.T) {
 			return entries.New(entries.NewFileEntry(&p.Cover))
 		},
 		"the cover entry opens its files and links to a URL": func(p *post) *entries.Infolist {
-			return entries.New(entries.NewFileEntry(&p.Cover).Disk("public").URLFunc(func(*post) string { return "/posts" }))
+			return entries.New(entries.NewFileEntry(&p.Cover).Disk("public").URLFunc(func(_ context.Context, _ *post) (string, error) { return "/posts", nil }))
 		},
 		"FileNames reads the pinned column": func(p *post) *entries.Infolist {
 			return entries.New(entries.NewFileEntry(&p.Cover).Disk("public").FileNames(&p.Pinned))

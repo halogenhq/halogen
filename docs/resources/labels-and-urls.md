@@ -96,7 +96,7 @@ If one column isn't enough, use `record_title`. Load any relationship you read t
 :::
 
 :::go
-If one column isn't enough, use `RecordTitleFunc`. Load any relationship you read there using `QueryFunc`. Here the title has the order number and the customer's name:
+If one column isn't enough, use `RecordTitleFunc`. Load any relationship you read there using `Scope`. Here the title has the order number and the customer's name:
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/title/orders.go#resources/labels-and-urls/5]{meta='title="admin/orders.go"'}
 :::
@@ -363,7 +363,7 @@ These methods name resources, build links and keep paths stable across the panel
 | Cluster | `cluster` | `Cluster` | `cluster` | Share a path and navigation. |
 | Count | `navigation_badge`, `scoped_query` | `NavigationBadgeFunc`, `ParentNavigationBadgeFunc`, `ScopedQuery` | `navigationBadge`, `scopedQuery` | Count records for the user or parent. |
 | Title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | `recordTitle`, `recordTitleUsing` | Use a column or compose a title. |
-| Scope | `query` | `QueryFunc` | `query` | Load relationships or restrict a registration. |
+| Scope | `query` | `Scope`, `QueryFunc` | `query` | Load relationships or restrict a registration. |
 | Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` | `pageHeading`, `recordHeading` | Customize the title, heading, subheading and breadcrumb. |
 | Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` | `table`, `hasCreatePage` | Vary the list and creation by registration. |
 | Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | `resources` | Register the default and the alternative. |

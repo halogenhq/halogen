@@ -40,9 +40,9 @@ func (c *CalendarWidget[M]) View(view schema.CalendarView) *CalendarWidget[M] {
 	return c
 }
 
-// QueryFunc narrows the records as [TableWidget.QueryFunc] does.
-func (c *CalendarWidget[M]) QueryFunc(narrow func(query *model.Builder[M]) *model.Builder[M]) *CalendarWidget[M] {
-	c.table.QueryFunc(narrow)
+// Scope narrows the records as [TableWidget.Scope] does.
+func (c *CalendarWidget[M]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *CalendarWidget[M] {
+	c.table.Scope(scope)
 
 	return c
 }

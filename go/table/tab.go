@@ -4,16 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,8 +25,7 @@ type Tab struct {
 	badgeCount  bool
 	badgeColor  schema.Color
 	constraints []tabConstraint
-	query       *bind.Callback
-	scope       func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed    bind.Narrowed
 	problems    []error
 }
 
@@ -133,20 +129,28 @@ func (t *Tab) Constraint[V any](field *V, is Is) *Tab {
 	return t
 }
 
-// QueryFunc keeps the tab's records to those of the query that narrow
-// returns from the list's query for the user, for a condition that no column
-// holds, such as one on the time of the request:
+// Scope keeps the tab's records to those that scope keeps, a function over
+// the list's query that the model may declare:
 //
-//	tab.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.WhereGt("published_at", time.Now())
+//	table.NewTab("published").Scope(models.Published)
+//
+// The resource checks M against its own model when the panel registers.
+func (t *Tab) Scope[M any](scope func(query *model.Builder[M]) *model.Builder[M]) *Tab {
+	t.narrowed.Scope = bind.ScopeOf(scope)
+
+	return t
+}
+
+// QueryFunc keeps the tab's records to those of the query that narrow
+// returns from the list's query for the request on ctx and its user:
+//
+//	tab.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Tab {
-	t.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	t.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
-		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx)))
-	}
+func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Tab {
+	t.narrowed.Query = bind.QueryOf(narrow)
 
 	return t
 }
@@ -155,7 +159,7 @@ func (t *Tab) declaredAt() callsite.Site { return t.site }
 
 func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
 	problems := t.problems
-	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, Query: t.query}
+	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, Callbacks: t.narrowed.Callbacks()}
 	for _, constraint := range t.constraints {
 		field, err := probe.Resolve(constraint.ptr)
 		if err != nil {
@@ -164,8 +168,8 @@ func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
 		}
 		tab.Constraints = append(tab.Constraints, bind.Constraint{Column: field.Column, Op: constraint.is.op, Values: constraint.is.values})
 	}
-	if t.scope != nil {
-		tab.Constraints = append(tab.Constraints, bind.Constraint{Op: bind.ConstraintScope, Scope: t.scope})
+	if t.narrowed.IsSet() {
+		tab.Constraints = append(tab.Constraints, bind.Constraint{Op: bind.ConstraintScope, Scope: t.narrowed.Apply})
 	}
 	tableTab := schema.TableTab{Name: t.name, Label: t.label, Icon: t.icon, BadgeColor: t.badgeColor}
 	if t.badgeCount {

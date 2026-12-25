@@ -98,7 +98,7 @@ In Filament, a model without a policy is open to everyone who can use the panel,
 | `Select::make('category_id')->relationship('category', 'name')` | :rust[`Select::relationship(Product::category_id, Category::name)`]:go[`form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name")`]:php[`Select::relationship($product->category->name)`] |
 | `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`, passed to `action.NewRecordAction`]:php[A class that extends `Halogen\Action\Action`] |
 | `$get('featured')` in a closure | An [expression](../forms/conditional-fields.md), such as :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
-| `getEloquentQuery()` | :rust[`query`]:go[`QueryFunc`]:php[`query`] |
+| `getEloquentQuery()` | :rust[`query`]:go[`Scope`, `QueryFunc`]:php[`query`] |
 | A plugin class | A [plugin](../plugins/index.md), registered with :rust[`plugin`]:go[`Plugins`]:php[`plugins`] |
 
 The [Filament Map](../reference/filament-map.md) has the full list, with the commands and the methods of each builder.

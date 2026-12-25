@@ -35,7 +35,7 @@ By default, the label comes from the name. You may set another using the :rust[`
 
 ### Choosing the records
 
-By default, a lens lists every record that the main list can. To keep only some of them, use the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method. The query you receive already follows the [resource's scope](../users/authorization.md), and your conditions add to it.:rust[ It also receives the user, in case the list depends on who is reading it.]:go[ It also receives the user, in case the list depends on who is reading it.]:php[ If the list depends on who is reading it, call Laravel's `auth()->user()`.]
+By default, a lens lists every record that the main list can. To keep only some of them, use the :rust[`query_with`]:go[`Scope`]:php[`queryUsing`] method. The query you receive already follows the [resource's scope](../users/authorization.md), and your conditions add to it.:rust[ It also receives the user, in case the list depends on who is reading it.]:go[ If the list depends on who is reading it, use `QueryFunc`, whose function also receives the context and the user.]:php[ If the list depends on who is reading it, call Laravel's `auth()->user()`.]
 
 Tabs, summaries, selected rows and [exports](exporting.md) on this page follow the query too.
 
@@ -72,4 +72,4 @@ These methods define a lens and add it to its resource.
 | Label | `label` | `Label` | `label` | Change the text of the link and the heading. |
 | Icon | `icon` | `Icon` | `icon` | Add an icon to the link. |
 | Table | `table` | `Table` | `table` | Choose the columns, filters and order. |
-| Query | `query_with` | `QueryFunc` | `queryUsing` | Choose the records. |
+| Query | `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Choose the records. |

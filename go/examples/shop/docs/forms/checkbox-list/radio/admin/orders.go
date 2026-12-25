@@ -107,7 +107,7 @@ func DeliveryTimes(o *models.Order) *form.Form {
 func DeliveryOnly(o *models.Order) *form.Form {
 	return form.New(
 		form.NewRadio(&o.ShippingMethod).EnumOptions(shippingMethods...).
-			DisabledOptionsFunc(func(value string) bool { return value == "pickup" }),
+			DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "pickup" }),
 	)
 }
 

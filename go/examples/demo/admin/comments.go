@@ -68,7 +68,7 @@ func Comments() *Resource[models.Comment] {
 			return api.NewReadAccess().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
 		}).
 		// A comment reads with its post, which its title names.
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+		Scope(func(query *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 			return query.With("post")
 		}).
 		RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).

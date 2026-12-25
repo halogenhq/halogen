@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"context"
-
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -22,7 +20,7 @@ func searchColumns() *action.AttachAction {
 func activeProducts() *action.AttachAction {
 	//#region resources/managing-relationships/query
 	attach := action.NewAttachAction().
-		QueryFunc(func(_ context.Context, products *model.Builder[shop.Product], _ *shop.User) *model.Builder[shop.Product] {
+		Scope(func(products *model.Builder[shop.Product]) *model.Builder[shop.Product] {
 			return products.WhereEq("status", shop.ProductStatusActive)
 		})
 	//#endregion resources/managing-relationships/query

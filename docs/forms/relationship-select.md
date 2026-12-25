@@ -93,7 +93,7 @@ Halogen writes these values to the rows it adds and to the rows it keeps.
 
 ## Limiting the records [#limit-the-choices]
 
-You may offer only some of the records using the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method. :rust[Your function receives the query and the user.]:go[Your function receives the query and the user.]:php[Your function receives the query.] In this example, staff who take phone orders can only choose customers in Canada:
+You may offer only some of the records using the :rust[`query_with`]:go[`Scope`]:php[`queryUsing`] method. :rust[Your function receives the query and the user.]:go[Your function receives the query. If the choice depends on the user, use `QueryFunc`, whose function receives the context, the query and the user.]:php[Your function receives the query.] In this example, staff who take phone orders can only choose customers in Canada:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -269,7 +269,7 @@ By default, the tree opens the branches that lead to the chosen record. You may 
 
 A tree loads its records at once, up to 1,000 of them, and it has no search. If you have more, use a relationship select.
 
-You may limit the records of a tree using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
+You may limit the records of a tree using :rust[`query_with`]:go[`Scope`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
 
 ## Choosing between several models [#morph-to-select]
 
@@ -374,7 +374,7 @@ A relationship select also has the [methods that all fields share](fields.md).
 | Starting record | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose a record in advance on the create page. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Bound the number of selected records. |
 | Join values | `pivot_data` | `PivotData` | `pivotData` | Write fixed values to the join rows. |
-| Records | `query_with` | `QueryFunc` | `queryUsing` | Limit the records that can be found and saved. |
+| Records | `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Limit the records that can be found and saved. |
 | Own record | `ignore_record` | `IgnoreRecord` | `ignoreRecord` | Leave out the record being edited. |
 | Search | `searchable_columns` | `SearchableColumns` | `searchableColumns` | Search other columns than the label's. |
 | Details | `option_label_with`, `option_description_with`, `option_image_with` | `OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `optionLabelUsing`, `optionDescriptionUsing`, `optionImageUsing` | Build a label, a description or an image from each record. |

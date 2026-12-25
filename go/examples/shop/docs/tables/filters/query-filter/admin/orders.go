@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"context"
-
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/table"
@@ -17,7 +15,7 @@ func ToShip() *table.QueryFilter {
 	return table.NewQueryFilter("open").
 		Label("To ship").
 		Default().
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+		Scope(func(query *model.Builder[models.Order]) *model.Builder[models.Order] {
 			return query.WhereIn("status", []models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing})
 		})
 }

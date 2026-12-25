@@ -108,13 +108,13 @@ func selectField(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Sponsored).Boolean())
 		}))},
-		{Form: new(formOf(t, func(p *story) *form.Form {
+		{Form: new(shownFormOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				OptionGroups(
 					form.NewOptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
 					form.NewOptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
 				).
-				DisabledOptionsFunc(func(category string) bool { return category == "jobs" }))
+				DisabledOptionsFunc(func(_ context.Context, category string) bool { return category == "jobs" }))
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").Searchable().Preload())
@@ -462,11 +462,11 @@ func choiceDetails(t testing.TB) []conformance.Parts {
 				Columns(2).
 				GridDirection(schema.GridDirectionColumn))
 		}))},
-		{Form: new(formOf(t, func(p *story) *form.Form {
+		{Form: new(shownFormOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewRadio(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("published", "Published"), form.Option("sent", "Sent")).
-					DisabledOptionsFunc(func(status string) bool { return status == "sent" }).
+					DisabledOptionsFunc(func(_ context.Context, status string) bool { return status == "sent" }).
 					Columns(3),
 				form.NewToggleButtons(&p.Channels).
 					Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter")).

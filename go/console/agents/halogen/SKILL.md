@@ -84,7 +84,8 @@ Use each suffix to identify the argument and where it runs.
 | `XFrom(size)` | A `schema.ContainerSize` | In the browser, by the container's width | `VisibleFrom(schema.ContainerSizeMD)` |
 
 - No setter takes a `bool`, and none takes both a value and a function.
-- A function that reads the request takes a `context.Context` first, and one that loads data returns an `error` too. `QueryFunc` returns the narrowed query alone.
+- A function that reads the request takes a `context.Context` first, and one that loads data returns an `error` too. `QueryFunc(ctx, query, user)` and `URLFunc(ctx, record)` do both.
+- `Scope(function)` takes the model's query and returns it narrowed, as in `NewTab("published").Scope(models.Published)`. Use it whenever the query needs neither the context nor the user.
 - A callback for a moment is `OnX`, `BeforeX` or `AfterX`.
 - Laravel's validation rules keep their names, `RequiredIf` and `RequiredWith` among them.
 

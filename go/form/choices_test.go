@@ -93,7 +93,7 @@ func TestAChoiceTakesOnlyItsEnabledOptions(t *testing.T) {
 		return form.New(
 			form.NewRadio(&i.Status).
 				Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")).
-				DisabledOptionsFunc(func(status string) bool { return status == "sent" }),
+				DisabledOptionsFunc(func(_ context.Context, status string) bool { return status == "sent" }),
 			form.NewCheckboxList(&i.Channels).Options(form.Option("web", "Website"), form.Option("print", "Print")),
 		)
 	})
@@ -111,7 +111,7 @@ func TestAChoiceTakesOnlyItsEnabledOptions(t *testing.T) {
 }
 
 func TestABooleanChoiceTakesOnlyItsEnabledAnswer(t *testing.T) {
-	isTrue := func(value string) bool { return value == "true" }
+	isTrue := func(_ context.Context, value string) bool { return value == "true" }
 	for name, test := range map[string]struct {
 		build     func(i *issue) *form.Form
 		takesTrue bool
@@ -140,6 +140,55 @@ func TestABooleanChoiceTakesOnlyItsEnabledAnswer(t *testing.T) {
 
 // A reader who isn't an editor may not choose print.
 type editorKey struct{}
+
+func mayNotSend(ctx context.Context, status string) bool {
+	return status == "sent" && ctx.Value(editorKey{}) == nil
+}
+
+func TestAChoiceDisablesTheOptionsThatTheRequestsUserMayNotChoose(t *testing.T) {
+	draft, sent, lost := form.Option("draft", "Draft"), form.Option("sent", "Sent"), form.Option("lost", "Lost")
+	writer, editor := t.Context(), context.WithValue(t.Context(), editorKey{}, true)
+	for name, test := range map[string]struct {
+		build            func(i *issue) form.Component
+		writers, editors []any
+	}{
+		"a select": {func(i *issue) form.Component {
+			return form.NewSelect(&i.Status).Options(draft).OptionGroups(form.NewOptionGroup("Closed", sent, lost)).DisabledOptions("lost").DisabledOptionsFunc(mayNotSend)
+		}, []any{"sent", "lost"}, []any{"lost"}},
+		"a radio": {func(i *issue) form.Component {
+			return form.NewRadio(&i.Status).Options(draft, sent).DisabledOptionsFunc(mayNotSend)
+		}, []any{"sent"}, nil},
+		"toggle buttons": {func(i *issue) form.Component {
+			return form.NewToggleButtons(&i.Status).Options(draft, sent).DisabledOptionsFunc(mayNotSend)
+		}, []any{"sent"}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bound := mustBindIssue(t, func(i *issue) *form.Form { return form.New(test.build(i)) })
+			for ctx, disabled := range map[context.Context][]any{writer: test.writers, editor: test.editors} {
+				shown, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, _ := component(t, bind.Form{Schema: shown}, 0)["disabledOptions"].([]any); !slices.Equal(got, disabled) {
+					t.Errorf("the field disables %v, not %v", got, disabled)
+				}
+				for _, status := range []string{"draft", "sent", "lost"} {
+					target := struct {
+						Value string `json:"value"`
+					}{status}
+					invalid, err := validation.Validate(ctx, &target, rule.Field(&target.Value, bound.Inputs[0].Rules...))
+					if err != nil {
+						t.Fatal(err)
+					}
+					offered := status != "lost" && !slices.Contains(disabled, any(status))
+					if got := len(invalid.Messages("value")) == 0; got != offered {
+						t.Errorf("the field takes %s: %v, not %v", status, got, offered)
+					}
+				}
+			}
+		})
+	}
+}
 
 func TestACheckboxListDisablesTheOptionsThatTheRequestsUserMayNotCheck(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
@@ -258,7 +307,6 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 
 func TestAChoiceStartsWithAnOptionThatItCanChoose(t *testing.T) {
 	email, sms := form.Option("email", "Email"), form.Option("sms", "SMS")
-	closed := func(value string) bool { return value == "sms" }
 	for name, test := range map[string]struct {
 		build func(i *issue, start string) form.Component
 		field string
@@ -270,10 +318,10 @@ func TestAChoiceStartsWithAnOptionThatItCanChoose(t *testing.T) {
 			return form.NewSelect(&i.Channels).Multiple().Options(email).Default([]string{"email", start})
 		}, "channels"},
 		"a radio": {func(i *issue, start string) form.Component {
-			return form.NewRadio(&i.Status).Options(email, sms).DisabledOptionsFunc(closed).Default(start)
+			return form.NewRadio(&i.Status).Options(email).Default(start)
 		}, "status"},
 		"toggle buttons": {func(i *issue, start string) form.Component {
-			return form.NewToggleButtons(&i.Status).Options(email, sms).DisabledOptionsFunc(closed).Default(start)
+			return form.NewToggleButtons(&i.Status).Options(email).Default(start)
 		}, "status"},
 		"a checkbox list": {func(i *issue, start string) form.Component {
 			return form.NewCheckboxList(&i.Channels).Options(email).Default("email", start)

@@ -7,13 +7,11 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/search"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -111,13 +109,8 @@ func (t *Table) SearchOnBlur() *Table {
 // search input without a searchable column, so word its placeholder for
 // what search looks in. It runs on the server, over the resource's model M
 // and its user U, which the panel checks at boot.
-func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *model.Builder[M], user *U, search string) *model.Builder[M]) *Table {
-	t.searchQuery = &bind.Narrowing{
-		Callback: bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
-		Narrow: func(ctx context.Context, query rows.Rows, text string) rows.Rows {
-			return rows.Of(search(ctx, rows.Builder[M](query), auth.User[U](ctx), text))
-		},
-	}
+func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *model.Builder[M], user *U, search string) (*model.Builder[M], error)) *Table {
+	t.searchQuery = bind.ValuedQueryOf(search)
 
 	return t
 }

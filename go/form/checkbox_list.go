@@ -28,7 +28,6 @@ type CheckboxList struct {
 	groups         []schema.OptionGroup
 	groupKeys      messages.Labels
 	descriptions   optionTexts
-	disabledFor    func(ctx context.Context, value string) bool
 	bulkToggleable bool
 	searchable     bool
 	minItems       *int
@@ -162,12 +161,12 @@ func (c *CheckboxList) Descriptions[T i18n.Words](given map[string]T) *CheckboxL
 func (c *CheckboxList) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	described := c.descriptions.requestOwnProps()
 	worded := len(c.groups) > 0 && (len(c.groupKeys) > 0 || len(c.optionKeys) > 0)
-	if described == nil && !worded && c.disabledFor == nil {
-		return nil
+	if described == nil && !worded {
+		return disabling{c.allValues(), c.disabledFunc}.props(nil)
 	}
-	groups, headings, options, values, disabledFor := c.groups, c.groupKeys, c.optionKeys, c.allValues(), c.disabledFor
+	groups, headings, options := c.groups, c.groupKeys, c.optionKeys
 
-	return func(ctx context.Context) (map[string]any, error) {
+	return disabling{c.allValues(), c.disabledFunc}.props(func(ctx context.Context) (map[string]any, error) {
 		props := map[string]any{}
 		if described != nil {
 			own, err := described(ctx)
@@ -187,13 +186,8 @@ func (c *CheckboxList) requestOwnProps() func(ctx context.Context) (map[string]a
 			}
 			props["optionGroups"] = shown
 		}
-		if disabledFor != nil {
-			if disabled := disabledIn(ctx, values, disabledFor); len(disabled) > 0 {
-				props["disabledOptions"] = disabled
-			}
-		}
 		return props, nil
-	}
+	})
 }
 
 // allValues returns the values of the options with and without a group.
@@ -206,25 +200,6 @@ func (c *CheckboxList) allValues() []string {
 	}
 
 	return values
-}
-
-func disabledIn(ctx context.Context, values []string, disabledFor func(ctx context.Context, value string) bool) []string {
-	return slices.DeleteFunc(slices.Clone(values), func(value string) bool { return !disabledFor(ctx, value) })
-}
-
-// The options that a request's DisabledOptionsFunc keeps its user from
-// checking, among those that the list offers.
-type requestIn struct {
-	values      []string
-	disabledFor func(ctx context.Context, value string) bool
-}
-
-// Validate checks the field's value against the options that ctx's user may
-// check, as In does.
-func (r requestIn) Validate(ctx context.Context, field validation.Field) error {
-	disabled := disabledIn(ctx, r.values, r.disabledFor)
-
-	return in(slices.DeleteFunc(slices.Clone(r.values), func(value string) bool { return slices.Contains(disabled, value) })...).Validate(ctx, field)
 }
 
 // BulkToggleable offers to check or uncheck every option at once.
@@ -275,7 +250,7 @@ func (c *CheckboxList) GridDirection(direction schema.GridDirection) *CheckboxLi
 //		return value == "print" && !auth.User[models.User](ctx).IsEditor()
 //	})
 func (c *CheckboxList) DisabledOptionsFunc(disabled func(ctx context.Context, value string) bool) *CheckboxList {
-	c.disabledFor = disabled
+	c.disabledFunc = disabled
 
 	return c
 }
@@ -324,14 +299,14 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if !loads && !c.fixed {
 		problems = append(problems, fmt.Errorf("the %s checkbox list names no source of options: call Options, EnumOptions or OptionGroups", column.Column))
 	}
-	if c.relationship != nil && (c.fixed || c.disabledFor != nil) {
+	if c.relationship != nil && (c.fixed || c.disabledFunc != nil) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options or DisabledOptionsFunc", column.Column))
 	}
 	if c.related != nil {
 		if c.recordOptions == nil {
 			problems = append(problems, fmt.Errorf("the %s checkbox list offers the options of its related value, which offers none: implement form.RelatedOptioner, its Options method", column.Column))
 		}
-		if c.fixed || c.disabledFor != nil || len(c.descriptions.words) > 0 {
+		if c.fixed || c.disabledFunc != nil || len(c.descriptions.words) > 0 {
 			problems = append(problems, fmt.Errorf("the %s checkbox list offers its related value's options, with their descriptions and disabled ones: drop Options, EnumOptions, OptionGroups, Descriptions and DisabledOptionsFunc", column.Column))
 		}
 		if c.relatedProblems != nil {
@@ -358,8 +333,8 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	}
 	switch {
 	case loads:
-	case c.disabledFor != nil:
-		own = append(own, requestIn{values: values, disabledFor: c.disabledFor})
+	case c.disabledFunc != nil:
+		own = append(own, disabling{values, c.disabledFunc})
 	default:
 		own = append(own, in(values...))
 	}

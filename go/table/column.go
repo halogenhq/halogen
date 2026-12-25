@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/sparkline"
 	"halogenhq.dev/halogen/schema"
@@ -195,8 +196,12 @@ type cells struct {
 	color       func(record any) schema.Color
 	icon        func(record any) schema.Icon
 	description func(ctx context.Context, record any) string
-	url         func(record any) string
+	url         func(ctx context.Context, record any) (string, error)
 	problems    []error
+}
+
+func urlOver[M any](url func(ctx context.Context, record *M) (string, error)) func(ctx context.Context, record any) (string, error) {
+	return func(ctx context.Context, record any) (string, error) { return url(ctx, rows.As[M](record)) }
 }
 
 func (c *cells) over(m reflect.Type, setter string) {
@@ -206,7 +211,7 @@ func (c *cells) over(m reflect.Type, setter string) {
 	c.model = m
 }
 
-func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Context, record any) *schema.CellState, error) {
+func (c *cells) state(probe *bind.Probe, column string) (cellState, error) {
 	if c.model == nil {
 		return nil, nil
 	}
@@ -217,7 +222,7 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 		return nil, fmt.Errorf("the %s column: %w", column, err)
 	}
 
-	return func(ctx context.Context, record any) *schema.CellState {
+	return func(ctx context.Context, record any) (*schema.CellState, error) {
 		state := schema.CellState{}
 		if c.tooltip != nil {
 			if tooltip := c.tooltip(ctx, record); tooltip != "" {
@@ -236,15 +241,19 @@ func (c *cells) state(probe *bind.Probe, column string) (func(ctx context.Contex
 			}
 		}
 		if c.url != nil {
-			if url := c.url(record); url != "" && safeurl.IsSafe(url) {
+			url, err := c.url(ctx, record)
+			if err != nil {
+				return nil, fmt.Errorf("the %s column's URL: %w", column, err)
+			}
+			if url != "" && safeurl.IsSafe(url) {
 				state.URL = &url
 			}
 		}
 		if state == (schema.CellState{}) {
-			return nil
+			return nil, nil
 		}
 
-		return &state
+		return &state, nil
 	}, nil
 }
 
@@ -607,7 +616,7 @@ type bound struct {
 	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
 	// Gives each record's cell its state.
-	cell func(ctx context.Context, record any) *schema.CellState
+	cell func(ctx context.Context, record any) (*schema.CellState, error)
 	// Whether a function gives the cells an icon.
 	cellIcon bool
 	// What fills a progress column's bar, when it is the record's own.

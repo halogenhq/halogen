@@ -165,7 +165,9 @@ func AlignedOrdersTable(c *models.Customer) *table.Table {
 func WriteToTable(c *models.Customer) *table.Table {
 	return table.New(
 		table.NewTextColumn(&c.Email).
-			URLFunc(func(customer *models.Customer) string { return "mailto:" + customer.Email }),
+			URLFunc(func(_ context.Context, customer *models.Customer) (string, error) {
+				return "mailto:" + customer.Email, nil
+			}),
 	)
 }
 

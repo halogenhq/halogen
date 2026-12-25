@@ -107,7 +107,7 @@ The heading and the description read the order too, using :rust[`modal_heading_w
 
 ### Choosing a related record
 
-The previous example uses a [relationship select](../forms/relationship-select.md).:php[ It names the relationship on the order, which the closure of `schema` receives second. The input takes the order's foreign key.] It offers the customers that this user can see in the customers resource, so you need a resource for that model. You may narrow the list using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. The settings of the select on your order form don't apply here.
+The previous example uses a [relationship select](../forms/relationship-select.md).:php[ It names the relationship on the order, which the closure of `schema` receives second. The input takes the order's foreign key.] It offers the customers that this user can see in the customers resource, so you need a resource for that model. You may narrow the list using :rust[`query_with`]:go[`Scope`]:php[`queryUsing`]. The settings of the select on your order form don't apply here.
 
 If there are only a few choices, you may list them yourself:
 

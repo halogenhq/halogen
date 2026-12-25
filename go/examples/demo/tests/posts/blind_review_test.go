@@ -40,7 +40,7 @@ func blind() *halogen.Panel[models.User] {
 	posts := panels.NewResource[models.Post]().
 		Slug("blind-posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{

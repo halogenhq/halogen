@@ -178,8 +178,8 @@ func TestAnEngineSearchNeedsAListedModel(t *testing.T) {
 }
 
 func TestTheEngineNarrowsTheUsersListExportAndSelection(t *testing.T) {
-	resource := listingResource().QueryFunc(func(_ context.Context, query *model.Builder[listing], user *models.User) *model.Builder[listing] {
-		return query.WhereEq("featured", user.Role == models.RoleAdmin)
+	resource := listingResource().QueryFunc(func(_ context.Context, query *model.Builder[listing], user *models.User) (*model.Builder[listing], error) {
+		return query.WhereEq("featured", user.Role == models.RoleAdmin), nil
 	})
 	client := listings(t, resource, listing{})
 	admin := client.Create(factories.User)

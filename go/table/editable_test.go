@@ -3,6 +3,7 @@ package table_test
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -49,7 +50,7 @@ func TestAnEditableColumnSendsWhatItWritesAndWhichCellsAreReadOnly(t *testing.T)
 			table.NewSelectColumn(&s.WriterID).
 				Label("Writer").
 				Options(form.Option("1", "Ada"), form.Option("2", "Linus"), form.Option("3", "Grace")).
-				DisabledOptionsFunc(func(value string) bool { return value == "3" }),
+				DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "3" }),
 			table.NewToggleColumn(&s.Featured).DisabledFunc(func(s *story) bool { return s.Status == "archived" }),
 			table.NewTextInputColumn(&s.Fee).Step(0.01).Prefix("$"),
 		)
@@ -58,21 +59,28 @@ func TestAnEditableColumnSendsWhatItWritesAndWhichCellsAreReadOnly(t *testing.T)
 		t.Fatal(err)
 	}
 	writer := bound.Editable["writer_id"]
-	if !writer.Choice || !writer.Clears || strings.Join(writer.Options, ",") != "1,2" || writer.Label != "Writer" {
+	if !writer.Choice || !writer.Clears || strings.Join(writer.Options, ",") != "1,2,3" || !slices.Equal(writer.DisabledOptions(t.Context()), []string{"3"}) || writer.Label != "Writer" {
 		t.Errorf("the writer column writes %+v", writer)
+	}
+	shown, err := bind.AdjustTable(t.Context(), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(shown.Columns[1].Props["disabledOptions"]); got != `["3"]` {
+		t.Errorf("the writer column disables %s", got)
 	}
 	featured := bound.Editable["featured"]
 	if featured.Disabled == nil || !featured.Disabled(&story{Status: "archived"}) || featured.Disabled(&story{Status: "draft"}) {
 		t.Error("the featured column's cells aren't read-only on an archived story alone")
 	}
-	cells := map[string]func(context.Context, any) *schema.CellState{}
+	cells := map[string]func(context.Context, any) (*schema.CellState, error){}
 	for _, cell := range bound.Cells {
 		cells[cell.Name] = cell.State
 	}
-	if state := cells["featured"](t.Context(), &story{Status: "archived"}); state == nil || state.Disabled == nil || !*state.Disabled {
+	if state, err := cells["featured"](t.Context(), &story{Status: "archived"}); err != nil || state == nil || state.Disabled == nil || !*state.Disabled {
 		t.Errorf("an archived story's cell is %+v", state)
 	}
-	if state := cells["featured"](t.Context(), &story{Status: "draft"}); state != nil {
+	if state, err := cells["featured"](t.Context(), &story{Status: "draft"}); err != nil || state != nil {
 		t.Errorf("a draft's cell is %+v", state)
 	}
 	if _, ok := bound.Editable["title"]; ok {
@@ -92,7 +100,7 @@ func TestRelationshipChoicesRequireTheRightKeyAndTitle(t *testing.T) {
 			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").Options(form.Option("1", "Ada"))
 		},
 		"disabled choices": func(s *story) *table.SelectColumn {
-			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").DisabledOptionsFunc(func(string) bool { return true })
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").DisabledOptionsFunc(func(_ context.Context, _ string) bool { return true })
 		},
 	} {
 		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil {

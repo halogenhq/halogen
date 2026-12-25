@@ -176,11 +176,11 @@ func (r *resource) trashScope(ctx context.Context, query schema.TableQuery) rows
 // resource's scope.
 func (r *resource) listScope(ctx context.Context, query schema.TableQuery) rows.Rows {
 	scoped := r.trashScope(ctx, query)
-	if r.lens == nil || r.lens.query == nil {
+	if r.lens == nil {
 		return scoped
 	}
 
-	return r.lens.query(ctx, scoped)
+	return r.lens.narrowed.Apply(ctx, scoped)
 }
 
 func (r *resource) deleteRecord(ctx context.Context, record any) error {

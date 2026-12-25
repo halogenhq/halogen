@@ -103,9 +103,9 @@ type TableDefaults struct {
 	// Columns are the table's columns that it shows, in order, every one
 	// when nil.
 	Columns []string
-	// Narrow narrows the resource's query to the records that the table
+	// Scope narrows the resource's query to the records that the table
 	// lists, nil for all.
-	Narrow func(query rows.Rows) rows.Rows
+	Scope *Narrowing
 	// Sort is the sort unless the query string asks for one, nil for the
 	// table's own.
 	Sort *schema.SortLevel

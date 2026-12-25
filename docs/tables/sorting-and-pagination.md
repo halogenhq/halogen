@@ -61,7 +61,7 @@ Most visits to the table use its default order, so give it an index in your data
 
 ## Sorting by something that isn't a column [#sort-by-an-order-that-no-column-holds]
 
-You may also write the order yourself. :rust[Give it a name using `Sort::named`, then sort the query in the `query_with` method.]:go[Give it a name using `table.NewNamedSort`, then sort the query in the `QueryFunc` method.]:php[Pass a name to `Sort::using` with a function that sorts the query.] In this example, orders that haven't shipped come first:
+You may also write the order yourself. :rust[Give it a name using `Sort::named`, then sort the query in the `query_with` method.]:go[Give it a name using `table.NewNamedSort`, then sort the query in the `OrderFunc` method.]:php[Pass a name to `Sort::using` with a function that sorts the query.] In this example, orders that haven't shipped come first:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-3]{meta='title="src/admin/resources/orders.rs" preview="Orders 10265 and 10264 with no shipping date above order 10263, which shipped on November 15."'}
 
@@ -272,7 +272,7 @@ These methods go on the table:
 |---|---|---|---|---|
 | Default order | `default_sort`, `default_sort_by` | `DefaultSort`, `DefaultSortBy` | `defaultSort`, `defaultSortBy` | Sort by one column, or by several in turn. |
 | Direction | `Sort::asc`, `Sort::desc` | `NewSort` | `Sort::ascending`, `Sort::descending` | Choose a direction for each column. |
-| Your own order | `Sort::named`, `query_with` | `NewNamedSort`, `QueryFunc` | `Sort::using` | Name an order and sort the query yourself. |
+| Your own order | `Sort::named`, `query_with` | `NewNamedSort`, `OrderFunc` | `Sort::using` | Name an order and sort the query yourself. |
 | Page sizes | `paginated`, `default_pagination_page_option` | `Paginated`, `DefaultPaginationPageOption` | `paginated`, `defaultPaginationPageOption` | Offer page sizes and choose the first one. |
 | All records | `all_pagination_page_option`, `without_pagination` | `AllPaginationPageOption`, `WithoutPagination` | `allPaginationPageOption`, `withoutPagination` | Add **All** to the sizes, or show one page without sizes. |
 | Ends | `extreme_pagination_links` | `ExtremePaginationLinks` | `extremePaginationLinks` | Add buttons for the first and last page. |

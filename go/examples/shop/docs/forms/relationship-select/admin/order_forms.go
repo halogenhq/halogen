@@ -34,7 +34,7 @@ func PhoneOrderForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
 			Required().
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Customer], _ *models.User) *model.Builder[models.Customer] {
+			Scope(func(query *model.Builder[models.Customer]) *model.Builder[models.Customer] {
 				return query.WhereEq("country", "Canada")
 			}),
 	)

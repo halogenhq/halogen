@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: a named sort takes its function through `OrderFunc`, in place of `QueryFunc`.'
+time: 2026-12-26T15:12:00.000000+07:00

@@ -601,7 +601,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 				}).
 				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
 			if test.desk {
-				staff.QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+				staff.Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 					return query.WhereEq("role", models.RoleEditor)
 				})
 			}
@@ -615,7 +615,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 					Table(func(p *models.Post) *table.Table {
 						return titles(p).Expand(entries.New(entries.NewTextEntry(&p.Fee).VisibleFunc(byAnEditor)))
 					}).
-					QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+					Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 						return query.With("user")
 					})).
 				Infolist(func(p *models.Post) *entries.Infolist {
@@ -832,12 +832,12 @@ func TestARepresentationLeavesOutTheRelatedRecordThatAPolicyRefuses(t *testing.T
 		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues, View: admins, Create: policies.ViewAnyVenues, Update: admins, Delete: policies.DeleteVenue,
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Venue], user *models.User) *model.Builder[models.Venue] {
-			return query.WhereEqIf(!user.IsAdmin(), "id", 0)
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Venue], user *models.User) (*model.Builder[models.Venue], error) {
+			return query.WhereEqIf(!user.IsAdmin(), "id", 0), nil
 		}).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	client := feed(t, venues, hiding("gatherings").
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+		Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 			return query.With("venue")
 		}).
 		Form(func(m *models.Meetup) *form.Form {
@@ -912,7 +912,7 @@ func TestARecordsTagCoversTheRelatedRecordsThatItsReadLeavesOut(t *testing.T) {
 				}).
 				API(func(*models.Meetup) *api.Access { return access })
 			client := feed(t, evenings, admin.AgendaItems(evenings).
-				QueryFunc(func(_ context.Context, query *model.Builder[models.AgendaItem], _ *models.User) *model.Builder[models.AgendaItem] {
+				Scope(func(query *model.Builder[models.AgendaItem]) *model.Builder[models.AgendaItem] {
 					return query.WhereEq("confirmed", true)
 				}))
 			ctx := client.Context()
@@ -944,7 +944,7 @@ func TestAFormsEntryGoesByTheAbilityOfTheFieldBesideIt(t *testing.T) {
 			return form.New(
 				form.NewTextInput(&m.Title),
 				form.NewTextInput(&m.Price).VisibleFor(adminsAlone),
-				entries.NewTextEntry(&m.Price).URLFunc(func(*models.Meetup) string { return "/fees" }),
+				entries.NewTextEntry(&m.Price).URLFunc(func(_ context.Context, _ *models.Meetup) (string, error) { return "/fees", nil }),
 			)
 		}).
 		API(func(*models.Meetup) *api.Access { return api.NewReadAccess() }).

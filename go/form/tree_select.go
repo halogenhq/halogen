@@ -24,7 +24,7 @@ type TreeSelect struct {
 
 	expanded     bool
 	ignoreRecord bool
-	narrow       *narrowing
+	narrowed     bind.Narrowed
 	source       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	node         func() (func(ctx context.Context, key any) (any, bool, error), error)
 }
@@ -55,11 +55,11 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
 		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn}
-		if narrow := t.narrow; narrow != nil {
-			if narrow.related != reflect.TypeFor[R]() {
-				return selectSource{}, fmt.Errorf("the %s tree select's QueryFunc narrows a query of %s, but the relationship's records are %s", column.Column, narrow.related, reflect.TypeFor[R]())
-			}
-			choices.Narrow = narrow.narrow
+		if err := t.narrowed.CheckRelated("the "+column.Column+" tree select", "the relationship's", reflect.TypeFor[R]()); err != nil {
+			return selectSource{}, err
+		}
+		if t.narrowed.IsSet() {
+			choices.Narrow = t.narrowed.Apply
 		}
 		records, err := bind.NewRecords(choices)
 		if err != nil {
@@ -100,13 +100,20 @@ func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 	return t
 }
 
-// QueryFunc narrows the records that the tree offers, and that a write may
-// choose, to those of the query that narrow returns from the related
-// model's query, within its resource's scope in the panel, for the user, as
-// [Select.QueryFunc] does. A record whose parent the query leaves out leaves
-// the tree with it.
-func (t *TreeSelect) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
-	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.ChoicesNarrowedFor(narrow)}
+// Scope keeps the records that the tree offers, and that a write may choose,
+// to those that scope keeps of the related model's, within its resource's
+// scope in the panel, as [Select.Scope] does. A record whose parent it
+// leaves out leaves the tree with it.
+func (t *TreeSelect) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) *TreeSelect {
+	t.narrowed.Scope = bind.ScopeOf(scope)
+
+	return t
+}
+
+// QueryFunc narrows the records as Scope does, for the request on ctx and
+// its user, as [Select.QueryFunc] does.
+func (t *TreeSelect) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *TreeSelect {
+	t.narrowed.Query = queryOfChoices(narrow)
 
 	return t
 }
@@ -153,9 +160,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	input.OptionLabels = source.labels
 	input.Holds = source.holds
 	input.TreeNode = node
-	if t.narrow != nil {
-		input.NarrowsFor = t.narrow.user
-	}
+	input.NarrowsFor = t.narrowed.User()
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TreeSelect: tree})
 
 	return component, []bind.Input{input}, err

@@ -71,7 +71,7 @@ func leadTypes() []*form.MorphToSelectType {
 	return []*form.MorphToSelectType{
 		form.NewMorphToSelectType[models.Post]("title"),
 		form.NewMorphToSelectType[models.Meetup]("title").
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+			Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 				return query.WhereNull("cancelled_at")
 			}),
 	}

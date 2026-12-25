@@ -192,7 +192,7 @@ func Meetups() *Resource[models.Meetup] {
 									form.NewOptionGroup("Hands-on").EnumOptions(models.LevelBeginner, models.LevelIntermediate),
 									form.NewOptionGroup("Deep dives").EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
 								).
-								DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }).
+								DisabledOptionsFunc(func(_ context.Context, level string) bool { return level == string(models.LevelMasterclass) }).
 								Default(models.LevelOpen),
 							form.NewSelect(&m.Languages).
 								Options(meetupLanguages...).
@@ -350,11 +350,11 @@ func meetupTable(m *models.Meetup) *table.Table {
 			FalseColor(schema.ColorGray).
 			Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")).
 			IconOnly().
-			URLFunc(func(m *models.Meetup) string {
+			URLFunc(func(_ context.Context, m *models.Meetup) (string, error) {
 				if !m.Online || m.StreamURL == nil {
-					return ""
+					return "", nil
 				}
-				return *m.StreamURL
+				return *m.StreamURL, nil
 			}).
 			OpenURLInNewTab().
 			Summarize(table.NewCount().Icons()).
@@ -414,7 +414,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Label("Upcoming").
 			Toggle().
 			Default().
-			QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+			Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 				return query.WhereGe("starts_at", time.Now())
 			}),
 		// Two nights in one city share its readers, so an organizer looks
@@ -434,7 +434,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// Organisers spread the nights over the month, and drag one to the
 		// day that the venue has free.
 		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
-		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
+		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).OrderFunc(nextOccurrence))
 }
 
 // The sponsors' share of a meetup's seats: half of them, or all.
@@ -482,7 +482,7 @@ func nearForm(n *Near) *form.Form {
 
 // The meetups whose venue is in the square that reaches n.Km to each side of
 // the place.
-func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User, n *Near) *model.Builder[models.Meetup] {
+func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User, n *Near) (*model.Builder[models.Meetup], error) {
 	// A degree of latitude is 111.32 km, and one of longitude narrows toward
 	// the poles.
 	north := float64(n.Km) / 111.32
@@ -494,7 +494,7 @@ func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User
 			WhereLe("location->lat", n.Place.Lat+north).
 			WhereGe("location->lng", n.Place.Lng-east).
 			WhereLe("location->lng", n.Place.Lng+east)
-	})
+	}), nil
 }
 
 // Guest speakers have no account. The organisers drag them into the order they take the stage.

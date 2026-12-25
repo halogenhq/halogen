@@ -12,8 +12,8 @@ import (
 	"demo/models"
 )
 
-func searchPosts(q *model.Builder[models.Post], _ string) *model.Builder[models.Post] {
-	return q.With("user", "category")
+func searchPosts(_ context.Context, q *model.Builder[models.Post], _ string) (*model.Builder[models.Post], error) {
+	return q.With("user", "category"), nil
 }
 
 func searchPostDetails(ctx context.Context, post *models.Post) []halogen.GlobalSearchDetail {
@@ -27,8 +27,8 @@ func searchPostDetails(ctx context.Context, post *models.Post) []halogen.GlobalS
 	}
 }
 
-func searchMeetups(q *model.Builder[models.Meetup], _ string) *model.Builder[models.Meetup] {
-	return q.With("venue")
+func searchMeetups(_ context.Context, q *model.Builder[models.Meetup], _ string) (*model.Builder[models.Meetup], error) {
+	return q.With("venue"), nil
 }
 
 func searchMeetupDetails(ctx context.Context, m *models.Meetup) []halogen.GlobalSearchDetail {

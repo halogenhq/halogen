@@ -148,7 +148,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 		return entries.New(
 			entries.NewTextEntry(&s.Title).
 				Copyable().
-				URLFunc(func(s *article) string { return "/blog/" + s.Slug }).
+				URLFunc(func(_ context.Context, s *article) (string, error) { return "/blog/" + s.Slug, nil }).
 				OpenURLInNewTab(),
 			entries.NewTextEntry(&s.Status).
 				Badge().

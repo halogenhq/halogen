@@ -48,8 +48,8 @@ func Drafts() *Resource[models.Post] {
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		// The writer's own posts that aren't out yet. A published post
 		// belongs to the editors, in /admin.
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-			return query.WhereEq("user_id", user.ID).WhereEq("published", false)
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+			return query.WhereEq("user_id", user.ID).WhereEq("published", false), nil
 		}).
 		BeforeCreate(capDrafts).
 		AfterCreate(uniqueSlug).

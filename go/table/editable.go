@@ -50,7 +50,7 @@ func (e *editable[Self]) WithoutOptimistic() Self {
 	return e.self
 }
 
-func (e *editable[Self]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(ctx context.Context, record any) *schema.CellState, *bool, error) {
+func (e *editable[Self]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, cellState, *bool, error) {
 	var optimistic *bool
 	if e.withoutOptimistic {
 		optimistic = new(true)
@@ -63,11 +63,11 @@ func (e *editable[Self]) bindEditable(probe *bind.Probe, column string, editable
 	}
 	disabled := e.disabled
 	editable.Disabled = disabled
-	cell := func(_ context.Context, record any) *schema.CellState {
+	cell := func(_ context.Context, record any) (*schema.CellState, error) {
 		if !disabled(record) {
-			return nil
+			return nil, nil
 		}
-		return &schema.CellState{Disabled: new(true)}
+		return &schema.CellState{Disabled: new(true)}, nil
 	}
 
 	return editable, cell, optimistic, nil
@@ -181,7 +181,7 @@ type SelectColumn struct {
 	relationship                 func(*bind.Probe, bind.Field) (*bind.CellRelationship, error)
 	choices                      []schema.SelectOption
 	choiceKeys                   messages.Labels
-	disabledOptions              func(value string) bool
+	disabledOptions              func(ctx context.Context, value string) bool
 	searchableOptions            bool
 	placeholder                  string
 	withoutSelectablePlaceholder bool
@@ -216,8 +216,10 @@ func (c *SelectColumn) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E)
 }
 
 // DisabledOptionsFunc shows each option whose value disabled reports
-// without letting the user choose it, which a write refuses too.
-func (c *SelectColumn) DisabledOptionsFunc(disabled func(value string) bool) *SelectColumn {
+// without letting the user choose it, which a write refuses too. The panel
+// asks it on each request, with the request's ctx, which carries its user
+// and locale.
+func (c *SelectColumn) DisabledOptionsFunc(disabled func(ctx context.Context, value string) bool) *SelectColumn {
 	c.disabledOptions = disabled
 
 	return c
@@ -285,9 +287,6 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 			problems = append(problems, fmt.Errorf("the %s select column has two options with the value %q: keep one", name, option.Value))
 		}
 		values = append(values, option.Value)
-		if c.disabledOptions != nil && c.disabledOptions(option.Value) {
-			selectColumn.DisabledOptions = append(selectColumn.DisabledOptions, option.Value)
-		}
 	}
 	clears := nullable && !c.withoutSelectablePlaceholder
 	if nullable {
@@ -302,8 +301,13 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.withoutSelectablePlaceholder {
 		selectColumn.WithoutSelectablePlaceholder = new(true)
 	}
-	writable := slices.DeleteFunc(values, func(value string) bool { return slices.Contains(selectColumn.DisabledOptions, value) })
-	editable, cell, optimistic, err := c.bindEditable(probe, name, bind.Editable{Options: writable, Clears: clears, Choice: true})
+	written := bind.Editable{Options: values, Clears: clears, Choice: true}
+	if disabled := c.disabledOptions; disabled != nil {
+		written.DisabledOptions = func(ctx context.Context) []string {
+			return slices.DeleteFunc(slices.Clone(values), func(value string) bool { return !disabled(ctx, value) })
+		}
+	}
+	editable, cell, optimistic, err := c.bindEditable(probe, name, written)
 	problems = append(problems, err)
 	swatch, err := c.swatch.state(probe, name)
 	problems = append(problems, err)
@@ -323,7 +327,7 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &selectColumn.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}, options: c.choiceKeys}, errors.Join(problems...)
 }
 
-type cellState = func(ctx context.Context, record any) *schema.CellState
+type cellState = func(ctx context.Context, record any) (*schema.CellState, error)
 
 func withSwatch(cell, swatch cellState) cellState {
 	if swatch == nil {
@@ -333,16 +337,23 @@ func withSwatch(cell, swatch cellState) cellState {
 		return swatch
 	}
 
-	return func(ctx context.Context, record any) *schema.CellState {
-		state, color := cell(ctx, record), swatch(ctx, record)
+	return func(ctx context.Context, record any) (*schema.CellState, error) {
+		state, err := cell(ctx, record)
+		if err != nil {
+			return nil, err
+		}
+		color, err := swatch(ctx, record)
+		if err != nil {
+			return nil, err
+		}
 		if state != nil && color != nil {
 			state.Color = color.Color
 		}
 		if state == nil {
-			return color
+			return color, nil
 		}
 
-		return state
+		return state, nil
 	}
 }
 

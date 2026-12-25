@@ -38,7 +38,7 @@ func CustomerOrdersFilter() *table.FormQueryFilter[CustomerOrders] {
 	}).Label("Orders of a customer").QueryFunc(customerOrders)
 }
 
-func customerOrders(_ context.Context, query *model.Builder[models.Order], _ *models.User, o *CustomerOrders) *model.Builder[models.Order] {
+func customerOrders(_ context.Context, query *model.Builder[models.Order], _ *models.User, o *CustomerOrders) (*model.Builder[models.Order], error) {
 	if o.CustomerID != nil {
 		query = query.WhereEq("customer_id", *o.CustomerID)
 	}
@@ -46,7 +46,7 @@ func customerOrders(_ context.Context, query *model.Builder[models.Order], _ *mo
 		query = query.WhereGe("total", *o.MinTotal)
 	}
 
-	return query
+	return query, nil
 }
 
 //#endregion tables/filters/form-relationship

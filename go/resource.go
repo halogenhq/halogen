@@ -140,7 +140,7 @@ type resource struct {
 	parentType          reflect.Type
 	badge               func(ctx context.Context) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, title string) (bind.Table, error)
-	query               func(ctx context.Context, query rows.Rows) rows.Rows
+	narrowed            bind.Narrowed
 	owner               func(probe *bind.Probe) (tenantOwner, error)
 	shared              bool
 	subscription        *bool
@@ -368,18 +368,33 @@ func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
 	return r
 }
 
-// QueryFunc sets the resource's scope: the query that every read and write
-// of its records keeps to, which narrow returns from the resource's query
-// for the request on ctx and its user, such as the posts that a writer
-// wrote:
+// Scope keeps every read and write of the resource's records to those that
+// scope keeps, such as the posts of one kind:
 //
-//	resource.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.Where("author_id", "=", user.ID)
+//	resource.Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
+//		return query.WhereNull("imported_at")
 //	})
 //
-// A record outside the scope is a 404, as if it didn't exist.
-func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
-	r.engine.query = bind.NarrowedFor(narrow)
+// A record outside it is a 404, as if it didn't exist. Give what depends on
+// the request or its user to QueryFunc, which narrows the records further.
+func (r *Resource[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *Resource[M, U] {
+	r.engine.narrowed.Scope = bind.ScopeOf(scope)
+
+	return r
+}
+
+// QueryFunc keeps every read and write of the resource's records to the
+// query that narrow returns from the resource's query for the request on
+// ctx and its user, such as the posts that a writer wrote:
+//
+//	resource.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
+//	})
+//
+// A record outside it is a 404, as if it didn't exist, and an error fails
+// the read or the write.
+func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Resource[M, U] {
+	r.engine.narrowed.Query = bind.QueryOf(narrow)
 
 	return r
 }
@@ -1288,10 +1303,10 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 	model, user := r.model.Type(), r.users.Type()
 	for _, filter := range table.Filters {
 		if filter.WithoutQuery {
-			problems = append(problems, filter.Site.At(fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with QueryFunc", filter.Name)))
+			problems = append(problems, filter.Site.At(fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with Scope or QueryFunc", filter.Name)))
 		}
-		if filter.Query != nil {
-			problems = append(problems, filter.Site.At(filter.Query.Check("its table's "+filter.Name+" filter", model, user)))
+		for _, callback := range filter.Callbacks {
+			problems = append(problems, filter.Site.At(callback.Check("its table's "+filter.Name+" filter", model, user)))
 		}
 		problems = append(problems, filterFormProblems(filter, user)...)
 		if filter.LoadOptions != nil && filter.LoadOptionsUser != user {
@@ -1299,8 +1314,8 @@ func (r *resource) callbackProblems(table bind.Table) []error {
 		}
 	}
 	for _, tab := range table.Tabs {
-		if tab.Query != nil {
-			problems = append(problems, tab.Site.At(tab.Query.Check("its table's "+tab.Name+" tab", model, user)))
+		for _, callback := range tab.Callbacks {
+			problems = append(problems, tab.Site.At(callback.Check("its table's "+tab.Name+" tab", model, user)))
 		}
 	}
 	if board := table.Board; board != nil && board.Callback != nil && (board.Callback.Model != model || board.Callback.User != user) {
@@ -1497,11 +1512,8 @@ func (r *resource) narrow(ctx context.Context, builder rows.Rows) rows.Rows {
 		// Tenants own the records, and ctx is under none of them.
 		builder = builder.WhereRaw("1 = 0")
 	}
-	if r.query != nil {
-		builder = r.query(ctx, builder)
-	}
 
-	return builder
+	return r.narrowed.Apply(ctx, builder)
 }
 
 func (r *resource) tableQuery(req *web.Request) (schema.TableQuery, error) {

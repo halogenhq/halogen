@@ -54,7 +54,7 @@ These options connect the resource to your data and say who may use it:
 | [Another source](../resources/custom-data-sources.md) | `store` | `NewStoreResource` | `$recordStore` | Read and save records that aren't in your database. |
 | [Policy](../users/policies.md) | `policy` | `Policy` | The model's policy | Decide who may see and change the records. |
 | [User](../users/authorization.md) | `user` | `For` | The user model | Name the user model. :rust[The default is `crate::models::User`.]:php[It is the model of the panel's guard.] |
-| [Scope](../users/authorization.md#scoping) | `query()` | `QueryFunc` | `query` | Choose the records that each user reaches. |
+| [Scope](../users/authorization.md#scoping) | `query()` | `Scope`, `QueryFunc` | `query` | Choose the records that each user reaches. |
 | [Same scope elsewhere](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | `ScopedQuery` | `scopedQuery` | Call it to start a query of your own from those records. |
 | [Trash](../resources/deleting-records.md) | `soft_deletes` | `SoftDeletes` | The model's `SoftDeletes` | Keep deleted records so that they can be restored. |
 | [All columns](../production/security.md#sending-whole-records) | `without_projection` | `WithoutProjection` |  | Send whole records to the browser. |

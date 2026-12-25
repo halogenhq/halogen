@@ -214,10 +214,11 @@ func (c *IconColumn) IconFunc[M any](icon func(record *M) schema.Icon) *IconColu
 
 // URLFunc links each record's icon to the URL that url returns for it, in
 // place of the row's link, or to none for "" or a URL that isn't safe to
-// follow. The list runs it on the server, for each row.
-func (c *IconColumn) URLFunc[M any](url func(record *M) string) *IconColumn {
+// follow. The list runs it on the server, for each row, and an error
+// fails the list.
+func (c *IconColumn) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url = func(record any) string { return url(rows.As[M](record)) }
+	c.cells.url = urlOver(url)
 
 	return c
 }

@@ -59,11 +59,11 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		// An admin puts back a member's name or email that a mistaken edit changed.
 		Restorable().
-		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) (*model.Builder[models.User], error) {
 			if user.Role.IsWriter() {
-				return query.Where("id", "=", user.ID)
+				return query.Where("id", "=", user.ID), nil
 			}
-			return query
+			return query, nil
 		}).
 		Policy(Policy[models.User]{
 			Owner:   "UserPolicy",
@@ -194,7 +194,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
-					QueryFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
+					OrderFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
 						if direction == table.SortDirectionDesc {
 							return query.OrderByCountDesc("posts_this_quarter")
 						}
@@ -202,7 +202,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					})).
 				EmptyStateHeading("No posts this quarter yet")
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+		Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
 		})
 }
@@ -357,7 +357,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		// A published post awaits no review. An editor narrows the drafts by
 		// author, section and stage in the posts' own table as they hand them
 		// out.
-		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		HeaderActions(action.NewAssociateAction().PickFromTable().Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())

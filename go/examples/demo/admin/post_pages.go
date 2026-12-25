@@ -59,10 +59,10 @@ func postHeading(text string) func(context.Context, halogen.RecordLessPage, *mod
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
 	return posts.Clone().Slug("archived-posts").PluralModelLabel(i18n.LabelOf("archived posts")).NavigationLabel(i18n.LabelOf("Archived posts")).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Published more than 90 days ago")).
 		Table(postsTable).IndexHeaderActions().
-		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) (*model.Builder[models.Post], error) {
 			if u.Role.IsWriter() {
 				q = q.WhereEq("user_id", u.ID)
 			}
-			return q.WhereEq("published", true).Where("published_at", "<", time.Now().AddDate(0, 0, -90))
+			return q.WhereEq("published", true).Where("published_at", "<", time.Now().AddDate(0, 0, -90)), nil
 		})
 }

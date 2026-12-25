@@ -72,7 +72,7 @@ func CarrierDeliversForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.Status).
 			EnumOptions(models.OrderStatuses...).
-			DisabledOptionsFunc(func(value string) bool {
+			DisabledOptionsFunc(func(_ context.Context, value string) bool {
 				return value == string(models.OrderStatusDelivered)
 			}),
 	)

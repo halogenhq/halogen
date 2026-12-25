@@ -98,19 +98,30 @@ func (p *picker[Self]) SearchColumns(columns ...string) Self {
 	return p.self
 }
 
-// QueryFunc narrows the records that the picker offers, and that a run may
-// link, to those of the query that narrow returns from the related
-// resource's scope, for the user, such as the drafts alone:
+// Scope keeps the records that the picker offers, and that a run may link,
+// to those that scope keeps of the related resource's, such as the drafts
+// alone:
 //
-//	action.NewAssociateAction().QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
-//		return query.Where("published", "=", false)
+//	action.NewAssociateAction().Scope(models.Drafts)
+//
+// The manager checks R against its related model when the panel registers.
+func (p *picker[Self]) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) Self {
+	p.picked.Narrowed.Scope = bind.ScopeOf(scope)
+
+	return p.self
+}
+
+// QueryFunc narrows the records as Scope does, for the request on ctx and
+// its user:
+//
+//	action.NewAssociateAction().QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+//		return query.WhereEq("author_id", user.ID), nil
 //	})
 //
 // The manager checks R against its related model and U against the panel's
 // user when the panel registers.
-func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) Self {
-	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
-	p.picked.Narrow = bind.NarrowedFor(narrow)
+func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) Self {
+	p.picked.Narrowed.Query = bind.QueryOf(narrow)
 
 	return p.self
 }

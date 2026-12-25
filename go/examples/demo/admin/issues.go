@@ -86,7 +86,7 @@ func Issues() *Resource[models.Issue] {
 							form.NewMorphToSelectType[models.Post]("title").Label("Post").TableSelect(),
 							form.NewMorphToSelectType[models.Meetup]("title").
 								Label("Meetup").
-								QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+								Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 									return query.WhereNull("cancelled_at")
 								}).
 								OptionDescriptionFunc(meetupTime),
@@ -129,7 +129,7 @@ func Issues() *Resource[models.Issue] {
 						// choose it.
 						form.NewRadio(&i.Status).
 							Options(issueStatuses...).
-							DisabledOptionsFunc(func(status string) bool { return status == string(models.IssueStatusSent) }).
+							DisabledOptionsFunc(func(_ context.Context, status string) bool { return status == string(models.IssueStatusSent) }).
 							Inline().
 							Required().
 							Default(models.IssueStatusDraft),

@@ -140,7 +140,7 @@ You may show a small square of color before the value of each row. Return the co
 
 Your function receives the record. If it returns :rust[`None`]:go[`""`]:php[`null`], the row has no square. On a card, the square takes the place of the column's label.
 
-If the color comes from a related record, such as the category of a product, load that record in the resource's :rust[`query`]:go[`QueryFunc`]:php[`query`].
+If the color comes from a related record, such as the category of a product, load that record in the resource's :rust[`query`]:go[`Scope`]:php[`query`].
 
 ### Disabling a choice
 
@@ -153,6 +153,10 @@ An order may have to ship through an action that also records the date. To show 
 ::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/select-column-5]{meta='title="app/Admin/OrderResource.php"'}
 
 The server refuses the choice too.
+
+:::go
+Your function runs for each request. You may read the user from its context, so you may disable a choice for some people only.
+:::
 
 :::php
 If the disabled choices depend on the user, pass a closure to `disabledOptionsUsing`. It receives each value and returns `true` for the ones to disable.
@@ -202,7 +206,7 @@ The select offers the records that the category resource lists. They load when t
 - the user needs its :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] ability
 - the form needs a [relationship select](../forms/relationship-select.md) for the same value
 
-You can't add choices of your own to this select or disable some of them. If only some categories fit, limit them on the form's select with :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. :rust[The column still lists the others, but the server refuses them.]:go[The column still lists the others, but the server refuses them.]:php[The column then lists the same ones.]
+You can't add choices of your own to this select or disable some of them. If only some categories fit, limit them on the form's select with :rust[`query_with`]:go[`Scope`]:php[`queryUsing`]. :rust[The column still lists the others, but the server refuses them.]:go[The column still lists the others, but the server refuses them.]:php[The column then lists the same ones.]
 
 ## Text inputs [#text-input-column]
 

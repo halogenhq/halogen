@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -322,11 +321,8 @@ type Picker struct {
 	TableSelect     bool
 	SearchColumns   []string
 	AllowDuplicates bool
-	// Related and User are the model and the user that Narrow takes, nil
-	// without it.
-	Related, User reflect.Type
-	// Narrow narrows a query of Related's for the user on ctx.
-	Narrow func(ctx context.Context, query rows.Rows) rows.Rows
+	// Narrowed is what the picker keeps of the related records.
+	Narrowed Narrowed
 }
 
 // Denied is what an action that the policy denies shows on a record.

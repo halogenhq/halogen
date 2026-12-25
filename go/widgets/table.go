@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -60,12 +59,12 @@ func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
 	return t
 }
 
-// QueryFunc narrows the records to those that narrow keeps of the
-// resource's records for the user, such as the pending comments alone. The
-// table's search, filters and sort apply within them. The function reads
-// what it needs of the widget's Context through its closure.
-func (t *TableWidget[M]) QueryFunc(narrow func(query *model.Builder[M]) *model.Builder[M]) *TableWidget[M] {
-	t.defaults.Narrow = func(query rows.Rows) rows.Rows { return query.Scope(rows.Narrowed(narrow)) }
+// Scope keeps the widget to the records that scope keeps of the resource's
+// for the user, such as the pending comments alone. The table's search,
+// filters and sort apply within them. The function reads what it needs of
+// the widget's Context through its closure.
+func (t *TableWidget[M]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]) *TableWidget[M] {
+	t.defaults.Scope = bind.ScopeOf(scope)
 
 	return t
 }

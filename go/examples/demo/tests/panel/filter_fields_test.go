@@ -34,14 +34,14 @@ type paidFor struct {
 func TestAFilterLeavesOutTheFieldsThatItsUserMayNotSee(t *testing.T) {
 	paid := table.NewFormQueryFilter("paid", func(i *paidFor) *form.Form {
 		return form.New(form.NewTextInput(&i.Least).VisibleFor(policies.ViewFee), form.NewTextInput(&i.Slug))
-	}).QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User, i *paidFor) *model.Builder[models.Post] {
+	}).QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User, i *paidFor) (*model.Builder[models.Post], error) {
 		if i.Least != nil {
 			query = query.WhereGe("fee", *i.Least)
 		}
 		if i.Slug != nil {
 			query = query.WhereEq("slug", *i.Slug)
 		}
-		return query
+		return query, nil
 	}).IndicatorsFunc(func(_ context.Context, i *paidFor) []*table.Indicator {
 		if i.Least == nil {
 			return nil

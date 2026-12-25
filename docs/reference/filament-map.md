@@ -156,7 +156,7 @@ A panel for several stores or teams uses these names. [Tenancy](../users/tenancy
 | `form` | :rust[`form`]:go[`Form`]:php[`form`] |
 | `table` | :rust[`table`]:go[`Table`]:php[`table`] |
 | `infolist` | :rust[`infolist`]:go[`Infolist`]:php[`infolist`] |
-| `getEloquentQuery` | :rust[`query`]:go[`QueryFunc`]:php[`query`] |
+| `getEloquentQuery` | :rust[`query`]:go[`Scope`, `QueryFunc`]:php[`query`] |
 | `getRelations` | :rust[`relation_managers`]:go[`RelationManagers`]:php[`relationManagers`] |
 | `getPages` | :rust[A resource has all of its pages. You may [leave some out](../resources/index.md#leaving-out-pages).]:go[A resource has all of its pages. You may [leave some out](../resources/index.md#leaving-out-pages).]:php[A resource has all of its pages. You may [leave some out](../resources/index.md#leaving-out-pages) with `hasCreatePage`, `hasEditPage` and `hasViewPage`.] |
 | `ManageRecords` | :rust[`simple`]:go[`Simple`]:php[`isSimple`] |
@@ -268,9 +268,9 @@ These methods decide which records a table shows and in which order:
 | `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`], with `search_columns[name]` in the address |
 | `searchUsing`, `Scout` | :rust[`search_mode`, `SearchMode::FullText`, `SearchMode::Trigram`, `search_with`, `search_engine`]:go[`SearchMode`, `SearchModeFullText`, `SearchModeTrigram`, `SearchFunc`]:php[`searchMode`, `SearchMode::FullText`, `SearchMode::Trigram`, `searchUsing`, `searchEngine`] |
 | `defaultSort` | :rust[`default_sort_by`, `Sort::desc`]:go[`DefaultSort`]:php[`defaultSort`, `defaultSortBy`] |
-| `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `QueryFunc`, `DefaultSortBy`]:php[`Sort::using`] |
+| `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `OrderFunc`, `DefaultSortBy`]:php[`Sort::using`] |
 | `groups`, `defaultGroup` | :rust[`groups`, `Group`, `labels`, `default_group`]:go[`Groups`, `NewGroup`, `Labels`, `DefaultGroup`]:php[`groups`, `Group`, `labels`, `defaultGroup`] |
-| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
+| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `Scope`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
 | `paginated`, `paginationMode` | :rust[`paginated`, `cursor_paginate`, `simple_paginate`]:go[`Paginated`, `CursorPaginate`, `SimplePaginate`]:php[`paginated`, `cursorPaginate`, `simplePaginate`] |
 | `maxSelectableRecords`, `selectCurrentPageOnly` | :rust[`max_selectable_records`, `select_current_page_only`]:go[`MaxSelectableRecords`, `SelectCurrentPageOnly`]:php[`maxSelectableRecords`, `selectCurrentPageOnly`] |
 | `poll('10s')` | :rust[`poll(Duration::from_secs(10))`]:go[`Poll(10 * time.Second)`]:php[`poll(10)`] |
@@ -290,7 +290,7 @@ These filters narrow a table:
 | `SelectFilter`, `relationship` | :rust[`SelectFilter::relationship`]:go[`NewRelationshipSelectFilter`]:php[`SelectFilter::relationship`] |
 | A range of dates | :rust[`DateFilter`]:go[`NewDateFilter`]:php[`DateFilter`] |
 | `TrashedFilter` | :rust[`TrashedFilter`]:go[`NewTrashedFilter`]:php[`TrashedFilter`] |
-| `Filter`, `query` | :rust[`QueryFilter`, `query_with`]:go[`NewQueryFilter`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
+| `Filter`, `query` | :rust[`QueryFilter`, `query_with`]:go[`NewQueryFilter`, `Scope`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
 | `QueryBuilder`, `constraints` | :rust[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`]:go[`NewQueryBuilder`, `Constraints`, `NewTextConstraint`, `NewNumberConstraint`]:php[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`] |
 | `filtersLayout`, `deferFilters` | :rust[`filters_layout`, `FiltersLayout::AboveContent`, `defer_filters`]:go[`FiltersLayout`, `FiltersLayoutAboveContent`, `DeferFilters`]:php[`filtersLayout`, `FiltersLayout::AboveContent`, `deferFilters`] |
 

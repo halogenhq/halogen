@@ -488,10 +488,10 @@ func (c *TextColumn) PeekFunc[M any](choose func(p *M) *entries.Peek) *TextColum
 // place of the row's link, or to none for "" or a URL that isn't safe to
 // follow. The list runs it on the server, for each row. A URL into the
 // panel opens as a visit of the panel, and any other in place of it, unless
-// OpenURLInNewTab.
-func (c *TextColumn) URLFunc[M any](url func(record *M) string) *TextColumn {
+// OpenURLInNewTab. An error fails the list.
+func (c *TextColumn) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url, c.toRelated = func(record any) string { return url(rows.As[M](record)) }, false
+	c.cells.url, c.toRelated = urlOver(url), false
 
 	return c
 }

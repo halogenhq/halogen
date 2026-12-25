@@ -3,6 +3,7 @@ package comments
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -68,7 +70,7 @@ func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client 
 // They belong to the title whose ID is 1.
 func forgeSections(r *Resource[models.Category]) *Resource[models.Category] {
 	return r.Policy(open[models.Category]()).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+		Scope(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 			return query.WhereEq("publication_id", 1)
 		})
 }
@@ -219,7 +221,7 @@ func TestACountAndASparklineEntryReadTheRelatedResourcesRecordsForItsUser(t *tes
 			Update: func(*meetup) auth.Ability[models.User] { return everyone() },
 			Delete: func(*meetup) auth.Ability[models.User] { return everyone() },
 		}).
-		QueryFunc(func(_ context.Context, query *model.Builder[meetup], _ *models.User) *model.Builder[meetup] {
+		Scope(func(query *model.Builder[meetup]) *model.Builder[meetup] {
 			return query.WhereEq("online", false)
 		}).
 		Table(func(m *meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
@@ -250,16 +252,16 @@ func TestACountAndASparklineEntryReadTheRelatedResourcesRecordsForItsUser(t *tes
 func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Slug)).
-				SearchFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User, search string) *model.Builder[models.Post] {
-					return query.WhereEq("slug", search)
+				SearchFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User, search string) (*model.Builder[models.Post], error) {
+					return query.WhereEq("slug", search), nil
 				}).
 				DefaultSortBy(table.NewNamedSort("shortest_title", table.SortDirectionAsc).
-					QueryFunc(func(query *model.Builder[models.Post], direction table.SortDirection) *model.Builder[models.Post] {
+					OrderFunc(func(query *model.Builder[models.Post], direction table.SortDirection) *model.Builder[models.Post] {
 						if direction == table.SortDirectionDesc {
 							return query.OrderByRaw("length(title) desc")
 						}
@@ -301,11 +303,11 @@ func TestARowLinksToTheSafeURLThatItsTableGives(t *testing.T) {
 		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Slug).Searchable()).
-				RecordURLFunc(func(p *models.Post) string {
+				RecordURLFunc(func(_ context.Context, p *models.Post) (string, error) {
 					if p.Featured {
-						return "javascript:alert(1)"
+						return "javascript:alert(1)", nil
 					}
-					return "/blog/" + p.Slug
+					return "/blog/" + p.Slug, nil
 				})
 		})
 	client := fixture(t, posts)
@@ -399,14 +401,14 @@ func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Searchable(table.NewRelatedSearch(&p.User, "email")).
 				Filters(table.NewRelationshipSelectFilter(&p.User, "name").
-					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 						return query.WhereEq("role", models.RoleAuthor)
 					}))
 		})
@@ -441,6 +443,57 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 		AssertProp("records.total", float64(0))
 }
 
+func TestAScopeAndAQueryFuncBothNarrowAResource(t *testing.T) {
+	client := fixture(t, panels.NewResource[models.Post]().
+		Policy(open[models.Post]()).
+		Scope(func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
+			return query.WhereEq("publication_id", 1).OrWhere("publication_id", "=", 2)
+		}).
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) (*model.Builder[models.Post], error) {
+			return query.WhereEq("user_id", user.ID), nil
+		}).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
+	author, err := model.Query[models.User]().WhereEq("role", models.RoleAuthor).OrderBy("id").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := model.Query[models.Post]().WhereEq("user_id", author.ID).WhereIn("publication_id", []int64{1, 2}).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&author).WithoutRedirects().Get("/fixture/posts").AssertOK().AssertProp("records.total", float64(own))
+}
+
+func away[M any](context.Context, *model.Builder[M], *models.User) (*model.Builder[M], error) {
+	return nil, web.Errorf(http.StatusServiceUnavailable, "The archive is away.")
+}
+
+func TestAnErrorOfAQueryFuncAnswersWhateverReadsItsQuery(t *testing.T) {
+	client := fixture(t,
+		forgeSections(panels.NewResource[models.Category]()).
+			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }),
+		panels.NewResource[models.Comment]().Policy(open[models.Comment]()).QueryFunc(away[models.Comment]).
+			Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.AuthorName)) }),
+		panels.NewResource[models.Post]().Policy(open[models.Post]()).
+			Table(func(p *models.Post) *table.Table {
+				return table.New(table.NewTextColumn(&p.Title)).
+					Tabs(table.NewTab("all"), table.NewTab("away").QueryFunc(away[models.Post])).
+					Filters(table.NewQueryFilter("away").QueryFunc(away[models.Post]))
+			}).
+			Form(func(p *models.Post) *form.Form {
+				return form.New(
+					form.NewTextInput(&p.Title).Required(),
+					form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").QueryFunc(away[models.Category]).Required(),
+				)
+			}),
+	)
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	editor.Get("/fixture/posts").AssertOK()
+	for _, path := range []string{"/fixture/comments", "/fixture/posts?tab=away", "/fixture/posts?filter[away]=1", "/fixture/posts/fields/category_id/options"} {
+		editor.Get(path).AssertStatus(http.StatusServiceUnavailable)
+	}
+}
+
 func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
@@ -453,16 +506,16 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 		Policy(policy).
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+		Scope(func(query *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 			return query.WhereEq("status", models.CommentStatusApproved).OrWhere("status", "=", models.CommentStatusSpam)
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(table.NewTextColumn(&c.AuthorName)).
-				SearchFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User, search string) *model.Builder[models.Comment] {
-					return query.WhereEq("author_name", search).OrWhere("author_email", "=", search)
+				SearchFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User, search string) (*model.Builder[models.Comment], error) {
+					return query.WhereEq("author_name", search).OrWhere("author_email", "=", search), nil
 				}).
 				Tabs(table.NewTab("all"), table.NewTab("flagged").
-					QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+					Scope(func(query *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 						return query.WhereEq("status", models.CommentStatusSpam).OrWhere("ip_address", "=", flagged)
 					}))
 		})

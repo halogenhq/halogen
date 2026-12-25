@@ -224,7 +224,7 @@ The page uses the table of the product resource. You may choose the `columns`, n
 :::
 
 :::go
-The page shows the table of the product resource as a widget below the form. You may choose the `Columns`, narrow the records with `QueryFunc` and set a `DefaultSort`. The rows have no actions unless you turn them on with `RecordActions`. Users who may not list products don't see it.
+The page shows the table of the product resource as a widget below the form. You may choose the `Columns`, narrow the records with `Scope` and set a `DefaultSort`. The rows have no actions unless you turn them on with `RecordActions`. Users who may not list products don't see it.
 :::
 
 :::php

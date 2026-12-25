@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 
@@ -26,7 +27,7 @@ func editableColumns(t testing.TB) []conformance.Parts {
 				table.NewCheckboxColumn(&p.Published).WithoutOptimistic(),
 				table.NewSelectColumn(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("published", "Published"), form.Option("archived", "Archived")).
-					DisabledOptionsFunc(func(value string) bool { return value == "archived" }).
+					DisabledOptionsFunc(func(_ context.Context, value string) bool { return value == "archived" }).
 					Placeholder("No status"),
 				table.NewSelectColumn(&p.AuthorID).
 					Label("Author").

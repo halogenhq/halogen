@@ -31,8 +31,8 @@ func Orders() *Resource[models.Order] {
 			}
 		}).
 		//#region resources/global-search/4
-		ModifyGlobalSearchQueryFunc(func(query *model.Builder[models.Order], _ string) *model.Builder[models.Order] {
-			return query.With("customer")
+		ModifyGlobalSearchQueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ string) (*model.Builder[models.Order], error) {
+			return query.With("customer"), nil
 		}).
 		GlobalSearchResultDetailsFunc(func(_ context.Context, o *models.Order) []halogen.GlobalSearchDetail {
 			return []halogen.GlobalSearchDetail{

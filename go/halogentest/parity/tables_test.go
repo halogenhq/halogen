@@ -41,6 +41,10 @@ func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shown, err := bind.AdjustTable(t.Context(), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return schema.Resource{
 		Slug:                 "posts",
@@ -50,7 +54,7 @@ func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 		RecordRouteKeyName:   "id",
 		RecordTitleAttribute: new("title"),
 		Form:                 schema.Form{Components: []schema.Component{}},
-		Table:                bound.Schema,
+		Table:                shown,
 	}
 }
 
@@ -264,7 +268,7 @@ func cellLinks(t testing.TB) []conformance.Parts {
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
-				table.NewTextColumn(&p.Status).URLFunc(func(*post) string { return "" }).OpenURLInNewTab(),
+				table.NewTextColumn(&p.Status).URLFunc(func(_ context.Context, _ *post) (string, error) { return "", nil }).OpenURLInNewTab(),
 			)
 		}))},
 	}

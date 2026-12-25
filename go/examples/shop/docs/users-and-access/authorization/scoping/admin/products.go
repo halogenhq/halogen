@@ -26,11 +26,11 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) (*model.Builder[models.Product], error) {
 			if user.Role == models.RoleAdmin {
-				return query
+				return query, nil
 			}
-			return query.Where("status", "!=", models.ProductStatusArchived)
+			return query.Where("status", "!=", models.ProductStatusArchived), nil
 		}).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))

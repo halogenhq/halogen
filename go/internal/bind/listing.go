@@ -272,9 +272,7 @@ func Searches(ctx context.Context, q rows.Rows, table *Table, query schema.Table
 	capped := false
 	switch {
 	case query.Search != nil && table.SearchQuery != nil:
-		q = q.Scope(func(q rows.Rows) rows.Rows {
-			return table.SearchQuery.Narrow(ctx, q, *query.Search)
-		})
+		q = table.SearchQuery.Apply(ctx, q, *query.Search)
 	case query.Search != nil:
 		var err error
 		if q, capped, err = Search(ctx, q, table.Searched(), *query.Search); err != nil {
@@ -348,7 +346,11 @@ func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row sc
 	}
 	cells := map[string]*schema.CellState{}
 	for _, cell := range t.Cells {
-		if state := cell.State(ctx, record); state != nil {
+		state, err := cell.State(ctx, record)
+		if err != nil {
+			return err
+		}
+		if state != nil {
 			cells[cell.Name] = state
 		}
 	}

@@ -65,10 +65,10 @@ type globalSearch struct {
 	limit   *int
 	order   int
 	split   *bool
-	modify  func(query rows.Rows, text string) rows.Rows
+	modify  func(ctx context.Context, query rows.Rows, text string) rows.Rows
 	details func(ctx context.Context, record any) []GlobalSearchDetail
 	title   func(ctx context.Context, record any) string
-	url     func(record any) string
+	url     func(ctx context.Context, record any) (string, error)
 	actions func(ctx context.Context, record any) ([]GlobalSearchAction, error)
 	parent  bind.Relation
 }
@@ -137,13 +137,14 @@ func (r *Resource[M, U]) WithoutSplitGlobalSearchTerms() *Resource[M, U] {
 	return r
 }
 
-// ModifyGlobalSearchQueryFunc tunes the scoped query, for example to load
-// the relations that a result's details read.
-func (r *Resource[M, U]) ModifyGlobalSearchQueryFunc(modify func(*model.Builder[M], string) *model.Builder[M]) *Resource[M, U] {
+// ModifyGlobalSearchQueryFunc tunes the scoped query for the request on ctx
+// and the text that it searches for, for example to load the relations that
+// a result's details read.
+func (r *Resource[M, U]) ModifyGlobalSearchQueryFunc(modify func(ctx context.Context, query *model.Builder[M], search string) (*model.Builder[M], error)) *Resource[M, U] {
 	r.engine.search.modify = nil
 	if modify != nil {
-		r.engine.search.modify = func(query rows.Rows, text string) rows.Rows {
-			return query.Scope(rows.Narrowed(func(b *model.Builder[M]) *model.Builder[M] { return modify(b, text) }))
+		r.engine.search.modify = func(ctx context.Context, query rows.Rows, text string) rows.Rows {
+			return query.Scope(rows.NarrowedOr(func(b *model.Builder[M]) (*model.Builder[M], error) { return modify(ctx, b, text) }))
 		}
 	}
 	return r
@@ -166,8 +167,8 @@ func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(context.Context,
 }
 
 // GlobalSearchResultURLFunc replaces a result's link when it returns a URL.
-func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(*M) string) *Resource[M, U] {
-	r.engine.search.url = valueOver(link)
+func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(ctx context.Context, record *M) (string, error)) *Resource[M, U] {
+	r.engine.search.url = readOver(link)
 	return r
 }
 
@@ -266,7 +267,7 @@ func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecor
 		if s.modify == nil {
 			return b
 		}
-		return s.modify(b, text)
+		return s.modify(ctx, b, text)
 	}
 	limit := 10
 	if s.limit != nil {
@@ -318,7 +319,11 @@ func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchR
 	}
 	s := &r.search
 	if s.url != nil {
-		location = cmp.Or(s.url(record), location)
+		replaced, err := s.url(ctx, record)
+		if err != nil {
+			return nil, err
+		}
+		location = cmp.Or(replaced, location)
 	}
 	if !safeurl.IsSafe(location) {
 		laravel.Report(ctx, fmt.Errorf("halogen: %s returned an unsafe global search URL", r.labels.Slug))

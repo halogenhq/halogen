@@ -932,14 +932,14 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	}
 	title := field.Column
 	choices := bind.Choices{Model: m.of, Title: title, Search: picked.SearchColumns}
-	if picked.Narrow != nil {
-		if picked.Related != m.of.Type() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows a query of %s, but the manager's records are %s", picked.Related, m.of.Type())
-		}
-		if picked.User != m.declared.users.Type() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", picked.User.Name(), m.declared.users.Type().Name())
-		}
-		choices.Narrow = picked.Narrow
+	if err := picked.Narrowed.CheckRelated("the action", "the manager's", m.of.Type()); err != nil {
+		return bind.Records{}, err
+	}
+	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {
+		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", user.Name(), m.declared.users.Type().Name())
+	}
+	if picked.Narrowed.IsSet() {
+		choices.Narrow = picked.Narrowed.Apply
 	}
 
 	return bind.NewRecords(choices)
@@ -962,7 +962,7 @@ func (m *relationManager) boot(related *resource) error {
 	inner.labels, inner.activitySource = related.labels, related
 	inner.pluralSet, inner.navigationSet = related.pluralSet, related.navigationSet
 	inner.policy, inner.trash = related.policy, related.trash
-	inner.query = related.query
+	inner.narrowed = related.narrowed
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
 	if inner.lifecycle.replacedDelete == nil {

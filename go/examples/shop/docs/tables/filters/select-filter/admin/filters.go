@@ -124,7 +124,7 @@ func PreloadedCustomers(o *models.Order) *table.SelectFilter {
 // ShelfFilter offers the categories under another.
 func ShelfFilter(p *models.Product) *table.SelectFilter {
 	return table.NewRelationshipSelectFilter(&p.Category, "name").
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+		Scope(func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
 			return query.WhereNotNull("parent_id")
 		})
 }
@@ -153,9 +153,9 @@ func CustomerCountryFilter() *table.QuerySelectFilter {
 		Multiple().
 		SearchResultsFunc(countriesMatching).
 		OptionLabelsFunc(countryLabels).
-		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, countries []string) *model.Builder[models.Order] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, countries []string) (*model.Builder[models.Order], error) {
 			customers := model.Query[models.Customer]().WhereIn("country", countries).Select("id")
-			return query.WhereIn("customer_id", customers)
+			return query.WhereIn("customer_id", customers), nil
 		})
 }
 

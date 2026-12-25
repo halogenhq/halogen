@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Go: the `DisabledOptionsFunc` of a select, a radio, toggle buttons and a select column takes the request''s context and runs for each request, so it can depend on the user. A boolean select shows its disabled options too.'
+time: 2026-12-26T15:14:00.000000+07:00
