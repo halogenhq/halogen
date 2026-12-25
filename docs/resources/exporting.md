@@ -12,9 +12,9 @@ filament: Exporter
 
 ## Introduction
 
-An export downloads the records of a list as a file. It follows the search, filters and sort that your team has on the screen, so they get the records they see.
+An export downloads the records of a list as a file. It follows the search, filters and sort on the screen, so your team gets the records they see.
 
-Add :rust[`export`]:go[`Export`]:php[`export`] to a resource to show an **Export** button above its list:
+Use :rust[`export`]:go[`Export`]:php[`export`] on a resource to show an **Export** button above its list:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs" preview="The Export dialog over the products, with a checkbox for each column."'}
 
@@ -22,7 +22,7 @@ Add :rust[`export`]:go[`Export`]:php[`export`] to a resource to show an **Export
 
 ::include[../../php/examples/shop/docs/app/Exports/ProductResource.php#resources/exports/1]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, the file has the table's columns, except images. A dialog lets your team leave some out before they download it. A column with :rust[`toggleable_hidden_by_default`]:go[`ToggleableHiddenByDefault`]:php[`toggleableHiddenByDefault`] starts unchecked. If a user hides another column in the table, it stays checked in the dialog.
+By default, the file has the table's columns, except images. The dialog lets your team leave some out. A column with :rust[`toggleable_hidden_by_default`]:go[`ToggleableHiddenByDefault`]:php[`toggleableHiddenByDefault`] starts unchecked. If a user hides another column in the table, it stays checked in the dialog.
 
 :rust[If you [choose the list's header buttons](listing-records.md) yourself, add the export button to them using `add_export`.]:go[If you [choose the list's header buttons](listing-records.md) yourself, add the export button to them using `NewExportAction`.]:php[If you [choose the list's header buttons](listing-records.md) yourself, the export button comes after them. List `ExportAction::make()` to give it another place.]
 
@@ -49,20 +49,20 @@ php artisan make:halogen-exporter Product --generate
 :::
 
 :::rust
-The `--generate` option adds the model's columns that the table doesn't show. Without it, the export has the table's columns alone. Add `--xlsx` to write an Excel workbook in place of a CSV.
+The `--generate` option adds the model's columns that the table doesn't show. Without it, the export only has the table's columns. Add `--xlsx` to write an Excel workbook instead of a CSV.
 :::
 
 :::go
-The `--generate` option adds the model's columns. Without it, the export has the table's columns alone. Add `--xlsx` to offer an Excel workbook beside the CSV.
+The `--generate` option adds the model's columns. Without it, the export only has the table's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
 :::
 
 :::php
-The `--generate` option adds the columns of the database table that the list doesn't show. Without it, the export has the list's columns alone. Add `--xlsx` to offer an Excel workbook beside the CSV.
+The `--generate` option adds the columns of the database table that the list doesn't show. Without it, the export only has the list's columns. Add `--xlsx` to offer an Excel workbook beside the CSV.
 :::
 
 ## Adding and changing columns
 
-The table may not have everything your team needs in a file. You may add columns using :rust[`columns`]:go[`export.New`]:php[`Exporter::make`]. If a column has the name of a table column, it replaces that one:
+If the file needs more than the table shows, you may add columns using :rust[`columns`]:go[`export.New`]:php[`Exporter::make`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/2]{meta='title="src/admin/resources/products.rs"'}
 
@@ -70,17 +70,19 @@ The table may not have everything your team needs in a file. You may add columns
 
 ::include[../../php/examples/shop/docs/app/Exports/Columns/ProductResource.php#resources/exports/2]{meta='title="app/Admin/ProductResource.php"'}
 
-The table's columns come first, and the added ones follow in this order. Each takes a value from the record or, with :rust[`ExportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ExportColumn::relationship`], from a related record. These methods change how the value looks:
+The table's columns come first, and yours follow in this order. If yours has the same name as a table column, it replaces that one.
+
+A column takes its value from the record or, with :rust[`ExportColumn::relationship`]:go[`NewRelationshipColumn`]:php[`ExportColumn::relationship`], from a related record. These methods change how the value looks:
 
 - :rust[`label`]:go[`Label`]:php[`label`] sets the header.
 - :rust[`prefix`]:go[`Prefix`]:php[`prefix`] and :rust[`suffix`]:go[`Suffix`]:php[`suffix`] add text around the value.
 - :rust[`limit`]:go[`Limit`]:php[`limit`] shortens a long text and ends it with `...`.
 
-If a table column is hidden from some users with :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`], those users can't export it either.:rust[ A [translatable field](../panels/languages.md) becomes one column per language.]:go[ A [translatable field](../panels/languages.md) becomes one column per language.]
+If a table column is hidden from some users with :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`], those users can't export it either. A [translatable field](../panels/languages.md) becomes one column per language.
 
 ### Calculating a value
 
-You may write a value that no column holds using :rust[`state_with`]:go[`StateFunc`]:php[`stateUsing`]. The function receives the record. If a value is a list, such as a product's tags, :rust[`separator`]:go[`Separator`]:php[`separator`] sets the text between its items:
+You may calculate a value that no column holds using :rust[`state_with`]:go[`StateFunc`]:php[`stateUsing`], which receives the record. If a value is a list, such as a product's tags, :rust[`separator`]:go[`Separator`]:php[`separator`] sets the text between its items:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/state]{meta='title="src/admin/resources/products.rs"'}
 
@@ -91,14 +93,14 @@ You may write a value that no column holds using :rust[`state_with`]:go[`StateFu
 By default, the items are separated by a comma and a space.
 
 :::php
-A value may also have no column of the model behind it. Use `ExportColumn::computed` to give it a name and a function.
+If the value doesn't belong to any column of the model, use `ExportColumn::computed` to give it a name and a function.
 :::
 
-To change only the text of a value, use :rust[`format_with`]:go[`FormatFunc`]:php[`formatUsing`]. It receives the value in place of the record, and runs once for each item of a list.:php[ An empty value stays empty.]
+To only change the text of a value, use :rust[`format_with`]:go[`FormatFunc`]:php[`formatUsing`]. It receives the value instead of the record, and runs once for each item of a list.:php[ An empty value stays empty.]
 
 ### Counting and adding up related records
 
-A file may summarize a relationship. Use :rust[`ExportColumn::count`]:go[`NewCountColumn`]:php[`ExportColumn::count`] to write the number of related records. Use :rust[`ExportColumn::sum`]:go[`NewSumColumn`]:php[`ExportColumn::sum`] or :rust[`ExportColumn::avg`]:go[`NewAvgColumn`]:php[`ExportColumn::avg`] for the total or the average of one of their columns:
+A column may also sum up a relationship. :rust[`ExportColumn::count`]:go[`NewCountColumn`]:php[`ExportColumn::count`] writes the number of related records. :rust[`ExportColumn::sum`]:go[`NewSumColumn`]:php[`ExportColumn::sum`] and :rust[`ExportColumn::avg`]:go[`NewAvgColumn`]:php[`ExportColumn::avg`] write the total or the average of one of their columns:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/aggregates]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -112,7 +114,7 @@ The model needs a field for each result, tagged `model:"count"`, `model:"sum=ord
 
 ### Starting with no columns checked
 
-A long list of columns is slow to clear by hand. If your team usually needs only a few, start with none checked using :rust[`without_default_selection`]:go[`WithoutDefaultSelection`]:php[`withoutDefaultSelection`]:
+If there are many columns and your team usually needs only a few, you may start with none checked using :rust[`without_default_selection`]:go[`WithoutDefaultSelection`]:php[`withoutDefaultSelection`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/selection]{meta='title="src/admin/resources/products.rs" preview="The Export dialog over the products, with every column unchecked."'}
 
@@ -122,9 +124,9 @@ A long list of columns is slow to clear by hand. If your team usually needs only
 
 ### Allowing formulas
 
-A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name and have it run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
+A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name, and it would run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
 
-If a column only holds text that you control, turn this off using :rust[`without_formula_injection_protection`]:go[`WithoutFormulaInjectionProtection`]:php[`withoutFormulaInjectionProtection`]:
+If a column only holds text that you control, you may turn this off using :rust[`without_formula_injection_protection`]:go[`WithoutFormulaInjectionProtection`]:php[`withoutFormulaInjectionProtection`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/formulas]{meta='title="src/admin/resources/products.rs"'}
 
@@ -138,7 +140,7 @@ Keep the protection on every column that a customer or a member of your team can
 
 ## Asking for options
 
-You may ask your team a question in the dialog and use the answer in the file. For example, a wholesale price list takes a discount off each price.
+You may ask a question in the dialog and use the answer in the file. For example, a wholesale price list takes a discount off each price.
 
 Declare the answers as a :rust[struct]:go[struct]:php[class that implements `Input`] and pass their fields to :rust[`options`]:go[`Options`]:php[`options`]. Then read them in :rust[`format_with_options` or `state_with_options`]:go[`StateOptionsFunc` or `FormatOptionsFunc`]:php[`formatUsing` or `stateUsing`, which receive them as the second argument]:
 
@@ -169,7 +171,7 @@ Workbooks need the crate's `xlsx` feature, which is on by default.
 :::
 
 :::go
-`xlsx.Workbook` is in the package `halogenhq.dev/halogen/export/xlsx`. An application that doesn't import it leaves the Excel library out of its binary.
+`xlsx.Workbook` is in the package `halogenhq.dev/halogen/export/xlsx`. If you don't import it, your binary doesn't include the Excel library.
 :::
 
 :::php
@@ -179,14 +181,14 @@ Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
 composer require openspout/openspout:^5.16.1
 ```
 
-Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). The panel then doesn't start until you update the package or take `Xlsx` off the `formats`.
+Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
 
 If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 :::
 
 ### Writing your own format
 
-Another system may expect a format of its own. You may implement :rust[`ExportFormat`]:go[`export.Format`]:php[`Halogen\Export\Format`] for it. This one writes a JSON object on each line:
+If another system expects a format of its own, you may implement :rust[`ExportFormat`]:go[`export.Format`]:php[`Halogen\Export\Format`]. This one writes a JSON object on each line:
 
 ::include[../../rust/examples/shop/src/admin/exports/json_lines.rs#resources/exports/4]{meta='title="src/admin/exports/json_lines.rs"'}
 
@@ -229,7 +231,7 @@ Then offer the format like any other:
 
 ## Exporting selected records
 
-You may also let your team export only the rows they select. Add :rust[`ExportBulkAction`]:go[`NewExportBulkAction`]:php[`ExportBulkAction`] to the toolbar:
+To let your team export only the rows they select, add :rust[`ExportBulkAction`]:go[`NewExportBulkAction`]:php[`ExportBulkAction`] to the toolbar:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/6]{meta='title="src/admin/resources/products.rs"'}
 
@@ -237,7 +239,7 @@ You may also let your team export only the rows they select. Add :rust[`ExportBu
 
 ::include[../../php/examples/shop/docs/app/Exports/Selected/ProductResource.php#resources/exports/6]{meta='title="app/Admin/ProductResource.php"'}
 
-It uses the same columns and formats, so the resource still needs :rust[`export`]:go[`Export`]:php[`export`].
+It uses the same columns and formats, so the resource still needs its :rust[`export`]:go[`Export`]:php[`export`].
 
 ## Exporting related records
 
@@ -270,12 +272,14 @@ A short CSV downloads at once. A larger export runs on your [queue](../productio
 This needs [database notifications](../panels/notifications.md) on the panel. Without them, your team has to narrow a long list until it fits the limit. :rust[An export that always runs in the background, such as an Excel workbook, can't do without them. The panel then doesn't start.]:go[An export that always runs in the background, such as an Excel workbook, can't do without them. The panel then doesn't start.]:php[A workbook then downloads directly too, within the same limit.]
 
 :::php
-A background export runs as a [batch of jobs](https://laravel.com/docs/queues#job-batching). Laravel's own migration of the `jobs` table creates the `job_batches` table too. If your application lacks it, run `php artisan make:queue-batches-table` and migrate.
+A background export runs as a [batch of jobs](https://laravel.com/docs/queues#job-batching). Laravel's own migration of the `jobs` table creates the `job_batches` table too. If your application doesn't have it, run `php artisan make:queue-batches-table` and migrate.
 :::
 
 ### Changing the limits
 
-By default, an export moves to the background above 50,000 records. A direct download stops after five minutes, and the browser marks it as failed. You may change the first using :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`] and the second using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
+By default, an export with more than 50,000 records moves to the background. You may change this number using :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`].
+
+A direct download stops after five minutes, and the browser marks it as failed. You may change this time using :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/limits]{meta='title="src/admin/resources/products.rs"'}
 
@@ -284,12 +288,12 @@ By default, an export moves to the background above 50,000 records. A direct dow
 ::include[../../php/examples/shop/docs/app/Exports/Limits/ProductResource.php#resources/exporting/limits]{meta='title="app/Admin/ProductResource.php"'}
 
 :::php
-The timeout is in seconds. It also applies to each job of an export in the background, so keep the `retry_after` of your queue connection above it. Otherwise a second worker may start the same job.
+The timeout is in seconds. It also applies to each job of an export in the background, so keep the `retry_after` of your queue connection above it. Otherwise, a second worker may start the same job.
 :::
 
 ### Always using the queue
 
-You may send every export to the queue using :rust[`queued`]:go[`Queued`]:php[`queued`]. Use :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`] to store the finished files on another disk than the panel's:
+You may send every export to the queue using :rust[`queued`]:go[`Queued`]:php[`queued`]. To store the finished files on another disk than the panel's, use :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exporting/queued]{meta='title="src/admin/resources/products.rs"'}
 
@@ -297,10 +301,12 @@ You may send every export to the queue using :rust[`queued`]:go[`Queued`]:php[`q
 
 ::include[../../php/examples/shop/docs/app/Exports/Queued/ProductResource.php#resources/exporting/queued]{meta='title="app/Admin/ProductResource.php"'}
 
-:php[The panel must have database notifications for this. ]The queue works in two steps. The first job notes which records the file will have, and in which order. The next jobs read their values, so the file may hold a change made in between. Halogen checks the person's permissions again before it writes the file. Only they can download it.
+:php[The panel must have database notifications for this. ]Halogen checks the user's permissions again before it writes the file, and only they can download it.
+
+The export first notes which records the file will have, and in which order. It reads their values afterwards, so the file may include a change made in between.
 
 :::warning
-Use a private disk. On a public disk, anyone with the file's address can download it. The panel refuses to start with one:rust[, unless you call `allow_public_files_disk`]:go[, unless you call `AllowPublicFilesDisk`].
+Use a private disk. On a public disk, anyone with the file's address can download it. :rust[The panel refuses to start with one, unless you call `allow_public_files_disk`.]:go[The panel refuses to start with one, unless you call `AllowPublicFilesDisk`.]:php[An export fails if its disk is public.]
 :::
 
 ## Available methods

@@ -26,7 +26,7 @@ A stats overview shows a few figures side by side, each on a card of its own. Yo
 
 Each stat has a label and a value. They appear in the order you pass them.
 
-An overview is what a [widget](index.md) returns, so it lives in the widget's :rust[`content`]:go[`Content`]:php[`content`] method.:php[ The widget extends `StatsOverviewWidget`.] Here is a whole widget, which compares the last 30 days with the 30 days before:
+You return an overview from the :rust[`content`]:go[`Content`]:php[`content`] method of a [widget](index.md).:php[ The widget extends `StatsOverviewWidget`.] Here is a whole widget, which compares the last 30 days with the 30 days before:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
@@ -34,13 +34,11 @@ An overview is what a [widget](index.md) returns, so it lives in the widget's :r
 
 ::include[../../php/examples/shop/app/Admin/Widgets/ShopOverview.php#widgets/stats/1]{meta='title="app/Admin/Widgets/ShopOverview.php"'}
 
-The figure covers the last 30 days up to this minute, and the line has a point for each of the last 30 dates. The sum of the points may therefore differ a little from the figure.
-
 :::php
 `new Columns(Order::class)` gives you the columns of a model, as `$order` does in a form or a table.
 :::
 
-The rest of this page explains each part of it.
+The figure covers the last 30 days up to this minute, and the line has a point for each of the last 30 dates. The sum of the points may therefore differ a little from the figure.
 
 ## Counting records [#numeric-aggregates]
 
@@ -88,7 +86,7 @@ If you already have the value, pass it to :rust[`Stat::new`]:go[`widgets.NewStat
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/4]
 
-Numbers follow the language of the person using the panel. For example, `1250` appears as "1,250" in English.
+Numbers follow the language of the user. For example, `1250` appears as "1,250" in English.
 
 ### Money
 
@@ -159,7 +157,7 @@ You may put an icon beside the label using the :rust[`icon`]:go[`Icon`]:php[`ico
 
 ### Adding a description
 
-A number says little on its own. The :rust[`description`]:go[`Description`]:php[`description`] method adds a line below it, such as the days it covers:
+You may add a line below the figure using the :rust[`description`]:go[`Description`]:php[`description`] method, such as the days it covers:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/11]{meta='preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."'}
 
@@ -175,7 +173,7 @@ The description may have an icon too. Set it using the :rust[`description_icon`]
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/description-icon]
 
-If the description holds a moment, a size or a duration, write a placeholder and fill it using :rust[`description_value`]:go[`DescriptionValue`]:php[`descriptionValue`]. It takes the values from [the sections above](#dates), and Halogen formats them for each user:
+If the description has a time, a size or a duration in it, write a placeholder and fill it using :rust[`description_value`]:go[`DescriptionValue`]:php[`descriptionValue`]. It takes the values from [the sections above](#dates), and each user sees them in their own language and time zone:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/description-values]{meta='preview="A stat card labelled Orders today showing 18, with the time of the last one below it."'}
 
@@ -205,19 +203,25 @@ You may show how a figure has changed using the :rust[`compare_previous`]:go[`Co
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/8]
 
-:rust[Set the comparison before you count. ]:go[Set the comparison before you count. ]The query only needs to select the records, because Halogen adds the dates. It runs twice, once for each period.
+:rust[Set the comparison before you count. ]:go[Set the comparison before you count. ]Halogen adds the dates to your query, so don't limit it to a period yourself. The query runs twice, once for each period.
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.:go[ A negative number makes the widget fail when it loads.]
 
 ### Letting the user choose the days [#ranges]
 
-You may offer several periods using the :rust[`ranges`]:go[`Ranges`]:php[`ranges`] method. Use :rust[`StatRange::days`]:go[`schema.StatRangeDays`]:php[`StatRange::days`] for a number of days, :rust[`StatRange::MonthToDate`]:go[`schema.StatRangeMonthToDate`]:php[`StatRange::monthToDate`] for the month so far, and :rust[`StatRange::YearToDate`]:go[`schema.StatRangeYearToDate`]:php[`StatRange::yearToDate`] for the year so far. The user picks one in the corner of the card:
+You may offer several periods using the :rust[`ranges`]:go[`Ranges`]:php[`ranges`] method. The user picks one in the corner of the card:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/ranges]{meta='preview="A stat card labelled New customers showing 9, with a select set to Last 30 days."'}
 
 ::include[../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/ranges]{meta='title="admin/widgets/stats.go"'}
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/ranges]
+
+A period may be one of these:
+
+- :rust[`StatRange::days`]:go[`schema.StatRangeDays`]:php[`StatRange::days`] covers a number of days.
+- :rust[`StatRange::MonthToDate`]:go[`schema.StatRangeMonthToDate`]:php[`StatRange::monthToDate`] covers the month so far.
+- :rust[`StatRange::YearToDate`]:go[`schema.StatRangeYearToDate`]:php[`StatRange::yearToDate`] covers the year so far.
 
 The ranges need :rust[`compare_previous`]:go[`ComparePrevious`]:php[`comparePrevious`], and its number of days must be one of them. That one is chosen at first.
 
@@ -227,7 +231,7 @@ The choice goes into the address, such as `shop-overview[range]=mtd`, and only t
 
 ## Showing a line of recent values [#sparklines]
 
-A small line below the figure shows where it is going. Pass the values to the :rust[`chart`]:go[`Chart`]:php[`chart`] method, oldest first:
+A small line below the figure shows where it is going. Pass at least two values to the :rust[`chart`]:go[`Chart`]:php[`chart`] method, oldest first:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/sparkline]{meta='preview="A stat card labelled Orders, last 7 days showing 318 above a rising green line."'}
 
@@ -235,7 +239,7 @@ A small line below the figure shows where it is going. Pass the values to the :r
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/sparkline]
 
-The line needs at least two values. If the stat has a comparison, the line takes the color of the change, unless you set :rust[`chart_color`]:go[`ChartColor`]:php[`chartColor`].
+If the stat has a comparison, the line takes the color of the change, unless you set :rust[`chart_color`]:go[`ChartColor`]:php[`chartColor`].
 
 To read the values from your database, use a [trend](charts.md#trends), which gives you one value for each day:
 
@@ -299,7 +303,7 @@ Use :rust[`tab`]:go[`Tab`]:php[`tab`] for a [tab](../tables/tabs-and-saved-views
 
 ## Showing something when there are no figures [#empty-state]
 
-An overview without stats draws nothing at all. You may tell your team why it is empty, and what to do next, using the :rust[`empty_state`]:go[`EmptyState`]:php[`emptyState`] method:
+An overview without stats shows nothing at all. You may tell your team why it is empty, and what to do next, using the :rust[`empty_state`]:go[`EmptyState`]:php[`emptyState`] method:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/empty-state]{meta='preview="An empty card with a cart icon, the heading No orders yet, a line of text and a New order button."'}
 
@@ -309,7 +313,7 @@ An overview without stats draws nothing at all. You may tell your team why it is
 
 You pass the heading to :rust[`EmptyState::new`]:go[`widgets.NewEmptyState`]:php[`EmptyState::make`]. The :rust[`description`, `icon` and `action`]:go[`Description`, `Icon` and `Action`]:php[`description`, `icon` and `action`] methods add the rest.
 
-A stat that shows 0 is still a figure. If you would rather show the empty state, return an overview without stats, as this widget does for a customer who has no orders:
+A stat that shows 0 is still a figure, so it doesn't bring up the empty state. If you want it there, return an overview without stats, as this widget does for a customer who has no orders:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/3]{meta='title="src/admin/widgets/customer_spend.rs"'}
 
@@ -325,6 +329,8 @@ In a test, `Schema(ctx)` returns the overview as the browser receives it.
 
 ### Overview
 
+These methods build the overview.
+
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Overview | `StatsOverviewWidget::new` | `NewStatsOverview` | `StatsOverview::make` | Shows the stats, in order. |
@@ -334,10 +340,12 @@ In a test, `Schema(ctx)` returns the overview as the browser receives it.
 
 ### Reading a figure
 
+These methods read a figure from your records.
+
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Query | `Stat::of` | `NewStatAggregate` | | Starts from the records of a query. |
-| Label | `label` | `Label` | | Replaces the label of the model or column. |
+| Query | `Stat::of` | `NewStatAggregate` | Second argument of `Stat::count` | Starts from the records of a query. |
+| Label | `label` | `Label` | First argument of `Stat::count` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | `ComparePrevious` | `comparePrevious` | Compares with the same number of days before. |
 | Ranges | `ranges` | `Ranges` | `ranges` | Lets the user choose the period. |
 | Range choices | `StatRange::days`, `MonthToDate`, `YearToDate` | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeYearToDate` | `StatRange::days`, `monthToDate`, `yearToDate` | Name a period. |
@@ -345,6 +353,8 @@ In a test, `Schema(ctx)` returns the overview as the browser receives it.
 | Aggregates | `sum`, `avg`, `min`, `max` | `Sum`, `Avg`, `Min`, `Max` | `Stat::sum`, `avg`, `min`, `max` | Calculate over a numeric column. |
 
 ### Stat
+
+These methods change what a card shows.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
