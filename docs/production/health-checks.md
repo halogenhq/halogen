@@ -155,6 +155,8 @@ Some settings are fine while you develop but not in production. The command repo
 - The panel keeps its private files on a public disk, or `allowPublicFilesDisk` lets it. Read about [private files](queues-and-files.md#files).
 - An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
+
+On your own machine, where `APP_ENV` is `local`, it also checks that PHPStan can find a wrong column in your resources. It reports a missing [Larastan](../getting-started/installation.md), a level below 5, and settings without `parseModelCastsMethod`. Each message says what to run or to change, and `--strict` fails until you do. A release installs no development packages, so the command doesn't look for them there.
 :::
 
 ### Tables of a feature
@@ -166,12 +168,6 @@ Some features need tables of their own, such as [notifications](../panels/notifi
 ### Texts without a translation
 
 If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts):php[, such as `lang/vi.json`]. This is advice only: `--strict` still succeeds.
-
-:::php
-### PHPStan
-
-On your own machine, where `APP_ENV` is `local`, the command checks that PHPStan can find a wrong column in your resources. It reports a missing [Larastan](../getting-started/installation.md), a level below 5, and settings without `parseModelCastsMethod`. Each message says what to run or to change, and `--strict` fails until you do. A release installs no development packages, so the command doesn't look for them there.
-:::
 
 ## Reading the report as JSON
 
@@ -195,7 +191,7 @@ php artisan halogen:doctor --json --strict
 ```
 :::
 
-The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#phpstan) lacks, if anything.] Everything else is inside a panel:
+The report has `problems` and `panels` at the top.:php[ On your own machine, `analysis` lists what [PHPStan](#settings) lacks, if anything.] Everything else is inside a panel:
 
 | Path | Holds |
 |---|---|
