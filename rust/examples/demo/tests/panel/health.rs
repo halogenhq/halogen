@@ -9,6 +9,7 @@ use halogen::testing::prelude::*;
 use halogen_health::{HealthChecks, HealthPage, HealthSummary, RunHealthChecks};
 use halogen_react::React;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 
 use crate::support::{Masthead, forge};
 
@@ -35,6 +36,11 @@ async fn the_admins_see_the_last_mornings_and_run_the_checks(app: Application) -
         .equals("table.records.data.0.status", "passed")
         .equals("table.records.data.1.status", "warning")
         .equals("table.records.data.1.problems", "Disk space used");
+    let last: Timestamp = page
+        .prop("table.records.data.0.finished_at")
+        .and_then(|at| at.as_str()?.parse().ok())
+        .expect("the last run has an end");
+    assert!(last < Timestamp::now(), "the last run is to come");
 
     app.halogen()
         .tenant(&forge)

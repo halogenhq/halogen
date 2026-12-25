@@ -139,6 +139,22 @@ test.describe('on a phone', () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), 'nothing scrolls sideways').toBe(390);
     });
 
+    test("a card's action stands on its first fact's line, however wide the fact is", async ({ page }) => {
+        await page.goto('/admin/forge');
+        const cards = page.getByRole('list', { name: 'Pending comments' }).getByRole('listitem');
+        await cards.first().getByRole('button', { name: 'Approve' }).waitFor();
+        const offsets = await cards.evaluateAll((items) =>
+            items.map((item) => {
+                const [action, fact] = ['button[aria-label="Approve"]', 'dl dd'].map((part) =>
+                    item.querySelector(part)!.getBoundingClientRect(),
+                );
+                return Math.abs(action.top + action.height / 2 - fact.top - fact.height / 2);
+            }),
+        );
+        expect(offsets.length, 'the queue has comments').toBeGreaterThan(0);
+        expect(Math.max(...offsets), 'the action is beside each first fact').toBeLessThanOrEqual(6);
+    });
+
     test('the filters’ sheet keeps Close and Apply in reach', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 664 });
         await page.goto('/admin/forge/posts');
