@@ -301,14 +301,30 @@ func LowStock(p *models.Product) *table.Table {
 
 //#region tables/text-column/31
 
-// StageIcon uses the status icon of each order.
-func StageIcon(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.Status).IconFunc(func(order *models.Order) schema.Icon {
-		return order.Status.Icon()
-	}))
+// StatusIcon puts the icon of each status in its badge.
+func StatusIcon(o *models.Order) *table.Table {
+	return table.New(table.NewTextColumn(&o.Status).
+		Badge().
+		EnumLabels(models.OrderStatuses...).
+		EnumIcons(models.OrderStatuses...))
 }
 
 //#endregion tables/text-column/31
+
+//#region tables/text-column/icon-of-record
+
+// NoteIcon marks an open order that has a note.
+func NoteIcon(o *models.Order) *table.Table {
+	return table.New(table.NewTextColumn(&o.Number).IconFunc(func(order *models.Order) schema.Icon {
+		if order.Status.IsOpen() && order.Notes != nil {
+			return schema.IconMessageSquare
+		}
+
+		return ""
+	}))
+}
+
+//#endregion tables/text-column/icon-of-record
 
 //#region tables/text-column/32
 

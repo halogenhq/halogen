@@ -65,7 +65,7 @@ Here, `EnumLabels` and `EnumColors` read the `Label` and `Color` methods of each
 :::
 
 :::php
-Here, the names and colors come from the `OrderStatus` enum. You may also pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
+If your model casts the column to an enum, `TextEntry::enum` names each case for you. The name is the case's own in words, unless the enum implements `HasLabel`. If it implements `HasColor` or `HasIcon`, the entry uses its colors and icons too, without a call to `colors` or `icons`. For other values, use `TextEntry::make` and pass an array with the stored values as keys, such as `['shipped' => 'On its way']`.
 :::
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last name.
@@ -614,7 +614,7 @@ A text entry also has the [methods that entries share](entries.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Value | `TextEntry::new` | `NewTextEntry` | `TextEntry::make` | Read a field from the record. |
+| Value | `TextEntry::new` | `NewTextEntry` | `TextEntry::make`, `TextEntry::enum` | Read a field from the record. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |

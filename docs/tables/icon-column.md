@@ -28,6 +28,10 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 If your enum has an `Icon` method, you don't need to list the icons again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the color and the label.
 :::
 
+:::php
+If your model casts the column to an enum that implements `HasIcon`, use `IconColumn::enum` and leave out `icons`, as in `IconColumn::enum($order->status)`. It also shows each case's label beside the icon, and its color if the enum implements `HasColor`. To keep only the icon, add `iconOnly`.
+:::
+
 If a status has no icon, its cell shows a dash. If you give the same status two icons, Halogen uses the last one.
 
 :::go
@@ -230,7 +234,7 @@ An icon column also has the [methods that columns share](columns.md).
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| Value | `IconColumn::new` | `NewIconColumn` | `IconColumn::make` | Read a value from the record, or draw the icon it names. |
+| Value | `IconColumn::new` | `NewIconColumn` | `IconColumn::make`, `IconColumn::enum` | Read a value from the record, or draw the icon it names. |
 | Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Choose an icon for each value. |
 | Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Choose a color for each value. |
 | Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | `labels`, `iconOnly` | Name each icon and choose when to show the label. |

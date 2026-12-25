@@ -399,16 +399,33 @@ pub mod color_2 {
 
 pub mod icon_2 {
     //#region tables/text-column/31
-    use halogen::HasIcon;
     use halogen::table::*;
+    use halogen::{HasIcon, HasOptions};
 
     use crate::models::*;
 
     pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((TextColumn::new(Order::status)
-            .icon_with(|order: &Order| Some(order.status.icon())),))
+            .badge()
+            .labels(OrderStatus::options())
+            .icons(OrderStatus::icons()),))
     }
     //#endregion tables/text-column/31
+}
+
+pub mod icon_of_record {
+    //#region tables/text-column/icon-of-record
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((TextColumn::new(Order::number).icon_with(|order: &Order| {
+            (order.status.is_open() && order.notes.is_some())
+                .then_some(Icon::MessageSquare)
+        }),))
+    }
+    //#endregion tables/text-column/icon-of-record
 }
 
 pub mod action {
