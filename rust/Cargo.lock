@@ -2283,7 +2283,7 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
  "aide",
  "ammonia",
@@ -2296,8 +2296,8 @@ dependencies = [
  "encoding_rs",
  "form_urlencoded",
  "getrandom 0.4.4",
- "halogen-macros 0.7.0",
- "halogen-schema 0.7.0",
+ "halogen-macros 0.7.1-dev.0",
+ "halogen-schema 0.7.1-dev.0",
  "hex",
  "hmac",
  "icu_locale_core",
@@ -2363,7 +2363,7 @@ dependencies = [
  "base64 0.23.1",
  "csv",
  "flate2",
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-backup",
  "halogen-forge-theme",
  "halogen-health",
@@ -2394,9 +2394,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-forge-theme"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "laravel-rust",
 ]
@@ -2429,11 +2429,11 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
  "darling",
- "halogen 0.7.0",
- "halogen-schema 0.7.0",
+ "halogen 0.7.1-dev.0",
+ "halogen-schema 0.7.1-dev.0",
  "laravel-rust",
  "proc-macro2",
  "quote",
@@ -2490,17 +2490,17 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "laravel-rust",
 ]
 
 [[package]]
 name = "halogen-redirects"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "laravel-rust",
  "percent-encoding",
@@ -2522,7 +2522,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
  "jsonschema 0.66.1",
  "pluralizer",
@@ -2549,7 +2549,7 @@ dependencies = [
 name = "halogen-shop"
 version = "0.0.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "laravel-rust",
  "serde",
@@ -2559,9 +2559,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-actions"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2569,9 +2569,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-extending"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2581,9 +2581,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2592,9 +2592,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-fields"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2602,9 +2602,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-forms-rich-fields"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2613,9 +2613,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-getting-started"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2624,9 +2624,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-infolists"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2634,9 +2634,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-integrations"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-panels",
@@ -2648,9 +2648,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-layouts"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2658,9 +2658,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-panels"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2669,9 +2669,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-previews"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-actions",
@@ -2700,18 +2700,18 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-reference"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
 ]
 
 [[package]]
 name = "halogen-shop-docs-resources"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2719,9 +2719,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-data"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2730,9 +2730,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-resources-structure"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2741,9 +2741,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2752,9 +2752,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-columns"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2762,9 +2762,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-tables-filters"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2772,9 +2772,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-test-and-deploy"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-extending",
@@ -2785,9 +2785,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-users-and-access"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
@@ -2796,9 +2796,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-shop-docs-widgets"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "halogen-shop",
  "laravel-rust",
  "serde",
@@ -2806,9 +2806,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-svelte"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "laravel-rust",
 ]
 
@@ -2840,9 +2840,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-vue"
-version = "0.7.0"
+version = "0.7.1-dev.0"
 dependencies = [
- "halogen 0.7.0",
+ "halogen 0.7.1-dev.0",
  "laravel-rust",
 ]
 
