@@ -165,22 +165,26 @@ it('goes on when Composer fails', function () {
     expect(File::exists(base_path('phpstan.neon')))->toBeFalse();
 });
 
-it("tells a developer what PHPStan's settings lack, which fails no release", function () {
+it('finds what PHPStan lacks on the machine of a developer alone', function () {
     app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open')->definition());
-    $doctor = function (): string {
-        expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0);
+    $doctor = function (int $exit): string {
+        expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe($exit);
 
         return Artisan::output();
     };
     File::put(base_path('phpstan.neon'), "parameters:\n    level: 4\n");
-    expect($doctor())->not->toContain('PHPStan');
+    expect($doctor(0))->not->toContain('PHPStan');
 
     app()->detectEnvironment(fn (): string => 'local');
-    expect($doctor())->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true');
+    expect($doctor(1))->toContain('PHPStan runs at level 4', 'parseModelCastsMethod: true', '2 problems found.')
+        ->and(Artisan::call('halogen:doctor'))->toBe(0);
     File::put(base_path('phpstan.neon'), "parameters:\n    level: max\n    parseModelCastsMethod: true\n");
-    expect($doctor())->not->toContain('PHPStan');
+    expect($doctor(0))->not->toContain('PHPStan');
     withoutLarastan();
-    expect($doctor())->toContain('composer require --dev larastan/larastan');
+    expect($doctor(1))->toContain('composer require --dev larastan/larastan');
+    Artisan::call('halogen:doctor', ['--json' => true]);
+    $report = json_decode(Artisan::output(), associative: true);
+    expect(data_get($report, 'problems'))->toBe(1)->and(data_get($report, 'analysis.0'))->toContain('larastan/larastan');
     app()->detectEnvironment(fn (): string => 'testing');
 });
 

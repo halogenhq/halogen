@@ -195,7 +195,7 @@ final class InstallCommand extends Command
         if (! $analysis->isInstalled()) {
             $isWanted = $this->input->isInteractive() && confirm('Install Larastan, so that PHPStan checks the name and the type of each column?');
             if (! $isWanted || ! $analysis->install($this->output)) {
-                array_map($this->components->warn(...), $analysis->advice());
+                array_map($this->components->warn(...), $analysis->problems());
 
                 return;
             }
