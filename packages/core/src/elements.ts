@@ -9,6 +9,7 @@ import type {
     CustomWidgetProps,
     RenderHookProps,
 } from './custom';
+import type { HostForm } from './host-form';
 import type { BreadcrumbItem } from './types';
 
 // The contract of a host's component written as a custom element (`registerHalogenElement`), which every renderer
@@ -26,9 +27,14 @@ export const HALOGEN_CHANGE = 'halogen-change';
 // A page element may dispatch it with its title and breadcrumbs, which the panel's layout shows.
 export const HALOGEN_LAYOUT = 'halogen-layout';
 
+// Every element inside a form gets it, and again when its item moves in its list. It is optional since the same element may
+// show outside one, and since one whose `form` can't be set doesn't get it.
+type InForm = { form?: HostForm };
+
 // The panel marks the field touched on the native `focusout`, and renders the label, the helper text and the error
 // around it.
 export type HalogenFieldElement<P = unknown, V = FormDataConvertible> = HTMLElement &
+    InForm &
     Omit<CustomFieldProps<P, V>, 'id' | 'ariaDescribedBy' | 'onChange' | 'onBlur'> & {
         controlId: string;
         describedBy: CustomFieldProps<P, V>['ariaDescribedBy'];
@@ -37,7 +43,7 @@ export type HalogenFieldElement<P = unknown, V = FormDataConvertible> = HTMLElem
 export type HalogenColumnElement<P = unknown, V = unknown> = HTMLElement & CustomColumnProps<P, V>;
 
 // The panel renders the entry's label around it.
-export type HalogenEntryElement<P = unknown, V = unknown> = HTMLElement & CustomEntryProps<P, V>;
+export type HalogenEntryElement<P = unknown, V = unknown> = HTMLElement & InForm & CustomEntryProps<P, V>;
 
 // It dispatches `halogen-change` with the filter's next value, an object of its fields, or `undefined` to clear it.
 export type HalogenFilterElement<P = unknown> = HTMLElement & Omit<CustomFilterProps<P>, 'onChange'>;
@@ -45,6 +51,7 @@ export type HalogenFilterElement<P = unknown> = HTMLElement & Omit<CustomFilterP
 // The panel renders each child in the element's light DOM with its `slot` attribute, where the theme's utilities style
 // it, and the element places them with a `<slot name>` each in its shadow root.
 export type HalogenLayoutElement<P = unknown> = HTMLElement &
+    InForm &
     Omit<CustomLayoutProps<P>, 'slots'> & { slotNames: string[] };
 
 export function layoutSlot(index: number): string {
@@ -53,7 +60,7 @@ export function layoutSlot(index: number): string {
 
 export type HalogenWidgetElement<P = unknown> = HTMLElement & CustomWidgetProps<P>;
 
-export type HalogenHookElement<P = unknown> = HTMLElement & RenderHookProps<P>;
+export type HalogenHookElement<P = unknown> = HTMLElement & InForm & RenderHookProps<P>;
 
 // The panel's layout draws the page's header and its actions, which the element doesn't receive.
 export type HalogenPageElement<P = unknown> = HTMLElement &

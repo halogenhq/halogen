@@ -37,13 +37,13 @@ Each kind of element receives its own properties:
 
 | Kind | Properties |
 |---|---|
-| Field | `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled` |
+| Field | `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled`, `form` |
 | Column | `column`, `value`, `record` |
-| Entry | `component`, `value` |
+| Entry | `component`, `value`, and `form` inside a form |
 | Filter | `filter`, `value`, `labelId` |
-| Layout | `component`, `slotNames` |
+| Layout | `component`, `slotNames`, and `form` inside a form |
 | Widget | `widget`, `data` |
-| Render hook | `props`, and `recordKey` beside the buttons of a row |
+| Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form |
 | Page | `props`, `pageTitle`, `maxContentWidth` |
 
 The data that the developer sent from the server is in the `props` of `component`, `column` or `filter`. A widget has it in `data`.
@@ -62,6 +62,21 @@ The panel draws the label, the help text and the error around the field. The ele
 The element may give a text input the class `halogen-input`, from `@halogenhq/core/controls.css`. It then looks like the panel's own inputs. The stylesheet of a renderer must therefore include this file.
 
 A field may ask the server for more. `options.search(text)` finds options, and `options.labels(values)` returns the labels of values that are already chosen. `upload(file, { signal, onProgress })` sends a file and returns the [token](routes.md#uploads) to use as the value. These calls fail if the server's side of the field doesn't offer them.
+
+### The form
+
+An element inside a form gets it as `form`, with the type `HostForm` of core:
+
+| Member | Does |
+|---|---|
+| `operation` | Is `create`, `edit` or `view`. |
+| `get(name)` | Returns the value that a field shows. |
+| `set(name, value)` | Writes a value as the user would, with the live updates that the field asks for. It leaves a field alone that is disabled, read-only, hidden or not in the form. |
+| `subscribe(listener)` | Calls the listener after each change, until you call the function that it returns. |
+
+In an item of a repeater or a builder, and in a layout that edits a related record, `form` is the form of that item or record. A renderer makes it with `hostForm(store)`. If an item moves, the renderer may set `form` again.
+
+Some elements have a `form` of their own that can't be set, as form-associated elements often do. `takesForm(tag)` tells a renderer to leave them out.
 
 ### Entries, filters and pages
 

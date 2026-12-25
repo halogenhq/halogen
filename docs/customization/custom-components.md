@@ -178,6 +178,28 @@ A field receives these props, with the same names in every framework:
 
 In Vue, `onChange` and `onBlur` are also functions that you call, and not events that you emit.
 
+### Reading and changing other fields [#form-context]
+
+`useFormContext` returns the form around your component. This field for a sale price shows the discount from the `price` field. Its button also clears the date on which the sale ends:
+
+::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/sale-price.{ext}]{meta='title="resources/js/halogen/components/sale-price.{ext}"'}
+
+| On the form | Does |
+|---|---|
+| `operation` | Is `create`, `edit` or `view`. |
+| `get(name)` | Reads the value of a field. |
+| `set(name, value)` | Changes a field, as if the user had typed the value. |
+
+Your component doesn't draw again when another field changes. To follow a value, read it with `useFormSelector`, as the example does with the price. In Vue, the result is a computed ref, and in Svelte you read its `current`.
+
+`set` leaves a field alone if the user can't change it, because it is disabled, read-only or hidden, or because the form doesn't have it. The server still validates every value.
+
+Inside a [repeater](../forms/repeater.md), the names are those of the same item. This also works in a layout, in an entry inside a form, and in a [render hook](render-hooks.md) at the start or the end of a form. Everywhere else, `useFormContext` returns `undefined`.
+
+### Reading the panel and the user
+
+`usePanel` returns the panel, with its `path` and `locale` among others. `useAuth` returns the logged-in user as `user`, which is `null` for a guest. In Vue, both are computed refs, and in Svelte you read their `current`. Every kind of component may use them.
+
 ### Translating the text [#give-the-component-words]
 
 If your component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]:php[a call to `__()`]. Once you [add the translations](../panels/languages.md), users read it in the language of the panel. Replace placeholders such as `:count` in the component.

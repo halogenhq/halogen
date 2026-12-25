@@ -62,7 +62,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | Modules | Responsibility |
 |---|---|
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
-| `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
+| `components.ts`, `custom.ts`, `elements.ts`, `host-form.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, the props that a host's component or element gets, and the form that it reads and writes |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
 | `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
@@ -170,7 +170,9 @@ This skill and its references name React's files and hooks. The others have them
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
 
-`src/index.ts` is the host's API, with the same names in every renderer: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
+`src/index.ts` is the host's API, with the same names in every renderer: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, `useFormContext`, `usePanel` and `useAuth`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
+
+**`useFormContext`** gives a host's component core's `HostForm` of the store around it, never the store. The form renderer, each item of a list field, a related record and the render hooks of a form provide it, and `HostElement` passes it on as `form`.
 
 ## Pages and the shell
 

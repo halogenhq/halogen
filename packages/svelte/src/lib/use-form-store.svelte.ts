@@ -1,4 +1,4 @@
-import type { FieldSnapshot, FormSnapshot, FormStore } from '@halogenhq/core';
+import type { FieldSnapshot, FormSnapshot, FormStore, HostForm, HostFormSnapshot } from '@halogenhq/core';
 import { createFormSession, type FormSessionOptions } from '@halogenhq/core/form-session';
 import { untrack } from 'svelte';
 import { useTranslator } from '@/lib/i18n';
@@ -19,10 +19,18 @@ export function useFormStore(options: () => UseFormStoreOptions): FormStore {
 }
 
 export function useFormSelector<Selected>(
+    form: HostForm,
+    select: (form: HostFormSnapshot) => Selected,
+): Current<Selected>;
+export function useFormSelector<Selected>(
     store: FormStore,
     select: (form: FormSnapshot) => Selected,
+): Current<Selected>;
+export function useFormSelector<Selected>(
+    store: FormStore | HostForm,
+    select: (form: FormSnapshot) => Selected,
 ): Current<Selected> {
-    return useSnapshot(store, select);
+    return useSnapshot(store as FormStore, select);
 }
 
 export function useFormField(store: FormStore, name: () => string): Current<FieldSnapshot> {

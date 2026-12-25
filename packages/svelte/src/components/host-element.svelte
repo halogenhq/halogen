@@ -21,10 +21,11 @@
 </script>
 
 <script lang="ts">
-    import { HALOGEN_CHANGE, HALOGEN_LAYOUT, type HalogenLayoutDetail } from '@halogenhq/core';
+    import { HALOGEN_CHANGE, HALOGEN_LAYOUT, takesForm, type HalogenLayoutDetail } from '@halogenhq/core';
     import { defineHalogenElement, registeredElement } from '@halogenhq/core/registry';
     import type { Snippet } from 'svelte';
     import UnknownComponent from '@/components/unknown-component.svelte';
+    import { useFormContext } from '@/lib/use-form-context';
 
     // The element waits for its module to define it, with `fallback` in its place, and renders as it would anywhere
     // else: its props are its properties before it connects, with a field's `id` as `controlId`, a page's `title` as
@@ -48,6 +49,8 @@
         fallback?: Snippet;
     } = $props();
 
+    const form = useFormContext();
+
     // An element that the platform has already renders without waiting.
     const tag = $derived.by(() => {
         const element = registeredElement(name);
@@ -55,11 +58,12 @@
         return defineHalogenElement(name).then((defined) => defined && takingProps(defined));
     });
 
-    const bound = $derived.by(() => {
+    const boundOf = (tag: string) => {
         const { id, title, ariaDescribedBy, onChange, onBlur, ...all } = props as Record<string, unknown>;
         if (id !== undefined) all.controlId = id;
         if (ariaDescribedBy !== undefined) all.describedBy = ariaDescribedBy;
         if (title !== undefined) all.pageTitle = title;
+        if (form && takesForm(tag)) all.form = form;
         const attributes: Record<string, unknown> = { [PROPS]: all };
         if (typeof onChange === 'function') {
             attributes[`on${HALOGEN_CHANGE}`] = (event: CustomEvent) => onChange(event.detail);
@@ -69,14 +73,14 @@
             attributes[`on${HALOGEN_LAYOUT}`] = (event: CustomEvent<HalogenLayoutDetail>) => onLayout(event.detail);
         }
         return attributes;
-    });
+    };
 </script>
 
 {#await tag}
     {@render fallback?.()}
 {:then defined}
     {#if defined}
-        <svelte:element this={defined} {...bound}>{@render children?.()}</svelte:element>
+        <svelte:element this={defined} {...boundOf(defined)}>{@render children?.()}</svelte:element>
     {:else}
         <UnknownComponent {name} isBroken={registeredElement(name) !== undefined} />
     {/if}

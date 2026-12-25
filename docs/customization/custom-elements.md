@@ -150,13 +150,13 @@ The properties depend on the kind of element:
 
 | Kind | Properties | Events |
 |---|---|---|
-| Field | `component`, `value`, `disabled`, `error`, `controlId`, `describedBy`, `options`, `upload` | `halogen-change` with the value, or `null` |
+| Field | `component`, `value`, `disabled`, `error`, `controlId`, `describedBy`, `options`, `upload`, `form` | `halogen-change` with the value, or `null` |
 | Column | `column`, `value`, `record` | |
-| Entry | `component`, `value` | |
+| Entry | `component`, `value`, and `form` inside a form | |
 | Filter | `filter`, `value`, `labelId` | `halogen-change` with an object, or `undefined` to clear the filter |
-| Layout | `component`, `slotNames` | |
+| Layout | `component`, `slotNames`, and `form` inside a form | |
 | Widget | `widget`, `data` | |
-| Render hook | `props`, and `recordKey` beside the buttons of a row | |
+| Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form | |
 | Page | `props`, `pageTitle`, `maxContentWidth` | `halogen-layout`, to change the title or the breadcrumbs |
 
 You find the data that you sent from the server in `component.props`, `column.props` or `filter.props`. A widget receives it as `data`, and a page or a render hook as `props`.
@@ -173,6 +173,39 @@ this.dispatchEvent(new CustomEvent('halogen-layout', {
 `options` and `upload` work as they do in a custom component. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
 
 `@halogenhq/core` has a TypeScript type for each kind, such as `HalogenFieldElement`. For every property and event, see the [element contract](../shared/element-contract.md).
+
+### Reading and changing other fields [#form-context]
+
+`form` is the form around your element. `form.get(name)` reads a field, `form.set(name, value)` changes one as if the user had typed the value, and `form.operation` is `create`, `edit` or `view`. This element shows the regular price beside a sale price:
+
+```js {title="public/halogen/components/regular-price.js"}
+class RegularPrice extends HTMLElement {
+    #form;
+    #stop;
+
+    set form(form) {
+        this.#form = form;
+        if (this.isConnected) this.#follow();
+    }
+
+    connectedCallback() { this.#follow(); }
+    disconnectedCallback() { this.#stop(); }
+
+    #follow() {
+        this.#stop?.();
+        this.#stop = this.#form.subscribe(() => this.#draw());
+        this.#draw();
+    }
+
+    #draw() { this.textContent = `Regular price: ${this.#form.get('price') ?? ''}`; }
+}
+
+customElements.define('app-regular-price', RegularPrice);
+```
+
+`form.subscribe(callback)` calls your function after each change of the form. It returns a function that stops the calls. The panel may set `form` again, such as when the user moves an item of a repeater, so follow the form that you received last.
+
+The same rules apply as for [custom components](custom-components.md#form-context): `set` leaves a field alone if the user can't change it, and inside a repeater the names are those of the same item.
 
 ### Writing a layout
 
