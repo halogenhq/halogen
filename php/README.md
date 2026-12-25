@@ -54,6 +54,8 @@ A backup may take six hours. Laravel hands a job out again once the `retry_after
 Backup::make()->timeout(1800)
 ```
 
+Laravel's default `retry_after` is 90 seconds. While it is below the timeout, the panel refuses to start with `APP_DEBUG` on, and `halogen:doctor` warns.
+
 The panel and the workers share the default cache store, such as `database` or `redis`. It keeps the reading of the disks, the last failure and the locks.
 
 ## Settings
