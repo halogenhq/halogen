@@ -3,21 +3,35 @@
 pub mod summaries;
 
 pub mod offer_groups {
-    use crate::models::*;
+    //#region tables/grouping/1
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Group, Table, TextColumn};
-    pub fn table(table: Table<Order>) -> Table<Order> {
-        //#region tables/grouping/1
-        table
-            .columns((
-                TextColumn::new(Order::number),
-                TextColumn::new(Order::total).money("USD"),
-            ))
-            .groups((
-                Group::new(Order::status),
-                Group::new(Order::shipping_country),
-            ))
-        //#endregion tables/grouping/1
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns((
+                    TextColumn::new(Order::number),
+                    TextColumn::new(Order::total).money("USD"),
+                ))
+                .groups((
+                    Group::new(Order::status),
+                    Group::new(Order::shipping_country),
+                ))
+        }
     }
+    //#endregion tables/grouping/1
 }
 
 pub mod group_label {

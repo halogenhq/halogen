@@ -124,6 +124,7 @@ import (
 	board "shop/docs/tables/board/admin"
 	calendar "shop/docs/tables/calendar/admin"
 	columnbasics "shop/docs/tables/column-basics/admin"
+	columncounts "shop/docs/tables/column-basics/counts/admin"
 	clientside "shop/docs/tables/custom-data/client-side/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
 	checkboxcolumn "shop/docs/tables/editable-cells/checkbox-column/admin"
@@ -144,6 +145,7 @@ import (
 	iconcolumn "shop/docs/tables/icon-column/admin"
 	colorcolumn "shop/docs/tables/icon-column/color-column/admin"
 	imagecolumn "shop/docs/tables/icon-column/image-column/admin"
+	imagephotos "shop/docs/tables/icon-column/image-column/photos/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
@@ -620,28 +622,28 @@ var scenes = map[string]func() resource{
 	"tables/icon-column/icon-only":                              productTable(iconcolumn.IconsOnlyTable),
 	"tables/icon-column/11":                                     orderTable(iconcolumn.NotedTable),
 	"tables/icon-column/12":                                     orderTable(iconcolumn.OverdueTable),
-	"tables/sparkline-column/1":                                 customerTable(progresscolumn.OrdersPerMonthTable),
+	"tables/sparkline-column/1":                                 func() resource { return progresscolumn.Customers() },
 	"tables/sparkline-column/weeks":                             customerTable(progresscolumn.OrdersPerWeekTable),
 	"tables/sparkline-column/sum":                               customerTable(progresscolumn.SpentPerMonthTable),
 	"tables/sparkline-column/color":                             customerTable(progresscolumn.GreenOrdersTable),
 	"tables/sparkline-column/loaded":                            productTable(progresscolumn.ViewsTable),
-	"tables/board/1":                                            func() resource { return orders().Form(board.OrderForm).Table(board.OrdersTable) },
-	"tables/board/columns":                                      func() resource { return orders().Form(board.OrderForm).Table(board.OpenOrdersTable) },
-	"tables/board/colors":                                       func() resource { return orders().Form(board.OrderForm).Table(board.ColoredOrdersTable) },
-	"tables/board/icons":                                        func() resource { return orders().Form(board.OrderForm).Table(board.PicturedOrdersTable) },
+	"tables/board/1":                                            func() resource { return board.Orders() },
+	"tables/board/columns":                                      func() resource { return orders().Form(statusForm).Table(board.OpenOrdersTable) },
+	"tables/board/colors":                                       func() resource { return orders().Form(statusForm).Table(board.ColoredOrdersTable) },
+	"tables/board/icons":                                        func() resource { return orders().Form(statusForm).Table(board.PicturedOrdersTable) },
 	"tables/board/relationship":                                 func() resource { return products().Form(boardForm).Table(board.ProductsTable) },
-	"tables/calendar/1":                                         func() resource { return products().Form(calendar.ProductForm).Table(calendar.ProductsTable) },
-	"tables/calendar/end":                                       func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesTable) },
-	"tables/calendar/title":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.SalesBySKUTable) },
-	"tables/calendar/color":                                     func() resource { return products().Form(calendar.ProductForm).Table(calendar.GreenSalesTable) },
+	"tables/calendar/1":                                         func() resource { return calendar.Products() },
+	"tables/calendar/end":                                       func() resource { return products().Form(saleForm).Table(calendar.SalesTable) },
+	"tables/calendar/title":                                     func() resource { return products().Form(saleForm).Table(calendar.SalesBySKUTable) },
+	"tables/calendar/color":                                     func() resource { return products().Form(saleForm).Table(calendar.GreenSalesTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
 	"tables/icon-column/progress-column-6":                      productTable(progresscolumn.CostWarningTable),
 	"tables/icon-column/progress-column-9":                      customerTable(progresscolumn.SpentTable),
-	"tables/color-column/swatches":                              productTable(colorcolumn.Swatches),
+	"tables/color-column/swatches":                              func() resource { return colorcolumn.Products() },
 	"tables/icon-column/image-column-1":                         func() resource { return imagecolumn.Products() },
-	"tables/icon-column/image-column-3":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.DescribedPhotos(p)) }),
+	"tables/icon-column/image-column-3":                         func() resource { return imagephotos.Products() },
 	"tables/icon-column/image-column-7":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.PhotosOrPlaceholder(p)) }),
 	"tables/icon-column/image-column-8":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.SmallCover(p)) }),
 	"tables/icon-column/image-column-9":                         productTable(func(p *models.Product) *table.Table { return table.New(imagecolumn.RoundStack(p)) }),
@@ -660,14 +662,14 @@ var scenes = map[string]func() resource{
 	"tables/text-column/text-formatting-currency":               orderTable(textformatting.OrderCurrency),
 	"tables/text-column/text-formatting-team":                   func() resource { return teamresource.Team().Table(textformatting.TeamPreferences) },
 	"tables/column-basics/1":                                    func() resource { return columnbasics.Customers() },
-	"tables/column-basics/2":                                    customerTable(columnbasics.OrdersTable),
+	"tables/column-basics/2":                                    func() resource { return columncounts.Customers() },
 	"tables/column-basics/3":                                    orderTable(columnbasics.TotalTable),
 	"tables/column-basics/4":                                    customerTable(columnbasics.YearTable),
 	"tables/column-basics/5":                                    orderTable(columnbasics.PlacedTable),
 	"tables/column-basics/6":                                    customerTable(columnbasics.EmailTable),
 	"tables/column-basics/12":                                   customerTable(columnbasics.AlignedOrdersTable),
-	"tables/icon-column/1":                                      func() resource { return iconcolumn.Orders() },
-	"tables/icon-column/3":                                      orderTable(iconcolumn.ThreeStatusesTable),
+	"tables/icon-column/1":                                      func() resource { return iconcolumn.StatusIcons() },
+	"tables/icon-column/3":                                      func() resource { return iconcolumn.Orders() },
 	"tables/icon-column/4":                                      orderTable(iconcolumn.PendingInAmberTable),
 	"tables/icon-column/5":                                      orderTable(iconcolumn.SmallIconsTable),
 	"tables/icon-column/6":                                      productTable(iconcolumn.FeaturedTable),
@@ -688,7 +690,7 @@ var scenes = map[string]func() resource{
 	"tables/custom-data/client-side-1":                          func() resource { return reordering.Categories().Table(clientside.CategoriesTable) },
 	"tables/reordering/1":                                       func() resource { return reordering.Categories() },
 	"tables/layout/5":                                           productTable(tablelayout.StockTable),
-	"tables/layout/heading":                                     productTable(tablelayout.CountTable),
+	"tables/layout/heading":                                     func() resource { return tablelayout.Products() },
 	"tables/layout/striped":                                     productTable(tablelayout.StripedTable),
 	"tables/layout/column-borders":                              productTable(tablelayout.BorderedTable),
 	"tables/layout/density":                                     productTable(tablelayout.ComfortableTable),
@@ -740,7 +742,7 @@ var scenes = map[string]func() resource{
 	"forms/field-basics/form-actions-4":                         product(formactions.SlugForm),
 	"forms/field-basics/form-actions-5":                         func() resource { return formactions.Products() },
 	"tables/editable-cells/checkbox-column-1":                   func() resource { return checkboxcolumn.Products() },
-	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.Products() },
+	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.CopyableColors() },
 	"tables/icon-column/progress-column-1":                      func() resource { return progresscolumn.Products() },
 	"tables/icon-column/progress-column-5":                      productTable(progresscolumn.StockColorsTable),
 	"tables/icon-column/progress-column-7":                      productTable(progresscolumn.RunningLowTable),
@@ -894,7 +896,7 @@ var scenes = map[string]func() resource{
 	"tables/filters/without-deferred-filters":              orderTable(filterlayout.Immediate),
 	"tables/filters/filter-layout-5":                       orderTable(filterlayout.Modal),
 	"tables/filters/filter-layout-6":                       productTable(filterlayout.Inventory),
-	"tables/filters/query-builder-1":                       orderFilter(querybuilder.Rules),
+	"tables/filters/query-builder-1":                       func() resource { return querybuilder.Orders() },
 	"tables/query-builder/text":                            customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.AnyEmail(c)) }),
 	"tables/filters/query-builder-4":                       customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.Email(c)) }),
 	"tables/query-builder/number":                          productFilter(func(p *models.Product) *table.QueryBuilder { return ruled(querybuilder.Stock(p)) }),
@@ -903,7 +905,7 @@ var scenes = map[string]func() resource{
 	"tables/query-builder/select":                          orderFilter(func(o *models.Order) *table.QueryBuilder { return ruled(querybuilder.Stage(o)) }),
 	"tables/query-builder/relationship":                    customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.HasOrders(c)) }),
 	"tables/query-builder/nullable":                        customerFilter(func(c *models.Customer) *table.QueryBuilder { return ruled(querybuilder.Region(c)) }),
-	"tables/grouping/1":                                    orderTable(grouping.OrdersTable),
+	"tables/grouping/1":                                    func() resource { return grouping.Orders() },
 	"tables/grouping/label":                                orderTable(grouping.ByDestination),
 	"tables/grouping/labels":                               orderTable(grouping.ByStage),
 	"tables/grouping/3":                                    orderTable(grouping.ByDay),
@@ -1404,6 +1406,16 @@ func productToolbar(actions ...action.Item) func() resource {
 			RecordActions().
 			ToolbarActions(actions...)
 	}
+}
+
+// A board writes the status through the form's field.
+func statusForm(o *models.Order) *form.Form {
+	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).Required())
+}
+
+// A calendar writes the start and the end of a sale through the form's fields.
+func saleForm(p *models.Product) *form.Form {
+	return form.New(form.NewDateTimePicker(&p.SaleStartsAt), form.NewDateTimePicker(&p.SaleEndsAt))
 }
 
 // A board writes the category through the form's field.

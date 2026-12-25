@@ -17,9 +17,9 @@ You may write your own heading using the :rust[`label`]:go[`Label`]:php[`label`]
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/2]{meta='preview="An Orders column holding the two customers’ order counts, 7 and 1."'}
 
-::include[../../go/examples/shop/docs/tables/column-basics/admin/customers.go#tables/column-basics/2]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/tables/column-basics/counts/admin/resource.go#tables/column-basics/2]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/2]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Columns/CustomerResource.php#tables/column-basics/2]{meta='title="app/Admin/CustomerResource.php"'}
 
 The options on this page work on several kinds of columns. Each kind also has its own, such as formatting a [price](text-column.md) or cropping a [photo](image-column.md).
 

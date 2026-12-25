@@ -1,16 +1,30 @@
 //! The samples of docs/tables/summaries.md.
 
 pub mod add_summary_column {
-    use crate::models::*;
+    //#region tables/grouping/summaries-1
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Sum, Table, TextColumn};
-    pub fn table(table: Table<Product>) -> Table<Product> {
-        //#region tables/grouping/summaries-1
-        table.columns((
-            TextColumn::new(Product::name),
-            TextColumn::new(Product::stock).summarize(Sum::new()),
-        ))
-        //#endregion tables/grouping/summaries-1
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::name).required(),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((
+                TextColumn::new(Product::name),
+                TextColumn::new(Product::stock).summarize(Sum::new()),
+            ))
+        }
     }
+    //#endregion tables/grouping/summaries-1
 }
 
 pub mod several {

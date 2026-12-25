@@ -373,7 +373,7 @@ func TestThePreviewedCalendarWidgetDrawsItsPreview(t *testing.T) {
 	page := visit(t, "/admin/preview", halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Dashboards(panels.NewDashboard[struct{}]("preview").Title("Preview").Widgets(widgets.New(calendarwidgets.Sales{}))).
-		Resources(products().Form(calendar.ProductForm).Table(calendar.ProductsTable)))
+		Resources(calendar.Products()))
 	data := halogentest.TableWidgetData[calendarwidgets.Sales](t, page)
 	drawn := scene.Data.Preview
 	compare(t, "calendar", []any{data.Resource.Table.Columns, data.Resource.Table.Calendar, data.Query.Calendar}, []any{drawn.Resource.Table.Columns, drawn.Resource.Table.Calendar, drawn.Query.Calendar})

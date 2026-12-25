@@ -10,19 +10,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/filters/query-builder-1
-
-// Rules lets the team combine the country, the status and the day placed.
-func Rules(o *models.Order) *table.QueryBuilder {
-	return table.NewQueryBuilder().Label("Rules").Constraints(
-		table.NewTextConstraint(&o.ShippingCountry).Label("Ships to"),
-		table.NewSelectConstraint(&o.Status).EnumOptions(models.OrderStatuses...),
-		table.NewDateConstraint(&o.PlacedAt).Label("Placed"),
-	)
-}
-
-//#endregion tables/filters/query-builder-1
-
 //#region tables/query-builder/text
 
 // AnyEmail compares an address in four ways.

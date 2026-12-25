@@ -1,6 +1,7 @@
 //! The samples of docs/tables/progress-column.md.
 
 pub mod usage {
+    //#region tables/icon-column/progress-column-1
     use halogen::form::{Form, TextInput};
     use halogen::table::{ProgressColumn, Table};
 
@@ -13,19 +14,16 @@ pub mod usage {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components((TextInput::new(Product::name).required(),))
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((
-                //#region tables/icon-column/progress-column-1
-                ProgressColumn::new(Product::stock)
-                    .max_value(100)
-                    .sortable(),
-                //#endregion tables/icon-column/progress-column-1
-            ))
+            table.columns((ProgressColumn::new(Product::stock)
+                .max_value(100)
+                .sortable(),))
         }
     }
+    //#endregion tables/icon-column/progress-column-1
 }
 
 pub mod max {

@@ -65,15 +65,6 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 
 //#endregion tables/column-basics/1
 
-//#region tables/column-basics/2
-
-// OrdersTable lists the customers with how many orders each has placed.
-func OrdersTable(c *models.Customer) *table.Table {
-	return table.New(table.NewCountTextColumn(&c.Orders).Label("Orders"))
-}
-
-//#endregion tables/column-basics/2
-
 //#region tables/column-basics/4
 
 // YearTable lists the customers beside a narrow count under a long header.

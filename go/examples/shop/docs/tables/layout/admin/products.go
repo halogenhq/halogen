@@ -7,20 +7,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/layout/heading
-
-// CountTable says what the warehouse does with the list.
-func CountTable(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		table.NewTextColumn(&p.Stock),
-	).
-		Heading("Stock count").
-		Description("Compare each shelf with these numbers.")
-}
-
-//#endregion tables/layout/heading
-
 //#region tables/layout/striped
 
 // StripedTable shades every other product.
