@@ -149,16 +149,17 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 - **Packagist reads `composer.json` at a repository's root** and has no subdirectory option, so `php/` is split to a read-only repository on each tag (D86), as Laravel splits `illuminate/*` and Filament its packages.
 - **The split:**
-  - splitsh-lite, built from source as Laravel's `split.yml` builds it, splits `php/` at the release's commit. It keeps the folder's history, and a commit splits to the same commit every time.
-  - After `craft publish` tags `vX.Y.Z`, `release.yml` pushes the split's commit as `vX.Y.Z` and as `main` to `halogenhq/halogen-php`, with Halogen Bot's token. Craft has no Composer target.
+  - `git subtree split`, which GitHub's runners have, splits `php/` at the release's commit in about two minutes. It keeps the folder's history, and a commit splits to the same commit every time.
+  - After `craft publish` tags `vX.Y.Z`, the `split` job of `release.yml` pushes the split's commit as `vX.Y.Z` to `halogenhq/halogen-php`, with Halogen Bot's token, and as `main` when the release is from `main`. Craft has no Composer target.
   - A ruleset on the split repository refuses to move or delete a tag.
 - **The version** lives in the tag alone. `Composer\InstalledVersions` gives it to `halogen:doctor` at runtime, and `extra.branch-alias` names `main`'s line (`0.N.x-dev`), written by the commit that writes D81's `-dev.0` version.
 - **Between tags,** an application or a plugin that needs Halogen at a commit checks out the monorepo there and requires `php/` through a path repository. If the maintainer adds a split of `main` to D86 (Decisions), it requires `dev-main#<commit>` through a VCS repository instead.
 - **Packagist lists the package** from 2026-12-23 without a version, which protects the vendor name `halogen` (D93). The site and the docs name PHP from the release that ships it (D85).
 - **The release check,** beside Go's `module` job:
   - `composer validate --strict`;
-  - `composer archive` of the split, which holds no tests or examples and stays under a size;
-  - a scratch application outside the checkout that requires the split, runs `halogen:install` and passes Shop's smoke cases.
+  - `extra.branch-alias` names the release's line;
+  - `git archive` of the split, as GitHub makes Packagist's, which holds no tests or examples, with its size in the log (D87);
+  - a scratch application outside the checkout that requires the archive at the release's version, runs `halogen:install` and opens the login page.
 - **The maintainer's steps:**
   - creating `halogenhq/halogen-php`;
   - installing Halogen Bot on it;
@@ -299,7 +300,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/{Assistant,Screens}/**`, `php/examples/demo/app/Admin/Assistant` | done |
 | T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
-| T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
+| T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | in progress: the workflow is written |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** with P71 T71.8 and T71.10, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | done: with P71 |
 
@@ -1003,8 +1004,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.53 notes**
 - **The release check** (Packaging and release, above) runs on each push to a release branch.
-- **The split and its tag** run in `release.yml` after `craft publish`.
-- **The maintainer** creates the split repository, submits it to Packagist, connects its hook and approves the release.
+- **The split and its tag** run in `release.yml` after `craft publish`. [Releasing](../README.md#releasing) says what to do when one fails.
+- **Done:** the split repository with its ruleset on tags, and Packagist with its hook.
+- **The maintainer** checks that Halogen Bot is installed on the split repository, and approves the release.
 - **The first release that carries PHP** is the maintainer's to name.
 
 ## Risks
@@ -1039,7 +1041,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 |---|---|
 | When P78 runs, and whether a release waits for it | The maintainer's alone |
 | A split of `main` too, beside D86's tags | Yes: a plugin on `main` then pins Halogen as D81 pins a crate, through a VCS repository, rather than by a checkout of the monorepo in its CI |
-| The split's tool | splitsh-lite built from source, as Laravel does: it keeps history and splits a commit to the same commit every time. `danharrin/monorepo-split-github-action` copies files into a new commit each time |
+| The split's tool | `git subtree split`: it keeps history and splits a commit to the same commit every time, as splitsh-lite does, with nothing to build. `danharrin/monorepo-split-github-action` copies files into a new commit each time |
 | The names | The package `halogen/halogen`, as the crate, and the split repository `halogenhq/halogen-php` |
 | The PHP floor | 8.4, by D76's dependencies and Laravel 14, with D20 amended |
 | Laravel PHP's majors | One major per Halogen minor, with a floor minor, and a major starts a Halogen minor (D75) |
