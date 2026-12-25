@@ -1,18 +1,20 @@
-# halogen/translatable
+# Halogen Translatable for Laravel PHP
 
-A [Halogen](https://github.com/halogenhq/halogen) panel's translatable fields, columns and entries over Spatie's [laravel-translatable](https://spatie.be/docs/laravel-translatable). The package is one class, which reads and writes a record's translations through the model itself.
+Edit your translated models in a [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-translatable](https://spatie.be/docs/laravel-translatable).
 
-laravel-translatable already gives your models the JSON columns, the mutators and accessors, the fallbacks and `TranslationHasBeenSetEvent`. Halogen draws the languages in a form, a list and an export. This package joins the two.
+Halogen has [translatable fields](https://halogenhq.dev/php/docs/0.x/forms/translatable-fields) of its own. Use this plugin when your models already use Spatie's package. The panel then reads and writes each translation through your model, with its mutators, accessors and fallback.
 
-## Installation
+## Install
+
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/translatable
 ```
 
-Make the model translatable as Spatie's [installation](https://spatie.be/docs/laravel-translatable/v6/installation-setup) says: a `json` column for each translatable attribute, the `HasTranslations` trait, and the attributes' names.
+Make the model translatable as [Spatie's guide](https://spatie.be/docs/laravel-translatable/v6/installation-setup) shows: a `json` column for each translated attribute, the `HasTranslations` trait and the attributes' names.
 
-Then name the panel's languages and the driver in its provider:
+Then name the languages of your content and the driver, in the panel's provider:
 
 ```php
 use Halogen\Translatable\TranslatableDriver;
@@ -23,57 +25,51 @@ return Panel::make('admin')
     ->translationDriver(TranslatableDriver::class);
 ```
 
-Call `translatable()` on the fields, columns and entries of those attributes, as Halogen's [guide](https://halogenhq.dev/php/docs/0.x/forms/translatable-fields) shows. The panel's test fails if one of them isn't translatable in its model.
+The code of a language, such as `pt-BR`, is also its key in the column. If your columns hold `pt_BR`, rename those keys first.
 
-A language is a tag such as `pt-BR`, and it is the key in the column too. If your columns hold `pt_BR`, rename those keys first.
+## Use it
+
+Call `translatable()` on the fields, columns and entries of those attributes. The form gets a **Content language** switcher, and [Halogen's guide](https://halogenhq.dev/php/docs/0.x/forms/translatable-fields) shows the rest, such as required languages and a filter for missing translations.
 
 ## What a save does
 
-Halogen hands the driver the languages that changed, and the driver sets each with `setTranslation()`, or removes a blank one with `forgetTranslation()`:
-
-- Your mutator runs, and laravel-translatable dispatches `TranslationHasBeenSetEvent`.
-- An unchanged language isn't set again.
+- Each language that changed is set with `setTranslation()`, so your mutator runs and your listeners get `TranslationHasBeenSetEvent`.
+- An empty value removes the translation. Spatie then sets the remaining ones again, so their events come again too.
+- A language that didn't change isn't set again.
 - A language that the panel doesn't list keeps its value.
-- laravel-translatable removes a language by setting the others again, so your mutator and their events run for them too.
 
 Your model's `creating` and `updating` events see the translations.
 
-## What each page shows
+## What shows when a translation is missing
 
-| Page | Text |
-|---|---|
-| List, View page | What `getTranslation()` returns, through your accessor and the fallback |
-| Edit form, export, API | What the column stores in each language |
+A list and the record page show the value in the fallback language, with a mark that names it. The fallback language is the first of these that is set:
 
-The edit form skips your accessor, since a save would write the accessor's text back.
+1. the model's `getFallbackLocale()`
+2. the locale that you give to `Translatable::fallback()`
+3. `app.fallback_locale`
 
-A list and the View page fall back as laravel-translatable does: to the model's `getFallbackLocale()`, else the locale that `Translatable::fallback()` sets, else `app.fallback_locale`, then with `fallbackAny` to the first language that the record has. They name the language that the text came from. A model whose `$useFallbackLocale` is `false` shows no fallback.
+If the record has no value in that language either, `fallbackAny` shows the first language that has one.
 
-A search looks in the shown language and in the fallback of the package or the application. It reads no record, so it can't know a model's own.
+A model whose `$useFallbackLocale` is `false` shows nothing instead.
 
-The driver reads and writes text. Leave `translatable()` off an attribute whose translations are arrays.
+- A search looks in the shown language and in the fallback language of the package or the application. It doesn't use a model's own fallback.
+- An export and the API give each language as it is, without a fallback.
+- The edit form shows the stored text, without your accessor.
+
+## Limits
+
+- The plugin translates text. Don't call `translatable()` for an attribute whose translations are arrays.
 
 ## Compatibility
 
 | halogen/halogen | halogen/translatable |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=translatable vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-translatable/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-translatable/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

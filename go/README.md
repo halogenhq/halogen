@@ -6,7 +6,7 @@ Halogen has [translatable fields](https://halogenhq.dev/go/docs/0.x/forms/transl
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 go get github.com/halogenhq/halogen-translatable/go
@@ -68,6 +68,7 @@ laravel-translatable reads its settings from the environment: `TRANSLATABLE_FALL
 
 | halogen | halogen-translatable |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
