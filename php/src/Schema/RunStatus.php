@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class RunStatus extends WireObject
 {
     /** @param  list<RecordOutcome>|Absent  $records */

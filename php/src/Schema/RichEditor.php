@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class RichEditor extends WireObject implements BuiltinComponent
 {
     protected const array TAGS = ['component' => 'RichEditor'];

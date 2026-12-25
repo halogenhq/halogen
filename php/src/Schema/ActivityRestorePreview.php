@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ActivityRestorePreview extends WireObject
 {
     /** @param  list<ActivityChange>  $changes */

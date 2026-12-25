@@ -6,6 +6,7 @@ namespace Halogen\Schema;
 
 use JsonSerializable;
 
+/** @internal */
 abstract readonly class WireObject implements JsonSerializable
 {
     // What every value of the type writes beside its properties.

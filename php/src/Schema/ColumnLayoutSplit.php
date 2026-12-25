@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ColumnLayoutSplit extends WireObject implements ColumnLayout
 {
     protected const array TAGS = ['type' => 'split'];

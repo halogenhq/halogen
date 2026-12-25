@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class AuthResetPasswordProps extends WireObject
 {
     protected const array SPREADS = ['sharedProps'];

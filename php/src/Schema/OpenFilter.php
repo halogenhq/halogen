@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class OpenFilter extends WireObject implements Filter
 {
     protected const array SPREADS = ['extra'];

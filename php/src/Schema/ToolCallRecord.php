@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class ToolCallRecord extends WireObject
 {
     /** @param  Map<mixed>  $input */

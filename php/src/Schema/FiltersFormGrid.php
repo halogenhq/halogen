@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class FiltersFormGrid extends WireObject implements FiltersFormComponent
 {
     protected const array TAGS = ['kind' => 'grid'];

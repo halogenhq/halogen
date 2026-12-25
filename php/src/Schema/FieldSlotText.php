@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class FieldSlotText extends WireObject implements FieldSlot
 {
     protected const array TAGS = ['type' => 'text'];

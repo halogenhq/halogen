@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class SelectColumn extends WireObject implements BuiltinColumn
 {
     protected const array TAGS = ['component' => 'SelectColumn'];

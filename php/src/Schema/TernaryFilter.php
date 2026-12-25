@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
+/** @internal */
 final readonly class TernaryFilter extends WireObject implements BuiltinFilter
 {
     protected const array TAGS = ['component' => 'TernaryFilter'];
