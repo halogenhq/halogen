@@ -153,7 +153,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         definition = format!("ActionDefinition<{subject}, {input_type}>");
         test_input = format!("{input_type} {{ note: None }}");
         input_struct = project.render("action.input.rs.stub", &[("input_type", &input_type)]) + "\n";
-        schema = format!(".schema((Textarea::new({input_type}::note),))");
+        schema = format!(".schema([Textarea::new({input_type}::note)])");
         exported.push(&input_type);
         uses.add("halogen", "Input");
         uses.add("halogen::form", "Textarea");
@@ -457,7 +457,7 @@ mod tests {
         assert!(action.contains("#[derive(Input, Serialize, Deserialize)]\npub struct PublishSelectedInput {"));
         assert!(action.contains("impl BulkAction<PostResource> for PublishSelected {"));
         assert!(
-            action.contains(".schema((Textarea::new(PublishSelectedInput::note),))"),
+            action.contains(".schema([Textarea::new(PublishSelectedInput::note)])"),
             "{action}"
         );
         assert!(action.contains("_input: &PublishSelectedInput"), "{action}");

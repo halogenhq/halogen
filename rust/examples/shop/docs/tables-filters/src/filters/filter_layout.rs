@@ -8,7 +8,7 @@ pub mod keep_filters_behind_filters {
     pub fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/filter-layout-1
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -27,7 +27,7 @@ pub mod put_filters_beside_list {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/filter-layout-2
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -46,7 +46,7 @@ pub mod choose_filters_apply {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/filter-layout-3
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -64,7 +64,7 @@ pub mod without_deferred_filters {
     pub fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/without-deferred-filters
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -82,7 +82,7 @@ pub mod form_columns {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/form-columns
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -103,7 +103,7 @@ pub mod arrange_filters_columns {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/filter-layout-4
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -127,7 +127,7 @@ pub mod size_popover_modal {
     pub fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/filters/filter-layout-5
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .filters((
                 SelectFilter::new(Order::status).enum_options(),
                 DateFilter::new(Order::placed_at).label("Placed"),
@@ -149,7 +149,7 @@ pub mod group_filters_grids_sections {
     pub fn table(table: Table<Product>) -> Table<Product> {
         //#region tables/filters/filter-layout-6
         table
-            .columns((TextColumn::new(Product::name),))
+            .columns([TextColumn::new(Product::name)])
             .filters((
                 SelectFilter::new(Product::status).enum_options(),
                 TernaryFilter::new(Product::featured),

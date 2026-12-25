@@ -110,9 +110,9 @@ mod packing {
                             TextInput::new(Parcel::label).required(),
                             Repeater::has_many(Parcel::lines)
                                 .schema(|line: Form<Line>| {
-                                    line.components((
-                                        TextInput::new(Line::product).required(),
-                                    ))
+                                    line.components([
+                                        TextInput::new(Line::product).required()
+                                    ])
                                 })
                                 .order_column(Line::position)
                                 .after_create(saved)
@@ -124,29 +124,29 @@ mod packing {
         }
 
         fn table(table: Table<Shipment>) -> Table<Shipment> {
-            table.columns((TextColumn::new(Shipment::destination),))
+            table.columns([TextColumn::new(Shipment::destination)])
         }
     }
 
     #[halogen::resource(model = Parcel, policy = PackingPolicy, user = User)]
     impl halogen::ResourceHooks for ParcelResource {
         fn form(form: Form<Parcel>) -> Form<Parcel> {
-            form.components((TextInput::new(Parcel::label).required(),))
+            form.components([TextInput::new(Parcel::label).required()])
         }
 
         fn table(table: Table<Parcel>) -> Table<Parcel> {
-            table.columns((TextColumn::new(Parcel::label),))
+            table.columns([TextColumn::new(Parcel::label)])
         }
     }
 
     #[halogen::resource(model = Line, policy = LinePolicy, user = User)]
     impl halogen::ResourceHooks for LineResource {
         fn form(form: Form<Line>) -> Form<Line> {
-            form.components((TextInput::new(Line::product).required(),))
+            form.components([TextInput::new(Line::product).required()])
         }
 
         fn table(table: Table<Line>) -> Table<Line> {
-            table.columns((TextColumn::new(Line::product),))
+            table.columns([TextColumn::new(Line::product)])
         }
     }
 

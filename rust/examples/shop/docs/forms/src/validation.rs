@@ -188,7 +188,7 @@ pub mod characters {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).label("SKU").alpha_dash(),))
+        form.components([TextInput::new(Product::sku).label("SKU").alpha_dash()])
     }
     //#endregion forms/validation/characters
 }
@@ -200,9 +200,9 @@ pub mod pattern {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
+        form.components([TextInput::new(Product::sku)
             .label("SKU")
-            .regex(r"^[A-Z]{3}-\d{4}$"),))
+            .regex(r"^[A-Z]{3}-\d{4}$")])
     }
     //#endregion forms/validation/pattern
 }
@@ -236,10 +236,10 @@ pub mod affixes {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
+        form.components([TextInput::new(Product::sku)
             .label("SKU")
             .starts_with(["AUD-", "OUT-"])
-            .doesnt_end_with(["-TEST"]),))
+            .doesnt_end_with(["-TEST"])])
     }
     //#endregion forms/validation/affixes
 }
@@ -251,9 +251,9 @@ pub mod reserved {
     use crate::models::Category;
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::slug)
+        form.components([TextInput::new(Category::slug)
             .required()
-            .not_one_of(["cart", "checkout", "search", "admin"]),))
+            .not_one_of(["cart", "checkout", "search", "admin"])])
     }
     //#endregion forms/validation/3
 }
@@ -265,10 +265,10 @@ pub mod unique {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
+        form.components([TextInput::new(Product::sku)
             .label("SKU")
             .required()
-            .unique(),))
+            .unique()])
     }
     //#endregion forms/validation/unique
 }
@@ -280,14 +280,14 @@ pub mod keep_value_unique {
     use crate::models::Category;
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name)
+        form.components([TextInput::new(Category::name)
             .required()
             .max_length(255)
             .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
             .validation_message(
                 RuleKind::Unique,
                 "A top-level category has this :attribute.",
-            ),))
+            )])
     }
     //#endregion forms/validation/4
 }
@@ -299,9 +299,9 @@ pub mod unique_in {
     use crate::models::{Customer, User};
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::email)
+        form.components([TextInput::new(Customer::email)
             .email()
-            .unique_in(User::email),))
+            .unique_in(User::email)])
     }
     //#endregion forms/validation/unique-in
 }
@@ -313,10 +313,10 @@ pub mod unique_in_where {
     use crate::models::{Category, Product, ProductStatus};
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::slug)
+        form.components([TextInput::new(Category::slug)
             .unique_in_where(Product::slug, |rule| {
                 rule.filter(Product::status.eq(ProductStatus::Active))
-            }),))
+            })])
     }
     //#endregion forms/validation/unique-in-where
 }
@@ -328,10 +328,10 @@ pub mod exists {
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::customer_id)
+        form.components([TextInput::new(Order::customer_id)
             .label("Customer number")
             .integer()
-            .exists_in(Customer::id),))
+            .exists_in(Customer::id)])
     }
     //#endregion forms/validation/exists-in
 }
@@ -343,12 +343,12 @@ pub mod exists_where {
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::customer_id)
+        form.components([TextInput::new(Order::customer_id)
             .label("Customer number")
             .integer()
             .exists_in_where(Customer::id, |rule| {
                 rule.filter(Customer::country.eq("United States"))
-            }),))
+            })])
     }
     //#endregion forms/validation/exists-in-where
 }
@@ -361,7 +361,7 @@ pub mod add_any_other_rule {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku).rule(Rule::uppercase()),))
+        form.components([TextInput::new(Product::sku).rule(Rule::uppercase())])
     }
     //#endregion forms/validation/5
 }
@@ -399,7 +399,7 @@ pub mod check_depends_user_record {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion forms/validation/6
@@ -434,13 +434,13 @@ pub mod length_message {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
+        form.components([TextInput::new(Product::sku)
             .max_length(32)
             .validation_attribute("stock code")
             .validation_message(
                 RuleKind::MaxLength,
                 "Keep the :attribute within :max characters.",
-            ),))
+            )])
     }
     //#endregion forms/validation/length-message
 }
@@ -452,11 +452,11 @@ pub mod live {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::sku)
+        form.components([TextInput::new(Product::sku)
             .label("SKU")
             .required()
             .unique()
-            .live_validation(),))
+            .live_validation()])
     }
     //#endregion forms/validation/8
 }

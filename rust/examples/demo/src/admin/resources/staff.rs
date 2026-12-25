@@ -133,7 +133,7 @@ impl halogen::ResourceHooks for StaffResource {
     /// sections they cover. A new colleague is invited with their name, email, role and beats, and
     /// sets the rest themselves.
     fn form(form: Form<User>) -> Form<User> {
-        form.components((Tabs::new()
+        form.components([Tabs::new()
             .vertical()
             .tab(
                 Tab::new("Profile").icon(Icon::User).schema((
@@ -205,13 +205,13 @@ impl halogen::ResourceHooks for StaffResource {
                             .description("The magazine's API reads the token")
                             .icon(Icon::Lock)
                             .visible_for(ability!(UserPolicy::manage_api_tokens))
-                            .schema((TextInput::new(User::api_token)
+                            .schema([TextInput::new(User::api_token)
                                 .label("API token")
                                 .min_length(32)
                                 .max_length(255)
                                 .helper_text("A regenerated token takes effect once saved")
                                 .suffix_action::<RegenerateApiToken>()
-                                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
+                                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy))]),
                         // Each staff member sets their second factors up on their profile, and a colleague reads
                         // here whether they have. An admin resets them for someone who lost their phone, from the
                         // record's actions.
@@ -219,14 +219,14 @@ impl halogen::ResourceHooks for StaffResource {
                             .description("Set up on their own profile")
                             .icon(Icon::ShieldCheck)
                             .hidden_on(Operation::Create)
-                            .schema((TextEntry::computed(
+                            .schema([TextEntry::computed(
                                 "multi_factor_authentication",
                                 User::has_multi_factor_authentication,
                             )
                             .label("Two-factor")
                             .badge()
                             .labels([(true, "Set up"), (false, "Not set up")])
-                            .colors([(true, Color::Success), (false, Color::Warning)]),)),
+                            .colors([(true, Color::Success), (false, Color::Warning)])]),
                     )),
             )
             .tab(
@@ -234,12 +234,12 @@ impl halogen::ResourceHooks for StaffResource {
                 Tab::new("Beats")
                     .icon(Icon::Folder)
                     .badge_count(User::categories)
-                    .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
+                    .schema([CheckboxList::belongs_to_many(User::categories, Category::name)
                         .label("Beats")
                         .helper_text("The sections they cover")
                         .searchable()
-                        .columns(2),)),
-            ),))
+                        .columns(2)]),
+            )])
     }
 
     /// Each member's portrait, role and output, with lines between the figures that are read

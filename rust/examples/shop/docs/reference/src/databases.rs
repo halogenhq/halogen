@@ -25,7 +25,7 @@ pub mod sorting {
     #[halogen::resource(model = Order, policy = OrderPolicy)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {

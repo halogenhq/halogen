@@ -95,7 +95,7 @@ impl halogen::ResourceHooks for IssueResource {
     /// before the next opens. An issue that exists has been through them, so its edit page opens
     /// any step at once.
     fn form(form: Form<Issue>) -> Form<Issue> {
-        form.components((Wizard::new()
+        form.components([Wizard::new()
             .skippable_on(Operation::Edit)
             .step(
                 Step::new("Compose").icon(Icon::PenLine).schema((
@@ -143,13 +143,13 @@ impl halogen::ResourceHooks for IssueResource {
                     .icon(Icon::LayoutList)
                     // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
                     // between the sections around it, and a written story is only deleted once confirmed.
-                    .schema((Builder::new(Issue::sections)
+                    .schema([Builder::new(Issue::sections)
                         .block(IssueSection::heading.label("Heading").icon(Icon::Heading2), |heading| {
-                            heading.components((TextInput::new(HeadingBlock::content)
+                            heading.components([TextInput::new(HeadingBlock::content)
                                 .label("Heading")
                                 .hidden_label()
                                 .required()
-                                .max_length(100),))
+                                .max_length(100)])
                         })
                         .block(IssueSection::story.label("Story").icon(Icon::Newspaper), |story| {
                             story.components((
@@ -190,7 +190,7 @@ impl halogen::ResourceHooks for IssueResource {
                         .requires_delete_confirmation()
                         .max_items(20)
                         .cloneable()
-                        .collapsed(),)),
+                        .collapsed()]),
             )
             .step(
                 Step::new("Sending time").icon(Icon::CalendarClock).schema((
@@ -223,7 +223,7 @@ impl halogen::ResourceHooks for IssueResource {
                         .visible_when(field(Issue::status).eq("scheduled"))
                         .required_when(field(Issue::status).eq("scheduled")),
                 )),
-            ),))
+            )])
     }
 
     /// The readers already have a sent issue, so its form no longer changes it.
@@ -269,7 +269,7 @@ impl halogen::ResourceHooks for IssueResource {
                     .card_meta(),
             ))
             // What the desk translates before an issue is scheduled.
-            .filters((UntranslatedFilter::new(Issue::preheader).label("Preheader not translated into"),))
+            .filters([UntranslatedFilter::new(Issue::preheader).label("Preheader not translated into")])
             .default_sort(Issue::number, SortDirection::Desc)
             // The desk watches a send reach its readers.
             .live_on_channel::<IssueReachedReaders>("issues.{tenant}")

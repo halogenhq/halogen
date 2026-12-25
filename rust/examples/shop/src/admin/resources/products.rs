@@ -47,7 +47,7 @@ impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         use RichEditorTool::*;
 
-        form.components((Flex::new().from(ContainerSize::Xl3).schema((
+        form.components([Flex::new().from(ContainerSize::Xl3).schema((
             Group::new().schema((
                 Section::new("Details").columns(2).schema((
                     TextInput::new(Product::name).required().max_length(255),
@@ -131,10 +131,10 @@ impl halogen::ResourceHooks for ProductResource {
                 )),
                 Section::new("Search engines")
                     .collapsible()
-                    .schema((CodeEditor::new(Product::structured_data)
+                    .schema([CodeEditor::new(Product::structured_data)
                         .label("Structured data")
                         .language(Language::Json)
-                        .helper_text("JSON-LD that the product page adds to its own."),)),
+                        .helper_text("JSON-LD that the product page adds to its own.")]),
             )),
             Group::new().without_grow().schema((
                 Section::new("Status").schema((
@@ -164,7 +164,7 @@ impl halogen::ResourceHooks for ProductResource {
                     //#endregion forms/relationship-select/pivot-data
                 )),
             )),
-        )),))
+        ))])
     }
 
     /// The product as the team reads it: what the store shows, what it costs the shop,
@@ -281,11 +281,11 @@ impl halogen::ResourceHooks for ProductResource {
                     .on_icon(Icon::Star)
                     .on_color(Color::Warning),
             ))
-            .groups((halogen::table::Group::relationship(
+            .groups([halogen::table::Group::relationship(
                 Product::category,
                 Category::name,
             )
-            .collapsible(),))
+            .collapsible()])
             .filters((
                 SelectFilter::new(Product::status).enum_options(),
                 SelectFilter::relationship(Product::category, Category::name)

@@ -67,7 +67,7 @@ pub mod make_field_collaborative {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion panels/collaboration/3
@@ -135,7 +135,7 @@ pub mod give_resources_records_discussion {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).prefix("#").searchable(),))
+            table.columns([TextColumn::new(Order::number).prefix("#").searchable()])
         }
     }
     //#endregion panels/collaboration/discussions-3
@@ -167,9 +167,9 @@ pub mod give_page_discussion {
     )]
     impl halogen::Page for ShippingDeskPage {
         fn components(form: Form<ShippingDesk>) -> Form<ShippingDesk> {
-            form.components((
-                TextEntry::new(ShippingDesk::to_ship).label("Orders to ship"),
-            ))
+            form.components([
+                TextEntry::new(ShippingDesk::to_ship).label("Orders to ship")
+            ])
         }
 
         async fn mount(user: &User) -> laravel::Result<Option<ShippingDesk>> {

@@ -16,7 +16,7 @@
 //!     }
 //!
 //!     async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
-//!         Ok(form.components((Select::new(MeetupCard::meetup_id).options(upcoming().await?).required(),)))
+//!         Ok(form.components([Select::new(MeetupCard::meetup_id).options(upcoming().await?).required()]))
 //!     }
 //!
 //!     async fn render(&self) -> laravel::Result<Html> {

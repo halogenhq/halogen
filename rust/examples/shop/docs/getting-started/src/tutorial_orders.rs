@@ -272,7 +272,7 @@ pub mod panel_shows_customer_choices {
     impl halogen::ResourceHooks for OrderResource {
         /// The order beside an aside that keeps where it is on its way in view.
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((Flex::new().from(ContainerSize::Xl3).schema((
+            form.components([Flex::new().from(ContainerSize::Xl3).schema((
                 Section::new("Order").columns(2).schema((
                     TextInput::new(Order::number)
                         .prefix("#")
@@ -302,7 +302,7 @@ pub mod panel_shows_customer_choices {
                         .columns(1),
                     DateTimePicker::new(Order::shipped_at),
                 )),
-            )),))
+            ))])
         }
 
         /// The team works through the orders by status, from the tabs, and finds one by
@@ -608,17 +608,17 @@ pub mod infolist_presents_order {
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
 
         //#region getting-started/tutorial-orders/view-page-1
         /// The View page reads the order as the form lays it out, beside where it is on
         /// its way, with what the customer ordered under it.
         fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-            infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+            infolist.components([Flex::new().from(ContainerSize::Xl3).schema((
                 Section::new("Order").columns(2).schema((
                     TextEntry::new(Order::number).prefix("#"),
                     TextEntry::relationship(Order::customer, Customer::name)
@@ -640,7 +640,7 @@ pub mod infolist_presents_order {
                         .since()
                         .placeholder("Not shipped"),
                 )),
-            )),))
+            ))])
         }
         //#endregion getting-started/tutorial-orders/view-page-1
 
@@ -735,10 +735,10 @@ pub mod record_page_includes_lines_2 {
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
 
         fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {

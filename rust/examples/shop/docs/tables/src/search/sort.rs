@@ -97,12 +97,12 @@ pub mod sort_codes_characters {
     use crate::models::*;
     use halogen::table::*;
     fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/search/sort-5
             TextColumn::new(Product::sku)
                 .sortable()
                 .sort_collation(Collation::Binary),
             //#endregion tables/search/sort-5
-        ))
+        ])
     }
 }

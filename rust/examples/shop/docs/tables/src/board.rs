@@ -34,7 +34,7 @@ pub mod choose_the_columns {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        let table = table.columns((TextColumn::new(Order::number),));
+        let table = table.columns([TextColumn::new(Order::number)]);
         //#region tables/board/columns
         table.board(Board::new(Order::status).columns([
             OrderStatus::Pending,
@@ -49,7 +49,7 @@ pub mod group_by_a_relationship {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        let table = table.columns((TextColumn::new(Product::name),));
+        let table = table.columns([TextColumn::new(Product::name)]);
         //#region tables/board/relationship
         table.board(Board::relationship(Product::category_id, Category::name))
         //#endregion tables/board/relationship
@@ -60,7 +60,7 @@ pub mod color_the_headings {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        let table = table.columns((TextColumn::new(Order::number),));
+        let table = table.columns([TextColumn::new(Order::number)]);
         //#region tables/board/colors
         use halogen::HasColor;
 
@@ -73,7 +73,7 @@ pub mod add_icons_to_the_headings {
     use crate::models::*;
     use halogen::table::*;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        let table = table.columns((TextColumn::new(Order::number),));
+        let table = table.columns([TextColumn::new(Order::number)]);
         //#region tables/board/icons
         use halogen::HasIcon;
 

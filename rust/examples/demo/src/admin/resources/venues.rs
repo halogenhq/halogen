@@ -211,7 +211,7 @@ impl halogen::ResourceHooks for VenueResource {
                         .summarize(Sum::new()),
                 ))
                 .from(ContainerSize::Xs),
-                CollapsiblePanel::new((LocationColumn::new(Venue::location, LocationProps::at(15)),)).collapsed(),
+                CollapsiblePanel::new([LocationColumn::new(Venue::location, LocationProps::at(15))]).collapsed(),
             ))
             .content_grid(
                 Responsive::new(1)

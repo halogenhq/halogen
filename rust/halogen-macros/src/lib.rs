@@ -203,7 +203,7 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
-///         table.columns((TextColumn::new(Post::title).searchable().sortable(),))
+///         table.columns([TextColumn::new(Post::title).searchable().sortable()])
 ///     }
 ///
 ///     async fn before_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
@@ -296,11 +296,11 @@ pub fn cluster(item: TokenStream) -> TokenStream {
 /// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 /// impl halogen::RelationManagerHooks for PostsRelationManager {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.components((TextInput::new(Post::title).required(),))
+///         form.components([TextInput::new(Post::title).required()])
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
-///         table.columns((TextColumn::new(Post::title).searchable(),))
+///         table.columns([TextColumn::new(Post::title).searchable()])
 ///     }
 /// }
 /// ```

@@ -18,11 +18,11 @@ pub mod offer_header_actions {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
 
         fn index_header_actions(actions: Actions<Self>, _: &()) -> Actions<Self> {
@@ -98,11 +98,11 @@ pub mod put_widgets_above_list {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
 
         fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
@@ -131,12 +131,12 @@ pub mod split_list_tabs {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
             table
-                .columns((TextColumn::new(Order::number).searchable(),))
+                .columns([TextColumn::new(Order::number).searchable()])
                 .tabs([
                     Tab::new("all"),
                     Tab::new("pending")
@@ -163,10 +163,10 @@ pub mod explain_empty_list {
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            let table = table.columns((TextColumn::new(Order::number),));
+            let table = table.columns([TextColumn::new(Order::number)]);
             //#region resources/pages/4
             table
                 .empty_state_heading("No orders yet")
@@ -192,10 +192,10 @@ pub mod set_heading_width {
     //#endregion resources/pages/5
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
 }
@@ -461,7 +461,7 @@ pub mod choose_destination {
 
         fn table(table: Table<Customer>) -> Table<Customer> {
             table
-                .columns((TextColumn::new(Customer::name).searchable(),))
+                .columns([TextColumn::new(Customer::name).searchable()])
                 .without_create_another()
         }
     }
@@ -507,7 +507,7 @@ pub mod choose_save_destinations {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
     impl CustomerResource {
@@ -560,11 +560,11 @@ pub mod word_save_confirmation {
         //#endregion resources/pages/edit-page-3
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#region resources/editing-records/message
@@ -602,7 +602,7 @@ pub mod narrow_short_form {
             //#endregion resources/pages/edit-page-4
         }
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
 }
@@ -624,11 +624,11 @@ pub mod add_header_actions {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
 
         fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -708,7 +708,7 @@ pub mod lock_records_form {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/pages/edit-page-6
@@ -748,7 +748,7 @@ pub mod save_one_section_own {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion resources/pages/edit-page-7
@@ -803,11 +803,11 @@ pub mod build_read_only_summary {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/pages/view-page-1
@@ -889,11 +889,11 @@ pub mod separate_reading_editing_2 {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
     //#endregion resources/pages/view-page-3
@@ -923,11 +923,11 @@ pub mod place_record_operations_header {
         }
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 
@@ -961,11 +961,11 @@ pub mod read_without_leaving_list {
     )]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required().max_length(255),))
+            form.components([TextInput::new(Category::name).required().max_length(255)])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name).searchable(),))
+            table.columns([TextColumn::new(Category::name).searchable()])
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -996,11 +996,11 @@ pub mod customers_without_neighbours {
     //#endregion resources/pages/view-page-without-record-navigation
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
 }

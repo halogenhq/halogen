@@ -26,7 +26,7 @@ use crate::resource::Write;
 ///     type Data = ();
 ///
 ///     fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-///         form.components((Callout::new("For The Forge's staff").status(Status::Info),))
+///         form.components([Callout::new("For The Forge's staff").status(Status::Info)])
 ///             .components(fields)
 ///     }
 /// }

@@ -5,7 +5,7 @@ pub mod usage {
     use halogen::table::{QueryFilter, Table, TextColumn};
     use laravel::db::Builder;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),)).filters((
+        table.columns([TextColumn::new(Product::name)]).filters([
             //#region tables/filters/query-filter-1
             QueryFilter::new("low_stock").label("Low stock").query_with(
                 |query: Builder<Product>, _user: &User| {
@@ -13,7 +13,7 @@ pub mod usage {
                 },
             ),
             //#endregion tables/filters/query-filter-1
-        ))
+        ])
     }
 }
 
@@ -22,7 +22,7 @@ pub mod toggle {
     use halogen::table::{QueryFilter, Table, TextColumn};
     use laravel::db::Builder;
     pub fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),)).filters((
+        table.columns([TextColumn::new(Product::name)]).filters([
             //#region tables/filters/query-filter-toggle
             QueryFilter::new("low_stock")
                 .label("Low stock")
@@ -31,7 +31,7 @@ pub mod toggle {
                     query.filter(Product::stock.lt(10))
                 }),
             //#endregion tables/filters/query-filter-toggle
-        ))
+        ])
     }
 }
 
@@ -40,7 +40,7 @@ pub mod default {
     use halogen::table::{QueryFilter, Table, TextColumn};
     use laravel::db::Builder;
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),)).filters((
+        table.columns([TextColumn::new(Order::number)]).filters([
             //#region tables/filters/query-filter-4
             QueryFilter::new("open")
                 .label("To ship")
@@ -52,7 +52,7 @@ pub mod default {
                     )
                 }),
             //#endregion tables/filters/query-filter-4
-        ))
+        ])
     }
 }
 
@@ -100,12 +100,12 @@ pub mod schema {
 
     pub fn table(table: Table<Product>) -> Table<Product> {
         table
-            .columns((TextColumn::new(Product::name),))
-            .filters((price(),))
+            .columns([TextColumn::new(Product::name)])
+            .filters([price()])
     }
 
     pub fn chips(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),)).filters((
+        table.columns([TextColumn::new(Product::name)]).filters([
             price()
                 //#region tables/filters/indicators
                 .indicators_with(|range: &PriceRange| {
@@ -125,18 +125,18 @@ pub mod schema {
                     chips
                 }),
             //#endregion tables/filters/indicators
-        ))
+        ])
     }
 
     pub fn whole_filter(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),)).filters((
+        table.columns([TextColumn::new(Product::name)]).filters([
             price()
                 //#region tables/filters/indicator-removable
                 .indicators_with(|_range: &PriceRange| {
                     vec![Indicator::new("In the price range").removable()]
                 }),
             //#endregion tables/filters/indicator-removable
-        ))
+        ])
     }
 }
 
@@ -159,7 +159,7 @@ pub mod related {
     //#endregion tables/filters/customer-orders
 
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number),)).filters((
+        table.columns([TextColumn::new(Order::number)]).filters([
             //#region tables/filters/form-relationship
             QueryFilter::new("orders_of")
                 .label("Orders of a customer")
@@ -184,6 +184,6 @@ pub mod related {
                     },
                 ),
             //#endregion tables/filters/form-relationship
-        ))
+        ])
     }
 }

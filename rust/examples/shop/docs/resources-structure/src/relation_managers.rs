@@ -53,11 +53,11 @@ pub mod declare_register_manager {
     )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
 
         fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
@@ -150,7 +150,7 @@ pub mod attach_existing_records_2 {
     )]
     impl halogen::RelationManagerHooks for ProductsRelationManager {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -212,7 +212,7 @@ pub mod store_details_about_a_link {
         }
 
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -323,7 +323,7 @@ pub mod associate_through_a_key {
     )]
     impl halogen::RelationManagerHooks for PhoneOrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
@@ -418,7 +418,7 @@ pub mod associate_through_a_morph {
     )]
     impl halogen::RelationManagerHooks for NotesRelationManager {
         fn form(form: Form<Note>) -> Form<Note> {
-            form.components((Textarea::new(Note::body).required().max_length(2000),))
+            form.components([Textarea::new(Note::body).required().max_length(2000)])
         }
 
         fn table(table: Table<Note>) -> Table<Note> {
@@ -450,9 +450,7 @@ pub mod list_through_another_relation {
     #[halogen::relation_manager(relationship = Customer::items)]
     impl halogen::RelationManagerHooks for ItemsRelationManager {
         fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components(
-                (TextInput::new(OrderItem::quantity).required().min_value(1),),
-            )
+            form.components([TextInput::new(OrderItem::quantity).required().min_value(1)])
         }
 
         fn table(table: Table<OrderItem>) -> Table<OrderItem> {
@@ -515,7 +513,7 @@ pub mod create_through_another_relation {
         //#endregion resources/managing-relationships/create-through
 
         fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((TextColumn::new(OrderItem::quantity).numeric(0),))
+            table.columns([TextColumn::new(OrderItem::quantity).numeric(0)])
         }
     }
 }
@@ -534,10 +532,10 @@ pub mod run_application_actions {
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
     impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required(),))
+            form.components([TextInput::new(Order::number).required()])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions
@@ -749,7 +747,7 @@ pub mod arrange_count_managers {
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number),))
+            table.columns([TextColumn::new(Order::number)])
         }
     }
 }
@@ -780,11 +778,11 @@ pub mod count_nested_records {
         //#endregion resources/nested-resources/badge
 
         fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components((TextInput::new(OrderItem::quantity).required(),))
+            form.components([TextInput::new(OrderItem::quantity).required()])
         }
 
         fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((TextColumn::new(OrderItem::quantity),))
+            table.columns([TextColumn::new(OrderItem::quantity)])
         }
     }
 }
@@ -844,11 +842,11 @@ pub mod declare_parent_relationship {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
 
         //#region resources/nested-resources/sub-navigation

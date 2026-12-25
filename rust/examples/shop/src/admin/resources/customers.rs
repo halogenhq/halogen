@@ -167,7 +167,7 @@ impl halogen::ResourceHooks for CustomerResource {
                     .date()
                     .sortable(),
             ))
-            .filters((TernaryFilter::query("has_orders")
+            .filters([TernaryFilter::query("has_orders")
                 .label("Has ordered")
                 .true_label("Has ordered")
                 .false_label("Never ordered")
@@ -177,6 +177,6 @@ impl halogen::ResourceHooks for CustomerResource {
                     } else {
                         query.doesnt_have(Customer::orders)
                     }
-                }),))
+                })])
     }
 }

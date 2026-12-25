@@ -294,7 +294,7 @@ pub mod own_records_through_parent {
         }
 
         fn table(table: Table<Redemption>) -> Table<Redemption> {
-            table.columns((TextColumn::new(Redemption::customer_email),))
+            table.columns([TextColumn::new(Redemption::customer_email)])
         }
     }
     //#endregion users-and-access/tenancy/ownership-parent
@@ -335,11 +335,11 @@ pub mod share_resource_deliberately {
     )]
     impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.components((TextInput::new(Category::name).required(),))
+            form.components([TextInput::new(Category::name).required()])
         }
 
         fn table(table: Table<Category>) -> Table<Category> {
-            table.columns((TextColumn::new(Category::name),))
+            table.columns([TextColumn::new(Category::name)])
         }
     }
     //#endregion users-and-access/tenancy/ownership-3

@@ -31,7 +31,7 @@ The SKU appears under the name, so your team can tell similar products apart. Th
 ## Choosing the columns
 
 :::rust
-The resource's `table` method receives a `Table` for your model. Pass your columns to `columns` in the order you want them to appear. You may mix up to 32 columns in a tuple, or pass an array or vector of one type.
+The resource's `table` method receives a `Table` for your model. Pass your columns to `columns` in the order you want them to appear. You may mix up to 32 columns in a tuple. For a single column, or several of one type, pass an array, such as `[TextColumn::new(Product::name)]`.
 
 Each column names the model column it reads. For example, the compiler checks that `Product::price` holds a number before you can call `money`.
 :::

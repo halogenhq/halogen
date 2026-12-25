@@ -26,7 +26,7 @@ pub mod bind_field_column {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion extending/custom-components/5
@@ -67,7 +67,7 @@ pub mod add_column_2 {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -104,11 +104,11 @@ pub mod add_entry {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
 
         fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
@@ -161,13 +161,13 @@ pub mod add_filter {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
             table
-                .columns((TextColumn::new(Product::name).searchable(),))
-                .filters((StockSlider::new("stock", StockSliderProps { most: 100 })
+                .columns([TextColumn::new(Product::name).searchable()])
+                .filters([StockSlider::new("stock", StockSliderProps { most: 100 })
                     .label("Stock")
                     .query_with(
                         |query: Builder<Product>, _user: &User, bounds: &StockBounds| {
@@ -179,7 +179,7 @@ pub mod add_filter {
                     .indicators_with(|bounds: &StockBounds| {
                         let label = format!("{} to {} units", bounds.min, bounds.max);
                         vec![Indicator::new(label).removable()]
-                    }),))
+                    })])
         }
     }
     //#endregion extending/custom-components/11
@@ -229,7 +229,7 @@ pub mod add_layout {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion extending/custom-components/13

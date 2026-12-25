@@ -425,7 +425,7 @@ impl halogen::ResourceHooks for PostResource {
     /// where the post stands, who wrote it and how search engines see it. On a phone, where it stands
     /// comes first. The comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
-        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+        infolist.components([Flex::new().from(ContainerSize::Xl3).schema((
             Group::new().schema((
                 Section::new("Article").schema((
                     TextEntry::new(Post::excerpt)
@@ -455,7 +455,7 @@ impl halogen::ResourceHooks for PostResource {
                 )),
                 Section::new("Comments")
                     .lazy()
-                    .schema((RepeatableEntry::relationship(Post::comments)
+                    .schema([RepeatableEntry::relationship(Post::comments)
                         .label("Comments")
                         .hidden_label()
                         .placeholder("No comments yet")
@@ -470,7 +470,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .color(Color::Gray)
                                 .alignment(Alignment::End),
                         ))
-                        .column_span_full(),)),
+                        .column_span_full()]),
             )),
             Group::new().without_grow().schema((
                 Section::new("Publishing")
@@ -543,7 +543,7 @@ impl halogen::ResourceHooks for PostResource {
                         .column_span_full(),
                 )),
             )),
-        )),))
+        ))])
     }
 
     /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when

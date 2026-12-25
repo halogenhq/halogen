@@ -35,7 +35,7 @@ pub mod extra_fields {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/searching/extra-fields
         table
-            .columns((TextColumn::new(Order::number).searchable(),))
+            .columns([TextColumn::new(Order::number).searchable()])
             .searchable((Order::id, Order::shipping_country))
         //#endregion tables/searching/extra-fields
     }
@@ -47,7 +47,7 @@ pub mod search_whole_input {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/search/2
         table
-            .columns((TextColumn::new(Order::notes).searchable(),))
+            .columns([TextColumn::new(Order::notes).searchable()])
             .without_split_search_terms()
         //#endregion tables/search/2
     }
@@ -75,7 +75,7 @@ pub mod search_delay {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/searching/debounce
         table
-            .columns((TextColumn::new(Order::number).searchable(),))
+            .columns([TextColumn::new(Order::number).searchable()])
             .search_debounce(Duration::from_millis(250))
         //#endregion tables/searching/debounce
     }
@@ -87,7 +87,7 @@ pub mod search_on_blur {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/searching/on-blur
         table
-            .columns((TextColumn::new(Order::number).searchable(),))
+            .columns([TextColumn::new(Order::number).searchable()])
             .search_on_blur()
         //#endregion tables/searching/on-blur
     }
@@ -112,13 +112,13 @@ pub mod ignore_case_accents_2 {
     use crate::models::Product;
     use halogen::table::{Table, TextColumn};
     fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
+        table.columns([
             //#region tables/search/5
             TextColumn::new(Product::sku)
                 .searchable()
                 .without_search_folding(),
             //#endregion tables/search/5
-        ))
+        ])
     }
 }
 
@@ -143,7 +143,7 @@ pub mod search_related_records_column {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/search/7
         table
-            .columns((TextColumn::new(Order::number).searchable(),))
+            .columns([TextColumn::new(Order::number).searchable()])
             .searchable((Order::id, (Order::customer, Customer::email)))
         //#endregion tables/search/7
     }
@@ -155,7 +155,7 @@ pub mod trigram {
     fn table(table: Table<Customer>) -> Table<Customer> {
         //#region tables/search/8
         table
-            .columns((TextColumn::new(Customer::email).searchable(),))
+            .columns([TextColumn::new(Customer::email).searchable()])
             .search_mode(SearchMode::Trigram)
         //#endregion tables/search/8
     }
@@ -287,7 +287,7 @@ pub mod search_through_a_closure {
     fn table(table: Table<Order>) -> Table<Order> {
         //#region tables/search/13
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .search_placeholder("Search by order number or note")
             .search_with(|query: Builder<Order>, _user: &User, search: &str| {
                 query.filter(any([

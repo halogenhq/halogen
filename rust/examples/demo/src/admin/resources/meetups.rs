@@ -150,7 +150,7 @@ impl halogen::ResourceHooks for MeetupResource {
 
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.table_of_contents()
-            .components((Flex::new().from(ContainerSize::Xl3).schema((
+            .components([Flex::new().from(ContainerSize::Xl3).schema((
                 Group::new().schema((
                     Section::new("Details").schema((
                         TextInput::new(Meetup::title).required().max_length(255).autofocus(),
@@ -367,7 +367,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         TagsInput::separated(Meetup::keywords, ","),
                     )),
                 )),
-            )),))
+            ))])
     }
 
     /// The meetup as its organisers read it: what it is and for whom, when on Hanoi time and where,

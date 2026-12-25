@@ -37,10 +37,10 @@ impl CustomBlock for MeetupCard {
             .order_by(Meetup::starts_at.asc())
             .get()
             .await?;
-        Ok(form.components((Select::new(MeetupCard::meetup_id)
+        Ok(form.components([Select::new(MeetupCard::meetup_id)
             .label("Meetup")
             .options(upcoming.into_iter().map(|meetup| (meetup.id, meetup.title)))
-            .required(),)))
+            .required()]))
     }
 
     /// Nothing once the meetup is deleted.

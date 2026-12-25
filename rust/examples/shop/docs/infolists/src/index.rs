@@ -15,7 +15,7 @@ pub mod infolist_resource {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
@@ -37,7 +37,7 @@ pub mod infolist_resource {
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
     //#endregion infolists/index/2

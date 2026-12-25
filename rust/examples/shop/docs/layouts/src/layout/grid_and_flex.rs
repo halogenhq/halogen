@@ -22,7 +22,7 @@ pub mod column_span {
     use crate::models::Product;
     use halogen::form::*;
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/layout/grid-and-flex-2
             Grid::new().columns(3).schema((
                 TextInput::new(Product::name)
@@ -30,7 +30,7 @@ pub mod column_span {
                 TextInput::new(Product::sku),
             )),
             //#endregion forms/layout/grid-and-flex-2
-        ))
+        ])
     }
 }
 
@@ -41,15 +41,15 @@ pub mod sidebar {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Flex::new().from(ContainerSize::Md).schema((
+        form.components([Flex::new().from(ContainerSize::Md).schema((
             Section::new("Details").schema((
                 TextInput::new(Product::name).required(),
                 TextInput::new(Product::price).prefix("$").required(),
             )),
             Section::new("Status")
                 .without_grow()
-                .schema((Toggle::new(Product::featured),)),
-        )),))
+                .schema([Toggle::new(Product::featured)]),
+        ))])
     }
     //#endregion forms/layout/grid-and-flex-4
 }

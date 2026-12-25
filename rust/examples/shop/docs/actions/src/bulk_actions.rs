@@ -86,12 +86,12 @@ pub mod run_all_none {
         ) -> ActionDefinition<Product, PutOnSaleInput> {
             definition
                 .icon(Icon::Percent)
-                .schema((TextInput::new(PutOnSaleInput::percent)
+                .schema([TextInput::new(PutOnSaleInput::percent)
                     .label("Discount")
                     .required()
                     .min_value(5)
                     .max_value(70)
-                    .suffix("%"),))
+                    .suffix("%")])
                 .atomic()
                 .failure_notification_title("The sale didn't start")
         }
@@ -124,7 +124,7 @@ pub mod select_records {
 
     fn table(table: Table<Order>) -> Table<Order> {
         table
-            .columns((TextColumn::new(Order::number),))
+            .columns([TextColumn::new(Order::number)])
             .selectable()
             .paginated([10, 25, 50])
             .max_selectable_records(50)

@@ -284,7 +284,7 @@ impl halogen::ResourceHooks for SubscriberResource {
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
         action
             .formats((Xlsx, Csv))
-            .columns((ExportColumn::new(Subscriber::email).state_with_options(
+            .columns([ExportColumn::new(Subscriber::email).state_with_options(
                 |subscriber: &Subscriber, options: &SubscriberExportOptions| {
                     if options.mask_addresses {
                         masked(&subscriber.email)
@@ -292,10 +292,10 @@ impl halogen::ResourceHooks for SubscriberResource {
                         subscriber.email.clone()
                     }
                 },
-            ),))
-            .options::<SubscriberExportOptions>((Toggle::new(SubscriberExportOptions::mask_addresses)
+            )])
+            .options::<SubscriberExportOptions>([Toggle::new(SubscriberExportOptions::mask_addresses)
                 .label("Mask the addresses")
-                .helper_text("For sponsor reports. Mailing needs full addresses."),))
+                .helper_text("For sponsor reports. Mailing needs full addresses.")])
     }
 
     /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
@@ -334,9 +334,9 @@ impl halogen::ResourceHooks for SubscriberResource {
                 SubscriberInput::send_confirmation,
                 |options: &SubscriberImportOptions| options.send_confirmation,
             )
-            .options::<SubscriberImportOptions>((Toggle::new(SubscriberImportOptions::send_confirmation)
+            .options::<SubscriberImportOptions>([Toggle::new(SubscriberImportOptions::send_confirmation)
                 .label("Send the confirmation email")
-                .helper_text("Every new address gets a confirmation email"),))
+                .helper_text("Every new address gets a confirmation email")])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

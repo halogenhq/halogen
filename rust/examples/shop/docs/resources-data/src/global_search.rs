@@ -22,7 +22,7 @@ pub mod choose_searchable_columns {
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
     //#endregion resources/global-search/1
@@ -43,13 +43,13 @@ pub mod match_related_values {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
             table
-                .columns((TextColumn::new(Order::number).searchable(),))
-                .filters((SelectFilter::relationship(Order::customer, Customer::name),))
+                .columns([TextColumn::new(Order::number).searchable()])
+                .filters([SelectFilter::relationship(Order::customer, Customer::name)])
         }
     }
     //#endregion resources/global-search/2
@@ -87,11 +87,11 @@ pub mod add_useful_result_details {
         //#endregion resources/global-search/4
 
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -118,10 +118,10 @@ pub mod change_titles_destinations {
         }
         //#endregion resources/global-search/5
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -155,11 +155,11 @@ pub mod change_titles_destinations_2 {
         //#endregion resources/global-search/6
 
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
+            form.components([TextInput::new(Customer::name).required().max_length(255)])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).searchable(),))
+            table.columns([TextColumn::new(Customer::name).searchable()])
         }
     }
 }
@@ -181,11 +181,11 @@ pub mod match_whole_phrase {
     //#endregion resources/global-search/whole-phrase
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required().max_length(255),))
+            form.components([TextInput::new(Product::name).required().max_length(255)])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
-            table.columns((TextColumn::new(Product::name).searchable(),))
+            table.columns([TextColumn::new(Product::name).searchable()])
         }
     }
 }
@@ -208,10 +208,10 @@ pub mod limit_order_results {
     //#endregion resources/global-search/7
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((TextInput::new(Order::number).required().max_length(20),))
+            form.components([TextInput::new(Order::number).required().max_length(20)])
         }
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((TextColumn::new(Order::number).searchable(),))
+            table.columns([TextColumn::new(Order::number).searchable()])
         }
     }
 }
@@ -306,14 +306,12 @@ pub mod include_nested_records {
         }
 
         fn form(form: Form<OrderItem>) -> Form<OrderItem> {
-            form.components(
-                (TextInput::new(OrderItem::quantity).required().min_value(1),),
-            )
+            form.components([TextInput::new(OrderItem::quantity).required().min_value(1)])
         }
 
         fn table(table: Table<OrderItem>) -> Table<OrderItem> {
-            table.columns((TextColumn::relationship(OrderItem::product, Product::name)
-                .label("Product"),))
+            table.columns([TextColumn::relationship(OrderItem::product, Product::name)
+                .label("Product")])
         }
     }
     //#endregion resources/global-search/12

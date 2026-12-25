@@ -9,11 +9,11 @@ pub mod usage {
     use halogen::form::{Form, TextInput};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/1
             TextInput::new(Product::sku).label("SKU").required(),
             //#endregion forms/field-basics/1
-        ))
+        ])
     }
 }
 
@@ -23,11 +23,11 @@ pub mod label {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/2
             TextInput::new(Order::number).label("Order number"),
             //#endregion forms/field-basics/2
-        ))
+        ])
     }
 }
 
@@ -37,12 +37,12 @@ pub mod hidden_label {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/3
             Section::new("Product name")
-                .schema((TextInput::new(Product::name).hidden_label(),)),
+                .schema([TextInput::new(Product::name).hidden_label()]),
             //#endregion forms/field-basics/3
-        ))
+        ])
     }
 }
 
@@ -52,11 +52,11 @@ pub mod inline_label {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/field-basics/4
             TextInput::new(Customer::phone).tel().inline_label(),
             //#endregion forms/field-basics/4
-        ))
+        ])
     }
 }
 
@@ -70,9 +70,9 @@ pub mod placeholder {
     }
 
     pub fn form(form: Form<ContactInput>) -> Form<ContactInput> {
-        form.components((TextInput::new(ContactInput::phone)
+        form.components([TextInput::new(ContactInput::phone)
             .tel()
-            .placeholder("+1 555 0100"),))
+            .placeholder("+1 555 0100")])
     }
     //#endregion forms/field-basics/5
 }
@@ -83,11 +83,11 @@ pub mod helper_text {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/6
             TextInput::new(Product::stock).helper_text("Reordered below 10 units."),
             //#endregion forms/field-basics/6
-        ))
+        ])
     }
 }
 
@@ -97,11 +97,11 @@ pub mod hint {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/7
             TextInput::new(Order::shipping_country).hint("Where the parcel goes"),
             //#endregion forms/field-basics/7
-        ))
+        ])
     }
 }
 
@@ -112,13 +112,13 @@ pub mod hint_icon {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/8
             TextInput::new(Order::number)
                 .hint("Set by the store")
                 .hint_icon(Icon::Lock),
             //#endregion forms/field-basics/8
-        ))
+        ])
     }
 }
 
@@ -129,13 +129,13 @@ pub mod hint_color {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/9
             TextInput::new(Product::price)
                 .hint("Includes tax")
                 .hint_color(Color::Warning),
             //#endregion forms/field-basics/9
-        ))
+        ])
     }
 }
 
@@ -146,13 +146,13 @@ pub mod hint_icon_tooltip {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/10
             TextInput::new(Order::number)
                 .hint_icon(Icon::Lock)
                 .hint_icon_tooltip("The store numbers orders as customers place them."),
             //#endregion forms/field-basics/10
-        ))
+        ])
     }
 }
 
@@ -163,7 +163,7 @@ pub mod label_2 {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/11
             TextInput::new(Product::name).after_label(
                 Slot::text("Public")
@@ -171,7 +171,7 @@ pub mod label_2 {
                     .color(Color::Gray),
             ),
             //#endregion forms/field-basics/11
-        ))
+        ])
     }
 }
 
@@ -181,13 +181,13 @@ pub mod below_content {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/12
             TextInput::new(Product::sku)
                 .max_length(32)
                 .below_content(Slot::character_count()),
             //#endregion forms/field-basics/12
-        ))
+        ])
     }
 }
 
@@ -197,11 +197,11 @@ pub mod required {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
+        form.components([
             //#region forms/field-basics/13
             TextInput::new(Customer::name).required(),
             //#endregion forms/field-basics/13
-        ))
+        ])
     }
 }
 
@@ -211,13 +211,13 @@ pub mod required_2 {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/14
             TextInput::new(Order::number)
                 .required_on(Operation::Create)
                 .disabled_on(Operation::Edit),
             //#endregion forms/field-basics/14
-        ))
+        ])
     }
 }
 
@@ -227,13 +227,13 @@ pub mod without_required_mark {
     use crate::models::Category;
 
     pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components((
+        form.components([
             //#region forms/field-basics/15
             TextInput::new(Category::name)
                 .required()
                 .without_required_mark(),
             //#endregion forms/field-basics/15
-        ))
+        ])
     }
 }
 
@@ -243,13 +243,13 @@ pub mod default {
     use crate::models::{Product, ProductStatus};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/17
             Select::new(Product::status)
                 .enum_options()
                 .default(ProductStatus::Draft),
             //#endregion forms/field-basics/17
-        ))
+        ])
     }
 }
 
@@ -259,12 +259,12 @@ pub mod default_2 {
     use crate::models::{Order, User};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/18
             DateTimePicker::new(Order::placed_at)
                 .default_with(|_: &User| laravel::now().timestamp()),
             //#endregion forms/field-basics/18
-        ))
+        ])
     }
 }
 
@@ -274,11 +274,11 @@ pub mod hidden_on {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/19
             DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create),
             //#endregion forms/field-basics/19
-        ))
+        ])
     }
 }
 
@@ -288,14 +288,14 @@ pub mod visible {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/20
             TextInput::new(Order::number)
                 .required()
                 .visible_on(Operation::Create)
                 .visible_on(Operation::View),
             //#endregion forms/field-basics/20
-        ))
+        ])
     }
 }
 
@@ -305,11 +305,11 @@ pub mod disabled {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/21
             TextInput::new(Product::sku).disabled(),
             //#endregion forms/field-basics/21
-        ))
+        ])
     }
 }
 
@@ -319,14 +319,14 @@ pub mod disabled_2 {
     use crate::models::{Customer, Order};
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/22
             Select::relationship(Order::customer_id, Customer::name)
                 .label("Customer")
                 .required()
                 .disabled_on(Operation::Edit),
             //#endregion forms/field-basics/22
-        ))
+        ])
     }
 }
 
@@ -336,11 +336,11 @@ pub mod read_only {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
+        form.components([
             //#region forms/field-basics/23
             TextInput::new(Order::total).prefix("$").read_only(),
             //#endregion forms/field-basics/23
-        ))
+        ])
     }
 }
 
@@ -350,11 +350,11 @@ pub mod autofocus {
     use crate::models::Product;
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/24
             TextInput::new(Product::name).required().autofocus(),
             //#endregion forms/field-basics/24
-        ))
+        ])
     }
 }
 
@@ -450,12 +450,12 @@ pub mod prefix_client_action {
     use halogen::form::{Form, TextInput};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/field-basics/30
             TextInput::new(Product::sku)
                 .prefix_client_action(ClientAction::copy("Copy SKU", Product::sku)),
             //#endregion forms/field-basics/30
-        ))
+        ])
     }
 }
 
@@ -487,7 +487,7 @@ pub mod guidance {
     use halogen::form::{Form, Slot, Text, TextInput};
 
     pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
+        form.components([
             //#region forms/fields/guidance
             TextInput::new(Product::sku)
                 .label("SKU")
@@ -495,7 +495,7 @@ pub mod guidance {
                 .hint(Text::plain("Warehouse"))
                 .helper_text(Text::markdown("Use the code on the **shelf label**.")),
             //#endregion forms/fields/guidance
-        ))
+        ])
     }
 }
 

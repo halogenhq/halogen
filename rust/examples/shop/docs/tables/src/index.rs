@@ -14,7 +14,7 @@ pub mod table_resource {
     )]
     impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
-            form.components((TextInput::new(Product::name).required(),))
+            form.components([TextInput::new(Product::name).required()])
         }
 
         fn table(table: Table<Product>) -> Table<Product> {
@@ -51,7 +51,7 @@ pub mod stock {
     }
 
     pub fn stock_table() -> Table<Product> {
-        catalog().columns((TextColumn::new(Product::stock).numeric(0),))
+        catalog().columns([TextColumn::new(Product::stock).numeric(0)])
     }
     //#endregion tables/index/stock
 }

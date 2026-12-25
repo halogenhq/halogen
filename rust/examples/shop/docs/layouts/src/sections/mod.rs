@@ -11,14 +11,14 @@ pub mod usage {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact")
+        form.components([Section::new("Contact")
             .description("Where the shop reaches the customer about an order.")
             .icon(Icon::Mail)
             .columns(2)
             .schema((
                 TextInput::new(Customer::email).email().required(),
                 TextInput::new(Customer::phone).tel(),
-            )),))
+            ))])
     }
     //#endregion forms/sections/1
 }
@@ -30,13 +30,13 @@ pub mod aside {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact")
+        form.components([Section::new("Contact")
             .description("Where the shop reaches the customer about an order.")
             .aside()
             .schema((
                 TextInput::new(Customer::email).email().required(),
                 TextInput::new(Customer::phone).tel(),
-            )),))
+            ))])
     }
     //#endregion forms/sections/4
 }
@@ -48,10 +48,10 @@ pub mod compact {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact").compact().schema((
+        form.components([Section::new("Contact").compact().schema((
             TextInput::new(Customer::email).email().required(),
             TextInput::new(Customer::phone).tel(),
-        )),))
+        ))])
     }
     //#endregion forms/sections/5
 }
@@ -63,10 +63,10 @@ pub mod secondary {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact").secondary().schema((
+        form.components([Section::new("Contact").secondary().schema((
             TextInput::new(Customer::email).email().required(),
             TextInput::new(Customer::phone).tel(),
-        )),))
+        ))])
     }
     //#endregion forms/sections/6
 }
@@ -78,13 +78,13 @@ pub mod collapsible {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact")
+        form.components([Section::new("Contact")
             .collapsible()
             .persist_collapsed()
             .schema((
                 TextInput::new(Customer::email).email().required(),
                 TextInput::new(Customer::phone).tel(),
-            )),))
+            ))])
     }
     //#endregion forms/sections/7
 }
@@ -96,10 +96,10 @@ pub mod collapsed {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Section::new("Contact").collapsed().schema((
+        form.components([Section::new("Contact").collapsed().schema((
             TextInput::new(Customer::email).email().required(),
             TextInput::new(Customer::phone).tel(),
-        )),))
+        ))])
     }
     //#endregion forms/sections/8
 }
@@ -111,10 +111,10 @@ pub mod fieldsets_unframed_groups {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Fieldset::new("Contact").schema((
+        form.components([Fieldset::new("Contact").schema((
             TextInput::new(Customer::email).email().required(),
             TextInput::new(Customer::phone).tel(),
-        )),))
+        ))])
     }
     //#endregion forms/sections/9
 }
@@ -126,10 +126,10 @@ pub mod without_border {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Fieldset::new("Contact").without_border().schema((
+        form.components([Fieldset::new("Contact").without_border().schema((
             TextInput::new(Customer::email).email().required(),
             TextInput::new(Customer::phone).tel(),
-        )),))
+        ))])
     }
     //#endregion forms/sections/10
 }
@@ -142,7 +142,7 @@ pub mod footer_actions {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Section::new("Status")
+        form.components([Section::new("Status")
             .footer_actions([SaveSectionAction])
             .schema([Select::new(Order::status).enum_options()])])
     }
@@ -157,12 +157,12 @@ pub mod header_actions {
     use crate::models::Order;
 
     pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Section::new("Order")
+        form.components([Section::new("Order")
             .header_actions(
                 FormActions::new()
                     .add_client(ClientAction::copy("Copy number", Order::number)),
             )
-            .schema((TextInput::new(Order::number).prefix("#").required(),)),))
+            .schema([TextInput::new(Order::number).prefix("#").required()])])
     }
     //#endregion forms/sections/header-actions
 }

@@ -35,7 +35,7 @@ use crate::models::{Customer, Order, OrderPolicy, OrderStatus, ShippingMethod, U
 impl halogen::ResourceHooks for OrderResource {
     /// The order beside an aside that keeps where it is on its way in view.
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Flex::new().from(ContainerSize::Xl3).schema((
+        form.components([Flex::new().from(ContainerSize::Xl3).schema((
             Section::new("Order").columns(2).schema((
                 TextInput::new(Order::number)
                     .prefix("#")
@@ -81,7 +81,7 @@ impl halogen::ResourceHooks for OrderResource {
                     .columns(1),
                 DateTimePicker::new(Order::shipped_at),
             )),
-        )),))
+        ))])
     }
 
     /// The team works through the orders by status, from the tabs, and finds one by its
@@ -177,7 +177,7 @@ impl halogen::ResourceHooks for OrderResource {
     /// The View page reads the order as the form lays it out, beside where it is on its
     /// way, with what the customer ordered under it.
     fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+        infolist.components([Flex::new().from(ContainerSize::Xl3).schema((
             Section::new("Order").columns(2).schema((
                 TextEntry::new(Order::number).prefix("#"),
                 TextEntry::relationship(Order::customer, Customer::name)
@@ -199,7 +199,7 @@ impl halogen::ResourceHooks for OrderResource {
                     .since()
                     .placeholder("Not shipped"),
             )),
-        )),))
+        ))])
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
