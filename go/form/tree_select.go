@@ -32,18 +32,23 @@ type TreeSelect struct {
 // NewTreeSelect returns a choice of a record of the model that relation, a
 // pointer to the probe's field of a belongs-to relationship, points to,
 // whose key the column of field, the relationship's foreign key, holds. The
-// records show by their titleColumn, each under the record whose key their
-// parentColumn holds:
+// records show by title, each under the record whose key parent holds, both
+// pointers to columns of the relationship's record:
 //
-//	form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id")
+//	form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID)
 //
 // The options come from the field-options endpoint, every one of them with
 // its parent, within the scope of the related model's resource in the
 // panel, and a write chooses one of them, or keeps the record's value.
-func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn string) *TreeSelect {
+func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) *TreeSelect {
+	titleColumn, titleErr := bind.ColumnIn(*relation, title)
+	parentColumn, parentErr := bind.ColumnIn(*relation, parent)
 	t := &TreeSelect{}
 	t.field = newField(t, field)
 	t.source = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
+		if err := errors.Join(titleErr, parentErr); err != nil {
+			return selectSource{}, err
+		}
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return selectSource{}, err

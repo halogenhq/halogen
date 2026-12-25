@@ -84,7 +84,7 @@ func TestAFunctionThatReadsTheRequestTakesItsContextFirstAndReturnsItsError(t *t
 			t.Errorf("%s takes its context after another parameter", s.name)
 		}
 		switch narrows := slices.ContainsFunc(s.params, isQuery) && slices.ContainsFunc(s.results, isQuery); {
-		case narrows && slices.Contains([]string{"Scope", "OrderFunc", "UniqueInWhere", "ExistsInWhere"}, name):
+		case narrows && slices.Contains([]string{"Scope", "OrderFunc", "UniqueWhere", "UniqueInWhere", "ExistsInWhere"}, name):
 			if reads || fails {
 				t.Errorf("%s takes func(%s), but needs the query alone", s.name, strings.Join(s.params, ", "))
 			}

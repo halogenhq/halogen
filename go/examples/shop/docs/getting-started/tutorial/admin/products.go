@@ -79,7 +79,7 @@ func Products() *Resource[models.Product] {
 						form.NewToggle(&p.Featured).HelperText("Shown on the store's home page."),
 					),
 					form.NewSection("Organization").Schema(
-						form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").Label("Category").Required(),
+						form.NewTreeSelect(&p.CategoryID, &p.Category, &p.Category.Name, &p.Category.ParentID).Label("Category").Required(),
 					),
 				),
 			))
@@ -87,7 +87,7 @@ func Products() *Resource[models.Product] {
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category"),
+				table.NewTextColumn(&p.Category.Name).Label("Category"),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
 				table.NewTextColumn(&p.Status).
@@ -97,7 +97,7 @@ func Products() *Resource[models.Product] {
 					Sortable(),
 			).Filters(
 				table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
-				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
+				table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category"),
 			)
 		})
 }

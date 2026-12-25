@@ -16,7 +16,7 @@ func OrderActionsForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTextInput(&o.Number).Required(),
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			Label("Customer").
 			Required(),
 		form.NewTextInput(&o.ShippingCountry).Required(),
@@ -56,7 +56,7 @@ func SKUForm(p *models.Product) *form.Form {
 
 func CountryAction(o *models.Order) *form.Form {
 	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required(),
+		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).Label("Customer").Required(),
 		form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100).SuffixAction(action.NewFormAction(UseCustomerCountry{})),
 	)
 }

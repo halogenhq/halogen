@@ -82,16 +82,17 @@ func (f modelField) json() (value string, ok bool) {
 	return strings.TrimSuffix(value, "]"), ok
 }
 
-func titleColumn(model modelStruct) string {
+// The column that names a record, and false for a model without one.
+func (m modelStruct) titleField() (modelField, bool) {
 	for _, title := range []string{"name", "title"} {
-		for _, field := range model.fields {
+		for _, field := range m.fields {
 			if field.column == title && field.relation == "" {
-				return title
+				return field, true
 			}
 		}
 	}
 
-	return ""
+	return modelField{}, false
 }
 
 // A table is the TableName method's, or else the struct's name in snake case and plural, as Laravel Go names it.

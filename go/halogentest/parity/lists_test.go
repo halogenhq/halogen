@@ -215,7 +215,7 @@ func board(t testing.TB) []conformance.Parts {
 				Icons(table.ValueIcon(stageDraft, schema.IconPencilLine), table.ValueIcon(stageReady, schema.IconCircleCheck)))
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
-			return table.New(table.NewTextColumn(&p.Title)).Board(table.NewBoard(&p.AuthorID).Relationship(&p.Author, "name"))
+			return table.New(table.NewTextColumn(&p.Title)).Board(table.NewBoard(&p.AuthorID).Relationship(&p.Author, &p.Author.Name))
 		}))},
 	}
 }

@@ -25,7 +25,7 @@ func Orders() *Resource[models.Order] {
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Infolist(func(o *models.Order) *entries.Infolist {
 			return entries.New(
-				entries.NewRelationshipTextEntry(&o.Customer, "name").Label("Customer"),
+				entries.NewTextEntry(&o.Customer.Name).Label("Customer"),
 				entries.NewTextEntry(&o.Status).
 					Badge().
 					EnumLabels(models.OrderStatuses...).

@@ -338,8 +338,6 @@ func (p *Probe) RelatedColumnOf(relation Relation, column string) (RelatedColumn
 		related.JoinMorph = relation.MorphType(p.Type())
 	case "has_one_through", "has_many_through":
 		return p.throughColumn(relation, related)
-	case "morph_to":
-		return RelatedColumn{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: search a relationship to one", relation.Name)
 	default:
 		return RelatedColumn{}, fmt.Errorf("the %s relationship is a %s, which a list's search can't look through", relation.Name, relation.Kind)
 	}

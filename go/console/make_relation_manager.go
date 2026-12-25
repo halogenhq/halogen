@@ -124,8 +124,8 @@ func newRelationManager(ctx context.Context, models map[string]modelStruct, owne
 			break
 		}
 	}
-	if title := titleColumn(related); title != "" {
-		manager.title = related.fields[slices.IndexFunc(related.fields, func(field modelField) bool { return field.column == title })].name
+	if title, ok := related.titleField(); ok {
+		manager.title = title.name
 	}
 	if fill {
 		table, err := readTable(ctx, related.table)

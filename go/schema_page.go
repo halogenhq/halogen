@@ -277,7 +277,7 @@ func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
 			probe.AllowStepHooks()
 		}
 
-		return build(p).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(p).BindForm(probe) })
 	}
 
 	return pg

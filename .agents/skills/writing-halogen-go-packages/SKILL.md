@@ -61,7 +61,9 @@ Wrap a host callback when the setter receives it. Store the wrapper on the engin
 
 A form, table or infolist callback takes a pointer to a zero value of the model, its probe. In `form.NewTextInput(&p.Name)` the compiler checks that the field exists and its type fits. At boot `bind.Probe.Resolve` matches its address and type to a field of that exact probe. `db.Fields` supplies Laravel's column metadata, including the model's `db` tags. A pointer into a second product can pass the compiler and fail this check.
 
-Carry the probe with the fields that came from it. A repeater item, a block and a modal each need a probe for their own input type. `bind.ProbeOf(record)` also works on a populated model. For `form.FormData`, `Get` and `Set` use `ResolveWriteOnly` to reach a column missing from the record's JSON. For a related value with a JSON name and no column, use `ResolveRelated`.
+`bind.NewProbe` also allocates the record of each relationship to one, a single level deep, so a model that relates to itself ends. `Probe.Related` splits `&p.Category.Name` into the pointer to the relationship and the column. Resolve a relationship's title with `bind.ColumnIn(*relation, title)` in the constructor. For a relationship to several, take a function and read it with `bind.RelatedBy` or `bind.RelatedAllBy`, and `Check` its model once the relationship resolves. Call a host's declaration through `bind.Declared`, which turns a pointer through a record that the probe doesn't hold into a problem with its file and line.
+
+Carry the probe with the fields that came from it. A repeater item, a block and a modal each need a probe for their own input type. `bind.ProbeOf(record)` works on a populated model, and `bind.ProbeOfNew(record)` prepares a zero one. For `form.FormData`, `Get` and `Set` use `ResolveWriteOnly` to reach a column missing from the record's JSON. For a related value with a JSON name and no column, use `ResolveRelated`.
 
 ### Sealed bindings
 

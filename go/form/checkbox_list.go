@@ -56,14 +56,16 @@ func NewCheckboxList[V any](field *V) *CheckboxList {
 
 // NewBelongsToManyCheckboxList returns a choice of the records that the
 // belongs-to-many relationship of relation links, a pointer to the probe's
-// field of it, shown by their titleColumn, whose join rows a write syncs:
+// field of it, shown by their column that title returns, whose join
+// rows a write syncs:
 //
-//	form.NewBelongsToManyCheckboxList(&p.Tags, "name")
+//	form.NewBelongsToManyCheckboxList(&p.Tags, func(t *models.Tag) *string { return &t.Name })
 //
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
-func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *CheckboxList {
-	c := &CheckboxList{processing: maxItemsForProcessing, relationship: linkTo(relation, titleColumn), titleColumn: titleColumn}
+func NewBelongsToManyCheckboxList[R, V any](relation *[]R, title func(record *R) *V) *CheckboxList {
+	titleColumn, problem := bind.ColumnBy(title)
+	c := &CheckboxList{processing: maxItemsForProcessing, relationship: linkTo(relation, titleColumn, problem), titleColumn: titleColumn}
 	c.field = newField(c, relation)
 	c.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := c.relationship(probe)

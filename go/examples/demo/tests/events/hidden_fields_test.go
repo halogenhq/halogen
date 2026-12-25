@@ -527,7 +527,7 @@ func TestAVisibleFuncReadsTheRelationshipsOfOneRecordAndOfAList(t *testing.T) {
 		Infolist(func(m *models.Meetup) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&m.Title),
-				entries.NewRelationshipTextEntry(&m.Venue, "name"),
+				entries.NewTextEntry(&m.Venue.Name),
 				entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Venue != nil && m.Venue.City == "Hanoi" }),
 				entries.NewTextEntry(&m.ReservedSeats).VisibleFunc(func(m *models.Meetup) bool { return len(m.AgendaItems) > 0 }),
 			)
@@ -619,7 +619,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 						return query.With("user")
 					})).
 				Infolist(func(p *models.Post) *entries.Infolist {
-					return entries.New(entries.NewRelationshipTextEntry(&p.User, "name"), entries.NewTextEntry(&p.ReadingTime).VisibleFunc(byAnEditor))
+					return entries.New(entries.NewTextEntry(&p.User.Name), entries.NewTextEntry(&p.ReadingTime).VisibleFunc(byAnEditor))
 				}).
 				API(func(*models.Post) *api.Access {
 					return api.NewReadAccess().Representation(func(p *models.Post) article { return article{p.ID, p.Title, p.ReadingTime, p.Fee} })
@@ -853,7 +853,7 @@ func TestARepresentationLeavesOutTheRelatedRecordThatAPolicyRefuses(t *testing.T
 		}).
 		Infolist(func(m *models.Meetup) *entries.Infolist {
 			return entries.New(
-				entries.NewRelationshipTextEntry(&m.Venue, "name"),
+				entries.NewTextEntry(&m.Venue.Name),
 				entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Venue != nil }),
 			)
 		}).

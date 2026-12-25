@@ -69,8 +69,8 @@ func (lineup) TableName() string { return "publications" }
 
 func leadTypes() []*form.MorphToSelectType {
 	return []*form.MorphToSelectType{
-		form.NewMorphToSelectType[models.Post]("title"),
-		form.NewMorphToSelectType[models.Meetup]("title").
+		form.NewMorphToSelectType(func(p *models.Post) *string { return &p.Title }),
+		form.NewMorphToSelectType(func(m *models.Meetup) *string { return &m.Title }).
 			Scope(func(query *model.Builder[models.Meetup]) *model.Builder[models.Meetup] {
 				return query.WhereNull("cancelled_at")
 			}),

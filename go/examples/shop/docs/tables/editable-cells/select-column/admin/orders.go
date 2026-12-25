@@ -68,7 +68,7 @@ func BeforeDispatch(o *models.Order) *table.SelectColumn {
 
 // Category offers the store's categories by name.
 func Category(p *models.Product) *table.SelectColumn {
-	return table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").
+	return table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).
 		Label("Category").SearchableOptions()
 }
 

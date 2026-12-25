@@ -15,7 +15,7 @@ func ProductForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32),
 		form.NewSelect(&p.CategoryID).
-			Relationship(&p.Category, "name").
+			Relationship(&p.Category, &p.Category.Name).
 			Label("Category").
 			Searchable().
 			Required(),

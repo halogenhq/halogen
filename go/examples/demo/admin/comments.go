@@ -77,7 +77,7 @@ func Comments() *Resource[models.Comment] {
 			return form.New(
 				// The magazine has thousands of posts, so a moderator searches
 				// them, or narrows their own table by author, section and date.
-				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().TableSelect().Required(),
+				form.NewSelect(&c.PostID).Relationship(&c.Post, &c.Post.Title).Label("Post").Searchable().TableSelect().Required(),
 				form.NewTextInput(&c.AuthorName).Required().MaxLength(255).ColumnSpan(1),
 				form.NewTextInput(&c.AuthorEmail).Email().Required().ColumnSpan(1),
 				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).
@@ -104,16 +104,16 @@ func Comments() *Resource[models.Comment] {
 					Summarize(table.NewCount().Label("Comments")),
 				// What the comment answers, whose headline, stage and writer open
 				// beside it before a moderator approves it.
-				table.NewRelationshipTextColumn(&c.Post, "title").Label("Post").Limit(40).
+				table.NewTextColumn(&c.Post.Title).Label("Post").Limit(40).
 					PeekFunc(func(p *models.Post) *entries.Peek {
-						return entries.NewPeek(&p.Excerpt, &p.Stage).Relationship(&p.User, "name")
+						return entries.NewPeek(&p.Excerpt, &p.Stage, &p.User.Name)
 					}).CardMeta(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				// The groups name the day already, so a narrow list leaves the
 				// room to the comment.
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().VisibleFrom(schema.ContainerSize5XL).CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
-				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
+				table.NewRelationshipSelectFilter(&c.Post, &c.Post.Title).Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(

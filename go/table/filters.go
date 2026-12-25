@@ -336,12 +336,16 @@ func NewSelectFilter[V any](field *V) *SelectFilter {
 
 // NewRelationshipSelectFilter returns a filter of the records whose
 // belongs-to relationship, a pointer to the probe's field of it, relates the
-// chosen record, which it shows by its titleColumn:
+// chosen record, which it shows by title, a pointer to a column of it:
 //
-//	table.NewRelationshipSelectFilter(&p.Author, "name").Searchable()
-func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *SelectFilter {
+//	table.NewRelationshipSelectFilter(&p.Author, &p.Author.Name).Searchable()
+func NewRelationshipSelectFilter[R, V any](relation **R, title *V) *SelectFilter {
+	titleColumn, problem := bind.ColumnIn(*relation, title)
 	f := &SelectFilter{filter: newFieldFilter(nil)}
 	f.relationship = func(probe *bind.Probe) (relationshipFilter, error) {
+		if problem != nil {
+			return relationshipFilter{}, problem
+		}
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return relationshipFilter{}, err
@@ -380,7 +384,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 // those that scope keeps, such as the writers among the staff. The filter
 // keeps the records related to a chosen record among those alone:
 //
-//	table.NewRelationshipSelectFilter(&p.Author, "name").Scope(models.Writers)
+//	table.NewRelationshipSelectFilter(&p.Author, &p.Author.Name).Scope(models.Writers)
 func (f *SelectFilter) Scope[R any](scope func(query *model.Builder[R]) *model.Builder[R]) *SelectFilter {
 	f.narrowed.Scope = bind.ScopeOf(scope)
 

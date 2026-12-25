@@ -89,11 +89,13 @@ func (p *picker[Self]) PickFromTable() Self {
 	return p.self
 }
 
-// SearchColumns searches the related model's columns as the user types, in
-// place of the manager's record title attribute, such as a tag's handle and
-// name.
-func (p *picker[Self]) SearchColumns(columns ...string) Self {
-	p.picked.SearchColumns = append(p.picked.SearchColumns, columns...)
+// SearchColumns searches the related model's columns that columns returns
+// pointers to as the user types, in place of the manager's record title
+// attribute:
+//
+//	action.NewAttachAction().SearchColumns(func(t *models.Tag) []any { return []any{&t.Handle, &t.Name} })
+func (p *picker[Self]) SearchColumns[R any](columns func(record *R) []any) Self {
+	p.picked.Search = bind.RelatedAllBy(columns)
 
 	return p.self
 }

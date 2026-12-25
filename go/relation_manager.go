@@ -221,7 +221,7 @@ func (m *RelationManager[O, R, U]) JoinRowForm[J any, F FormSchema](build func(r
 	m.engine.joinRow = reflect.TypeFor[J]()
 	m.engine.joinForm = func() (bind.Form, error) {
 		probe, row := bind.NewProbe[J]()
-		return build(row).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(row).BindForm(probe) })
 	}
 
 	return m
@@ -520,7 +520,7 @@ func (m *relationManager) resolve() error {
 }
 
 func (m *relationManager) resolveOnce() []error {
-	probe := bind.ProbeOf(m.owner.New())
+	probe := bind.ProbeOfNew(m.owner.New())
 	relation, err := probe.Relation(m.relation(probe.Value()))
 	if err != nil {
 		return []error{err}
@@ -556,7 +556,7 @@ func (m *relationManager) resolveOnce() []error {
 			m.nullable = m.nullable && m.of.Type().FieldByIndex(m.morphTypeField).Type.Kind() == reflect.Pointer
 		}
 	}
-	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
+	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
 	seen := map[string]bool{}
 	attaches := false
@@ -879,7 +879,7 @@ func (m *relationManager) transferDisks() [][2]string {
 
 // The checks that depend on the relation read the actions bound over R.
 func (m *relationManager) rowActions() []*bind.Action {
-	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
+	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	var actions []*bind.Action
 	for _, place := range []actionPlace{placeRecord, placeToolbar} {
 		if !m.declared.actions.set[place] {
@@ -926,12 +926,15 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	if m.declared.title == nil {
 		return bind.Records{}, fmt.Errorf("it picks records by their title: name the column with the manager's RecordTitleAttribute")
 	}
-	field, err := m.declared.title(bind.ProbeOf(m.of.New()))
+	field, err := m.declared.title(bind.ProbeOfNew(m.of.New()))
 	if err != nil {
 		return bind.Records{}, callsite.Within("its record title attribute", err)
 	}
 	title := field.Column
-	choices := bind.Choices{Model: m.of, Title: title, Search: picked.SearchColumns}
+	choices := bind.Choices{Model: m.of, Title: title, Search: picked.Search.Names}
+	if err := picked.Search.Check(m.of.Type()); err != nil {
+		return bind.Records{}, callsite.Within("its SearchColumns", err)
+	}
 	if err := picked.Narrowed.CheckRelated("the action", "the manager's", m.of.Type()); err != nil {
 		return bind.Records{}, err
 	}

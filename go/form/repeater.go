@@ -45,7 +45,7 @@ func (f itemForm) probe() *bind.Probe {
 	if !f.ofModel {
 		return bind.ItemProbeOf(f.item)
 	}
-	probe := bind.ProbeOf(reflect.New(f.item).Interface())
+	probe := bind.ProbeOfNew(reflect.New(f.item).Interface())
 	if f.nests {
 		probe.AllowChildren()
 	}

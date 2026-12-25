@@ -211,7 +211,7 @@ func TestACountAndASparklineEntryReadTheRelatedResourcesRecordsForItsUser(t *tes
 		Table(func(v *venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		Infolist(func(v *venue) *entries.Infolist {
 			return entries.New(entries.NewTextEntry(&v.Name), entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked"),
-				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalYear).Last(1))
+				entries.NewSparklineEntry(&v.Meetups, func(m *meetup) *time.Time { return &m.StartsAt }).Per(schema.IntervalYear).Last(1))
 		})
 	// The meetups that authors may list are none, and the others list those
 	// held on site.
@@ -372,7 +372,7 @@ func TestAnExportOfTheTrashHoldsTheDeletedComments(t *testing.T) {
 func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
 	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
 		Form(func(c *models.Category) *form.Form {
-			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, "name").IgnoreRecord())
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, &c.Parent.Name).IgnoreRecord())
 		}).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
@@ -406,8 +406,8 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
-				Searchable(table.NewRelatedSearch(&p.User, "email")).
-				Filters(table.NewRelationshipSelectFilter(&p.User, "name").
+				Searchable(&p.User.Email).
+				Filters(table.NewRelationshipSelectFilter(&p.User, &p.User.Name).
 					Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 						return query.WhereEq("role", models.RoleAuthor)
 					}))
@@ -483,7 +483,7 @@ func TestAnErrorOfAQueryFuncAnswersWhateverReadsItsQuery(t *testing.T) {
 			Form(func(p *models.Post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title).Required(),
-					form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").QueryFunc(away[models.Category]).Required(),
+					form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).QueryFunc(away[models.Category]).Required(),
 				)
 			}),
 	)

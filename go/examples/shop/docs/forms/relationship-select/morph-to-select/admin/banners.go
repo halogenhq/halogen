@@ -18,8 +18,8 @@ import (
 func BannerForm(b *models.Banner) *form.Form {
 	return form.New(
 		form.NewMorphToSelect(&b.Target,
-			form.NewMorphToSelectType[models.Product]("name"),
-			form.NewMorphToSelectType[models.Category]("name"),
+			form.NewMorphToSelectType(func(p *models.Product) *string { return &p.Name }),
+			form.NewMorphToSelectType(func(c *models.Category) *string { return &c.Name }),
 		).Label("Opens"),
 	)
 }
@@ -30,12 +30,12 @@ func BannerForm(b *models.Banner) *form.Form {
 func ActiveProductsForm(b *models.Banner) *form.Form {
 	return form.New(form.NewMorphToSelect(&b.Target,
 		//#region forms/relationship-select/morph-to-select-active-products
-		form.NewMorphToSelectType[models.Product]("name").
+		form.NewMorphToSelectType(func(p *models.Product) *string { return &p.Name }).
 			Label("Catalog product").
 			Scope(func(query *model.Builder[models.Product]) *model.Builder[models.Product] {
 				return query.WhereEq("status", models.ProductStatusActive)
 			}).
-			SearchableColumns("name", "sku").
+			SearchableColumns(func(p *models.Product) []any { return []any{&p.Name, &p.SKU} }).
 			OptionDescriptionFunc(func(_ context.Context, product *models.Product) string { return product.SKU }),
 		//#endregion forms/relationship-select/morph-to-select-active-products
 	))
@@ -46,8 +46,8 @@ func ActiveProductsForm(b *models.Banner) *form.Form {
 func TypeModalsForm(b *models.Banner) *form.Form {
 	return form.New(form.NewMorphToSelect(&b.Target,
 		//#region forms/relationship-select/morph-to-select-type-modals
-		form.NewMorphToSelectType[models.Product]("name").TableSelect(),
-		form.NewMorphToSelectType[models.Category]("name").CreateOptionForm().EditOptionForm(),
+		form.NewMorphToSelectType(func(p *models.Product) *string { return &p.Name }).TableSelect(),
+		form.NewMorphToSelectType(func(c *models.Category) *string { return &c.Name }).CreateOptionForm().EditOptionForm(),
 		//#endregion forms/relationship-select/morph-to-select-type-modals
 	))
 }
@@ -60,8 +60,8 @@ func CarouselForm(c *models.Carousel) *form.Form {
 		return []form.Component{
 			form.NewTextInput(&s.Heading).Required().MaxLength(80),
 			form.NewMorphToSelect(&s.Target,
-				form.NewMorphToSelectType[models.Product]("name"),
-				form.NewMorphToSelectType[models.Category]("name"),
+				form.NewMorphToSelectType(func(p *models.Product) *string { return &p.Name }),
+				form.NewMorphToSelectType(func(c *models.Category) *string { return &c.Name }),
 			),
 		}
 	}))

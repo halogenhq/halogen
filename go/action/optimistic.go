@@ -129,7 +129,7 @@ func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
 	}
 	if d.optimistic != nil {
 		probe, p := bind.NewProbe[M]()
-		values, err := d.optimistic(p).columns(probe)
+		values, err := bind.Declared(func() (map[string]jsontext.Value, error) { return d.optimistic(p).columns(probe) })
 		if err != nil {
 			return callsite.Within("the "+action.Schema.Name+" action's optimistic patch", err)
 		}

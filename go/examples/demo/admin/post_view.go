@@ -77,8 +77,8 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
 			),
 			form.NewSection("Details").ResponsiveColumns(schema.NewResponsive(2)).Schema(
-				entries.NewRelationshipTextEntry(&p.User, "name").Label("Author").Avatar().SuffixAction[ChangeAuthor]().ColumnSpanFull(),
-				entries.NewRelationshipTextEntry(&p.Tags, "handle").
+				entries.NewTextEntry(&p.User.Name).Label("Author").Avatar().SuffixAction[ChangeAuthor]().ColumnSpanFull(),
+				entries.NewRelationshipTextEntry(&p.Tags, func(t *models.Tag) *string { return &t.Handle }).
 					Label("Tags").
 					Badge().
 					Prefix("#").

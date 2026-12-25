@@ -37,7 +37,7 @@ func CustomerOrders() *halogen.RelationManager[models.Customer, models.Order, mo
 				),
 				form.NewToggle(&r.GiftWrap),
 				form.NewTimePicker(&r.DeliverAfter),
-				form.NewSelect(&r.UserID).Relationship(&r.User, "name").Searchable(),
+				form.NewSelect(&r.UserID).Relationship(&r.User, &r.User.Name).Searchable(),
 			)
 		}).
 		Table(func(r *models.Order) *table.Table {
@@ -79,7 +79,7 @@ func CustomerOrders() *halogen.RelationManager[models.Customer, models.Order, mo
 					models.ShippingMethodPickup,
 				),
 				table.NewTernaryFilter(&r.GiftWrap),
-				table.NewRelationshipSelectFilter(&r.User, "name").Searchable(),
+				table.NewRelationshipSelectFilter(&r.User, &r.User.Name).Searchable(),
 			)
 		}).
 		RecordActions(action.NewEditAction(), action.NewDeleteAction())

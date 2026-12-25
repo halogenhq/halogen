@@ -248,10 +248,20 @@ type MorphToSelectType struct {
 }
 
 // NewMorphToSelectType returns the type of the records of R, each shown by
-// its titleColumn, which the search looks in. Its label is R's morph name,
-// as in "Blog post" for blog_post, unless Label sets another.
-func NewMorphToSelectType[R any](titleColumn string) *MorphToSelectType {
-	return &MorphToSelectType{name: model.MorphName[R](), titleColumn: titleColumn, related: rows.ModelOf[R]()}
+// its column that title returns, which the search looks in:
+//
+//	form.NewMorphToSelectType(func(p *models.Post) *string { return &p.Title })
+//
+// Its label is R's morph name, as in "Blog post" for blog_post, unless Label
+// sets another.
+func NewMorphToSelectType[R, V any](title func(record *R) *V) *MorphToSelectType {
+	column, err := bind.ColumnBy(title)
+	t := &MorphToSelectType{name: model.MorphName[R](), titleColumn: column, related: rows.ModelOf[R]()}
+	if err != nil {
+		t.options.problems = append(t.options.problems, err)
+	}
+
+	return t
 }
 
 // Label sets the label that the user picks the type by.
@@ -277,10 +287,11 @@ func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(ctx context.Cont
 	return t
 }
 
-// SearchableColumns searches the model's columns as the user types, in
-// place of the title column.
-func (t *MorphToSelectType) SearchableColumns(columns ...string) *MorphToSelectType {
-	t.options.SearchableColumns(columns...)
+// SearchableColumns searches the model's columns that columns returns
+// pointers to as the user types, in place of the title column, as
+// [Select.SearchableColumns] does.
+func (t *MorphToSelectType) SearchableColumns[R any](columns func(record *R) []any) *MorphToSelectType {
+	t.options.SearchableColumns(columns)
 
 	return t
 }

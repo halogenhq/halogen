@@ -48,7 +48,7 @@ func StatusForUserForm(o *models.Order) *form.Form {
 func CustomerLookupForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			SearchDebounce(500 * time.Millisecond),
 	)
 }
@@ -87,7 +87,7 @@ func CarrierDeliversForm(o *models.Order) *form.Form {
 func CustomerNotFoundForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
-			Relationship(&o.Customer, "name").
+			Relationship(&o.Customer, &o.Customer.Name).
 			EmptyMessage("No customer by that name. Add them from Customers first."),
 	)
 }

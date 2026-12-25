@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -49,7 +50,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					Label("Orders").
 					Alignment(schema.AlignmentEnd).
 					Sortable(),
-				table.NewSumTextColumn(&c.Orders, "total").
+				table.NewSumTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).
 					Label("Spent").
 					Money("USD").
 					HeaderTooltip("Every order's total, shipping included").
@@ -121,7 +122,7 @@ func PhoneTable(c *models.Customer) *table.Table {
 // SpentTable shows an admin what each customer's orders came to.
 func SpentTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewSumTextColumn(&c.Orders, "total").
+		table.NewSumTextColumn(&c.Orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).
 			Money("USD").
 			VisibleFor(ViewRevenue),
 	)

@@ -53,7 +53,7 @@ If the default depends on who is creating the record, pass a function that retur
 
 ## Many-to-many relationships
 
-To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect`]:php[`Select::belongsToMany`]. In this example, a product has many tags:
+To choose several records through a join table, use :rust[`Select::belongs_to_many`]:go[`form.NewBelongsToManySelect` with a function that returns the field to show]:php[`Select::belongsToMany`]. In this example, a product has many tags:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A Tags select holding Wireless, Noise cancelling, Bestseller and Travel, open on the list of six tags."'}
 
@@ -251,7 +251,7 @@ Your team may still search in the select itself. Unlike the two forms above, the
 
 ## Tree selects [#tree-selects]
 
-If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the label's column and the column that holds the parent's key to `form.NewTreeSelect`:]:php[Pass the label's column and the column that holds the parent's key to `TreeSelect::relationship`:]
+If your records form a tree, such as categories within categories, you may show them that way. :rust[Pass the foreign key, the label's column and the column that holds the parent's key to `Select::tree`:]:go[Pass the foreign key, the relationship, the related record's label and the key of its parent to `form.NewTreeSelect`:]:php[Pass the label's column and the column that holds the parent's key to `TreeSelect::relationship`:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/5]{meta='title="src/admin/resources/products.rs" preview="An open Category tree with Headphones chosen under Audio, and Kitchen closed."'}
 
@@ -297,7 +297,7 @@ You may edit both columns of the relationship with one field. Your team chooses 
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/morph-to-select-banner-form]{meta='title="app/Admin/BannerResource.php"'}
 
-Each type takes the column to show as the label of its records. When someone changes the type, the chosen record is cleared.
+Each type takes :rust[the column]:go[a function that returns the field]:php[the column] to show as the label of its records. When someone changes the type, the chosen record is cleared.
 
 Each model needs a resource in the panel, and the field follows the [same rules](#which-records-appear) as any relationship select. You may add each model once.:rust[ A field takes up to 32 types.]
 

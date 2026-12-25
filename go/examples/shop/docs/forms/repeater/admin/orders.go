@@ -14,7 +14,7 @@ func ItemsForm(o *models.Order) *form.Form {
 			Schema(func(i *models.OrderItem) []form.Component {
 				return []form.Component{
 					form.NewSelect(&i.ProductID).
-						Relationship(&i.Product, "name").
+						Relationship(&i.Product, &i.Product.Name).
 						Label("Product").
 						Searchable().
 						Required(),

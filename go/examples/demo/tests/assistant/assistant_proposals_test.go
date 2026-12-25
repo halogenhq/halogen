@@ -51,7 +51,7 @@ func deskPosts() *halogen.Resource[models.Post, models.User] {
 				form.NewHidden(&p.UserID).FillOnCreateFunc(func(ctx context.Context) (int64, error) { return auth.User[models.User](ctx).ID, nil }),
 				form.NewHidden(&p.PublicationID).FillOnCreateFunc(func(context.Context) (int64, error) { return 1, nil }),
 				form.NewTextInput(&p.Title).Required(),
-				form.NewBelongsToManySelect(&p.Tags, "name"),
+				form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 				form.NewToggle(&in.NotifyWriter).Label("Notify the writer"),
 				form.NewTextInput(&in.Note).VisibleFor(policies.ViewFee),
 			)

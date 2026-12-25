@@ -28,6 +28,7 @@ type column[Self any] struct {
 	kind columnKind
 	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
+	relatedBy     bind.RelatedColumns
 	// A computed column's name, the model whose records state receives, the type that it computes, and the function
 	// that computes it, or the one that loads a page's values at once.
 	name     string
@@ -421,6 +422,24 @@ type source struct {
 	searchBy  []string
 }
 
+// The related model's column that the constructor's function names.
+func (c *column[Self]) relates(column bind.RelatedColumns) {
+	c.relatedColumn, c.relatedBy = column.Name(), column
+}
+
+// A pointer into a related record, such as &p.Author.Name, shows the relationship's column.
+func (c *column[Self]) relate(probe *bind.Probe) error {
+	if c.kind != kindField {
+		return nil
+	}
+	relation, column, err := probe.Related(c.ptr)
+	if relation != nil {
+		c.kind, c.ptr, c.relatedColumn = kindRelated, relation, column
+	}
+
+	return err
+}
+
 func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 	switch c.kind {
 	case kindField:
@@ -439,6 +458,9 @@ func (c *column[Self]) source(probe *bind.Probe) (source, error) {
 	}
 	if relation.Kind == "morph_to" {
 		return source{}, fmt.Errorf("the %s relationship is a morph_to, which relates records of several models: show a relationship to one", relation.Name)
+	}
+	if err := c.relatedBy.Check(relation.Related); err != nil {
+		return source{}, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 	}
 	switch c.kind {
 	case kindCount:
@@ -504,7 +526,7 @@ func (c *column[Self]) relatedSource(probe *bind.Probe, relation bind.Relation) 
 
 func (c *column[Self]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc", name)
+		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: name its column, as in NewTextColumn(&p.Author.Name), or link with URLFunc", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -519,7 +541,7 @@ func (c *column[Self]) relatedLink(probe *bind.Probe, name string) (*bind.Relate
 
 func (c *column[Self]) relatedPeek(probe *bind.Probe, peek *bind.Peek, name string) (*bind.RelatedPeek, error) {
 	if c.kind != kindRelated {
-		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: show one with NewRelationshipTextColumn, or drop Peek", name)
+		return nil, fmt.Errorf("the %s column shows no related record that Peek can open: name its column, as in NewTextColumn(&p.Author.Name), or drop Peek", name)
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {

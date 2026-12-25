@@ -237,7 +237,7 @@ func (f *FormQueryFilter[I]) adjustment() bind.TableAdjustment {
 func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	problems := slices.Clone(f.problems)
 	probe, i := bind.NewProbe[I]()
-	bound, err := f.build(i).BindForm(probe)
+	bound, err := bind.Declared(func() (bind.Form, error) { return f.build(i).BindForm(probe) })
 	if err == nil {
 		err = bind.FormActionsProblem(bound.Actions, "it")
 	}

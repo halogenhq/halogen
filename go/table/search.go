@@ -115,39 +115,65 @@ func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *mod
 	return t
 }
 
-// RelatedSearch is a column of the records that a relationship relates to
-// each record, which [Table.Searchable] makes the table's search look in
-// whether a column shows it or not.
+// RelatedSearch is a column of the records that a relationship to several
+// relates to each record, which [Table.Searchable] makes the table's search
+// look in whether a column shows it or not.
 type RelatedSearch struct {
 	site     callsite.Site
 	relation any
 	column   string
+	problem  error
 }
 
-// NewRelatedSearch returns the column named column of the records that
-// relation, a pointer to the probe's field of a relationship to one model,
-// relates, for Table.Searchable, as staff find an order by its customer's
-// email while the list shows the customer's name. A morph_to relationship
-// relates records of several models and fails the boot:
+// NewRelatedSearch returns column, a column of the records that relation, a
+// pointer to the probe's field of a relationship to several, relates, for
+// [Table.Searchable], as staff find an order by the name of a product in it:
 //
-//	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Customer, "email"))
-func NewRelatedSearch[F any](relation *F, column string) *RelatedSearch {
-	return &RelatedSearch{site: callsite.Here(), relation: relation, column: column}
+//	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Items, func(i *models.Item) *string { return &i.Name }))
+//
+// Searchable takes a column of a relationship to one record as it is,
+// &o.Customer.Email.
+func NewRelatedSearch[R, V any](relation *[]R, column func(record *R) *V) *RelatedSearch {
+	name, err := bind.ColumnBy(column)
+
+	return &RelatedSearch{site: callsite.Here(), relation: relation, column: name, problem: err}
 }
 
-func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
-	relation, err := probe.Relation(s.relation)
-	if err != nil {
-		return bind.RelatedColumn{}, err
-	}
-	column, err := probe.RelatedColumnOf(relation, s.column)
-	if err != nil {
-		return bind.RelatedColumn{}, err
-	}
-	related, err := bind.ColumnOf(relation.Related, s.column)
-	column.Text = isText(related.Type)
+// The related column that a value of Searchable names, and whether it names one.
+func relatedSearch(probe *bind.Probe, searched any) (bind.RelatedColumn, bool, error) {
+	if several, ok := searched.(*RelatedSearch); ok {
+		if several.problem != nil {
+			return bind.RelatedColumn{}, true, several.site.At(several.problem)
+		}
+		column, err := relatedColumn(probe, several.relation, several.column)
 
-	return column, err
+		return column, true, several.site.At(err)
+	}
+	relation, name, err := probe.Related(searched)
+	if relation == nil || err != nil {
+		return bind.RelatedColumn{}, relation != nil, err
+	}
+	column, err := relatedColumn(probe, relation, name)
+
+	return column, true, err
+}
+
+func relatedColumn(probe *bind.Probe, relation any, name string) (bind.RelatedColumn, error) {
+	related, err := probe.Relation(relation)
+	if err != nil {
+		return bind.RelatedColumn{}, err
+	}
+	column, err := probe.RelatedColumnOf(related, name)
+	if err != nil {
+		return bind.RelatedColumn{}, err
+	}
+	field, err := bind.ColumnOf(related.Related, name)
+	if err != nil {
+		return bind.RelatedColumn{}, err
+	}
+	column.Text = isText(field.Type)
+
+	return column, nil
 }
 
 // A full-text search orders what it finds by relevance, and a cursor pages by columns alone.

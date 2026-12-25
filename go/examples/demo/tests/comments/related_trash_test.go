@@ -49,15 +49,15 @@ func TestARelationshipColumnAndItsExportLeaveOutTheRecordsInTheTrash(t *testing.
 			Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.AuthorName)) }),
 		panels.NewResource[discussion]().Policy(open[discussion]()).WithoutCreatePage().
 			Table(func(d *discussion) *table.Table {
-				return table.New(table.NewRelationshipTextColumn(&d.Opening, "author_name"), table.NewRelationshipTextColumn(&d.Comments, "author_name"))
+				return table.New(table.NewTextColumn(&d.Opening.AuthorName), table.NewRelationshipTextColumn(&d.Comments, func(c *models.Comment) *string { return &c.AuthorName }))
 			}).
 			Export(func(d *discussion) *export.Exporter {
-				return export.New(export.NewRelationshipColumn(&d.Exported, "author_name"))
+				return export.New(export.NewRelationshipColumn(&d.Exported, func(c *models.Comment) *string { return &c.AuthorName }))
 			}).
 			ToolbarActions(action.NewExportAction()),
 		panels.NewResource[report]().Policy(open[report]()).WithoutCreatePage().
 			Table(func(r *report) *table.Table {
-				return table.New(table.NewRelationshipTextColumn(&r.Comment, "author_name"))
+				return table.New(table.NewTextColumn(&r.Comment.AuthorName))
 			}),
 	)
 	ctx := client.Context()
@@ -134,7 +134,7 @@ func TestARelationshipThroughJoinRowsLeavesOutTheRecordsInTheTrash(t *testing.T)
 			Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }),
 		panels.NewResource[topic]().Policy(open[topic]()).WithoutCreatePage().
 			Table(func(o *topic) *table.Table {
-				return table.New(table.NewRelationshipTextColumn(&o.Posts, "title"), table.NewCountTextColumn(&o.Posts))
+				return table.New(table.NewRelationshipTextColumn(&o.Posts, func(t *topicPost) *string { return &t.Title }), table.NewCountTextColumn(&o.Posts))
 			}),
 	)
 	topics := tests.As(t, client, models.RoleEditor).Get("/fixture/topics").AssertOK().Prop[[]map[string]any]("records.data")
@@ -167,15 +167,15 @@ func TestASearchThroughARelationshipLeavesOutTheRecordsInTheTrash(t *testing.T) 
 		panels.NewResource[discussion]().Policy(open[discussion]()).WithoutCreatePage().
 			Table(func(d *discussion) *table.Table {
 				return table.New(
-					table.NewRelationshipTextColumn(&d.Comments, "author_name").Searchable(),
-					table.NewRelationshipTextColumn(&d.Opening, "body").SearchableIndividually(),
+					table.NewRelationshipTextColumn(&d.Comments, func(c *models.Comment) *string { return &c.AuthorName }).Searchable(),
+					table.NewTextColumn(&d.Opening.Body).SearchableIndividually(),
 				)
 			}).
 			Export(func(*discussion) *export.Exporter { return export.New() }).
 			ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction()),
 		panels.NewResource[report]().Policy(open[report]()).WithoutCreatePage().
 			Table(func(r *report) *table.Table {
-				return table.New(table.NewRelationshipTextColumn(&r.Comment, "author_name").Searchable())
+				return table.New(table.NewTextColumn(&r.Comment.AuthorName).Searchable())
 			}),
 	)
 	ctx := client.Context()

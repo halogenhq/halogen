@@ -388,6 +388,8 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 | `a sort by a column orders by its column` | Use `NewNamedSort` for an order of your own. |
 | `sort orders a *model.Builder` | Accept the resource's own model in your function. |
 | `function narrows` … `for the user type` | Accept the panel's user type in your function. |
+| `it takes a column of Product itself` | Point at a field of Product. This builder doesn't read a related record. |
+| `it reads a record that its probe doesn't hold` | A pointer goes through one relationship to one record, as in `&p.Category.Name`. For several records, pass the relationship and a function. For a relationship of the related record, use a computed column. |
 | `isn't a relationship of Product` | Take the pointer from the value your table function receives, as in `&p.Category`. |
 | `Product.Category isn't a relationship` | Give the field the tag `model:"belongs_to"`. |
 | `search` … `isn't a column of Product` | Take the pointer from the same value, as in `&p.SKU`. |
@@ -396,7 +398,7 @@ A slider's `lowest value` … `isn't below its highest` means that it has no roo
 | `isn't among its RecordActions` | Add the action to `RecordActions` as well. |
 | `share one URL` … `differs` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). The edit page has one by default. |
 | `isn't one of its IndexHeaderActions` | Add the action to `IndexHeaderActions` as well. |
-| `shows no related record that URLToRelated can link to` | Use `NewRelationshipTextColumn`, or write the link with `URLFunc`. |
+| `shows no related record that URLToRelated can link to` | Point the column at the related record, as in `&o.Customer.Name`, or write the link with `URLFunc`. |
 | `two tabs named` | Give one of the tabs another name. |
 | `PollingToggle toggles nothing` | Call `Poll` as well. |
 | `without pagination cannot use CursorPaginate` | Keep one of the two. |

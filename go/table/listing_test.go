@@ -42,10 +42,10 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
 	bound, err := table.New(
 		table.NewTextColumn(&n.Name),
-		table.NewRelationshipTextColumn(&n.Writer, "name").Sortable().Searchable(),
+		table.NewTextColumn(&n.Writer.Name).Sortable().Searchable(),
 		table.NewExistsIconColumn(&n.Stories),
-		table.NewSumTextColumn(&n.Stories, "words"),
-		table.NewAvgTextColumn(&n.Stories, "words"),
+		table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
+		table.NewAvgTextColumn(&n.Stories, func(s *story) *int { return &s.Words }),
 		table.NewComputedTextColumn("shout", func(ctx context.Context, n *newsroom) any {
 			return strings.ToUpper(n.Name) + ctx.Value(mark{}).(string)
 		}).SortableBy(&n.Name),
@@ -100,18 +100,18 @@ type mark struct{}
 func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
 	for name, build := range map[string]*table.Table{
-		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, "words").Sortable()),
+		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, func(s *story) *int { return &s.Words }).Sortable()),
 		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
-		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Writer, "email")),
+		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Stories, func(*story) *string { return new(string) })),
 		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(context.Context, *newsroom) any { return "" }).Sortable()),
 		"a computed of another":   table.New(table.NewComputedTextColumn("shout", func(context.Context, *story) any { return "" })),
-		"a related under cursors": table.New(table.NewRelationshipTextColumn(&n.Writer, "name").Sortable()).CursorPaginate(),
+		"a related under cursors": table.New(table.NewTextColumn(&n.Writer.Name).Sortable()).CursorPaginate(),
 	} {
 		if _, err := build.BindTable(probe, ""); err == nil {
 			t.Errorf("%s binds", name)
 		}
 	}
-	if _, err := table.New(table.NewAvgTextColumn(&n.Stories, "title")).BindTable(probe, ""); err == nil ||
+	if _, err := table.New(table.NewAvgTextColumn(&n.Stories, func(s *story) *string { return &s.Title })).BindTable(probe, ""); err == nil ||
 		!strings.Contains(err.Error(), "model:\"avg=stories.title\"") {
 		t.Errorf("an average with no field fails with %v", err)
 	}

@@ -32,7 +32,7 @@ func OrderList() *Resource[models.Order] {
 						MaxLength(20).
 						Unique(),
 					form.NewSelect(&o.CustomerID).
-						Relationship(&o.Customer, "name").
+						Relationship(&o.Customer, &o.Customer.Name).
 						Label("Customer").
 						Searchable().
 						Required(),
@@ -60,7 +60,7 @@ func OrderList() *Resource[models.Order] {
 					Prefix("#").
 					Sortable().
 					Searchable(),
-				table.NewRelationshipTextColumn(&o.Customer, "name").
+				table.NewTextColumn(&o.Customer.Name).
 					Label("Customer").
 					Description(&o.ShippingCountry).
 					Sortable().

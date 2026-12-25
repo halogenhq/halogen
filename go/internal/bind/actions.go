@@ -314,12 +314,12 @@ type Action struct {
 
 // Picker is what the modal of a relation manager's Attach or Associate
 // offers: the related records that the owner has none of yet, unless it
-// allows duplicates, as Narrow narrows them, searched by SearchColumns or
+// allows duplicates, as Narrowed keeps them, searched by Search's columns or
 // else the manager's title column.
 type Picker struct {
 	Preload         bool
 	TableSelect     bool
-	SearchColumns   []string
+	Search          RelatedColumns
 	AllowDuplicates bool
 	// Narrowed is what the picker keeps of the related records.
 	Narrowed Narrowed

@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -137,7 +138,7 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	plaques := panels.NewResource[plaque]().
 		Policy(open[plaque]()).
 		Form(func(p *plaque) *form.Form {
-			return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name"))
+			return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, &p.Shelf.Name))
 		}).
 		Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Label)) })
 
@@ -150,14 +151,29 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	}
 }
 
+func TestAPointerThroughARecordThatNoProbeHoldsIsAProblemAtItsLine(t *testing.T) {
+	plaques := panels.NewResource[plaque]().
+		Policy(open[plaque]()).
+		Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Shelf.Books[0].Title)) }).
+		Infolist(func(p *plaque) *infolist.Infolist {
+			return infolist.New(infolist.NewTextEntry(&p.Shelf.Books[0].Title))
+		})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques, shelves()))
+	const want = `schema_checks_test.go:\d+: .*its (table|infolist): it reads a record that its probe doesn't hold`
+	if found := regexp.MustCompile(want).FindAllString(message, -1); len(found) != 2 {
+		t.Errorf("the boot error doesn't say %q twice:\n%s", want, message)
+	}
+}
+
 func TestAPanelRefusesALinkToARecordThatNoPageOfItsShows(t *testing.T) {
 	plaques := panels.NewResource[plaque]().
 		Policy(open[plaque]()).
 		Table(func(p *plaque) *table.Table {
-			return table.New(table.NewRelationshipTextColumn(&p.Shelf, "name").URLToRelated())
+			return table.New(table.NewTextColumn(&p.Shelf.Name).URLToRelated())
 		})
 	several := shelves().Table(func(s *shelf) *table.Table {
-		return table.New(table.NewRelationshipTextColumn(&s.Books, "title").URLToRelated())
+		return table.New(table.NewRelationshipTextColumn(&s.Books, func(b *book) *string { return &b.Title }).URLToRelated())
 	})
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques))
@@ -176,7 +192,7 @@ func TestAPanelRefusesALinkToARecordThatNoPageOfItsShows(t *testing.T) {
 func TestAPanelRefusesAPeekAtARecordThatNoInfolistShows(t *testing.T) {
 	peeking := func(build func(column *table.TextColumn) *table.TextColumn) *halogen.Resource[plaque, user] {
 		return panels.NewResource[plaque]().Policy(open[plaque]()).Table(func(p *plaque) *table.Table {
-			return table.New(build(table.NewRelationshipTextColumn(&p.Shelf, "name")))
+			return table.New(build(table.NewTextColumn(&p.Shelf.Name)))
 		})
 	}
 	whole := peeking((*table.TextColumn).Peek)
@@ -219,7 +235,7 @@ func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
 
 func TestAPanelRefusesASelectNarrowedForAnotherUserType(t *testing.T) {
 	hung := func(p *plaque) *form.Form {
-		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").
+		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, &p.Shelf.Name).
 			QueryFunc(func(_ context.Context, query *model.Builder[shelf], _ *staffer) (*model.Builder[shelf], error) {
 				return query, nil
 			}))

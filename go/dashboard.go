@@ -196,7 +196,7 @@ func (d *Dashboard[U, F]) Filters[S FormSchema](build func(f *F) S) *Dashboard[U
 	d.engine.filters = func() (bind.Form, error) {
 		probe, f := bind.NewProbe[F]()
 
-		return build(f).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(f).BindForm(probe) })
 	}
 
 	return d

@@ -26,8 +26,8 @@ func ItemsManager() *halogen.RelationManager[models.Customer, models.OrderItem, 
 		}).
 		Table(func(i *models.OrderItem) *table.Table {
 			return table.New(
-				table.NewRelationshipTextColumn(&i.Product, "name").Label("Product").Searchable(),
-				table.NewRelationshipTextColumn(&i.Order, "number").Label("Order").Prefix("#"),
+				table.NewTextColumn(&i.Product.Name).Label("Product").Searchable(),
+				table.NewTextColumn(&i.Order.Number).Label("Order").Prefix("#"),
 				table.NewTextColumn(&i.Quantity).Numeric(0),
 				table.NewTextColumn(&i.UnitPrice).Money("USD"),
 			)
@@ -43,8 +43,8 @@ func AddingItemsManager() *halogen.RelationManager[models.Customer, models.Order
 		//#region resources/managing-relationships/create-through
 		Form(func(i *models.OrderItem) *form.Form {
 			return form.New(
-				form.NewSelect(&i.OrderID).Relationship(&i.Order, "number").Required(),
-				form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Required(),
+				form.NewSelect(&i.OrderID).Relationship(&i.Order, &i.Order.Number).Required(),
+				form.NewSelect(&i.ProductID).Relationship(&i.Product, &i.Product.Name).Required(),
 				form.NewTextInput(&i.Quantity).Required().MinValue(1),
 				form.NewTextInput(&i.UnitPrice).Required(),
 			)

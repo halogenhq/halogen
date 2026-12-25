@@ -12,7 +12,7 @@ import (
 func ProductsTable(p *models.Product) *table.Table {
 	return table.New(
 		table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
-		table.NewRelationshipTextColumn(&p.Category, "name").Label("Category"),
+		table.NewTextColumn(&p.Category.Name).Label("Category"),
 		table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 		table.NewTextColumn(&p.Status).Badge().EnumLabels(models.ProductStatuses...).EnumColors(models.ProductStatuses...),
 	).Filters(

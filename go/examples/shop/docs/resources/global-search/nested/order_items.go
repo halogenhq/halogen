@@ -28,7 +28,7 @@ func OrderItems(orders *Resource[models.Order]) *Resource[models.OrderItem] {
 		}).
 		GloballySearchableAttributes(func(i *models.OrderItem) []any {
 			return []any{
-				halogen.GlobalSearchRelationship(&i.Product, func(p *models.Product) *string { return &p.Name }),
+				&i.Product.Name,
 			}
 		}).
 		ModifyGlobalSearchQueryFunc(func(_ context.Context, query *model.Builder[models.OrderItem], _ string) (*model.Builder[models.OrderItem], error) {
@@ -42,7 +42,7 @@ func OrderItems(orders *Resource[models.Order]) *Resource[models.OrderItem] {
 			return form.New(form.NewTextInput(&i.Quantity).Required().MinValue(1))
 		}).
 		Table(func(i *models.OrderItem) *table.Table {
-			return table.New(table.NewRelationshipTextColumn(&i.Product, "name").Label("Product"))
+			return table.New(table.NewTextColumn(&i.Product.Name).Label("Product"))
 		})
 }
 

@@ -110,8 +110,8 @@ func TestARelatedOrComputedEntryFormatsWhatItsTypeHolds(t *testing.T) {
 	bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
 			entries.NewComputedTextEntry("published", func(context.Context, *post) time.Time { return time.Now() }).Date().Timezone("Asia/Ho_Chi_Minh"),
-			entries.NewRelationshipTextEntry(&p.Author, "name").Markdown(),
-			entries.NewRelationshipTextEntry(&p.Comments, "body").Bulleted().LimitList(2).ExpandableLimitedList(),
+			entries.NewTextEntry(&p.Author.Name).Markdown(),
+			entries.NewRelationshipTextEntry(&p.Comments, func(c *comment) *string { return &c.Body }).Bulleted().LimitList(2).ExpandableLimitedList(),
 		)
 	})
 }
@@ -149,19 +149,19 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		},
 		"Markdown of a related number": {
 			func(p *post) *entries.Infolist {
-				return entries.New(entries.NewRelationshipTextEntry(&p.Author, "id").Markdown())
+				return entries.New(entries.NewTextEntry(&p.Author.ID).Markdown())
 			},
 			"the author__id entry, whose type is int64, holds no text",
 		},
 		"bullets of one related record": {
 			func(p *post) *entries.Infolist {
-				return entries.New(entries.NewRelationshipTextEntry(&p.Author, "name").Bulleted())
+				return entries.New(entries.NewTextEntry(&p.Author.Name).Bulleted())
 			},
 			"the author__name entry, whose type is string, holds no list",
 		},
 		"a date of related records": {
 			func(p *post) *entries.Infolist {
-				return entries.New(entries.NewRelationshipTextEntry(&p.Comments, "body").Date())
+				return entries.New(entries.NewRelationshipTextEntry(&p.Comments, func(c *comment) *string { return &c.Body }).Date())
 			},
 			"the comments__body entry, whose type is []string, shows a date",
 		},
@@ -324,7 +324,7 @@ func TestAnEntryInsideALayoutHidesOnItsPages(t *testing.T) {
 
 func TestARelationshipsEntryReadsTheRelatedRecordsColumn(t *testing.T) {
 	shown := bound(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewRelationshipTextEntry(&p.Author, "name"), entries.NewRelationshipTextEntry(&p.Comments, "body"))
+		return entries.New(entries.NewTextEntry(&p.Author.Name), entries.NewRelationshipTextEntry(&p.Comments, func(c *comment) *string { return &c.Body }))
 	})
 
 	values := map[string]any{}
@@ -577,12 +577,12 @@ func TestARepeatableEntrysItemsShowNoRelationship(t *testing.T) {
 	for name, build := range map[string]func(p *post) *entries.Infolist{
 		"related records": func(p *post) *entries.Infolist {
 			return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
-				return []form.Component{entries.NewTextEntry(&c.Body), entries.NewRelationshipTextEntry(&c.Author, "name")}
+				return []form.Component{entries.NewTextEntry(&c.Body), entries.NewTextEntry(&c.Author.Name)}
 			}))
 		},
 		"a JSON column's items": func(p *post) *entries.Infolist {
 			return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(c *comment) []form.Component {
-				return []form.Component{entries.NewRelationshipTextEntry(&c.Author, "name")}
+				return []form.Component{entries.NewTextEntry(&c.Author.Name)}
 			}))
 		},
 	} {
@@ -730,7 +730,7 @@ type ledger struct {
 
 func TestAMissingSumsFieldTakesTheTypeOfItsColumn(t *testing.T) {
 	probe, l := bind.NewProbe[ledger]()
-	_, err := entries.New(entries.NewSumTextEntry(&l.Invoices, "total")).BindInfolist(probe)
+	_, err := entries.New(entries.NewSumTextEntry(&l.Invoices, func(i *invoice) *numeric.Decimal { return &i.Total })).BindInfolist(probe)
 
 	wantProblem(t, err, "add InvoicesSumTotal *numeric.Decimal `json:\"invoices_sum_total,omitzero\" model:\"sum=invoices.total\"`")
 }
@@ -739,7 +739,7 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 	probe, d := bind.NewProbe[desk]()
 	bound, err := entries.New(
 		entries.NewCountTextEntry(&d.Posts).Label("Posts"),
-		entries.NewSumTextEntry(&d.Posts, "id"),
+		entries.NewSumTextEntry(&d.Posts, func(p *post) *int64 { return &p.ID }),
 		entries.NewExistsTextEntry(&d.Posts),
 	).BindInfolist(probe)
 	if err != nil {
@@ -756,11 +756,14 @@ func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
 	_, err = form.New(entries.NewCountTextEntry(&d.Posts)).BindForm(probe)
 	wantProblem(t, err, "the posts_count entry aggregates related records, which the View page loads with its record")
 	probe, d = bind.NewProbe[desk]()
-	_, err = form.New(entries.NewRelationshipTextEntry(&d.Posts, "title")).BindForm(probe)
+	_, err = form.New(entries.NewRelationshipTextEntry(&d.Posts, func(p *post) *string { return &p.Title })).BindForm(probe)
 	wantProblem(t, err, "the posts entry shows related records, which the View page loads with its record")
 	probe, d = bind.NewProbe[desk]()
-	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, "rating")).BindInfolist(probe)
-	wantProblem(t, err, "rating")
+	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, func(p *post) *string { return &p.Title })).BindInfolist(probe)
+	wantProblem(t, err, "desk has no field for the avg of its posts")
+	probe, d = bind.NewProbe[desk]()
+	_, err = entries.New(entries.NewSumTextEntry(&d.Posts, func(c *comment) *int64 { return &c.ID })).BindInfolist(probe)
+	wantProblem(t, err, "the posts relationship's column: the function names a column of entries_test.comment, but the relationship's records are entries_test.post")
 }
 
 func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {

@@ -383,7 +383,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
 		probe.AllowStepHooks()
-		bound, err := form.New(d.schema(in)...).BindForm(probe)
+		bound, err := bind.Declared(func() (bind.Form, error) { return form.New(d.schema(in)...).BindForm(probe) })
 		if err != nil {
 			problems = append(problems, callsite.Within("the "+name+" action's modal", err))
 		}

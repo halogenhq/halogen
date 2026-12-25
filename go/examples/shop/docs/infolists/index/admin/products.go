@@ -39,7 +39,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					Badge().
 					EnumLabels(models.ProductStatuses...).
 					EnumColors(models.ProductStatuses...),
-				entries.NewRelationshipTextEntry(&p.Category, "name").Label("Category"),
+				entries.NewTextEntry(&p.Category.Name).Label("Category"),
 				entries.NewTextEntry(&p.Price).Money("USD"),
 				entries.NewTextEntry(&p.Stock).Numeric(0).Suffix(" units"),
 			)

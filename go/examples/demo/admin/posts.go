@@ -179,25 +179,25 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								VisibleWhen(form.Field(&p.Cover).Filled()),
 						),
 						form.NewSection("Details").Columns(2).Schema(
-							form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
+							form.NewSelect(&p.UserID).Relationship(&p.User, &p.User.Name).Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
 							// An editor tags a post with a topic the magazine
 							// hasn't covered yet without leaving it.
-							form.NewBelongsToManySelect(&p.Tags, "name").Label("Tags").CreateOptionForm(),
+							form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").CreateOptionForm(),
 							// An editor files a contributor's post: they see its
 							// category but list none to choose.
-							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
+							form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 							// Writers see the reviewer an editor chose but can't
 							// change it. Only verified staff review, found by name
 							// or email, and the editor tells them apart by their
 							// portraits.
-							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+							form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, &p.Reviewer.Name).
 								Label("Reviewer").
 								EditableFor(policies.AssignReviewer).
 								Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 									return query.WhereNotNull("email_verified_at")
 								}).
-								SearchableColumns("name", "email").
+								SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} }).
 								OptionLabelFunc(func(_ context.Context, reviewer *models.User) string {
 									return reviewer.Name + " (" + reviewer.Email + ")"
 								}).
@@ -312,7 +312,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 		Export(func(p *models.Post) *export.Exporter {
 			return export.New(
 				export.NewColumn(&p.CanonicalURL).Label("Original URL"),
-				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),
+				export.NewRelationshipColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Label("Tags").Separator("; "),
 			)
 		}).
 		// The partners' syndicated articles, from the spreadsheet their feeds
@@ -326,7 +326,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				imports.NewColumn(&p.Title).RequiredMapping().Example("Async traits land"),
 				imports.NewColumn(&p.CanonicalURL).Label("Original URL").Guess("Original URL").RequiredMapping().Example("https://partner.example/async-traits"),
 				imports.NewColumn(&p.Excerpt).Example("What changes for libraries"),
-				imports.NewRelationshipColumn(&p.Category, "name").Label("Category").Guess("Category").Fallback("News").Example("Rust"),
+				imports.NewColumn(&p.Category.Name).Label("Category").Guess("Category").Fallback("News").Example("Rust"),
 				imports.NewColumn(&p.ExpiresOn).Label("Licence ends").Guess("Licence ends").CastFunc(dayFirst).Example("31/12/2026"),
 			).ResolveRecord(&p.CanonicalURL)
 		}).
@@ -368,8 +368,8 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).ToggleableHiddenByDefault(),
 		table.NewTextColumn(&p.Stage).Badge().EnumLabels(workflow...).EnumColors(workflow...).EnumIcons(workflow...).
 			Toggleable().CardBadge(),
-		table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
-		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().
+		table.NewTextColumn(&p.User.Name).Label("Author").Avatar().URLToRelated().Sortable().Searchable().CardMeta(),
+		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Label("Category").Placeholder("Uncategorized").SearchableOptions().
 			ColorFunc(func(post *models.Post) schema.Color { return post.Category.Swatch() }).VisibleFor(policies.ViewAnyCategories).CardMeta(),
 	).ColumnGroup(table.NewColumnGroup("Publishing",
 		table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
@@ -393,7 +393,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage").Promoted(),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
-		table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
+		table.NewRelationshipSelectFilter(&p.User, &p.User.Name).Label("Author").
 			Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 				return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 			}).
@@ -403,7 +403,7 @@ func postsTable(p *models.Post) *table.Table {
 				}
 				return writer.Name
 			}),
-		table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
+		table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
@@ -425,13 +425,13 @@ func postsTable(p *models.Post) *table.Table {
 		// post's form offers them.
 		table.NewFormQueryFilter("review", func(i *ReviewWait) *form.Form {
 			return form.New(
-				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, "name").Label("Reviewer").
+				form.NewSelect(&i.ReviewerID).Relationship(&i.Reviewer, &i.Reviewer.Name).Label("Reviewer").
 					// Moderators have no staff list to choose from.
 					VisibleFor(policies.ViewAnyStaff).
 					Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
 						return query.WhereNotNull("email_verified_at")
 					}).
-					SearchableColumns("name", "email").
+					SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} }).
 					ColumnSpan(1),
 				form.NewTextInput(&i.Days).Label("For at least").Integer().MinValue(1).MaxValue(365).Suffix("days").ColumnSpan(1),
 			).ResponsiveColumns(schema.NewResponsive(2))
@@ -444,7 +444,7 @@ func postsTable(p *models.Post) *table.Table {
 		// the website's front pages: it opens the ones it works on.
 		Groups(
 			table.NewGroup(&p.Stage).EnumLabels(workflow...).Collapsible(),
-			table.NewRelationshipGroup(&p.Category, "name").Label("Section").Collapsed(),
+			table.NewGroup(&p.Category.Name).Label("Section").Collapsed(),
 		).
 		// The desk's planning meeting moves the posts from an idea to
 		// ready, and a writer hands their own draft to it.
@@ -461,7 +461,7 @@ func postsTable(p *models.Post) *table.Table {
 		// its URL or its ID, the most relevant first, or by the subject
 		// of a newsletter issue that led with it.
 		SearchPlaceholder("Search text, author, slug or ID").
-		Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
+		Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, func(i *models.Issue) *string { return &i.Subject })).
 		SearchMode(schema.SearchModeFullText).
 		SearchLanguage("english_unaccent").
 		SearchVector().
@@ -826,7 +826,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		HeaderActions(
 			action.NewCreateAction().CreateFunc(reuseTag),
 			// Editors know a tag by its handle as often as by its name.
-			action.NewAttachAction().Preload().SearchColumns("handle", "name"),
+			action.NewAttachAction().Preload().SearchColumns(func(t *models.Tag) []any { return []any{&t.Handle, &t.Name} }),
 		).
 		RecordActions(action.NewEditAction(), action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())

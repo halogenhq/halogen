@@ -198,7 +198,7 @@ func (s *Step) ResponsiveColumns(columns schema.Responsive[int]) *Step {
 // step:
 //
 //	form.NewStep("Venue").
-//		Schema(form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").Required()).
+//		Schema(form.NewSelect(&m.VenueID).Relationship(&m.Venue, &m.Venue.Name).Required()).
 //		AfterValidation(func(ctx context.Context, state *form.State) error {
 //			if venue, ok := state.Get(&m.VenueID); ok {
 //				state.Set(&m.Capacity, capacityOf(ctx, venue))

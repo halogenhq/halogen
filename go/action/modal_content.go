@@ -38,7 +38,7 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	}
 	name := action.Schema.Name
 	probe, p := bind.NewProbe[M]()
-	content, err := d.content(probe, p)
+	content, err := bind.Declared(func() (bind.Infolist, error) { return d.content(probe, p) })
 	if err != nil {
 		return callsite.Within("the "+name+" action's content", err)
 	}

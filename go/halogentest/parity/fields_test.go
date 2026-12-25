@@ -117,10 +117,10 @@ func selectField(t testing.TB) []conformance.Parts {
 				DisabledOptionsFunc(func(_ context.Context, category string) bool { return category == "jobs" }))
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {
-			return form.New(form.NewSelect(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").Searchable().Preload())
+			return form.New(form.NewSelect(&p.AuthorID).Relationship(&p.Author, &p.Author.Name).Label("Author").Searchable().Preload())
 		}))},
 		{Form: new(formOf(t, func(p *coauthored) *form.Form {
-			return form.New(form.NewBelongsToManySelect(&p.Author, "name").Label("Authors").Searchable())
+			return form.New(form.NewBelongsToManySelect(&p.Author, func(s *staff) *string { return &s.Name }).Label("Authors").Searchable())
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
@@ -158,12 +158,12 @@ func morphToSelect(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Form: new(formOf(t, func(n *newsletter) *form.Form {
 			return form.New(form.NewMorphToSelect(&n.Lead,
-				form.NewMorphToSelectType[article]("title"),
-				form.NewMorphToSelectType[meetup]("title").Label("Event"),
+				form.NewMorphToSelectType(func(a *article) *string { return &a.Title }),
+				form.NewMorphToSelectType(func(m *meetup) *string { return &m.Title }).Label("Event"),
 			))
 		}))},
 		{Form: new(formOf(t, func(b *banner) *form.Form {
-			return form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[article]("title")).
+			return form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType(func(a *article) *string { return &a.Title })).
 				Label("Opens").
 				Placeholder("Search the archive"))
 		}))},
@@ -209,7 +209,7 @@ func selectChoices(t testing.TB) []conformance.Parts {
 		}))},
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.AuthorID).
-				Relationship(&p.Author, "name").
+				Relationship(&p.Author, &p.Author.Name).
 				Label("Author").
 				OptionImageFunc(func(*staff) string { return "/storage/avatars/ada.png" }).
 				SearchDebounce(500 * time.Millisecond))
@@ -277,7 +277,7 @@ func repeatedSetters(t testing.TB) []conformance.Parts {
 func treeSelect(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
-			return form.New(form.NewTreeSelect(&p.AuthorID, &p.Author, "name", "id").Label("Mentor").Expanded())
+			return form.New(form.NewTreeSelect(&p.AuthorID, &p.Author, &p.Author.Name, &p.Author.ID).Label("Mentor").Expanded())
 		}))},
 	}
 }

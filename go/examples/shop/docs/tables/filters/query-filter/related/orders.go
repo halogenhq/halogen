@@ -32,7 +32,7 @@ type CustomerOrders struct {
 func CustomerOrdersFilter() *table.FormQueryFilter[CustomerOrders] {
 	return table.NewFormQueryFilter("orders_of", func(o *CustomerOrders) *form.Form {
 		return form.New(
-			form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer"),
+			form.NewSelect(&o.CustomerID).Relationship(&o.Customer, &o.Customer.Name).Label("Customer"),
 			form.NewTextInput(&o.MinTotal).Label("Total from").Prefix("$"),
 		).Columns(2)
 	}).Label("Orders of a customer").QueryFunc(customerOrders)

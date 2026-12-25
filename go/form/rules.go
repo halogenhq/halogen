@@ -119,12 +119,11 @@ func (f *field[Self]) UniqueIn[M, V any](column func(*M) *V) Self {
 // UniqueInWhere limits UniqueIn to the records kept by scope.
 func (f *field[Self]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model.Builder[M]) *model.Builder[M]) Self {
 	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
-		probe, p := bind.NewProbe[M]()
-		field, err := probe.Resolve(column(p))
+		name, err := bind.ColumnBy(column)
 		if err != nil {
 			return nil, err
 		}
-		unique := model.Unique[M](field.Column)
+		unique := model.Unique[M](name)
 		if scope != nil {
 			unique = unique.WhereGroup(scope)
 		}
@@ -162,12 +161,11 @@ func (f *field[Self]) ExistsIn[R, V any](column func(*R) *V) Self {
 // ExistsInWhere limits ExistsIn to the records kept by scope.
 func (f *field[Self]) ExistsInWhere[R, V any](column func(*R) *V, scope func(*model.Builder[R]) *model.Builder[R]) Self {
 	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
-		probe, p := bind.NewProbe[R]()
-		field, err := probe.Resolve(column(p))
+		name, err := bind.ColumnBy(column)
 		if err != nil {
 			return nil, err
 		}
-		return existsIn(field.Column, scope)
+		return existsIn(name, scope)
 	})
 	return f.self
 }

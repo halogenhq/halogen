@@ -13,7 +13,7 @@ import (
 // ExpandedCategories opens every branch of the category tree.
 func ExpandedCategories(p *models.Product) *form.Form {
 	return form.New(
-		form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id").
+		form.NewTreeSelect(&p.CategoryID, &p.Category, &p.Category.Name, &p.Category.ParentID).
 			Label("Category").
 			Required().
 			Expanded(),

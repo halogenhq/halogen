@@ -29,12 +29,12 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		Table(func(o *models.Order) *table.Table {
 			return table.New(
 				table.NewTextColumn(&o.Number).Searchable(),
-				table.NewRelationshipTextColumn(&o.Customer, "name").
+				table.NewTextColumn(&o.Customer.Name).
 					Label("Customer").
 					Sortable().
 					Searchable(),
 				table.NewCountTextColumn(&o.Items).Label("Lines").Sortable(),
-				table.NewSumTextColumn(&o.Items, "quantity").Label("Units"),
+				table.NewSumTextColumn(&o.Items, func(o *models.OrderItem) *int32 { return &o.Quantity }).Label("Units"),
 			)
 		})
 }
@@ -46,7 +46,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 // CustomerTable lists the orders by their customer's name.
 func CustomerTable(o *models.Order) *table.Table {
 	return table.New(
-		table.NewRelationshipTextColumn(&o.Customer, "name").Label("Customer"),
+		table.NewTextColumn(&o.Customer.Name).Label("Customer"),
 	)
 }
 

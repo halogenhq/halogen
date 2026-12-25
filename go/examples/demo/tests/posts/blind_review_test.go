@@ -52,28 +52,28 @@ func blind() *halogen.Panel[models.User] {
 		}).
 		RecordTitleFunc(signed).
 		GloballySearchableAttributes(func(p *models.Post) []any {
-			return []any{&p.Title, halogen.GlobalSearchRelationship(&p.User, func(u *models.User) *string { return &u.Name })}
+			return []any{&p.Title, &p.User.Name}
 		}).
 		Form(func(p *models.Post) *form.Form {
-			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.UserID).Relationship(&p.User, "name").Required())
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.UserID).Relationship(&p.User, &p.User.Name).Required())
 		}).
 		Infolist(func(p *models.Post) *infolist.Infolist {
 			return infolist.New(
 				infolist.NewTextEntry(&p.Title),
-				infolist.NewRelationshipTextEntry(&p.User, "name"),
-				infolist.NewRelationshipTextEntry(&p.Category, "name"),
+				infolist.NewTextEntry(&p.User.Name),
+				infolist.NewTextEntry(&p.Category.Name),
 				infolist.NewComputedTextEntry("byline", signed),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Sortable().Searchable(),
-				table.NewRelationshipTextColumn(&p.User, "name").Sortable().Searchable(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Sortable(),
+				table.NewTextColumn(&p.User.Name).Sortable().Searchable(),
+				table.NewTextColumn(&p.Category.Name).Sortable(),
 				table.NewComputedTextColumn("byline", signed),
 			).
-				Filters(table.NewRelationshipSelectFilter(&p.User, "name")).
-				Groups(table.NewRelationshipGroup(&p.User, "name"))
+				Filters(table.NewRelationshipSelectFilter(&p.User, &p.User.Name)).
+				Groups(table.NewGroup(&p.User.Name))
 		}).
 		ToolbarActions(action.NewBulkAction(stamp{}), action.NewBulkAction(mailStamp{})).
 		API(func(p *models.Post) *api.Access {

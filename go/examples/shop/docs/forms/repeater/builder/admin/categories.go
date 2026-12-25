@@ -35,7 +35,7 @@ func textFields(t *models.TextBlock) []form.Component {
 
 func productFields(p *models.ProductBlock) []form.Component {
 	return []form.Component{
-		form.NewSelect(&p.ProductID).Relationship(&p.Product, "name").Label("Product").Required(),
+		form.NewSelect(&p.ProductID).Relationship(&p.Product, &p.Product.Name).Label("Product").Required(),
 		form.NewTextInput(&p.Note),
 	}
 }

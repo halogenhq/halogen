@@ -537,7 +537,7 @@ type section struct {
 
 func TestATreeSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 	probe, s := bind.NewProbe[section]()
-	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").IgnoreRecord()).BindForm(probe)
+	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, &s.Parent.Name, &s.Parent.ParentID).IgnoreRecord()).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -545,7 +545,7 @@ func TestATreeSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 		t.Errorf("the tree's relationship ignores the record: %v", got)
 	}
 	probe, st := bind.NewProbe[story]()
-	_, err = form.New(form.NewTreeSelect(&st.AuthorID, &st.Author, "name", "id").IgnoreRecord()).BindForm(probe)
+	_, err = form.New(form.NewTreeSelect(&st.AuthorID, &st.Author, &st.Author.Name, &st.Author.ID).IgnoreRecord()).BindForm(probe)
 	if err == nil || !strings.Contains(err.Error(), "drop IgnoreRecord") {
 		t.Errorf("a tree of another model ignores the record with %v", err)
 	}
@@ -553,7 +553,7 @@ func TestATreeSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 
 func TestARelationshipSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 	probe, s := bind.NewProbe[section]()
-	bound, err := form.New(form.NewSelect(&s.ParentID).Relationship(&s.Parent, "name").IgnoreRecord()).BindForm(probe)
+	bound, err := form.New(form.NewSelect(&s.ParentID).Relationship(&s.Parent, &s.Parent.Name).IgnoreRecord()).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestARelationshipSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 		t.Errorf("the select's relationship ignores the record: %v", got)
 	}
 	probe, st := bind.NewProbe[story]()
-	_, err = form.New(form.NewSelect(&st.AuthorID).Relationship(&st.Author, "name").IgnoreRecord()).BindForm(probe)
+	_, err = form.New(form.NewSelect(&st.AuthorID).Relationship(&st.Author, &st.Author.Name).IgnoreRecord()).BindForm(probe)
 	if err == nil || !strings.Contains(err.Error(), "drop IgnoreRecord") {
 		t.Errorf("a select of another model ignores the record with %v", err)
 	}

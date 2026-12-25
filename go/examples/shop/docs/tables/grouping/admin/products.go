@@ -13,7 +13,7 @@ func ProductsTable(p *models.Product) *table.Table {
 	return table.New(
 		table.NewTextColumn(&p.Name),
 		table.NewTextColumn(&p.Price).Money("USD"),
-	).Groups(table.NewRelationshipGroup(&p.Category, "name"))
+	).Groups(table.NewGroup(&p.Category.Name))
 }
 
 //#endregion tables/grouping/2

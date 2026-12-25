@@ -45,16 +45,11 @@ func NewTableWidget[M any]() *TableWidget[M] {
 // pointers to fields of its probe, in that order. A column that the
 // resource's table doesn't show the user stays hidden.
 func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
-	probe, m := bind.NewProbe[M]()
-	t.defaults.Columns = []string{}
-	for _, field := range columns(m) {
-		resolved, err := probe.Resolve(field)
-		if err != nil {
-			t.problems = append(t.problems, fmt.Errorf("its columns: %w", err))
-			continue
-		}
-		t.defaults.Columns = append(t.defaults.Columns, resolved.Column)
+	names, err := bind.ColumnsBy(columns)
+	if err != nil {
+		t.problems = append(t.problems, fmt.Errorf("its columns: %w", err))
 	}
+	t.defaults.Columns = append([]string{}, names...)
 
 	return t
 }

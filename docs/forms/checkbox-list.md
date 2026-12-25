@@ -221,7 +221,7 @@ By default, the options fill each row before the next. You may fill the first co
 
 ## Choosing related records
 
-If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and the column to show as the label to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]:php[`CheckboxList::belongsToMany`]. This example also has a search box, which you add using the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
+If your options are records in a many-to-many relationship, you may show a checkbox for each one. Pass the relationship and :rust[the column to show as the label]:go[a function that returns the field to show as the label]:php[the column to show as the label] to :rust[`CheckboxList::belongs_to_many`]:go[`form.NewBelongsToManyCheckboxList`]:php[`CheckboxList::belongsToMany`]. This example also has a search box, which you add using the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/10]{meta='title="src/admin/resources/products.rs" preview="Six tags in columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked."'}
 

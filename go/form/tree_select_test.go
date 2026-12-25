@@ -14,7 +14,7 @@ import (
 
 func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
 	probe, s := bind.NewProbe[section]()
-	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
+	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, &s.Parent.Name, &s.Parent.ParentID).
 		QueryFunc(func(_ context.Context, query *model.Builder[section], _ *member) (*model.Builder[section], error) {
 			return query.WhereNull("parent_id"), nil
 		}),
@@ -27,7 +27,7 @@ func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
 	}
 
 	probe, s = bind.NewProbe[section]()
-	_, err = form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
+	_, err = form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, &s.Parent.Name, &s.Parent.ParentID).
 		Scope(func(query *model.Builder[story]) *model.Builder[story] { return query }),
 	).BindForm(probe)
 	if err == nil || !strings.Contains(err.Error(), "narrows a query of form_test.story") {

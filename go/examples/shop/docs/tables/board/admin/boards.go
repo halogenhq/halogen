@@ -49,7 +49,7 @@ func OpenOrdersTable(o *models.Order) *table.Table {
 // ProductsTable has a column for each category.
 func ProductsTable(p *models.Product) *table.Table {
 	return table.New(table.NewTextColumn(&p.Name)).
-		Board(table.NewBoard(&p.CategoryID).Relationship(&p.Category, "name"))
+		Board(table.NewBoard(&p.CategoryID).Relationship(&p.Category, &p.Category.Name))
 }
 
 //#endregion tables/board/relationship

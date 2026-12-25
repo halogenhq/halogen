@@ -17,7 +17,7 @@ func TestAPanelRefusesACreateOptionFormThatTheRelatedResourceCantSave(t *testing
 			Form(func(p *plaque) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Label).Required(),
-					form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").Required().CreateOptionFormWith(build),
+					form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, &p.Shelf.Name).Required().CreateOptionFormWith(build),
 				)
 			}).
 			Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Label)) })
@@ -54,7 +54,7 @@ func TestOnlyAResourcesFormOpensAModalFromASelect(t *testing.T) {
 		Resources(shelves()).
 		Pages(halogen.NewPage[plaque]("Label maker", everyone).
 			Form(func(p *plaque) *form.Form {
-				return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").TableSelect())
+				return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, &p.Shelf.Name).TableSelect())
 			})))
 	if want := "its form" + refusal; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
@@ -95,7 +95,7 @@ func TestAPanelRefusesAnOptionFormInAManagersForm(t *testing.T) {
 				RelationManagers(manager),
 		))
 	}
-	shelved := func(d *drawer) *form.Select { return form.NewSelect(&d.ShelfID).Relationship(&d.Shelf, "name") }
+	shelved := func(d *drawer) *form.Select { return form.NewSelect(&d.ShelfID).Relationship(&d.Shelf, &d.Shelf.Name) }
 
 	want := "the admin panel's cabinets resource's drawers relation manager: its form can't open an option form from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm"
 	for setter, build := range map[string]func(d *drawer) *form.Select{

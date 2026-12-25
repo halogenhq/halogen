@@ -307,8 +307,8 @@ func eager() *halogen.Panel[models.User] {
 		}).
 		Infolist(func(p *models.Post) *infolist.Infolist {
 			return infolist.New(
-				infolist.NewRelationshipTextEntry(&p.User, "name"),
-				form.NewSection("Contact").Lazy().Schema(infolist.NewRelationshipTextEntry(&p.User, "email")),
+				infolist.NewTextEntry(&p.User.Name),
+				form.NewSection("Contact").Lazy().Schema(infolist.NewTextEntry(&p.User.Email)),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {

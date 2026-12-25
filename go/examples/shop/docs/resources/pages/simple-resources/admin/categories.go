@@ -35,7 +35,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					Required().
 					MaxLength(255).
 					Unique(),
-				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
+				form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).
 					Label("Parent").
 					IgnoreRecord(),
 			)

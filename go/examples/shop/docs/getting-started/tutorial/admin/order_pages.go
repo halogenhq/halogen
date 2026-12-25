@@ -17,7 +17,7 @@ func OrderPage() *Resource[models.Order] {
 		return entries.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(
 			form.NewSection("Order").Columns(2).Schema(
 				entries.NewTextEntry(&o.Number).Prefix("#"),
-				entries.NewRelationshipTextEntry(&o.Customer, "name").Label("Customer"),
+				entries.NewTextEntry(&o.Customer.Name).Label("Customer"),
 				entries.NewTextEntry(&o.Total).Money("USD"),
 				entries.NewTextEntry(&o.ShippingCountry),
 				entries.NewTextEntry(&o.PlacedAt).Label("Placed").DateTime(),

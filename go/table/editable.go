@@ -245,7 +245,7 @@ func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
 // before its choice, and none where it returns "". The list calls it on
 // the server for each row, so it reads only what the resource's Query loads:
 //
-//	table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").
+//	table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).
 //		ColorFunc(func(p *models.Post) schema.Color { return p.Category.Swatch() })
 func (c *SelectColumn) ColorFunc[M any](color func(record *M) schema.Color) *SelectColumn {
 	c.swatch.over(reflect.TypeFor[M](), "ColorFunc")

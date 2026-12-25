@@ -492,7 +492,7 @@ The panel needs its content languages and a translation driver that handles the 
 
 ## Reading related records
 
-You may show a field of a related record using :rust[`TextEntry::relationship`]:go[`entries.NewRelationshipTextEntry`]:php[`TextEntry::relationship`]. :rust[Pass the relationship and the field to read. ]:go[Pass the relationship and the field to read. ]:php[Reach the field through the relationship. ]Here, the product shows its category's name:
+You may show a field of a related record using :rust[`TextEntry::relationship`]:go[`entries.NewTextEntry`]:php[`TextEntry::relationship`]. :rust[Pass the relationship and the field to read. ]:go[Point at the field through the relationship. For a relationship to several records, `entries.NewRelationshipTextEntry` takes the relationship and a function that returns the field. ]:php[Reach the field through the relationship. ]Here, the product shows its category's name:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A category of Headphones."'}
 
@@ -544,7 +544,7 @@ A peek needs a relationship to one record, whose model has a resource with an in
 
 ### Counting and adding up records
 
-You may also show a summary of the related records. :rust[Each method takes the relationship, and a sum or an average also takes the field to use:]:go[Each method takes the relationship, and a sum or an average also takes the field to use:]:php[A count takes the relationship, and a sum or an average takes the field to use:]
+You may also show a summary of the related records. :rust[Each method takes the relationship, and a sum or an average also takes the field to use:]:go[Each method takes the relationship, and a sum or an average also takes a function that returns the field to use:]:php[A count takes the relationship, and a sum or an average takes the field to use:]
 
 - :rust[`TextEntry::count`]:go[`entries.NewCountTextEntry`]:php[`TextEntry::count`] shows how many records there are.
 - :rust[`TextEntry::sum`]:go[`entries.NewSumTextEntry`]:php[`TextEntry::sum`] adds up a field.
@@ -637,7 +637,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Images in HTML | `file_attachments_disk`, `file_attachments_visibility` | `FileAttachmentsDisk`, `FileAttachmentsVisibility` | `fileAttachmentsDisk`, `fileAttachmentsVisibility` | Choose the disk and public or signed URLs. |
 | Blocks in HTML | `custom_block` | `CustomBlock` | `customBlocks` | Show a rich editor's custom blocks. |
 | Translation | `translatable` | `Translatable` | `translatable` | Follow the content language. |
-| Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | `TextEntry::relationship` | Read a field from related records. |
+| Related field | `TextEntry::relationship` | `NewTextEntry`, `NewRelationshipTextEntry` | `TextEntry::relationship` | Read a field from related records. |
 | Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | Count, add up, average or check related records. |
 | Calculation | `TextEntry::computed` | `NewComputedTextEntry` | `TextEntry::computed` | Work out a value from the record. |

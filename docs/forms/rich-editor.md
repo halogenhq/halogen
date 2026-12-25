@@ -283,7 +283,7 @@ The page shows the HTML that the block returns, as your site does. It leaves out
 
 ## Mentioning records
 
-You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the column to show to the `Mentions` method. The editor searches that column, unless you list the columns to search after it:]:php[Pass the model and the column to show to the `mentions` method. The editor searches that column, unless you list the columns to search after it:]
+You may let your team mention a record by typing `@` and a few letters of its name. :rust[Pass the column to show to `Mentions::new`. The editor searches that column, unless you list the columns to search with `searchable_columns`:]:go[Pass the `Mentions` method a function that returns the field to show, and one that returns the fields to search. With `nil` for the second, the editor searches the field that it shows:]:php[Pass the model and the column to show to the `mentions` method. The editor searches that column, unless you list the columns to search after it:]
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/12]{meta='title="src/admin/resources/orders.rs"'}
 

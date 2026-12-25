@@ -71,7 +71,7 @@ func TestACellLinksWhereItsColumnSays(t *testing.T) {
 func TestACellLinksToNoneOfSeveralRecords(t *testing.T) {
 	options := bootstrap.Options()
 	orders := admin.Orders().NavigationGroup("").Table(func(o *models.Order) *table.Table {
-		return table.New(table.NewRelationshipTextColumn(&o.Items, "quantity").URLToRelated())
+		return table.New(table.NewRelationshipTextColumn(&o.Items, func(o *models.OrderItem) *int32 { return &o.Quantity }).URLToRelated())
 	})
 	options.Packages = []laravel.Package{admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(orders)}
 	_, err := laravel.New(options)

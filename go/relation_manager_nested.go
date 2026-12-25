@@ -98,7 +98,7 @@ func (m *relationManager) resolveNested() []error {
 	if !m.nested.isNested() {
 		return []error{fmt.Errorf("the %s resource nests under no resource, so a relation manager can't list it: nest it with ParentResource", m.nested.labels.Slug)}
 	}
-	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
+	target := bind.ActionTarget{Probe: bind.ProbeOfNew(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet = nil
 	var problems []error
 	for _, item := range append(m.header, m.defaultTransfers()...) {

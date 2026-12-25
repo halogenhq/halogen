@@ -22,14 +22,11 @@ import (
 // belongs-to relationship relates to each, which ?group=name opens and
 // ?group=-name opens in descending order.
 type Group struct {
-	site          callsite.Site
-	ptr           any
-	relation      any
-	relationship  func(probe *bind.Probe) (bind.Relation, error)
-	relatedColumn string
-	date          bool
-	label         string
-	labelKey      *i18n.Label
+	site     callsite.Site
+	ptr      any
+	date     bool
+	label    string
+	labelKey *i18n.Label
 	// The column whose name labels a group that sets no label, which the
 	// panel's attribute map may word, as the group binds it.
 	attribute   string
@@ -42,6 +39,12 @@ type Group struct {
 // NewGroup returns a group of the records by the values of field's column,
 // a pointer to a field of the probe, in the column's order, each group
 // titled by its value, or by its label once Labels gives the values theirs.
+//
+// A pointer into the record of a belongs-to relationship, as in
+// table.NewGroup(&p.Category.Name), groups the records by their related
+// record, titled by and in the order of its column, and names the group
+// after both, category__name. The records without a related record form the
+// last group, and two related records with one title are two groups.
 func NewGroup[V any](field *V) *Group {
 	return &Group{site: callsite.Here(), ptr: field}
 }
@@ -51,22 +54,6 @@ func NewGroup[V any](field *V) *Group {
 // received on one day follow each other.
 func NewDateGroup[V any](field *V) *Group {
 	return &Group{site: callsite.Here(), ptr: field, date: true}
-}
-
-// NewRelationshipGroup returns a group of the records by the record that
-// relation, a belongs-to relationship's field of the probe, relates to each,
-// in the order of column, the related model's column that titles each
-// group, as table.NewRelationshipGroup(&p.Category, "name"). The group is
-// named after the relationship and its column, category__name. The records
-// without a related record form the last group, and two related records
-// with one title are two groups.
-func NewRelationshipGroup[R any](relation **R, column string) *Group {
-	return &Group{
-		site:          callsite.Here(),
-		relation:      relation,
-		relationship:  func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) },
-		relatedColumn: column,
-	}
 }
 
 // Label sets the group's text in the list's grouping control, its column's
@@ -143,10 +130,6 @@ func (t *Table) DefaultGroup(group *Group) *Table {
 }
 
 func (g *Group) same(other *Group) bool {
-	if g.relation != nil {
-		return g.relation == other.relation && g.relatedColumn == other.relatedColumn
-	}
-
 	return g.ptr == other.ptr
 }
 
@@ -154,24 +137,31 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 	var bound bind.Group
 	var label string
 	var held reflect.Type
-	if g.relationship != nil {
-		relation, err := g.relationship(probe)
+	named, column, err := probe.Related(g.ptr)
+	if err != nil {
+		return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group: %w", err)
+	}
+	if named != nil {
+		if g.date {
+			return schema.TableGroup{}, bind.Group{}, errors.New("the table's date group takes a column of the records themselves: group by the related record with NewGroup")
+		}
+		relation, err := probe.Relation(named)
 		if err != nil {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group: %w", err)
 		}
 		if relation.Kind != "belongs_to" {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship needs a belongs_to relationship, not a %s one", relation.Name, relation.Kind)
 		}
-		related, err := bind.ColumnOf(relation.Related, g.relatedColumn)
+		related, err := bind.ColumnOf(relation.Related, column)
 		if err != nil {
 			return schema.TableGroup{}, bind.Group{}, fmt.Errorf("the table's group by the %s relationship: %w", relation.Name, err)
 		}
 		bound = bind.Group{
-			Name:   relation.Name + "__" + g.relatedColumn,
+			Name:   relation.Name + "__" + column,
 			Column: relation.ForeignKey,
 			Related: &bind.RelatedColumn{
 				Relation: relation.Name, Table: bind.TableOf(relation.Related), Key: relation.OwnerKey,
-				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: g.relatedColumn, Text: isText(related.Type),
+				Owner: probe.Table(), ForeignKey: relation.ForeignKey, Column: column, Text: isText(related.Type),
 			},
 		}
 		label, g.attribute = bind.Field{Column: relation.Name}.Label(), relation.Name

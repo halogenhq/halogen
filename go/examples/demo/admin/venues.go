@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -67,7 +68,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 				// How busy a venue is, counted by the query that finds it.
 				entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked").Numeric(0),
 				// The months when it is busy, which an organizer plans around.
-				entries.NewSparklineEntry(&v.Meetups, "starts_at").Per(schema.IntervalMonth).Last(12).Label("Meetups per month"),
+				entries.NewSparklineEntry(&v.Meetups, func(m *models.Meetup) *time.Time { return &m.StartsAt }).Per(schema.IntervalMonth).Last(12).Label("Meetups per month"),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label("Meetups").
 					Placeholder("No meetups yet").

@@ -14,7 +14,6 @@ import (
 type Column struct {
 	site        callsite.Site
 	ptr         any
-	related     string
 	label       i18n.Label
 	required    bool
 	cast        func(text string) string
@@ -35,20 +34,14 @@ type Column struct {
 // otherwise. field may also be the probe's field of a plugin's related field,
 // which no column holds, whose value reads the cell itself through
 // form.RelatedImporter.
+//
+// A pointer into the record of a belongs-to relationship, as in
+// imports.NewColumn(&p.Category.Name), writes the key of the related record
+// that holds a cell's text in that column. The import's column is named after
+// the relationship's foreign key, category_id, which a field of the form
+// writes.
 func NewColumn[V any](field *V) *Column {
 	return &Column{site: callsite.Here(), ptr: field}
-}
-
-// NewRelationshipColumn returns a column that writes the key of the record
-// that relation, a pointer to the probe's field of a belongs-to
-// relationship, relates, whose title, its column title, a cell holds:
-//
-//	imports.NewRelationshipColumn(&p.Category, "name")
-//
-// The column is named after the relationship's foreign key, category_id,
-// which a field of the form writes.
-func NewRelationshipColumn[V any](relation *V, title string) *Column {
-	return &Column{site: callsite.Here(), ptr: relation, related: title}
 }
 
 // Label sets the column's label, which the dialog matches the file's headers
@@ -145,15 +138,19 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 		Sensitive:   c.sensitive,
 		Fallback:    c.fallback,
 	}
-	if c.related == "" {
+	related, titled, err := probe.Related(c.ptr)
+	if err != nil {
+		return column, fmt.Errorf("an import column: %w", err)
+	}
+	if related == nil {
 		field, err := probe.Resolve(c.ptr)
 		if err != nil {
 			// The resource's form says whether a plugin's related value, which no column holds, reads the cell.
-			related, unrelated := probe.ResolveRelated(c.ptr)
+			plugged, unrelated := probe.ResolveRelated(c.ptr)
 			if unrelated != nil {
 				return column, fmt.Errorf("an import column: %w", err)
 			}
-			field = related
+			field = plugged
 		}
 		if c.fallback != nil {
 			return column, fmt.Errorf("the import column %s has a fallback, which only a relationship's column takes", field.Column)
@@ -164,14 +161,14 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 		column.Name, column.Type = field.Column, field.Type
 		return column, nil
 	}
-	relation, err := probe.Relation(c.ptr)
+	relation, err := probe.Relation(related)
 	if err != nil {
 		return column, fmt.Errorf("an import column: %w", err)
 	}
 	if relation.Kind != "belongs_to" {
 		return column, fmt.Errorf("the import's %s column relates records through a %s: import a belongs_to relationship, whose key the record holds", relation.Name, relation.Kind)
 	}
-	title, err := bind.ColumnOf(relation.Related, c.related)
+	title, err := bind.ColumnOf(relation.Related, titled)
 	if err != nil {
 		return column, fmt.Errorf("the import's %s column: %w", relation.Name, err)
 	}

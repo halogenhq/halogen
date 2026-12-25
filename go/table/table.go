@@ -13,8 +13,7 @@
 //     [NewAvgTextColumn].
 //   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
 //     [NewTrashedFilter], [NewQueryFilter] and [NewQueryBuilder].
-//   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup], [NewDateGroup] and
-//     [NewRelationshipGroup].
+//   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
 //   - Summaries: [NewSum], [NewAverage], [NewCount] and [NewRange].
 //   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].
 //   - Of the application's own: [NewCustomColumn] and [NewCustomFilter].
@@ -237,7 +236,9 @@ func (t *Table) DefaultTab(name string) *Table {
 
 // Searchable makes the table's search, ?search=, look in the columns of
 // fields, pointers to fields of the probe, besides its searchable columns.
-// A column need not show to be searched.
+// A column need not show to be searched, nor need a related record's, as in
+// Searchable(&o.Number, &o.Customer.Email). A [NewRelatedSearch] looks in the
+// records of a relationship to several.
 func (t *Table) Searchable(fields ...any) *Table {
 	t.searchable = append(t.searchable, fields...)
 
@@ -647,12 +648,12 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	table.HideMaximums(func(name string) bool { return slices.Contains(hidden, name) && !slices.Contains(named, name) })
 	var unshown []string
 	for _, ptr := range t.searchable {
-		if related, ok := ptr.(*RelatedSearch); ok {
-			column, err := related.bind(probe)
-			if err != nil {
-				problems = append(problems, related.site.At(callsite.Within("the table's search", err)))
-				continue
-			}
+		column, isRelated, err := relatedSearch(probe, ptr)
+		if err != nil {
+			problems = append(problems, callsite.Within("the table's search", err))
+			continue
+		}
+		if isRelated {
 			if !slices.Contains(table.SearchRelated, column) {
 				table.SearchRelated = append(table.SearchRelated, column)
 			}

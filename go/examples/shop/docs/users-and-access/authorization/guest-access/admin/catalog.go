@@ -55,7 +55,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		Infolist(func(p *models.Product) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&p.Name),
-				entries.NewRelationshipTextEntry(&p.Category, "name").Label("Category"),
+				entries.NewTextEntry(&p.Category.Name).Label("Category"),
 				entries.NewTextEntry(&p.Price).Money("USD"),
 				entries.NewTextEntry(&p.Description).HTML(),
 			)
@@ -63,7 +63,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Name).Searchable().Sortable(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category"),
+				table.NewTextColumn(&p.Category.Name).Label("Category"),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 			)
 		})

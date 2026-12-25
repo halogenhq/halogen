@@ -29,6 +29,26 @@ func Here() Site {
 	return s
 }
 
+// Raised returns the host's line that a deferred function recovers a
+// runtime error of, and false when Halogen or the framework raised it.
+func Raised() (Site, bool) {
+	var pcs [32]uintptr
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs[:])])
+	for isRaising := false; ; {
+		frame, more := frames.Next()
+		switch {
+		case strings.HasPrefix(frame.Function, "runtime."):
+			isRaising = true
+		case isRaising:
+			// Callers' program counters point past their calls.
+			return Site{&[8]uintptr{frame.PC + 1}}, !isHalogen(frame) && !isFramework(frame.Function)
+		}
+		if !more {
+			return Site{}, false
+		}
+	}
+}
+
 // String returns the file and the line of the call, such as
 // admin/products.go:33, or "" when no host's code made it.
 func (s Site) String() string {

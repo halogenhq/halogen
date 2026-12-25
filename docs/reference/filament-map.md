@@ -25,7 +25,7 @@ These examples show how a few common lines look:
 | `maxLength(255)` | :rust[`max_length(255)`]:go[`MaxLength(255)`]:php[`maxLength(255)`] |
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`]:php[`label('SKU')`] |
 | `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple or a single field in an array]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
-| `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`]:php[`TextColumn::relationship($order->customer->name)`] |
+| `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewTextColumn(&o.Customer.Name)`]:php[`TextColumn::relationship($order->customer->name)`] |
 | `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`]:php[`callAction(MarkAsShipped::class, $order)`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
@@ -247,7 +247,7 @@ These names belong to the columns and rows of a table:
 | In Filament | In Halogen |
 |---|---|
 | `TextColumn`, `searchable`, `sortable` | :rust[`TextColumn`, `searchable`, `sortable`]:go[`NewTextColumn`, `Searchable`, `Sortable`]:php[`TextColumn`, `searchable`, `sortable`] |
-| `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewRelationshipTextColumn`]:php[`TextColumn::relationship`] |
+| `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewTextColumn(&o.Customer.Name)`]:php[`TextColumn::relationship`] |
 | `badge`, `color`, `icon` | :rust[`badge`, `labels`, `colors`, `icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
 | `money`, `dateTime`, `since` | :rust[`money("USD")`, `date_time`, `since`]:go[`Money("USD")`, `DateTime`, `Since`]:php[`money('USD')`, `dateTime`, `since`] |
 | `counts` | :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`] |

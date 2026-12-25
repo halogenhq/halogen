@@ -115,7 +115,7 @@ type Select struct {
 	icons              map[string]schema.Icon
 	decorators         []decorator
 	narrowed           bind.Narrowed
-	searchColumns      []string
+	searched           bind.RelatedColumns
 	optionLabel        *decorator
 	optionsLimit       int
 	reorderable        bool
@@ -366,7 +366,7 @@ func (s *Select) CreateOptionForm() *Select {
 // CreateOptionForm does, through the form that build returns over p, a probe
 // of the related model, in place of its resource's:
 //
-//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").
+//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, &m.Venue.Name).
 //		CreateOptionFormWith(func(v *models.Venue) *form.Form {
 //			return form.New(form.NewTextInput(&v.Name).Required())
 //		})
@@ -379,7 +379,7 @@ func (s *Select) CreateOptionFormWith[R any](build func(p *R) *Form) *Select {
 	s.createOptionForm = true
 	s.createForm = &ownForm{model: reflect.TypeFor[R](), bind: func() (bind.Form, error) {
 		probe, p := bind.NewProbe[R]()
-		return build(p).BindForm(probe)
+		return bind.Declared(func() (bind.Form, error) { return build(p).BindForm(probe) })
 	}}
 
 	return s
@@ -407,18 +407,22 @@ func (s *Select) TableSelect() *Select {
 }
 
 // Relationship chooses a record of the model that relation, a pointer to
-// the probe's field of a belongs-to relationship, points to, shown by its
-// titleColumn, and writes its key to the field's column, the relationship's
-// foreign key:
+// the probe's field of a belongs-to relationship, points to, shown by
+// title, a pointer to a column of it, and writes its key to the field's
+// column, the relationship's foreign key:
 //
-//	form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Searchable()
+//	form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name).Searchable()
 //
 // The options come from the field-options endpoint, which searches the
 // title column as the user types, within the scope of the related model's
 // resource in the panel, and a write chooses one of them, or keeps the
 // record's value.
-func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
+func (s *Select) Relationship[R, V any](relation **R, title *V) *Select {
+	titleColumn, problem := bind.ColumnIn(*relation, title)
 	s.relationship = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
+		if problem != nil {
+			return selectSource{}, problem
+		}
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return selectSource{}, err
@@ -464,21 +468,26 @@ func (s *Select) IgnoreRecord() *Select {
 
 // NewBelongsToManySelect returns a multiple select of the records that the
 // belongs-to-many relationship of relation links, a pointer to the probe's
-// field of it, shown by their titleColumn, whose join rows a write syncs:
+// field of it, shown by their column that title returns, whose join rows a
+// write syncs:
 //
-//	form.NewBelongsToManySelect(&p.Tags, "name").Searchable()
+//	form.NewBelongsToManySelect(&p.Tags, func(t *models.Tag) *string { return &t.Name }).Searchable()
 //
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
-func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
+func NewBelongsToManySelect[R, V any](relation *[]R, title func(record *R) *V) *Select {
+	titleColumn, problem := bind.ColumnBy(title)
 	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
+		if problem != nil {
+			return linked{}, problem
+		}
 		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return linked{}, err
 		}
-		link, err := linkTo(relation, titleColumn)(probe)
+		link, err := linkTo(relation, titleColumn, nil)(probe)
 		if err != nil {
 			return linked{}, err
 		}
@@ -498,7 +507,7 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 // each record that a NewBelongsToManySelect links, as model.SyncWith writes
 // them: on the rows that a save adds and on those that it keeps:
 //
-//	form.NewBelongsToManySelect(&p.Tags, "name").PivotData(models.PostTag{Pinned: false})
+//	form.NewBelongsToManySelect(&p.Tags, tagName).PivotData(models.PostTag{Pinned: false})
 //
 // The panel fails to boot when row isn't a struct with a column, or the
 // select links no records.
@@ -601,11 +610,13 @@ func queryOfChoices[R, U any](narrow func(ctx context.Context, query *model.Buil
 	return bind.QueryOf(narrow).ForUsersAlone[U](func(query rows.Rows) rows.Rows { return query })
 }
 
-// SearchableColumns searches the related model's columns as the user types,
-// in place of a relationship select's title column, such as a person's name
-// and email.
-func (s *Select) SearchableColumns(columns ...string) *Select {
-	s.searchColumns = append(s.searchColumns, columns...)
+// SearchableColumns searches the related model's columns that columns
+// returns pointers to as the user types, in place of a relationship select's
+// title column:
+//
+//	s.SearchableColumns(func(u *models.User) []any { return []any{&u.Name, &u.Email} })
+func (s *Select) SearchableColumns[R any](columns func(record *R) []any) *Select {
+	s.searched = bind.RelatedAllBy(columns)
 
 	return s
 }
@@ -841,7 +852,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.pivot != nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select writes join-row columns with PivotData, which only a NewBelongsToManySelect links: remove PivotData", column.Column))
 	}
-	if (len(s.decorators) > 0 || s.narrowed.IsSet() || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
+	if (len(s.decorators) > 0 || s.narrowed.IsSet() || s.searched.Model != nil || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	if s.codes != nil {
@@ -1065,7 +1076,10 @@ func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn stri
 	if s.ignoreRecord && related.Type() != probe.Type() {
 		return bind.Choices{}, fmt.Errorf("the select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", related.Type())
 	}
-	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searchColumns, Limit: max(s.optionsLimit, 0), IgnoreRecord: s.ignoreRecord}
+	if err := s.searched.Check(related.Type()); err != nil {
+		return bind.Choices{}, fmt.Errorf("the select's SearchableColumns: %w", err)
+	}
+	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searched.Names, Limit: max(s.optionsLimit, 0), IgnoreRecord: s.ignoreRecord}
 	for _, decorator := range s.decorators {
 		if err := decorator.check(related); err != nil {
 			return bind.Choices{}, err

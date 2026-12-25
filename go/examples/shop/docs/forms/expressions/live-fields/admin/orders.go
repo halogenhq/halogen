@@ -32,7 +32,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			return form.New(
 				form.NewTextInput(&o.Number).Prefix("#").Required().MaxLength(20),
 				form.NewSelect(&o.CustomerID).
-					Relationship(&o.Customer, "name").
+					Relationship(&o.Customer, &o.Customer.Name).
 					Label("Customer").
 					Searchable().
 					Required().

@@ -96,10 +96,10 @@ func newSourceTable[R any, U auth.Authenticatable](source TableSource[R, U], key
 
 // NewSourceTable builds a table over rows of R. Every paginated sort ends with the key.
 func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source TableSource[R, U], key func(*R) *K, build func(*R) T) *SourceTable[R, U] {
+	keyColumn, keyErr := bind.ColumnBy(key)
 	probe, p := bind.NewProbe[R]()
-	field, keyErr := probe.Resolve(key(p))
-	list, err := build(p).BindTable(probe, field.Column)
-	t := newSourceTable(source, field.Column, list)
+	list, err := bind.Declared(func() (bind.Table, error) { return build(p).BindTable(probe, keyColumn) })
+	t := newSourceTable(source, keyColumn, list)
 	var expansion error
 	if list.Expansion != nil {
 		expansion = errors.New("a page's source table has no endpoint that reads a row's expansion, so remove Expand")

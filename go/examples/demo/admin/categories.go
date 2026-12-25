@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"time"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -63,7 +65,7 @@ func Categories() *Resource[models.Category] {
 				// An editor picks the parent in the tree of the sections,
 				// which leaves out the section itself and refuses those under
 				// it.
-				form.NewTreeSelect(&c.ParentID, &c.Parent, "name", "parent_id").
+				form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID).
 					Label("Parent").
 					IgnoreRecord(),
 				// The website's theme holds a palette of accents, which a new
@@ -86,7 +88,7 @@ func Categories() *Resource[models.Category] {
 				table.NewTextColumn(&c.Slug),
 				table.NewColorColumn(&c.Color).Label("Accent").Copyable(),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
-				table.NewSparklineColumn(&c.Posts, "published_at").Per(schema.IntervalWeek).Last(12).Label("Posts per week"),
+				table.NewSparklineColumn(&c.Posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(12).Label("Posts per week"),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
 				Reorderable(&c.Position)

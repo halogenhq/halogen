@@ -65,8 +65,8 @@ func TestTheModelsAreReadAsLaravelForGoMapsThem(t *testing.T) {
 	if author.relation != "belongs_to" || author.foreignKey != "author_id" || author.goType != "Author" || editor.foreignKey != "editor_ref" {
 		t.Errorf("the relationships are %+v and %+v", author, editor)
 	}
-	if titleColumn(read["Author"]) != "name" {
-		t.Errorf("the author's title is %q", titleColumn(read["Author"]))
+	if title, _ := read["Author"].titleField(); title.name != "Name" {
+		t.Errorf("the author's title is %q", title.name)
 	}
 }
 
@@ -307,7 +307,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 	out := generate(read, read["Ship"], tableOf(read["Ship"], map[string]string{"sails_at": "time(0) without time zone"}), "p", "")
 
 	if want := []string{
-		`form.NewSelect(&p.PortID).Relationship(&p.Port, "name").Searchable().Required()`,
+		`form.NewSelect(&p.PortID).Relationship(&p.Port, &p.Port.Name).Searchable().Required()`,
 		"form.NewSelect(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit).Required()",
 		`form.NewSelect(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
 		"form.NewCheckboxList(&p.Statuses).EnumOptions(models.StatusDraft, models.StatusInTransit)",
@@ -340,7 +340,7 @@ func TestEachKindOfColumnTakesItsFieldItsColumnAndItsFilter(t *testing.T) {
 		t.Errorf("the table's columns are\n%s", strings.Join(out.columns, "\n"))
 	}
 	if want := []string{
-		`table.NewRelationshipSelectFilter(&p.Port, "name").Searchable()`,
+		`table.NewRelationshipSelectFilter(&p.Port, &p.Port.Name).Searchable()`,
 		"table.NewSelectFilter(&p.Status).EnumOptions(models.StatusDraft, models.StatusInTransit)",
 		`table.NewSelectFilter(&p.Size).Options(form.Option(string(models.SizeSmall), "Small"))`,
 		"table.NewTernaryFilter(&p.Docked)",

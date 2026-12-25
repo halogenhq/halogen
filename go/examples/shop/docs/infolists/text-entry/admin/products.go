@@ -108,7 +108,7 @@ func DescriptionInfolist(p *models.Product) *entries.Infolist {
 func CategoryInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
 		//#region infolists/text-entry/33
-		entries.NewRelationshipTextEntry(&p.Category, "name").
+		entries.NewTextEntry(&p.Category.Name).
 			Label("Category"),
 		//#endregion infolists/text-entry/33
 	)

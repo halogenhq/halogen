@@ -27,7 +27,7 @@ func Orders() *Resource[models.Order] {
 		GloballySearchableAttributes(func(o *models.Order) []any {
 			return []any{
 				&o.Number,
-				halogen.GlobalSearchRelationship(&o.Customer, func(c *models.Customer) *string { return &c.Name }),
+				&o.Customer.Name,
 			}
 		}).
 		//#region resources/global-search/4

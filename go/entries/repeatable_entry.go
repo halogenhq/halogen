@@ -60,7 +60,7 @@ func NewRepeatableEntry[V any](field *V) *RepeatableEntry {
 //	entries.NewRelationshipRepeatableEntry(&m.Agenda).Schema(func(t *models.Talk) []form.Component { … })
 func NewRelationshipRepeatableEntry[R any](relation *[]R) *RepeatableEntry {
 	e := newRepeatableEntry()
-	e.ofRelationship(e, e.bindEntry, relation, "")
+	e.ofRelationship(e, e.bindEntry, relation)
 	e.itemType = reflect.TypeFor[R]()
 
 	return e
@@ -96,12 +96,16 @@ func (e *RepeatableEntry) children(what string) (bind.Infolist, error) {
 		}
 	}
 	item := reflect.New(e.itemType).Interface()
-	var components []form.Component
-	for _, declared := range e.schemas {
-		components = append(components, declared.build(item)...)
-	}
+	probe := bind.ProbeOfNew(item)
 
-	return form.New(components...).BindInfolistLayout(bind.ProbeOf(item), what, e.columns)
+	return bind.Declared(func() (bind.Infolist, error) {
+		var components []form.Component
+		for _, declared := range e.schemas {
+			components = append(components, declared.build(item)...)
+		}
+
+		return form.New(components...).BindInfolistLayout(probe, what, e.columns)
+	})
 }
 
 // Columns lays each item's entries out in columns.

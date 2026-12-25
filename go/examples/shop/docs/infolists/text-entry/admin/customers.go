@@ -75,7 +75,7 @@ func ShortTagsInfolist(c *models.Customer) *entries.Infolist {
 func OrderNumbersInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(
 		//#region infolists/text-entry/29
-		entries.NewRelationshipTextEntry(&c.Orders, "number").
+		entries.NewRelationshipTextEntry(&c.Orders, func(o *models.Order) *string { return &o.Number }).
 			Label("Orders").
 			Badge().
 			Prefix("#").

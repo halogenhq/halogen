@@ -143,7 +143,7 @@ You may measure how many related records there are using :rust[`ProgressEntry::c
 
 ::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/progress-entry-6]{meta='title="app/Admin/CustomerResource.php"'}
 
-If the reward depends on what they spend, use :rust[`ProgressEntry::sum`]:go[`entries.NewSumProgressEntry`]:php[`ProgressEntry::sum`]. Pass the relationship and the field to add up:
+If the reward depends on what they spend, use :rust[`ProgressEntry::sum`]:go[`entries.NewSumProgressEntry`]:php[`ProgressEntry::sum`]. Pass the relationship and :rust[the field to add up]:go[a function that returns the field to add up]:php[the field to add up]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/progress_entry.rs#infolists/icon-entry/progress-entry-7]{meta='title="src/admin/resources/customers.rs" preview="A Spent bar beside 649 of 1,000."'}
 

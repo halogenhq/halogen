@@ -1009,7 +1009,7 @@ func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U
 
 func tableOver[M any, T TableSchema](build func(p *M) T) func(probe *bind.Probe, title string) (bind.Table, error) {
 	return func(probe *bind.Probe, title string) (bind.Table, error) {
-		return build(rows.As[M](probe.Value())).BindTable(probe, title)
+		return bind.Declared(func() (bind.Table, error) { return build(rows.As[M](probe.Value())).BindTable(probe, title) })
 	}
 }
 
@@ -1044,7 +1044,7 @@ func (r *resource) bootProblems() []error {
 	var err error
 
 	problems := r.policyProblems()
-	probe := bind.ProbeOf(r.model.New())
+	probe := bind.ProbeOfNew(r.model.New())
 	if store := r.stored(); store != nil {
 		key, err := store.key(probe)
 		if err != nil {

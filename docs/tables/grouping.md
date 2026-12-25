@@ -90,7 +90,7 @@ Days start and end in the user's time zone. In this example, :rust[`descending`]
 
 ## Grouping by a related record
 
-You may group products by their category. Pass :rust[the belongs-to relationship and the field to use as the heading]:go[the belongs-to relationship and the field to use as the heading]:php[the category's name, as in `$product->category->name`,] to :rust[`Group::relationship`]:go[`table.NewRelationshipGroup`]:php[`Group::relationship`]:
+You may group products by their category. Pass :rust[the belongs-to relationship and the field to use as the heading]:go[the field to use as the heading, through the belongs-to relationship,]:php[the category's name, as in `$product->category->name`,] to :rust[`Group::relationship`]:go[`table.NewGroup`]:php[`Group::relationship`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs" preview="Products under the headings Headphones, Kitchen and Lighting."'}
 
@@ -134,7 +134,7 @@ If only one column has a summary, it's in the group's heading. With more, an ope
 | Default | `default_group` | `DefaultGroup` | `defaultGroup` | Open the table with a group chosen. |
 | Value | `Group::new` | `NewGroup` | `Group::make` | Group by the value of a column. |
 | Day | `Group::date` | `NewDateGroup` | `Group::date` | Group a date and time by its day. |
-| Related record | `Group::relationship` | `NewRelationshipGroup` | `Group::relationship` | Group by a related record. |
+| Related record | `Group::relationship` | `NewGroup` | `Group::relationship` | Group by a related record. |
 | Name | `label` | `Label` | `label` | Change the group's name in the select. |
 | Headings | `labels` | `Labels`, `EnumLabels` | `labels`, `Group::enum` | Write the headings and set their order. |
 | Order | `descending` | `Descending` | `descending` | Start from the highest value. |

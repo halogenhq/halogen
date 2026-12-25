@@ -60,6 +60,7 @@ type entry[Self any] struct {
 	source    source
 	ptr       any
 	column    string
+	relatedBy bind.RelatedColumns
 	aggregate string
 	trend     *sparkline.Trend
 	name      string
@@ -108,14 +109,32 @@ func (e *entry[Self]) ofRelated(self Self, binding binds, field any) {
 	e.Binds(binding)
 }
 
-func (e *entry[Self]) ofRelationship(self Self, binding binds, relation any, column string) {
-	e.self, e.source, e.ptr, e.column = self, sourceRelationship, relation, column
+func (e *entry[Self]) ofRelationship(self Self, binding binds, relation any) {
+	e.self, e.source, e.ptr = self, sourceRelationship, relation
 	e.Binds(binding)
 }
 
-func (e *entry[Self]) ofAggregate(self Self, binding binds, relation any, fn, column string) {
-	e.self, e.source, e.ptr, e.aggregate, e.column = self, sourceAggregate, relation, fn, column
+func (e *entry[Self]) ofAggregate(self Self, binding binds, relation any, fn string) {
+	e.self, e.source, e.ptr, e.aggregate = self, sourceAggregate, relation, fn
 	e.Binds(binding)
+}
+
+// The related model's column that the constructor's function names.
+func (e *entry[Self]) relates(column bind.RelatedColumns) {
+	e.column, e.relatedBy = column.Name(), column
+}
+
+// A pointer into a related record, such as &p.Author.Name, shows the relationship's column.
+func (e *entry[Self]) relate(probe *bind.Probe) error {
+	if e.source != sourceField {
+		return nil
+	}
+	relation, column, err := probe.Related(e.ptr)
+	if relation != nil {
+		e.source, e.ptr, e.column = sourceRelationship, relation, column
+	}
+
+	return err
 }
 
 func (e *entry[Self]) ofTrend(self Self, binding binds, trend *sparkline.Trend) {
@@ -354,6 +373,9 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 		if !place.Infolist {
 			return b, fmt.Errorf("the %s entry shows related records, which the View page loads with its record: put it in the resource's Infolist", relation.Name)
 		}
+		if err := e.relatedBy.Check(relation.Related); err != nil {
+			return b, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
+		}
 		// A repeatable entry repeats the related records themselves.
 		if e.column == "" {
 			b.entry.Name = relation.Name
@@ -374,10 +396,8 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 		if err != nil {
 			return b, err
 		}
-		if e.column != "" {
-			if _, err := bind.ColumnOf(relation.Related, e.column); err != nil {
-				return b, err
-			}
+		if err := e.relatedBy.Check(relation.Related); err != nil {
+			return b, fmt.Errorf("the %s relationship's column: %w", relation.Name, err)
 		}
 		var field bind.Field
 		if e.aggregate == "count" {

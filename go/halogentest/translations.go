@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
+
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 // FakeTranslations is a [halogen.TranslationDriver] over the records' JSON
@@ -19,7 +21,7 @@ import (
 // mutator, accessor or event:
 //
 //	panel.ContentLocale("en", "English").ContentLocale("vi", "Vietnamese").
-//		TranslationDriver(halogentest.NewFakeTranslations().Translates[models.Meetup]("title"))
+//		TranslationDriver(halogentest.NewFakeTranslations().Translates(func(m *models.Meetup) []any { return []any{&m.Title} }))
 type FakeTranslations struct {
 	columns  map[reflect.Type][]string
 	fallback string
@@ -32,10 +34,15 @@ func NewFakeTranslations() *FakeTranslations {
 	return &FakeTranslations{columns: map[reflect.Type][]string{}}
 }
 
-// Translates translates columns of the model M.
-func (f *FakeTranslations) Translates[M any](columns ...string) *FakeTranslations {
+// Translates translates the columns of the model M that columns returns
+// pointers to. It panics on a pointer that names none.
+func (f *FakeTranslations) Translates[M any](columns func(record *M) []any) *FakeTranslations {
+	names, err := bind.ColumnsBy(columns)
+	if err != nil {
+		panic(fmt.Sprintf("halogentest: %v", err))
+	}
 	model := reflect.TypeFor[M]()
-	f.columns[model] = append(f.columns[model], columns...)
+	f.columns[model] = append(f.columns[model], names...)
 
 	return f
 }

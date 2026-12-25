@@ -11,7 +11,8 @@ import (
 
 func searchColumns() *action.AttachAction {
 	//#region resources/managing-relationships/search-columns
-	attach := action.NewAttachAction().Preload().SearchColumns("sku", "name")
+	attach := action.NewAttachAction().Preload().
+		SearchColumns(func(p *shop.Product) []any { return []any{&p.SKU, &p.Name} })
 	//#endregion resources/managing-relationships/search-columns
 
 	return attach

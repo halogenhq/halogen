@@ -91,16 +91,16 @@ func TestAnEditableColumnSendsWhatItWritesAndWhichCellsAreReadOnly(t *testing.T)
 func TestRelationshipChoicesRequireTheRightKeyAndTitle(t *testing.T) {
 	for name, build := range map[string]func(*story) *table.SelectColumn{
 		"other key": func(s *story) *table.SelectColumn {
-			return table.NewSelectColumn(&s.ID).Relationship(&s.Writer, "name")
+			return table.NewSelectColumn(&s.ID).Relationship(&s.Writer, &s.Writer.Name)
 		},
 		"other title": func(s *story) *table.SelectColumn {
-			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "missing")
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, &s.Title)
 		},
 		"fixed choices": func(s *story) *table.SelectColumn {
-			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").Options(form.Option("1", "Ada"))
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, &s.Writer.Name).Options(form.Option("1", "Ada"))
 		},
 		"disabled choices": func(s *story) *table.SelectColumn {
-			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, "name").DisabledOptionsFunc(func(_ context.Context, _ string) bool { return true })
+			return table.NewSelectColumn(&s.WriterID).Relationship(&s.Writer, &s.Writer.Name).DisabledOptionsFunc(func(_ context.Context, _ string) bool { return true })
 		},
 	} {
 		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil {
