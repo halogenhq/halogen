@@ -164,7 +164,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                 .copyable(),
             TextEntry::new(Subscriber::status)
                 .badge()
-                .labels(SubscriberStatus::options())
+                .enum_labels()
                 .colors(status_colors()),
             TextEntry::computed("editions", |subscriber: &Subscriber| {
                 subscriber
@@ -223,7 +223,7 @@ impl halogen::ResourceHooks for SubscriberResource {
                 .searchable_individually(),
                 TextColumn::new(Subscriber::status)
                     .badge()
-                    .labels(SubscriberStatus::options())
+                    .enum_labels()
                     .colors(status_colors()),
                 TextColumn::new(Subscriber::created_at)
                     .label("Subscribed")
@@ -232,7 +232,7 @@ impl halogen::ResourceHooks for SubscriberResource {
             ))
             .filters((
                 SelectFilter::new(Subscriber::status)
-                    .options(SubscriberStatus::options())
+                    .enum_options()
                     .default(SubscriberStatus::Subscribed)
                     .always_visible(),
                 TernaryFilter::new(Subscriber::confirmed_at)

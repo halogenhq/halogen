@@ -120,6 +120,10 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]:ph
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/26]{meta='title="app/Admin/OrderResource.php"'}
 
+:::rust
+The `enum_labels` and `enum_colors` methods read the label and the color of each variant, so your enum must derive `HasLabel`, `HasOptions` and `HasColor`. For a single value, pass a pair such as `(OrderStatus::Pending, Color::Warning)` to `colors`.
+:::
+
 :::go
 The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
@@ -637,8 +641,8 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after a value. |
 | Missing values | `placeholder`, `default` | `Placeholder`, `Default` | `placeholder`, `default` | Show muted text or format a fallback. |
 | Badge | `badge` | `Badge` | `badge` | Put a badge around the value. |
-| Labels | `labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
-| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
+| Labels | `labels`, `enum_labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
+| Colors | `color`, `colors`, `enum_colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon`, `iconUsing` | Show an icon before the text. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |

@@ -82,7 +82,6 @@ pub mod run_follow_up_work {
 
 pub mod change_forms_values_theyre {
     //#region resources/lifecycle-hooks/3
-    use halogen::HasOptions;
     use halogen::form::{
         DateTimePicker, Form, FormData, Select, TextInput, ToggleButtons,
     };
@@ -127,7 +126,7 @@ pub mod change_forms_values_theyre {
                     .required()
                     .max_length(100),
                 DateTimePicker::new(Order::placed_at).required(),
-                ToggleButtons::new(Order::status).options(OrderStatus::options()),
+                ToggleButtons::new(Order::status).enum_options(),
                 DateTimePicker::new(Order::shipped_at),
             ))
         }

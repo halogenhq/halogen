@@ -4,9 +4,8 @@ pub mod table_resource {
     //#region tables/index/2
     use halogen::form::{Form, TextInput};
     use halogen::table::{SelectFilter, Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+    use crate::models::{Category, Product, ProductPolicy};
 
     #[halogen::resource(
         model = Product,
@@ -30,12 +29,10 @@ pub mod table_resource {
                     TextColumn::new(Product::price).money("USD").sortable(),
                     TextColumn::new(Product::status)
                         .badge()
-                        .labels(ProductStatus::options())
-                        .colors(ProductStatus::colors()),
+                        .enum_labels()
+                        .enum_colors(),
                 ))
-                .filters((
-                    SelectFilter::new(Product::status).options(ProductStatus::options()),
-                ))
+                .filters([SelectFilter::new(Product::status).enum_options()])
         }
     }
     //#endregion tables/index/2

@@ -81,9 +81,8 @@ pub mod usage {
     };
     use halogen::form::Form;
     use halogen::table::Table;
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
+    use crate::models::{Customer, CustomerPolicy, Order};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
     impl halogen::ResourceHooks for CustomerResource {
@@ -103,8 +102,8 @@ pub mod usage {
                     TextEntry::new(Order::number).prefix("#"),
                     TextEntry::new(Order::status)
                         .badge()
-                        .labels(OrderStatus::options())
-                        .colors(OrderStatus::colors()),
+                        .enum_labels()
+                        .enum_colors(),
                     TextEntry::new(Order::total).money("USD"),
                     TextEntry::new(Order::placed_at).date(),
                 ))

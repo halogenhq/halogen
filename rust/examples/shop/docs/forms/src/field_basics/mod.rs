@@ -238,7 +238,6 @@ pub mod without_required_mark {
 }
 
 pub mod default {
-    use halogen::HasOptions;
     use halogen::form::{Form, Select};
 
     use crate::models::{Product, ProductStatus};
@@ -247,7 +246,7 @@ pub mod default {
         form.components((
             //#region forms/field-basics/17
             Select::new(Product::status)
-                .options(ProductStatus::options())
+                .enum_options()
                 .default(ProductStatus::Draft),
             //#endregion forms/field-basics/17
         ))

@@ -5,9 +5,8 @@ pub mod infolist_resource {
     use halogen::entries::{ImageEntry, Infolist, TextEntry};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+    use crate::models::{Category, Product, ProductPolicy};
 
     #[halogen::resource(
         model = Product,
@@ -28,8 +27,8 @@ pub mod infolist_resource {
                     .column_span_full(),
                 TextEntry::new(Product::status)
                     .badge()
-                    .labels(ProductStatus::options())
-                    .colors(ProductStatus::colors()),
+                    .enum_labels()
+                    .enum_colors(),
                 TextEntry::relationship(Product::category, Category::name)
                     .label("Category"),
                 TextEntry::new(Product::price).money("USD"),

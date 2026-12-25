@@ -130,10 +130,9 @@ pub mod suffix_action {
     use halogen::entries::{Infolist, TextEntry};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
     use crate::admin::actions::MarkAsShipped;
-    use crate::models::{Order, OrderPolicy, OrderStatus};
+    use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(
         model = Order,
@@ -148,9 +147,9 @@ pub mod suffix_action {
         fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
             infolist.components((TextEntry::new(Order::status)
                 .badge()
-                .labels(OrderStatus::options())
-                .colors(OrderStatus::colors())
-                .suffix_action::<MarkAsShipped>(),))
+                .enum_labels()
+                .enum_colors()
+                .suffix_action::<MarkAsShipped>()])
         }
 
         fn form(form: Form<Order>) -> Form<Order> {

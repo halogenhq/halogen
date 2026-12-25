@@ -193,7 +193,7 @@ pub mod multiple {
     use crate::models::Customer;
 
     pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Select::new(Customer::newsletters).enum_options().multiple(),))
+        form.components([Select::new(Customer::newsletters).enum_options().multiple()])
     }
     //#endregion forms/select/11
 }
@@ -284,7 +284,7 @@ pub mod icons {
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Select::new(Order::status)
             .enum_options()
-            .icons(OrderStatus::icons()),))
+            .icons(OrderStatus::icons())])
     }
     //#endregion forms/select/17
 }

@@ -14,7 +14,7 @@ pub mod show_orders_on_a_board {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((Select::new(Order::status).enum_options().required(),))
+            form.components([Select::new(Order::status).enum_options().required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {

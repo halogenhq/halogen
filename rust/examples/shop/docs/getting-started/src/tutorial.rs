@@ -470,12 +470,12 @@ pub mod models_carry_catalog_types_2 {
 
 pub mod products_have_typed_form {
     //#region getting-started/tutorial/products-9
+    use halogen::Icon;
     use halogen::form::{
         ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, RichEditor,
         RichEditorTool, Section, Select, TextInput, Toggle, ToggleButtons,
     };
     use halogen::table::{SelectFilter, Table, TextColumn};
-    use halogen::{HasColor, HasIcon, HasOptions, Icon};
 
     use crate::admin::Department;
     use crate::models::{Category, Product, ProductPolicy, ProductStatus};
@@ -549,9 +549,9 @@ pub mod products_have_typed_form {
                 Group::new().without_grow().schema((
                     Section::new("Status").schema((
                         ToggleButtons::new(Product::status)
-                            .options(ProductStatus::options())
-                            .colors(ProductStatus::colors())
-                            .icons(ProductStatus::icons())
+                            .enum_options()
+                            .enum_colors()
+                            .enum_icons()
                             .default(ProductStatus::Draft)
                             .grouped()
                             .hidden_label(),
@@ -582,12 +582,12 @@ pub mod products_have_typed_form {
                     TextColumn::new(Product::stock).numeric(0).sortable(),
                     TextColumn::new(Product::status)
                         .badge()
-                        .labels(ProductStatus::options())
-                        .colors(ProductStatus::colors())
+                        .enum_labels()
+                        .enum_colors()
                         .sortable(),
                 ))
                 .filters((
-                    SelectFilter::new(Product::status).options(ProductStatus::options()),
+                    SelectFilter::new(Product::status).enum_options(),
                     SelectFilter::relationship(Product::category, Category::name)
                         .label("Category"),
                 ))

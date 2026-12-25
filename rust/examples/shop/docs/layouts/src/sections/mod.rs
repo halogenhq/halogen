@@ -144,7 +144,7 @@ pub mod footer_actions {
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Section::new("Status")
             .footer_actions([SaveSectionAction])
-            .schema((Select::new(Order::status).enum_options(),)),))
+            .schema([Select::new(Order::status).enum_options()])])
     }
     //#endregion forms/sections/14
 }

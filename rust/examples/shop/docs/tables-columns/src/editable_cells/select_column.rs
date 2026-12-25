@@ -2,11 +2,10 @@
 
 pub mod usage {
     //#region tables/editable-cells/select-column-1
-    use halogen::HasOptions;
     use halogen::form::{Form, TextInput, ToggleButtons};
     use halogen::table::{SelectColumn, Table, TextColumn};
 
-    use crate::models::{Order, OrderPolicy, OrderStatus};
+    use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(
         model = Order,
@@ -17,7 +16,7 @@ pub mod usage {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number).required().max_length(20),
-                ToggleButtons::new(Order::status).options(OrderStatus::options()),
+                ToggleButtons::new(Order::status).enum_options(),
             ))
         }
 

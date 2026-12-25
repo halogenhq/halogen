@@ -15,7 +15,7 @@ use halogen::table::{
     NumberConstraint, QueryBuilder, RelationshipConstraint, SelectConstraint,
     SortDirection, Sum, Tab, Table, TextColumn, TextConstraint,
 };
-use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+use halogen::{Color, HasIcon, HasOptions, Icon};
 use laravel::time::{ToSpan, civil};
 
 use crate::admin::Department;
@@ -74,9 +74,9 @@ impl halogen::ResourceHooks for OrderResource {
             )),
             Section::new("Status").without_grow().schema((
                 ToggleButtons::new(Order::status)
-                    .options(OrderStatus::options())
-                    .colors(OrderStatus::colors())
-                    .icons(OrderStatus::icons())
+                    .enum_options()
+                    .enum_colors()
+                    .enum_icons()
                     .default(OrderStatus::Pending)
                     .columns(1),
                 DateTimePicker::new(Order::shipped_at),
@@ -102,8 +102,8 @@ impl halogen::ResourceHooks for OrderResource {
                     .searchable(),
                 TextColumn::new(Order::status)
                     .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors())
+                    .enum_labels()
+                    .enum_colors()
                     .icon_with(|order: &Order| Some(order.status.icon()))
                     // An open order placed more than two days ago turns red.
                     .color_with(|order: &Order| {
@@ -192,8 +192,8 @@ impl halogen::ResourceHooks for OrderResource {
             Section::new("Status").without_grow().schema((
                 TextEntry::new(Order::status)
                     .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors()),
+                    .enum_labels()
+                    .enum_colors(),
                 TextEntry::new(Order::shipped_at)
                     .label("Shipped")
                     .since()

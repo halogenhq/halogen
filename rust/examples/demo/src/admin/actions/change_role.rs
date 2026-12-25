@@ -26,7 +26,7 @@ impl Action<StaffResource> for ChangeRole {
         definition
             .past_label("Changed their role")
             .icon(Icon::ShieldUser)
-            .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
+            .schema([Select::new(ChangeRoleInput::role).enum_options().required()])
             .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })
             .modal_heading("Change their role")
             .modal_submit_action_label("Change role")

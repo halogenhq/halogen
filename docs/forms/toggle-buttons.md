@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-Toggle buttons show each option as a button, so your team chooses one with a single press. :rust[You may pass the options of an enum to the `options` method:]:go[You may pass the constants of an enum to the `EnumOptions` method:]:php[You may pass an enum column to the `ToggleButtons::enum` method:]
+Toggle buttons show each option as a button, so your team chooses one with a single press. :rust[If your column is an enum, the `enum_options` method offers its variants:]:go[You may pass the constants of an enum to the `EnumOptions` method:]:php[You may pass an enum column to the `ToggleButtons::enum` method:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-3]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
@@ -24,7 +24,7 @@ Toggle buttons show each option as a button, so your team chooses one with a sin
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-`OrderStatus::options()` comes from the `HasOptions` trait, and each label comes from `HasLabel`. Derive both on your enum. If your column isn't an enum, pass value and label pairs instead, such as `[("draft", "Draft"), ("active", "Active")]`.
+The variants come from the `HasOptions` trait, and each label comes from `HasLabel`. Derive both on your enum. If your column isn't an enum, pass value and label pairs to the `options` method instead, such as `[("draft", "Draft"), ("active", "Active")]`.
 :::
 
 :::go
@@ -117,13 +117,17 @@ If the answer depends on the user, pass a function to `disabledOptionsUsing` ins
 
 ### Changing the colors
 
-By default, the chosen button has your panel's primary color. You may give each option a color of its own using the :rust[`colors`]:go[`Colors`]:php[`colors`] method:
+By default, the chosen button has your panel's primary color. You may give each option a color of its own using the :rust[`enum_colors`]:go[`Colors`]:php[`colors`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-6]{meta='title="src/admin/resources/products.rs" preview="Draft, Active and Archived buttons, with Active chosen in green."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-6]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-6]{meta='title="app/Admin/ProductResource.php"'}
+
+:::rust
+The enum must derive `HasColor`, which holds the color of each variant. To choose the colors in the form instead, pass pairs to `colors`, such as `(ProductStatus::Active, Color::Success)`.
+:::
 
 :::go
 If your enum has a `Color` method, pass its constants to `EnumColors` instead, as in `EnumColors(models.ProductStatuses...)`. For icons, `EnumIcons` reads the enum's `Icon` method in the same way.
@@ -137,13 +141,17 @@ A button only shows its color while it is chosen.
 
 ### Adding icons
 
-You may show an icon before each label using the :rust[`icons`]:go[`Icons`]:php[`icons`] method:
+You may show an icon before each label using the :rust[`enum_icons`]:go[`Icons`]:php[`icons`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-7]{meta='title="src/admin/resources/products.rs" preview="Draft, Active and Archived buttons, each with an icon before its label."'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-7]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-7]{meta='title="app/Admin/ProductResource.php"'}
+
+:::rust
+The enum must derive `HasIcon`. The `icons` method takes pairs, as `colors` does.
+:::
 
 ### Showing only the icons
 
@@ -236,7 +244,7 @@ Toggle buttons also have the [methods that all fields share](fields.md).
 | List column | `multiple` | `Multiple` | `multiple` | Declare that several buttons can be chosen. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc` | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can choose or save. |
-| Appearance | `colors`, `icons` | `Colors`, `EnumColors`, `Icons`, `EnumIcons` | `colors`, `icons` | Give each option a color or an icon. |
+| Appearance | `colors`, `enum_colors`, `icons`, `enum_icons` | `Colors`, `EnumColors`, `Icons`, `EnumIcons` | `colors`, `icons` | Give each option a color or an icon. |
 | Icons alone | `tooltips`, `hidden_button_labels` | `Tooltips`, `HiddenButtonLabels` | `tooltips`, `hiddenButtonLabels` | Explain each button and hide its label. |
 | Size | `size`, `full_width` | `Size`, `FullWidth` | `size`, `fullWidth` | Resize the buttons or stretch them across the field. |
 | Joined buttons | `grouped` | `Grouped` | `grouped` | Join the buttons into one control. |

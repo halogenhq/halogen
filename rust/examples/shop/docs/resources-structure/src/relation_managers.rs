@@ -2,12 +2,12 @@
 
 pub mod declare_register_manager {
     //#region resources/relation-managers/3
+    use halogen::Icon;
     use halogen::form::{DateTimePicker, Form, TextInput};
     use halogen::relation_manager::RelationManagers;
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions, Icon};
 
-    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
+    use crate::models::{Customer, CustomerPolicy, Order};
 
     #[halogen::relation_manager(
         relationship = Customer::orders,
@@ -38,8 +38,8 @@ pub mod declare_register_manager {
                 TextColumn::new(Order::number).prefix("#").searchable(),
                 TextColumn::new(Order::status)
                     .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors()),
+                    .enum_labels()
+                    .enum_colors(),
                 TextColumn::new(Order::total).money("USD"),
                 TextColumn::new(Order::placed_at).date_time().sortable(),
             ))

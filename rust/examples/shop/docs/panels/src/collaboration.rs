@@ -43,11 +43,10 @@ pub mod keep_drafts_2 {
 
 pub mod make_field_collaborative {
     //#region panels/collaboration/3
-    use halogen::HasOptions;
     use halogen::form::{Form, RichEditor, TextInput, ToggleButtons, field};
     use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Product, ProductPolicy, ProductStatus};
+    use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(
         model = Product,
@@ -58,7 +57,7 @@ pub mod make_field_collaborative {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
-                ToggleButtons::new(Product::status).options(ProductStatus::options()),
+                ToggleButtons::new(Product::status).enum_options(),
                 // Admins write a description together, until the product is archived.
                 RichEditor::new(Product::description)
                     .collaborative()

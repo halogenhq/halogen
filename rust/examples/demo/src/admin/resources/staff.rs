@@ -11,7 +11,7 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
-use halogen::{Color, HasOptions, Icon, Lens, SubNavigation, ability};
+use halogen::{Color, Icon, Lens, SubNavigation, ability};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
 use laravel::model::Relation;
@@ -256,7 +256,7 @@ impl halogen::ResourceHooks for StaffResource {
                     .default_url("/avatars/default.svg"),
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),
-                TextColumn::new(User::role).badge().labels(Role::options()),
+                TextColumn::new(User::role).badge().enum_labels(),
                 TextColumn::count(User::posts).label("Posts").numeric(0).sortable(),
                 TextColumn::sum(User::posts, Post::fee)
                     .label("Fees")
@@ -302,7 +302,7 @@ impl halogen::ResourceHooks for StaffResource {
                                 .image_size(32)
                                 .default_url("/avatars/default.svg"),
                             TextColumn::new(User::name).searchable(),
-                            TextColumn::new(User::role).badge().labels(Role::options()),
+                            TextColumn::new(User::role).badge().enum_labels(),
                             TextColumn::count(User::posts_this_quarter)
                                 .label("Posts this quarter")
                                 .numeric(0),

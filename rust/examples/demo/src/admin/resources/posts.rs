@@ -379,9 +379,9 @@ impl halogen::ResourceHooks for PostResource {
                         .schema((
                             // Two to a line in the aside, in the order that a post goes through them.
                             ToggleButtons::new(Post::stage)
-                                .options(Stage::options())
-                                .colors(Stage::colors())
-                                .icons(Stage::icons())
+                                .enum_options()
+                                .enum_colors()
+                                .enum_icons()
                                 .default(Stage::Draft)
                                 .columns(Responsive::new(2)),
                             Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
@@ -479,14 +479,14 @@ impl halogen::ResourceHooks for PostResource {
                     .schema((
                         TextEntry::new(Post::stage)
                             .badge()
-                            .labels(Stage::options())
-                            .colors(Stage::colors())
-                            .icons(Stage::icons()),
+                            .enum_labels()
+                            .enum_colors()
+                            .enum_icons(),
                         // The lock or the globe beside Private or Public.
                         IconEntry::new(Post::visibility)
-                            .icons(Visibility::icons())
-                            .colors(Visibility::colors())
-                            .labels(Visibility::options())
+                            .enum_icons()
+                            .enum_colors()
+                            .enum_labels()
                             .size(IconSize::Small),
                         IconEntry::new(Post::published).boolean().size(IconSize::Small),
                         TextEntry::new(Post::published_at)
@@ -568,8 +568,8 @@ impl halogen::ResourceHooks for PostResource {
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Post::stage)
                     .badge()
-                    .labels(Stage::options())
-                    .colors(Stage::colors())
+                    .enum_labels()
+                    .enum_colors()
                     .icon_with(|post: &Post| Some(post.stage.icon()))
                     .toggleable()
                     .card_badge(),

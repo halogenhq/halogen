@@ -9,7 +9,7 @@ use halogen::form::{
 };
 use halogen::table::{Nulls, ProgressColumn, SortDirection, Table, TextColumn, UntranslatedFilter};
 use halogen::widgets::{WidgetPage, Widgets};
-use halogen::{Color, HasOptions, Icon, Status};
+use halogen::{Color, Icon, Status};
 use laravel::lang;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday};
@@ -243,7 +243,7 @@ impl halogen::ResourceHooks for IssueResource {
                     .toggleable_hidden_by_default(),
                 TextColumn::new(Issue::status)
                     .badge()
-                    .labels(IssueStatus::options())
+                    .enum_labels()
                     .colors([
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),

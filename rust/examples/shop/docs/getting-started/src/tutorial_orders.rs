@@ -255,7 +255,7 @@ pub mod panel_shows_customer_choices {
         ToggleButtons,
     };
     use halogen::table::{SortDirection, Tab, Table, TextColumn};
-    use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+    use halogen::{Color, HasIcon, Icon};
 
     use crate::admin::Department;
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
@@ -295,9 +295,9 @@ pub mod panel_shows_customer_choices {
                 )),
                 Section::new("Status").without_grow().schema((
                     ToggleButtons::new(Order::status)
-                        .options(OrderStatus::options())
-                        .colors(OrderStatus::colors())
-                        .icons(OrderStatus::icons())
+                        .enum_options()
+                        .enum_colors()
+                        .enum_icons()
                         .default(OrderStatus::Pending)
                         .columns(1),
                     DateTimePicker::new(Order::shipped_at),
@@ -322,8 +322,8 @@ pub mod panel_shows_customer_choices {
                         .searchable(),
                     TextColumn::new(Order::status)
                         .badge()
-                        .labels(OrderStatus::options())
-                        .colors(OrderStatus::colors())
+                        .enum_labels()
+                        .enum_colors()
                         .icon_with(|order: &Order| Some(order.status.icon()))
                         .sortable(),
                     TextColumn::count(Order::items).label("Items"),
@@ -602,9 +602,8 @@ pub mod infolist_presents_order {
     use halogen::entries::{Infolist, TextEntry};
     use halogen::form::{ContainerSize, Flex, Form, Section, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
+    use crate::models::{Customer, Order, OrderPolicy};
 
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
     impl halogen::ResourceHooks for OrderResource {
@@ -634,8 +633,8 @@ pub mod infolist_presents_order {
                 Section::new("Status").without_grow().schema((
                     TextEntry::new(Order::status)
                         .badge()
-                        .labels(OrderStatus::options())
-                        .colors(OrderStatus::colors()),
+                        .enum_labels()
+                        .enum_colors(),
                     TextEntry::new(Order::shipped_at)
                         .label("Shipped")
                         .since()

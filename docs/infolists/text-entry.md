@@ -57,7 +57,7 @@ You may put a value in a badge using :rust[`badge`]:go[`Badge`]:php[`badge`]. Gi
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/14]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-Here, the names and colors come from the `OrderStatus` enum. You may also pass pairs, such as `[(OrderStatus::Shipped, "Shipped")]`.
+Here, `enum_labels` and `enum_colors` read the label and the color of each `OrderStatus`. You may also name a single value, such as `(OrderStatus::Shipped, "On its way")`, with `labels`.
 :::
 
 :::go
@@ -70,7 +70,7 @@ Here, the names and colors come from the `OrderStatus` enum. You may also pass a
 
 A badge is gray unless you give its value a color. If you name the same value twice, Halogen uses the last name.
 
-To put an icon in the badge of each value, use :rust[`icons`]:go[`EnumIcons`, or `Icons` with pairs from `table.ValueIcon`]:php[`icons`]:
+To put an icon in the badge of each value, use :rust[`enum_icons`, or `icons` with pairs of a value and its icon]:go[`EnumIcons`, or `Icons` with pairs from `table.ValueIcon`]:php[`icons`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/badge-icon]{meta='title="src/admin/resources/orders.rs" preview="A Shipped badge with a truck before its name."'}
 
@@ -617,8 +617,8 @@ A text entry also has the [methods that entries share](entries.md).
 | Value | `TextEntry::new` | `NewTextEntry` | `TextEntry::make` | Read a field from the record. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after the value. |
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
-| Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
-| Icon of each value | `icons` | `Icons`, `EnumIcons` | `icons` | Show an icon in each value's badge. |
+| Names and colors | `labels`, `enum_labels`, `colors`, `enum_colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
+| Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons` | Show an icon in each value's badge. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |

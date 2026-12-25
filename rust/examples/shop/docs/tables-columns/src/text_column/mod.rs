@@ -317,15 +317,14 @@ pub mod color {
 pub mod colors {
     //#region tables/text-column/26
     use halogen::table::*;
-    use halogen::{HasColor, HasOptions};
 
     use crate::models::*;
 
     pub fn table(table: Table<Order>) -> Table<Order> {
         table.columns((TextColumn::new(Order::status)
             .badge()
-            .labels(OrderStatus::options())
-            .colors(OrderStatus::colors()),))
+            .enum_labels()
+            .enum_colors()])
     }
     //#endregion tables/text-column/26
 }

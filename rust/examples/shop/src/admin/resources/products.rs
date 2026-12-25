@@ -13,7 +13,7 @@ use halogen::table::{
     SelectFilter, Table, TextColumn, TextInputColumn, TextSize, ToggleColumn,
     UntranslatedFilter,
 };
-use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::model::joined;
 use laravel::validation::Rule;
@@ -139,9 +139,9 @@ impl halogen::ResourceHooks for ProductResource {
             Group::new().without_grow().schema((
                 Section::new("Status").schema((
                     ToggleButtons::new(Product::status)
-                        .options(ProductStatus::options())
-                        .colors(ProductStatus::colors())
-                        .icons(ProductStatus::icons())
+                        .enum_options()
+                        .enum_colors()
+                        .enum_icons()
                         .default(ProductStatus::Draft)
                         .grouped()
                         .hidden_label(),
@@ -193,8 +193,8 @@ impl halogen::ResourceHooks for ProductResource {
                 .column_span_full(),
             TextEntry::new(Product::status)
                 .badge()
-                .labels(ProductStatus::options())
-                .colors(ProductStatus::colors()),
+                .enum_labels()
+                .enum_colors(),
             IconEntry::new(Product::featured)
                 .boolean()
                 .labels([(true, "On the home page"), (false, "Not featured")]),
@@ -276,9 +276,7 @@ impl halogen::ResourceHooks for ProductResource {
                     .label("Comes in")
                     .copyable()
                     .wrap(),
-                SelectColumn::new(Product::status)
-                    .options(ProductStatus::options())
-                    .sortable(),
+                SelectColumn::new(Product::status).enum_options().sortable(),
                 ToggleColumn::new(Product::featured)
                     .on_icon(Icon::Star)
                     .on_color(Color::Warning),
@@ -289,7 +287,7 @@ impl halogen::ResourceHooks for ProductResource {
             )
             .collapsible(),))
             .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
+                SelectFilter::new(Product::status).enum_options(),
                 SelectFilter::relationship(Product::category, Category::name)
                     .label("Category"),
                 //#region forms/translatable-fields/filter

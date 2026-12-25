@@ -368,7 +368,6 @@ pub mod add_any_other_rule {
 
 pub mod check_depends_user_record {
     //#region forms/validation/6
-    use halogen::HasOptions;
     use halogen::form::{Form, Rule, Rules, Select, TextInput};
     use halogen::table::{Table, TextColumn};
 
@@ -386,9 +385,7 @@ pub mod check_depends_user_record {
                     .prefix("#")
                     .required()
                     .max_length(20),
-                Select::new(Order::status)
-                    .options(OrderStatus::options())
-                    .required(),
+                Select::new(Order::status).enum_options().required(),
             ))
         }
 

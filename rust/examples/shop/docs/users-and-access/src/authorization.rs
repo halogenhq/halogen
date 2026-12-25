@@ -52,7 +52,7 @@ pub mod add_user_dependent_validation {
     )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form.components((Select::new(Order::status).enum_options().required(),))
+            form.components([Select::new(Order::status).enum_options().required()])
         }
 
         fn rules(user: &User, _order: Option<&Order>) -> Rules<Order> {

@@ -10,14 +10,13 @@ pub mod sparkline_entry;
 pub mod icons {
     use crate::models::*;
     use halogen::entries::*;
-    use halogen::{HasColor, HasIcon, HasOptions};
     pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         infolist.components((
             //#region infolists/icon-entry/8
             IconEntry::new(Order::status)
-                .icons(OrderStatus::icons())
-                .colors(OrderStatus::colors())
-                .labels(OrderStatus::options()),
+                .enum_icons()
+                .enum_colors()
+                .enum_labels(),
             //#endregion infolists/icon-entry/8
         ))
     }
@@ -128,13 +127,12 @@ pub mod stored {
 pub mod wrap {
     use crate::models::*;
     use halogen::entries::*;
-    use halogen::{HasIcon, HasOptions};
     pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
         infolist.components((
             //#region infolists/icon-entry/11
             IconEntry::new(Customer::contact_channels)
-                .icons(ContactChannel::icons())
-                .labels(ContactChannel::options())
+                .enum_icons()
+                .enum_labels()
                 .wrap(),
             //#endregion infolists/icon-entry/11
         ))

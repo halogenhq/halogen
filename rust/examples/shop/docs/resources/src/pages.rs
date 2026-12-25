@@ -763,9 +763,8 @@ pub mod build_read_only_summary {
     use halogen::entries::{Infolist, RepeatableEntry, TextEntry};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
-    use halogen::{HasColor, HasOptions};
 
-    use crate::models::{Customer, Order, OrderItem, OrderPolicy, OrderStatus};
+    use crate::models::{Customer, Order, OrderItem, OrderPolicy};
 
     #[halogen::resource(
         model = Order,
@@ -779,8 +778,8 @@ pub mod build_read_only_summary {
                     .label("Customer"),
                 TextEntry::new(Order::status)
                     .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors()),
+                    .enum_labels()
+                    .enum_colors(),
                 TextEntry::new(Order::total).money("USD"),
                 TextEntry::new(Order::placed_at).label("Placed").date_time(),
                 TextEntry::new(Order::shipping_country).label("Ships to"),

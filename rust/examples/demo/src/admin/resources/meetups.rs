@@ -15,9 +15,7 @@ use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn,
     QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
-use halogen::{
-    Badge, Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width,
-};
+use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, Width};
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
@@ -157,9 +155,9 @@ impl halogen::ResourceHooks for MeetupResource {
                     Section::new("Details").schema((
                         TextInput::new(Meetup::title).required().max_length(255).autofocus(),
                         ToggleButtons::new(Meetup::kind)
-                            .options(MeetupKind::options())
-                            .colors(MeetupKind::colors())
-                            .icons(MeetupKind::icons())
+                            .enum_options()
+                            .enum_colors()
+                            .enum_icons()
                             .default(MeetupKind::Talk)
                             .grouped(),
                         // The website shows the blurb, so its images keep their public URLs, and it links the chapter's
@@ -381,11 +379,8 @@ impl halogen::ResourceHooks for MeetupResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
-            TextEntry::new(Meetup::kind)
-                .badge()
-                .labels(MeetupKind::options())
-                .colors(MeetupKind::colors()),
-            TextEntry::new(Meetup::level).labels(Level::options()),
+            TextEntry::new(Meetup::kind).badge().enum_labels().enum_colors(),
+            TextEntry::new(Meetup::level).enum_labels(),
             TextEntry::new(Meetup::starts_at)
                 .label("Starts")
                 .date_time()
@@ -467,7 +462,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 TextColumn::new(Meetup::title).sortable().searchable().card_title(),
                 TextColumn::new(Meetup::kind)
                     .badge()
-                    .labels(MeetupKind::options())
+                    .enum_labels()
                     .colors([
                         (MeetupKind::Workshop, Color::Warning),
                         (MeetupKind::Social, Color::Success),

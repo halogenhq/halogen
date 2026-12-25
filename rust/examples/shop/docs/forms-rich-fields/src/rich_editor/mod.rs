@@ -370,7 +370,7 @@ pub mod merge_tags {
                 ],
                 &[RichEditorTool::MergeTags],
             ])
-            .merge_tags(CustomerTag::options()),))
+            .merge_tags(CustomerTag::options())])
     }
     //#endregion forms/rich-editor/13
 }

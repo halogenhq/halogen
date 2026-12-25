@@ -220,10 +220,10 @@ pub mod word_page_headings {
 
 pub mod register_configured_resource {
     //#region resources/labels-and-urls/7
+    use halogen::ResourceConfiguration;
     use halogen::form::{Form, TextInput};
     use halogen::i18n::Label;
     use halogen::table::{SelectFilter, Table, TextColumn};
-    use halogen::{HasOptions, ResourceConfiguration};
     use laravel::db::Builder;
 
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -296,9 +296,7 @@ pub mod register_configured_resource {
             let table = Self::table(table);
             match list {
                 OrderList::All => {
-                    table
-                        .filters((SelectFilter::new(Order::status)
-                            .options(OrderStatus::options()),))
+                    table.filters([SelectFilter::new(Order::status).enum_options()])
                 }
                 OrderList::Packing => table,
             }

@@ -492,7 +492,7 @@ The command writes a form and a table from the columns of the product. Replace t
 
 These parts of the file may be unfamiliar:
 
-- The status tells its own label, color and icon. :rust[`enum_options`, `colors` and `icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` offers its cases, and `colors` and `icons` take what the enum's own methods return.]
+- The status tells its own label, color and icon. :rust[`enum_options`, `enum_colors` and `enum_icons` read them.]:go[`EnumOptions`, `EnumColors` and `EnumIcons` read them.]:php[`ToggleButtons::enum` offers its cases, and `colors` and `icons` take what the enum's own methods return.]
 - :rust[`derive_from`]:go[`DeriveFrom`]:php[`deriveFrom`] writes the slug while Olivia types the name, until she changes the slug herself.
 - The [file upload](../forms/file-upload.md) takes up to eight photos, which she may drag into order. They are stored on the `public` disk.:php[ Run `php artisan storage:link` once, so that the browser can open them.]
 - The [tree select](../forms/relationship-select.md#tree-selects) shows the categories under their parents.

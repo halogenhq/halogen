@@ -27,7 +27,7 @@ pub mod register_destinations {
     )]
     impl halogen::RecordPage for StockPage {
         fn components(form: Form<StockLevel>) -> Form<StockLevel> {
-            form.components((TextInput::new(StockLevel::stock)
+            form.components([TextInput::new(StockLevel::stock)
                 .min_value(0)
                 .suffix("units")
                 .helper_text("Count the shelf, then save."),))
