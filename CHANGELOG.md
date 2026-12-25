@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.0] - 2026-12-26
+## [0.7.0] - 2026-12-25
 
 Upgrade to 0.7 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-7). It runs on Laravel 0.5 in both, and on Laravel 13.47 or later in PHP.
 

@@ -16,7 +16,7 @@ This page lists the features of each minor release, with links to the pages that
 
 ## Halogen 0.7
 
-Version 0.7.0 came out on December 26, 2026. It runs on Laravel 0.5 in Rust and Go, and on Laravel 13.47 or later in PHP:
+Version 0.7.0 came out on December 25, 2026. It runs on Laravel 0.5 in Rust and Go, and on Laravel 13.47 or later in PHP:
 
 - **Laravel PHP.** You may build your panel in Laravel PHP, with `composer require halogen/halogen`. It is the same panel as in Rust and Go. Read [Installation](../getting-started/installation.md).
 - **Vue and Svelte.** Your panel may use Vue or Svelte instead of React. All three draw the same pages. Read [Choosing a renderer](../getting-started/installation.md#choosing-a-renderer).
