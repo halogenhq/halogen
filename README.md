@@ -16,6 +16,7 @@ See the health checks of your application in your [Halogen](https://halogenhq.de
 
 | Laravel | Command | Setup |
 |---|---|---|
+| PHP | `composer require halogen/health` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-health` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-health/go` | [Guide](go/README.md) |
 
