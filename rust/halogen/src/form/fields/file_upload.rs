@@ -1695,6 +1695,9 @@ pub(crate) fn upload_rules(
     path: &str,
     operation: Operation,
 ) -> laravel::Result<FileRules> {
+    // Two fields may write one column, each on a page of its own.
+    let mut fields = fields.to_vec();
+    fields.sort_by_key(|field| field.is_hidden_on(operation));
     let (field, locked) = located(fields.iter().copied(), access, path)
         .filter(|(field, _)| field.upload().is_some() || field.related_uploads().is_some())
         .ok_or_else(|| laravel::abort(404))?;
@@ -2134,6 +2137,22 @@ mod tests {
         fn name(&self) -> &'static str {
             "gallery"
         }
+    }
+
+    #[test]
+    fn an_upload_takes_the_rules_of_its_pages_field() {
+        let form = Form::<Post>::new().components((
+            FileUpload::new(Post::BODY).hidden_on(Operation::Edit),
+            FileUpload::new(Post::BODY).image().hidden_on(Operation::Create),
+        ));
+        let fields: Vec<&Field> = form.fields().collect();
+        let is_image = |operation| {
+            upload_rules(&fields, &FieldAccess::default(), "body", operation)
+                .unwrap()
+                .image
+        };
+        assert!(!is_image(Operation::Create));
+        assert!(is_image(Operation::Edit));
     }
 
     #[test]

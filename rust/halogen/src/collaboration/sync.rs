@@ -195,11 +195,12 @@ pub(crate) async fn join<'a, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))?;
     let resource = panel.resource_at(user, slug).await?;
     let fields = resource.schema().form_fields();
+    // The create page may write the column through a field of its own.
     let editor = fields
         .iter()
         .copied()
-        .find(|candidate| candidate.name() == field)
-        .filter(|candidate| is_collaborative(candidate))
+        .filter(|candidate| candidate.name() == field && is_collaborative(candidate))
+        .min_by_key(|candidate| candidate.is_hidden_on(Operation::Edit))
         .ok_or_else(|| laravel::abort(404))?;
     if !editor.is_writable_on(Operation::Edit) {
         return Err(laravel::abort(403));

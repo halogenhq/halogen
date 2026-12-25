@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A form may have one rich editor or upload for the create page and another for the edit page, both writing the same column.'
+time: 2026-12-25T17:05:00.000000+07:00
