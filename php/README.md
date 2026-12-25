@@ -15,7 +15,7 @@ php artisan migrate
 php artisan make:halogen-user
 ```
 
-Open `/admin` and sign in. The [installation guide](https://halogenhq.dev/php/docs/main/getting-started/installation) covers Vue and Svelte, and how to choose who gets in before you deploy.
+Open `/admin` and sign in. The [installation guide](https://halogenhq.dev/php/docs/0.x/getting-started/installation) covers Vue and Svelte, and how to choose who gets in before you deploy.
 
 ## A resource
 
@@ -47,7 +47,7 @@ class ProductResource extends Resource
 
 PHPStan checks every column's name through Larastan. The model's policy decides who can open the list and who can save, and what it leaves out is denied.
 
-The [quickstart](https://halogenhq.dev/php/docs/main/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/php/docs/main/forms) and [Tables](https://halogenhq.dev/php/docs/main/tables).
+The [quickstart](https://halogenhq.dev/php/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/php/docs/0.x/forms) and [Tables](https://halogenhq.dev/php/docs/0.x/tables).
 
 ## License
 
