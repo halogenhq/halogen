@@ -20,7 +20,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => h(DateTimePickerField, { component: native, ...props }));
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
-        expect(input.classList).toContain('max-w-80');
+        expect(input.classList).toContain('max-w-96');
         await fireEvent.update(input, local);
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);
