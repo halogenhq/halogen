@@ -44,7 +44,7 @@ function mount({
     label.htmlFor = 'photos';
     label.textContent = 'Photos';
     const field = document.createElement('media-library-upload') as Field;
-    Object.assign(field, { component: uploadField(props), value, upload, controlId: 'photos', disabled: false });
+    Object.assign(field, { ...uploadField(props), value, upload, controlId: 'photos', disabled: false });
     document.body.append(field);
     return { field, upload, picker: screen.getByLabelText<HTMLInputElement>('Photos') };
 }

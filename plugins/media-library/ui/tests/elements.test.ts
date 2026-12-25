@@ -7,7 +7,7 @@ import { labels, photos, uploadField } from './fixtures';
  * renderer.
  */
 
-const entry = { component: 'MediaThumbnails', custom: 'entry', name: 'photos', label: 'Photos', props: {} };
+const entry = { component: 'MediaThumbnails', custom: 'entry', name: 'photos', label: 'Photos' };
 
 const thumbnails = [
     { url: 'https://media.example.com/stage-thumb.jpg', name: 'stage.jpg' },
@@ -23,7 +23,7 @@ runPluginElements({
             component: 'MediaUpload',
             label: 'Photos',
             helperText: 'The meetup in pictures.',
-            props: { component: uploadField(), value: photos, upload: () => Promise.resolve('token') },
+            props: { ...uploadField(), value: photos, upload: () => Promise.resolve('token') },
             expect: [
                 { role: 'textbox', name: 'Name of stage.jpg' },
                 { role: 'textbox', name: 'Name of programme.pdf' },
@@ -38,7 +38,7 @@ runPluginElements({
             kind: 'field',
             component: 'MediaUpload',
             label: 'Photos',
-            props: { component: uploadField(), value: null, upload: () => Promise.resolve('token') },
+            props: { ...uploadField(), value: null, upload: () => Promise.resolve('token') },
             expect: [{ text: labels.drop }],
         },
         {
@@ -47,7 +47,7 @@ runPluginElements({
             component: 'MediaUpload',
             label: 'Photos',
             props: {
-                component: uploadField(),
+                ...uploadField(),
                 value: photos,
                 upload: () => Promise.resolve('token'),
                 error: 'The meetup holds at most 12 photos.',
@@ -67,8 +67,8 @@ runPluginElements({
                     searchable: false,
                     sortable: false,
                     toggleable: false,
-                    props: {},
                 },
+                props: {},
                 value: thumbnails,
                 record: { key: '1', attributes: {} },
             },
@@ -81,14 +81,14 @@ runPluginElements({
             name: "a record's thumbnails",
             kind: 'entry',
             component: 'MediaThumbnails',
-            props: { component: entry, value: thumbnails },
+            props: { component: entry, props: {}, value: thumbnails },
             expect: [{ role: 'img', name: 'stage.jpg' }],
         },
         {
             name: 'a record without thumbnails',
             kind: 'entry',
             component: 'MediaThumbnails',
-            props: { component: entry, value: null },
+            props: { component: entry, props: {}, value: null },
         },
     ],
 });

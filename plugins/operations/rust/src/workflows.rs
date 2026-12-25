@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
@@ -340,7 +341,7 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<ViewAction>().add::<RetryRun>().add::<CancelRun>()
+        actions.add::<ViewAction>().add::<RetryRun<U>>().add::<CancelRun<U>>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -348,15 +349,17 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
     }
 
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<RetryRun>().add::<CancelRun>()
+        actions.add::<RetryRun<U>>().add::<CancelRun<U>>()
     }
 }
 
 /// Goes on with a failed run from the step that failed.
 #[derive(Action)]
-pub struct RetryRun;
+pub struct RetryRun<U>(PhantomData<fn() -> U>);
 
-impl<U: OperationsUser> Action<WorkflowRunResource<U>> for RetryRun {
+impl<U: OperationsUser> Action for RetryRun<U> {
+    type Model = WorkflowRun;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<WorkflowRun, ()>) -> ActionDefinition<WorkflowRun, ()> {
@@ -385,9 +388,11 @@ impl<U: OperationsUser> Action<WorkflowRunResource<U>> for RetryRun {
 
 /// Stops a run that hasn't ended.
 #[derive(Action)]
-pub struct CancelRun;
+pub struct CancelRun<U>(PhantomData<fn() -> U>);
 
-impl<U: OperationsUser> Action<WorkflowRunResource<U>> for CancelRun {
+impl<U: OperationsUser> Action for CancelRun<U> {
+    type Model = WorkflowRun;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<WorkflowRun, ()>) -> ActionDefinition<WorkflowRun, ()> {

@@ -276,6 +276,7 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
     /// query of the related model's records, as in
     /// `scope(|query| query.filter(User::role.eq(Role::Author)))`. The options keep to the related
     /// model's resource's query scope too. A key of a record outside them matches no record.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
     pub fn scope<F>(mut self, scope: F) -> Self
     where
         F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
@@ -288,6 +289,7 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
 
     /// Narrows the related records for the panel's user, as [`scope`](Self::scope) does for everyone,
     /// as in `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

@@ -675,6 +675,7 @@ impl<N> ManagerModal<N> {
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, as in
     /// `scope(|query| query.filter(Tag::archived.eq(false)))`.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
     pub fn scope<F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
@@ -688,6 +689,7 @@ impl<N> ManagerModal<N> {
 
     /// Narrows the records to pick for the panel's user, as [`scope`](Self::scope) does for everyone,
     /// as in `query_with(|query, user: &User| query.filter(Tag::user_id.eq(user.id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         N: HasQuery,

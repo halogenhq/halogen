@@ -114,7 +114,7 @@ impl Filter {
     }
 
     pub(crate) fn set_closure(&mut self, closure: QueryClosure) {
-        self.closure = Some(closure);
+        self.closure = Some(closure.after(self.closure.take()));
     }
 
     pub(crate) fn without_closure(self) -> Self {

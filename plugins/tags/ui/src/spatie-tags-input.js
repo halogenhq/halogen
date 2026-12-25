@@ -33,8 +33,8 @@ class SpatieTagsInput extends HTMLElement {
         return this.#value;
     }
 
-    set component(component) {
-        this.#labels = component?.props?.labels ?? this.#labels;
+    set props(props) {
+        this.#labels = props?.labels ?? this.#labels;
         this.#render();
     }
 

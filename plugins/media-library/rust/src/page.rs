@@ -16,6 +16,7 @@ use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use spatie_medialibrary::{Error, Media, MediaLibrary, MediaRecord, ModelKey};
+use std::marker::PhantomData;
 
 use crate::links::Links;
 use crate::{MediaLibraryPlugin, MediaPolicy, MediaUser, Placement};
@@ -297,9 +298,9 @@ impl<U: MediaUser> halogen::StoreHooks for MediaResource<U> {
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
-            .add::<DownloadMedia>()
-            .add::<RenameMedia>()
-            .add::<RegenerateConversions>()
+            .add::<DownloadMedia<U>>()
+            .add::<RenameMedia<U>>()
+            .add::<RegenerateConversions<U>>()
             .add::<DeleteAction>()
     }
 
@@ -328,9 +329,11 @@ async fn media_of(file: &MediaFile) -> laravel::Result<(Inject<MediaLibrary>, Me
 
 /// Streams a media's original from its disk.
 #[derive(Action)]
-pub struct DownloadMedia;
+pub struct DownloadMedia<U>(PhantomData<fn() -> U>);
 
-impl<U: MediaUser> Action<MediaResource<U>> for DownloadMedia {
+impl<U: MediaUser> Action for DownloadMedia<U> {
+    type Model = MediaFile;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<MediaFile, ()>) -> ActionDefinition<MediaFile, ()> {
@@ -357,9 +360,11 @@ pub struct RenameInput {
 
 /// Renames a media, which keeps its file's name.
 #[derive(Action)]
-pub struct RenameMedia;
+pub struct RenameMedia<U>(PhantomData<fn() -> U>);
 
-impl<U: MediaUser> Action<MediaResource<U>> for RenameMedia {
+impl<U: MediaUser> Action for RenameMedia<U> {
+    type Model = MediaFile;
+    type User = U;
     type Input = RenameInput;
 
     fn definition(definition: ActionDefinition<MediaFile, RenameInput>) -> ActionDefinition<MediaFile, RenameInput> {
@@ -390,9 +395,11 @@ impl<U: MediaUser> Action<MediaResource<U>> for RenameMedia {
 
 /// Generates a media's conversions again on Spatie's queue, from the definitions that the worker's library has.
 #[derive(Action)]
-pub struct RegenerateConversions;
+pub struct RegenerateConversions<U>(PhantomData<fn() -> U>);
 
-impl<U: MediaUser> Action<MediaResource<U>> for RegenerateConversions {
+impl<U: MediaUser> Action for RegenerateConversions<U> {
+    type Model = MediaFile;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<MediaFile, ()>) -> ActionDefinition<MediaFile, ()> {

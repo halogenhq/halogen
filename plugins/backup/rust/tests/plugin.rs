@@ -405,7 +405,7 @@ async fn a_user_who_cant_see_the_backups_gets_none_of_them(app: Application) {
         .await
         .assert_forbidden();
     panel
-        .call_action::<Backups, DownloadArchive>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive<Member>>(key(NEW), ())
         .acting_as(&eve())
         .with_password_confirmed(&eve())
         .await
@@ -416,17 +416,17 @@ async fn a_user_who_cant_see_the_backups_gets_none_of_them(app: Application) {
 async fn a_download_streams_the_archive_behind_its_ability_and_the_password(app: Application) {
     let panel = app.halogen::<Member>();
     panel
-        .call_action::<Backups, DownloadArchive>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive<Member>>(key(NEW), ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
     panel
-        .call_action::<Backups, DownloadArchive>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive<Member>>(key(NEW), ())
         .acting_as(&ada())
         .await
         .assert_status(423);
     let started = panel
-        .call_action::<Backups, DownloadArchive>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive<Member>>(key(NEW), ())
         .acting_as(&ada())
         .with_password_confirmed(&ada())
         .header("x-inertia", "true")
@@ -441,7 +441,7 @@ async fn a_download_streams_the_archive_behind_its_ability_and_the_password(app:
     file.assert_ok().assert_download(NEW);
     assert!((1..=1 << 24).contains(&file.bytes().len()), "{}", file.bytes().len());
     panel
-        .call_action::<Backups, DownloadArchive>("6574632f706173737764", ())
+        .call_action::<Backups, DownloadArchive<Member>>("6574632f706173737764", ())
         .acting_as(&ada())
         .with_password_confirmed(&ada())
         .await

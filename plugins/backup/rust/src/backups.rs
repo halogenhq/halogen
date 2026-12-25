@@ -7,6 +7,7 @@ use laravel::http::Download;
 use laravel::lang;
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
+use std::marker::PhantomData;
 
 use crate::destinations;
 use crate::runs;
@@ -68,7 +69,7 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<DownloadArchive>().add::<DeleteAction>()
+        actions.add::<DownloadArchive<U>>().add::<DeleteAction>()
     }
 
     // Each deletion reads the disks, and a selection could take all but one archive at a press.
@@ -124,9 +125,11 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
 
 /// Streams an archive from its disk, once the user has confirmed their password.
 #[derive(Action)]
-pub struct DownloadArchive;
+pub struct DownloadArchive<U>(PhantomData<fn() -> U>);
 
-impl<U: BackupUser> Action<BackupResource<U>> for DownloadArchive {
+impl<U: BackupUser> Action for DownloadArchive<U> {
+    type Model = Archive;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Archive, ()>) -> ActionDefinition<Archive, ()> {

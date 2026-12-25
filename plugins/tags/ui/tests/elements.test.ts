@@ -12,7 +12,7 @@ runPluginElements({
             component: 'SpatieTagsInput',
             label: 'Topics',
             helperText: 'What the meetup is about.',
-            props: { component: topicsField(), value: topics, options },
+            props: { ...topicsField, value: topics, options },
             expect: [
                 { role: 'button', name: 'Remove Rust' },
                 { role: 'button', name: 'Remove WebAssembly' },
@@ -23,7 +23,7 @@ runPluginElements({
             kind: 'field',
             component: 'SpatieTagsInput',
             label: 'Topics',
-            props: { component: topicsField(), value: null, options },
+            props: { ...topicsField, value: null, options },
         },
         {
             name: 'the field with an error, disabled',
@@ -31,7 +31,7 @@ runPluginElements({
             component: 'SpatieTagsInput',
             label: 'Topics',
             props: {
-                component: topicsField(),
+                ...topicsField,
                 value: topics,
                 options,
                 error: 'Choose one of the tags that exist.',

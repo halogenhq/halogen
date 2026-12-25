@@ -110,6 +110,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// takes the query of the related model's records, in its resource's `query` scope, as in
     /// `scope(|query| query.filter(Category::archived.eq(false)))`. The options keep their order by
     /// title after any order that `scope` gives.
+    /// Beside [`query_with`](Self::query_with), both apply, in the order of the calls.
     pub fn scope<F>(mut self, scope: F) -> Self
     where
         F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
@@ -120,6 +121,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
 
     /// Narrows the records for the panel's user, as [`scope`](Self::scope) does for everyone, as in
     /// `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
+    /// Beside [`scope`](Self::scope), both apply, in the order of the calls.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
@@ -414,6 +416,17 @@ mod tests {
         });
         let scoped = scoped.spec.field.relationship().unwrap();
         assert_eq!(scoped.modified(&1).unwrap(), ["authors"]);
+        let both = Select::<Post, _, _>::relationship(Post::ID, User::NAME)
+            .query_with(|mut query, user: &String| {
+                query.push(format!("team of {user}"));
+                query
+            })
+            .scope(|mut query| {
+                query.push("authors".to_owned());
+                query
+            });
+        let both = both.spec.field.relationship().unwrap();
+        assert_eq!(both.modified(&"ann".to_owned()).unwrap(), ["team of ann", "authors"]);
 
         let plain = Select::relationship(Post::ID, User::NAME);
         let plain = plain.spec.field.relationship().unwrap();

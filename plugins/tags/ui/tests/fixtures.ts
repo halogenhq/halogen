@@ -10,16 +10,16 @@ export const topics = [
     { id: 2, name: 'WebAssembly' },
 ];
 
-export function topicsField() {
-    return {
+export const topicsField = {
+    component: {
         component: 'SpatieTagsInput',
         custom: 'field' as const,
         name: 'topics',
         label: 'Topics',
         required: false,
-        props: { labels },
-    };
-}
+    },
+    props: { labels },
+};
 
 // The field's options route over a type of three topics, which searches their names as the server does.
 export const options = {
