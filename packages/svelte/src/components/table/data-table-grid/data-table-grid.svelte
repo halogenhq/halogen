@@ -47,10 +47,9 @@
     const HEADER =
         'relative z-3 [&_th]:translate-y-(--table-head-offset) [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
-    // The selection's bar, over the header but not the checkbox before the names, and above the header's own layers. It
-    // stands on the names' row, and the groups' above is blank under it.
+    // The selection's bar, over the header but not the checkbox before the names, and above the header's own layers.
     const COVER =
-        'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset) pt-(--table-head-top)';
+        'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset)';
 
     let {
         table,
@@ -195,8 +194,6 @@
     const columnGroups = $derived(resource.table.columnGroups ?? []);
     const isGrouped = (id: string) => columnGroups.some((group) => group.columns.includes(id));
     const grouped = $derived(columns.some((column) => isGrouped(column.id)));
-    // A group's name stands in the header's second row where it spans both, beside the others', which the selection's bar
-    // covers.
     const headers = $derived(new Map(table.getHeaderGroups()[0]?.headers.map((header) => [header.column.id, header])));
     const spans = $derived(groupSpans([...headers.keys()], columnGroups));
     const names = $derived([...headers.values()].filter(({ column }) => !grouped || isGrouped(column.id)));

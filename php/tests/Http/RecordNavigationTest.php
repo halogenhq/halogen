@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Group;
+use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Illuminate\Database\Eloquent\Builder;
 
 use function Pest\Laravel\get;
 
@@ -108,3 +111,24 @@ it('finds the record in the order of a grouped list', function () {
     expect(coursesOf('?group=stage&sort=title'))->toBe(['Rust', 'Ada', 'Zig'])
         ->and(beside($ada, 'group=stage&sort=title'))->toBe(['next' => (string) $zig->id, 'position' => 2, 'previous' => (string) $rust->id, 'total' => 3]);
 });
+
+it('counts no further than the table does', function (string $list) {
+    app()->bind(CourseResource::class, fn () => new class extends CourseResource
+    {
+        public function table(Columns $course): Table
+        {
+            return Table::make([TextColumn::make($course->title)->searchable()])->countLimit(2);
+        }
+
+        public function lenses(Columns $course): array
+        {
+            return [Lens::make('by-length')->table(fn (): Table => $this->table($course))->queryUsing(fn (Builder $query) => $query->orderByRaw('length(title)'))];
+        }
+    });
+    $forge = academy('chief');
+    [$first, $second, $third] = [course($forge, 'C'), course($forge, 'Go'), course($forge, 'Rust')];
+
+    expect(beside($second, $list))->toBe(['next' => (string) $third->id, 'position' => 2, 'previous' => (string) $first->id, 'total' => null])
+        ->and(beside($third, $list))->toBe(['next' => null, 'position' => null, 'previous' => (string) $second->id, 'total' => null])
+        ->and(beside($second, "{$list}&search=o"))->toBe(['next' => null, 'position' => 1, 'previous' => null, 'total' => 1]);
+})->with(['by its columns' => '', 'as the host orders it' => 'lens=by-length']);

@@ -97,7 +97,7 @@ The admin isn't asked for the colleague's [second factor](multi-factor-authentic
 
 To go back, the admin presses **Return to your account** in the banner, which leads back to the panel where they started. Logging out instead ends the whole session.
 
-Halogen also checks the admin's own account on every request. If their password changes, or they may no longer open the panel or impersonate, the session ends.
+Halogen also checks the admin's own account on every request. If their password changes, or they may no longer impersonate or open the panel where they started, the session ends. This also applies while they work in another panel.
 
 ## Keeping a record
 

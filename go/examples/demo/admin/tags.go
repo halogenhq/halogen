@@ -36,6 +36,7 @@ func Tags() *Resource[models.Tag] {
 				form.NewTextInput(&t.Handle).
 					DeriveFrom(&t.Name, schema.DeriveTransformLowercase).
 					Prefix("#").
+					StripCharacters(" ", "-").
 					Required().
 					MaxLength(255).
 					AlphaNum().
