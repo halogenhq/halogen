@@ -22,9 +22,7 @@ export default defineConfig({
     // Without the templates' comments, as in production: a page that the tests hydrate comes from such a build.
     plugins: [vue({ template: { compilerOptions: { comments: false } } })],
     resolve: {
-        alias: [
-            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
-        ],
+        alias: [{ find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],
         conditions: [source, ...defaultClientConditions],
     },
     ssr: { resolve: { conditions: [source, ...defaultServerConditions] } },
