@@ -8,6 +8,10 @@ All notable changes to `halogen-media-library` are documented in this file. The 
 
 - The field and its crop editor take the tokens of Halogen 0.7, so their buttons, inputs, errors and drop zone keep their size and color.
 
+### Added
+
+- `halogen/media-library` brings the field, the thumbnails and the Media page to Laravel PHP, over spatie/laravel-medialibrary.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
