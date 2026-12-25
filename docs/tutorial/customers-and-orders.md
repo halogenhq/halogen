@@ -43,7 +43,7 @@ Each customer needs a unique email. The phone number is optional:
 
 ::include[../../rust/examples/shop/database/migrations/0001_01_01_000003_create_customers_table.rs#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/0001_01_01_000003_create_customers_table.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.go"'}
+::include[../../go/examples/shop/database/migrations/create_customers_table.go#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.go"'}
 
 ::include[../../php/examples/shop/docs/database/tutorial/create_customers_table.php#getting-started/tutorial-orders/customers-1]{meta='title="database/migrations/create_customers_table.php"'}
 

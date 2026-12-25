@@ -21,7 +21,7 @@ A repeatable entry shows the same entries for each item of a list. For example, 
 
 ::include[../../go/examples/shop/docs/infolists/repeatable-entry/admin/address_cards.go#infolists/repeatable-entry/addresses]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/infolists/repeatable-entry.php#infolists/repeatable-entry/addresses]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/RepeatableEntry/CustomerResource.php#infolists/repeatable-entry/addresses]{meta='title="app/Admin/CustomerResource.php"'}
 
 By default, the items stack with a line between them. In a modal or an expanded table row, each item gets a card instead. A customer without addresses shows the entry's [placeholder](entries.md#explaining-a-value).
 

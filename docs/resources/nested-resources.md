@@ -32,7 +32,7 @@ Return the relationship that leads to the parent from the `parentRelationship` m
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/nested-resources-1]{meta='title="src/admin/resources/order_items.rs" preview="The items of one order with their product, quantity and price each."'}
 
-::include[../../go/examples/shop/docs/resources/relation-managers/nested-resources/admin/order_items.go#resources/relation-managers/nested-resources-1]{meta='title="admin/order_items.go"'}
+::include[../../go/examples/shop/docs/resources/relation-managers/nested-resources/admin/items.go#resources/relation-managers/nested-resources-1]{meta='title="admin/order_items.go"'}
 
 ::include[../../php/examples/shop/docs/app/Nested/OrderItemResource.php#resources/relation-managers/nested-resources-1]{meta='title="app/Admin/OrderItemResource.php"'}
 

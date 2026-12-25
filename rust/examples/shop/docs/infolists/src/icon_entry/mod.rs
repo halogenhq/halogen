@@ -8,18 +8,35 @@ pub mod progress_entry;
 pub mod sparkline_entry;
 
 pub mod icons {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.components([
-            //#region infolists/icon-entry/8
-            IconEntry::new(Order::status)
+    //#region infolists/icon-entry/8
+    use halogen::entries::{IconEntry, Infolist};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([TextInput::new(Order::number).required()])
+        }
+
+        fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+            infolist.components([IconEntry::new(Order::status)
                 .enum_icons()
                 .enum_colors()
-                .enum_labels(),
-            //#endregion infolists/icon-entry/8
-        ])
+                .enum_labels()])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion infolists/icon-entry/8
 }
 
 pub mod usage {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Newsletter;
 use App\Models\Customer;
 use App\Models\Product;
+use Docs\Forms\CheckboxList\CustomerResource;
 use Docs\RelatedValues\Options\TagSlugs;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CheckboxList;
@@ -16,14 +17,7 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/checkbox-list/3' => Form::make([
-        // #region forms/checkbox-list/3
-        CheckboxList::make($customer->newsletters)->options([
-            'new_arrivals' => "What's new this week",
-            'offers' => 'Sales and coupons',
-        ]),
-        // #endregion forms/checkbox-list/3
-    ]),
+    'forms/checkbox-list/3' => (new CustomerResource)->form($customer),
     'forms/checkbox-list/4' => Form::make([
         // #region forms/checkbox-list/4
         CheckboxList::enum($customer->newsletters),

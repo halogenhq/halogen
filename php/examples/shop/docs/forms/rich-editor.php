@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\RichEditor\ProductResource;
 use Docs\RichText\ProductCard;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -22,11 +23,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/rich-editor/1' => Form::make([
-        // #region forms/rich-editor/1
-        RichEditor::make($product->description)->nullable(),
-        // #endregion forms/rich-editor/1
-    ]),
+    'forms/rich-editor/1' => (new ProductResource)->form($product),
     'forms/rich-editor/3' => Form::make([
         // #region forms/rich-editor/3
         RichEditor::make($product->description)->nullable()->toolbarButtons([

@@ -13,17 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/checkbox-list/toggle-buttons-3
-
-// OrderStatus moves the order to any status.
-func OrderStatus(o *models.Order) *form.Form {
-	return form.New(
-		form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),
-	)
-}
-
-//#endregion forms/checkbox-list/toggle-buttons-3
-
 //#region forms/checkbox-list/toggle-buttons-4
 
 // GiftWrap asks whether the order is a gift.

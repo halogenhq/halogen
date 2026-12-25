@@ -32,31 +32,32 @@ pub mod usage {
 }
 
 pub mod icons {
+    //#region tables/icon-column/3
     use halogen::Icon;
-    use halogen::form::Form;
+    use halogen::form::{Form, TextInput};
     use halogen::table::{IconColumn, Table};
 
-    use crate::models::OrderStatus;
-    use crate::models::{Order, OrderPolicy};
+    use crate::models::{Order, OrderPolicy, OrderStatus};
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form
+            form.components([TextInput::new(Order::number).required()])
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns([
-                //#region tables/icon-column/3
-                IconColumn::new(Order::status).icons([
-                    (OrderStatus::Pending, Icon::Clock),
-                    (OrderStatus::Shipped, Icon::Truck),
-                    (OrderStatus::Processing, Icon::Package),
-                ]),
-                //#endregion tables/icon-column/3
-            ])
+            table.columns([IconColumn::new(Order::status).icons([
+                (OrderStatus::Pending, Icon::Clock),
+                (OrderStatus::Shipped, Icon::Truck),
+                (OrderStatus::Processing, Icon::Package),
+            ])])
         }
     }
+    //#endregion tables/icon-column/3
 }
 
 pub mod colors {

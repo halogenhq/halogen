@@ -7,18 +7,6 @@ import (
 	"shop/models"
 )
 
-// OrdersPerMonthInfolist draws how a customer's orders come in.
-func OrdersPerMonthInfolist(c *models.Customer) *entries.Infolist {
-	return entries.New(
-		//#region infolists/sparkline-entry/1
-		entries.NewSparklineEntry(&c.Orders, "placed_at").
-			Per(schema.IntervalMonth).
-			Last(12).
-			Label("Orders per month"),
-		//#endregion infolists/sparkline-entry/1
-	)
-}
-
 // OrdersPerDayInfolist draws the customer's orders of the last 30 days.
 func OrdersPerDayInfolist(c *models.Customer) *entries.Infolist {
 	return entries.New(

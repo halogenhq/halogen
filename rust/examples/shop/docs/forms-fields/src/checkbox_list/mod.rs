@@ -4,18 +4,30 @@ pub mod radio;
 pub mod toggle_buttons;
 
 pub mod options_1 {
-    use crate::models::{Customer, Newsletter};
+    //#region forms/checkbox-list/3
     use halogen::form::{CheckboxList, Form};
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components([
-            //#region forms/checkbox-list/3
-            CheckboxList::new(Customer::newsletters).options([
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy, Newsletter};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components([CheckboxList::new(Customer::newsletters).options([
                 (Newsletter::NewArrivals, "What's new this week"),
                 (Newsletter::Offers, "Sales and coupons"),
-            ]),
-            //#endregion forms/checkbox-list/3
-        ])
+            ])])
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns([TextColumn::new(Customer::name)])
+        }
     }
+    //#endregion forms/checkbox-list/3
 }
 
 pub mod option_groups {

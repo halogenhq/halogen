@@ -1,7 +1,6 @@
-// Package admin holds the samples of the page "ProgressColumn"
-// (docs/tables/progress-column.md) that a panel's package holds.
 package admin
 
+//#region tables/color-column/swatches
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -11,7 +10,7 @@ import (
 	"shop/policies"
 )
 
-// Products shows stock against a shelf capacity of 100 units.
+// Products shows the colors a product comes in.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -22,15 +21,16 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Form(func(p *models.Product) *form.Form {
-			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
+			return form.New(
+				form.NewTextInput(&p.Name).Required(),
+			)
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
-				//#region tables/icon-column/progress-column-1
-				table.NewProgressColumn(&p.Stock).MaxValue(100).Sortable(),
-				//#endregion tables/icon-column/progress-column-1
+				table.NewTextColumn(&p.Name),
+				table.NewColorColumn(&p.Colors),
 			)
 		})
 }
 
-var panels = halogen.For[models.User]()
+//#endregion tables/color-column/swatches

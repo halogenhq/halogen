@@ -1,34 +1,39 @@
 //! The samples of docs/infolists/sparkline-entry.md.
 
 pub mod trend {
+    //#region infolists/sparkline-entry/1
     use halogen::entries::{Infolist, SparklineEntry};
-    use halogen::form::Form;
-    use halogen::table::Table;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
     use halogen::widgets::Interval;
 
     use crate::models::{Customer, CustomerPolicy, Order};
 
-    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
     impl halogen::ResourceHooks for CustomerResource {
-        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-            infolist.components([
-                //#region infolists/sparkline-entry/1
-                SparklineEntry::trend(Customer::orders, Order::placed_at)
-                    .per(Interval::Month)
-                    .last(12)
-                    .label("Orders per month"),
-                //#endregion infolists/sparkline-entry/1
-            ])
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components([TextInput::new(Customer::name).required()])
         }
 
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form
+        fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+            infolist.components([SparklineEntry::trend(
+                Customer::orders,
+                Order::placed_at,
+            )
+            .per(Interval::Month)
+            .last(12)
+            .label("Orders per month")])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table
+            table.columns([TextColumn::new(Customer::name)])
         }
     }
+    //#endregion infolists/sparkline-entry/1
 }
 
 pub mod days {
