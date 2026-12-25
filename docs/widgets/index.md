@@ -124,7 +124,7 @@ For the user who opened the page, use `Auth::user()`.
 
 ## Setting the heading
 
-You may show a heading above the widget. :rust[Set `HEADING` for a fixed one, or implement `heading` to build it from the context.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`DESCRIPTION`]:go[`Description` method]:php[`description` method] adds a line below it:
+You may show a heading above the widget. :rust[Implement `heading` to build it from the context, or set `HEADING` for a fixed one.]:go[Add a `Heading` method, which receives the context.]:php[Add a `heading` method, which receives the context.] The :rust[`description` method, or `DESCRIPTION` for a fixed text,]:go[`Description` method]:php[`description` method] adds a line below it:
 
 ::include[../../rust/examples/shop/docs/widgets/src/index.rs#widgets/index/write-a-widget-3]{meta='title="src/admin/widgets/orders_to_ship.rs" preview="A widget headed To ship, Olivia Brooks, with a line of text above two stat cards."'}
 
@@ -258,7 +258,7 @@ This table lists every option on this page. The options for a widget's width and
 |---|---|---|---|---|
 | Content | `content` | `Content` | `content` | Returns the stats, chart, table or data that the widget shows. |
 | Heading | `HEADING`, `heading` | `Heading` | `heading` | Sets the heading, for everyone or from the context. |
-| Description | `DESCRIPTION` | `Description` | `description` | Adds a line below the heading. |
+| Description | `DESCRIPTION`, `description` | `Description` | `description` | Adds a line below the heading. |
 | Name | `#[widget(name = "…")]` | `Name` | `name` | Replaces the name taken from the type. |
 | Scope | `Context::scope` | `Context.Scope` | `Context::scope()` | Keeps a query to the records the user may reach. |
 | User | `Context::user` | `Context.User` | | Returns the user who opened the page. |
