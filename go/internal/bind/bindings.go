@@ -6,6 +6,7 @@ import (
 	"iter"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -14,6 +15,44 @@ import (
 // binding promotes, which no host's documentation shows. An interface that
 // the panel takes embeds the binder of the kind the same way, so that only
 // Halogen's builders satisfy it.
+
+// Placed returns bind, whose problems name the call of the constructor that
+// sets it.
+func Placed[A, R any](bind func(over A) (R, error)) func(over A) (R, error) {
+	site := callsite.Here()
+
+	return func(over A) (R, error) {
+		bound, err := bind(over)
+
+		return bound, site.At(err)
+	}
+}
+
+// PlacedWith returns bind, which takes a second argument, as [Placed] does.
+func PlacedWith[A, B, R any](bind func(over A, with B) (R, error)) func(over A, with B) (R, error) {
+	site := callsite.Here()
+
+	return func(over A, with B) (R, error) {
+		bound, err := bind(over, with)
+
+		return bound, site.At(err)
+	}
+}
+
+// PlacedAction returns bind, whose action says where the host declares it, as
+// its problems do.
+func PlacedAction(bind ActionBinding) ActionBinding {
+	site := callsite.Here()
+
+	return func(target ActionTarget) (ActionItem, error) {
+		item, err := bind(target)
+		if item.Action != nil {
+			item.Action.Site = site
+		}
+
+		return item, site.At(err)
+	}
+}
 
 // ActionBinder is an action that a place lists: a table's, a page's, a
 // field's or an action group's.
@@ -73,7 +112,12 @@ type EntryBinding struct {
 // on the probe with AddEntry, and props, when set, returns the props that it
 // takes for each request, such as its label in the request's locale.
 func (b *EntryBinding) Binds(bind func(probe *Probe, place EntryPlace) (component schema.Component, props func(ctx context.Context) (map[string]any, error), err error)) {
-	b.bind = bind
+	site := callsite.Here()
+	b.bind = func(probe *Probe, place EntryPlace) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
+		component, props, err := bind(probe, place)
+
+		return component, props, site.At(err)
+	}
 }
 
 // BindEntry binds the entry over probe where place says.

@@ -165,10 +165,6 @@ php artisan vendor:publish --tag=halogen-saved-views-migrations
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/saved-views/2]{meta='title="database/migrations/migrations.go"'}
 
-:::go
-Add the migration to `All` in the same file.
-:::
-
 Then create the table:
 
 :::rust

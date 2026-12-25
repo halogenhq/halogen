@@ -42,9 +42,6 @@ var meetupLanguages = []form.SelectOption{
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
-		ModelLabel("meetup").
-		PluralModelLabel("meetups").
-		NavigationLabel("Meetups").
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
@@ -159,7 +156,7 @@ func Meetups() *Resource[models.Meetup] {
 						),
 					),
 					form.NewGroup().WithoutGrow().Schema(
-						form.NewSection("Seats and price").ResponsiveColumns(always(2)).Schema(
+						form.NewSection("Seats and price").ResponsiveColumns(schema.NewResponsive(2)).Schema(
 							form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited").ColumnSpanFull(),
 							// Sponsors' seats come out of the room's capacity, which an
 							// unlimited meetup lacks.

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Admin\Items\Address;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
-use Docs\Items\Address;
 use Halogen\Action\ClientAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;

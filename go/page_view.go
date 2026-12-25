@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/itempasswords"
 	"halogenhq.dev/halogen/internal/pages"
@@ -47,7 +48,7 @@ func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
 	}
 	infolist, err := r.infolist(probe)
 	if err != nil {
-		return []error{fmt.Errorf("its infolist: %w", err)}
+		return []error{callsite.Within("its infolist", err)}
 	}
 	var problems []error
 	offered := func(named reflect.Type) bool {

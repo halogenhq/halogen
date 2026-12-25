@@ -114,6 +114,7 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 		"Module":   "app",
 		"Model":    "Post",
 		"Function": "Posts",
+		"Var":      "post",
 		"Label":    "post",
 		"Fields":   []string{"form.NewTextInput(&p.Title).Required()"},
 		"Columns":  []string{"table.NewTextColumn(&p.Title).Searchable().Sortable()"},
@@ -122,7 +123,7 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A resource boots only with every ability its pages need.
-	for _, want := range []string{"func Posts() *Resource[models.Post] {", "return panels.NewResource[models.Post]().", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
+	for _, want := range []string{"func Posts() *Resource[models.Post] {", "return panels.NewResource[models.Post]().", "Form(postForm).\n\t\tTable(postTable)\n}", "func postForm(p *models.Post) *form.Form {", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
 		}

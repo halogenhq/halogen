@@ -33,11 +33,21 @@ To see where a request spends its time, :rust[turn on [tracing](health-checks.md
 If a page runs more queries when it shows more rows, look for:
 
 - A policy that reads the database for each record.
-- A column or a value of your own that loads a related record for each row.
+- A column or a value of your own that [loads a related record](#loading-related-records) for each row.
 
 A [navigation badge](../panels/navigation.md) that counts records runs its query on every page. Also look at the size of the response in your browser. A select that loads all its options with the page makes every visit heavier.
 
 You may compare your numbers with [the benchmark of our demo application](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#running-the-benchmark), which you can run on your own machine.
+
+### Loading related records
+
+A [relationship column](../tables/relationship-columns.md) loads the related records of the whole page in one query. Counts and sums are part of the list's own query.
+
+A function of your own is different, since Halogen can't see what it reads. If it uses a related record, load that record with the list. Add it to the query in the resource's :rust[`query` method, as in `query.with(Order::customer)`]:go[`QueryFunc`, as in `query.With("customer")`]:php[`query` method, as in `$query->with('customer')`].
+
+:::php
+To find what you missed, call Laravel's `Model::shouldBeStrict` while you develop. It reports each related record that loads by itself. Halogen's own pages work with it.
+:::
 
 ## Speeding up large tables [#large-tables]
 
@@ -134,7 +144,7 @@ Widgets load after the page by default. If one is quick to read, send it with th
 ## Caching the panel's files
 
 :::php
-PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release. Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
+PHP builds your application again for each request, and your panel with it. In production, `php artisan optimize` caches the parts that stay the same until the next release, such as the list of resources and pages that the panel [discovers](../panels/index.md#adding-pages-to-a-panel). Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `php artisan halogen:cache`. To delete that cache, use `php artisan halogen:clear`.
 
 Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request. [Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory. The panel runs on it without a change.
 :::

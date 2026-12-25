@@ -74,6 +74,14 @@ The panel shares the session of your site. A user who is logged in on your site 
 
 Being logged in isn't enough to open the panel. Its rule decides [who may](../users/index.md). A column that you have, such as `is_admin`, is a good start.
 
+### Keeping a starter kit's pages
+
+An application from one of [Laravel's starter kits](https://laravel.com/docs/starter-kits) already has pages to log in, to register and to change a profile. They keep working, and the panel adds its own login page under its own address. Your customers use the pages of the site, and your team those of the panel.
+
+If a user turned on two-factor authentication in the starter kit, the panel asks for the same code. It uses the challenge page of Laravel Fortify, as [Multi-Factor Authentication](../users/multi-factor-authentication.md) explains.
+
+The panel has no registration page unless you add one with its `registration` method.
+
 ## Working at the same time
 
 Your site, your jobs and the panel may all change the same record. By default, the panel compares the fields of the form and `updated_at` with what the user opened. If they differ, it doesn't overwrite the other save without asking. For records that change often, use a [lock version](../resources/editing-records.md#stale-saves).

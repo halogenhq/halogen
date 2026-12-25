@@ -43,6 +43,7 @@ final class ProductResource extends Resource
     }
 
     // #region panels/notifications/toasts-2
+    #[\Override]
     public function afterSave(Model $product): void
     {
         if ($product->status === ProductStatus::Active && $product->stock === 0) {

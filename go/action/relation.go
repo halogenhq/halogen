@@ -29,7 +29,7 @@ type CreateAction struct {
 // "New".
 func NewCreateAction() *CreateAction {
 	a := &CreateAction{builtin: builtin[*CreateAction]{kind: bind.BuiltinCreate}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -67,14 +67,14 @@ func (a *CreateAction) bindAction(target bind.ActionTarget) (bind.ActionItem, er
 	return bind.ActionItem{Action: action}, nil
 }
 
-type picker[T any] struct {
-	self   T
+type picker[Self any] struct {
+	self   Self
 	picked bind.Picker
 }
 
 // Preload loads the picker's first options when its modal opens, rather
 // than as the user types.
-func (p *picker[T]) Preload() T {
+func (p *picker[Self]) Preload() Self {
 	p.picked.Preload = true
 
 	return p.self
@@ -83,7 +83,7 @@ func (p *picker[T]) Preload() T {
 // PickFromTable lets the user pick the records from the related resource's
 // table too, in a modal over this one: its columns, search, sort, filters
 // and tabs, over the records that the action offers, without its actions.
-func (p *picker[T]) PickFromTable() T {
+func (p *picker[Self]) PickFromTable() Self {
 	p.picked.TableSelect = true
 
 	return p.self
@@ -92,7 +92,7 @@ func (p *picker[T]) PickFromTable() T {
 // SearchColumns searches the related model's columns as the user types, in
 // place of the manager's record title attribute, such as a tag's handle and
 // name.
-func (p *picker[T]) SearchColumns(columns ...string) T {
+func (p *picker[Self]) SearchColumns(columns ...string) Self {
 	p.picked.SearchColumns = append(p.picked.SearchColumns, columns...)
 
 	return p.self
@@ -108,7 +108,7 @@ func (p *picker[T]) SearchColumns(columns ...string) T {
 //
 // The manager checks R against its related model and U against the panel's
 // user when the panel registers.
-func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) T {
+func (p *picker[Self]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) Self {
 	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
 	p.picked.Narrow = bind.NarrowedFor(narrow)
 
@@ -128,7 +128,7 @@ type AttachAction struct {
 // NewAttachAction returns a relation manager's built-in Attach.
 func NewAttachAction() *AttachAction {
 	a := &AttachAction{builtin: builtin[*AttachAction]{kind: bind.BuiltinAttach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -162,7 +162,7 @@ type AssociateAction struct {
 // NewAssociateAction returns a relation manager's built-in Associate.
 func NewAssociateAction() *AssociateAction {
 	a := &AssociateAction{builtin: builtin[*AssociateAction]{kind: bind.BuiltinAssociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -186,7 +186,7 @@ type DetachAction struct {
 // NewDetachAction returns a relation manager's built-in Detach.
 func NewDetachAction() *DetachAction {
 	a := &DetachAction{builtin: builtin[*DetachAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -206,7 +206,7 @@ type DetachBulkAction struct {
 // NewDetachBulkAction returns a relation manager's built-in bulk Detach.
 func NewDetachBulkAction() *DetachBulkAction {
 	a := &DetachBulkAction{builtin: builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -228,7 +228,7 @@ type DissociateAction struct {
 // NewDissociateAction returns a relation manager's built-in Dissociate.
 func NewDissociateAction() *DissociateAction {
 	a := &DissociateAction{builtin: builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -249,7 +249,7 @@ type DissociateBulkAction struct {
 // Dissociate.
 func NewDissociateBulkAction() *DissociateBulkAction {
 	a := &DissociateBulkAction{builtin: builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

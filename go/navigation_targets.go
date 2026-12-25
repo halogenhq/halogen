@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
@@ -230,7 +231,7 @@ func (s *panelShell) itemEntry(ctx context.Context, targets []navigationTarget, 
 
 func (s *panelShell) itemProblem(item *bind.NavigationItem) error {
 	if err := item.Problem(); err != nil {
-		return fmt.Errorf("halogen: %w", err)
+		return item.Site.At(callsite.Within("halogen", err))
 	}
 
 	if err := item.Users.Check(s.user); err != nil {
@@ -239,7 +240,7 @@ func (s *panelShell) itemProblem(item *bind.NavigationItem) error {
 			name = "navigation item of " + targetName(item.Target)
 		}
 
-		return fmt.Errorf("halogen: the %s panel's %s %w", s.panel, name, err)
+		return item.Site.At(fmt.Errorf("halogen: the %s panel's %s %w", s.panel, name, err))
 	}
 
 	return nil
@@ -273,14 +274,14 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 			found := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 			if found < 0 {
 				if c := clusterOf(target); c != nil {
-					problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which joins the cluster %q and shows in its sub-navigation: name the cluster with navigation.NewClusterItem", targetName(item.Target), c.title))
+					problems = append(problems, item.Site.At(fmt.Errorf("halogen: a navigation item names %s, which joins the cluster %q and shows in its sub-navigation: name the cluster with navigation.NewClusterItem", targetName(item.Target), c.title)))
 					continue
 				}
-				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target)))
+				problems = append(problems, item.Site.At(fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target))))
 				continue
 			}
 			if slices.ContainsFunc(s.items[:index], func(other *bind.NavigationItem) bool { return sameTarget(engineOf(other.Target), target) }) {
-				problems = append(problems, fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name))
+				problems = append(problems, item.Site.At(fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name)))
 			}
 			what = targets[found].name + "'s item"
 			if group.English() == "" {

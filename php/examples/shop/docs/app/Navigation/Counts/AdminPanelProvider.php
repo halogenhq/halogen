@@ -20,7 +20,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/navigation/clusters-6
             ->resources([ProductResource::class, CategoryResource::class])
             ->navigationItems([

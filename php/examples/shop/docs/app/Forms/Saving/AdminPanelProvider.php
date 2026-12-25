@@ -14,7 +14,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region forms/drafts-and-autosave/2
             ->withoutUnsavedChangesAlerts();
         // #endregion forms/drafts-and-autosave/2

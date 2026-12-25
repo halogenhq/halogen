@@ -65,7 +65,7 @@ It writes a migration and the `ActivityEntry` model. Run `laravel migrate` to cr
 laravel halogen:install --activity-log
 ```
 
-It prints a migration. Add it to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then create the log with the table's name:
+It writes a migration and lists it in `database/migrations/migrations.go`. Run `laravel migrate` to create the table. The installer also creates the log with the table's name:
 :::
 
 :::php

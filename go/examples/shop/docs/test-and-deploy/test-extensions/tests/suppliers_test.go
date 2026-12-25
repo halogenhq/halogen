@@ -1,6 +1,5 @@
 package tests
 
-//#region test-and-deploy/test-extensions/2
 import (
 	"os"
 	"testing"
@@ -13,6 +12,8 @@ import (
 	"shop/models"
 	"shop/policies"
 )
+
+//#region test-and-deploy/test-extensions/2
 
 func TestTheBannerConformsInTheSuppliersPanel(t *testing.T) {
 	panel := halogen.NewPanel("suppliers", policies.ViewPanel).

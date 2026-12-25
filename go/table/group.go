@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -21,6 +22,7 @@ import (
 // belongs-to relationship relates to each, which ?group=name opens and
 // ?group=-name opens in descending order.
 type Group struct {
+	site          callsite.Site
 	ptr           any
 	relation      any
 	relationship  func(probe *bind.Probe) (bind.Relation, error)
@@ -41,14 +43,14 @@ type Group struct {
 // a pointer to a field of the probe, in the column's order, each group
 // titled by its value, or by its label once Labels gives the values theirs.
 func NewGroup[V any](field *V) *Group {
-	return &Group{ptr: field}
+	return &Group{site: callsite.Here(), ptr: field}
 }
 
 // NewDateGroup returns a group of the records by the day of field's column,
 // a time.Time or a date.Date, in the request's time zone: the comments
 // received on one day follow each other.
 func NewDateGroup[V any](field *V) *Group {
-	return &Group{ptr: field, date: true}
+	return &Group{site: callsite.Here(), ptr: field, date: true}
 }
 
 // NewRelationshipGroup returns a group of the records by the record that
@@ -60,6 +62,7 @@ func NewDateGroup[V any](field *V) *Group {
 // with one title are two groups.
 func NewRelationshipGroup[R any](relation **R, column string) *Group {
 	return &Group{
+		site:          callsite.Here(),
 		relation:      relation,
 		relationship:  func(probe *bind.Probe) (bind.Relation, error) { return probe.Relation(relation) },
 		relatedColumn: column,
@@ -218,18 +221,18 @@ func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string
 	for _, declared := range t.groups {
 		group, bound, err := declared.bind(probe, table.Nullable)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, declared.site.At(err))
 			continue
 		}
 		if slices.Contains(hidden, bound.Name) || slices.Contains(hidden, bound.Column) {
 			continue
 		}
 		if slices.ContainsFunc(table.Groups, func(other bind.Group) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two groups named %s: keep one", bound.Name))
+			problems = append(problems, declared.site.At(fmt.Errorf("the table has two groups named %s: keep one", bound.Name)))
 			continue
 		}
 		if t.pages == pagingCursor && len(bound.Labels) > 0 {
-			problems = append(problems, fmt.Errorf("the table pages by cursor, which can't order its %s group by labels: drop its Labels or CursorPaginate", bound.Name))
+			problems = append(problems, declared.site.At(fmt.Errorf("the table pages by cursor, which can't order its %s group by labels: drop its Labels or CursorPaginate", bound.Name)))
 		}
 		table.Groups = append(table.Groups, bound)
 		table.Schema.Groups = append(table.Schema.Groups, group)

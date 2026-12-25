@@ -10,10 +10,12 @@ use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Http\RecordForm;
 use Halogen\InvalidDeclarations;
+use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
@@ -70,7 +72,7 @@ function issue(Publication $publication, string $title): Issue
 function faults(array $resources, ?string $tenants = Publication::class): string
 {
     try {
-        app(Declarations::class)->check($resources, $tenants);
+        app(Declarations::class)->check($resources, $tenants === null ? null : Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->tenant($tenants)->definition());
     } catch (InvalidDeclarations $invalid) {
         return $invalid->getMessage();
     }

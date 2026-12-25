@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/rows"
 )
@@ -84,7 +85,7 @@ type Exporter struct {
 // as a CSV file.
 func New(columns ...*Column) *Exporter {
 	e := &Exporter{columns: columns, formats: []Format{CSV{}}, maxRows: MaxRows, timeout: Timeout}
-	e.exportBinding = e.bindExport
+	e.exportBinding = bind.Placed(e.bindExport)
 
 	return e
 }
@@ -191,16 +192,16 @@ func (e *Exporter) bindExport(probe *bind.Probe) (bind.Exporter, error) {
 	for _, column := range e.columns {
 		own, err := column.bind(probe, &bound)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, column.site.At(err))
 			continue
 		}
 		for _, input := range []reflect.Type{column.stateInput, column.formatInput} {
 			if input != nil && (bound.Options != nil || e.options == nil) {
-				problems = append(problems, bound.Options.Problem("the export's "+own.Name+" column", input))
+				problems = append(problems, column.site.At(bound.Options.Problem("the export's "+own.Name+" column", input)))
 			}
 		}
 		if names[own.Name] {
-			problems = append(problems, fmt.Errorf("the export has two %s columns: keep one", own.Name))
+			problems = append(problems, column.site.At(fmt.Errorf("the export has two %s columns: keep one", own.Name)))
 			continue
 		}
 		names[own.Name] = true
@@ -222,6 +223,7 @@ const (
 // Column is a column of an export's file: one that the table doesn't show,
 // or one of the table's that the file writes otherwise.
 type Column struct {
+	site    callsite.Site
 	ptr     any
 	kind    columnKind
 	related string
@@ -245,7 +247,7 @@ type Column struct {
 // field of a column, or changes how the file writes the table's column of
 // it.
 func NewColumn[V any](field *V) *Column {
-	return &Column{ptr: field}
+	return &Column{site: callsite.Here(), ptr: field}
 }
 
 // NewRelationshipColumn returns a column that writes column of the records
@@ -254,28 +256,28 @@ func NewColumn[V any](field *V) *Column {
 // otherwise, for a relationship to many. It is named after the relationship
 // and the column, tags__name.
 func NewRelationshipColumn[V any](relation *V, column string) *Column {
-	return &Column{ptr: relation, kind: kindRelated, related: column}
+	return &Column{site: callsite.Here(), ptr: relation, kind: kindRelated, related: column}
 }
 
 // NewCountColumn returns a column that writes how many records relation
 // relates to each record, which the model holds in its field tagged
 // model:"count", as a table's count column reads it.
 func NewCountColumn[V any](relation *V) *Column {
-	return &Column{ptr: relation, kind: kindCount}
+	return &Column{site: callsite.Here(), ptr: relation, kind: kindCount}
 }
 
 // NewSumColumn returns a column that writes the sum of column of the
 // records that relation relates to each record, which the model holds in
 // its field tagged model:"sum=relation.column".
 func NewSumColumn[V any](relation *V, column string) *Column {
-	return &Column{ptr: relation, kind: kindSum, related: column}
+	return &Column{site: callsite.Here(), ptr: relation, kind: kindSum, related: column}
 }
 
 // NewAvgColumn returns a column that writes the average of column of the
 // records that relation relates to each record, which the model holds in
 // its field tagged model:"avg=relation.column".
 func NewAvgColumn[V any](relation *V, column string) *Column {
-	return &Column{ptr: relation, kind: kindAvg, related: column}
+	return &Column{site: callsite.Here(), ptr: relation, kind: kindAvg, related: column}
 }
 
 // Label sets the column's header in the dialog and in the file, which reads in

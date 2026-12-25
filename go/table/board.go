@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -30,6 +31,7 @@ import (
 // back when the write fails. The cards of one column change places in a
 // [Table.Reorderable] table, whose board has a column for every value.
 type Board struct {
+	site     callsite.Site
 	choice   *SelectColumn
 	hasOnes  bool
 	colors   []schema.ValueColor
@@ -43,7 +45,7 @@ type Board struct {
 // columns that Columns or Relationship set. A pointer column's board starts
 // with the records without a value.
 func NewBoard[V any](field *V) *Board {
-	return &Board{choice: NewSelectColumn(field)}
+	return &Board{site: callsite.Here(), choice: NewSelectColumn(field)}
 }
 
 // Columns shows a column for each of values, such as each constant of an enum
@@ -139,10 +141,15 @@ func (t *Table) Board(board *Board) *Table {
 	return t
 }
 
-func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
-	if b == nil {
+func (t *Table) bindBoard(probe *bind.Probe, table *bind.Table) error {
+	if t.board == nil {
 		return nil
 	}
+
+	return t.board.site.At(t.board.bind(probe, table))
+}
+
+func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	if !b.hasOnes {
 		return errors.New("its Board has no columns: set them with Columns or Relationship")
 	}
@@ -151,7 +158,7 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	}
 	column, err := b.choice.bind(probe)
 	if err != nil {
-		return fmt.Errorf("its Board: %w", err)
+		return callsite.Within("its Board", err)
 	}
 	field := column.source.field
 	choice := column.builtin.SelectColumn

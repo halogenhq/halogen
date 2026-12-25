@@ -1,0 +1,3 @@
+kind: Added
+body: 'In Go, `halogen:install`, `make:halogen-panel` and `make:halogen-resource` add what they write to `bootstrap/app.go`, `migrations.go` and `panel.go`. If a file has another layout, they print the line to add.'
+time: 2026-12-26T02:20:00.000000+07:00

@@ -20,7 +20,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenancy/set-up-3
             ->tenant(Store::class, fn (Columns $store) => $store->slug)
             ->tenantRoutePrefix('store');
@@ -31,7 +31,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenancy/tenant-middleware
             ->tenant(Store::class)
             ->tenantMiddleware([LogStore::class]);
@@ -42,7 +42,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/1
             ->tenant(Store::class)
             ->tenantMenuItems([
@@ -58,7 +58,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/menu-action
             ->tenant(Store::class)
             ->tenantMenuItems([MenuItem::action(RefreshStorefront::class)]);
@@ -69,7 +69,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/without-tenant-switcher
             ->tenant(Store::class)
             ->withoutTenantSwitcher();
@@ -80,7 +80,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/without-tenant-menu
             ->tenant(Store::class)
             ->withoutTenantMenu();
@@ -91,7 +91,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/6
             ->tenant(Store::class)
             ->tenantRegistration(RegisterStorePage::class)
@@ -103,7 +103,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/domains-1
             ->tenant(Store::class)
             ->tenantDomain('{tenant}.shop.example.com');
@@ -114,7 +114,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/billing-page
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class);
@@ -125,7 +125,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/billing-slug
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class)
@@ -137,7 +137,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/tenant-pages/billing-2
             ->tenant(Store::class)
             ->tenantBillingProvider(Subscriptions::class)

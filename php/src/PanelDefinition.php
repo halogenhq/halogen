@@ -57,6 +57,7 @@ final readonly class PanelDefinition
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
      * @param  int|null  $collaborationDrafts  How long one stays that nobody edits, in days. Null keeps none.
      * @param  list<DiscussionReason>  $discussionMail
+     * @param  list<string>  $discovers  The directories whose resources and pages are among the panel's.
      */
     public function __construct(
         public string $id,
@@ -111,6 +112,7 @@ final readonly class PanelDefinition
         public bool $allowsPublicFilesDisk,
         public ?int $maxPendingUploadBytes,
         public bool $rendersOnServer,
+        public array $discovers,
     ) {}
 
     public function info(): PanelInfo

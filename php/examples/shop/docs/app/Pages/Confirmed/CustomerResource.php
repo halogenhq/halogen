@@ -50,6 +50,7 @@ final class CustomerResource extends Resource
     // #endregion resources/creating-records/welcome
 
     // #region resources/creating-records/notification
+    #[\Override]
     public function createdNotification(Model $customer, Notification $notification): Notification
     {
         return self::welcome($customer->name);

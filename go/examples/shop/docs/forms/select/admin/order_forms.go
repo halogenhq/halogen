@@ -12,21 +12,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/select/3
-
-// StatusStepsForm names each open status by what happens to the order next.
-func StatusStepsForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewSelect(&o.Status).Options(
-			form.Option(string(models.OrderStatusPending), "Waiting for payment"),
-			form.Option(string(models.OrderStatusProcessing), "Being packed"),
-			form.Option(string(models.OrderStatusShipped), "With the carrier"),
-		),
-	)
-}
-
-//#endregion forms/select/3
-
 //#region forms/select/4
 
 // StatusForm offers every status, by its label.

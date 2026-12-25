@@ -49,11 +49,13 @@ final class OrderResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
         return $this->stampShipment($attributes);
     }
 
+    #[\Override]
     public function mutateBeforeSave(Model $order, array $attributes): array
     {
         return $this->stampShipment($attributes);

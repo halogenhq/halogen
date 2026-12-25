@@ -25,7 +25,7 @@ Start with a :rust[type]:go[type]:php[model] that holds one row. Each :rust[fiel
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/shipping_rates.go#tables/custom-data/1]{meta='title="admin/shipping_rates.go"'}
 
-::include[../../php/examples/shop/docs/app/Tables/Rates/ShippingRate.php#tables/custom-data/1]{meta='title="app/Models/ShippingRate.php"'}
+::include[../../php/examples/shop/docs/models/ShippingRate.php#tables/custom-data/1]{meta='title="app/Models/ShippingRate.php"'}
 
 :::rust
 Mark one field with `#[row(key)]`. Its value must be different in each row, because Halogen uses it to tell the rows apart.
@@ -47,7 +47,7 @@ The source returns one page of rows. Halogen passes it the state of the table:ru
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/carrier.go#tables/custom-data/2]{meta='title="admin/carrier.go"'}
 
-::include[../../php/examples/shop/docs/app/Tables/Rates/CarrierRates.php#tables/custom-data/2]{meta='title="app/Admin/CarrierRates.php"'}
+::include[../../php/examples/shop/docs/admin/CarrierRates.php#tables/custom-data/2]{meta='title="app/Admin/CarrierRates.php"'}
 
 This carrier returns all of its rates at once, so the source sorts them, counts them and keeps the page that the user asked for. If your service can sort and page for you, pass the values on to it.
 
@@ -109,7 +109,7 @@ Return up to `$query->limit()` rows, which is one more than the page holds. If t
 
 ::include[../../go/examples/shop/docs/tables/custom-data/admin/page.go#tables/custom-data/page]{meta='title="admin/page.go"'}
 
-::include[../../php/examples/shop/docs/app/Tables/Rates/ShippingRatesPage.php#tables/custom-data/page]{meta='title="app/Admin/ShippingRatesPage.php"'}
+::include[../../php/examples/shop/docs/admin/ShippingRatesPage.php#tables/custom-data/page]{meta='title="app/Admin/ShippingRatesPage.php"'}
 
 :::go
 The second argument of `NewSourceTable` chooses the key.

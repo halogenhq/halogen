@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region integrations/http-api/1
             ->accessTokens()
             ->api(Api::make());
@@ -48,7 +48,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region integrations/mcp-server/1
             ->accessTokens()
             ->mcp(Mcp::make());
@@ -73,7 +73,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region integrations/access/1
             ->accessTokens()
             ->maxTokenLifetime(30)
@@ -115,7 +115,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region integrations/oauth/1
             ->oauth(OAuthServer::make())
             ->mcp(Mcp::make())

@@ -21,9 +21,6 @@ import (
 // night. It leads to meetups, the resource of the nights held around one.
 func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 	return panels.NewResource[models.Venue]().
-		ModelLabel("venue").
-		PluralModelLabel("venues").
-		NavigationLabel("Venues").
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).

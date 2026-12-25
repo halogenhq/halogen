@@ -51,6 +51,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Str;
 use LogicException;
 use ReflectionMethod;
 
@@ -569,7 +570,7 @@ abstract class Resource
         $name = $this->resolveParentRelationship()?->name();
 
         /** @var BelongsTo<Model, Model>|null */
-        return $name === null ? null : (new $this->model)->{$name}();
+        return $name === null ? null : (new ($this->model()))->{$name}();
     }
 
     /**
@@ -618,7 +619,7 @@ abstract class Resource
     /** @internal */
     final public function resolveAi(): AiAccess
     {
-        return $this->ai(new Columns($this->model));
+        return $this->ai(new Columns($this->model()));
     }
 
     /**
@@ -635,7 +636,7 @@ abstract class Resource
     /** @internal */
     final public function resolveApi(): ApiAccess
     {
-        return $this->api(new Columns($this->model));
+        return $this->api(new Columns($this->model()));
     }
 
     /** @internal */
@@ -686,7 +687,7 @@ abstract class Resource
             $source instanceof Relation => $source->name(),
             default => null,
         };
-        $link = $relation === null || ! method_exists($this->model, $relation) ? null : (new $this->model)->{$relation}();
+        $link = $relation === null || ! method_exists($this->model(), $relation) ? null : (new ($this->model()))->{$relation}();
 
         return array_intersect([$name, ...($link instanceof BelongsTo ? [$link->getForeignKeyName()] : [])], $this->withheld) !== [];
     }
@@ -694,7 +695,7 @@ abstract class Resource
     /** @return class-string<TModel> */
     final public function model(): string
     {
-        return $this->model;
+        return $this->model ?? throw new LogicException(static::class.' names no model. Declare it on the class, as in `protected string $model = '.(Str::beforeLast(class_basename(static::class), 'Resource') ?: 'Post').'::class;`.');
     }
 
     /**
@@ -783,7 +784,7 @@ abstract class Resource
      */
     final public function resolveLenses(): array
     {
-        return $this->lenses(new Columns($this->model));
+        return $this->lenses(new Columns($this->model()));
     }
 
     /**
@@ -835,7 +836,7 @@ abstract class Resource
             return new StoreQuery($store, app(StoreConnection::class));
         }
 
-        return $this->narrowed((new $this->model)->newQuery());
+        return $this->narrowed((new ($this->model()))->newQuery());
     }
 
     /**
@@ -850,7 +851,7 @@ abstract class Resource
         if ($this->recordStore() !== null) {
             return $this->scopedQuery();
         }
-        $query = (new $this->model)->newQuery();
+        $query = (new ($this->model()))->newQuery();
 
         return $this->narrowed($this->hasTrash() ? $query->withoutGlobalScope(SoftDeletingScope::class) : $query);
     }
@@ -862,7 +863,7 @@ abstract class Resource
      */
     final public function hasTrash(): bool
     {
-        return ! $this instanceof ManagedResource && $this->recordStore() === null && $this->model::isSoftDeletable();
+        return ! $this instanceof ManagedResource && $this->recordStore() === null && $this->model()::isSoftDeletable();
     }
 
     /**
@@ -926,12 +927,12 @@ abstract class Resource
 
     final public function resolveInfolist(): ?Infolist
     {
-        return $this->infolist(new Columns($this->model));
+        return $this->infolist(new Columns($this->model()));
     }
 
     final public function resolveForm(): Form
     {
-        return $this->form(new Columns($this->model));
+        return $this->form(new Columns($this->model()));
     }
 
     final public function resolveTable(): Table
@@ -946,7 +947,7 @@ abstract class Resource
     /** @internal */
     final public function ownTable(): Table
     {
-        return $this->added($this->table(new Columns($this->model))->defaultingTo($this->hasEditPage(), $this->deletes()));
+        return $this->added($this->table(new Columns($this->model()))->defaultingTo($this->hasEditPage(), $this->deletes()));
     }
 
     private function added(Table $table): Table
@@ -978,19 +979,19 @@ abstract class Resource
     /** @internal */
     final public function resolveGlobalSearch(): ?GlobalSearch
     {
-        return $this->globalSearch(new Columns($this->model));
+        return $this->globalSearch(new Columns($this->model()));
     }
 
     /** @internal */
     final public function resolveExporter(): ?Exporter
     {
-        return $this->export(new Columns($this->model));
+        return $this->export(new Columns($this->model()));
     }
 
     /** @internal */
     final public function resolveImporter(): ?Importer
     {
-        return $this->import(new Columns($this->model));
+        return $this->import(new Columns($this->model()));
     }
 
     /**
@@ -1003,28 +1004,28 @@ abstract class Resource
         return match ($page) {
             Page::Index => [...$this->indexHeaderActions(), ...$this->additions()->headerActions],
             Page::Create => $this->createHeaderActions(),
-            Page::View => [...$this->viewHeaderActions(new Columns($this->model)), ...$this->additions()->recordHeaderActions],
-            Page::Edit => [...$this->editHeaderActions(new Columns($this->model)), ...$this->additions()->recordHeaderActions],
+            Page::View => [...$this->viewHeaderActions(new Columns($this->model())), ...$this->additions()->recordHeaderActions],
+            Page::Edit => [...$this->editHeaderActions(new Columns($this->model())), ...$this->additions()->recordHeaderActions],
         };
     }
 
     /** @return Column<TModel, mixed>|null */
     final public function resolveRecordTitle(): ?Column
     {
-        return $this->recordTitle(new Columns($this->model));
+        return $this->recordTitle(new Columns($this->model()));
     }
 
     /** @return Column<TModel, int>|null */
     final public function resolveVersion(): ?Column
     {
-        return $this->version(new Columns($this->model));
+        return $this->version(new Columns($this->model()));
     }
 
     /** @return Relation<BelongsTo<*, *>|BelongsToMany<*, *, *, *>>|null */
     final public function resolveTenantOwnershipRelationship(): ?Relation
     {
         // A nested record is of its parent's tenant.
-        return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
+        return $this->tenantOwnershipRelationship(new Columns($this->model())) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
     }
 
     /**
@@ -1042,7 +1043,7 @@ abstract class Resource
     /** @return Relation<BelongsTo<*, *>>|null */
     final public function resolveParentRelationship(): ?Relation
     {
-        return $this->parentRelationship(new Columns($this->model));
+        return $this->parentRelationship(new Columns($this->model()));
     }
 
     private function deletes(): bool
@@ -1059,6 +1060,6 @@ abstract class Resource
 
     private function name(): Name
     {
-        return new Name(class_basename($this->model));
+        return new Name(class_basename($this->model()));
     }
 }

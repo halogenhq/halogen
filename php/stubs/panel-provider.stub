@@ -21,8 +21,6 @@ class {{ class }} extends PanelProvider
         return Panel::make('{{ id }}')
             ->renderer({{ renderer }}::class)
             ->accessFor('{{ ability }}'){{ notifications }}
-            ->resources([
-                //
-            ]);
+            ->discover(app_path('{{ directory }}'));
     }
 }

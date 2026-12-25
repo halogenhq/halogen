@@ -1,0 +1,3 @@
+kind: Changed
+body: 'PHP: if a form, a table or an infolist gets a relation, a string or a column of the wrong kind, the panel''s check names it and says what to write. A resource without a `$model` says so by its class.'
+time: 2026-12-26T13:00:00.000000+07:00

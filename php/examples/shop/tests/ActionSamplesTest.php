@@ -57,8 +57,8 @@ function actionSamples(): array
 {
     $samples = [];
     foreach (glob(dirname(__DIR__).'/docs/actions/*.php') ?: [] as $file) {
-        preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
-        foreach ($regions[1] as $id) {
+        preg_match_all('/\'([\w-]+(?:\/[\w-]+)+)\' =>/', (string) file_get_contents($file), $returned);
+        foreach ($returned[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
         }
     }

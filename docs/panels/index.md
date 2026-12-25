@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Panels
 description: Create a panel, choose who may open it, and add pages, middleware and routes to it.
 type: explanation
 related:
@@ -36,7 +36,7 @@ Add `providers.add(admin::panel())` to `src/app.rs`. The panel is then at `/admi
 :::
 
 :::go
-Add `admin.Panel()` to `laravel.Options.Packages` in `bootstrap/app.go`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
+List `admin.Panel()` in `laravel.Options.Packages` in `bootstrap/app.go`. The panel's address is its ID, so a panel called `admin` is at `/admin`.
 :::
 
 :::php
@@ -72,10 +72,16 @@ If a page has options that differ between panels, register it with `page_with` o
 :::
 
 :::php
-- A [resource](../resources/index.md) manages the records of a model, such as orders. Pass it to `resources`.
-- A [page](custom-pages.md) holds anything else, such as settings. Pass it to `pages`.
-- A [dashboard](../widgets/dashboards.md) shows numbers and charts. Pass it to `pages` too.
+- A [resource](../resources/index.md) manages the records of a model, such as orders.
+- A [page](custom-pages.md) holds anything else, such as settings.
+- A [dashboard](../widgets/dashboards.md) shows numbers and charts.
 - A [plugin](../plugins/index.md) adds features that someone else wrote. Pass it to `plugins`.
+
+The installer's panel calls `discover(app_path('Admin'))`, which adds every resource, page and dashboard in that directory and the ones below it. They follow the names of their files. Abstract classes are left out.
+
+You may also list classes yourself. Pass resources to `resources`, and pages and dashboards to `pages`. The classes that you list come first, in your order. With `discover`, a class that you list isn't added twice.
+
+In production, `php artisan optimize` [stores the list of classes](../production/performance.md#caching-the-panels-files), so that no request reads the directory.
 :::
 
 :::rust
@@ -417,7 +423,7 @@ These are the methods on this page. The [panel methods page](../reference/panel-
 | Panel | `Panel::new`, `id` | `NewPanel` | `Panel::make`, `accessFor` | Create a panel with its access rule and ID. |
 | Renderer | `renderer`, `without_ui` | `Renderer`, `WithoutUI` | `renderer` | Draw the pages, or serve only the API and MCP. |
 | Address | `path`, `domain` | `Path`, `Domain` | `path`, `domain` | Set the path and the host. |
-| Contents | `resource`, `page`, `custom_page`, `dashboard`, `plugin` | `Resources`, `Pages`, `CustomPages`, `Dashboards`, `Plugins` | `resources`, `pages`, `plugins` | Register what the panel holds. |
+| Contents | `resource`, `page`, `custom_page`, `dashboard`, `plugin` | `Resources`, `Pages`, `CustomPages`, `Dashboards`, `Plugins` | `discover`, `resources`, `pages`, `plugins` | Register what the panel holds. |
 | Options per panel | `page_with`, `custom_page_with`, `plugin_with`, `without_navigation_group` | the methods of each value | a class that extends the page | Change a page or plugin in one panel. |
 | First page | `home_url`, `home_url_with` | `HomeURL`, `HomeURLFunc` | `homeUrl`, `homeUrlUsing` | Replace the home dashboard with an address. |
 | Links | `url`, `url_in` | `IndexURLIn`, `CreateURLIn`, `EditURLIn`, `ViewURLIn`, `URL`, `URLIn`, `PageURL`, `PageURLIn` | `indexUrl`, `createUrl`, `editUrl`, `viewUrl`, `url` | Link to a page of this panel or another. |

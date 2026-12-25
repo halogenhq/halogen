@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -135,7 +136,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 		}
 	}
 	for i, problem := range problems {
-		problems[i] = fmt.Errorf("%s: %w", pg.place(pg.slug), problem)
+		problems[i] = callsite.Within(pg.place(pg.slug), problem)
 	}
 
 	return problems

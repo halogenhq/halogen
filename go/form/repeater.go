@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
@@ -68,7 +69,7 @@ func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
 func (f itemForm) bind(what string) (boundItems, error) {
 	probe := f.probe()
 	adjusting := &adjusting{}
-	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, what, f.components(probe))
+	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, f.components(probe))
 	adjustments, components, placeErr := adjusting.placed(components)
 	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
 	problems = append(problems, bind.ModalProblems(inputs, what)...)
@@ -434,7 +435,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		bound, err := action.BindFormAction(itemProbe, runState)
 		switch {
 		case err != nil:
-			problems = append(problems, fmt.Errorf("the %s repeater's item action: %w", column.Column, err))
+			problems = append(problems, callsite.Within("the "+column.Column+" repeater's item action", err))
 		case bound.IsServer():
 			problems = append(problems, fmt.Errorf("the %s repeater's item action %s runs on the server: an item's actions run in the browser", column.Column, bound.Schema.Name))
 		default:

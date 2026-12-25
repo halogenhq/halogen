@@ -42,7 +42,7 @@ Run `laravel migrate` and pass the model to the panel's `screens` method:
 laravel halogen:install --assistant
 ```
 
-Add the lines it prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass a store with the name of the table to the panel's `Screens` method, as the first example does. This is the migration:
+Run `laravel migrate`, then pass a store with the name of the table to the panel's `Screens` method, as the first example does. This is the migration:
 ::::
 
 ::include[../../rust/examples/shop/src/models/screen.rs#integrations/screens/model]{meta='title="src/models/screen.rs"'}

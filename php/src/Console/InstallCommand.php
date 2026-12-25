@@ -6,6 +6,7 @@ namespace Halogen\Console;
 
 use Closure;
 use Composer\InstalledVersions;
+use Halogen\Doctor\Analysis;
 use Halogen\Renderer;
 use Halogen\Support\Name;
 use Illuminate\Console\Command;
@@ -14,6 +15,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Ai\AiManager;
 
+use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\text;
 
 final class InstallCommand extends Command
@@ -34,7 +36,7 @@ final class InstallCommand extends Command
 
     protected $description = 'Create an admin panel';
 
-    public function handle(Filesystem $files): int
+    public function handle(Filesystem $files, Analysis $analysis): int
     {
         $id = $this->textArgument('panel');
         if (preg_match('/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/D', $id) !== 1) {
@@ -71,6 +73,7 @@ final class InstallCommand extends Command
             '{{ imports }}' => $this->option('assistant') ? "use Halogen\\Assistant\\Assistant;\n" : '',
             '{{ user }}' => class_basename($user),
             '{{ ability }}' => "open-{$id}",
+            '{{ directory }}' => $name,
             '{{ id }}' => $id,
             '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}".(str_ends_with($setter, ')') ? '' : '()'), array_keys(array_filter([
                 'databaseNotifications' => $hasNotifications,
@@ -90,7 +93,7 @@ final class InstallCommand extends Command
             '{{ class }}' => "{$name}PanelTest",
             '{{ id }}' => $id,
         ]);
-        $this->analysis($files);
+        $this->analysis($files, $analysis);
         if ($hasNotifications) {
             // It refuses a table that a migration creates already.
             $this->callSilently('make:notifications-table') === self::SUCCESS
@@ -187,15 +190,17 @@ final class InstallCommand extends Command
     }
 
     // PHPStan reads the type of `$post->published` from the model's casts only with this setting.
-    private function analysis(Filesystem $files): void
+    private function analysis(Filesystem $files, Analysis $analysis): void
     {
-        if (! InstalledVersions::isInstalled('larastan/larastan')) {
-            return;
+        if (! $analysis->isInstalled()) {
+            $isWanted = $this->input->isInteractive() && confirm('Install Larastan, so that PHPStan checks the name and the type of each column?');
+            if (! $isWanted || ! $analysis->install($this->output)) {
+                array_map($this->components->warn(...), $analysis->advice());
+
+                return;
+            }
         }
-        $configured = array_filter(
-            array_map(fn (string $name): string => $this->laravel->basePath($name), ['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon']),
-            $files->exists(...),
-        );
+        $configured = $analysis->configurations();
         if ($configured === []) {
             $this->write($files, $this->laravel->basePath('phpstan.neon'), InstalledVersions::isInstalled('phpstan/extension-installer') ? 'phpstan-installed' : 'phpstan');
         } elseif (! array_any($configured, fn (string $path): bool => str_contains($files->get($path), 'parseModelCastsMethod'))) {

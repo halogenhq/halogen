@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Building a Renderer
 description: Learn what a renderer does, how the server describes a panel to it, and how to build one of your own.
 type: explanation
 related:

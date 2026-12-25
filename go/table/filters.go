@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
@@ -33,9 +34,11 @@ type Filter interface {
 	adjustment() bind.TableAdjustment
 	// "" for the default.
 	key() string
+	declaredAt() callsite.Site
 }
 
 type filter struct {
+	site     callsite.Site
 	ptr      any
 	name     string
 	label    string
@@ -47,6 +50,12 @@ type filter struct {
 	alwaysOn  bool
 	promoted  bool
 }
+
+func newFilter(name string) filter { return filter{site: callsite.Here(), name: name} }
+
+func newFieldFilter(ptr any) filter { return filter{site: callsite.Here(), ptr: ptr} }
+
+func (f *filter) declaredAt() callsite.Site { return f.site }
 
 func (f *filter) key() string { return f.name }
 
@@ -109,7 +118,7 @@ type TernaryFilter struct {
 //
 //	table.NewTernaryFilter(&p.Featured)
 func NewTernaryFilter[V any](field *V) *TernaryFilter {
-	return &TernaryFilter{filter: filter{ptr: field}}
+	return &TernaryFilter{filter: newFieldFilter(field)}
 }
 
 // NewQueryTernaryFilter returns a filter named name, its key in
@@ -118,7 +127,7 @@ func NewTernaryFilter[V any](field *V) *TernaryFilter {
 //
 //	table.NewQueryTernaryFilter("has_comments").QueryFunc(hasComments)
 func NewQueryTernaryFilter(name string) *TernaryFilter {
-	return &TernaryFilter{filter: filter{name: name}}
+	return &TernaryFilter{filter: newFilter(name)}
 }
 
 // QueryFunc sets the query of a filter that NewQueryTernaryFilter returns:
@@ -327,7 +336,7 @@ type relationshipFilter struct {
 //
 //	table.NewSelectFilter(&p.Status).Options(form.Option("draft", "Draft"))
 func NewSelectFilter[V any](field *V) *SelectFilter {
-	return &SelectFilter{filter: filter{ptr: field}}
+	return &SelectFilter{filter: newFieldFilter(field)}
 }
 
 // NewRelationshipSelectFilter returns a filter of the records whose
@@ -336,7 +345,7 @@ func NewSelectFilter[V any](field *V) *SelectFilter {
 //
 //	table.NewRelationshipSelectFilter(&p.Author, "name").Searchable()
 func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *SelectFilter {
-	f := &SelectFilter{}
+	f := &SelectFilter{filter: newFieldFilter(nil)}
 	f.relationship = func(probe *bind.Probe) (relationshipFilter, error) {
 		found, err := probe.Relation(relation)
 		if err != nil {
