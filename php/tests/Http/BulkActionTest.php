@@ -84,7 +84,7 @@ it('leaves a record that changed since the user selected it', function () {
     runOn('publish-together', ['keys' => keysOf($post), 'versions' => [$post->id => $version]]);
     expect(toasted()['body'])->toBe('Changed skipped: changed since you selected it.')->and(published())->toBe([]);
     runOn('publish-together', ['all' => true]);
-    expect(toasted()['title'])->toBe('Select the records on this page: this action runs on the records as you saw them');
+    expect(toasted()['title'])->toBe('Select the records on this page. This action can\'t run on every match at once.');
 });
 
 it('runs once on the records that the user may run it on', function () {
