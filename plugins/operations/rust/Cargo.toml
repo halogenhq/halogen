@@ -1,0 +1,42 @@
+[package]
+name = "halogen-operations"
+version = "0.3.0"
+description = "Queues, failed jobs, batches, workflows and the schedule in a Halogen panel."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/halogenhq/halogen-operations"
+homepage = "https://halogenhq.dev/plugins/operations"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+# What the crate publishes. `cargo package --list` shows it.
+include = ["/src", "/lang", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { version = "0.7.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+spatie-laravel-schedule-monitor = "0.1.8"
+
+[dev-dependencies]
+halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.7.0"
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+spatie-laravel-package-tools = "0.1.10"
+
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+spatie-laravel-schedule-monitor = "spatie_schedule_monitor"
+spatie-laravel-package-tools = "spatie_package_tools"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

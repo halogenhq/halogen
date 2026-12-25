@@ -1,0 +1,31 @@
+# Halogen Operations
+
+See the queues, failed jobs, batches and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/operations/cover-light.webp" alt="The Batches page: a running export at 40% and a finished send, under the tabs Queues, Failed Jobs, Batches, Workflows and Schedule">
+</picture>
+
+- The size of each queue, and how long its oldest job has waited.
+- Failed jobs with their errors.
+- Batches with their progress, to cancel.
+- Workflow runs with their steps, in Rust and Go.
+- Each scheduled task's last and next run, and whether it's healthy.
+- Seeing the work and changing it are separate permissions.
+
+## Install
+
+| Laravel | Command | Setup |
+|---|---|---|
+| PHP | `composer require halogen/operations` | [Guide](php/README.md) |
+| Rust | `cargo add halogen-operations` | [Guide](rust/README.md) |
+| Go | `go get github.com/halogenhq/halogen-operations/go` | [Guide](go/README.md) |
+
+## Help
+
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions), report a bug in [Issues](https://github.com/halogenhq/halogen-operations/issues) or a vulnerability [privately](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

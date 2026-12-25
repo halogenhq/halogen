@@ -1,0 +1,49 @@
+{
+    "name": "halogen/operations",
+    "description": "The application's queues, failed jobs, batches and scheduled tasks in a Halogen panel.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "queue", "failed-jobs", "schedule"],
+    "support": {
+        "source": "https://github.com/halogenhq/halogen-operations"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.33",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4",
+        "spatie/laravel-schedule-monitor": "^4.3.5"
+    },
+    "suggest": {
+        "spatie/laravel-schedule-monitor": "Records each run of a scheduled task, for the Schedule page."
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Operations\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\Operations\\Tests\\": "php/tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Halogen\\Operations\\OperationsServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "vendor-dir": "php/vendor"
+    }
+}
