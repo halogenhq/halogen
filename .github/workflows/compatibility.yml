@@ -49,3 +49,10 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-backup/go
       plugin: backup.New[backup.CheckUser]
+
+  php:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/backup
+      plugin: Halogen\Backup\CheckBackup::make

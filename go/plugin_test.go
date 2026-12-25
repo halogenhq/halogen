@@ -364,8 +364,8 @@ func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 	press := func() *webtest.Response {
 		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
-	halogentest.AssertNotified(t, press(), halogenschema.StatusInfo, "Back up now is running in the background.")
-	halogentest.AssertNotified(t, press(), halogenschema.StatusWarning, "Back up now is running already.")
+	halogentest.AssertNotified(t, press(), halogenschema.StatusInfo, "Back up now is running in the background")
+	halogentest.AssertNotified(t, press(), halogenschema.StatusWarning, "Back up now is running already")
 	if batches := fake.Batches(); len(batches) != 1 || batches[0].Queue != "backups" {
 		t.Fatalf("the presses queued %+v", batches)
 	}
