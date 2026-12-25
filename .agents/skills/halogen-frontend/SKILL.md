@@ -179,7 +179,7 @@ This skill and its references name React's files and hooks. The others have them
 The layout stays mounted across visits, with the sidebar's scroll, groups and focus.
 
 - **A page resolves** with the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource. Its layout is an import of its own, so the manifest lists it and the backends preload it. Only the error page's is chosen as it resolves.
-- **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
+- **A hook with `propsKey`** above the page's content (`isAboveContent`) gets its props with the page, in `pageHookProps`. Any other gets them from the optional `renderHookProps`, once it scrolls into view.
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows a skeleton after `SLOW_VISIT_DELAY`, headed by the label of the navigation's item when it goes to one. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.

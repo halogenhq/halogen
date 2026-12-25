@@ -40,7 +40,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
                 let (owner, sub_navigation) = owner(&panel, &user, &*resource, &key, &page).await?;
-                enter_record_page(&*resource, &owner);
+                enter_record_page(PageComponent::PagesShow, &*resource, &owner);
                 let version = resource.reads().record_version(&owner).await?;
                 let title = record_page.label();
                 let frame = RecordFrame {
@@ -151,10 +151,10 @@ async fn relation_page<U: PanelUser>(
     if manager.has_visibility() && !manager.bind(&owner, related)?.is_visible() {
         return Err(laravel::abort(404));
     }
-    enter_record_page(&**resource, &owner);
+    let component = PageComponent::ResourcesRelated;
+    enter_record_page(component, &**resource, &owner);
     let title = manager.title();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
-    let component = PageComponent::ResourcesRelated;
     let schema_prop = if partial::takes(request, component, "resource") {
         schema_prop(resource, list_answer(panel, user, &**resource).await?)?
     } else {
@@ -222,10 +222,11 @@ async fn owner<U: PanelUser>(
     Ok((owner, items))
 }
 
-fn enter_record_page<U>(resource: &dyn Resource<U>, record: &ErasedRecord<'_>) {
+fn enter_record_page<U>(component: PageComponent, resource: &dyn Resource<U>, record: &ErasedRecord<'_>) {
     let slug = resource.identity().slug();
-    render_hook::enter(match resource.identity().record_key(record) {
+    let page = match resource.identity().record_key(record) {
         Ok(key) => HookPage::record(slug, key),
         Err(_) => HookPage::resource(slug),
-    });
+    };
+    render_hook::enter(component, page);
 }

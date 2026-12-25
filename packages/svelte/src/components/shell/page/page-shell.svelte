@@ -16,16 +16,10 @@
 </script>
 
 <script lang="ts">
-    import {
-        hasLoadedProp,
-        pageWidth,
-        navigationPlace,
-        watchSlowVisits,
-        type SubNavigationItem,
-    } from '@halogenhq/core';
+    import { pageWidth, navigationPlace, watchSlowVisits, type SubNavigationItem } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { prepareAnnouncements } from '@ui-sdk/core';
-    import { onMount, untrack, type Snippet } from 'svelte';
+    import { onMount, type Snippet } from 'svelte';
     import { createAttachmentKey } from 'svelte/attachments';
     import { ActionProgress } from '@/components/action-progress';
     import { AssistantOwner } from '@/components/assistant/assistant-button';
@@ -36,14 +30,12 @@
     import PageFailed from '@/components/page-failed.svelte';
     import { PageActionsBar, PageActionsRegion, useIsDocked } from '@/components/patterns/page-header';
     import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
-    import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
+    import { RenderHook, useRenderHook } from '@/components/render-hook';
     import { AppSidebar } from '@/components/shell/app-sidebar';
     import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
     import ShellSidebarProvider from '@/components/shell/shell-sidebar-provider.svelte';
     import Suspense from '@/components/suspense.svelte';
     import { SidebarInset } from '@/components/ui/sidebar';
-    import { Skeleton } from '@/components/ui/skeleton';
-    import WhenShown from '@/components/when-shown.svelte';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
@@ -93,25 +85,14 @@
     const width = $derived(maxContentWidth ?? panel.maxContentWidth);
 
     let heading = $state.raw<HTMLElement | null>(null);
-    // The heading takes the focus of its placeholder if the user left it there. The placeholder leaves the page with its
-    // focus before anything of it runs, so this reads the focus before each response draws.
-    let isFocused = false;
-    $effect.pre(() => {
-        void page.props;
-        isFocused = untrack(() => heading !== null && heading === document.activeElement);
-    });
     function holdHeading(element: HTMLElement) {
         heading = element;
-        if (isFocused) element.focus({ preventScroll: true });
         return () => {
             if (heading === element) heading = null;
         };
     }
     const headingProps = { id: CONTENT_ID, tabindex: -1, [createAttachmentKey()]: holdHeading };
     const isHeadingPast = useScrolledPast(() => heading);
-    const headingWaits = $derived(
-        renderHooksOn(page).some(needsHeadingProps) && !hasLoadedProp(page, 'renderHookProps'),
-    );
 
     const palette = $state({ open: false, loaded: false });
     const sheet = $state({ open: false, loaded: false });
@@ -154,7 +135,7 @@
     const docked = useIsDocked();
     // The bar has no actions until the header can take them back, or it would hand them over without end.
     const isActionsBarShown = $derived(
-        isPhone.current && !headingWaits && !docked.current && (docksActions || isHeadingPast.current) && hasActions,
+        isPhone.current && !docked.current && (docksActions || isHeadingPast.current) && hasActions,
     );
     const actionsPlace = $derived.by(() => {
         if (!hasActions) return 'none' as const;
@@ -179,22 +160,6 @@
         heading?.focus();
     }
 </script>
-
-{#snippet header()}
-    <PageTitle
-        {title}
-        heading={headingText}
-        {description}
-        breadcrumbs={crumbs}
-        {tabs}
-        {actions}
-        filters={headerFilters}
-        place={actionsPlace}
-        resetKey={pageKey}
-        {headingProps}
-        hasBreadcrumbs={!!panel.withoutTopbar || place === 'topbar'}
-    />
-{/snippet}
 
 <svelte:head><title>{pageTitle}</title></svelte:head>
 
@@ -242,15 +207,19 @@
                     {#if slowUrl !== undefined}<PageSkeleton url={slowUrl} />{/if}
                     <div hidden={slowVisit} class="contents">
                         <RenderHook hook="contentBefore" />
-                        {#if headingWaits}
-                            <WhenShown prop="renderHookProps" eager children={header}>
-                                {#snippet fallback()}
-                                    <Skeleton {...headingProps} aria-busy="true" class="h-20 w-full" />
-                                {/snippet}
-                            </WhenShown>
-                        {:else}
-                            {@render header()}
-                        {/if}
+                        <PageTitle
+                            {title}
+                            heading={headingText}
+                            {description}
+                            breadcrumbs={crumbs}
+                            {tabs}
+                            {actions}
+                            filters={headerFilters}
+                            place={actionsPlace}
+                            resetKey={pageKey}
+                            {headingProps}
+                            hasBreadcrumbs={!!panel.withoutTopbar || place === 'topbar'}
+                        />
                         <ErrorBoundary resetKey={pageKey} {children}>
                             {#snippet fallback(retry)}<PageFailed {retry} />{/snippet}
                         </ErrorBoundary>

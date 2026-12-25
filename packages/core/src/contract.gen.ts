@@ -15855,7 +15855,7 @@ export type SubNavigationPosition = 'start' | 'end' | 'top';
 export type UserMenuPosition = 'sidebar' | 'topbar';
 
 /**
- * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
+ * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `pageHookProps` comes with each page that has such a hook, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
  */
 export interface HalogenContractV1Shared {
     [k: string]: unknown;
@@ -16443,8 +16443,10 @@ export interface RenderHookComponent {
      */
     props: unknown;
     /**
-     * The key of the component's props in the optional shared prop `renderHookProps`, which the
-     * page asks for once the component shows, when each visit computes them for the user on the page.
+     * The key of the component's props when each visit computes them for the user on the page: in the shared
+     * prop `pageHookProps` for a hook above the page's content, which are `contentBefore`,
+     * `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, and in the optional shared prop
+     * `renderHookProps` for any other, which the page asks for once the component shows.
      */
     propsKey?: string;
     /**
@@ -16636,6 +16638,14 @@ export interface SharedProps {
         [k: string]: NavigationBadge;
     } | null;
     /**
+     * The props of the render hooks' components above the page's content that each visit computes for the user on the
+     * page, with its resource and its record, by their `propsKey`. A component scoped to resources or pages has props on
+     * those alone.
+     */
+    pageHookProps?: {
+        [k: string]: unknown;
+    };
+    /**
      * The panel, with the sidebar and the user menu of a member.
      */
     panel: Panel;
@@ -16645,9 +16655,8 @@ export interface SharedProps {
      */
     queuedRuns?: QueuedRun[] | null;
     /**
-     * The props of the render hooks' components that each visit computes for the user on the page,
-     * with its resource and its record, by their `propsKey`, once a page that shows one of them asks
-     * for them. A component scoped to resources has props on those resources' pages alone.
+     * The props of the other render hooks' components that each visit computes for the user on the
+     * page, by their `propsKey`, once a page that shows one of them asks for them. A component scoped to resources has props on those resources' pages alone.
      */
     renderHookProps?: {
         [k: string]: unknown;

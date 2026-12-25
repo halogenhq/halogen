@@ -520,6 +520,18 @@ const (
 	RenderHookTenantMenuItemsAfter RenderHook = "tenantMenuItemsAfter"
 )
 
+// IsAboveContent reports whether every page that has the place shows it above
+// its content, so that the props which each visit computes for it come with
+// the page.
+func (h RenderHook) IsAboveContent() bool {
+	switch h {
+	case RenderHookContentBefore, RenderHookPageHeaderHeadingBefore, RenderHookPageHeaderHeadingAfter, RenderHookFormStart:
+		return true
+	}
+
+	return false
+}
+
 // RenderHookComponent is a component that a [RenderHook] renders, by the name its asset module
 // registers it under, and the pages it renders on.
 type RenderHookComponent struct {
@@ -532,9 +544,11 @@ type RenderHookComponent struct {
 	// Props is what the component receives as `props`: `null` for a component whose props each visit
 	// computes, which `propsKey` names.
 	Props jsontext.Value `json:"props"`
-	// PropsKey is the key of the component's props in the optional shared prop `renderHookProps`,
-	// which the page asks for once the component shows, when each visit computes them for the user
-	// on the page.
+	// PropsKey is the key of the component's props when each visit computes them for the user on the
+	// page: in the shared prop `pageHookProps` for a hook above the page's content, which are
+	// `contentBefore`, `pageHeaderHeadingBefore`, `pageHeaderHeadingAfter` and `formStart`, and in
+	// the optional shared prop `renderHookProps` for any other, which the page asks for once the
+	// component shows.
 	PropsKey *string `json:"propsKey,omitzero"`
 	// Resources is the slugs of the resources on whose pages it renders, or every page's when empty.
 	Resources []string `json:"resources,omitzero"`
@@ -570,15 +584,18 @@ type SharedProps struct {
 	// NavigationBadges is the badges of the sidebar's items, by URL, once they load after the page:
 	// only a panel with badges has them.
 	NavigationBadges Nullable[map[string]NavigationBadge] `json:"navigationBadges,omitzero"`
+	// PageHookProps is the props of the render hooks' components above the page's content that each
+	// visit computes for the user on the page, with its resource and its record, by their `propsKey`.
+	// A component scoped to resources or pages has props on those alone.
+	PageHookProps map[string]jsontext.Value `json:"pageHookProps,omitzero"`
 	// Panel is the panel, with the sidebar and the user menu of a member.
 	Panel Panel `json:"panel"`
 	// QueuedRuns is the user's runs of queued actions that go on, with their progress, and those that
 	// finished since the last visit, once: only a user who ran one has them.
 	QueuedRuns Nullable[[]QueuedRun] `json:"queuedRuns,omitzero"`
-	// RenderHookProps is the props of the render hooks' components that each visit computes for the
-	// user on the page, with its resource and its record, by their `propsKey`, once a page that shows
-	// one of them asks for them. A component scoped to resources has props on those resources' pages
-	// alone.
+	// RenderHookProps is the props of the other render hooks' components that each visit computes for
+	// the user on the page, by their `propsKey`, once a page that shows one of them asks for them. A
+	// component scoped to resources has props on those resources' pages alone.
 	RenderHookProps Nullable[map[string]jsontext.Value] `json:"renderHookProps,omitzero"`
 	// Tenants is the user's other tenants, once the tenant menu asks for them as it opens, so that a
 	// visit never reads the user's memberships: only a panel with a tenant switcher has them.

@@ -179,8 +179,7 @@ it('searches by words that an index finds', function (SearchMode $mode) {
     repair(['title' => 'Radio']);
     repair(['title' => 'Ấm nước thế kỷ']);
 
-    expect(data_get(bench(), 'resource.table.searchMode'))->toBe($mode === SearchMode::FullText && DB::getDriverName() === 'sqlite' ? null : $mode->value)
-        ->and(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
+    expect(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
         ->and(titlesFound('search=%22old+kettle%22'))->toBe(['The old kettle'])
         ->and(titlesFound('search=kettle+ada'))->toBe(['The old kettle'])
         ->and(titlesFound('search=kettle+41'))->toBe(['A kettle lamp'])

@@ -62,7 +62,7 @@ pub(super) async fn list<U: PanelUser>(
     // Each poll and each notification of an open list reloads the bell alone, which needs no table.
     if partial::takes_shared_alone(request, page) {
         authorize_list(&resource, &user, &TableQuery::default(), None).await?;
-        render_hook::enter(HookPage::resource(resource.identity().slug()));
+        render_hook::enter(page, HookPage::resource(resource.identity().slug()));
         return Ok(inertia::render(page, Props::new()).into_response());
     }
     let table = table_schema(&*resource, Some(&user)).await?;
@@ -84,7 +84,7 @@ pub(super) async fn list<U: PanelUser>(
     };
     let row = row.as_deref();
     authorize_list(&resource, &user, &query, row).await?;
-    render_hook::enter(HookPage::resource(resource.identity().slug()));
+    render_hook::enter(page, HookPage::resource(resource.identity().slug()));
     let counted: Vec<String> = table
         .tabs
         .iter()
@@ -674,7 +674,10 @@ async fn create_page<U: PanelUser>(
     if !resource.authorization().can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    render_hook::enter(HookPage::resource(resource.identity().slug()));
+    render_hook::enter(
+        PageComponent::ResourcesCreate,
+        HookPage::resource(resource.identity().slug()),
+    );
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let access = resource.schema().create_form_access(&user, fill).await?;
     let schema_prop = if partial::takes(request, PageComponent::ResourcesCreate, "resource") {
@@ -948,12 +951,15 @@ async fn record_page<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let (mut record, entry_urls, header) = (seen.take_values(), seen.take_entry_urls(), seen.take_header());
-    render_hook::enter(HookPage::record(resource.identity().slug(), seen.key().clone()));
-    hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
     let (component, page) = match operation {
         Operation::View => (PageComponent::ResourcesView, Operation::View),
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
+    render_hook::enter(
+        component,
+        HookPage::record(resource.identity().slug(), seen.key().clone()),
+    );
+    hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
     let mut nodes = icon_nodes::of(&(&header.actions, &header.states));
     nodes.extend(value_icons(&**resource, &seen, &record));
     let mut props = if seen.infolist().is_some() {

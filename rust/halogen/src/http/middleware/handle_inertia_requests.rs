@@ -31,10 +31,11 @@ const SHELL_MESSAGES: [(&str, &str); 7] = [
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(Panel<U, P>, Vec<(String, Arc<Value>)>);
 
 // What `share` gives every page.
-pub(crate) const SHARED_PROPS: [&str; 8] = [
+pub(crate) const SHARED_PROPS: [&str; 9] = [
     "auth",
     "databaseNotifications",
     "navigationBadges",
+    "pageHookProps",
     "panel",
     "queuedRuns",
     "renderHookProps",
@@ -249,15 +250,17 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             .zip(attributes.as_ref())
             .map(|(user, attributes)| panel_user(&self.0, user, attributes))
             .transpose()?;
-        // A hook's props for the user on the page, which a page that shows one of those hooks asks for,
-        // once the page's handler has named its resource and record.
-        let hook_props = member
-            .clone()
-            .filter(|_| render_hook::has_lazy_props(&self.0.assets.render_hooks))
-            .map(|user| {
-                let (hooks, slugs) = (self.0.assets.render_hooks.clone(), self.0.resource_slugs.clone());
-                inertia::optional(async move || render_hook::props(&hooks, &slugs, &user).await)
-            });
+        // The hooks' props for the user on the page, computed once its handler has named its component, resource and
+        // record.
+        let hook_props = |above_content: bool| {
+            let user = member
+                .clone()
+                .filter(|_| render_hook::computes_props(&self.0.assets.render_hooks, above_content))?;
+            let (hooks, slugs) = (self.0.assets.render_hooks.clone(), self.0.resource_slugs.clone());
+            Some(async move || render_hook::props(&hooks, &slugs, &user, above_content).await)
+        };
+        let page_hook_props = hook_props(true).map(inertia::lazy);
+        let render_hook_props = hook_props(false).map(inertia::optional);
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
         let live_count = match (&member, &panel_user) {
             (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
@@ -296,8 +299,11 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         if let Some(badges) = badges {
             props = props.with("navigationBadges", badges);
         }
-        if let Some(hook_props) = hook_props {
-            props = props.with("renderHookProps", hook_props);
+        if let Some(page_hook_props) = page_hook_props {
+            props = props.with("pageHookProps", page_hook_props);
+        }
+        if let Some(render_hook_props) = render_hook_props {
+            props = props.with("renderHookProps", render_hook_props);
         }
         if let Some(queued_runs) = queued_runs {
             props = props.with("queuedRuns", queued_runs);

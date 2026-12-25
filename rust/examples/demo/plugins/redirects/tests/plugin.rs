@@ -263,8 +263,8 @@ async fn the_banner_of_a_posts_edit_page_lists_its_own_old_links(app: Applicatio
         .find(|hook| hook["component"] == "RedirectsNotice")
         .expect("the writer gets the banner");
     let key = banner["propsKey"].as_str().expect("its props' key").to_owned();
-    edit.reload_only(&["renderHookProps"]).await.equals(
-        &format!("renderHookProps.{key}"),
+    edit.equals(
+        &format!("pageHookProps.{key}"),
         json!({
             "postPath": "/posts/",
             "oldLinks": ["/posts/rust-in-2026"],

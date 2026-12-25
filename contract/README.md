@@ -51,7 +51,7 @@ Data stays open where the application or Inertia decides it:
 
 - `OpenComponent`, `OpenColumn` and `OpenFilter` take the registered names of plugins with any props. A custom field, entry, layout or column can't take the name of a built-in component or column, nor a custom or plugin filter that of a built-in filter.
 - The host's `<name>.schema.json` defines the props of its custom field, entry, layout, column or filter. A custom page brings its own props.
-- `ResourceRecord` holds a model's attributes. A stat's value, an option form's record, a block preview's configuration, the values of `renderHookProps` and an action's `data` are the host's too.
+- `ResourceRecord` holds a model's attributes. A stat's value, an option form's record, a block preview's configuration, the values of `pageHookProps` and `renderHookProps` and an action's `data` are the host's too.
 - Inertia may add properties beside `component`, `props` and `url` on the page object.
 
 ### Distinguish omission from null

@@ -61,7 +61,7 @@ use LogicException;
 final readonly class SharedPanel implements ProvidesInertiaProperties
 {
     /** What a page reloads by itself, whatever the page. */
-    public const array RELOADED = ['navigationBadges', 'unreadDatabaseNotificationsCount', 'databaseNotifications', 'queuedRuns', 'renderHookProps'];
+    public const array RELOADED = ['navigationBadges', 'unreadDatabaseNotificationsCount', 'databaseNotifications', 'queuedRuns', 'pageHookProps', 'renderHookProps'];
 
     public function __construct(
         private PanelDefinition $panel,
@@ -157,7 +157,8 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
         return [
             'navigationBadges' => LivePages::live(Inertia::optional($this->navigationBadges(...)), $isMember ? $this->live->ofNavigation() : []),
-            ...($this->hooks->computesProps() ? ['renderHookProps' => Inertia::optional(fn (): Map => $isMember ? $this->hooks->props($context->request, $user) : new Map)] : []),
+            ...($isMember && $this->hooks->computesProps(aboveContent: true) ? ['pageHookProps' => fn (): Map => $this->hooks->props($context, $user, aboveContent: true)] : []),
+            ...($this->hooks->computesProps(aboveContent: false) ? ['renderHookProps' => Inertia::optional(fn (): Map => $isMember ? $this->hooks->props($context, $user, aboveContent: false) : new Map)] : []),
             ...($isMember && $this->panel->notifications->isStored ? [
                 'unreadDatabaseNotificationsCount' => LivePages::live(fn (): ?int => $this->notifications->unread($user), $this->live->ofUser($user, BroadcastEvent::HalogenNotification), null),
                 'databaseNotifications' => $this->notifications->page($user, $context->request),
