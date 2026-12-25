@@ -248,7 +248,7 @@ These names belong to the columns and rows of a table:
 |---|---|
 | `TextColumn`, `searchable`, `sortable` | :rust[`TextColumn`, `searchable`, `sortable`]:go[`NewTextColumn`, `Searchable`, `Sortable`]:php[`TextColumn`, `searchable`, `sortable`] |
 | `TextColumn::make('customer.name')` | :rust[`TextColumn::relationship`]:go[`NewRelationshipTextColumn`]:php[`TextColumn::relationship`] |
-| `badge`, `color`, `icon` | :rust[`badge`, `labels`, `colors`, `icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
+| `badge`, `color`, `icon` | :rust[`badge`, `enum_labels`, `enum_colors`, `enum_icons`, `icon_with`]:go[`Badge`, `EnumLabels`, `EnumColors`, `EnumIcons`, `IconFunc`]:php[`badge`, `TextColumn::enum`, `colors`, `icons`, `iconUsing`] |
 | `money`, `dateTime`, `since` | :rust[`money("USD")`, `date_time`, `since`]:go[`Money("USD")`, `DateTime`, `Since`]:php[`money('USD')`, `dateTime`, `since`] |
 | `counts` | :rust[`TextColumn::count`]:go[`NewCountTextColumn`]:php[`TextColumn::count`] |
 | `color`, `description` | :rust[`color_with`, `description_with`]:go[`ColorFunc`, `DescriptionFunc`]:php[`colorUsing`, `description`, `descriptionUsing`] |

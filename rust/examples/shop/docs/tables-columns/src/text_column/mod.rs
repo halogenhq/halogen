@@ -398,7 +398,6 @@ pub mod color_2 {
 
 pub mod icon_2 {
     //#region tables/text-column/31
-    use halogen::HasIcon;
     use halogen::table::*;
 
     use crate::models::*;
@@ -407,7 +406,7 @@ pub mod icon_2 {
         table.columns([TextColumn::new(Order::status)
             .badge()
             .enum_labels()
-            .icons(OrderStatus::icons())])
+            .enum_icons()])
     }
     //#endregion tables/text-column/31
 }

@@ -1,3 +1,3 @@
 kind: Added
-body: 'Give each value of a text column an icon with `icons` (`Icons` or `EnumIcons` in Go). It shows in the value''s badge, or before the text.'
+body: 'Give each value of a text column an icon with `icons` (`Icons` in Go), or an enum''s own with `enum_icons` in Rust and `EnumIcons` in Go. It shows in the value''s badge, or before the text.'
 time: 2026-12-26T14:30:00.000000+07:00

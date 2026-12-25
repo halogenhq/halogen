@@ -173,7 +173,7 @@ To give each value an icon of its own, use :rust[`icons`]:go[`Icons`]:php[`icons
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/31]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-If your enum implements `HasIcon`, `OrderStatus::icons()` returns the icon of each variant, as here. You may also pass pairs, such as `[(OrderStatus::Shipped, Icon::Truck)]`.
+The `enum_icons` method reads the icon of each variant, so your enum must derive `HasIcon`. For a single value, pass a pair such as `(OrderStatus::Shipped, Icon::Truck)` to `icons`.
 :::
 
 :::go
@@ -670,7 +670,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Labels | `labels`, `enum_labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
 | Colors | `color`, `colors`, `enum_colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
-| Icon | `icon`, `icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
+| Icon | `icon`, `icons`, `enum_icons`, `icon_with` | `Icon`, `Icons`, `EnumIcons`, `ValueIcon`, `IconFunc` | `icon`, `icons`, `iconUsing` | Use one icon, an icon per value or a function. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |
 | Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |
