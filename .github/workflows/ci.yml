@@ -132,6 +132,7 @@ jobs:
                 - 'packages/core/**'
                 - 'package-lock.json'
               - 'packages/react/**'
+              - 'plugins/*/{ui,rust}/**'
               - 'examples/forge/!(frontend)/**'
               - 'examples/forge/frontend/{*,react/**}'
               - 'rust/examples/demo/{database,plugins,public,resources,src,themes}/**'
