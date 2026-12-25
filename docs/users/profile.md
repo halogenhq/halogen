@@ -15,7 +15,7 @@ api:
 
 ## Introduction
 
-A profile is the page where users edit their own account. You decide what it shows. Generate one with this command:
+A profile is the page where users edit their own account. You decide what it shows. Create one with this command:
 
 :::rust
 ```shell
@@ -35,7 +35,7 @@ php artisan make:halogen-page Profile --profile
 ```
 :::
 
-It is a [page with a form](../panels/custom-pages.md). :rust[`mount`]:go[`MountFunc`]:php[`mount`] fills the form for the user who is logged in, and :rust[`submit`]:go[`SubmitFunc`]:php[`submit`] saves it when they press the button. This one edits their name:
+It is a [page with a form](../panels/custom-pages.md). :rust[`mount`]:go[`MountFunc`]:php[`mount`] fills the form for the user who is logged in, and :rust[`submit`]:go[`SubmitFunc`]:php[`submit`] saves it. This one edits their name:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/profile-page]{meta='title="src/admin/pages/profile.rs" preview="A profile form with one Name field holding Olivia Martin."'}
 
@@ -55,27 +55,21 @@ Pass it to the panel's :rust[`profile`]:go[`Profile`]:php[`profile`] method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Your form is one card, with its button at the foot. Below it, Halogen adds the sections that you don't have to write. Every profile has one to change the password. :rust[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:go[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.]:php[[Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on.] Links at the top of the page lead to each section, yours included.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password. [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. Links at the top of the page lead to each section.
 
-:::rust
-If your users connect scripts or AI clients, you may also add `AiAccess` to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
-:::
-
-:::go
-If your users connect scripts or AI clients, you may also add `form.NewAIAccess` to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
-:::
+If your users connect scripts or AI clients, you may also add :rust[`AiAccess`]:go[`form.NewAIAccess`]:php[`AiAccess::make`] to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 
 ## Changing the password
 
-The "Update password" section asks for the current password once and for the new one twice. It has its own button, which sends a `PUT` request to `/admin/password`, so it doesn't save the rest of the profile. Saving it logs the user out of their other devices.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.]
+In the "Update password" section, a user types their current password once and the one they want twice. The section has its own button, so it doesn't save the rest of the profile. The button sends a `PUT` request to `/admin/password`.
 
-Their access tokens and connected apps keep working. Only a [password reset](password-reset.md#access-tokens-and-connected-apps) ends those.
+Changing the password logs the user out of their other devices.:php[ Pages outside the panel do the same if they use Laravel's `AuthenticateSession` middleware.] Their access tokens and connected apps keep working. Only a [password reset](password-reset.md#access-tokens-and-connected-apps) ends those.
 
-A user may try five times a minute. This stops someone at an unlocked computer from guessing the password.
+A user may try five times a minute, so nobody can guess the password at an unlocked computer.
 
 ## Asking for the current password
 
-Some fields of your form may deserve the same care, such as the email address. Add a password field and call :rust[`current_password`]:go[`CurrentPassword`]:php[`currentPassword`] on it. Halogen then compares what the user types with their password:
+You may ask for the password before some fields of your form change, such as the email address. Add a password field and call :rust[`current_password`]:go[`CurrentPassword`]:php[`currentPassword`] on it. Halogen then compares what the user types with their password:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs" preview="A profile form with Name holding Olivia Martin, Email holding admin@example.com and an empty Current password field with the hint Required to change your email"'}
 
@@ -85,14 +79,14 @@ Some fields of your form may deserve the same care, such as the email address. A
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/Email/ProfileData.php#users-and-access/profile/2]{meta='title="app/Admin/Pages/ProfileData.php"'}
 
-An empty field isn't checked. The sample asks for the password :rust[itself]:go[itself]:php[with `requiredWhen`] when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
+Halogen doesn't check an empty field. The sample asks for the password :rust[itself]:go[itself]:php[with `requiredWhen`] when the address changes, so a user who only edits their name can leave it empty. These checks share the five tries a minute with the password section.
 
 :::php
-To check a password in code of your own, use Laravel's `current_password` validation rule.
+To check a password in your own code, use Laravel's `current_password` validation rule.
 :::
 
 :::rust
-To check a password in code of your own, call `check_current_password`. A wrong one comes back as an error for the `current_password` field, so the order below stays as it is:
+To check a password in your own code, call `check_current_password`. A wrong password comes back as an error for the `current_password` field, and the order in this example isn't changed:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/own-code]{meta='title="src/orders.rs"'}
 :::
@@ -109,18 +103,18 @@ The sample above doesn't save the address at once. It calls :rust[`request_email
 
 Halogen sends two emails from the queue, so [run a worker](../production/queues-and-files.md):
 
-- The new address gets a link that confirms the change. It works for one hour, and only for the user who asked.
-- The old address gets a link that cancels the change, or undoes it. It works for 24 hours, without logging in. If someone else took over the account, its owner can still stop them.
+- The address that the user asked for gets a link that confirms the change. It works for one hour, and only for the user who asked.
+- The old address gets a link that cancels the change, or undoes it. It works for 24 hours, without logging in. If someone else asked for the change, the owner of the account can take the old address back.
 
-A user may ask for two changes a minute. The links together may be opened six times a minute for one user, and six times from one network. :rust[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:go[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
+A user may ask for two changes a minute. The links may be opened six times a minute for one user, and six times from one network. :rust[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:go[Check that nobody else has the address before you ask, as the sample does, and keep a unique index on the column.]:php[Keep a unique index on the column. If a colleague already has the address, the request gets the same answer and the link then says that it has expired, so nobody learns who has an account.]
 
 :::php
-`EmailChange::request` checks that the user has just typed their password in the form, as in the sample. If they haven't, it asks for a [recent confirmation](#password-confirmation). It writes nothing itself. Halogen saves the address together with the time it was verified once the link is opened, so your user model needs no method for it.
+`EmailChange::request` needs the password that the user has just typed in the form, as in the sample. If it isn't there, Halogen asks for a [recent confirmation](#password-confirmation). Once the user opens the link, Halogen saves the address and the time it was verified, so your user model needs no method for it.
 
-The mails are the `EmailChangeLink` and `EmailChangeNotice` notifications in `Halogen\Accounts`. To write your own, pass a closure to their `toMailUsing` method.
+The emails are the `EmailChangeLink` and `EmailChangeNotice` notifications in `Halogen\Accounts`. To write your own, pass a closure to their `toMailUsing` method.
 :::
 
-:rust[Your user model saves the address. ]:go[Your user model saves the address. ]:rust[Implement `HasEmailChangeVerification`. Halogen calls `change_email` when either link changes the address. It calls `find_for_email_change` for the link to the old address, which works without a login:]:go[Implement `accounts.HasEmailChangeVerification` with a `ChangeEmail` method, which Halogen calls when either link changes the address:]
+:rust[Your user model saves the address. Implement `HasEmailChangeVerification`. Halogen calls `change_email` when either link changes the address. It calls `find_for_email_change` for the link to the old address, which works without a login:]:go[Your user model saves the address. Implement `accounts.HasEmailChangeVerification` with a `ChangeEmail` method, which Halogen calls when either link changes the address:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/email-change-2]{meta='title="src/models/user.rs"'}
 
@@ -148,7 +142,7 @@ Halogen dispatches `EmailChangeRequested`, `EmailChanged` and `EmailChangeRevert
 
 ## Asking for the password before an action [#password-confirmation]
 
-For something that can't be undone, :rust[`requires_confirmation`]:go[`RequiresConfirmation`]:php[`requiresConfirmation`] may not be enough. It asks whether to go on, but someone else could be sitting at the computer. To require a recent identity check before the action runs, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`]:
+Before something that can't be undone, you may want to be sure who is at the computer. :rust[`requires_confirmation`]:go[`RequiresConfirmation`]:php[`requiresConfirmation`] only asks whether to go on. To make the user prove who they are, call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/password-confirmation-1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265, saying The order will be marked as cancelled, with Cancel and red Cancel order buttons."'}
 
@@ -156,10 +150,10 @@ For something that can't be undone, :rust[`requires_confirmation`]:go[`RequiresC
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/CancelOrder.php#users-and-access/profile/password-confirmation-1]{meta='title="app/Admin/Actions/CancelOrder.php"'}
 
-Halogen checks the action's policy first. The user presses the button, goes to `/admin/confirm-password`, enters their password and returns to the page they came from. If they ran the action from a row of the list, it opens again. They press the button once more, because Halogen doesn't repeat the request for them. A JSON request gets a `423`.
+Halogen checks the action's policy first. The user then goes to `/admin/confirm-password`, enters their password and returns to the page they came from. If they ran the action from a row of the list, it opens again. They press the button once more, because Halogen doesn't repeat the request for them. A JSON request gets a `423`.
 
 :::go
-To protect code of your own, call `accounts.RequirePasswordConfirmation` and return its error. The user goes to the same page:
+To protect your own code, call `accounts.RequirePasswordConfirmation` and return its error. The user goes to the same page:
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/owncode/cancel_order.go#users-and-access/profile/own-code]{meta='title="handlers/cancel_order.go"'}
 
@@ -168,7 +162,6 @@ Outside a panel, the answer is a `423`.
 
 ### What counts as a confirmation
 
-:::rust
 Halogen asks each user for the strongest proof they have:
 
 - A user with a [second factor](multi-factor-authentication.md) uses it.
@@ -176,33 +169,12 @@ Halogen asks each user for the strongest proof they have:
 - A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
 
 "Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
-:::
-
-:::go
-Halogen asks each user for the strongest proof they have:
-
-- A user with a [second factor](multi-factor-authentication.md) uses it.
-- A user without one enters their password.
-- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
-
-"Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
-:::
-
-:::php
-Halogen asks each user for the strongest proof they have:
-
-- A user with a [second factor](multi-factor-authentication.md) uses it.
-- A user without one enters their password.
-- A user with neither, such as one who came through [social login](social-login.md), needs a recent login.
-
-"Remember me" doesn't count as a login here. Neither does [impersonating](impersonation.md) the user.
-:::
 
 A user may try five times a minute from one network, and 20 times in ten minutes from all networks together. A right answer clears both counts. Wrong answers also count for the network as a whole. This count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
 
 ### Changing how long it lasts
 
-After a confirmation, Halogen doesn't ask that user again for three hours in the same session. You may change that using :rust[`password_confirmation`]:go[`PasswordConfirmation`]:php[`passwordConfirmation`] on the panel:php[, or for the whole application with `password_timeout` in `config/auth.php`]. Here it lasts 15 minutes:
+By default, a confirmation lasts three hours in the same session. You may change that using :rust[`password_confirmation`]:go[`PasswordConfirmation`]:php[`passwordConfirmation`] on the panel:php[, or for the whole application with `password_timeout` in `config/auth.php`]. Here it lasts 15 minutes:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/password-confirmation-2]{meta='title="src/admin/mod.rs"'}
 
@@ -210,7 +182,7 @@ After a confirmation, Halogen doesn't ask that user again for three hours in the
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/profile/password-confirmation-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Your application doesn't start with less than one second. A confirmation would be over before the action could run.
+The shortest time is one second. :rust[With less, your application doesn't start.]:go[With less, your application doesn't start.]:php[With less, the method throws an exception.]
 
 ### Testing a confirmation
 
@@ -232,7 +204,9 @@ You may let users delete their own account from their profile using :rust[`accou
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/profile/account-deletion]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The profile then has a "Delete account" section. Its button asks "Delete your account?" and for a [confirmation of who they are](#what-counts-as-a-confirmation). Afterwards the user is logged out and returns to the login page. This needs a profile, or your application doesn't start.
+The profile then has a "Delete account" section. Before it deletes anything, Halogen asks "Delete your account?" and for a [confirmation of who they are](#what-counts-as-a-confirmation). Afterwards the user is logged out and returns to the login page.
+
+The panel needs a profile for this. :rust[Without one, your application doesn't start.]:go[Without one, your application doesn't start.]:php[Without one, the panel shows an error.]
 
 ::::rust
 Your user model does the deleting. Implement `HasAccountDeletion`:
@@ -241,8 +215,10 @@ Your user model does the deleting. Implement `HasAccountDeletion`:
 ::::
 
 :::warning
-Deleting a user also deletes every record whose foreign key cascades. :rust[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications. ]:go[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications. ]Check your own tables before you turn this on.:php[ If a foreign key refuses the deletion, the account stays and the user reads that it is still in use.]
+Deleting a user also deletes every record whose foreign key cascades. :rust[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications.]:go[Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications.]:php[Among Halogen's own tables, that is their conversations, saved screens and saved views.] Check your own tables before you turn this on.
 :::
+
+If a foreign key refuses the deletion, the account stays and the user reads that it is still in use.
 
 ### Choosing who may delete their account
 
@@ -256,7 +232,7 @@ Use :rust[`account_deletion_for`]:go[`AccountDeletionFor`]:php[`accountDeletionF
 
 ::include[../../php/examples/shop/docs/app/Users/Profile/UserPolicy.php#users-and-access/profile/delete-account-panel]{meta='title="app/Policies/UserPolicy.php"'}
 
-A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`.:rust[ So does anyone who is impersonating another user.]:go[ So does anyone who is impersonating another user.]:php[ So does anyone who is impersonating another user.]
+A user who may not delete their account sees your reason in place of the button. If they send the request anyway, they get a `403`. So does anyone who is impersonating another user.
 
 ### Cleaning up first
 
@@ -268,7 +244,7 @@ You may want to keep what the user worked on. :rust[Do it in `delete_account`, b
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/profile/hand-over-orders]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Everything runs in one database transaction. If your code :rust[returns an error]:go[returns an error]:php[throws an exception], the account stays and so do the orders. That is also what happens here when there is no other admin.
+Everything runs in one database transaction. If your code :rust[returns an error]:go[returns an error]:php[throws an exception], the account stays and so do the orders. That also happens here when there is no other admin.
 
 :rust[Halogen dispatches `halogen::events::AccountDeleted` in the same transaction.]:go[Halogen dispatches `accounts.AccountDeleted` in the same transaction.]:php[Halogen dispatches `Halogen\Events\AccountDeleted` once the account is gone.]
 
@@ -294,4 +270,4 @@ You use these on the form, on an action, on your user model or in your own code:
 | Address change | `change_email`, `find_for_email_change` | `ChangeEmail` | | Save the confirmed address. |
 | Action | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask for the password before an action. |
 | Own code | None | `accounts.RequirePasswordConfirmation` | | Ask for the password in a page or a handler. |
-| Access tokens | `AiAccess` | `form.NewAIAccess` | | List the user's tokens and AI clients. |
+| Access tokens | `AiAccess` | `form.NewAIAccess` | `AiAccess` | List the user's tokens and AI clients. |

@@ -23,27 +23,17 @@ Every panel has a login page at `/login` under its own address, such as `/admin/
 
 ::include[../../php/examples/shop/docs/app/Users/AdminPanelProvider.php#users-and-access/index/panel-access-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-By default, a guest who asks for a page of the panel sees the login page first. Once logged in, they land on the page they asked for. You may also [open some pages to guests](authorization.md#guest-access).
+A guest who asks for a page of the panel sees the login page first. Once logged in, they land on the page they asked for. You may also [open some pages to guests](authorization.md#guest-access).
 
-If the login fails, the page answers "Your login details are wrong. Check them and try again." It keeps the address and empties the password. The message is the same for a wrong password, an unknown address and someone your [access rule](index.md#panel-access) refuses.
+If the login fails, the form answers "Your login details are wrong. Check them and try again." The message is the same for a wrong password, an unknown address and someone whom your [access rule](index.md#panel-access) refuses.
 
-The form works before the page has finished loading its JavaScript. Password managers can fill it in, because its fields have the autocomplete values `username` and `current-password`.
+Password managers can fill in the form, and it works before the page's JavaScript has loaded.
 
-:::rust
-Links appear on the page as you add features. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
-:::
-
-:::go
-Links appear on the page as you add features. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
-:::
-
-:::php
-Links appear on the page as you add features. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
-:::
+As you add features, their links appear on the page. [Password Reset](password-reset.md) adds "Forgot password?", [Registration](registration.md) adds "Sign up", and [Social Login](social-login.md) adds a button for each provider.
 
 ## Logging in with a username
 
-By default, users log in with their email address. If your team uses something shorter, choose another column. Add it to your users table in a migration, as in :rust[`table.string("username").unique()`]:go[`table.String("username").Unique()`]:php[`$table->string('username')->unique()`], because each login must name one user.:go[ Your user model needs the field too, as in `Username string`.]
+By default, users log in with their email address. If your team uses something shorter, choose another column. Each login must name one user, so make the column unique in its migration, as in :rust[`table.string("username").unique()`]:go[`table.String("username").Unique()`]:php[`$table->string('username')->unique()`].:go[ Your user model needs the field too, as in `Username string`.]
 
 :rust[Mark its field with `#[auth(username)]` on your user model:]:go[Name it with the panel's `LoginField` method:]:php[Name it with the panel's `loginField` method:]
 
@@ -53,14 +43,14 @@ By default, users log in with their email address. If your team uses something s
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/login-field]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The form then shows a "Username" field.:rust[ The attribute sets the model's `Authenticatable::LOGIN_FIELD`, which Halogen reads.]
+The form then shows a "Username" field.
 
 :::go
 If the rest of your application logs users in by that column too, also set `Username` on the `auth.Session` in `bootstrap/app.go`.
 :::
 
 :::php
-A [registration page](registration.md) of the panel needs the field too, or your application doesn't start. The `make:halogen-user` command asks for the username of each user it creates.
+If your panel has a [registration page](registration.md), add the field there too. Without it, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on. The `make:halogen-user` command asks for the username of each user it creates.
 :::
 
 ## Staying logged in
@@ -79,7 +69,9 @@ Set `RememberFor` on `auth.Session` in `bootstrap/app.go`, as in `RememberFor: 3
 Set `remember` on your guard in `config/auth.php`, in minutes. For example, `'remember' => 43200` keeps a user logged in for 30 days.
 :::
 
-:rust[Remembering a user doesn't skip their [second factor](multi-factor-authentication.md). ]:go[Remembering a user doesn't skip their [second factor](multi-factor-authentication.md). ]To leave, they choose "Log out" in the user menu, which sends a `POST` request to `/admin/logout`.
+"Remember me" doesn't skip the user's [second factor](multi-factor-authentication.md) when they come back.
+
+To leave, a user chooses "Log out" in the user menu, which sends a `POST` request to `/admin/logout`.
 
 ## Hiding what is typed
 
@@ -91,14 +83,16 @@ A button in the password field shows the password as it is typed. If your team w
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/without-revealable-passwords]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The setting covers every password field that Halogen adds: login, registration, password reset and the password section of the profile.
+This covers every password field that Halogen adds: on the login, registration and password reset pages, and in the password section of the profile.
 
 ## Limiting failed logins [#limit-failed-logins]
 
-Halogen slows down anyone who guesses passwords. It counts failed logins in two ways, and each allows five a minute:
+Halogen slows down anyone who guesses passwords. It counts failed logins in two ways, and allows five a minute for each:
 
-- For one login on one network. This limit is fixed. Capital letters, accents, and spaces before or after don't make it a different login.
-- For one network, whatever the login. If your whole warehouse shares a connection, you may raise this one.
+- **One login from one network.** You can't change this limit. Capital letters, accents, and spaces before or after don't make it a different login.
+- **One network, whatever the login.** If your whole warehouse shares a connection, you may raise this one.
+
+A network is one IPv4 address, or one `/64` block of IPv6 addresses.
 
 Use :rust[`login_rate_limit`]:go[`LoginRateLimit`]:php[`loginRateLimit`] to change the second limit. Here a network may fail ten times a minute:
 
@@ -108,9 +102,7 @@ Use :rust[`login_rate_limit`]:go[`LoginRateLimit`]:php[`loginRateLimit`] to chan
 
 ::include[../../php/examples/shop/docs/app/Users/Login/AdminPanelProvider.php#users-and-access/login/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Over the limit, the form says how many seconds are left. Even the right password has to wait. A successful login clears the count of that login, but the network keeps its own.:rust[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.]:go[ A refused [passkey](multi-factor-authentication.md) counts for the network alone, because it names no login.]
-
-A network is one IPv4 address, or one `/64` block of IPv6 addresses.
+Over the limit, the form says how many seconds to wait, and even the right password is refused until then. A successful login clears the count of that login, and leaves the failures of the network.:rust[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]:go[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]:php[ A refused [passkey](multi-factor-authentication.md) only counts for the network, because it names no login.]
 
 :::warning
 Behind a load balancer, all your users may seem to share one address, and one of them can lock out the others. Tell your application which proxies to trust, so that :rust[`request.ip()`]:go[`r.IP()`]:php[`$request->ip()`] gives the address of the user.
@@ -118,39 +110,25 @@ Behind a load balancer, all your users may seem to share one address, and one of
 
 ## Making every login take as long [#make-every-attempt-take-as-long]
 
-Checking a password takes time. If unknown addresses were answered faster, a stranger could tell which ones have an account. To avoid this, an answer that depends on the password takes at least 500 milliseconds.
+Checking a password takes time. If the panel answered faster for an unknown address, a stranger could tell which ones have an account. This is why an answer that depends on the account takes at least 500 milliseconds.
+
+If your server needs longer to check a password, raise the time using :rust[`timebox`]:go[`Timebox`]:php[`timebox`, in milliseconds]:
 
 :::rust
-If your server needs longer to check a password, raise the time using `timebox`:
-
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/2]{meta='title="src/admin/mod.rs"'}
 :::
 
 :::go
-If your server needs longer to check a password, raise the time using `Timebox`:
-
 ::include[../../go/examples/shop/docs/users-and-access/login/timebox/panel.go#users-and-access/login/2]{meta='title="admin/panel.go"'}
 :::
 
 :::php
-If your server needs longer to check a password, raise the time using `timebox`, in milliseconds:
-
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 :::
 
-:::rust
-Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can and logs a warning. Your application doesn't start with less than one millisecond.
-:::
+Choose a time longer than your slowest login. A login that takes longer is answered as soon as it is ready:rust[, and logs a warning]:go[, and logs a warning]. :rust[Your application doesn't start with less than one millisecond.]:go[Your application doesn't start with less than one millisecond.]:php[With less than one millisecond, the method throws an exception.]
 
-:::go
-Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can and logs a warning. Your application doesn't start with less than one millisecond.
-:::
-
-:::php
-Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can. Your application doesn't start with less than one millisecond.
-:::
-
-:rust[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]:go[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]:php[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]An attempt over the limit is answered right away, and so is a login form with a missing or invalid field.
+The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md).
 
 ## Changing the login form
 
@@ -178,11 +156,11 @@ You may also place the fields one by one. This form puts the address and the pas
 
 ::include[../../php/examples/shop/docs/app/Users/Login/Arrange/TeamLogin.php#users-and-access/login/customize-auth-pages-3]{meta='title="app/Admin/Pages/TeamLogin.php"'}
 
-Every form needs the login and the password. If one is missing, your application doesn't start and tells you which. You may leave out "Remember me". :rust[By default, the form has one column.]:go[By default, the form has one column.]:php[Give the form one column with `columns(1)`, since the page is narrow.]
+Every form needs the login and the password. If one is missing, :rust[your application doesn't start]:go[your application doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on]. The message says which. You may leave out "Remember me". :rust[By default, the form has one column.]:go[By default, the form has one column.]:php[Give the form one column with `columns(1)`, since the page is narrow.]
 
 ### Asking for something else
 
-Your form may hold fields of its own. :rust[Declare them in a type, then add them beside the panel's fields.]:go[Declare them in a type, then add them beside the panel's fields.]:php[Name each one with `$columns->input()`, beside the panel's fields.] Here each user confirms that the account is theirs, and :rust[`accepted`]:go[`Accepted`]:php[`accepted`] refuses the login until they check the box:
+You may also ask for something of your own. :rust[Declare your fields in a type, then add them beside the panel's fields.]:go[Declare your fields in a type, then add them beside the panel's fields.]:php[Name each field with `$columns->input()`, beside the panel's fields.] Here each user confirms that the account is theirs, and :rust[`accepted`]:go[`Accepted`]:php[`accepted`] refuses the login until they check the box:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/customize-auth-pages-5]{meta='title="src/admin/login.rs" preview="The login form with a second checkbox below Remember me, labelled I am using my own team account."'}
 
@@ -190,7 +168,7 @@ Your form may hold fields of its own. :rust[Declare them in a type, then add the
 
 ::include[../../php/examples/shop/docs/app/Users/Login/Acknowledge/TeamLogin.php#users-and-access/login/customize-auth-pages-5]{meta='title="app/Admin/Pages/TeamLogin.php"'}
 
-Halogen validates your fields together with its own. Don't name a field `password`, `remember` or :rust[like the login column]:go[like the login column]:php[like the login column], because the panel uses these names.
+Don't name a field `password`, `remember` or like the login column, because the panel uses these names.
 
 ### Checking the request first
 
@@ -202,7 +180,7 @@ You may refuse a login before Halogen looks at the password. Use :rust[the trait
 
 ::include[../../php/examples/shop/docs/app/Users/Login/Network/TeamLogin.php#users-and-access/login/customize-auth-pages-4]{meta='title="app/Admin/Pages/TeamLogin.php"'}
 
-This check runs once the fields are valid. :rust[Its first argument holds the values of your own fields.]:go[Its second argument holds the values of your own fields.]:php[Its request holds the values of your own fields.] Each refusal counts as a failed login.
+This check runs once the fields are valid. :rust[Its first argument holds the values of your own fields.]:go[Its second argument holds the values of your own fields.]:php[Read the values of your own fields from the request.] Each refusal counts as a failed login.
 
 If you need to change what the user typed, call :rust[`dehydrate_state_with`]:go[`DehydrateStateFunc`]:php[`dehydrateStateUsing`] on the login field. Halogen looks for the account with the changed value.
 
@@ -223,9 +201,7 @@ When your page has checked who the user is, log them in. Then call `record_login
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/record-login]{meta='title="src/http.rs"'}
 
-`record_login` notes the time of the login. The panel uses it when a user without a password has to [confirm it's them](profile.md#what-counts-as-a-confirmation).
-
-Your access rule, email verification and second factors still apply. A panel without its login page can't offer [social login](social-login.md) or passkeys on it.
+`record_login` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 ::::
 
 ::::go
@@ -233,18 +209,20 @@ When your page has checked who the user is, log them in. Then call `accounts.Rec
 
 ::include[../../go/examples/shop/docs/users-and-access/login/own/enter.go#users-and-access/login/record-login]{meta='title="handlers/login.go"'}
 
-`accounts.RecordLogin` notes the time of the login. The panel uses it when a user without a password has to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`accounts.RecordLogin` notes the time of the login. A user without a password needs it when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
-Your access rule, email verification and second factors still apply. A panel without its login page can't offer [social login](social-login.md) or passkeys on it. You can't use `Login` and `WithoutLogin` on the same panel.
+You can't use `Login` and `WithoutLogin` on the same panel.
 ::::
 
 :::php
-When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for. Your access rule, [email verification](registration.md#email-verification) and second factors still apply. A panel without its login page can't offer [social login](social-login.md) or passkeys on it.
+When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for.
 :::
+
+Your access rule, [email verification](registration.md#email-verification) and second factors still apply. [Social login](social-login.md) and logging in with a passkey need the panel's own login page.
 
 ## Listening for logins
 
-:rust[Halogen dispatches an event when someone logs in or fails to, so you may keep a record or warn a user. You find them in `halogen::events`:]:go[Halogen dispatches an event when someone logs in or fails to, so you may keep a record or warn a user. You find them in the `halogen` package:]:php[The panel logs users in through your application's guard. You may keep a record or warn a user with Laravel's own events, which are in `Illuminate\Auth\Events`:]
+You may keep a record of logins, or warn a user about one, by listening for an event. :rust[Halogen's own are in `halogen::events`:]:go[Halogen's own are in the `halogen` package:]:php[The panel logs users in through your application's guard, so you listen for Laravel's own, in `Illuminate\Auth\Events`:]
 
 :::rust
 - `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back.
@@ -265,7 +243,7 @@ Signing up also logs the user in, but dispatches [`Registered`](registration.md#
 :::
 
 :::php
-- `Login` after a login. Its `remember` property says whether the user checked "Remember me".
+- `Login` after a login, once the user has passed any second factor. Its `remember` property says whether the user checked "Remember me".
 - `Logout` after they leave.
 - `Failed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.

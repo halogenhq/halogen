@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-Once a user is in your panel, you decide what they may do there. Each resource has a policy, which answers one question for each operation. In this example, everyone may list the products, and only an admin may change them:
+Once a user is in your panel, you decide what they may do there. Each resource has a policy, with one method for each operation. In this example, everyone may list the products, and only an admin may change them:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/1]{meta='title="src/models/product.rs"'}
 
@@ -19,7 +19,7 @@ Once a user is in your panel, you decide what they may do there. Each resource h
 
 ::include[../../php/examples/shop/docs/app/Policies/ProductPolicy.php#users-and-access/authorization/1]{meta='title="app/Policies/ProductPolicy.php"'}
 
-:rust[You pass the policy to the resource, with `policy = ProductPolicy`.]:go[You pass the policy to the resource, with the `Policy` method.]:php[Laravel finds the policy by the name of the model, so you don't have to register it.] Halogen then hides the buttons that a user may not press. It asks the policy again on the server, so nobody gets around it by sending the request themselves.
+:rust[You pass the policy to the resource, with `policy = ProductPolicy`.]:go[You pass the policy to the resource, with the `Policy` method.]:php[Laravel finds the policy by the name of the model, so you don't have to register it.] Halogen then hides the buttons that a user may not press. It asks the policy again on the server, so sending the request by hand is refused too.
 
 The answer may change while a user is working. If they lose the right to edit while a form is open, the save fails.
 
@@ -44,11 +44,11 @@ Some answers depend on the record. :rust[For example, an order may only ship whi
 ::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/authorization/authorization-1]{meta='title="app/Policies/OrderPolicy.php"'}
 
 :::rust
-The last question, `ship`, is one of your own. Ask it from the `authorize` method of the [action](../actions/index.md) that ships the order.
+The last method, `ship`, isn't one that Halogen knows. You call it from the `authorize` method of the [action](../actions/index.md) that ships the order.
 :::
 
 :::go
-The last question, `ShipOrder`, is one of your own. Ask it from the `Authorize` method of the [action](../actions/index.md) that ships the order.
+`ShipOrder` isn't part of the policy, as Halogen doesn't know it. You call it from the `Authorize` method of the [action](../actions/index.md) that ships the order.
 :::
 
 When a user selects several records, such as ten orders to delete, Halogen checks each one. If your policy queries the database, it does so once for each record.
@@ -68,7 +68,7 @@ An ability returns `nil` to allow. For a plain yes or no, use `auth.Allow` with 
 :::
 
 :::php
-A policy method returns a `bool` or a `Response`, as in the rest of your application. A guest, or an ability that the policy doesn't have, is refused.
+A policy method returns a `bool` or a `Response`, as in the rest of your application. A guest is refused, and so is every operation that the policy has no method for.
 :::
 
 ## Limiting the records a user reaches [#scoping]
@@ -87,11 +87,11 @@ The list, the search, every page of a record and every save start from this quer
 
 A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.
 
-The scope also applies to selects. If another form picks a product, it only offers the products that the user may reach. Halogen checks this again on save, so nobody can send the ID of another one. For this, register the product resource in the same panel.
+The scope also applies to selects. If another form picks a product, it only offers the products that the user may reach. Halogen checks this again on save, so sending the ID of another product is refused. For this to work, register the product resource in the same panel.
 
 ### Using the scope in your own code [#reuse-the-scope-in-your-own-code]
 
-If you count or report on records yourself, start from the resource's :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] method. A query on the model would count the records that the user can't see:
+If you count or report on records yourself, start from the resource's :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] method. A query on the model would also count the records that the user can't see:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/scoping-2]{meta='title="src/admin/stock.rs"'}
 
@@ -101,7 +101,7 @@ If you count or report on records yourself, start from the resource's :rust[`sco
 
 If the resource belongs to a [tenant](tenancy.md), call this method inside the tenant's pages. It then only returns that tenant's records.
 
-This query ignores what the user searched or filtered on the list.:rust[ In a widget, you may use `Context::scope` for the scope and `table_query` for the list's filters. You may read about both on the [widgets page](../widgets/index.md).]:go[ In a widget, you may use `Context.Scope` for the scope and `TableQuery` for the list's filters. You may read about both on the [widgets page](../widgets/index.md).]
+This query ignores what the user searched or filtered on the list. In a widget, you may use :rust[`Context::scope`]:go[`Context.Scope`]:php[`Context::scope`] for the scope and :rust[`table_query`]:go[`TableQuery`]:php[`tableQuery`] for the list's filters, as the [widgets page](../widgets/index.md) shows.
 
 ## Limiting the fields [#field-authorization]
 
@@ -117,7 +117,7 @@ A user may read a customer without seeing their phone number. :rust[You may hide
 
 ::include[../../php/examples/shop/docs/app/Policies/CustomerPolicy.php#users-and-access/authorization/authorization-2]{meta='title="app/Policies/CustomerPolicy.php"'}
 
-The value never leaves the server, so the user can't find it in the page's source either. :rust[If the phone number is also a column of the table or an entry of the View page, call the same method there.]:go[If the phone number is also a column of the table or an entry of the View page, call the same method there.]:php[If the phone number is also a column of the table, call the same method there.]
+The value never leaves the server, so the user can't find it in the page's source either. If the phone number is also a column of the table or an entry of the View page, call the same method there.
 
 :::warning
 Other ways of hiding a field only change how the page looks. A column that disappears on a phone, or a field that depends on [another field](../forms/conditional-fields.md), still sends its value.
@@ -135,7 +135,7 @@ If a user may see a value but not change it, use the :rust[`editable_for`]:go[`E
 
 ::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/authorization/field-authorization-1]{meta='title="app/Policies/OrderPolicy.php"'}
 
-If the request changes a field that the user may not change, Halogen ignores that value. It isn't validated or saved, and on Create the field's default isn't saved either. The :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:php[`dehydratedWhenHidden`] method doesn't change this.
+If a request changes a field that the user may not change, Halogen ignores that value. It isn't validated or saved, and on the Create page the field's default isn't saved either. This stays so if you call :rust[`dehydrated_when_hidden`]:go[`DehydratedWhenHidden`]:php[`dehydratedWhenHidden`] on the field.
 
 ### Hiding several fields
 
@@ -159,7 +159,7 @@ Some values shouldn't come from the browser, such as the time an order was place
 
 ### Locking a whole form or table
 
-To stop every change to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`]:php[`formLocked`] method. It returns the reason, or :rust[`None`]:go[an empty string]:php[`null`] to leave the form open. :rust[The page on [editing records](../resources/editing-records.md) shows an example.]:go[The page on [editing records](../resources/editing-records.md) shows an example.]:php[The page on [conditional fields](../forms/conditional-fields.md#locking-the-whole-form) shows an example.] A save on a locked record gets a `409`. Deleting it and running its actions are still up to the policy.
+To stop edits to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`]:php[`formLocked`] method. It returns the reason, or :rust[`None`]:go[an empty string]:php[`null`] to leave the form open. :rust[The page on [editing records](../resources/editing-records.md) shows an example.]:go[The page on [editing records](../resources/editing-records.md) shows an example.]:php[The page on [conditional fields](../forms/conditional-fields.md#locking-the-whole-form) shows an example.] Saving a locked record gets a `409`. Your policy still decides who may delete it or run its actions.
 
 To let some users read a table without its actions, use the table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`] method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
 
@@ -173,7 +173,7 @@ A user may be allowed to edit an order, but not to choose every status. :rust[Yo
 
 ::include[../../php/examples/shop/docs/app/Authorization/Cancelling/OrderResource.php#users-and-access/authorization/2]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[These rules run after the field's own rules. The method also receives the saved order, or `None` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:go[These rules run after the field's own rules. The method also receives the saved order, or `nil` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:php[This is a Laravel closure rule. You may also pass a [rule](../forms/validation.md) object of your own, which can be used in several forms.]
+:rust[These rules run after the field's own rules. The method also receives the saved order, or `None` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:go[These rules run after the field's own rules. The method also receives the saved order, or `nil` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:php[This is a Laravel closure rule. To use the same rule in several forms, write a [rule](../forms/validation.md) object and pass that.]
 
 ## Reading and granting abilities [#list-the-abilities-that-the-panel-checks]
 
@@ -181,7 +181,7 @@ You may let an admin choose what each role may do, instead of writing it in the 
 
 ### Naming a check
 
-The checks of a policy already have names. :rust[A check of your own needs one too, such as who may see a cost. Name it with the `ability!` macro:]:go[A check of your own needs one too, such as who may see a cost. Name it with `ability.New`. If it needs the record, use `ability.NewRecord`, and pass it where a record is known, such as the `VisibleFor` method of a [record page](../resources/record-pages.md):]:php[A check of your own has one too, as it is a method of the policy. In this example, the cost shows to those whom `ProductPolicy::view_cost` allows:]
+The checks of a policy already have names. :rust[A check of your own needs one too, such as who may see a cost. Name it with the `ability!` macro:]:go[A check of your own needs one too, such as who may see a cost. Name it with `ability.New`. If it needs the record, use `ability.NewRecord`, and pass it where a record is known, such as the `VisibleFor` method of a [record page](../resources/record-pages.md):]:php[A check of your own has one too, as it is a method of the policy. In this example, only the users whom `ProductPolicy::view_cost` allows see the cost:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/named-ability]{meta='title="src/admin/resources/products.rs"'}
 
@@ -189,7 +189,7 @@ The checks of a policy already have names. :rust[A check of your own needs one t
 
 ::include[../../php/examples/shop/docs/app/Authorization/Named/ProductResource.php#users-and-access/authorization/named-ability]{meta='title="app/Admin/ProductResource.php"'}
 
-A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, the panel fails to boot.
+A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, :rust[the panel fails to boot]:go[the panel fails to boot]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 :::php
 The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `view-panel` is `Gate::view_panel`.
@@ -198,14 +198,14 @@ Some checks only have a name if the policy has the method. For example, the pane
 :::
 
 :::rust
-The macro takes the last two parts of the path. A function or a closure that you pass without it has no name, so a role can't grant it. The `policy` of a page gets its name from its path too, so write both parts, as in `StorePolicy::create`. On a custom page, its handlers and a dashboard, set the `OWNER` constant. An action already has one, such as `MarkAsShipped::authorize`.
+The macro takes the last two parts of the path. A function or a closure that you pass without it has no name, so a role can't grant it. The `policy` of a page gets its name from its path too, so write both parts, as in `StorePolicy::create`. On a custom page, its handlers and a dashboard, set the `OWNER` constant. An action already has a name, such as `MarkAsShipped::authorize`.
 :::
 
 :::go
-A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has one, such as `MarkAsShipped::authorize`.
+A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has a name, such as `MarkAsShipped::authorize`.
 :::
 
-Two different checks can't share a name. The panel fails to boot and tells you which ones do.
+Two different checks can't share a name. If they do, :rust[the panel fails to boot]:go[the panel fails to boot]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on]. The message says which ones.
 
 ### Listing the names
 
@@ -217,7 +217,7 @@ To build the page where an admin edits a role, you need every name. The :rust[pa
 
 ::include[../../php/examples/shop/docs/app/Authorization/AccessReport.php#users-and-access/authorization/3]{meta='title="app/Admin/AccessReport.php"'}
 
-A check that needs a record has no answer here, so :rust[`allows`]:go[`Allows`]:php[`allows`] returns :rust[`None`]:go[`nil`]:php[`null`]. It does the same for a check that this panel doesn't know.
+If a check needs a record, :rust[`allows`]:go[`Allows`]:php[`allows`] can't answer it and returns :rust[`None`]:go[`nil`]:php[`null`]. It does the same for a check that this panel doesn't know.
 
 Each item also says where it belongs: the panel, a resource or a page. Use :rust[`subject()`]:go[`Subject` and `Slug`]:php[`subject` and `slug`] to find what it protects, and :rust[`label()`]:go[`Label`]:php[`label`] to show its translated label. :rust[The `ability()` method returns the check itself, with its `name()`, `owner()` and `method()`. Its `takes_record()` says]:go[`Name` is the name to save, and `TakesRecord` says]:php[Its `ability` is the check itself, with its `name`, `owner` and `method`. Its `takesRecord` says] whether the check needs a record.
 
@@ -247,7 +247,11 @@ Laravel's `Gate::before` still works. It runs for your whole application, while 
 Your function doesn't receive the record. If you allow an operation here, the policy can't refuse it for one record. Leave the answer to the policy when the record matters.
 :::
 
-These functions don't change which records a user reaches. They also don't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`], or for [required second factors](multi-factor-authentication.md). In a panel with tenants, they may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`]:php[the `CurrentTenant` class's `get`] first.
+Your function doesn't run everywhere:
+
+- It doesn't change which records a user reaches.
+- It doesn't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`], or for [required second factors](multi-factor-authentication.md).
+- In a panel with tenants, it may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`]:php[the `CurrentTenant` class's `get`] first.
 
 If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]:php[comparing its `model()` with your `User` class]. The [plugins page](../plugins/build-a-plugin.md) shows how.
 
@@ -287,7 +291,7 @@ A guest may only open the list and the View page. If the resource has no infolis
 
 A panel with [tenants](tenancy.md) can't have guests, as a guest belongs to no tenant.
 
-It is a good idea to test what a guest may open, and that the other pages stay closed:
+Test what a guest may open, and that the other pages stay closed:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/authorization.rs#users-and-access/authorization/guest-access-3]{meta='title="tests/catalog.rs"'}
 
@@ -323,4 +327,4 @@ These belong to fields, columns, entries and tables:
 | Hidden | `visible_for` | `VisibleFor` | `visibleFor` | Leave the value out for some users. |
 | Read-only | `editable_for` | `EditableFor` | `editableFor` | Show a field that some users can't change. |
 | Set on the server | `Hidden::fill_on_create` | `FillOnCreateFunc` | `mutateBeforeCreate` | Set a value as the record is created. |
-| Read-only table | `read_only_for` | `ReadOnlyFor` |  | Remove a table's actions for some users. |
+| Read-only table | `read_only_for` | `ReadOnlyFor` | `readOnlyFor` | Remove a table's actions for some users. |

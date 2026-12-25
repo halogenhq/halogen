@@ -34,15 +34,15 @@ You decide this on your user model, by implementing :rust[`HasImpersonation`]:go
 ::include[../../php/examples/shop/app/Models/User.php#users-and-access/impersonation/1]{meta='title="app/Models/User.php"'}
 
 :::rust
-Nobody may impersonate until you write `can_impersonate`. The `find_for_impersonation` method loads a user by their ID, and you always have to write it.
+Nobody may impersonate until you write `can_impersonate`. You also have to write `find_for_impersonation`, which loads a user by their ID.
 :::
 
 :::go
-The panel fails to boot if impersonation is on and your user has no `CanImpersonate` method.
+If impersonation is on and your user has no `CanImpersonate` method, the panel fails to boot.
 :::
 
 :::php
-The interface has a second method, `canBeImpersonated`, which the next section shows. The panel fails to boot if impersonation is on and your user doesn't implement it.
+The interface has a second method, `canBeImpersonated`, which the next section shows. If impersonation is on and your user doesn't implement the interface, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on.
 :::
 
 ### Protecting some users
@@ -56,7 +56,7 @@ By default, nobody may act as a user who may impersonate others. This means that
 :::
 
 :::php
-The `canBeImpersonated` method says whether others may act as this user. Leave out everyone who may impersonate, so that an admin can't act as another admin.
+The `canBeImpersonated` method says whether others may act as this user. Return `false` for everyone who may impersonate, so that an admin can't act as another admin.
 :::
 
 :rust[You may choose the users yourself with a `can_be_impersonated` method. ]:go[You may choose the users yourself with a `CanBeImpersonated` method. ]In this example, only the staff may be impersonated, whatever roles you add later:
@@ -67,7 +67,11 @@ The `canBeImpersonated` method says whether others may act as this user. Leave o
 
 ::include[../../php/examples/shop/app/Models/User.php#users-and-access/impersonation/can-be-impersonated]{meta='title="app/Models/User.php"'}
 
-Three rules always apply. The colleague must be allowed to [open the panel](index.md), a user can't act as themselves, and nobody may start a second impersonation during the first.
+Three rules always apply:
+
+- The colleague must be allowed to [open the panel](index.md#panel-access).
+- A user can't act as themselves.
+- Nobody may start a second impersonation during the first.
 
 ## Adding the button
 
@@ -81,39 +85,35 @@ Add the :rust[`ImpersonateAction`]:go[action from `accounts.NewImpersonateAction
 
 ::include[../../php/examples/shop/docs/app/Users/Impersonation/UserPolicy.php#users-and-access/impersonation/2]{meta='title="app/Policies/UserPolicy.php"'}
 
-The action only works on this resource, as it needs a user of the panel. :rust[The panel fails to boot if impersonation is off.]:go[The panel fails to boot if you add it to another resource, or if impersonation is off.]:php[The panel fails to boot if you add it to another resource, or if impersonation is off.]
+The action only works on this resource, as it needs a user of the panel. :rust[The panel fails to boot if impersonation is off.]:go[The panel fails to boot if you add it to another resource, or if impersonation is off.]:php[If you add it to another resource, or if impersonation is off, the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on.]
 
-A click opens the panel as the colleague. It does so through a signed link that works for one minute, only for the admin who pressed the button. Halogen checks every rule again as the link opens. An admin may open six of these links per minute, and so may everyone together on one network.
+A click opens the panel as the colleague, through a signed link. The link works for one minute, and only for the admin who pressed the button. Halogen checks every rule again as it opens. Each admin may open six of these links per minute, and so may all the admins on one network together.
 
 ## Working as a colleague
 
 While an admin acts as a colleague, a banner on every page says **Acting as Sam Rivera**. The panel shows what the colleague sees: their policies, their records and their menu.
 
-The admin isn't asked for the colleague's [second factor](multi-factor-authentication.md) in this panel. Actions that [ask who the user is](profile.md) still ask for the colleague's second factor, or their password if they have none, so the admin can't run them. :rust[They also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).]:go[They also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).]:php[They also can't delete the colleague's account.]
+The admin isn't asked for the colleague's [second factor](multi-factor-authentication.md) in the panel where they started. An action that [asks who the user is](profile.md) still asks for the colleague's second factor, or for their password if they have none, so the admin can't run it. The admin also can't delete the colleague's account, [allow an app](../ai-and-api/oauth.md) or use the [assistant](../ai-and-api/index.md).
 
-To go back, the admin presses **Return to your account** in the banner, in the panel where they started. Logging out instead ends the whole session.
+To go back, the admin presses **Return to your account** in the banner, which leads back to the panel where they started. Logging out instead ends the whole session.
 
 Halogen also checks the admin's own account on every request. If their password changes, or they may no longer open the panel or impersonate, the session ends.
 
 ## Keeping a record
 
-Halogen fires an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as :rust[`actor`]:go[`Actor`]:php[`actor`] and of the colleague as :rust[`impersonated`]:go[`Impersonated`]:php[`impersonated`]. The [activity log](../resources/activity-log.md) keeps who acted as whom, and you may listen to the events yourself. The [events page](../reference/events.md) lists their fields.
+Halogen dispatches an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as :rust[`actor`]:go[`Actor`]:php[`actor`] and of the colleague as :rust[`impersonated`]:go[`Impersonated`]:php[`impersonated`], and the [events page](../reference/events.md) lists their other fields. The [activity log](../resources/activity-log.md) also keeps who acted as whom.
 
-Neither switch counts as a login, so :rust[the panel's own `LoggedIn` event]:go[the panel's own `LoggedIn` event]:php[Laravel's `Login` event] isn't fired.
+Neither switch counts as a login, so :rust[the panel's own `LoggedIn` event]:go[neither the panel's own `LoggedIn` event nor Laravel's `auth.LoggedIn`]:php[Laravel's `Login` event] :rust[isn't]:go[is]:php[isn't] dispatched.
 
 :::rust
-Laravel's own `LoggedIn` event is fired on both switches. If you listen to it, for example to save when a user last logged in, skip the switches by looking for the `ACTOR` in the context:
+Laravel's own `LoggedIn` event is dispatched on both switches. If you listen to it, for example to save when a user last logged in, skip the switches by looking for the `ACTOR` in the context:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/impersonation.rs#users-and-access/impersonation/last-login]{meta='title="src/listeners/logins.rs"'}
 :::
 
-:::go
-Laravel's own `auth.LoggedIn` event isn't fired either.
-:::
-
 ## Testing it
 
-You may write a test that acts as a colleague, goes back, and checks that the events were fired:
+You may write a test that acts as a colleague, goes back, and checks that the events were dispatched:
 
 ::include[../../rust/examples/shop/docs/users-and-access/tests/samples/impersonation.rs#users-and-access/impersonation/4]{meta='title="tests/impersonation.rs"'}
 
