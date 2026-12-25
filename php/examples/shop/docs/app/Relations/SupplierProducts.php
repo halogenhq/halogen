@@ -6,7 +6,7 @@ namespace Docs\Relations;
 
 // #region resources/relation-managers/5
 use App\Models\Product;
-use Docs\Models\Supplier;
+use App\Models\Supplier;
 use Halogen\Action\AttachAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\DetachBulkAction;

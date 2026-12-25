@@ -1,5 +1,6 @@
 <script module lang="ts">
     import { breadcrumbItems, type PagesShowProps, type SharedProps } from '@halogenhq/core';
+    import { formPageWidth } from '@halogenhq/core/page-cards';
     import { chunks as controls } from '@/components/form/form-chunks';
     import PageActions from '@/components/page-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
@@ -13,7 +14,17 @@
     const MultiFactorAuthentication = lazyPart(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
     const AccountDeletion = lazyPart(chunks.accountDeletion, 'AccountDeletion');
 
-    export const layout = ({ page, breadcrumbs, discussion }: PagesShowProps & SharedProps): PageLayout => [
+    export const layout = ({
+        page,
+        breadcrumbs,
+        discussion,
+        isProfile,
+        aiAccess,
+        table,
+        headerWidgets,
+        footerWidgets,
+        subNavigation,
+    }: PagesShowProps & SharedProps): PageLayout => [
         AppLayout,
         {
             title: page.title,
@@ -21,6 +32,14 @@
             breadcrumbs: breadcrumbItems(breadcrumbs),
             actions: page.headerActions?.length || discussion ? actions : undefined,
             maxContentWidth: page.maxContentWidth,
+            formWidth: formPageWidth(page.form, page.submit ? 'edit' : 'view', [
+                isProfile,
+                aiAccess,
+                table,
+                headerWidgets,
+                footerWidgets,
+                subNavigation,
+            ]),
         },
     ];
 </script>

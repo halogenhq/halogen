@@ -1185,7 +1185,7 @@ D96 replaces the look that this entry kept, how loud a control is, the backdrop 
 On 2026-12-23 the maintainer had the whole panel audited against its own rules and the sources behind them, and asked for all of it to be fixed inside the present look (D64, D78). The audit found 91 separate faults, most of them silence at the wrong moment, parts drawn by hand and space spent badly. Five of its answers change what a host or a user sees, and the maintainer took the recommended option of each:
 
 - **A View page:** a short fact, such as a text, an image or a progress bar, takes one column of its infolist by default. Long text, code, lists and sections take the row.
-- **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 20rem. `max_width` still wins, and sections of repeaters or editors fill the page.
+- **A form's width:** a form without an aside is at most 48rem wide, through `--form-width`, and a plain select at most 24rem, which fills a column of two. A page that is only that form takes its width too, header included, and stands in the middle. `max_width` still wins, and sections of repeaters or editors fill the page.
 - **A list's toolbar:** a chip opens its filter, the saved views have a menu that names the view in use, and a table may promote up to three filters to buttons of their own. The board and the calendar switch in the toolbar, and what is left of View is called Display.
 - **A locked field** has a hairline and no fill, and a dashed edge means a drop target alone.
 - **Switch or checkbox:** the generators write a checkbox for a boolean column. A switch is for what applies at once, and a form may still use one.

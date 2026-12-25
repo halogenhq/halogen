@@ -24,7 +24,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/index/1
             ->passwordReset()
             ->profile(ProfilePage::class);
@@ -35,7 +35,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/login/without-revealable-passwords
             ->withoutRevealablePasswords();
         // #endregion users-and-access/login/without-revealable-passwords
@@ -45,7 +45,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/login/2
             ->timebox(800);
         // #endregion users-and-access/login/2
@@ -55,7 +55,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/login/login-field
             ->loginField('username');
         // #endregion users-and-access/login/login-field
@@ -65,7 +65,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/social-login/1
             ->socialLogin([SocialProvider::make('github'), SocialProvider::make('google')]);
         // #endregion users-and-access/social-login/1
@@ -75,7 +75,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/social-login/4
             ->socialLogin([
                 SocialProvider::make('google')->label('Shop account')->icon(Icon::KeyRound),
@@ -88,7 +88,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/3
             ->profile(ProfilePage::class)
             ->emailChangeVerification();
@@ -99,7 +99,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/impersonation/panel
             ->impersonation()
             ->resources([TeamResource::class]);
@@ -110,7 +110,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/login/customize-auth-pages-2
             ->login(TeamLogin::class);
         // #endregion users-and-access/login/customize-auth-pages-2
@@ -120,7 +120,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/login/without-login
             ->withoutLogin();
         // #endregion users-and-access/login/without-login
@@ -130,7 +130,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/password-reset/password-reset
             ->passwordReset();
         // #endregion users-and-access/password-reset/password-reset
@@ -140,7 +140,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/password-reset/password-reset-pages
             ->passwordResetPages(ForgotPassword::class, NewPassword::class);
         // #endregion users-and-access/password-reset/password-reset-pages
@@ -150,7 +150,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/registration/3
             ->registration(RegisterPage::class)
             ->emailVerification();
@@ -161,7 +161,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/registration/email-verification-1
             ->emailVerification();
         // #endregion users-and-access/registration/email-verification-1
@@ -171,7 +171,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/profile
             ->profile(ProfilePage::class);
         // #endregion users-and-access/profile/profile
@@ -181,7 +181,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/password-confirmation-2
             ->passwordConfirmation(seconds: 15 * 60);
         // #endregion users-and-access/profile/password-confirmation-2
@@ -191,7 +191,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/account-deletion
             ->profile(ProfilePage::class)
             ->accountDeletion();
@@ -202,7 +202,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/delete-account-panel
             ->profile(ProfilePage::class)
             ->accountDeletionFor('deleteOwnAccount');
@@ -213,7 +213,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region users-and-access/profile/hand-over-orders
             ->profile(ProfilePage::class)
             ->accountDeletion()

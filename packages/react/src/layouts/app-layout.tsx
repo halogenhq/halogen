@@ -1,6 +1,6 @@
 import {
     hasLoadedProp,
-    MAX_WIDTHS,
+    pageWidth,
     navigationItems,
     navigationPlace,
     pathOf,
@@ -89,6 +89,7 @@ function Shell({
     docksActions = false,
     headerFilters,
     maxContentWidth,
+    formWidth,
     children,
 }: Props) {
     const page = usePage();
@@ -243,7 +244,7 @@ function Shell({
                             className={cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 pageActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                width ? MAX_WIDTHS[width] : 'max-w-7xl',
+                                pageWidth(width, formWidth),
                             )}
                             aria-busy={slowVisit || undefined}
                         >

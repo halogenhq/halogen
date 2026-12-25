@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docs\Relations;
 
 // #region resources/relation-managers/3
+use App\Admin\RelationManagers\CustomerOrders;
 use App\Models\Customer;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;

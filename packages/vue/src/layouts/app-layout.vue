@@ -12,7 +12,7 @@ const CONTENT_ID = 'halogen-content';
 <script setup lang="ts">
 import {
     hasLoadedProp,
-    MAX_WIDTHS,
+    pageWidth,
     navigationPlace,
     watchSlowVisits,
     type BreadcrumbItem,
@@ -66,6 +66,7 @@ const {
     docksActions = false,
     headerFilters,
     maxContentWidth,
+    formWidth,
 } = defineProps<{
     title: string;
     heading?: string;
@@ -75,6 +76,7 @@ const {
     docksActions?: boolean;
     headerFilters?: VNode;
     maxContentWidth?: Width | null;
+    formWidth?: Width;
 }>();
 
 const page = usePage<{ subNavigation?: SubNavigationItem[] }>();
@@ -232,7 +234,7 @@ const widths = computed(() => {
                             cn(
                                 '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                                 hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                                width ? MAX_WIDTHS[width] : 'max-w-7xl',
+                                pageWidth(width, formWidth),
                             )
                         "
                         :aria-busy="slowVisit || undefined"

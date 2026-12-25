@@ -370,7 +370,7 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 | Strict authorization | Always on. Every resource has a [policy](../users/authorization.md). |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | A resource or a page |
 | `make:filament-rich-content-custom-block` | :rust[`CustomBlock`]:go[`form.NewCustomBlock`]:php[`CustomBlock`] |
-| The Spatie plugins and Shield | Your own models and policies |
+| The Spatie plugins and Shield | Plugins from the [directory](https://halogenhq.dev/plugins) |
 
 :::php
 Three habits change as well:
@@ -386,7 +386,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 
 | To | Use |
 |---|---|
-| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[Your editor and PHPStan], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
+| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[The test of your panel], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
 | Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.rust.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | :rust[`renderer::<React>()`, `renderer::<Vue>()`, `renderer::<Svelte>()`]:go[`Renderer(react.New())`, `Renderer(vue.New())`, `Renderer(svelte.New())`]:php[`renderer(React::class)`, `renderer(Vue::class)`, `renderer(Svelte::class)`] |

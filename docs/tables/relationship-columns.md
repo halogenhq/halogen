@@ -34,7 +34,7 @@ Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, followe
 :::
 
 :::php
-Read the related column through the relationship and pass it to `TextColumn::relationship`:
+Read the related column through the relationship and pass it to `TextColumn::relationship`. The relationship's method needs its return type, as in `customer(): BelongsTo`. Halogen reads it to tell a relationship from a column, and the models of an older application may not have it:
 :::
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='title="src/admin/resources/orders.rs" preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
@@ -196,6 +196,10 @@ You may work out a value from the rest of the record. Pass a name and a function
 ::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/7]{meta='title="app/Admin/CustomerResource.php"'}
 
 Halogen makes the column's label from this name. It must differ from the names of your other columns:rust[ and of the model's fields]:go[ and of the model's fields].
+
+:::php
+An accessor is a computed value too. For a `fullName` accessor on your model, write `TextColumn::computed('full_name', fn (Customer $customer): string => $customer->full_name)`.
+:::
 
 The database can't run your function, so say which columns stand in for it. Pass the ones to sort by to :rust[`sortable_by`]:go[`SortableBy`]:php[`sortableBy`], and the ones to search to :rust[`searchable_by`]:go[`SearchableBy`]:php[`searchableBy`].
 

@@ -15,7 +15,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/global-search/10
             ->globalSearchProviders([Handbook::class]);
         // #endregion resources/global-search/10
@@ -25,7 +25,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/global-search/11
             ->globalSearchDebounce(300)
             ->globalSearchKeyBindings(
@@ -39,7 +39,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/global-search/off
             ->withoutGlobalSearch();
         // #endregion resources/global-search/off

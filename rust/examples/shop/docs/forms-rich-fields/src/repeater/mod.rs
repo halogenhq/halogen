@@ -4,12 +4,24 @@ pub mod builder;
 
 pub mod usage {
     //#region forms/repeater/1
-    use halogen::form::*;
+    use halogen::form::{Form, Repeater, TextInput};
+    use halogen::table::{Table, TextColumn};
 
-    use crate::models::{Address, Customer};
+    use crate::models::{Address, Customer, CustomerPolicy};
 
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((Repeater::new(Customer::addresses).schema(address_fields),))
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((Repeater::new(Customer::addresses).schema(address_fields),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name),))
+        }
     }
 
     pub fn address_fields(address: Form<Address>) -> Form<Address> {

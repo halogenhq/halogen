@@ -8,6 +8,7 @@
         type WithOnceProps,
     } from '@halogenhq/core';
     import { withHeading } from '@halogenhq/core/heading';
+    import { formPageWidth } from '@halogenhq/core/page-cards';
     import RecordActions from '@/components/record/record-actions.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
@@ -24,6 +25,15 @@
                 {
                     title: name,
                     maxContentWidth: resource.maxContentWidth,
+                    formWidth: formPageWidth(resource.form, 'view', [
+                        resource.infolist,
+                        props.relationManagers,
+                        props.headerWidgets,
+                        props.footerWidgets,
+                        props.subNavigation,
+                        props.hasActivity,
+                        props.aiAccess,
+                    ]),
                     breadcrumbs: [
                         ...breadcrumbItems(resource.breadcrumbs),
                         { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },

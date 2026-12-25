@@ -9,14 +9,6 @@ import (
 	"shop/models"
 )
 
-func CustomerName(c *models.Customer) *form.Form {
-	return form.New(
-		//#region forms/text-input/1
-		form.NewTextInput(&c.Name),
-		//#endregion forms/text-input/1
-	)
-}
-
 //#region forms/text-input/3
 
 // EmailForm takes the customer's email address, unique among the customers.

@@ -6,6 +6,7 @@ use App\Enums\ProductStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Actions\BuiltIn\OrderResource;
 use Docs\BulkActions\MarkSelectedAsShipped;
 use Docs\Modals\Restock;
 use Docs\Modals\TakePhoneOrder;
@@ -15,10 +16,8 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
-use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
-use Halogen\Schema\Width;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -32,27 +31,21 @@ return [
         Restock::using(fn (Definition $action) => $action->slideOver()),
         // #endregion actions/modals/slide-over
     ],
-    'actions/modals/long-form' => Table::make([TextColumn::make($customer->name)])
+    'actions/modals/long-form' => (function () use ($customer): Table {
         // #region actions/modals/long-form
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($customer->name),
+        ])->recordActions([
             TakePhoneOrder::using(fn (Definition $action) => $action->withoutClosingByClickingAway()),
-        ])
-    // #endregion actions/modals/long-form
-    ,
-    'actions/reference/built-in-actions-1' => Table::make([TextColumn::make($order->number)])
-        // #region actions/reference/built-in-actions-1
-        ->recordActions([
-            ActionGroup::make([
-                ViewAction::make()->inModal()->slideOver()->modalWidth(Width::Lg),
-                EditAction::make(),
-                DeleteAction::make(),
-            ]),
-        ])
-    // #endregion actions/reference/built-in-actions-1
-    ,
-    'actions/reference/built-in-actions-2' => Table::make([TextColumn::make($product->name)])
+        ]);
+        // #endregion actions/modals/long-form
+    })(),
+    'actions/reference/built-in-actions-1' => (new OrderResource)->table($order),
+    'actions/reference/built-in-actions-2' => (function () use ($product): Table {
         // #region actions/reference/built-in-actions-2
-        ->recordActions([
+        return Table::make([
+            TextColumn::make($product->name),
+        ])->recordActions([
             ActionGroup::make([
                 EditAction::make(),
                 ReplicateAction::make()
@@ -66,9 +59,9 @@ return [
                     ]),
                 DeleteAction::make(),
             ]),
-        ])
-    // #endregion actions/reference/built-in-actions-2
-    ,
+        ]);
+        // #endregion actions/reference/built-in-actions-2
+    })(),
     'actions/built-in-actions/customize' => [
         // #region actions/built-in-actions/customize
         DeleteAction::make()
@@ -84,18 +77,22 @@ return [
         DeleteAction::make()->visibleUsing(fn (Product $product): bool => $product->status === ProductStatus::Draft),
         // #endregion actions/built-in-actions/visibility
     ],
-    'actions/bulk-actions/2' => Table::make([TextColumn::make($order->number)])->recordActions([])
+    'actions/bulk-actions/2' => (function () use ($order): Table {
         // #region actions/bulk-actions/2
-        ->toolbarActions([
+        return Table::make([
+            TextColumn::make($order->number),
+        ])->toolbarActions([
             MarkSelectedAsShipped::class,
             ActionGroup::make([DeleteBulkAction::make()]),
-        ])
-    // #endregion actions/bulk-actions/2
-    ,
-    'actions/bulk-actions/selectable' => Table::make([TextColumn::make($order->number)])
+        ]);
+        // #endregion actions/bulk-actions/2
+    })(),
+    'actions/bulk-actions/selectable' => (function () use ($order): Table {
         // #region actions/bulk-actions/selectable
-        ->paginated([10, 25, 50])
-        ->maxSelectableRecords(50)
-    // #endregion actions/bulk-actions/selectable
-    ,
+        return Table::make([
+            TextColumn::make($order->number),
+        ])->paginated([10, 25, 50])
+            ->maxSelectableRecords(50);
+        // #endregion actions/bulk-actions/selectable
+    })(),
 ];

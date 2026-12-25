@@ -25,7 +25,7 @@ A checkbox lets your team answer yes or no. You may add one by passing a boolean
 
 A checked box saves `true`, and an unchecked box saves `false`.
 
-A checkbox suits a form that your team saves with a button. If the change is saved at once, use a [toggle](toggle.md). To offer several options, use a [checkbox list](checkbox-list.md). For a boolean column, `make:halogen-resource --generate` writes a checkbox.
+A checkbox suits a form that your team saves with a button. If the change is saved at once, use a [toggle](toggle.md). To offer several options, use a [checkbox list](checkbox-list.md). For a boolean column, :rust[`make:halogen-resource --generate`]:go[`make:halogen-resource --generate`]:php[`make:halogen-resource`] writes a checkbox.
 
 Like every field, a checkbox also has methods such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`helper_text`]:go[`HelperText`]:php[`helperText`]. You may read about them on the [fields page](fields.md).
 

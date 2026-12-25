@@ -13,7 +13,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region resources/labels-and-urls/8
             ->resources([OrderResource::class, PackingQueue::class]);
         // #endregion resources/labels-and-urls/8

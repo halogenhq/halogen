@@ -51,7 +51,7 @@
 </script>
 
 <section
-    class="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-card-muted outline-ring/50 transition-colors duration-100 has-data-over:bg-accent has-data-over:outline-1 sm:max-w-88 sm:min-w-64 sm:flex-1 contrast-more:outline-1"
+    class="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-card-muted -outline-offset-1 outline-ring/50 has-data-over:outline-1 sm:max-w-88 sm:min-w-64 sm:flex-1 contrast-more:outline-1"
     aria-labelledby={heading}
 >
     {#snippet named()}

@@ -131,5 +131,5 @@ If you don't set a label, the button shows the provider's name as you wrote it.
 | Label | `label` | `Label` | `label` | Name the provider on its button. |
 | Icon | `icon` | `Icon` | `icon` | Add an icon to the button. |
 | Scopes | `scopes` | `Scopes` | `scopes` | Ask the provider for more. |
-| Provider name | `name` | None | `$provider->name` | Read the name of a provider. |
+| Provider name | `name` | | `$provider->name` | Read the name of a provider. |
 | Matching user | `find_for_social_login` | `FindForSocialLogin` | `findForSocialLogin` | Find the user of an account. |

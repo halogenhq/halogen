@@ -63,6 +63,7 @@ it('keeps the items of an order under it', function () {
 
 it('reports what a colleague may do, and refuses one whose address is not verified', function () {
     /** @var TestCase $this */
+    app()->bind(ProductResource::class, Authorization\Named\ProductResource::class);
     ServesPanel::serve(Authorization\Verified\AdminPanelProvider::class);
     ServesPanel::signIn(Role::Admin);
     get('/admin/products')->assertOk();

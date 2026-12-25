@@ -15,7 +15,7 @@ class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/publish-a-plugin/application-tag-model
             ->plugins([TagManager::make(Tag::class)]);
         // #endregion extending/publish-a-plugin/application-tag-model

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Docs\RecordPages\Orders;
 
 // #region resources/record-pages/relation-url
+use App\Admin\RelationManagers\CustomerOrders;
 use App\Models\Customer;
-use Docs\Relations\CustomerOrders;
 
 final class OrderLinks
 {

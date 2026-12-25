@@ -1,0 +1,1 @@
+import{E as e}from"./app-BmVVQXMG.js";function t(){let t=e();return e=>e.type===`removed`?t(`controls.removed`,{label:e.label}):e.loading?t(`controls.pending`):e.count>0?t(`controls.results`,{count:e.count}):t(`controls.no_results`)}export{t};

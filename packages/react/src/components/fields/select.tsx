@@ -330,7 +330,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative @md:max-w-80">
+            <div data-slot="select" className="relative @md:max-w-96">
                 <Trigger choice={choice} clears={clears && value !== null}>
                     <ChosenValue choice={choice} />
                 </Trigger>

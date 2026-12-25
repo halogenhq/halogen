@@ -144,7 +144,7 @@ Add a **Sales** group to the panel, above the line that adds **Catalog**, and re
 :::
 
 :::php
-Add a **Sales** group to the panel, above **Catalog**, and register the resource. Import `FormDefaults` from `Halogen\Form`:
+Add a **Sales** group to the panel, above **Catalog**, and register the resource. This is the whole file:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial_orders.rs#getting-started/tutorial-orders/customers-4]{meta='title="src/admin/mod.rs"'}

@@ -247,12 +247,12 @@ An action that works for several resources may ask the resource itself to do the
 
 Import `halogen::ModelResource` for these methods, which work for a resource with a model:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Ask the policy | `check`, `check_create`, `check_export` | The policy itself | Tell whether the user may do something. |
-| Link to a page | `page_url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | Link to a page of the resource in the current panel. |
-| Delete | `delete` | The model itself | Delete a record as the panel does, with its hooks and events. |
-| Look in the trash | `is_trashed` | The model itself | Tell whether a record is deleted. |
+| Option | Method | Does |
+|---|---|---|
+| Ask the policy | `check`, `check_create`, `check_export` | Tell whether the user may do something. |
+| Link to a page | `page_url` | Link to a page of the resource in the current panel. |
+| Delete | `delete` | Delete a record as the panel does, with its hooks and events. |
+| Look in the trash | `is_trashed` | Tell whether a record is deleted. |
 
 A resource with `soft_deletes` also has `restore` and `force_delete`, from `halogen::SoftDeletes`.
 :::
