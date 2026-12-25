@@ -1,3 +1,4 @@
+import { PIN_END_OVERLAP } from '@halogenhq/core/table';
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
 // its header, which stays in view.
 
@@ -22,7 +23,7 @@ export function usePinnedOffsets(table: TableRef, key: () => string) {
                     (a, b) => Number(a.dataset.pinIndex) - Number(b.dataset.pinIndex),
                 );
                 if (side === 'end') heads.reverse();
-                let offset = 0;
+                let offset = side === 'end' ? -PIN_END_OVERLAP : 0;
                 for (const head of heads) {
                     const { insetInlineStart, insetInlineEnd } = getComputedStyle(head);
                     const current = Number.parseFloat(side === 'start' ? insetInlineStart : insetInlineEnd);
@@ -99,7 +100,7 @@ export function useTableFit(table: TableRef, key: () => string, hasActions: () =
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
 // table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
 // `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
-// cell, and stands on its last row, the columns' names.
+// cell.
 export function useStickyHeader(
     table: TableRef,
     head: () => HTMLTableSectionElement | null | undefined,
@@ -117,7 +118,6 @@ export function useStickyHeader(
             const bounds = box.getBoundingClientRect();
             const height = header.offsetHeight;
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - height));
-            const names = header.rows[header.rows.length - 1]?.offsetHeight ?? height;
             const checkbox = header.querySelector('[data-select-head]')?.getBoundingClientRect();
             const isRtl = getComputedStyle(box).direction === 'rtl';
             const start = !checkbox ? 0 : isRtl ? bounds.right - checkbox.left : checkbox.right - bounds.left;
@@ -125,7 +125,6 @@ export function useStickyHeader(
             const bar = cover();
             if (!bar) return;
             bar.style.setProperty('--table-head-offset', `${offset}px`);
-            bar.style.setProperty('--table-head-top', `${height - names}px`);
             bar.style.setProperty('--table-head-height', `${height}px`);
             bar.style.setProperty('--table-head-start', `${start}px`);
         };

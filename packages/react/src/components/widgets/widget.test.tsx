@@ -301,6 +301,21 @@ describe('StatsOverviewWidget', () => {
         expect(figureOf('Upcoming meetups').querySelector('svg')).toBeNull();
     });
 
+    it('puts the sparklines of a row all beside their figures, or all under them where one figure is long', () => {
+        const directions = (value: string) => {
+            const stats = [
+                { label: 'Revenue', value, chart: [1, 3, 2] },
+                { label: 'Orders', value: 92, chart: [2, 1] },
+            ];
+            render(<StatsOverviewWidget data={{ stats }} />);
+            const drawn = stats.map(({ label }) => figureOf(label).classList.contains('flex-col'));
+            cleanup();
+            return drawn;
+        };
+        expect(directions('$19,523.00')).toEqual([false, false]);
+        expect(directions('$1,119,523.00')).toEqual([true, true]);
+    });
+
     it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const stat = {

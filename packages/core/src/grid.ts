@@ -1,4 +1,11 @@
-import type { ColumnSpan, GridDirection, ResponsiveColumnSpan, ResponsiveCount, ResponsiveOrder } from './contract.gen';
+import type {
+    ColumnSpan,
+    GridDirection,
+    ResponsiveColumnSpan,
+    ResponsiveCount,
+    ResponsiveOrder,
+    Stat,
+} from './contract.gen';
 
 const sizes = ['default', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
 
@@ -148,12 +155,20 @@ export function balancedColumns(widths: readonly number[], gap: number, room: nu
 }
 
 // What one figure of an overview takes: a wide one has a range or a line beside it, and a long one is as wide as a phone.
-export type StatRoom = { isWide?: boolean; isLong?: boolean };
+export type StatRoom = { isWide?: boolean; isLong?: boolean; hasLine?: boolean };
+
+// One value draws no line.
+export const hasLine = (stat: Pick<Stat, 'chart'>) => (stat.chart?.length ?? 0) > 1;
 
 // The places of an overview's figures on its card: two to a row, where a wide one takes the row, three from 42rem and
 // four from 56rem, or one fewer where the last would otherwise stand alone. Of two or three from 42rem, a wide one is
-// half as wide again as the others.
-export function statPlaces(stats: StatRoom[]): { columns: PerSize<number>; spans: ResponsiveColumnSpan[] } {
+// half as wide again as the others. The lines all stand beside their figures, or under them where a long one leaves its
+// line no room, so that the figures of a row look alike.
+export function statPlaces(stats: StatRoom[]): {
+    columns: PerSize<number>;
+    spans: ResponsiveColumnSpan[];
+    isLineUnder: boolean;
+} {
     const count = stats.length;
     const most = (columns: number) => {
         const held = Math.min(columns, count);
@@ -174,7 +189,11 @@ export function statPlaces(stats: StatRoom[]): { columns: PerSize<number>; spans
             '4xl': 1,
         },
     }));
-    return { columns, spans: fillingSpans(columns, items, 1) };
+    return {
+        columns,
+        spans: fillingSpans(columns, items, 1),
+        isLineUnder: stats.some(({ hasLine, isLong }) => hasLine && isLong),
+    };
 }
 
 // The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the

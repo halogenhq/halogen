@@ -5,7 +5,7 @@
 
 <script lang="ts">
     import type { Stat } from '@halogenhq/core';
-    import { gridItem, statPlaces } from '@halogenhq/core/grid';
+    import { gridItem, hasLine, statPlaces } from '@halogenhq/core/grid';
     import { GridLayout } from '@/components/fields/grid';
     import type { WidgetReload } from '@/components/widgets/widget-reload';
     import { cn } from '@/lib/cn';
@@ -20,7 +20,8 @@
     const places = $derived(
         statPlaces(
             stats.map((stat, index) => ({
-                isWide: (!!reload && !!stat.ranges && !!stat.range) || (stat.chart?.length ?? 0) > 1,
+                isWide: (!!reload && !!stat.ranges && !!stat.range) || hasLine(stat),
+                hasLine: hasLine(stat),
                 isLong: String(figures[index] ?? '').length > LONG,
             })),
         ),
@@ -35,7 +36,7 @@
 <GridLayout class={cn('-ms-px gap-0', !isHeaded && '-mt-px')} columns={places.columns}>
     {#each stats as stat, index (index)}
         <div class={cn('min-w-0 border-s border-t', spans[index].className)} style={styleOf(spans[index].style)}>
-            <StatCell {stat} figure={figures[index]} {reload} />
+            <StatCell {stat} figure={figures[index]} isLineUnder={places.isLineUnder} {reload} />
         </div>
     {/each}
 </GridLayout>

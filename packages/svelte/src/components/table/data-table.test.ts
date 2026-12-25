@@ -213,6 +213,8 @@ describe('the table’s chrome', () => {
         expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, 'start', null, 'end']);
         // The selection's width, which TanStack knows before the table lays out.
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 40px)');
+        // A pixel over the box's end, so that no cell shows past the actions as it scrolls under them.
+        expect(heads[3].style.insetInlineEnd).toBe('var(--pin-end-0, -1px)');
     });
 
     it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", async () => {
@@ -712,7 +714,9 @@ describe('table options', () => {
         // A column outside a group heads both rows, so the groups' row draws no empty cell over it.
         const [groups, labels] = within(table).getAllByRole('row');
         expect(groups.querySelector('td')).toBeNull();
-        expect(within(groups).getByRole('columnheader', { name: 'Title' }).getAttribute('rowspan')).toBe('2');
+        const spanning = within(groups).getByRole('columnheader', { name: 'Title' });
+        expect(spanning.getAttribute('rowspan')).toBe('2');
+        expect(spanning.classList, 'it stands in the middle of them').toContain('align-middle');
         expect(
             within(labels)
                 .getAllByRole('columnheader')

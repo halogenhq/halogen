@@ -32,6 +32,13 @@ describe('statPlaces', () => {
             ['full', 1],
         ]);
     });
+
+    it('puts every line under its figure where a long figure leaves its own no room', () => {
+        const line = { isWide: true, hasLine: true };
+        expect(statPlaces([line, line]).isLineUnder).toBe(false);
+        expect(statPlaces([line, { ...line, isLong: true }]).isLineUnder).toBe(true);
+        expect(statPlaces([line, { isLong: true }]).isLineUnder).toBe(false);
+    });
 });
 
 describe('a responsive grid', () => {

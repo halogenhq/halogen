@@ -2,6 +2,7 @@
 import { chartColor, colorClass, type Stat } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
 import { replaceValues } from '@halogenhq/core/formatted-value';
+import { hasLine } from '@halogenhq/core/grid';
 import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -20,7 +21,7 @@ import { useTranslator } from '@/lib/i18n';
 // Every figure has the same rows, whatever it shows, so that a row of them lines up: the label with the range picker at
 // its end, the value with its sparkline, the bar toward its target, then the comparison and the description. One that
 // links stretches its label's link over itself, under the picker, since a link holds no control.
-const { stat } = defineProps<{ stat: Stat; figure: Stat['value']; reload?: WidgetReload }>();
+const { stat } = defineProps<{ stat: Stat; figure: Stat['value']; isLineUnder: boolean; reload?: WidgetReload }>();
 
 const t = useTranslator();
 const locale = useFormattingLocale();
@@ -74,8 +75,11 @@ const lineColor = computed(
                     <RangePicker :label="stat.label" :range="stat.range" :ranges="stat.ranges" :reload="reload" />
                 </div>
             </div>
-            <!-- The sparkline takes the room the figure leaves, and moves under a long figure in a narrow cell. -->
-            <div role="definition" class="mt-0.5 flex flex-wrap items-end justify-between gap-x-6">
+            <!-- A sparkline beside its figure takes the room that the figure leaves. -->
+            <div
+                role="definition"
+                :class="cn('mt-0.5 flex', isLineUnder ? 'flex-col' : 'items-end justify-between gap-4')"
+            >
                 <span
                     class="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @max-xs:text-xl/7 @2xl:text-[1.75rem]/8"
                     >{{ figure ?? '—'
@@ -88,10 +92,10 @@ const lineColor = computed(
                     ></span
                 >
                 <Sparkline
-                    v-if="stat.chart && stat.chart.length > 1"
+                    v-if="stat.chart && hasLine(stat)"
                     :points="stat.chart"
                     :color="chartColor(lineColor, 0)"
-                    class="max-w-45 min-w-24 flex-1"
+                    :class="cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')"
                 />
             </div>
         </div>

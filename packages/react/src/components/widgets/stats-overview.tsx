@@ -10,7 +10,7 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange, comparisonMessage, statRangeMessage } from '@halogenhq/core/chart';
 import { formatValue, replaceValues } from '@halogenhq/core/formatted-value';
-import { gridItem, statPlaces } from '@halogenhq/core/grid';
+import { gridItem, hasLine, statPlaces } from '@halogenhq/core/grid';
 import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
@@ -66,9 +66,10 @@ const LONG = 11;
 function Stats({ stats, reload, isHeaded }: { stats: Stat[]; reload?: WidgetReload; isHeaded: boolean }) {
     const written = useWritten();
     const figures = stats.map((stat) => written(stat, stat.value) ?? stat.value);
-    const { columns, spans } = statPlaces(
+    const { columns, spans, isLineUnder } = statPlaces(
         stats.map((stat, index) => ({
-            isWide: (!!reload && !!stat.ranges && !!stat.range) || (stat.chart?.length ?? 0) > 1,
+            isWide: (!!reload && !!stat.ranges && !!stat.range) || hasLine(stat),
+            hasLine: hasLine(stat),
             isLong: String(figures[index] ?? '').length > LONG,
         })),
     );
@@ -83,7 +84,7 @@ function Stats({ stats, reload, isHeaded }: { stats: Stat[]; reload?: WidgetRelo
                         className={cn('min-w-0 border-s border-t', span.className)}
                         style={span.style as CSSProperties}
                     >
-                        <StatCell stat={stat} figure={figures[index]} reload={reload} />
+                        <StatCell stat={stat} figure={figures[index]} isLineUnder={isLineUnder} reload={reload} />
                     </div>
                 );
             })}
@@ -108,7 +109,17 @@ function useWritten() {
 // Every figure has the same rows, whatever it shows, so that a row of them lines up: the label with the range picker at
 // its end, the value with its sparkline, the bar toward its target, then the comparison and the description. One that
 // links stretches its label's link over itself, under the picker, since a link holds no control.
-function StatCell({ stat, figure, reload }: { stat: Stat; figure: Stat['value']; reload?: WidgetReload }) {
+function StatCell({
+    stat,
+    figure,
+    isLineUnder,
+    reload,
+}: {
+    stat: Stat;
+    figure: Stat['value'];
+    isLineUnder: boolean;
+    reload?: WidgetReload;
+}) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
@@ -162,8 +173,11 @@ function StatCell({ stat, figure, reload }: { stat: Stat; figure: Stat['value'];
                     </div>
                     {picker && <div className="relative z-1 ms-auto -me-2.5 shrink-0">{picker}</div>}
                 </div>
-                {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow cell. */}
-                <div role="definition" className="mt-0.5 flex flex-wrap items-end justify-between gap-x-6">
+                {/* A sparkline beside its figure takes the room that the figure leaves. */}
+                <div
+                    role="definition"
+                    className={cn('mt-0.5 flex', isLineUnder ? 'flex-col' : 'items-end justify-between gap-4')}
+                >
                     <span className="text-2xl/7 font-semibold tracking-tight wrap-anywhere tabular-nums @max-xs:text-xl/7 @2xl:text-[1.75rem]/8">
                         {figure ?? '—'}
                         {max && (
@@ -175,11 +189,11 @@ function StatCell({ stat, figure, reload }: { stat: Stat; figure: Stat['value'];
                             </>
                         )}
                     </span>
-                    {stat.chart && stat.chart.length > 1 && (
+                    {stat.chart && hasLine(stat) && (
                         <Sparkline
                             points={stat.chart}
                             color={chartColor(lineColor, 0)}
-                            className="max-w-45 min-w-24 flex-1"
+                            className={cn('max-w-45', isLineUnder ? 'w-full' : 'min-w-0 flex-1')}
                         />
                     )}
                 </div>

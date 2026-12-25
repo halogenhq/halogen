@@ -815,7 +815,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
 				form.NewTextInput(&t.Name).Required().MaxLength(255),
-				form.NewTextInput(&t.Handle).Required().MaxLength(255).AlphaNum(),
+				form.NewTextInput(&t.Handle).StripCharacters(" ", "-").Required().MaxLength(255).AlphaNum(),
 			)
 		}).
 		Table(func(t *models.Tag) *table.Table {

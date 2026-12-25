@@ -27,7 +27,7 @@
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/forge/tags", "json": { "name": "Rust", "handle": "rust 2" } },
+            "request": { "method": "POST", "path": "/admin/forge/tags", "json": { "name": "Rust", "handle": "rust_2" } },
             "response": {
                 "status": 422,
                 "json": {

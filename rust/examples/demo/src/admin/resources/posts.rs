@@ -93,12 +93,15 @@ impl ResourceConfiguration for Shelf {
     fn plural_model_label(&self) -> Option<Label> {
         match self {
             Self::All => None,
-            Self::Archived => Some("Archived posts".into()),
+            Self::Archived => Some("archived posts".into()),
         }
     }
 
     fn navigation_label(&self) -> Option<Label> {
-        self.plural_model_label()
+        match self {
+            Self::All => None,
+            Self::Archived => Some("Archived posts".into()),
+        }
     }
 
     fn navigation_icon(&self) -> Option<Icon> {
