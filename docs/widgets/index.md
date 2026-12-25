@@ -146,7 +146,7 @@ If you rename the :rust[type]:go[type]:php[class], links that your team has save
 
 ::include[../../php/examples/shop/docs/app/Widgets/ShippingQueue.php#widgets/index/write-a-widget-4]{meta='title="app/Admin/Widgets/ShippingQueue.php"'}
 
-Use lowercase words and digits, joined by single hyphens. Give each widget on a page a name of its own. :rust[If a dashboard has two of the same name, the panel refuses to start. On a resource, Halogen doesn't compare the names above the content with the ones below it.]:go[If a dashboard has two of the same name, the panel refuses to start. On a resource, Halogen doesn't compare the names above the content with the ones below it.]:php[If a page has two of the same name, the panel doesn't start.]
+Use lowercase words and digits, joined by single hyphens. Give each widget on a page a name of its own. :rust[If a dashboard has two of the same name, the panel refuses to start. On a resource, Halogen doesn't compare the names above the content with the ones below it.]:go[If a dashboard has two of the same name, the panel refuses to start. On a resource, Halogen doesn't compare the names above the content with the ones below it.]:php[If a page has two of the same name, it shows an error.]
 
 ## Choosing who sees a widget
 
@@ -243,7 +243,7 @@ Then, register the component under the same name:
 ::include[../../packages/{renderer}/samples/widgets/index/halogen-extensions.{ext}]{meta='title="resources/js/halogen-extensions.{ext}"'}
 
 :::php
-Name the component in the `components` method of the panel's [asset module](../panels/custom-pages.md#draw-a-custom-page) too. If no module names it, the panel doesn't start.
+Name the component in the `components` method of the panel's [asset module](../panels/custom-pages.md#draw-a-custom-page) too. If no module names it, the panel shows an error while `APP_DEBUG` is on.
 :::
 
 By default, the data loads right after the page. Here, :rust[`WHEN_VISIBLE`]:go[the `WhenVisible` method]:php[`isLoadedWhenVisible`] makes it wait until the user scrolls to the widget, as a chart does.

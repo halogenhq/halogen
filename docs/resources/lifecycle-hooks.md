@@ -288,7 +288,7 @@ For the Delete button of a record, use :rust[`DeleteAction::delete_with`]:go[`De
 
 ::include[../../php/examples/shop/docs/app/Hooks/OneAction/CustomerResource.php#resources/lifecycle-hooks/replacing-writes-3]{meta='title="app/Admin/CustomerResource.php"'}
 
-All of a record's Delete buttons send the same request, so they must all delete in the same way. Otherwise, the panel :rust[doesn't start]:go[doesn't start]:php[doesn't start while `APP_DEBUG` is on, and its test fails]. Remember the Edit page: its header has a Delete button until you declare :rust[`edit_header_actions`]:go[`EditHeaderActions`]:php[`editHeaderActions`].
+All of a record's Delete buttons send the same request, so they must all delete in the same way. Otherwise, the panel :rust[doesn't start]:go[doesn't start]:php[shows an error while `APP_DEBUG` is on, and its test fails]. Remember the Edit page: its header has a Delete button until you declare :rust[`edit_header_actions`]:go[`EditHeaderActions`]:php[`editHeaderActions`].
 
 :::rust
 Give each button the same function. Halogen can't compare two function pointers or two closures that capture values, so it refuses them. If no button should delete the usual way, use `delete_record` on the resource.

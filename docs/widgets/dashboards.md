@@ -182,7 +182,7 @@ Each widget on this dashboard names the filters in its `@extends` tag, so your e
 
 When the user presses **Apply**, the widgets reload and the values go into the address, such as `filters[from]=2026-11-01`. Your team may share that link. If a value isn't valid, the field shows an error, and the widgets use their defaults.
 
-Some features of a form need a record, so they don't work in filters. The panel refuses to start if a filter has:
+Some features of a form need a record, so they don't work in filters. :rust[The panel refuses to start if a filter has:]:go[The panel refuses to start if a filter has:]:php[The panel shows an error while `APP_DEBUG` is on if a filter has:]
 
 - a `unique` rule
 - a server function that runs when a field changes

@@ -181,7 +181,7 @@ Workbooks need OpenSpout 5.16.1 or later, which you add to your application:
 composer require openspout/openspout:^5.16.1
 ```
 
-Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). The panel then doesn't start until you update the package or take `Xlsx` off the `formats`.
+Halogen refuses an older version, because it has a [known security problem](https://github.com/advisories/GHSA-84qc-g7hh-cwgg). An export to Excel then fails until you update the package or take `Xlsx` off the `formats`.
 
 If your application also has a Filament 5 panel, it uses OpenSpout 4. Offer CSV alone until Filament accepts OpenSpout 5.
 :::
@@ -306,7 +306,7 @@ You may send every export to the queue using :rust[`queued`]:go[`Queued`]:php[`q
 The export first notes which records the file will have, and in which order. It reads their values afterwards, so the file may include a change made in between.
 
 :::warning
-Use a private disk. On a public disk, anyone with the file's address can download it. The panel refuses to start with one, unless you call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]:php[`allowPublicFilesDisk`].
+Use a private disk. On a public disk, anyone with the file's address can download it. :rust[The panel refuses to start with one, unless you call `allow_public_files_disk`.]:go[The panel refuses to start with one, unless you call `AllowPublicFilesDisk`.]:php[An export fails if its disk is public.]
 :::
 
 ## Available methods
