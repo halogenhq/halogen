@@ -1,4 +1,6 @@
-package halogen
+// Package itempasswords leaves the passwords in the items of a form's lists
+// out of what a read returns, and puts them back where a save leaves them blank.
+package itempasswords
 
 import (
 	"context"
@@ -17,7 +19,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
-	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,66 +26,13 @@ import (
 // sends it back with a blank password keeps the stored one.
 const itemKey = "_key"
 
-// hideItemPasswords leaves the passwords in the lists of inputs out of attributes, which shows them of record.
-func (r *resource) hideItemPasswords(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, record any) error {
-	passwords, err := itemPasswordsOf(ctx, inputs)
-	if err != nil || passwords == nil {
-		return err
-	}
-	stored, err := r.storedLists(ctx, passwords.inputs, record)
-	if err != nil {
-		return err
-	}
-
-	return passwords.hide(attributes, stored)
-}
-
-// keepItemPasswords is values with the passwords that they leave blank in record's lists, and the rules of the lists
-// that would lose one.
-func (r *resource) keepItemPasswords(ctx context.Context, values map[string]jsontext.Value, record any) (map[string]jsontext.Value, map[string]validation.Rule, error) {
-	passwords, err := itemPasswordsOf(ctx, r.resolved.inputs)
-	if err != nil || passwords == nil || record == nil {
-		return values, nil, err
-	}
-	stored, err := r.storedLists(ctx, passwords.inputs, record)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return passwords.keep(values, stored)
-}
-
-// storedLists are the lists of inputs as record holds them, with their passwords.
-func (r *resource) storedLists(ctx context.Context, inputs []bind.Input, record any) (schema.ResourceRecord, error) {
-	lists, err := wire.Record(record)
-	if err != nil {
-		return nil, err
-	}
-	for _, input := range inputs {
-		column := input.Field.Column
-		switch {
-		case input.JoinRow:
-			lists[column], err = r.joinRowValues(ctx, record)
-		case input.JoinRows != nil:
-			lists[column], err = joinRowItems(ctx, input.JoinRows, record)
-		case input.Children != nil:
-			lists[column], err = input.Children.Items(lists[column], true)
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return lists, nil
-}
-
-// hideEntryPasswords leaves the passwords in the lists of inputs out of values, what entries show, except one that an
+// HideForEntries leaves the passwords in the lists of inputs out of values, what entries show, except one that an
 // entry of the list's items is for.
-func hideEntryPasswords(inputs []bind.Input, entries []bind.Entry, values schema.ResourceRecord) error {
+func HideForEntries(inputs []bind.Input, entries []bind.Entry, values schema.ResourceRecord) error {
 	var lists []bind.Input
 	for _, entry := range entries {
 		for _, input := range inputs {
-			if input.Field.Column != entry.Name || !takesItemPassword(input) {
+			if input.Field.Column != entry.Name || !takesPassword(input) {
 				continue
 			}
 			items := *input.Items
@@ -99,20 +47,20 @@ func hideEntryPasswords(inputs []bind.Input, entries []bind.Entry, values schema
 		}
 	}
 
-	return (&itemPasswords{inputs: lists}).hide(values, nil)
+	return (&Passwords{Inputs: lists}).Hide(values, nil)
 }
 
-// itemPasswords leaves the passwords in the items of a form's lists out of what a read returns, and puts them back where
-// a save leaves them blank. An item in a column has no key of its own, and the user may move it, so its key is a hash of
-// what the column holds of it.
-type itemPasswords struct {
-	inputs []bind.Input
+// Passwords are those in the items of a form's lists. An item in a column has no key of its own, and the user may move
+// it, so its key is a hash of what the column holds of it.
+type Passwords struct {
+	// Inputs are the lists whose items take one.
+	Inputs []bind.Input
 	secret []byte
 }
 
-// itemPasswordsOf returns the passwords of the lists of inputs, or nil when no list's item takes one.
-func itemPasswordsOf(ctx context.Context, inputs []bind.Input) (*itemPasswords, error) {
-	inputs = slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return !takesItemPassword(input) })
+// Of returns the passwords of the lists of inputs, or nil when no list's item takes one.
+func Of(ctx context.Context, inputs []bind.Input) (*Passwords, error) {
+	inputs = slices.DeleteFunc(slices.Clone(inputs), func(input bind.Input) bool { return !takesPassword(input) })
 	if len(inputs) == 0 {
 		return nil, nil
 	}
@@ -122,14 +70,14 @@ func itemPasswordsOf(ctx context.Context, inputs []bind.Input) (*itemPasswords, 
 	}
 	keys := encrypter.Keys()
 
-	return &itemPasswords{inputs: inputs, secret: keys[len(keys)-1]}, nil
+	return &Passwords{Inputs: inputs, secret: keys[len(keys)-1]}, nil
 }
 
-// takesItemPassword reports whether an item of the list of input takes a password that its record doesn't keep under a
+// takesPassword reports whether an item of the list of input takes a password that its record doesn't keep under a
 // key: a related record finds its own.
-func takesItemPassword(input bind.Input) bool {
+func takesPassword(input bind.Input) bool {
 	return input.Items != nil && slices.ContainsFunc(input.Items.Kinds, func(kind bind.ItemKind) bool {
-		return keepsPasswords(input, kind) || slices.ContainsFunc(kind.Inputs, takesItemPassword)
+		return keepsPasswords(input, kind) || slices.ContainsFunc(kind.Inputs, takesPassword)
 	})
 }
 
@@ -137,17 +85,17 @@ func keepsPasswords(list bind.Input, kind bind.ItemKind) bool {
 	return list.Children == nil && slices.ContainsFunc(kind.Inputs, func(field bind.Input) bool { return field.Password })
 }
 
-// hide leaves the passwords out of shown's lists. Each item takes the key of the one at its place in stored, which holds
+// Hide leaves the passwords out of shown's lists. Each item takes the key of the one at its place in stored, which holds
 // the lists as the record does.
-func (p *itemPasswords) hide(shown, stored schema.ResourceRecord) error {
-	return p.hideIn(p.inputs, "", shown, stored)
+func (p *Passwords) Hide(shown, stored schema.ResourceRecord) error {
+	return p.hideIn(p.Inputs, "", shown, stored)
 }
 
-func (p *itemPasswords) hideIn(inputs []bind.Input, path string, shown, stored schema.ResourceRecord) error {
+func (p *Passwords) hideIn(inputs []bind.Input, path string, shown, stored schema.ResourceRecord) error {
 	for _, list := range inputs {
 		column := list.Field.Column
 		value, ok := shown[column]
-		if !ok || !takesItemPassword(list) {
+		if !ok || !takesPassword(list) {
 			continue
 		}
 		items, held := itemsIn(list, value), itemsIn(list, stored[column])
@@ -189,7 +137,7 @@ func (p *itemPasswords) hideIn(inputs []bind.Input, path string, shown, stored s
 	return nil
 }
 
-func (p *itemPasswords) keyOf(path string, item schema.ResourceRecord) (string, error) {
+func (p *Passwords) keyOf(path string, item schema.ResourceRecord) (string, error) {
 	encoded, err := json.Marshal(item, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
 		return "", err
@@ -203,7 +151,7 @@ func (p *itemPasswords) keyOf(path string, item schema.ResourceRecord) (string, 
 
 // storedPasswords are the items that hold a password in a record's lists, by their path and key.
 type storedPasswords struct {
-	keys  *itemPasswords
+	keys  *Passwords
 	items map[string]map[string]schema.ResourceRecord
 	taken map[string]bool
 	// The items that leave a password out and that no stored one answers for.
@@ -216,16 +164,16 @@ type unknownItem struct {
 	fields         []string
 }
 
-// keep returns values, a save's, with the passwords of stored in the items that send their key and leave them blank. The
+// Keep returns values, a save's, with the passwords of stored in the items that send their key and leave them blank. The
 // failures are of the items that would lose a stored password: one whose item changed since the page showed it, or one
 // that a program left out with its key.
-func (p *itemPasswords) keep(values map[string]jsontext.Value, stored schema.ResourceRecord) (map[string]jsontext.Value, map[string]validation.Rule, error) {
+func (p *Passwords) Keep(values map[string]jsontext.Value, stored schema.ResourceRecord) (map[string]jsontext.Value, map[string]validation.Rule, error) {
 	held := storedPasswords{keys: p, items: map[string]map[string]schema.ResourceRecord{}, taken: map[string]bool{}}
-	if err := held.add(p.inputs, "", stored); err != nil {
+	if err := held.add(p.Inputs, "", stored); err != nil {
 		return nil, nil, err
 	}
 	kept := schema.ResourceRecord(maps.Clone(values))
-	if err := held.fill(p.inputs, "", "", 0, kept, stored); err != nil {
+	if err := held.fill(p.Inputs, "", "", 0, kept, stored); err != nil {
 		return nil, nil, err
 	}
 	lost := map[string]validation.Rule{}
@@ -240,7 +188,7 @@ func (p *itemPasswords) keep(values map[string]jsontext.Value, stored schema.Res
 
 func (s *storedPasswords) add(inputs []bind.Input, path string, stored schema.ResourceRecord) error {
 	for _, list := range inputs {
-		if !takesItemPassword(list) {
+		if !takesPassword(list) {
 			continue
 		}
 		for _, item := range itemsIn(list, stored[list.Field.Column]) {
@@ -273,7 +221,7 @@ func (s *storedPasswords) fill(inputs []bind.Input, path, column string, at int,
 	for _, list := range inputs {
 		name := list.Field.Column
 		value, ok := sent[name]
-		if !ok || !takesItemPassword(list) {
+		if !ok || !takesPassword(list) {
 			continue
 		}
 		items, held := itemsIn(list, value), itemsIn(list, stored[name])
