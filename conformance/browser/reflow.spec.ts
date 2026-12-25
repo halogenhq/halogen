@@ -136,9 +136,9 @@ function layout(page: Page) {
         const clips = (style: CSSStyleDeclaration) =>
             ['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowX) ||
             ['hidden', 'clip', 'auto', 'scroll'].includes(style.overflowY);
-        /** The part of `element`'s box that its clipping ancestors leave in view, or null when none of it is. */
-        const visibleBox = (element: Element) => {
-            let { left, top, right, bottom } = element.getBoundingClientRect();
+        /** The part of `element`'s `line` that its clipping ancestors leave in view, or null when none of it is. */
+        const visibleBox = (element: Element, line: DOMRect) => {
+            let { left, top, right, bottom } = line;
             for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
                 if (!clips(getComputedStyle(node))) continue;
                 const box = node.getBoundingClientRect();
@@ -180,8 +180,11 @@ function layout(page: Page) {
             ),
         ].flatMap((element) => {
             if (!shown(element) || floats(element)) return [];
-            const box = visibleBox(element);
-            return box ? [{ element, box }] : [];
+            // A link that wraps has a box for each line, and what floats beside one line is clear of the next.
+            return [...element.getClientRects()].flatMap((line) => {
+                const box = visibleBox(element, line);
+                return box ? [{ element, box }] : [];
+            });
         });
         for (let i = 0; i < interactive.length; i++) {
             for (let j = i + 1; j < interactive.length; j++) {
