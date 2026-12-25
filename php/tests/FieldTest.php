@@ -168,7 +168,7 @@ final class FieldTest extends TestCase
     {
         $meetup = Meetup::query()->create(['title' => 'Harbour night']);
         $this->photo($meetup, 'Contract', 'papers');
-        $meetup->addMediaFromString('<svg xmlns="http://www.w3.org/2000/svg"/>')->usingFileName('logo.svg')->usingName('Logo')->toMediaCollection('papers');
+        $meetup->addMediaFromString('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>')->usingFileName('logo.svg')->usingName('Logo')->toMediaCollection('papers');
         $resource = $this->panel('admin')->resource(MeetupResource::class);
         $page = $resource->edit($meetup);
         [$contract, $logo] = (array) $page->prop('record.papers');
