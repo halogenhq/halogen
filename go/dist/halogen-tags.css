@@ -61,8 +61,8 @@
 }
 
 .halogen-tags > input {
-    flex: 1 1 8rem;
-    min-width: 8rem;
+    flex: 1 1 4rem;
+    min-width: 4rem;
     height: 1.5rem;
     border: 0;
     outline: none;
