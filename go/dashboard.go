@@ -482,8 +482,12 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if declared.HeaderActions, err = headerSchema(r, d.boundActions, states); err != nil {
+	header, err := headerSchema(r, d.boundActions, states)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if len(header) > 0 {
+		declared.HeaderActions = header
 	}
 	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),
