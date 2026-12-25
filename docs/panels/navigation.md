@@ -15,7 +15,9 @@ api:
 
 ## Introduction
 
-By default, every :rust[resource, page and dashboard]:go[resource, page and dashboard]:php[resource and page] you register gets an item in the sidebar. You don't need to write the menu yourself. :rust[A [nested resource](../resources/nested-resources.md) is the exception, because users reach it from its parent record.]:go[A [nested resource](../resources/nested-resources.md) is the exception, because users reach it from its parent record.] Users only see the items they may open, because Halogen asks each page's policy first.
+By default, every resource, page and dashboard you register gets an item in the sidebar. You don't need to write the menu yourself. A [nested resource](../resources/nested-resources.md) is the exception, because users reach it from its parent record.
+
+Users only see the items they may open, because Halogen asks each page's policy first.
 
 As the menu grows, you may put related items in groups. Name the groups on the panel using the :rust[`navigation_groups`]:go[`NavigationGroups`]:php[`navigationGroups`] method:
 
@@ -25,11 +27,11 @@ As the menu grows, you may put related items in groups. Name the groups on the p
 
 ::include[../../php/examples/shop/docs/app/Navigation/Groups/AdminPanelProvider.php#panels/navigation/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A resource joins a group with its own :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] option. This page starts with the groups, then shows how to add links, counts and nested items.
+A resource joins a group with its own :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] option, as [shown below](#arranging-the-items).
 
 ## Grouping items [#declare-navigation-groups]
 
-Items without a group come first in the sidebar. The groups follow in the order you name them. A group that you didn't name on the panel, but that an item uses, comes last.
+Items without a group come first in the sidebar. The groups follow in the order you name them. If an item uses a group that you didn't name on the panel, that group comes last.
 
 :::rust
 The groups in this example are an enum, so a misspelt group doesn't compile. You may also use plain text. To add one group at a time, use `navigation_group`.
@@ -39,7 +41,7 @@ An :rust[`icon`]:go[`Icon`]:php[`icon`] represents the group when the sidebar is
 
 ### Folding a group
 
-The :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method lets users fold a group away, and their browser remembers it. If a group is rarely used, you may fold it from the start using :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`]:
+You may let users fold a group away using :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`], and their browser remembers it. If a group is rarely used, you may fold it from the start using :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/collapsed-group]{meta='title="src/admin/mod.rs"'}
 
@@ -62,7 +64,9 @@ Each resource decides how its own item looks and where it goes. You may set thes
 - :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] puts the item in a group.
 - :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`] sets its place in the group. Lower numbers come first, and items without a number come last.
 
-:rust[A page has the same options.]:go[A page has the same options, except `NavigationActiveIcon` and `NavigationParentItem`. To set those, [replace the page's item](#changing-an-existing-item).]:php[A page has the same options.] If you don't want an item at all, :rust[use `navigation = false`]:go[use `WithoutNavigation`]:php[return `false` from `hasNavigation`]. The page stays available to anyone who has its link and may open it.
+:rust[A page has the same options.]:go[A page has the same options, except `NavigationActiveIcon` and `NavigationParentItem`. To set those, [replace the page's item](#changing-an-existing-item).]:php[A page has the same options.]
+
+If you don't want an item at all, :rust[use `navigation = false`]:go[use `WithoutNavigation`]:php[return `false` from `hasNavigation`]. The page stays available to anyone who has its link and may open it.
 
 ### Showing a count
 
@@ -74,7 +78,9 @@ You may show a number beside an item, such as how many orders wait for payment. 
 
 ::include[../../php/examples/shop/docs/app/Navigation/Badge/OrderResource.php#panels/navigation/3]{meta='title="app/Admin/OrderResource.php"'}
 
-Start the query from the resource's own scope, so that users only count the records they may see. The count loads after the page, so a slow query doesn't delay it. When the sidebar is collapsed, a dot takes the place of the number.
+Start the query from the resource's own scope, so that users only count the records they may see.
+
+The count loads after the page, so a slow query doesn't delay it. When the sidebar is collapsed, a dot takes the place of the number.
 
 :::rust
 A badge is in the primary color unless you call `color`. The text in `tooltip` appears when the user points at it.
@@ -104,11 +110,18 @@ You may add any link to the sidebar using the :rust[`navigation_item`]:go[`Navig
 
 ::include[../../php/examples/shop/docs/app/Navigation/Links/AdminPanelProvider.php#panels/navigation/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Use :rust[`url`]:go[`URL`]:php[`url`] for a fixed address, and :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] for one that depends on the user or on a page of the panel. :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`] keeps the panel open.
+These methods set where the link leads and who sees it:
 
-If only some users should see the link, pass a rule to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. This only hides the link. The page behind it needs a rule of its own.
+- :rust[`url`]:go[`URL`]:php[`url`] takes a fixed address, and :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] builds one that depends on the user or on a page of the panel.
+- :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`] keeps the panel open.
+- :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] shows the link to some users only. This only hides the link, so the page behind it needs a rule of its own.
 
-To place the link, use :rust[`group`]:go[`Group`]:php[`group`] for its group, :rust[`sort`]:go[`Sort`]:php[`sort`] for its position in the group and :rust[`parent_item`]:go[`ParentItem`]:php[`parentItem`] to show it below another item. A link may also have a count, using :rust[`badge_with`]:go[`BadgeFunc`]:php[`badgeUsing`], and an :rust[`active_icon`]:go[`ActiveIcon`]:php[`activeIcon`].
+These methods place the link and change how it looks:
+
+- :rust[`group`]:go[`Group`]:php[`group`] sets its group, and :rust[`sort`]:go[`Sort`]:php[`sort`] its position in the group.
+- :rust[`parent_item`]:go[`ParentItem`]:php[`parentItem`] shows it below another item.
+- :rust[`badge_with`]:go[`BadgeFunc`]:php[`badgeUsing`] adds a count.
+- :rust[`active_icon`]:go[`ActiveIcon`]:php[`activeIcon`] sets the icon for when the page is open.
 
 ### Changing an existing item
 
@@ -166,7 +179,7 @@ You may remove the top bar using :rust[`without_topbar`]:go[`WithoutTopbar`]:php
 
 ### Hiding the menu
 
-A panel with a single page may not need a menu. You may remove it using :rust[`without_navigation`]:go[`WithoutNavigation`]:php[`withoutNavigation`]. All pages keep their addresses:
+If a panel has a single page, it may not need a menu. You may remove it using :rust[`without_navigation`]:go[`WithoutNavigation`]:php[`withoutNavigation`]. All pages keep their addresses:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/without-navigation]{meta='title="src/admin/mod.rs"'}
 
@@ -174,11 +187,11 @@ A panel with a single page may not need a menu. You may remove it using :rust[`w
 
 ::include[../../php/examples/shop/docs/app/Navigation/Snippets.php#panels/navigation/without-navigation]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You may use only one of these :rust[three]:go[three]:php[two] methods, since each of them needs what another removes. To change the width of the sidebar or how it folds, read the [appearance page](appearance.md#layout).
+You may use only one of these three methods, since each of them needs what another removes. To change the width of the sidebar or how it folds, read the [appearance page](appearance.md#layout).
 
 ## Grouping pages in a cluster [#clusters]
 
-A cluster puts several pages behind one item in the sidebar. The pages share a part of their address, and each shows a small menu that leads to the others. For example, products and categories may live together under **Catalog**:
+A cluster puts several pages behind one item in the sidebar. The pages share a part of their address, and each shows a small menu that leads to the others. For example, products and categories may be together under **Catalog**:
 
 ::include[../../rust/examples/shop/src/admin/clusters/catalog.rs#panels/navigation/clusters-1]{meta='title="src/admin/clusters/catalog.rs"'}
 
@@ -206,9 +219,11 @@ Then tell each resource which cluster it belongs to, using :rust[`cluster`]:go[`
 
 ::include[../../php/examples/shop/docs/app/Navigation/Cluster/ProductResource.php#panels/navigation/clusters-2]{meta='title="app/Admin/ProductResource.php"'}
 
-Products are then at `/admin/catalog/products`. You don't register the cluster itself, because it appears with its first member. The members are in the order of their :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`]. When someone opens `/admin/catalog`, they go to the first page they may see. If there is none, they get a `403` response.
+Products are then at `/admin/catalog/products`. You don't register the cluster itself, because it appears with its first member. The members are in the order of their :rust[`navigation_sort`]:go[`NavigationSort`]:php[`navigationSort`].
 
-A member can't have a group, a parent item or an active icon, since its item isn't in the sidebar. :rust[A resource nested under another one can't join a cluster.]:go[A resource nested under another one can't join a cluster.]
+When someone opens `/admin/catalog`, they go to the first page they may see. If there is none, they get a `403` response.
+
+A member can't have a group, a parent item or an active icon, since its item isn't in the sidebar. A resource nested under another one can't join a cluster.
 
 ### Adding a page to a cluster
 
@@ -221,7 +236,7 @@ A [page](custom-pages.md) or a dashboard joins with its `Cluster` method as well
 :::
 
 :::php
-A [page](custom-pages.md) joins with its `cluster` method as well:
+A [page](custom-pages.md) or a dashboard joins with its `cluster` method as well:
 :::
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/clusters-3]{meta='title="src/admin/pages/stock_count.rs"'}
@@ -230,7 +245,7 @@ A [page](custom-pages.md) joins with its `cluster` method as well:
 
 ::include[../../php/examples/shop/docs/app/Navigation/Cluster/StockCountPage.php#panels/navigation/clusters-3]{meta='title="app/Admin/Pages/StockCountPage.php"'}
 
-:rust[The home dashboard can't join, because its address is the panel's own.]:go[The home dashboard can't join, because its address is the panel's own.]
+The home dashboard can't join, because its address is the panel's own.
 
 ### Letting the application choose
 
@@ -280,15 +295,9 @@ A cluster has no count of its own. To add one, replace its item in the sidebar. 
 
 Above its title, a page shows where the user is. For example, the edit page of an order shows **Orders**, then the order, then **Edit**. In a cluster, the name of the cluster comes first.
 
-To change the cluster's part, use :rust[`breadcrumb`]:go[`Breadcrumb`]:php[`breadcrumb`] on the cluster. To change how a record is named, read [naming individual records](../resources/labels-and-urls.md#name-individual-records). 
+To change the cluster's part, use :rust[`breadcrumb`]:go[`Breadcrumb`]:php[`breadcrumb`] on the cluster. To change how a record is named, read [naming individual records](../resources/labels-and-urls.md#name-individual-records).
 
-:::rust
-You may also change the last part of a resource's page, using `page_heading` or `record_heading`. The [same page](../resources/labels-and-urls.md#changing-page-headings) shows how.
-:::
-
-:::go
-You may also change the last part of a resource's page, using `PageHeadingFunc` or `RecordHeadingFunc`. The [same page](../resources/labels-and-urls.md#changing-page-headings) shows how.
-:::
+You may also change the last part of a resource's page, using :rust[`page_heading` or `record_heading`]:go[`PageHeadingFunc` or `RecordHeadingFunc`]:php[`pageHeading` or `recordHeading`]. The [same page](../resources/labels-and-urls.md#changing-page-headings) shows how.
 
 If you don't want breadcrumbs, you may remove them from every page using :rust[`without_breadcrumbs`]:go[`WithoutBreadcrumbs`]:php[`withoutBreadcrumbs`]:
 
@@ -300,7 +309,7 @@ If you don't want breadcrumbs, you may remove them from every page using :rust[`
 
 ## The user menu [#user-menu]
 
-The user menu opens from the user's picture. :rust[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:go[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:php[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, and the logout button.]
+The user menu opens from the user's picture. It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.
 
 You may add links and actions to it using :rust[`user_menu_items`]:go[`UserMenuItems`]:php[`userMenuItems`]. The items of each call form a group of their own:
 
@@ -322,7 +331,7 @@ If the address depends on the user, use `URLFunc`.
 If the address depends on the user, use `urlUsing`.
 :::
 
-To add an [action](../actions/index.md) instead of a link, use :rust[`MenuItem::action`]:go[`navigation.NewActionMenuItem`]:php[`MenuItem::action`]. It takes its label from the action. An action runs on the server and may ask for confirmation first. Users who may not run it don't see it. Two actions in the menu can't have the same name.
+To add an [action](../actions/index.md) instead of a link, use :rust[`MenuItem::action`]:go[`navigation.NewActionMenuItem`]:php[`MenuItem::action`]. It runs on the server and may ask for confirmation first. Its label comes from the action, and users who may not run it don't see it. Two actions in the menu can't have the same name.
 
 ### Offering languages
 
