@@ -13,9 +13,9 @@ related:
 
 ## Introduction
 
-Some work is too slow for a web request, so Halogen gives it to your queue. This covers imports, large exports, queued actions, emails and live updates. An export goes to the queue above 50,000 rows, and only if the panel has [database notifications](../panels/notifications.md).
+Some work is too slow for a web request, so Halogen gives it to your queue: imports, large exports, queued actions, emails and live updates. An export goes to the queue above 50,000 rows, and only if the panel has [database notifications](../panels/notifications.md).
 
-In production, two processes run beside your web server: a queue worker and the scheduler. They need the same environment as the web server, the same cache and the same disks.
+In production, two processes run beside your web server: a queue worker and the scheduler. Give them the same environment, cache and disks as the web server.
 
 ## Running a queue worker
 
@@ -65,7 +65,7 @@ php artisan queue:restart
 ```
 :::
 
-A large Excel export is put together in the worker's temporary directory:rust[, which `TMPDIR` names]:go[, which `TMPDIR` names]:php[, which `sys_temp_dir` in your `php.ini` names]. Make sure it has room. A CSV export doesn't use it.
+:rust[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:go[A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.]:php[A queued export is put together in the worker's temporary directory, which `sys_temp_dir` in your `php.ini` names. Make sure it has room.]
 
 A job checks access again when it runs. If somebody loses their access after they start a [queued action](../actions/queued-actions.md), the job skips the records they may not change any more.
 
@@ -93,11 +93,11 @@ php artisan migrate
 :::
 
 :::rust
-Each run and its steps are kept in the workflow tables:
+The workflow tables keep each run and its steps:
 :::
 
 :::go
-Add the lines it prints to `database/migrations/migrations.go`. Each run and its steps are kept in the workflow tables:
+Add the lines it prints to `database/migrations/migrations.go`. The workflow tables keep each run and its steps:
 :::
 
 ::include[../../rust/examples/shop/database/migrations/2026_12_10_019001_create_workflow_tables.rs#test-and-deploy/workers/3]{meta='title="database/migrations/2026_12_10_019001_create_workflow_tables.rs"'}
@@ -110,17 +110,17 @@ Add the lines it prints to `database/migrations/migrations.go`. Each run and its
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#test-and-deploy/workers/4]{meta='title="database/migrations/migrations.go"'}
 
-This table must be in the same database as the records you import, so that a row and its note are saved together.
+Keep this table in the same database as the records you import, so that a row and its note are saved together.
 
-Imports also need the tables for job batches and [notifications](../panels/notifications.md). :rust[`laravel::queue::tables!()` creates the first, and `halogen:install --notifications` writes the second. Then run `laravel migrate`.]:go[`queue.CreateTables` creates the first, and `halogen:install --notifications` writes the second. Then run `laravel migrate`.]:php[A new application has the first. If yours lacks it, run `php artisan make:queue-batches-table`. For the second, run `php artisan make:notifications-table`. Then migrate again.]
+Imports also need the tables for job batches and [notifications](../panels/notifications.md). :rust[`laravel::queue::tables!()` creates the first, and `halogen:install --notifications` writes the second. Then run `laravel migrate`.]:go[`queue.CreateTables` creates the first, and `halogen:install --notifications` writes the second. Then run `laravel migrate`.]:php[A fresh Laravel application has the first. If yours lacks it, run `php artisan make:queue-batches-table`. For the second, run `php artisan make:notifications-table`. Then migrate again.]
 
 ### Restarting a stopped import
 
 If an import fails halfway, its owner gets a notification that says **Import stopped**. They may choose **Try again** there, and the import continues after the last row it wrote.
 
-This works while the import's files still exist, which is [a week by default](#keeping-exports-longer).:rust[ If they have another import running into the same list, they must wait for it to finish.]:go[ If they have another import running into the same list, they must wait for it to finish.]
+This works while the import's files still exist, which is [a week by default](#keeping-exports-longer). If the user has another import running into the same list, they must wait for it to finish.
 
-:rust[You may also look for a run on the server and cancel it:]:go[You may also look for a run on the server and cancel it:]:php[To see why it stopped, look at the failed jobs with `php artisan queue:failed`. Restart the import from the panel, since `queue:retry` doesn't check that its files still exist.]
+:rust[You may also look for a run on the server and cancel it:]:go[You may also look for a run on the server and cancel it:]:php[To see why an import stopped, look at the failed jobs with `php artisan queue:failed`. Restart it from the panel, since `queue:retry` doesn't check that its files still exist.]
 
 :::rust
 ```sh
@@ -226,6 +226,10 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Uploads that no saved form uses | A day. |
 | Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaborationDraftRetention`. |
+| Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
+| Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activityLogRetention`. |
+| Expired [access tokens](../ai-and-api/access-tokens.md) | A day after they expire. A revoked one is deleted at once. |
+| Codes and tokens of apps that [log in with OAuth](../ai-and-api/oauth.md) | A day after they expire or are revoked. |
 | Discussions | When their record doesn't exist any more. |
 :::
 
@@ -233,7 +237,7 @@ You may also run the command yourself, which cleans up every panel.:go[ To clean
 
 ## Choosing a disk for uploads
 
-Product photos on a store are public, while a contract isn't. You may choose the disk and the directory of each [file field](../forms/file-upload.md):
+You may choose the disk and the directory of each [file field](../forms/file-upload.md). Shop keeps its product photos on a public disk, since every visitor of the store sees them:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-1]{meta='title="src/admin/resources/products.rs"'}
 
@@ -261,7 +265,7 @@ By default, this is your default disk, which `FILESYSTEM_DISK` names. You may ch
 
 ::include[../../php/examples/shop/docs/app/Production/PrivateFiles/AdminPanelProvider.php#test-and-deploy/workers/files-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The panel then uses this disk whatever `FILESYSTEM_DISK` says. An [export](../resources/exporting.md#always-using-the-queue) or an [import](../resources/importing.md) may name yet another disk with its own :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`] method.
+An [export](../resources/exporting.md#always-using-the-queue) or an [import](../resources/importing.md) may name yet another disk with its own :rust[`file_disk`]:go[`FileDisk`]:php[`fileDisk`] method.
 
 All your servers and workers must reach the same disk. With `local`, share a volume between them. To use an S3 bucket instead, leave out :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`] and make the bucket your default disk:
 
@@ -279,7 +283,7 @@ A bucket also needs Laravel's `s3` feature.
 A bucket also needs a package, which you add with `composer require league/flysystem-aws-s3-v3`.
 :::
 
-The panel won't start if the disk is public. It can't read a bucket's own policy, so check in S3 that the bucket is private.
+:rust[The panel won't start if the disk is public.]:go[The panel won't start if the disk is public.]:php[If the disk is public, `php artisan optimize` fails, and the panel refuses to write its files there.] Halogen can't read a bucket's own policy, so check in S3 that the bucket is private.
 
 ::::rust
 :::warning
@@ -293,9 +297,17 @@ You may skip this check using `AllowPublicFilesDisk`. Anyone who has a file's ad
 :::
 ::::
 
+::::php
+:::warning
+You may let uploads use a public disk with `allowPublicFilesDisk`. Anyone who has a file's address can then download your team's uploads. Exports and imports still need a private disk, which you name with their `fileDisk` method.
+:::
+::::
+
 ## Limiting uploads
 
-Each user may send 60 uploads a minute, and more get a `429` response.:rust[ By default, there is no limit on how much they may have waiting to be saved. You may set one in bytes using `max_pending_upload_bytes`:]:go[ By default, there is no limit on how much they may have waiting to be saved. You may set one in bytes using `MaxPendingUploadBytes`:]
+Each user may send 60 uploads a minute, and more get a `429` response.
+
+By default, there is no limit on how much a user may have waiting to be saved. You may set one in bytes using :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]:php[`maxPendingUploadBytes`]:rust[:]:go[:]:php[. An upload above it gets a `422` response, and the form shows the reason.]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-5]{meta='title="src/admin/mod.rs"'}
 
@@ -319,7 +331,7 @@ Your proxy may have a limit of its own, such as `client_max_body_size` in nginx.
 
 ## Keeping exports longer
 
-The files of an [export](../resources/exporting.md) or an import are kept for a week. After that, nobody can download the export or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
+Halogen keeps the files of an [export](../resources/exporting.md) or an import for a week. After that, nobody can download the export or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-6]{meta='title="src/admin/mod.rs"'}
 
@@ -336,11 +348,11 @@ These methods go on the panel:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Private disk | `files_disk` | `FilesDisk` | `filesDisk` | Choose where the panel keeps its own files. |
-| Public disk | `allow_public_files_disk` | `AllowPublicFilesDisk` | | Skip the check that this disk is private. |
-| Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | | Limit what each user has waiting to be saved. |
+| Public disk | `allow_public_files_disk` | `AllowPublicFilesDisk` | `allowPublicFilesDisk` | Skip the check that this disk is private. |
+| Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit what each user has waiting to be saved. |
 | Export files | `exports_retention` | `ExportsRetention` | `exportsRetention` | Set how long export and import files are kept. |
 | Drafts | `collaboration_draft_retention` | `CollaborationDraftRetention` | `collaborationDraftRetention` | Set how long an unsaved draft is kept. |
-| Activity log | `activity_log_retention` | `ActivityLogRetention` | | Set how long the log keeps its entries. |
+| Activity log | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Set how long the log keeps its entries. |
 | Clean up | | `Prune` | | Delete the panel's old files and records from code. |
 
 These go on an export or an import, on the assistant and on a file field:
@@ -348,7 +360,7 @@ These go on an export or an import, on the assistant and on a file field:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Its own disk | `file_disk` | `FileDisk` | `fileDisk` | Keep the files of one export or import elsewhere. |
-| Conversations | `retention` | `Retention` | | Set how long the assistant keeps a conversation. |
+| Conversations | `retention` | `Retention` | `retention` | Set how long the assistant keeps a conversation. |
 | Place | `disk`, `directory`, `visibility` | `Disk`, `Directory`, `Visibility` | `disk`, `directory`, `visibility` | Choose where a field's files go and who may open them. |
 | Size and number | `max_size`, `max_files` | `MaxSize`, `MaxFiles` | `maxSize`, `maxFiles` | Limit each file and the length of a list. |
 | Previews | `without_previews` | `WithoutPreviews` | `withoutPreviews` | Show the names of the files alone. |
@@ -374,6 +386,6 @@ These commands belong to your scheduler:
 :::php
 | Command | Does |
 |---|---|
-| `halogen:prune` | Delete old files, drafts and discussions. |
+| `halogen:prune` | Delete old files, drafts, conversations and tokens. |
 | `queue:prune-batches` | Delete the records of finished batches. |
 :::
