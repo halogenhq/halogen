@@ -1,4 +1,4 @@
-import { directionOf, placeOf, translator, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
+import { localeOf, placeOf, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { computed, inject, type App, type ComputedRef, type InjectionKey } from 'vue';
 import { useKept } from '@/lib/use-kept';
@@ -21,7 +21,7 @@ function panelContext(): PanelContext {
     const place = useKept(() => placeOf(page));
     let source: string | undefined;
     const locale = computed((previous?: Locale) => {
-        const { locale: tag, catalogUrl, timezone, formattingLocale } = panel.value ?? {};
+        const { locale: tag, catalogUrl, timezone, formattingLocale } = panel.value ?? ({} as Panel);
         const next = JSON.stringify([tag, catalogUrl, timezone, formattingLocale]);
         if (previous && next === source) return previous;
         source = next;
@@ -32,17 +32,6 @@ function panelContext(): PanelContext {
 
 export function providePanel(app: App): void {
     app.provide(PANEL_CONTEXT, panelContext());
-}
-
-function localeOf(panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>): Locale {
-    const t = translator({ panel: { locale: panel.locale, catalogUrl: panel.catalogUrl } });
-    return {
-        t,
-        language: panel.locale ?? '',
-        timeZone: panel.timezone ?? '',
-        formattingLocale: panel.formattingLocale ?? '',
-        direction: directionOf(t),
-    };
 }
 
 export function usePanel(): ComputedRef<Panel> {

@@ -49,6 +49,20 @@ export function directionOf(t: Translator): 'ltr' | 'rtl' {
     return t('layout.direction') === 'rtl' ? 'rtl' : 'ltr';
 }
 
+// What the panel's words, numbers and dates are written in on a page of `panel`.
+export function localeOf(
+    panel: Pick<SharedProps['panel'], 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>,
+): Locale {
+    const t = translator({ panel });
+    return {
+        t,
+        language: panel.locale,
+        timeZone: panel.timezone,
+        formattingLocale: panel.formattingLocale,
+        direction: directionOf(t),
+    };
+}
+
 // In that language itself, as a language switcher lists it, such as "Tiếng Việt" for `vi`, or the tag where the browser
 // names no such language.
 export function localeName(locale: string): string {
