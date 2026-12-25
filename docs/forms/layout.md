@@ -15,9 +15,9 @@ By default, each field of a form takes a full row. To put fields side by side, p
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/grid_and_flex.rs#forms/layout/grid-and-flex-1]{meta='title="src/admin/resources/customers.rs" preview="Name across the full row, with Email and Phone side by side below it."'}
 
-::include[../../go/examples/shop/docs/forms/layout/grid-and-flex/admin/customers.go#forms/layout/grid-and-flex-1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/layout/grid-and-flex/admin/resource.go#forms/layout/grid-and-flex-1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/grid-and-flex-1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Layout/CustomerResource.php#forms/layout/grid-and-flex-1]{meta='title="app/Admin/CustomerResource.php"'}
 
 A grid is a layout. It changes where fields appear, and never what is saved. You add its fields with :rust[`schema`]:go[`Schema`]:php[`schema`], and you may place one layout inside another.
 

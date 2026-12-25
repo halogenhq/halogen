@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\Sections\CustomerResource;
 use Halogen\Action\ClientAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Eloquent\Columns;
@@ -30,18 +31,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/sections/1' => Form::make([
-        // #region forms/sections/1
-        Section::make('Contact')
-            ->description('Where the shop reaches the customer about an order.')
-            ->icon(Icon::Mail)
-            ->columns(2)
-            ->schema([
-                TextInput::make($customer->email)->email()->required(),
-                TextInput::make($customer->phone)->tel()->nullable(),
-            ]),
-        // #endregion forms/sections/1
-    ]),
+    'forms/sections/1' => (new CustomerResource)->form($customer),
     'forms/sections/4' => Form::make([
         // #region forms/sections/4
         Section::make('Contact')

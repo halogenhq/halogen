@@ -8,17 +8,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/slider/color-picker-1
-
-// AccentForm picks the category's color.
-func AccentForm(c *models.Category) *form.Form {
-	return form.New(
-		form.NewColorPicker(&c.Color),
-	)
-}
-
-//#endregion forms/slider/color-picker-1
-
 //#region forms/slider/color-picker-3
 
 // OklchAccentForm saves the color as OKLCH.

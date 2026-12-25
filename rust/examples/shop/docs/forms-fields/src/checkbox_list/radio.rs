@@ -1,18 +1,30 @@
 //! The samples of docs/forms/radio.md.
 
 pub mod options_1 {
-    use crate::models::{Order, ShippingMethod};
+    //#region forms/checkbox-list/radio-3
     use halogen::form::{Form, Radio};
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/checkbox-list/radio-3
-            Radio::new(Order::shipping_method).options([
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy, ShippingMethod};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((Radio::new(Order::shipping_method).options([
                 (ShippingMethod::Standard, "Standard, free over $50"),
                 (ShippingMethod::Express, "Express, $12"),
-            ]),
-            //#endregion forms/checkbox-list/radio-3
-        ))
+            ]),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
     }
+    //#endregion forms/checkbox-list/radio-3
 }
 
 pub mod enum_options {

@@ -18,9 +18,9 @@ A phone input lets your team enter a phone number and choose its country:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/phone_input.rs#forms/phone-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Phone input holding +1 415 555 0142, with a US country button at its start."'}
 
-::include[../../go/examples/shop/docs/forms/slider/phone-input/admin/customers.go#forms/phone-input/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/slider/phone-input/admin/resource.go#forms/phone-input/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/phone-input.php#forms/phone-input/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/PhoneInput/CustomerResource.php#forms/phone-input/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::php
 The field reads numbers with a package that you install yourself. Without it, the panel doesn't start:

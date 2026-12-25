@@ -19,9 +19,9 @@ A toggle is a switch that your team turns on or off. You may add one by passing 
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/toggle/mod.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A Featured switch that is on, with a line about the store’s home page under its label."'}
 
-::include[../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/toggle/admin/resource.go#forms/toggle/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/toggle.php#forms/toggle/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Toggle/ProductResource.php#forms/toggle/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The field saves `true` while the switch is on and `false` while it is off.
 

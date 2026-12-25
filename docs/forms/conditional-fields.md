@@ -15,9 +15,9 @@ Some fields only matter once another one has a certain value. You may show a fie
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/1]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above the Shipped at picker, which holds November 15, 2026."'}
 
-::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/expressions/admin/resource.go#forms/expressions/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/ConditionalFields/OrderResource.php#forms/expressions/1]{meta='title="app/Admin/OrderResource.php"'}
 
 The picker appears as soon as someone selects "Shipped" or "Delivered", without a request to the server. When the form is saved, the server checks the same condition again. A hidden field isn't saved, so an edit keeps the value the record already has.
 

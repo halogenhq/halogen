@@ -19,9 +19,9 @@ A checkbox list shows every option at once and lets your team check several. You
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/3]{meta='title="src/admin/resources/customers.rs" preview="A Newsletters list with What’s new this week and Sales and coupons, both checked."'}
 
-::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/resource.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/3]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/CheckboxList/CustomerResource.php#forms/checkbox-list/3]{meta='title="app/Admin/CustomerResource.php"'}
 
 The values of the checked boxes are saved as a list. The column must be able to hold one, such as :rust[`Json<Vec<String>>`]:go[`db.JSON[[]string]`]:php[a JSON column that your model casts to `array`]. When the form is submitted, the server checks that each value is one of the options.
 

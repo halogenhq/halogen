@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Enums\ShippingMethod;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\Hidden\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
@@ -15,11 +15,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/field-basics/hidden-3' => Form::make([
-        // #region forms/field-basics/hidden-3
-        Hidden::make($order->shipping_method)->default(ShippingMethod::Pickup),
-        // #endregion forms/field-basics/hidden-3
-    ]),
+    'forms/field-basics/hidden-3' => (new OrderResource)->form($order),
     'forms/field-basics/hidden-2' => Form::make([
         // #region forms/field-basics/hidden-2
         FileUpload::make($product->manual)

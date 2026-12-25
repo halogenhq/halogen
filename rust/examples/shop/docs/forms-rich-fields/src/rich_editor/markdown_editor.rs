@@ -4,12 +4,28 @@ use halogen::form::*;
 
 use crate::models::{Order, User};
 
-pub fn usage(form: Form<Order>) -> Form<Order> {
-    form.components((
-        //#region forms/rich-editor/markdown-editor-1
-        MarkdownEditor::new(Order::notes),
-        //#endregion forms/rich-editor/markdown-editor-1
-    ))
+pub mod usage {
+    //#region forms/rich-editor/markdown-editor-1
+    use halogen::form::{Form, MarkdownEditor};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((MarkdownEditor::new(Order::notes),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
+    }
+    //#endregion forms/rich-editor/markdown-editor-1
 }
 
 pub fn toolbar_buttons(form: Form<Order>) -> Form<Order> {

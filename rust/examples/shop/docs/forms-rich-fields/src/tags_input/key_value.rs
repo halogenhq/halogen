@@ -1,15 +1,27 @@
 //! The samples of docs/forms/key-value.md.
 
 pub mod usage {
-    use crate::models::Product;
+    //#region forms/tags-input/key-value-1
     use halogen::form::{Form, KeyValue};
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/tags-input/key-value-1
-            KeyValue::new(Product::specifications),
-            //#endregion forms/tags-input/key-value-1
-        ))
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((KeyValue::new(Product::specifications),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name),))
+        }
     }
+    //#endregion forms/tags-input/key-value-1
 }
 
 pub mod labels {

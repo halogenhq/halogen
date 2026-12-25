@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\Fields\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
@@ -30,11 +31,7 @@ $customer = new Columns(Customer::class);
 $category = new Columns(Category::class);
 
 return [
-    'forms/field-basics/1' => Form::make([
-        // #region forms/field-basics/1
-        TextInput::make($product->sku)->label('SKU')->required(),
-        // #endregion forms/field-basics/1
-    ]),
+    'forms/field-basics/1' => (new ProductResource)->form($product),
     'forms/field-basics/2' => Form::make([
         // #region forms/field-basics/2
         TextInput::make($order->number)->label('Order number'),

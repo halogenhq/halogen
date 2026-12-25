@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Order;
+use Docs\Forms\Textarea\OrderResource;
 use Docs\Models\Listing;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -14,11 +15,7 @@ $order = new Columns(Order::class);
 $listing = new Columns(Listing::class);
 
 return [
-    'forms/text-input/textarea-1' => Form::make([
-        // #region forms/text-input/textarea-1
-        Textarea::make($order->notes)->nullable(),
-        // #endregion forms/text-input/textarea-1
-    ]),
+    'forms/text-input/textarea-1' => (new OrderResource)->form($order),
     'forms/text-input/textarea-3' => Form::make([
         // #region forms/text-input/textarea-3
         Textarea::make($order->notes)->nullable()->rows(5),

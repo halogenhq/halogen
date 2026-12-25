@@ -6,6 +6,7 @@ use App\Admin\Items\BannerBlock;
 use App\Admin\Items\ProductBlock;
 use App\Admin\Items\TextBlock;
 use App\Models\Category;
+use Docs\Forms\Builder\CategoryResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Builder;
 use Halogen\Form\BuilderBlock;
@@ -15,15 +16,7 @@ use Halogen\Schema\Icon;
 $category = new Columns(Category::class);
 
 return [
-    'forms/repeater/builder-1' => Form::make([
-        // #region forms/repeater/builder-1
-        Builder::make($category->page)->blocks([
-            BuilderBlock::make('banner', BannerBlock::class, BannerBlock::fields(...)),
-            BuilderBlock::make('text', TextBlock::class, TextBlock::fields(...)),
-            BuilderBlock::make('product', ProductBlock::class, ProductBlock::fields(...)),
-        ]),
-        // #endregion forms/repeater/builder-1
-    ]),
+    'forms/repeater/builder-1' => (new CategoryResource)->form($category),
     'forms/repeater/builder-columns' => Form::make([
         // #region forms/repeater/builder-columns
         Builder::make($category->page)->blocks([

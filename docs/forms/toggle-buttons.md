@@ -19,9 +19,9 @@ Toggle buttons show each option as a button, so your team chooses one with a sin
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-3]{meta='title="src/admin/resources/orders.rs" preview="Five Status buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
-::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-3]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/resource.go#forms/checkbox-list/toggle-buttons-3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/ToggleButtons/OrderResource.php#forms/checkbox-list/toggle-buttons-3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
 `OrderStatus::options()` comes from the `HasOptions` trait, and each label comes from `HasLabel`. Derive both on your enum. If your column isn't an enum, pass value and label pairs instead, such as `[("draft", "Draft"), ("active", "Active")]`.

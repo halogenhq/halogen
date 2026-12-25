@@ -5,16 +5,27 @@ pub mod form_actions;
 pub mod hidden;
 
 pub mod usage {
-    use crate::models::Product;
+    //#region forms/field-basics/1
     use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
 
-    pub fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            //#region forms/field-basics/1
-            TextInput::new(Product::sku).label("SKU").required(),
-            //#endregion forms/field-basics/1
-        ))
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::sku).label("SKU").required(),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name),))
+        }
     }
+    //#endregion forms/field-basics/1
 }
 
 pub mod label {

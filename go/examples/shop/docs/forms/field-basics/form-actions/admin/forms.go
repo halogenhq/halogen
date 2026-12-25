@@ -43,17 +43,6 @@ func SlugForm(p *models.Product) *form.Form {
 
 //#endregion forms/field-basics/form-actions-4
 
-//#region forms/field-basics/form-actions-5
-
-// SKUForm copies the product's SKU from a button in its box.
-func SKUForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewTextInput(&p.SKU).SuffixAction(action.NewCopyClientAction("Copy SKU", &p.SKU).Icon(schema.IconCopy)),
-	)
-}
-
-//#endregion forms/field-basics/form-actions-5
-
 func CountryAction(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Label("Customer").Required(),
