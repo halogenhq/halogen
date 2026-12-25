@@ -173,7 +173,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
 - A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
 - **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` of core's `./chart` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statPlaces` of core's `./grid`.
-- The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded.
+- The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded, and a chart beside its tabs' counts below `BAND_FOLDS_BELOW`, where it would stand under them. `startChunks` leaves out the code of a chart that starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.

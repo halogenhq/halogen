@@ -1,11 +1,13 @@
 import { trim, type ScreenSize } from '@halogenhq/core';
 import { useCallback, useSyncExternalStore } from 'react';
 
+export type Breakpoint = ScreenSize | '2xl';
+
 // The theme's breakpoints stay as its CSS sets them, so each is read once, into one media query list.
-const below = new Map<ScreenSize, MediaQueryList>();
+const below = new Map<Breakpoint, MediaQueryList>();
 
 // Before the theme's CSS has loaded, a breakpoint has no width yet, and nothing is kept.
-function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
+function mediaBelow(breakpoint: Breakpoint): MediaQueryList | undefined {
     const known = below.get(breakpoint);
     if (known) return known;
     const width = trim(getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${breakpoint}`));
@@ -15,10 +17,15 @@ function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
     return media;
 }
 
+// What `useIsBelow` reads, once, outside a component.
+export function isBelow(breakpoint: Breakpoint): boolean {
+    return mediaBelow(breakpoint)?.matches ?? false;
+}
+
 // As Tailwind's `max-*` variants match, from the first render on. The server's markup is a wide window's, so a page
 // that it rendered matches once it has hydrated. Only a component that must switch with the window reads it, such as a
 // popover that becomes a bottom sheet on a phone; content follows its container instead.
-export function useIsBelow(breakpoint: ScreenSize): boolean {
+export function useIsBelow(breakpoint: Breakpoint): boolean {
     const subscribe = useCallback(
         (onChange: () => void) => {
             let media = mediaBelow(breakpoint);
@@ -43,7 +50,7 @@ export function useIsBelow(breakpoint: ScreenSize): boolean {
     );
     return useSyncExternalStore(
         subscribe,
-        () => mediaBelow(breakpoint)?.matches ?? false,
+        () => isBelow(breakpoint),
         () => false,
     );
 }

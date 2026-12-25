@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { chunks as parts, startChunks } from '@/lib/page-chunks';
 
+const narrow = vi.hoisted(() => ({ value: false }));
+vi.mock('@/lib/use-breakpoint', () => ({ isBelow: () => narrow.value }));
+
 // The chunks that a call starts, by their maps' names.
 let started: string[];
 
@@ -96,6 +99,21 @@ describe("a page's chunks", () => {
             'Select',
             'recordModal',
         ]);
+    });
+
+    it("leave out the chart beside a list's counts while it is folded, and keep another's", () => {
+        const tab = { name: 'all', label: 'All', badgeCount: true };
+        const resource = { form: form(), table: { columns: [], tabs: [tab, { ...tab, name: 'due' }] } };
+        const chart = { name: 'week', component: 'ChartWidget' };
+        const props = { ...frame, resource, headerWidgets: [chart] };
+        expect(start('Halogen/Resources/Index', props)).toEqual(['chart', 'chartDrawing']);
+        narrow.value = true;
+        expect(start('Halogen/Resources/Index', props)).toEqual([]);
+        expect(start('Halogen/Resources/Index', { ...props, footerWidgets: [{ ...chart, name: 'month' }] })).toEqual([
+            'chart',
+            'chartDrawing',
+        ]);
+        narrow.value = false;
     });
 
     it('start with the phone numbers that a list shows', () => {

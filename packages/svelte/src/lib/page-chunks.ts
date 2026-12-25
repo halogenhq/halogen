@@ -1,12 +1,17 @@
 import {
+    BAND_FOLDS_BELOW,
+    countsBandChart,
+    isBandOpen,
     listOf,
     type Component,
     type InertiaPage,
     type Operation,
     type PageComponent,
+    type SharedProps,
     type Widget,
 } from '@halogenhq/core';
 import { chunks as controls, preload } from '@/components/form/form-chunks';
+import { isBelow } from '@/lib/use-breakpoint.svelte';
 import { isHalogenPage } from '@/lib/pages';
 
 // What only some of the panel's pages draw, each part from a chunk of its own.
@@ -50,7 +55,7 @@ export const chunks = {
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
 type Drawn = { components: Component[] };
 
-const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => void } = {
+const starts: { [Name in PageComponent]?: (props: Props<Name> & SharedProps, url: string) => void } = {
     'Halogen/Auth/Login': ({ form }) => startForm(form),
     'Halogen/Auth/Register': ({ form }) => startForm(form),
     'Halogen/Auth/RequestPasswordReset': ({ form }) => startForm(form),
@@ -81,8 +86,11 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },
-    'Halogen/Resources/Index': ({ resource, query, recordModal, headerWidgets, footerWidgets }) => {
-        startWidgets([...headerWidgets, ...footerWidgets]);
+    'Halogen/Resources/Index': (props) => {
+        const { resource, query, recordModal, headerWidgets, footerWidgets } = props;
+        const band = resource && countsBandChart(resource.table, headerWidgets);
+        const folded = band && !isBandOpen(props, isBelow(BAND_FOLDS_BELOW)) ? band : undefined;
+        startWidgets([...headerWidgets, ...footerWidgets].filter((widget) => widget !== folded));
         startLocales(resource?.table);
         if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();
         if (query?.layout === 'calendar') void chunks.tableCalendar();

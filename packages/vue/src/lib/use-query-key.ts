@@ -1,4 +1,4 @@
-import { readJson, resolveUrl, userStorageKey, writeJson } from '@halogenhq/core';
+import { readJson, resolveUrl, pageStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useBrowserState } from '@/lib/use-hydrated';
@@ -78,6 +78,6 @@ export function useRememberedKey(name: string | null | undefined): ComputedRef<s
     return computed(() => {
         if (!name) return null;
         const { panel, auth, resource } = page.props;
-        return userStorageKey(name, { auth, panel }, `${panel?.path ?? ''}/${resource?.slug ?? ''}`);
+        return pageStorageKey(name, { auth, panel, resource });
     });
 }
