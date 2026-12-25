@@ -1,0 +1,49 @@
+[package]
+name = "halogen-backup"
+version = "0.3.0"
+description = "Backups, their health and a button that makes one, in a Halogen panel."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/halogenhq/halogen-backup"
+homepage = "https://halogenhq.dev/plugins/backup"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+# What the crate publishes. `cargo package --list` shows it.
+include = ["/src", "/lang", "/README.md", "/LICENSE"]
+
+# The application enables the feature of each driver whose connection it sets with typed options, and `s3` for a disk on
+# S3, which Spatie's crate reads behind features of its own. A check of the crate alone and the API docs take SQLite's.
+[features]
+database-mysql = ["laravel-rust/database-mysql", "spatie-laravel-backup/database-mysql"]
+database-postgres = ["laravel-rust/database-postgres", "spatie-laravel-backup/database-postgres"]
+database-sqlite = ["laravel-rust/database-sqlite", "spatie-laravel-backup/database-sqlite"]
+s3 = ["laravel-rust/s3", "spatie-laravel-backup/s3"]
+
+[dependencies]
+halogen = { version = "0.7.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+spatie-laravel-backup = "0.1.8"
+tokio = { version = "1", default-features = false, features = ["sync"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+
+[dev-dependencies]
+halogen = { version = "0.7.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.7.0"
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.5.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+serde_json = "1"
+spatie-laravel-package-tools = "0.1.9"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+spatie-laravel-backup = "spatie_backup"
+spatie-laravel-package-tools = "spatie_package_tools"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

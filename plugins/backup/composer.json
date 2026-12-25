@@ -1,0 +1,48 @@
+{
+    "name": "halogen/backup",
+    "description": "The application's backups on a page of a Halogen panel, over spatie/laravel-backup.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "backup"],
+    "support": {
+        "source": "https://github.com/halogenhq/halogen-backup"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.7",
+        "spatie/laravel-backup": "^10.6"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/mcp": "^1.4",
+        "laravel/pint": "^1.33",
+        "laravel/sanctum": "^4.5",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Backup\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Halogen\\Backup\\Tests\\": "php/tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Halogen\\Backup\\BackupServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "vendor-dir": "php/vendor"
+    }
+}
