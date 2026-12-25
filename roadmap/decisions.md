@@ -1126,6 +1126,23 @@ Amends:
 - **D81:** the official plugins take `main`'s development version with the workspace, and patch nothing from git.
 - **D97:** the plugins' jobs are steps of each language's, picked by the paths under `plugins/`, and `nightly.yml` runs them on the other engines.
 
+### D100: 0.8.0 takes the breaking changes that a review of every language found
+
+On 2026-12-26 the maintainer had all of Halogen reviewed against each language's own conventions, and decided that what breaks a host lands together in 0.8.0, beside Laravel 1.0:
+- **A related column in Go is a pointer,** `&o.Customer.Name`, and a function where the relationship leads to several records. The compiler checks both. A string checked nothing.
+- **A function that narrows a query has two forms** in Rust and Go. `scope` and `Scope` take the query alone, so a model's scope fits as it is. `query_with` and `QueryFunc` also take the user, and Go's returns an error. A builder that has both applies both, since a narrowing must not go missing. PHP's `queryUsing` takes the parameters that the closure names.
+- **A Rust action names its model and its user,** and not a resource, so every resource of the model may use it.
+- **A PHP action's `handle` declares its own types,** which the panel checks at boot, and a field takes Laravel's rules as one list.
+- **PHP attributes hold fixed facts only,** such as `#[Navigation]` and `#[Slug]`. What depends on the request or the user stays a method.
+- **Host components read `props` everywhere,** and a component imports its own icons.
+- **A list is asked for by `tab` or `lens`,** in place of `read`, which held either.
+
+Not taken: one closure for a resource's form and table in Go, since named functions do the same without a second way to write it.
+
+Why together: each change alone is small, and each release that breaks a host costs its author an evening.
+
+It adds `scope` to the setter grammar of the vocabulary in `.agents/skills/halogen-components`.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
