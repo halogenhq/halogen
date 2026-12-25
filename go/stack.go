@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/tenant"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -385,13 +386,9 @@ func (l sessionLock) block(r *web.Request, next web.Next) *web.Response {
 	}
 	sum := sha256.Sum256([]byte(id.Value))
 	// The ID is hashed, so that the cache never holds it.
-	lock := cache.Lock("halogen.session:"+hex.EncodeToString(sum[:]), *cmp.Or(l.lock, new(sessionLockDefault)))
+	name := "halogen.session:" + hex.EncodeToString(sum[:])
 	var res *web.Response
-	// A canceled context would give up on a store that still takes the lock, which nothing would then release.
-	err = lock.BlockRun(context.WithoutCancel(r), *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
-		if err := r.Err(); err != nil {
-			return err
-		}
+	err = turn.Run(r, name, *cmp.Or(l.lock, new(sessionLockDefault)), *cmp.Or(l.wait, new(sessionLockDefault)), func(context.Context) error {
 		res = next(r)
 		return nil
 	})
