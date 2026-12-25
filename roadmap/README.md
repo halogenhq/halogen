@@ -25,7 +25,7 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 [P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. The package, its docs, The Forge and Shop are on `main`. The release has no date.
 
-- T78.53: the split repository's tag and Packagist, in the release workflow.
+- T78.53: Halogen Bot on `halogenhq/halogen-php`, which the release workflow pushes the package to.
 - T78.54: the texts, such as the install page and the support policy.
 - T78.45: the PHP half of each official plugin.
 
@@ -90,7 +90,7 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.7.0 | 1.0 | Step 3 | |
 | 1.0.0 | 1.x | Step 4 | |
 
-The crates, the npm packages and the Go module share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)).
+The crates, the npm packages, the Go module and the Composer package share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)).
 
 ### Releasing
 
@@ -98,10 +98,14 @@ The [release workflow](../.github/workflows/release.yml) has two stages, `prepar
 
 1. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release.
 2. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
-3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml` and the release's own `copies`, `pack` and `module` jobs.
-4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack` or `module` check hasn't passed.
+3. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml` and the release's own `copies`, `pack`, `module` and `composer` jobs.
+4. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
 
-`publish` verifies the crates and publishes each one that crates.io lacks. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+`publish` first checks that npm has each package and that Halogen Bot reaches `halogenhq/halogen-php`. It verifies the crates and publishes each one that crates.io lacks. Craft then publishes the npm packages from the `pack` job's tarballs, tags `vX.Y.Z`, writes the GitHub release from the changelog, tags `go/vX.Y.Z` on the same commit, merges the branch into the base and deletes it. Go's tag is the last target, since its proxy keeps a version for good once anyone has asked for it. The job then titles the release X.Y.Z and asks the proxy for the module.
+
+The `split` job follows. It splits `php/` at `vX.Y.Z` with `git subtree split` and pushes that commit to `halogenhq/halogen-php` as the tag `vX.Y.Z`, which Packagist reads. A release from `main` moves that repository's `main` to it too, unless it's past it. The lines 0.5 and 0.6 have no PHP package.
+
+The commit that starts a minor on `main` sets `extra.branch-alias` in `php/composer.json` to its line, such as `0.8.x-dev`, and runs `composer update --lock` there. The `composer` job refuses a release of another line. Craft writes no version into `php/`.
 
 npm and crates.io take the job's OIDC token through trusted publishing, which each package names `release.yml` and its `release` environment for.
 
@@ -112,6 +116,7 @@ Dispatch it again as long as no npm package is out. The crates' step skips what 
 - **npm:** publish each missing package with `npm publish --access public <tarball>` and your own login. The tarballs are in the `npm-packages` artifact of the release branch's run: `gh run download <run> -n npm-packages`.
 - **The GitHub release `vX.Y.Z`:** on `release/X.Y.Z`, run `craft publish X.Y.Z --target 'github[product]'` with a `GITHUB_TOKEN` that may write the repository's contents.
 - **The tag `go/vX.Y.Z`:** `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`. Never move a `v` or `go/v` tag. A bad version of the module takes a `retract` in the next release's `go.mod`.
+- **The PHP package:** when `split` alone failed, run it again: `gh run rerun <run> --failed`. It pushes only what is missing. When `publish` failed after `vX.Y.Z`, `split` didn't start, so push the tag from a full clone: `git push https://github.com/halogenhq/halogen-php "$(git subtree split -P php vX.Y.Z):refs/tags/vX.Y.Z"`. For a release from `main`, push the same commit to `refs/heads/main`. If that is refused, push the split of `origin/main` once the release has merged. Never force either.
 - **The release's title:** `gh release edit vX.Y.Z --title X.Y.Z`.
 - **The branch:** merge `release/X.Y.Z` into the base with `git merge --no-ff`, push the base and delete the release branch.
 
