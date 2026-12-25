@@ -298,10 +298,10 @@ impl halogen::ResourceHooks for PostResource {
                             .helper_text("Required before the post is ready")
                             .below_content(Slot::character_count())
                             .column_span_full(),
-                        content_editor().hidden_on(Operation::Edit),
+                        content_editor(RichEditor::new(Post::content)).hidden_on(Operation::Edit),
                         // Once the editor passes the post as ready, the copy is frozen: changing it takes the post back
                         // to review.
-                        content_editor()
+                        content_editor(RichEditor::new(Post::content))
                             .hidden_on(Operation::Create)
                             .disabled_when(field(Post::stage).eq("ready"))
                             .hint("Locked while the post is Ready"),
@@ -989,8 +989,8 @@ impl halogen::ResourceHooks for PostResource {
 // @-mention. Images stay on the private disk. During review, the writer and the editor write the article together,
 // each seeing the other's caret and the images the other attaches, in a draft that reaches the post only when one
 // of them saves.
-fn content_editor() -> RichEditor<Post, Option<String>> {
-    RichEditor::new(Post::content)
+fn content_editor(editor: RichEditor<Post, Option<String>>) -> RichEditor<Post, Option<String>> {
+    editor
         .collaborative()
         .toolbar_buttons::<ToolbarItem>(&[
             &[
