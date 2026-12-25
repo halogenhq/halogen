@@ -1,3 +1,0 @@
-kind: Removed
-body: 'Go: `BindGroup` is gone from `*navigation.Group`. Remove a call to it.'
-time: 2026-12-25T06:31:00.000000+07:00

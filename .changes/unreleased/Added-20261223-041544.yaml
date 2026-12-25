@@ -1,3 +1,0 @@
-kind: Added
-body: 'Go: `form.NewCheckbox` accepts a `*bool` field too, for a column whose default the database sets.'
-time: 2026-12-23T04:15:44.376042+07:00

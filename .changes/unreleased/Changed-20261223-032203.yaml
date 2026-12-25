@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The login page says "Log in with a passkey" instead of "Sign in with a passkey", and shows a failed passkey under its button. The message `auth.login.description` is gone.'
-time: 2026-12-23T03:22:03.417634+07:00

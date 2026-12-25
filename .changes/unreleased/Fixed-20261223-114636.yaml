@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'If a list loses a filter, an option, a tab or a search while you have every matching record selected, a bulk action runs on none of them. It ran on more records than you saw. The HTTP API, the MCP server and the assistant say which filter is gone.'
-time: 2026-12-23T11:46:36.016437+07:00

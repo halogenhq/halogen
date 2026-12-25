@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A list with few records has no page size select. The sort icon of a column shows only when you point at it or focus it, unless the list is sorted by it.'
-time: 2026-12-23T16:10:02.000000+07:00

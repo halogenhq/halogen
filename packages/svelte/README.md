@@ -33,11 +33,11 @@ This column shows a product's stock with the panel's badge:
 
 ## Documentation
 
-|                          | PHP                                                                        | Rust                                                                        | Go                                                                      |
-| ------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Write a component        | [PHP](https://halogenhq.dev/php/docs/main/customization/custom-components) | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components) | [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components) |
-| Use the panel's controls | [PHP](https://halogenhq.dev/php/docs/main/customization/panel-controls)    | [Rust](https://halogenhq.dev/rust/docs/main/customization/panel-controls)   | [Go](https://halogenhq.dev/go/docs/main/customization/panel-controls)   |
-| Build a theme            | [PHP](https://halogenhq.dev/php/docs/main/customization/themes)            | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/themes)            | [Go](https://halogenhq.dev/go/docs/0.x/customization/themes)            |
+|                          | PHP                                                                       | Rust                                                                        | Go                                                                      |
+| ------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Write a component        | [PHP](https://halogenhq.dev/php/docs/0.x/customization/custom-components) | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/custom-components) | [Go](https://halogenhq.dev/go/docs/0.x/customization/custom-components) |
+| Use the panel's controls | [PHP](https://halogenhq.dev/php/docs/0.x/customization/panel-controls)    | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/panel-controls)    | [Go](https://halogenhq.dev/go/docs/0.x/customization/panel-controls)    |
+| Build a theme            | [PHP](https://halogenhq.dev/php/docs/0.x/customization/themes)            | [Rust](https://halogenhq.dev/rust/docs/0.x/customization/themes)            | [Go](https://halogenhq.dev/go/docs/0.x/customization/themes)            |
 
 ## License
 

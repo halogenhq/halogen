@@ -1,3 +1,0 @@
-kind: Changed
-body: 'If you reworded `resources.form.autosaving` or `resources.form.autosave_failed`, use `resources.form.saving` and `resources.form.not_saved`. Translate `resources.form.unreachable` too, which shows when the server can''t be reached.'
-time: 2026-12-23T04:10:04.000000+07:00

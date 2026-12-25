@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'When a save fails, the reason shows beside the form''s buttons, with **Try again**. The form no longer says that you''re offline when only the server can''t be reached.'
-time: 2026-12-23T04:10:02.000000+07:00

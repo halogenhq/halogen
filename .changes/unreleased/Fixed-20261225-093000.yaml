@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'With server rendering, a page no longer loses parts that it already shows if you change something before it has fully loaded.'
-time: 2026-12-25T09:30:00+07:00

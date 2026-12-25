@@ -1,3 +1,0 @@
-kind: Changed
-body: 'An error toast stays until the user closes it. If one should leave by itself, set its duration. The same error twice shows one toast.'
-time: 2026-12-23T03:19:05.615903+07:00

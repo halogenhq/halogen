@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`make:halogen-component` writes an import that works for a component in a file such as `.vue`.'
-time: 2026-12-24T22:30:01.000000+07:00

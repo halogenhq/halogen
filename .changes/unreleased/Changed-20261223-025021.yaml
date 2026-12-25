@@ -1,3 +1,0 @@
-kind: Changed
-body: 'An empty select reads "Choose an option", unless you give it a placeholder.'
-time: 2026-12-23T02:50:21.874632+07:00

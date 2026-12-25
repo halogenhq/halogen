@@ -28,7 +28,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-:rust[Halogen 0.6 needs:]:go[Halogen 0.6 needs:]:php[Halogen needs:]
+Halogen 0.7 needs:
 
 :::rust
 - Rust 1.99 or later
@@ -56,11 +56,15 @@ Set the `DB_` variables of your `.env` to match your database.
 :::
 
 :::rust
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 :::go
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+:::
+
+:::php
+Stay on Laravel 13 while you use Halogen 0.7. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
@@ -109,7 +113,7 @@ You may change the renderer later. You then write again only the components and 
 Add Halogen and the crate of your renderer:
 
 ```sh
-cargo add halogen@0.6 halogen-{renderer}@0.6
+cargo add halogen@0.7 halogen-{renderer}@0.7
 ```
 
 Next, register the provider that adds Halogen's commands. It takes the type of your renderer, which is `halogen_react::React`, `halogen_vue::Vue` or `halogen_svelte::Svelte`. The installer writes the same one into your panel. Keep your other providers beside it:
@@ -119,7 +123,7 @@ Next, register the provider that adds Halogen's commands. It takes the type of y
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.6.3
+go get halogenhq.dev/halogen@v0.7.0
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option names the package of your renderer:
@@ -140,10 +144,8 @@ Add `admin.Panel()` to `Packages` to make the panel available. This is how it lo
 Add Halogen with Composer:
 
 ```sh
-composer require halogen/halogen:dev-main
+composer require halogen/halogen
 ```
-
-`dev-main` follows the `main` branch, so commit your `composer.lock` to keep the version you tested.
 
 Then run the installer. Its `--renderer` option names the class of your renderer:
 

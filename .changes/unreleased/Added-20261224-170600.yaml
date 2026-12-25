@@ -1,3 +1,0 @@
-kind: Added
-body: 'Your components can use more of `@halogenhq/react`: the parts of `Empty`, `Item` and `Progress`, as well as `Spinner`, `CardFooter` and `AlertAction`. `StatusBadge` takes `solid` for a filled badge.'
-time: 2026-12-24T17:06:00.000000+07:00

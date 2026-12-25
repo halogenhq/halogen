@@ -25,7 +25,7 @@ If the server is missing, ask the developer to register `go run -tags halogen_de
 
 ## Read the documentation of the resolved version
 
-Run `go list -m halogenhq.dev/halogen` to identify the application's module. Halogen 0.6 requires Laravel Go 0.5, and Halogen 0.5 requires Laravel Go 0.4.
+Run `go list -m halogenhq.dev/halogen` to identify the application's module. Halogen 0.7 and 0.6 require Laravel Go 0.5, and Halogen 0.5 requires Laravel Go 0.4.
 
 Read the relevant page with `read-doc` before editing. The links below use `0.x` for the latest release. Substitute `main` for a development build from that branch.
 

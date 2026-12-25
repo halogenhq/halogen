@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A form is at most 48 rem wide, and a select without a search 20 rem. A form with a column at the side, or a section of repeaters or editors alone, still fills the page. To let another form fill it, set `max_width` (`MaxWidth` in Go, `maxWidth` in PHP) to the full width.'
-time: 2026-12-23T04:10:09.000000+07:00

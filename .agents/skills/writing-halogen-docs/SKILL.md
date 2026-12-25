@@ -50,7 +50,7 @@ Check a fact in each backend before writing it. Describe a difference between th
 | Guide | What you will build, what you need, then each step with its code and how to check it. Put a failure beside the step that causes it. |
 | Tutorial chapter | Start from the last chapter's Shop. Name each step for what appears on screen. Show the complete change, its result and the next chapter. |
 | Reference | One searchable heading or row for each item, with an example of its use. |
-| Upgrade guide | One page for each minor and every released language. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
+| Upgrade guide | One page for each minor, for the languages that had a release before it. Open with the time it takes and a list of changes by impact. For each change give who is affected, the code before and after, and how to check. |
 
 - Name a heading for the task: "Grouping options", "Searching on the server". Use sentence case.
 - Keep to H2 and H3. Under a heading, write a sentence before any code or table.
@@ -75,7 +75,7 @@ Write `docs/<section>/<page>.md` once for every language. `scripts/docs-pages.mj
 
 If an entire page differs between the languages, use `<page>.rust.md`, `<page>.go.md` and `<page>.php.md` with the same title and type.
 
-`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language without a release has no upgrade guides, and they need no entry.
+`docs/known-missing.json` lists what a language doesn't have yet, each with its `language`, its `page` and the roadmap `task` that writes it. With `section`, the ID of a heading, only that section waits. The language's rendering leaves out a page or a section that is listed, and a link to it keeps its text alone. When you write one, take off its entry. A language has no guide to its first release or to one before it, and those need no entry: `guidesFrom` in `scripts/docs-pages.mjs` holds the first.
 
 ### Front matter
 

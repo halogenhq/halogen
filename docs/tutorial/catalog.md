@@ -75,7 +75,7 @@ Create the application with [Pest](https://pestphp.com), which the last chapter 
 ```sh
 laravel new shop --php --no-authentication --database pgsql --pest --no-node
 cd shop
-composer require halogen/halogen:dev-main
+composer require halogen/halogen
 ```
 
 Then set the name and the connection in `.env`, and keep the application key that is already there:

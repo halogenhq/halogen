@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP and the Vue and Svelte renderers are written and unreleased. What is left is releasing them, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen 0.7.0 brings Laravel PHP beside Laravel Rust and Laravel Go, and Vue and Svelte beside React. What is left is releasing it, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -14,39 +14,31 @@ Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official pl
 
 | Step | What | Starts |
 |---|---|---|
-| 1 | [The first release of Halogen for Laravel PHP](#1-the-first-release-of-halogen-for-laravel-php) | in progress |
-| 2 | [Vue and Svelte](#2-vue-and-svelte) | written, in the next release from `main` |
-| 3 | [Halogen 0.7.0](#3-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
-| 4 | [Halogen 1.0](#4-halogen-10) | after a release candidate that others have used |
+| 1 | [Halogen 0.7.0](#1-halogen-070), with Laravel PHP, Vue and Svelte, on Laravel 0.5 | in progress |
+| 2 | [Halogen 0.8.0](#2-halogen-080-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
+| 3 | [Halogen 1.0](#3-halogen-10) | after a release candidate that others have used |
 
-Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 3 interrupts the first two, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
+Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-trust), and [bugs and features](#bugs-and-features). Step 2 interrupts the first, because a Rust application on Laravel 1.0 can't use a Halogen built for 0.5.
 
-### 1. The first release of Halogen for Laravel PHP
+### 1. Halogen 0.7.0
 
-[P78](phases/p78-php.md): every feature in PHP, over the same contract, test cases and React renderer. The package, its docs, The Forge and Shop are on `main`. The release has no date.
+The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-- T78.53: Halogen Bot on `halogenhq/halogen-php`, which the release workflow pushes the package to.
-- T78.54: the texts, such as the install page and the support policy.
-- T78.45: the PHP half of each official plugin.
-
-### 2. Vue and Svelte
-
-[P71](phases/p71-vue-and-svelte-renderers.md): `@halogenhq/vue` and `@halogenhq/svelte` draw the whole panel in Rust, Go and PHP, on shadcn's components and UI SDK as React's renderer does ([D96](decisions.md#d96-the-panel-is-drawn-with-the-shadcn-registrys-components)). Both are on `main`.
-
-- T71.14: the first release with them. The maintainer publishes each npm package once by hand, and gives the four packages on npm and crates.io their trusted publisher.
+- T78.53: the package's first tag on Packagist, which the release workflow pushes through `halogenhq/halogen-php`.
 - A green night of the browser suite under each renderer, against the three Forges.
+- The eight official plugins on 0.7, with the PHP half of each (T78.45).
 
-### 3. Halogen 0.7.0, on Laravel 1.0
+### 2. Halogen 0.8.0, on Laravel 1.0
 
 Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. The port is written against Laravel's `0.x` and waits for the tag ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.10).
 
 1. The eight `spatie-laravel-*` crates, which Halogen's Rust plugins build on.
-2. Halogen, in Rust and Go.
+2. Halogen, in every language.
 3. Halogen's eight plugins.
 
 What Laravel has released by then, such as API resources, MCP or password confirmation, replaces Halogen's own where it covers it (T82.9).
 
-### 4. Halogen 1.0
+### 3. Halogen 1.0
 
 1.0 is a promise not to break your panel, so it follows use and not a date ([D91](decisions.md#d91-halogen-07-on-laravel-10-and-10-after-outside-use)).
 
@@ -87,10 +79,11 @@ What Laravel has released by then, such as API resources, MCP or password confir
 | 0.6.1 | 0.5 | Security fixes, with six advisories | 2026-12-24 |
 | 0.6.2 | 0.5 | Security fixes, with two advisories | 2026-12-24 |
 | 0.6.3 | 0.5 | Fixes in the panel's pages | 2026-12-24 |
-| 0.7.0 | 1.0 | Step 3 | |
-| 1.0.0 | 1.x | Step 4 | |
+| 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | |
+| 0.8.0 | 1.0 | Step 2 | |
+| 1.0.0 | 1.x | Step 3 | |
 
-The crates, the npm packages, the Go module and the Composer package share one version. Each Halogen minor supports one Laravel minor ([D83](decisions.md)).
+The crates, the npm packages, the Go module and the Composer package share one version. Each Halogen minor supports one minor of Laravel Rust and Go, and one major of Laravel PHP ([D83](decisions.md), D98).
 
 ### Releasing
 
