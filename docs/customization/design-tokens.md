@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-A design token is a CSS variable that many parts of the panel share. For example, every card, button and field takes its corners from `--radius`. When you change that one value, they all follow:
+A design token is a CSS variable that many parts of the panel share. For example, cards, buttons and fields all take their corners from `--radius`. Change this one value, and they all change:
 
 ```css {title="resources/css/halogen/theme.css"}
 :root {
@@ -19,15 +19,15 @@ A design token is a CSS variable that many parts of the panel share. For example
 }
 ```
 
-A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`. You may use it to style that part alone.
+A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`. Use it to style that part alone.
 
-This page lists both. You write them in a [theme](themes.md), and you may use the tokens in your [own components](custom-components.md) too. If you only want another color or font, set it [on the panel](../panels/appearance.md) without CSS.
+This page lists all of them. You may use both in a [theme](themes.md), and the tokens in your [own components](custom-components.md). To change only a color or a font, use [the methods of the panel](../panels/appearance.md) instead.
 
-The tokens have the names that [shadcn/ui](https://ui.shadcn.com/docs/theming) uses, so a palette made for it fits a panel. Halogen adds a few of its own, such as `--success` and `--warning`.
+The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/docs/theming), so you may use a palette made for it. Halogen adds a few more, such as `--success` and `--warning`.
 
 ## Changing a token
 
-Write your values after Halogen's stylesheet, so that they win. Use `:root` for light mode and `.dark` for dark mode:
+Write your values after Halogen's stylesheet, so that they win. Put the values of light mode under `:root` and those of dark mode under `.dark`:
 
 ```css {title="resources/css/halogen/theme.css"}
 :root {
@@ -39,11 +39,11 @@ Write your values after Halogen's stylesheet, so that they win. Use `:root` for 
 }
 ```
 
-Always set a color for both modes. A color that you only set under `:root` also applies in dark mode, because your rule comes after Halogen's. The corners and the fonts are the same in both modes, so set them once.
+Always set a color for both modes. A color that you only set under `:root` also applies in dark mode, because your rule comes after Halogen's. Corners and fonts are the same in both modes, so you set them once.
 
 ## Surfaces and text
 
-Each of these is the background of a part of the panel. The second token is the color of the text on it. Use the two together, so that the text stays easy to read:
+Each part of the panel has a token for its background and one for the text on it. Use the two together, so that the text stays readable:
 
 | Background | Text | Part |
 |---|---|---|
@@ -54,9 +54,9 @@ Each of these is the background of a part of the panel. The second token is the 
 | `--accent` | `--accent-foreground` | A menu item under the pointer |
 | `--secondary` | `--secondary-foreground` | A gray button or badge |
 
-`--muted-foreground` is also the color of less important text on the page and on a card, such as a description.
+`--muted-foreground` is also the color of less important text on the page or on a card, such as a description.
 
-The sidebar has colors of its own:
+The sidebar has its own colors:
 
 | Token | Use |
 |---|---|
@@ -65,7 +65,7 @@ The sidebar has colors of its own:
 | `--sidebar-primary`, `--sidebar-primary-foreground` | A solid mark, for a component that you put in the sidebar |
 | `--sidebar-border`, `--sidebar-ring` | Its lines, and the ring around its focused link |
 
-[tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css) has the value of every color in both modes.
+You may read the value of every color, in both modes, in [tokens.css](https://github.com/halogenhq/halogen/blob/main/packages/core/css/tokens.css).
 
 ## Lines and focus
 
@@ -76,9 +76,9 @@ The sidebar has colors of its own:
 | `--control` | The edge of a checkbox, a radio or a switch that is off |
 | `--ring` | The ring around the focused control |
 
-Why does `--control` exist? A field has a label and text that show where it is, so its edge may be soft. An empty checkbox has only its edge, so that edge must be easy to see.
+`--control` stands out more than `--input`, because an empty checkbox has only its edge to show where it is. A field also has its label and its text, so its edge may be softer.
 
-Some users ask their system for more contrast. For them, `--border`, `--input` and `--sidebar-border` take the color of `--control`. If your theme sets one of the three, repeat the rule after it:
+Some users ask their system for more contrast. For them, `--border`, `--input` and `--sidebar-border` take the color of `--control`. If your theme sets one of these three, repeat that rule after it:
 
 ```css {title="resources/css/halogen/theme.css"}
 :root {
@@ -99,7 +99,7 @@ Some users ask their system for more contrast. For them, `--border`, `--input` a
 
 ## Colors with a meaning [#colors]
 
-An action, a badge or a toast has a color that says something, such as `success`. Each color has up to three tokens:
+Actions, badges and toasts have a color with a meaning, such as `success`. Each of these colors has up to three tokens:
 
 | Color | Background | Text on it | Colored text |
 |---|---|---|---|
@@ -110,19 +110,19 @@ An action, a badge or a toast has a color that says something, such as `success`
 | `gray` | `--gray` | `--gray-foreground` | `--gray-text` |
 | `danger` | `--destructive` | `--background` | `--destructive` |
 
-The third token is for text on the page or on a card. It is often darker than the background color, which is made for a solid button. Yellow is a good example: a yellow button is easy to see, but yellow text on white isn't.
+Use the last token for text on the page or on a card. The background color is made for a solid button, and is often too light for text. For example, a yellow button is easy to see, but yellow text on white isn't.
 
-Halogen mixes the pale background of a badge from the first token, so you don't set it.
+You don't need to set the pale background of a badge. Halogen mixes it from the background color.
 
-If you [added a color](../panels/appearance.md#adding-a-color) to the panel, it has the same three tokens with `custom-` in front. The color `teal` gives you `--custom-teal`, `--custom-teal-foreground` and `--custom-teal-text`. A theme that you share can't use these, because another panel may not have the color.
+A color that you [added to the panel](../panels/appearance.md#adding-a-color) has the same three tokens, with `custom-` in front. For example, `teal` has `--custom-teal`, `--custom-teal-foreground` and `--custom-teal-text`. Don't use them in a theme that you share, because another panel may not have the color.
 
 ### Coloring your own component
 
-Your component may receive a color's name from the server, such as `success`. The `colorClass` function of `@halogenhq/core` returns the Tailwind classes that draw it. This column receives the color in its props:
+Your component may receive the name of a color from the server, such as `success`. Pass it to the `colorClass` function of `@halogenhq/core`, which returns the Tailwind classes for it:
 
 ::include[../../packages/{renderer}/samples/customization/design-tokens/halogen/components/stock-badge.{ext}]{meta='title="resources/js/halogen/components/stock-badge.{ext}"'}
 
-The second value says how the color is used:
+The second argument says what you draw in the color:
 
 | Value | Draws |
 |---|---|
@@ -137,17 +137,19 @@ The second value says how the color is used:
 | `checked`, `unchecked` | The track of a switch while it is on or off |
 | `chart` | A line or a bar of a chart. It returns a CSS color instead of classes. |
 
-These classes read variables that start with `--tone`. Halogen sets them for each element, so don't use them in a theme that you share.
+You may see variables that start with `--tone` in these classes. Halogen sets them on each element, so don't use them in a theme that you share.
 
 ## Charts
 
-`--chart-1` to `--chart-5` are the series of a chart, in order. A sixth series starts again with the first color. A chart whose series has a [color of its own](../widgets/charts.md) uses that color instead.
+The series of a chart use `--chart-1` to `--chart-5`, in order. A sixth series starts again at the first color. If you give a series [its own color](../widgets/charts.md), the chart uses that one instead.
 
-Choose five colors that a person who is color-blind can tell apart, and check them on `--card` in both modes.
+Choose five colors that a color-blind person can tell apart, and check them on `--card` in both modes.
 
 ## Checking the contrast
 
-After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Focus rings, charts and the edge of an empty checkbox need 3 to 1. Halogen's [own list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) :rust[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:go[names the pairs to check, and [the theme test](themes.md#testing-the-theme) measures them for you]:php[names the pairs to check].
+After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Focus rings, charts and the edge of an empty checkbox need 3 to 1.
+
+Halogen has [a list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) of the pairs to check. If you write a theme to share, [the theme test](themes.md#testing-the-theme) measures them for you.
 
 ## Corners, fonts and the top bar
 
@@ -159,20 +161,20 @@ After you change a color, check its contrast in both modes. Text needs at least 
 | `--font-serif` | The font of serif text | The system's |
 | `--header-height` | The height of the bar at the top | `3.5rem` |
 
-The panel also has methods for the [fonts](../panels/appearance.md#changing-the-fonts) and for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
+You may also set the [fonts](../panels/appearance.md#changing-the-fonts) and the [width of pages and the sidebar](../panels/appearance.md#layout) with methods of the panel, without CSS.
 
 ## Density
 
-Every height, gap and padding of the panel is a multiple of one token, `--spacing`. A button is 8 times that size, for example. When you change it, the whole panel gets tighter or looser at once.
+Every height, gap and padding in the panel is a multiple of `--spacing`. For example, a button is 8 times as high. When you change this token, the whole panel gets tighter or looser.
 
-The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it:
+The [density of the panel](../panels/appearance.md#changing-the-spacing) sets its value:
 
 | Density | `--spacing` | A button |
 |---|---|---|
 | Comfortable | `0.25rem` | 2rem high |
 | Compact | `0.21875rem` | 1.75rem high |
 
-To change it for a single density, use its attribute:
+To change the value for one density only, select its attribute:
 
 ```css {title="resources/css/halogen/theme.css"}
 @media (pointer: fine) {
@@ -182,9 +184,9 @@ To change it for a single density, use its attribute:
 }
 ```
 
-On a device whose main pointer is a finger, such as a phone, a compact panel keeps the comfortable size. Buttons and fields are 2.75rem high there. The `@media` rule above leaves that as it is, so that controls stay easy to press.
+On a device that is mainly used with a finger, such as a phone, a compact panel keeps the comfortable spacing, and buttons and fields are 2.75rem high. Keep the `@media` rule above, so that your value doesn't make them harder to press there.
 
-The closest `data-halogen-density` attribute decides. You may use it on an element of your own, to give one area another density than the page:
+You may also give one area of a page its own density, by adding the attribute to an element of yours:
 
 ```html
 <div data-halogen-density="comfortable">…</div>
@@ -192,7 +194,7 @@ The closest `data-halogen-density` attribute decides. You may use it on an eleme
 
 ### Fields on a phone
 
-An iPhone zooms the page when its user presses a field whose text is smaller than 1rem. The panel therefore shows the text of every field at 1rem or more on such a device. This works for the fields of your components and plugins too, as long as you size them with the Tailwind classes `text-xs` and `text-sm`, or with their variables:
+An iPhone zooms into the page when its user presses a field whose text is smaller than 1rem. To prevent this, the panel shows the text of every field at 1rem or more on touch devices. Your own fields get the same size if you use the Tailwind classes `text-xs` and `text-sm`, or their variables:
 
 ```css {title="ui/plugin.css"}
 .stock-alerts input {
@@ -202,11 +204,11 @@ An iPhone zooms the page when its user presses a field whose text is smaller tha
 
 ## Motion
 
-When the user's system asks for less motion, menus and dialogs only fade, and nothing slides or spins. If you animate something yourself, follow the same setting.
+If the user's system asks for less motion, menus and dialogs only fade, and nothing slides or spins. Follow the same setting, `prefers-reduced-motion`, in your own animations.
 
 ## CSS hooks [#css-hooks]
 
-A CSS hook selects a part of the panel. Some hooks have a value, such as the name of a field. If the part has a state, it is in a second attribute on the same element, `data-halogen-state`. This rule marks each text input that has an error:
+A CSS hook is an attribute that selects a part of the panel. Some hooks have a value, such as the kind of a field. If a part has states, its current one is in `data-halogen-state` on the same element. This rule marks each text input that has an error:
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-field='TextInput'][data-halogen-state='invalid'] {
@@ -267,7 +269,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 
 ### Changing the labels of a chart
 
-The labels of the category axis have a hook of their own. They are SVG text, so you set their color with `fill`:
+The names or dates under a chart are SVG text, so set their color with `fill`:
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-chart-labels] {
@@ -278,7 +280,7 @@ The labels of the category axis have a hook of their own. They are SVG text, so 
 
 ## Using the tokens in your own files
 
-If you compile a stylesheet, you may import a part of Halogen's CSS:
+When you compile a stylesheet, you may import one of these files:
 
 | File | Holds |
 |---|---|
@@ -288,4 +290,4 @@ If you compile a stylesheet, you may import a part of Halogen's CSS:
 | `@halogenhq/core/tokens.css` | The values of the tokens, for another renderer. Import it after the preset. |
 | `@halogenhq/core/fonts.css` | The fonts. |
 
-With the first two, `bg-card` is the background of a card and `text-muted-foreground` is the color of less important text. Every color token has such classes. For example, `border-control` draws an edge in `--control`, and `p-4` is four times `--spacing`. They follow the panel's colors, density and dark mode.
+With `app.css` or `plugin.css`, you may use the tokens as Tailwind classes. For example, `bg-card` is the background of a card, `text-muted-foreground` is the color of less important text, and `border-control` is an edge in `--control`. A size such as `p-4` is four times `--spacing`. These classes follow the panel's colors, density and dark mode.
