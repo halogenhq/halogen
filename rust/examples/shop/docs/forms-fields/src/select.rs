@@ -1,19 +1,31 @@
 //! The samples of docs/forms/select.md.
 
 pub mod options_1 {
-    use crate::models::{Order, OrderStatus};
+    //#region forms/select/3
     use halogen::form::{Form, Select};
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            //#region forms/select/3
-            Select::new(Order::status).options([
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy, OrderStatus};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((Select::new(Order::status).options([
                 (OrderStatus::Pending, "Waiting for payment"),
                 (OrderStatus::Processing, "Being packed"),
                 (OrderStatus::Shipped, "With the carrier"),
-            ]),
-            //#endregion forms/select/3
-        ))
+            ]),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
     }
+    //#endregion forms/select/3
 }
 
 pub mod enum_options {

@@ -10,15 +10,6 @@ import (
 	"shop/models"
 )
 
-// OrdersTable lists the order numbers.
-func OrdersTable(o *models.Order) *table.Table {
-	return table.New(
-		//#region tables/text-column/1
-		table.NewTextColumn(&o.Number),
-	//#endregion tables/text-column/1
-	)
-}
-
 //#region tables/text-column/2
 
 // InvalidDate shows the registration error for a date on a string.

@@ -8,6 +8,7 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
+import { formPageWidth } from '@halogenhq/core/page-cards';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordNavigation } from '@/components/record-navigation';
 import { RenderHook } from '@/components/render-hook';
@@ -107,6 +108,12 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                 // The breadcrumb and the tab say that it is the edit page.
                 heading: name,
                 maxContentWidth: resource.maxContentWidth,
+                formWidth: formPageWidth(resource.form, 'edit', [
+                    props.relationManagers,
+                    props.headerWidgets,
+                    props.footerWidgets,
+                    props.subNavigation,
+                ]),
                 breadcrumbs: [
                     ...breadcrumbItems(resource.breadcrumbs),
                     { title: resource.navigationLabel, href: list },

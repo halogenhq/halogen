@@ -50,12 +50,14 @@ In our store, everyone on the team may read the settings, and admins may change 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/StoreSettings.php#panels/pages/1]{meta='title="app/Admin/Pages/StoreSettings.php"'}
 
 ::::php
-The abilities belong to your [policies and gates](../users/policies.md). The page asks for `view-panel`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
+The abilities belong to your [policies and gates](../users/policies.md). The page asks for `open-admin`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
 
 ::include[../../php/examples/shop/docs/app/CustomPages/Settings/AppServiceProvider.php#panels/pages/1]{meta='title="app/Providers/AppServiceProvider.php"'}
 ::::
 
 :rust[Register the page on the panel with `page`.]:go[Register the page on the panel with `Pages`.]:php[A panel that [discovers `app/Admin`](index.md#adding-pages-to-a-panel) finds the page by itself. In any other panel, register it with `pages`.] It gets an address and an item in the sidebar, both named after the page.
+
+For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
 If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
 

@@ -4,16 +4,27 @@ pub mod one_time_code_input;
 pub mod textarea;
 
 pub mod usage {
-    use crate::models::Customer;
+    //#region forms/text-input/1
     use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
 
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            //#region forms/text-input/1
-            TextInput::new(Customer::name),
-            //#endregion forms/text-input/1
-        ))
+    use crate::models::{Customer, CustomerPolicy};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name),))
+        }
     }
+    //#endregion forms/text-input/1
 }
 
 pub mod email {

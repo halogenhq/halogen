@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // #region test-and-deploy/test-resources/tables-3
-use Docs\Tables\Rates\CarrierRates;
+use App\Admin\CarrierRates;
 use Halogen\Table\SourceQuery;
 use Illuminate\Support\Facades\Http;
 

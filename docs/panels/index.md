@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Panels
 description: Create a panel, choose who may open it, and add pages, middleware and routes to it.
 type: explanation
 related:

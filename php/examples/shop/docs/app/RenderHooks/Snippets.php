@@ -23,7 +23,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/render-hooks/2
             ->renderHooks([
                 HookComponent::make(RenderHook::LoginFormAfter, 'LoginHelp')->props(['contact' => 'olivia@example.com']),
@@ -36,7 +36,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/render-hooks/3
             ->resources([ProductResource::class])
             ->renderHooks([
@@ -53,7 +53,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/render-hooks/4
             ->renderHooks([
                 HookComponent::make(RenderHook::TopbarEnd, 'OrdersToShip')
@@ -70,7 +70,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/render-hooks/5
             ->resources([ProductResource::class])
             ->renderHooks([

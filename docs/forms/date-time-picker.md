@@ -19,9 +19,9 @@ A date and time picker lets your team type a date and time or choose the date fr
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/1]{meta='title="src/admin/resources/orders.rs" preview="An open calendar under the Shipped at input, with 15 November 2026 chosen."'}
 
-::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/date-time-picker/admin/resource.go#forms/date-time-picker/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/DateTimePicker/OrderResource.php#forms/date-time-picker/1]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
 The column may be a `Timestamp`, a `civil::Date` or a `civil::DateTime`, or an `Option` of one.

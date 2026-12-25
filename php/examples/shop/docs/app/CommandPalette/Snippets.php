@@ -16,7 +16,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/command-palette/1
             ->resources([OrderResource::class])
             ->globalSearchKeyBindings(KeyBinding::make(Key::K)->primary(), KeyBinding::make(Key::Slash))
@@ -28,7 +28,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/command-palette/without-search
             ->withoutGlobalSearch();
         // #endregion panels/command-palette/without-search

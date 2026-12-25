@@ -371,7 +371,7 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 | Strict authorization | Always on. Every resource has a [policy](../users/authorization.md). |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | A resource or a page |
 | `make:filament-rich-content-custom-block` | :rust[`CustomBlock`]:go[`form.NewCustomBlock`]:php[`CustomBlock`] |
-| The Spatie plugins and Shield | Your own models and policies |
+| The Spatie plugins and Shield | Plugins from the [directory](https://halogenhq.dev/plugins) |
 
 :::php
 Three habits change as well:

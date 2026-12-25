@@ -23,6 +23,10 @@ A relationship select lets your team choose a record of another model, such as t
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/1]{meta='title="app/Admin/OrderResource.php"'}
 
+:::php
+The relationship's method needs its return type, as in `customer(): BelongsTo`. Halogen reads it to tell a relationship from a column, and the models of an older application may not have it.
+:::
+
 Your team sees the customers' names, and the key of the chosen one is saved in `customer_id`.
 
 The options load when someone opens the list. As they type, Halogen searches the records on the server, so large tables work too. The list loads 50 records at a time, and more as someone scrolls to its end.

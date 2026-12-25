@@ -1,13 +1,16 @@
 // The docs' pages in each language. A page, `docs/<section>/<page>.md`, is written once and rendered for each language:
-// a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, and
-// `<page>.<language>.md` is one language's whole page. A page or a section that `docs/known-missing.json` lists for a
-// language isn't in that language's docs. An include of `packages/{renderer}/samples` and a fence that names
-// `{renderer}` show once for each renderer, as tabs. `docs/shared` names no language. `writing-halogen-docs` describes
-// the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev read the pages through this module.
+// a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, a table with a
+// column for each language keeps the reader's, and `<page>.<language>.md` is one language's whole page. A page or a
+// section that `docs/known-missing.json` lists for a language isn't in that language's docs. An include of
+// `packages/{renderer}/samples` and a fence that names `{renderer}` show once for each renderer, as tabs. `docs/shared`
+// names no language. `writing-halogen-docs` describes the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev
+// read the pages through this module.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
+import { remarkGfm } from 'fumadocs-core/mdx-plugins/remark-gfm';
 import { remarkHeading } from 'fumadocs-core/mdx-plugins/remark-heading';
+import { toString } from 'mdast-util-to-string';
 import { remark } from 'remark';
 import remarkDirective from 'remark-directive';
 
@@ -15,11 +18,12 @@ export const repository = join(import.meta.dirname, '..');
 export const docs = join(repository, 'docs');
 
 // The languages, by the name of their blocks and variants, with the files that their samples are and the Shop that
-// holds those. `guidesFrom` is the minor that a language's first upgrade guide moves to.
+// holds those. `title` heads its column in a table. `guidesFrom` is the minor that a language's first upgrade guide
+// moves to.
 export const languages = [
-    { slug: 'rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 4 },
-    { slug: 'go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 4 },
-    { slug: 'php', extensions: ['.php'], shop: 'php/examples/shop', guidesFrom: 8 },
+    { slug: 'rust', title: 'Rust', extensions: ['.rs'], shop: 'rust/examples/shop', guidesFrom: 4 },
+    { slug: 'go', title: 'Go', extensions: ['.go'], shop: 'go/examples/shop', guidesFrom: 4 },
+    { slug: 'php', title: 'PHP', extensions: ['.php'], shop: 'php/examples/shop', guidesFrom: 8 },
 ];
 
 // The renderers that npm has: each public package of `packages/` with the stubs of the generators, by its folder.
@@ -34,8 +38,8 @@ export const knownMissing = JSON.parse(readFileSync(join(docs, 'known-missing.js
 
 const slugs = languages.map(({ slug }) => slug);
 
-const parser = remark().use(remarkDirective);
-const headings = remark().use(remarkDirective).use(remarkHeading, { generateToc: false });
+const parser = remark().use(remarkGfm).use(remarkDirective);
+const headings = remark().use(remarkGfm).use(remarkDirective).use(remarkHeading, { generateToc: false });
 
 export function parse(markdown) {
     return parser.parse(markdown);
@@ -91,11 +95,11 @@ const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 
 // `markdown`, the page at `file`, as `language` reads it: its blocks and spans without their markers and
-// no other language's, its includes of this language's files and of files that every language shows, and its links to
-// another language's page turned to this language's. A sample of the renderers becomes a tab for each of `shown`.
-// Another language's include of a region that has a preview gives this language's include of that region the same
-// preview, once, after the last file of the region. A section that `missing` lists for this language goes, and a link
-// to it or to a page that waits keeps its text alone.
+// no other language's, its tables without the other languages' columns, its includes of this language's files and of
+// files that every language shows, and its links to another language's page turned to this language's. A sample of the
+// renderers becomes a tab for each of `shown`. Another language's include of a region that has a preview gives this
+// language's include of that region the same preview, once, after the last file of the region. A section that `missing`
+// lists for this language goes, and a link to it or to a page that waits keeps its text alone.
 export function render(markdown, language, file, missing = knownMissing, shown = renderers) {
     const { matter, body, edits } = plan(markdown, language, file, missing, shown);
     let out = body;
@@ -148,8 +152,15 @@ function plan(markdown, language, file, missing = knownMissing, shown = renderer
         edits.push({ start, end: until?.position.start.offset ?? body.length, text: '' });
     }
 
+    const gone = new Set();
     walk(tree, (node) => {
-        if (absent.some(({ nodes }) => nodes.includes(node))) return 'skip';
+        if (gone.has(node) || absent.some(({ nodes }) => nodes.includes(node))) return 'skip';
+        if (node.type === 'table') {
+            const table = ownColumn(node, language, lines);
+            edits.push(...table.edits);
+            for (const cell of table.gone) gone.add(cell);
+            return;
+        }
         const own = languageOf(node, body);
         if (own !== undefined) {
             if (own !== language || node.children.length === 0) {
@@ -192,6 +203,42 @@ function plan(markdown, language, file, missing = knownMissing, shown = renderer
     });
 
     return { matter, body, edits: edits.sort((a, b) => a.start - b.start) };
+}
+
+const titles = languages.map(({ title }) => title);
+
+// The edits that leave `language`'s column alone in a table that has one for each language, under a heading that names
+// none, and the cells that go with the others. A row whose cell is empty has nothing for the reader, so it goes whole.
+function ownColumn(table, language, lines) {
+    const [head, ...rows] = table.children;
+    const names = head.children.map((cell) => toString(cell));
+    const own = names.indexOf(languages.find(({ slug }) => slug === language).title);
+    const others = names.flatMap((name, at) => (at !== own && titles.includes(name) ? [at] : []));
+    if (own === -1 || others.length === 0) return { edits: [], gone: [] };
+
+    const heading = ['Option', ...titles].includes(names[0]) ? 'Method' : 'In code';
+    const [name] = head.children[own].children;
+    const edits = [{ start: name.position.start.offset, end: name.position.end.offset, text: heading }];
+    const gone = [];
+    for (const row of [head, ...rows]) {
+        if (row !== head && !toString(row.children[own] ?? {}).trim()) {
+            edits.push(lines.remove(row));
+            gone.push(...row.children);
+            continue;
+        }
+        for (const at of others.filter((at) => row.children[at])) {
+            const { start, end } = row.children[at].position;
+            // The last cell's text holds the row's closing bar, which stays.
+            edits.push({ start: start.offset, end: end.offset - (at === row.children.length - 1 ? 1 : 0), text: '' });
+            gone.push(row.children[at]);
+        }
+    }
+    const start = lines.next(head.position.start.offset);
+    const end = lines.next(start);
+    const delimiters = lines.text.slice(start, end).trim().split('|').slice(1, -1);
+    const kept = delimiters.filter((_, at) => !others.includes(at));
+    edits.push({ start, end, text: `|${kept.join('|')}|\n` });
+    return { edits, gone };
 }
 
 const RENDERER = /\{[rR]enderer\}/;

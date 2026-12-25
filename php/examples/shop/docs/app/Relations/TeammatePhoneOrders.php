@@ -6,7 +6,7 @@ namespace Docs\Relations;
 
 // #region resources/managing-relationships/associate
 use App\Models\Order;
-use Docs\Models\Teammate;
+use App\Models\Teammate;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Action\DissociateBulkAction;

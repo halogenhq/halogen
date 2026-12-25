@@ -18,7 +18,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/authenticated-routes
             ->authenticatedRoutes(fn (Router $router) => $router->get(
                 'pending-orders',
@@ -31,7 +31,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/index/on-boot
             ->onBoot(function (PanelInfo $panel): void {
                 RedirectIfAuthenticated::redirectUsing(fn (): string => url($panel->path));

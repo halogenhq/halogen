@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { frontmatter } from "fumadocs-core/content/md/frontmatter";
 import { remarkGfm } from "fumadocs-core/mdx-plugins/remark-gfm";
 import { remarkHeading } from "fumadocs-core/mdx-plugins/remark-heading";
+import { toString } from "mdast-util-to-string";
 import { remark } from "remark";
 import remarkDirective from "remark-directive";
 
@@ -127,6 +128,7 @@ function analyze(markdown, file) {
     includes: [],
     sequence: [],
     links: [],
+    tables: [],
     loose: [],
   };
   walk(tree, (node) => {
@@ -144,6 +146,10 @@ function analyze(markdown, file) {
       page.sequence.push({ line: line(node), lang: node.lang ?? "", value: node.value });
     } else if (node.type === "link" || node.type === "image" || node.type === "definition") {
       page.links.push({ url: node.url, image: node.type === "image", line: line(node) });
+    } else if (node.type === "table") {
+      const [head, ...rows] = node.children;
+      const names = head.children.map((cell) => toString(cell));
+      page.tables.push({ line: line(node), names, rows: rows.length });
     } else if (node.type === "paragraph" && content.startsWith("::", node.position.start.offset)) {
       page.loose.push(line(node));
     }
@@ -189,6 +195,15 @@ function regions(text) {
   return new Set([...marked("//#region ")].filter((id) => closed.has(id)));
 }
 
+// The lines of a source file's region, with the number of its first one.
+function regionOf(file, id) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  const marks = (marker) => (line) => line.trim().replace(/^\/\/ #/, "//#") === `//#${marker} ${id}`;
+  const start = lines.findIndex(marks("region")) + 1;
+  const end = lines.findIndex((line, index) => index >= start && marks("endregion")(line));
+  return { line: start + 1, text: lines.slice(start, end).join("\n") };
+}
+
 const isSampleName = (name) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name ?? "");
 // Whether the page at `file` has text or a sample of `language`, or none of any language, as a page that they all share.
 const isWritten = (file, language) => {
@@ -220,8 +235,13 @@ test("every folder lists its pages in its meta.json", () => {
       problems.push(`${at(folder)}: no meta.json`);
       continue;
     }
-    const { title, pages: listed = [] } = meta(folder);
+    const { title, index, pages: listed = [] } = meta(folder);
     if (typeof title !== "string") problems.push(`${at(folder)}/meta.json: no title`);
+    const first = written.find(({ file }) => file === join(folder, "index.md"));
+    if (index !== undefined && first?.data?.title !== title)
+      problems.push(`${at(folder)}/index.md: title it \`${title}\`, since its menu says \`${index}\``);
+    if (first && ["Introduction", "Getting Started"].includes(first.data?.title) && first.data.title !== title)
+      problems.push(`${at(folder)}/index.md: title it \`${title}\` and put its word for the menu in \`index\``);
     const seen = new Set();
     for (const item of listed.filter((item) => !isSeparator(item))) {
       if (seen.has(item)) problems.push(`${at(folder)}/meta.json: \`${item}\` twice`);
@@ -509,6 +529,31 @@ test("each include names a region of its language’s Shop", () => {
   assert.deepEqual(problems, []);
 });
 
+test("a sample is code of the reader’s application", () => {
+  const problems = [];
+  for (const language of slugs) {
+    for (const [page, { includes }] of renderings.get(language)) {
+      if (isUpgradeGuide(page)) continue;
+      for (const { file, region, meta } of includes.filter(({ file }) => languageOfFile(file))) {
+        const { line, text } = regionOf(file, region);
+        const home = /.*(?:\bDocs\\|\bshop\/docs\/).*/.exec(text)?.[0].trim();
+        if (home)
+          problems.push(`${at(file, line)}: the reader has no \`${home}\`. Leave the line out, or move the class`);
+        const declared = [
+          ...text.matchAll(/^(?:final |abstract |readonly )*(?:class|enum|interface|trait) (\w+)/gm),
+        ].map(([, name]) => name);
+        if (
+          language === "php" &&
+          declared.length > 0 &&
+          !declared.includes(basename(meta?.title ?? "", ".php"))
+        )
+          problems.push(`${at(file, line)}: \`${meta?.title}\` isn't the file of \`${declared[0]}\``);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("every region of a Shop is a sample of a page", () => {
   const problems = [];
   const included = new Set();
@@ -659,6 +704,21 @@ function missingHeadings(file, page, language) {
   }
   return cut;
 }
+
+test("a table shows a reader no other language’s column, and at least one row", () => {
+  const problems = [];
+  const titles = languages.map(({ title }) => title);
+  for (const [language, pages] of renderings) {
+    for (const { file, tables } of pages.values()) {
+      for (const { line, names, rows } of tables) {
+        if (language !== "shared" && names.some((name) => titles.includes(name)))
+          problems.push(`${from(file, line, language)}: ${names.join(" | ")}`);
+        if (rows === 0) problems.push(`${from(file, line, language)}: the table has no row`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
 
 test("each language’s rendering of a page has its headings", () => {
   const problems = [];
@@ -824,6 +884,49 @@ test("a page renders each language’s blocks, spans, includes and links", () =>
       sourceLine(page, "go", file, 9),
     ],
     [7, 14, 16],
+  );
+});
+
+test("a table with a column for each language keeps the reader’s", () => {
+  const file = join(docs, "widgets", "stats.md");
+  const page = [
+    "Text.",
+    "",
+    "| Option | Rust | Go | PHP | Does |",
+    "|---|---|:--|--:|---|",
+    "| Limit | `max_items` | `MaxItems` | `maxItems` | :rust[One.]:go[Two \\| three.]:php[Four.] |",
+    "| Lock | `lock` | | `lock` | Locks. |",
+    "",
+    "| Place | Rust | Go | PHP |",
+    "|---|---|---|---|",
+    "| Top | `Place::Top` | `PlaceTop` | |",
+    "",
+    "| Halogen | Laravel Rust | Laravel Go |",
+    "|---|---|---|",
+    "| 0.7 | 0.5 | 0.5 |",
+    "",
+  ].join("\n");
+  const support = page.split("\n").slice(-4).join("\n");
+  assert.equal(
+    render(page, "go", file),
+    [
+      "Text.",
+      "",
+      "| Option | Method | Does |",
+      "|---|:--|---|",
+      "| Limit | `MaxItems` | Two \\| three. |",
+      "",
+      "| Place | In code |",
+      "|---|---|",
+      "| Top | `PlaceTop` |",
+      "",
+      support,
+    ].join("\n"),
+  );
+  assert.match(render(page, "php", file), /^\| Limit \| `maxItems` \| Four\. \|\n\| Lock \| `lock` \| Locks\. \|$/m);
+  assert.deepEqual(
+    [sourceLine(page, "go", file, 5), sourceLine(page, "go", file, 9)],
+    [5, 10],
   );
 });
 
