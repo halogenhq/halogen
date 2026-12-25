@@ -1,3 +1,3 @@
 kind: Fixed
-body: On a panel that renders on the server, a change that the user makes while the page hydrates draws none of its parts from scratch.
+body: A panel that renders on the server keeps the parts of a page that the server drew when the user changes something before the page has fully loaded.
 time: 2026-12-25T09:30:00+07:00
