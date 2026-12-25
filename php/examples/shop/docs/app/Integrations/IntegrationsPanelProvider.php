@@ -20,7 +20,7 @@ final class IntegrationsPanelProvider extends PanelProvider
     {
         return Panel::make('integrations')
             ->withoutUi()
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->accessTokens()
             ->api(Api::make())
             ->resources([

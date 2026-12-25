@@ -1,6 +1,5 @@
 package tests
 
-//#region testing/actions-and-accounts/email-change
 import (
 	"testing"
 
@@ -15,6 +14,8 @@ import (
 	profile "shop/docs/users-and-access/profile/email-change/admin"
 	"shop/tests"
 )
+
+//#region testing/actions-and-accounts/email-change
 
 // withEmailChange serves a panel whose profile confirms a changed address. A
 // test of your own panel calls tests.New(t) alone.

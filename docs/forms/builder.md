@@ -45,11 +45,11 @@ The column holds the blocks as JSON, so cast it to `array` in your model. The cl
 
 ::include[../../go/examples/shop/models/catalog.go#forms/repeater/builder-2]{meta='title="models/category.go"'}
 
-::include[../../php/examples/shop/docs/app/Items/ProductBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/ProductBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/ProductBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/ProductBlock.php"'}
 
-::include[../../php/examples/shop/docs/app/Items/TextBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/TextBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/TextBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/TextBlock.php"'}
 
-::include[../../php/examples/shop/docs/app/Items/BannerBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/BannerBlock.php"'}
+::include[../../php/examples/shop/docs/admin/Items/BannerBlock.php#forms/repeater/builder-2]{meta='title="app/Admin/Items/BannerBlock.php"'}
 
 :::rust
 The derive gives you a constant for each variant, named in snake case, such as `PageBlock::banner`. Pass it to `block`, with the function that returns its form.

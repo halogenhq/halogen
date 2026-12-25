@@ -19,9 +19,9 @@ A repeater lets your team add several items with the same fields, such as the ad
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/1]{meta='title="src/admin/resources/customers.rs" preview="An Addresses field holding one card with a label, a street, a city and a country, above a button to add another."'}
 
-::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/repeater/admin/resource.go#forms/repeater/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Repeater/CustomerResource.php#forms/repeater/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The other examples of addresses on this page reuse :rust[`address_fields`]:go[`addressFields`]:php[`Address::fields`].
 
@@ -41,7 +41,7 @@ The column holds the items as JSON, so cast it to `array` in your model. The cla
 
 ::include[../../go/examples/shop/models/customer.go#forms/repeater/2]{meta='title="models/customer.go"'}
 
-::include[../../php/examples/shop/docs/app/Items/Address.php#forms/repeater/2]{meta='title="app/Admin/Items/Address.php"'}
+::include[../../php/examples/shop/docs/admin/Items/Address.php#forms/repeater/2]{meta='title="app/Admin/Items/Address.php"'}
 
 :::warning
 Each save writes the whole list again. If a field of the item isn't in the form, it goes back to :rust[its default. Unless it's an `Option`, give it `#[serde(default)]`, or the save fails]:go[its zero value]:php[the default of its constructor parameter. The panel doesn't start if that parameter has no default and can't be `null`]. To keep a value without showing it, use a [hidden field](hidden.md).
@@ -81,7 +81,7 @@ If the items have a few short fields, you may show each one as a row using the :
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/7]{meta='title="admin/guides.go"'}
 
-::include[../../php/examples/shop/docs/app/Items/Link.php#forms/repeater/7]{meta='title="app/Admin/Items/Link.php"'}
+::include[../../php/examples/shop/docs/admin/Items/Link.php#forms/repeater/7]{meta='title="app/Admin/Items/Link.php"'}
 
 ::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/7]{meta='title="app/Admin/GuideResource.php"'}
 
@@ -111,7 +111,7 @@ If an item has a single field, you may leave out the card using :rust[`simple`]:
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/9]{meta='title="admin/guides.go"'}
 
-::include[../../php/examples/shop/docs/app/Items/Tip.php#forms/repeater/9]{meta='title="app/Admin/Items/Tip.php"'}
+::include[../../php/examples/shop/docs/admin/Items/Tip.php#forms/repeater/9]{meta='title="app/Admin/Items/Tip.php"'}
 
 ::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/9]{meta='title="app/Admin/GuideResource.php"'}
 
@@ -426,9 +426,9 @@ In a many-to-many relationship, the join table may have columns of its own. For 
 :::php
 The second argument is the model of the join table. Name it in the relationship's `using` method, with its columns in `withPivot`:
 
-::include[../../php/examples/shop/docs/app/Models/Supplier.php#forms/repeater/join-rows]{meta='title="app/Models/Supplier.php"'}
+::include[../../php/examples/shop/docs/models/Supplier.php#forms/repeater/join-rows]{meta='title="app/Models/Supplier.php"'}
 
-::include[../../php/examples/shop/docs/app/Models/Supply.php#forms/repeater/join-rows]{meta='title="app/Models/Supply.php"'}
+::include[../../php/examples/shop/docs/models/Supply.php#forms/repeater/join-rows]{meta='title="app/Models/Supply.php"'}
 :::
 
 Each item starts with a select for the related record, and the same record can't appear twice. :rust[The fields in `schema` belong to the join row. If the join row has nothing to fill in, you may leave `schema` out.]:go[The fields in `Schema` belong to the join row. The panel doesn't start without `Schema`.]:php[The other fields belong to the join row. If the join row has nothing to fill in, return an empty array.]

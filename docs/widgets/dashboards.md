@@ -435,13 +435,13 @@ These methods describe the page.
 | Title | `title` | `Title` | `title` | Names the page. |
 | Widgets | `widgets` | `Widgets` | `widgets` | Lists the widgets, in order. |
 | Access | `authorize` | `VisibleFor` | `ability`, `abilityModel` | Decides who may open the page. |
-| Name of the check | `OWNER` | None | | Lets `authorize_with` answer the check. |
-| Link | None | `URL`, `URLIn` | `url` | Returns the address of the page. |
+| Name of the check | `OWNER` | | | Lets `authorize_with` answer the check. |
+| Link | | `URL`, `URLIn` | `url` | Returns the address of the page. |
 | Menu name | `navigation_label` | `NavigationLabel` | `navigationLabel` | Sets another name in the menu. |
 | Menu icon | `NAVIGATION_ICON` | `NavigationIcon` | `navigationIcon` | Sets the icon. |
-| Open icon | `NAVIGATION_ACTIVE_ICON` | None | `navigationActiveIcon` | Sets the icon while the page is open. |
+| Open icon | `NAVIGATION_ACTIVE_ICON` | | `navigationActiveIcon` | Sets the icon while the page is open. |
 | Menu group | `navigation_group` | `NavigationGroup` | `navigationGroup` | Puts the item in a group. |
-| Menu parent | `NAVIGATION_PARENT_ITEM` | None | `navigationParentItem` | Places the item under another. |
+| Menu parent | `NAVIGATION_PARENT_ITEM` | | `navigationParentItem` | Places the item under another. |
 | Menu position | `NAVIGATION_SORT` | `NavigationSort` | `navigationSort` | Orders the item, lowest first. |
 | No menu item | `SHOULD_REGISTER_NAVIGATION` | `WithoutNavigation` | `hasNavigation` | Leaves the item out and keeps the page. |
 | Cluster | `CLUSTER` | `Cluster` | `cluster` | Moves the page into a cluster. |
@@ -452,7 +452,7 @@ These methods describe the page.
 | Header | `header_actions` | `HeaderActions` | `headerActions` | Adds actions to the header. |
 | Without a panel's widget | `Widgets::without` | `WithoutPanelWidgets` | `withoutPanelWidgets` | Leaves out a widget that the panel adds. |
 | Panel's widgets | `Panel::widget`, `widget_with` | `Panel.Widgets` | `Panel::widgets` | Adds widgets to the home dashboard. |
-| Schema | None | `Declared` | | Returns the page as the browser receives it, without its address and widgets. |
+| Schema | | `Declared` | | Returns the page as the browser receives it, without its address and widgets. |
 | Home address | `Panel::home_url`, `home_url_with` | `Panel.HomeURL`, `HomeURLFunc` | `homeUrl`, `homeUrlUsing` | Opens another page first. |
 
 ### Placing a widget

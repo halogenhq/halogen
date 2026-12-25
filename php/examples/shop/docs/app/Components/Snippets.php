@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/custom-components/7
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->components(['StockStepper']),
@@ -26,7 +26,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/custom-elements/5
             ->assetModules([
                 AssetModule::make('/halogen/elements.js')->components(['StockStepper']),
@@ -38,7 +38,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/asset-modules/1
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')
@@ -53,7 +53,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region extending/asset-modules/stylesheet
             ->stylesheet('/css/print.css');
         // #endregion extending/asset-modules/stylesheet

@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Actions
 description: Write an action, choose where its button goes, customize how it looks and decide who may run it.
 type: explanation
 related:

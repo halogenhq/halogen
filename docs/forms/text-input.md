@@ -19,9 +19,9 @@ A text input lets your team enter one line of text or a number. :rust[Pass the c
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="A Name input holding Ethan Carter."'}
 
-::include[../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/text-input/admin/resource.go#forms/text-input/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/TextInput/CustomerResource.php#forms/text-input/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 For several lines of text, use a [textarea](textarea.md). For a verification code, use a [one-time code input](one-time-code-input.md).
 

@@ -32,7 +32,7 @@ import (
 
 func TestTheSearchesBoot(t *testing.T) {
 	for name, r := range map[string]halogen.PanelResource[models.User]{
-		"orders":        admin.Orders().Table(search.OrdersTable),
+		"orders":        search.Orders(),
 		"notes":         admin.Orders().Table(search.NotesTable),
 		"worded":        admin.Orders().Table(search.WordedTable),
 		"email":         admin.Orders().Table(search.FindByEmail),

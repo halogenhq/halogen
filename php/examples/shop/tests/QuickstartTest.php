@@ -20,7 +20,7 @@ beforeEach(fn () => Quickstart::start());
 
 it('draws the form and the table that the previews show', function () {
     /** @var TestCase $this */
-    Gate::define('view-panel', fn (): bool => true);
+    Gate::define('open-admin', fn (): bool => true);
     actingAs(User::factory()->create(['role' => Role::Admin]));
     $products = $this->panel()->resource(ProductResource::class);
     $form = decoded(json_decode((string) file_get_contents(scene('getting-started/quickstart/form'))));
