@@ -166,6 +166,62 @@ jobs:
           go get -t "halogenhq.dev/halogen/...@$GITHUB_SHA"
           go vet halogenhq.dev/halogen/...
 
+  # The Composer package as Packagist will serve it: GitHub's archive of the split commit, at the release's version.
+  composer:
+    needs: copies
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # .github/actions/setup-php installs the locked dependencies too, which nothing here runs.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite
+          coverage: none
+          tools: composer:v2
+      - name: Check composer.json and the line that it names for main
+        working-directory: php
+        run: |
+          composer validate --strict
+          version=${GITHUB_REF_NAME#release/}
+          jq --exit-status --arg line "${version%.*}.x-dev" '.extra["branch-alias"]["dev-main"] == $line' composer.json
+      - name: Check what the split's archive holds
+        run: |
+          split=$(git subtree split --quiet --prefix php HEAD)
+          cd "$RUNNER_TEMP"
+          git -C "$GITHUB_WORKSPACE" archive --format zip "$split" > halogen.zip
+          unzip -Z1 halogen.zip > files.txt
+          grep --line-regexp LICENSE.md files.txt
+          grep --line-regexp README.md files.txt
+          if grep -E '^(examples|scripts|((react|svelte|vue)/)?tests)/' files.txt; then exit 1; fi
+          echo "$split: $(wc -l < files.txt) files, $(stat --format %s halogen.zip) bytes"
+      - name: Install the archive in an application of its own
+        working-directory: ${{ runner.temp }}
+        run: |
+          version=${GITHUB_REF_NAME#release/}
+          composer create-project --no-interaction --no-progress laravel/laravel application '^13.0'
+          cd application
+          composer config repositories.halogen "$(jq --arg version "$version" --arg zip "$RUNNER_TEMP/halogen.zip" \
+            '{type: "package", package: (. + {version: $version, dist: {type: "zip", url: $zip}})}' "$GITHUB_WORKSPACE/php/composer.json")"
+          composer require --no-interaction --no-progress "halogen/halogen:$version"
+          php artisan halogen:install --no-interaction --renderer='Halogen\React\React'
+          php artisan test
+      - name: Open its login page and the page's first script
+        working-directory: ${{ runner.temp }}/application
+        run: |
+          php artisan serve &
+          get=(curl --silent --show-error --fail --retry 10 --retry-connrefused)
+          "${get[@]}" --output login.html http://127.0.0.1:8000/admin/login
+          grep --quiet 'Auth\\/Login' login.html
+          "${get[@]}" --output /dev/null "$(grep --only-matching --max-count 1 'http[^"]*/assets/app-[^"]*\.js' login.html | head -1)"
+
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'publish'
     runs-on: ubuntu-latest
@@ -175,6 +231,8 @@ jobs:
       contents: read
       checks: read
       id-token: write
+    outputs:
+      php: ${{ steps.checks.outputs.php }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -183,22 +241,45 @@ jobs:
           persist-credentials: false
       # Craft's own status check reads only the first page of a commit's check runs, which nightly.yml's jobs outgrow.
       # `ci` is nightly.yml's, or ci.yml's on a line whose workflows are older.
-      - name: Check that the release commit passed ci, pack and module
+      # The lines 0.5 and 0.6 release no PHP package.
+      - name: Check that the release commit passed ci, pack, module and composer
+        id: checks
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
           sha=$(git rev-parse HEAD)
-          for check in ci pack module; do
+          checks=(ci pack module)
+          case "$VERSION" in
+            0.5.* | 0.6.*) ;;
+            *) checks+=(composer) && echo php=true >> "$GITHUB_OUTPUT" ;;
+          esac
+          for check in "${checks[@]}"; do
             conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '[.check_runs[] | .conclusion // "running"] | unique | join(", ")')
             if [ "$conclusion" != success ]; then
               echo "::error::$check on $sha is ${conclusion:-missing}"
               exit 1
             fi
           done
+      # Nothing is out yet, so a bot that can't reach the split repository stops the release here.
+      - if: steps.checks.outputs.php
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
+          owner: halogenhq
+          repositories: halogen-php
+          permission-contents: read
       - uses: ./.github/actions/setup-node
         with:
           cache: ''
           registry-url: https://registry.npmjs.org
+      # Trusted publishing can't create a package, and npm's target can't run twice.
+      - name: Check that npm has each package
+        run: |
+          for package in packages/*/package.json; do
+            npm view "$(jq --raw-output .name "$package")" name
+          done
       - uses: ./.github/actions/setup-rust
       # Craft reads a Cargo workspace at the repository's root only, so Cargo publishes the crates itself. crates.io's token
       # lives 30 minutes, so they are verified before the job asks for it.
@@ -262,3 +343,42 @@ jobs:
             sleep $((attempt * 15))
           done
           echo "::warning::proxy.golang.org doesn't serve halogenhq.dev/halogen v$VERSION yet. Run the go list of this step later."
+
+  # Packagist reads composer.json at a repository's root alone, so php/ has halogenhq/halogen-php. A job of its own, since
+  # `publish` can't run twice and this one can.
+  split:
+    needs: publish
+    if: needs.publish.outputs.php
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: bot
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
+          owner: halogenhq
+          repositories: halogen-php
+          permission-contents: write
+      - name: Push the split of php/ as the tag and as main
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          VERSION: ${{ inputs.version }}
+          BASE: ${{ inputs.base }}
+          REMOTE: https://github.com/halogenhq/halogen-php
+        run: |
+          gh auth setup-git
+          split=$(git subtree split --quiet --prefix php HEAD)
+          git push "$REMOTE" "$split:refs/tags/v$VERSION"
+          # A line's patch leaves main alone, and main may be past the release already.
+          if [ "$BASE" = main ]; then
+            git fetch "$REMOTE" main
+            git merge-base --is-ancestor "$split" FETCH_HEAD || git push "$REMOTE" "$split:refs/heads/main"
+          fi
