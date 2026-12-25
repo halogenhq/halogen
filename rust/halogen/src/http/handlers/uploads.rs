@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
 
-use laravel::cache;
 use laravel::http::{Middleware, Next, UploadedFile};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 
 use super::relation_pages::find_record_page;
+use crate::cache_lock::locked;
 use crate::export::{owner, owner_key};
 use crate::form::{FileRules, Operation, UploadTarget, Wording, keep_upload, pending_upload_bytes, upload_rules};
 use crate::hash::cache_key;
@@ -202,16 +202,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     // The user's uploads take turns between the count and the write, so that several at once can't
     // each count the same pending bytes and together pass the quota.
     let turn = cache_key("halogen.uploads.quota", &[&owner_key(&owner)]);
-    let token = cache::lock(&turn, QUOTA_LOCK_SECONDS.seconds())?
-        .block(QUOTA_LOCK_SECONDS.seconds())
-        .get(async || {
-            if pending_upload_bytes(files, &owner).await? + file.file.size() > max {
-                let message = panel.trans("uploads.quota", &[]);
-                return Err(InvalidInput::new().with("file", message).into());
-            }
-            keep().await
-        })
-        .await?;
+    let token = locked(&turn, QUOTA_LOCK_SECONDS, async || {
+        if pending_upload_bytes(files, &owner).await? + file.file.size() > max {
+            let message = panel.trans("uploads.quota", &[]);
+            return Err(InvalidInput::new().with("file", message).into());
+        }
+        keep().await
+    })
+    .await?;
     Ok(Json(UploadToken { token }))
 }
 

@@ -9,7 +9,7 @@ use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::inertia::{LiveChannel, LiveListener};
 use laravel::queue::{self, Batch, BatchId};
-use laravel::time::ToSpan;
+use laravel::task;
 use laravel::workflow::RunId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -19,6 +19,7 @@ use super::definition::ActionSpec;
 use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
+use crate::cache_lock::locked;
 use crate::form::has_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
@@ -73,22 +74,27 @@ pub trait QueuedActions {
 /// keeps no database notifications, which the boot refuses for a queued action, or the batch can't
 /// be dispatched.
 pub(crate) async fn dispatch<U: PanelUser>(user: &U, run: QueuedRun) -> laravel::Result<BatchId> {
-    let panel = crate::panel::current::<U>().await?;
-    let store = panel
-        .notifications
-        .database
-        .as_ref()
-        .ok_or_else(|| laravel::Error::msg(NO_STORE))?;
-    let run = run.claim(&panel).await?;
-    let batch = match store.queue_run(user, run.clone()).await {
-        Ok(batch) => batch,
-        Err(error) => {
-            run.release().await?;
-            return Err(error);
-        }
-    };
-    follow_run(user, &run, batch).await?;
-    Ok(batch)
+    let user = user.clone();
+    // A task of its own, since a request that is dropped halfway would leave the run's lock held.
+    task::spawn(async move {
+        let panel = crate::panel::current::<U>().await?;
+        let store = panel
+            .notifications
+            .database
+            .as_ref()
+            .ok_or_else(|| laravel::Error::msg(NO_STORE))?;
+        let run = run.claim(&panel).await?;
+        let batch = match store.queue_run(&user, run.clone()).await {
+            Ok(batch) => batch,
+            Err(error) => {
+                run.release().await?;
+                return Err(error);
+            }
+        };
+        follow_run(&user, &run, batch).await?;
+        Ok(batch)
+    })
+    .await?
 }
 
 /// What an action's definition says of its queued runs' jobs.
@@ -194,12 +200,16 @@ impl QueuedRun {
         self.options.queue.as_deref()
     }
 
+    fn lock_name(&self) -> String {
+        cache_key("halogen.queued-run.lock", &[&self.workplace.name(), &self.batch_name()])
+    }
+
     // One lock per panel, tenant and action, which expires with the run should its callback never run.
     async fn claim<U: PanelUser>(mut self, panel: &AnyPanel<U>) -> laravel::Result<Self> {
         if !self.options.without_overlapping {
             return Ok(self);
         }
-        let name = cache_key("halogen.queued-run.lock", &[&self.workplace.name(), &self.batch_name()]);
+        let name = self.lock_name();
         let lock = cache::lock(&name, LIFETIME)?;
         if !lock.acquire().await? {
             return Err(laravel::abort_with(
@@ -923,18 +933,16 @@ where
     F: FnOnce(Vec<Followed>) -> Fut,
     Fut: Future<Output = laravel::Result<(Vec<Followed>, T)>>,
 {
-    cache::lock(&format!("{key}:lock"), RUNS_LOCK_SECONDS.seconds())?
-        .block(RUNS_LOCK_SECONDS.seconds())
-        .get(|| async move {
-            let (runs, changed) = change(cache::get(key).await?.unwrap_or_default()).await?;
-            if runs.is_empty() {
-                cache::forget(key).await?;
-            } else {
-                cache::put(key, runs, LIFETIME).await?;
-            }
-            Ok(changed)
-        })
-        .await
+    locked(&format!("{key}:lock"), RUNS_LOCK_SECONDS, || async move {
+        let (runs, changed) = change(cache::get(key).await?.unwrap_or_default()).await?;
+        if runs.is_empty() {
+            cache::forget(key).await?;
+        } else {
+            cache::put(key, runs, LIFETIME).await?;
+        }
+        Ok(changed)
+    })
+    .await
 }
 
 // An import that its user tries again before a page showed that it stopped is followed already.
@@ -1077,8 +1085,15 @@ pub(crate) async fn cancel<U: PanelUser>(user: &U, id: &str) -> laravel::Result<
 
 #[cfg(test)]
 mod tests {
+    use laravel::prelude::*;
+    use tokio::sync::Notify;
+
     use super::*;
+    use crate::cache_lock::tests::Remote;
+    use crate::renderer::fixture::Fixture;
+    use crate::store::DatabaseNotificationStore;
     use crate::testing::FixtureUser;
+    use crate::{DatabaseNotificationPage, NotifiableKey};
 
     fn run(keys: usize) -> QueuedRun {
         QueuedRun {
@@ -1237,5 +1252,95 @@ mod tests {
         let ids: Vec<String> = followed.iter().map(Followed::id).collect();
         assert_eq!(ids, ["01JB", "01JA"]);
         Ok(())
+    }
+
+    static REACHED: Notify = Notify::const_new();
+
+    #[laravel::model::model(table = "slow_notifications")]
+    struct SlowNotification {
+        id: i64,
+    }
+
+    impl DatabaseNotificationStore<FixtureUser> for SlowNotification {
+        async fn queue_run(_user: &FixtureUser, _run: QueuedRun) -> laravel::Result<BatchId> {
+            REACHED.notify_one();
+            task::sleep(50.milliseconds()).await;
+            Err(laravel::Error::msg("the queue is down"))
+        }
+
+        async fn store(_user: NotifiableKey, _notification: schema::Notification) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        async fn unread_count(_user: &FixtureUser) -> laravel::Result<u64> {
+            Ok(0)
+        }
+
+        async fn page(_user: &FixtureUser, _per_page: u64, _cursor: &str) -> laravel::Result<DatabaseNotificationPage> {
+            Err(laravel::abort(404))
+        }
+
+        async fn mark_as_read(_user: &FixtureUser, _id: &str) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        async fn mark_as_unread(_user: &FixtureUser, _id: &str) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        async fn remove(_user: &FixtureUser, _id: &str) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        async fn mark_all_as_read(_user: &FixtureUser) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        async fn clear(_user: &FixtureUser) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_run_whose_request_is_dropped_goes_on_and_gives_its_lock_back() -> laravel::Result<()> {
+        let remote = Remote::default();
+        let panel = crate::Panel::new(crate::any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .database_notifications::<SlowNotification>();
+        let app = remote.serve(
+            Application::configure()
+                .for_testing(env!("CARGO_MANIFEST_DIR"))
+                .with_providers(|providers| {
+                    providers.add(panel);
+                }),
+        );
+        let alone = |action: &str| QueuedRun {
+            action: action.into(),
+            options: RunOptions {
+                without_overlapping: true,
+                ..RunOptions::default()
+            },
+            ..run(1)
+        };
+        app.scope(async || {
+            let user = FixtureUser::new(31, "Ada");
+            let in_claim = alone("in-claim");
+            task::select! {
+                ran = dispatch(&user, in_claim.clone()) => panic!("the run ended: {ran:?}"),
+                () = remote.asked.notified() => {}
+            }
+            let after_claim = remote.frees(&in_claim.lock_name()).await?;
+            let is_queued = task::timeout(1.seconds(), REACHED.notified()).await.is_ok();
+
+            let queueing = alone("queueing");
+            task::select! {
+                ran = dispatch(&user, queueing.clone()) => panic!("the run ended: {ran:?}"),
+                () = REACHED.notified() => {}
+            }
+            let after_queueing = remote.frees(&queueing.lock_name()).await?;
+            assert_eq!([after_claim, is_queued, after_queueing], [true; 3]);
+            Ok(())
+        })
+        .await
     }
 }

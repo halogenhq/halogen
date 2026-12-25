@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -53,7 +54,7 @@ func marking(ctx context.Context, origin undoOrigin, undo func(ctx context.Conte
 		return undo(ctx)
 	}
 
-	return cache.Lock("halogen.assistant.undone:"+origin.Question, markLock).BlockRun(ctx, markWait, undo)
+	return turn.Run(ctx, "halogen.assistant.undone:"+origin.Question, markLock, markWait, undo)
 }
 
 // markUndone keeps what an undo did with the run of the assistant's call that it came from, for the signed-in user's

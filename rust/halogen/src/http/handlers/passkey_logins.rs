@@ -1,5 +1,4 @@
 use laravel::auth::Auth;
-use laravel::cache;
 use laravel::http::header;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
@@ -10,6 +9,7 @@ use laravel::validation::InvalidInput;
 use crate::accounts::confirmation;
 use crate::accounts::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::accounts::timebox::Timebox;
+use crate::cache_lock::locked;
 use crate::events::{Lockout, LoggedIn, LoginFailed, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;
@@ -67,37 +67,35 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let network = request.ip_network();
     let bucket = format!("halogen.login.ip:{network}");
     let limit = panel.auth.login_rate_limit;
-    let checked = cache::lock(&format!("halogen.login.turn:{network}"), TURN_SECONDS.seconds())?
-        .block(TURN_SECONDS.seconds())
-        .get(async || {
-            if let Err(too_many) = rate_limit::check(&bucket, limit).await? {
-                dispatch_security(Lockout {
-                    panel: panel.path.to_string(),
-                    login: LOGIN.to_owned(),
-                    ip: request.ip().to_string(),
-                })
-                .await;
-                return Err(throttled(&panel, FIELD, &too_many));
-            }
-            let reason = match passkeys
-                .finish_login(&panel.path, &session_id, &sent.credential)
-                .await?
-            {
-                Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                denied => LoginFailure::of(denied.as_ref()),
-            };
-            rate_limit::hit(&bucket, limit).await?;
-            dispatch_security(LoginFailed {
+    let checked = locked(&format!("halogen.login.turn:{network}"), TURN_SECONDS, async || {
+        if let Err(too_many) = rate_limit::check(&bucket, limit).await? {
+            dispatch_security(Lockout {
                 panel: panel.path.to_string(),
                 login: LOGIN.to_owned(),
-                reason,
                 ip: request.ip().to_string(),
             })
             .await;
-            let refusal = InvalidInput::new().with(FIELD, panel.trans("auth.login.passkey.failed", &[]));
-            Ok(Err(laravel::Error::from(refusal)))
+            return Err(throttled(&panel, FIELD, &too_many));
+        }
+        let reason = match passkeys
+            .finish_login(&panel.path, &session_id, &sent.credential)
+            .await?
+        {
+            Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+            denied => LoginFailure::of(denied.as_ref()),
+        };
+        rate_limit::hit(&bucket, limit).await?;
+        dispatch_security(LoginFailed {
+            panel: panel.path.to_string(),
+            login: LOGIN.to_owned(),
+            reason,
+            ip: request.ip().to_string(),
         })
-        .await?;
+        .await;
+        let refusal = InvalidInput::new().with(FIELD, panel.trans("auth.login.passkey.failed", &[]));
+        Ok(Err(laravel::Error::from(refusal)))
+    })
+    .await?;
     timebox.wait().await;
     let user = checked?;
 
