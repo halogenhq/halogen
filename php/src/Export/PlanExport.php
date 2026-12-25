@@ -27,13 +27,9 @@ final class PlanExport implements ShouldQueue
 
     public function handle(ExportQueue $exports): void
     {
-        if ($this->batch()?->cancelled()) {
-            return;
+        $batch = $this->batch();
+        if ($batch !== null && ! $batch->cancelled()) {
+            $this->attempt(fn () => $exports->plan($this->run, $batch));
         }
-        $this->attempt(function () use ($exports): void {
-            foreach (array_chunk($exports->plan($this->run), 50) as $parts) {
-                $this->batch()?->add($parts);
-            }
-        });
     }
 }
