@@ -255,6 +255,22 @@ Your function doesn't run everywhere:
 
 If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]:php[comparing its `model()` with your `User` class]. The [plugins page](../plugins/build-a-plugin.md) shows how.
 
+## Using Spatie's roles and permissions [#roles-and-permissions]
+
+:::rust
+The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles in the tables of [Spatie's laravel-permission](https://spatie.be/docs/laravel-permission-rust). It adds a page where an admin chooses the abilities of each role, and gives a user their roles on your users resource.
+:::
+
+:::go
+The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles in the tables of Spatie's laravel-permission. It adds a page where an admin chooses the abilities of each role, and gives a user their roles on your users resource.
+:::
+
+:::php
+If your application uses [Spatie's laravel-permission](https://spatie.be/docs/laravel-permission), your policies may ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
+
+Don't give a permission the name of a policy's method, such as `update`. The package answers before your policies, so a user with that permission could update every kind of record.
+:::
+
 ## Opening pages to guests [#guest-access]
 
 By default, a visitor has to log in. You may let anyone read some resources using the panel's :rust[`guest_access`]:go[`GuestAccess`]:php[`guestAccess`] method:

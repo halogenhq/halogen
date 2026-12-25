@@ -31,6 +31,14 @@ The form only accepts two kinds of files: those already on the record, and those
 
 Like every field, a file upload has methods for its [label, help and required mark](fields.md).
 
+:::rust
+To attach files through Spatie's media library, use the [Media Library plugin](https://halogenhq.dev/plugins/media-library).
+:::
+
+:::go
+To attach files through Spatie's media library, use the [Media Library plugin](https://halogenhq.dev/plugins/media-library).
+:::
+
 ## Uploading several files [#multiple]
 
 To accept several files, use a :rust[column]:go[field]:php[column] that holds a list. :rust[Its type is `Json<Vec<String>>`, or an `Option` of it:]:go[Its type is `db.JSON[[]string]`, or a pointer to it:]:php[Cast it to `array` in your model:]

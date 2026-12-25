@@ -27,7 +27,7 @@ The tags are saved as a JSON list. :rust[The column's type is `Json<Vec<String>>
 
 Your team presses Enter to add a tag. If they leave the input with some text still in it, that text becomes a tag as well. The input skips a tag that is already in the list.
 
-If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md).
+If your team should only choose from a fixed list, use a [select](select.md). If each tag is a record of its own, use a [relationship select](relationship-select.md). :rust[The [Tags plugin](https://halogenhq.dev/plugins/tags) has a field for the tags of Spatie's laravel-tags.]:go[The [Tags plugin](https://halogenhq.dev/plugins/tags) has a field for the tags of Spatie's laravel-tags.]
 
 Like every field, a tags input has methods for its [label, help and required mark](fields.md).
 
