@@ -554,9 +554,9 @@ async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application)
 }
 
 #[laravel::test(app = in_production)]
-async fn the_public_deployment_says_that_it_is_the_demo(app: Application) {
+async fn the_public_deployment_wears_no_environment_badge(app: Application) {
     app.get("/admin/login")
         .await
         .assert_halogen()
-        .equals("panel.environment", json!({ "label": "Demo", "color": "info" }));
+        .missing("panel.environment");
 }

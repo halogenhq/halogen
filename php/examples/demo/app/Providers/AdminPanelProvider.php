@@ -50,7 +50,6 @@ use Halogen\AssetModule;
 use Halogen\Assistant\Assistant;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
-use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
@@ -101,9 +100,8 @@ final class AdminPanelProvider extends PanelProvider
             // draws the meetups on their calendar.
             ->colors(Colors::make()->register('teal', '#1d9999')->register('orange', '#d27908')->register('chlorine', '#c9f31d'))
             ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'))
-            // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
-            // reads that it's the demo.
-            ->environmentIndicatorUsing(fn (string $environment): EnvironmentIndicator => $environment === 'production' ? EnvironmentIndicator::make('Demo') : EnvironmentIndicator::of($environment))
+            // Staff tell a laptop's newsroom from the public one, which wears no badge.
+            ->environmentIndicator()
             // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
             ->icon(IconAlias::DashboardNavigationItem, Icon::Anvil)
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
