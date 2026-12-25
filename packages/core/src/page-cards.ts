@@ -3,9 +3,11 @@ import type {
     ColumnSpan,
     Component,
     DateTimePicker,
+    Form,
     Operation,
     ResponsiveColumnSpan,
     ResponsiveCount,
+    Width,
 } from './contract.gen';
 
 // `framed` marks a component that draws its own card; the others share one. One that `fills` takes the page's width, and
@@ -37,6 +39,14 @@ export const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
 // What stands under the cards ends where the widest does.
 export function cardsWidth(components: Component[], operation: Operation): string | undefined {
     return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
+}
+
+// The width that a page takes from its form, so that its header ends where the form does, unless something `beside` the
+// form has a use for the rest of the page.
+export function formPageWidth(form: Form, operation: Operation, beside: unknown[]): Width | undefined {
+    if (form.tableOfContents || beside.some((part) => (Array.isArray(part) ? part.length > 0 : part))) return undefined;
+    if (form.maxWidth) return form.maxWidth;
+    return cardsWidth(form.components, operation) ? '3xl' : undefined;
 }
 
 // Cards beside each other, or a section's title beside its fields, share the page's width.

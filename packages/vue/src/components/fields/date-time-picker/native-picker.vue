@@ -45,7 +45,7 @@ const control = computed(() => ({
     'aria-invalid': !!error,
     'aria-describedby': describedByAll(note.value.zoneId, ariaDescribedBy),
 }));
-const box = computed(() => (component.withoutTime ? INPUT_WIDTH : 'max-w-80'));
+const box = computed(() => (component.withoutTime ? INPUT_WIDTH : 'max-w-96'));
 
 function type(typed: string) {
     const next = toWire(typed, zoneless.value, zone.value) || null;
