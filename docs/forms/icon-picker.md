@@ -23,9 +23,9 @@ An icon picker lets your team choose an icon by looking at it. For example, each
 
 ::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/1]{meta='title="app/Admin/CategoryResource.php"'}
 
-The picker offers every [Lucide](https://lucide.dev/icons/) icon. :rust[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:go[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.] Your team may search by the words of an icon's name, such as "shopping bag".
+The picker offers every [Lucide](https://lucide.dev/icons/) icon. :rust[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:go[If you've added [icon sets](../panels/appearance.md#icon-sets) to the panel, theirs come first.]:php[It doesn't offer the icons of an [icon set](../panels/appearance.md#icon-sets) that you added to the panel.] Your team may search by the words of an icon's name, such as "shopping bag".
 
-Halogen saves the name in a text column, such as `headphones`. :rust[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`.]:go[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`.] When the form is submitted, the server rejects a name that has no drawing.
+The name of the icon is saved in a text column, such as `headphones`. :rust[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`. ]:go[The name of an icon from a set starts with `custom:`, as in `custom:shop-icons-mark`. ]When the form is submitted, the server refuses a name that doesn't belong to an icon.
 
 :rust[If the column is nullable and the field isn't required,]:go[If the column is nullable and the field isn't required,]:php[If you call the `nullable` method,] the input also has a button to clear the icon.
 
@@ -33,7 +33,7 @@ Like every field, an icon picker has methods for its [label, help and required m
 
 ## Showing the chosen icon
 
-To draw the icon in a list, pass the same field to an [icon column](../tables/icon-column.md#showing-a-stored-icon). It finds the icon from the stored name:
+To draw the icon in a list, pass the same field to an [icon column](../tables/icon-column.md#showing-a-stored-icon). It finds the icon from the saved name:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones, a speaker and a watch, each beside the name of its category."'}
 
@@ -45,7 +45,7 @@ On the View page, an [icon entry](../infolists/icon-entry.md#showing-a-stored-ic
 
 ## Limiting the icons
 
-Your store may only have room for a few icons that look good together. Pass them to the :rust[`only`]:go[`Only`]:php[`only`] method:
+If your store only uses a few icons, pass them to the :rust[`only`]:go[`Only`]:php[`only`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/slider/icon_picker.rs#forms/icon-picker/only]{meta='title="src/admin/resources/categories.rs" preview="An open Icon picker offering headphones, a speaker, a watch and a camera."'}
 
@@ -53,7 +53,7 @@ Your store may only have room for a few icons that look good together. Pass them
 
 ::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/only]{meta='title="app/Admin/CategoryResource.php"'}
 
-The picker shows them in this order, and the server rejects any other icon.
+The picker shows them in this order, and the server refuses any other icon.
 
 :::rust
 You may also list an icon that your own [frontend code registers](../panels/appearance.md#icon-sets). The server doesn't know these icons, so the picker only offers them when you name them here.
@@ -73,9 +73,9 @@ You may start the create page with an icon using the :rust[`default`]:go[`Defaul
 
 ::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/default]{meta='title="app/Admin/CategoryResource.php"'}
 
-If you limit the icons, the default must be one of them, or the panel fails to start.
+If you limit the icons, the default must be one of them, or the panel doesn't start.
 
-If the icon depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. You may read about [defaults](fields.md#setting-a-default) on the fields page.
+If the icon depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`]. A [default](fields.md#setting-a-default) never changes a record that already exists.
 
 ## Available methods
 

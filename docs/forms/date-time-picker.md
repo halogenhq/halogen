@@ -24,24 +24,22 @@ A date and time picker lets your team type a date and time or choose the date fr
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/1]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
-Bind the picker to a `Timestamp`, `civil::Date` or `civil::DateTime` column, or to an `Option` of one.
+The column may be a `Timestamp`, a `civil::Date` or a `civil::DateTime`, or an `Option` of one.
 :::
 
 :::go
-Bind the picker to a `time.Time` or `date.Date` field, or to a pointer to one.
+The field may be a `time.Time` or a `date.Date`, or a pointer to one.
 :::
 
 :::php
-Your model must cast the column to `datetime` or `date`, or to the immutable form of one.
+In your model, cast the column to `datetime` or `date`, or to the immutable form of one.
 :::
 
-The picker shows a moment in the user's time zone, with its offset beside the time. The form always submits it in UTC, so two people in different places save the same moment. When several inputs beside each other share a zone, the form shows it once, after the last of them.
+The picker shows a moment in the user's time zone, with its offset beside the time. The form always sends it in UTC, so two people in different places save the same moment. When several inputs beside each other share a time zone, the form shows it once, after the last of them.
 
-If the user chooses a date without a time, Halogen fills in midnight. If they clear the input, a nullable column saves `null`.
+If the user chooses a date without a time, the picker fills in midnight. If they clear the input, a nullable column saves `null`.
 
-Like every field, a picker has methods for its [label, help and required mark](fields.md).
-
-For a start and an end, use a [date range picker](date-range-picker.md).
+Like every field, a picker has methods for its [label, help and required mark](fields.md). For a start and an end, use a [date range picker](date-range-picker.md).
 
 ## Picking a date without a time [#date-picker]
 
@@ -53,7 +51,7 @@ For a birthday or a due date, use :rust[`DatePicker::new`]:go[`form.NewDatePicke
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/3]{meta='title="app/Admin/CustomerResource.php"'}
 
-In the calendar, your team picks the month and the year from their own lists. The list of years runs ten years either way of the one shown, or from the [earliest date to the latest](#limiting-the-dates) if you set both. While the input is empty, it shows the format to type, such as `MM/DD/YYYY`.
+In the calendar, your team picks the month and the year from their own lists. The years go from ten years before the one shown to ten years after it. If you set both an [earliest and a latest date](#limiting-the-dates), they go from one to the other instead.
 
 You may also call the :rust[`without_time`]:go[`WithoutTime`]:php[`withoutTime`] method on a date and time picker:
 
@@ -63,11 +61,11 @@ You may also call the :rust[`without_time`]:go[`WithoutTime`]:php[`withoutTime`]
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/without-time]{meta='title="app/Admin/ProductResource.php"'}
 
-If the column holds a moment, Halogen saves midnight UTC of the chosen date. The date then reads the same in every time zone. A date column never shows a time, so you don't need this method there.
+If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A date column never shows a time, so you don't need this method there.
 
 ## Hiding the seconds
 
-By default, the time includes seconds. You may leave them out using the :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`] method. Any time the user chooses is then saved with zero seconds:
+By default, the time includes seconds. You may leave them out using the :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`] method. A time that the user chooses is then saved with zero seconds:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/without-seconds]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at input whose time reads 04:05 PM, without seconds."'}
 
@@ -87,7 +85,7 @@ If your [panel's defaults](fields.md#setting-panel-defaults) hide the seconds ev
 
 ### Choosing a time zone [#timezone]
 
-Sometimes the time belongs to a place rather than to the person reading it. You may show it on that place's clock by passing an IANA name to the :rust[`timezone`]:go[`Timezone`]:php[`timezone`] method:
+Sometimes the time belongs to a place rather than to the person who reads it. You may show it in that place's time zone by passing the zone's name to the :rust[`timezone`]:go[`Timezone`]:php[`timezone`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/6]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at input showing 10:05 AM beside the offset GMT-6."'}
 
@@ -95,11 +93,11 @@ Sometimes the time belongs to a place rather than to the person reading it. You 
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/6]{meta='title="app/Admin/OrderResource.php"'}
 
-The form still submits the moment in UTC. If the name isn't a known time zone, the panel fails to start. :rust[The same happens if the column holds a date alone or a local time.]:go[The same happens if the field holds a date alone or a local time.]:php[The same happens if the column holds a date alone.]
+The form still sends the moment in UTC. The panel doesn't start if the time zone doesn't exist, or if :rust[the column holds a date alone or a local time]:go[the field holds a date alone or a local time]:php[the column holds a date alone].
 
 ### Keeping a local time
 
-An appointment at 10 am should stay at 10 am, whatever the reader's time zone. :rust[For this, bind the picker to a `civil::DateTime` column:]:go[For this, use the `WithoutTimezone` method on a `time.Time` field:]:php[For this, use the `withoutTimezone` method:]
+An appointment at 10 am should stay at 10 am, whatever the reader's time zone. :rust[For this, use a `civil::DateTime` column:]:go[For this, use the `WithoutTimezone` method on a `time.Time` field:]:php[For this, use the `withoutTimezone` method:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/wall-time]{meta='title="src/admin/actions/pickups.rs" preview="A Collect at input holding 10:00 AM on 20 November 2026, with no offset beside it."'}
 
@@ -107,11 +105,11 @@ An appointment at 10 am should stay at 10 am, whatever the reader's time zone. :
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/wall-time]{meta='title="app/Admin/Actions/Pickups.php"'}
 
-:rust[Halogen submits and saves the date and time as they read, without converting them.]:go[Halogen doesn't convert the time. It stores 10 am as 10 am UTC in the field.]:php[Halogen submits and saves the date and time as they read, without converting them.]
+:rust[Halogen saves the date and time as they read, without converting them.]:go[Halogen doesn't convert the time. The field holds 10 am as 10 am UTC.]:php[Halogen saves the date and time as they read, without converting them.]
 
 ## Limiting the dates
 
-You may set the earliest and latest dates using :rust[`min_date` and `max_date`]:go[`MinDate` and `MaxDate`]:php[`minDate` and `maxDate`]. Both dates are included, and the calendar doesn't offer any others:
+You may set the earliest and latest dates using :rust[`min_date` and `max_date`]:go[`MinDate` and `MaxDate`]:php[`minDate` and `maxDate`]. Your team may still choose these two dates, and the calendar offers nothing outside them:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/7]{meta='title="src/admin/resources/products.rs" preview="A calendar for November 2026 that offers no day of December and no other month."'}
 
@@ -131,7 +129,7 @@ The server checks all of these limits too. If the picker shows a time, each day 
 
 ### Comparing with today or now
 
-The :rust[`after_date`]:go[`AfterDate`]:php[`afterDate`] method requires a date later than today or a time later than now. The server checks it when the user saves the form:
+The :rust[`after_date`]:go[`AfterDate`]:php[`afterDate`] method requires a date after today or a time after now. The server checks it when the user saves the form:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/8]{meta='title="src/admin/resources/products.rs"'}
 
@@ -149,11 +147,11 @@ To accept only the past, use :rust[`before_date`]:go[`BeforeDate`]:php[`beforeDa
 
 :rust[`Date::Now`]:go[`form.RelativeDateNow`]:php[`RelativeDate::Now`] compares the exact moment, and :rust[`Date::Today`]:go[`form.RelativeDateToday`]:php[`RelativeDate::Today`] compares whole days. With :rust[`Date::Today`]:go[`form.RelativeDateToday`]:php[`RelativeDate::Today`], both methods refuse any time today.
 
-If the picker has no time, today counts as earlier than now, because the day has already begun.
+If the picker has no time, today counts as before now, because the day has already begun.
 
 ### Comparing with another picker
 
-You may compare a picker with another field of the same form. Here a sale can't end before it starts, but it may end at the same moment:
+You may compare a picker with another field of the same form. In this example, a sale can't end before it starts, but it may end at the same moment:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/9]{meta='title="src/admin/resources/products.rs"'}
 
@@ -173,7 +171,7 @@ The error appears on the field that has the method. Compare a date with a date a
 
 ## Choosing times at intervals
 
-You may offer only some times using :rust[`minutes_step`]:go[`MinutesStep`]:php[`minutesStep`]. The time becomes a list of the times your team may choose:
+You may offer only some times using :rust[`minutes_step`]:go[`MinutesStep`]:php[`minutesStep`]. Your team then chooses the time from a list:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/11]{meta='title="src/admin/resources/products.rs" preview="An open list of times every 15 minutes, starting at 12:00 AM."'}
 
@@ -181,13 +179,13 @@ You may offer only some times using :rust[`minutes_step`]:go[`MinutesStep`]:php[
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/11]{meta='title="app/Admin/ProductResource.php"'}
 
-The step goes from 1 to 59, and the list starts again with each hour.
+The step goes from 1 to 59 minutes, and the list starts again with each hour. For example, a step of 25 offers 9:00, 9:25, 9:50 and then 10:00.
 
 A time from the list has no seconds, even if you call :rust[`seconds`]:go[`Seconds`]:php[`seconds`].
 
 ## Adjusting the calendar
 
-The calendar's weeks start on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). If your team plans from Monday to Sunday, use :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:php[`firstDayOfWeek`]:
+By default, a week starts on the day that is usual in your panel's [date format](../panels/languages.md#write-numbers-in-the-readers-locale). You may choose another day using :rust[`first_day_of_week`]:go[`FirstDayOfWeek`]:php[`firstDayOfWeek`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/12]{meta='title="src/admin/resources/orders.rs" preview="A calendar for November 2026 whose weeks start on Monday."'}
 
@@ -215,7 +213,7 @@ To put it after the date, use :rust[`suffix_icon`]:go[`SuffixIcon`]:php[`suffixI
 
 ## Using the browser's picker
 
-If you prefer the date input that comes with the browser or phone, use the :rust[`native`]:go[`Native`]:php[`native`] method:
+You may use the date input that comes with the browser or phone by calling the :rust[`native`]:go[`Native`]:php[`native`] method:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/native]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at input drawn by the browser, with the date and time in one box."'}
 
@@ -223,7 +221,7 @@ If you prefer the date input that comes with the browser or phone, use the :rust
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/native]{meta='title="app/Admin/OrderResource.php"'}
 
-The browser follows the earliest and latest dates. It doesn't cross out disabled dates, list the stepped times or follow the calendar methods above. The server still checks disabled dates and steps.
+The browser follows the earliest and latest dates. It doesn't cross out disabled dates, list the times at your interval or start the week on the day you chose. The server still checks the disabled dates and the interval.
 
 ## Setting a default value
 
@@ -243,7 +241,7 @@ If the value isn't known until someone opens the form, pass a function to :rust[
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/5]{meta='title="app/Admin/OrderResource.php"'}
 
-[Defaults](fields.md#setting-a-default) only apply when creating a record.
+A [default](fields.md#setting-a-default) never changes a record that already exists.
 
 ## Picking a time of day [#time-picker]
 
@@ -255,11 +253,11 @@ When there is no date at all, use a time picker. A time of day has no time zone,
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/time-picker-1]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[Bind it to a `civil::Time` column.]:go[Bind it to a `string` or `*string` field. Halogen saves the time as text such as `18:30:00`.]:php[Bind it to a time or text column. Halogen saves the time as text such as `18:30:00`.]
+:rust[The column's type is `civil::Time`.]:go[The field is a `string` or a `*string`. Halogen saves the time as text such as `18:30:00`.]:php[The column may hold a time or text. Halogen saves the time as text such as `18:30:00`.]
 
 ### Setting the opening hours
 
-The :rust[`min_time` and `max_time`]:go[`MinTime` and `MaxTime`]:php[`minTime` and `maxTime`] methods set the earliest and latest times, and both are included. Combined with :rust[`minutes_step`]:go[`MinutesStep`]:php[`minutesStep`], they give your team a short list:
+The :rust[`min_time` and `max_time`]:go[`MinTime` and `MaxTime`]:php[`minTime` and `maxTime`] methods set the earliest and latest times, and your team may choose both of them. Together with :rust[`minutes_step`]:go[`MinutesStep`]:php[`minutesStep`], they give a short list:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/time_picker.rs#forms/date-time-picker/time-picker-bounds]{meta='title="src/admin/resources/orders.rs" preview="An open list of times every 30 minutes, starting at 08:00 AM."'}
 
@@ -267,7 +265,7 @@ The :rust[`min_time` and `max_time`]:go[`MinTime` and `MaxTime`]:php[`minTime` a
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/time-picker-bounds]{meta='title="app/Admin/OrderResource.php"'}
 
-The step goes from 1 to 59, and every time is in whole minutes. You may also use the step alone, which lists the whole day:
+The step goes from 1 to 59 minutes, and no time in the list has seconds. You may also use the step alone, which lists the whole day:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/time_picker.rs#forms/date-time-picker/time-picker-6]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -277,7 +275,7 @@ The step goes from 1 to 59, and every time is in whole minutes. You may also use
 
 ### Hiding the time's seconds
 
-A time picker also shows seconds by default. You may leave them out using :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`]:
+By default, a time picker shows seconds too. You may leave them out using :rust[`without_seconds`]:go[`WithoutSeconds`]:php[`withoutSeconds`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/time_picker.rs#forms/date-time-picker/time-picker-4]{meta='title="src/admin/resources/orders.rs" preview="A Deliver after input whose time reads 06:30 PM, without seconds."'}
 
@@ -285,7 +283,7 @@ A time picker also shows seconds by default. You may leave them out using :rust[
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/time-picker-4]{meta='title="app/Admin/OrderResource.php"'}
 
-As with a date, :rust[`seconds`]:go[`Seconds`]:php[`seconds`] shows them again when your panel's defaults hide them:
+If your panel's defaults hide the seconds, :rust[`seconds`]:go[`Seconds`]:php[`seconds`] shows them again:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/time_picker.rs#forms/date-time-picker/time-picker-5]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -295,7 +293,7 @@ As with a date, :rust[`seconds`]:go[`Seconds`]:php[`seconds`] shows them again w
 
 ### Using the browser's time input
 
-You may use the time input that comes with the browser or phone using :rust[`native`]:go[`Native`]:php[`native`]:
+You may use the time input that comes with the browser or phone by calling :rust[`native`]:go[`Native`]:php[`native`]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/time_picker.rs#forms/date-time-picker/time-picker-7]{meta='title="src/admin/resources/orders.rs" preview="A Deliver after input drawn by the browser, holding 18:30."'}
 
@@ -313,7 +311,7 @@ You may start the create page with a time using :rust[`default`]:go[`Default`]:p
 
 ::include[../../php/examples/shop/docs/forms/date-time-picker.php#forms/date-time-picker/time-picker-3]{meta='title="app/Admin/OrderResource.php"'}
 
-If the starting time depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`].
+If the time depends on who opens the form, pass a function to :rust[`default_with`]:go[`DefaultFunc`]:php[`defaultUsing`].
 
 ## Available methods
 
