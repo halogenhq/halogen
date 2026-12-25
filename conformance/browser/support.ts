@@ -20,10 +20,10 @@ import { translated, words } from './forge';
 
 export { expect };
 
-// What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
-// control.
+// What a page reports as it fails a load: a fetch's or an import's failure, a part's whose import failed, or a fetch
+// that WebKit blames on access control.
 const FAILED_LOAD =
-    /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
+    /^HttpNetworkError: Network error|Importing a module script failed|^PartLoadError: |^TypeError: Load failed|due to access control checks/;
 
 /**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
