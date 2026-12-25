@@ -262,7 +262,7 @@
                             "action": "approve",
                             "selection": {
                                 "all": true,
-                                "read": "pending"
+                                "tab": "pending"
                             }
                         },
                         "_meta": {

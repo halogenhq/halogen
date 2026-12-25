@@ -80,13 +80,14 @@ func navigationIcons(site callsite.Site, owner string, icon, active schema.Icon)
 // What else holds enums: the settings that no part's schema shows until a request, the actions and the widgets.
 func (p *panel) declaredSettings(booted map[*resource]bool) []declaredSchema {
 	look := schema.Panel{
-		DefaultThemeMode: p.look.defaultMode, NotificationsPosition: p.notifications.toasts,
+		NotificationsPosition: p.notifications.toasts,
 		DatabaseNotifications: &schema.DatabaseNotifications{Position: p.notifications.position},
 	}
 	if p.look.sidebar != nil {
 		look.Sidebar = p.look.sidebar.schema
 	}
-	declared := []declaredSchema{{p.site, fmt.Sprintf("the %s panel", p.id), look}}
+	owner := fmt.Sprintf("the %s panel", p.id)
+	declared := []declaredSchema{{p.site, owner, look}, {p.site, owner, p.look.defaultMode}}
 	for _, part := range p.partsOf(booted) {
 		for _, item := range part.actions {
 			declared = append(declared, actionSchemas(p.site, part.owner, item)...)

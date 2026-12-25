@@ -6,7 +6,6 @@ const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 // What the server's markup holds the place of until the browser draws it (`BrowserSuspense`), and what opens on use.
 const browserOnly = [
-    'components/loaded-icon',
     'components/discussions/discussion-sheet',
     'components/entries/(?:code-entry|rich-text)',
     'components/fields/(?:code-editor|markdown-editor|rich-editor)',

@@ -386,7 +386,7 @@ const Body = memo(function Body({
             return (
                 <HostComponent
                     name={widget.component}
-                    props={{ widget, data }}
+                    props={{ widget, props: data }}
                     fallback={<Loading widget={widget} />}
                 />
             );

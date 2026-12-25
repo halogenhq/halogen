@@ -37,10 +37,10 @@ runPluginElements({
             component: 'RedirectsFilter',
             label: 'Minimum hits',
             props: {
+                props: null,
                 filter: {
                     component: 'RedirectsFilter',
                     custom: 'filter',
-                    props: null,
                     name: 'hits',
                     label: 'Minimum hits',
                 },
@@ -53,12 +53,8 @@ runPluginElements({
             kind: 'layout',
             component: 'RedirectsLayout',
             props: {
-                component: {
-                    component: 'RedirectsLayout',
-                    custom: 'layout',
-                    props: { stamp: 'Old links' },
-                    children: [],
-                },
+                props: { stamp: 'Old links' },
+                component: { component: 'RedirectsLayout', custom: 'layout', children: [] },
             },
             children: ['Every renamed post keeps its old link.', 'A redirect counts its hits.'],
             expect: [{ text: 'Every renamed post keeps its old link.' }, { text: 'A redirect counts its hits.' }],
@@ -68,10 +64,10 @@ runPluginElements({
             kind: 'column',
             component: 'RedirectsColumn',
             props: {
+                props: null,
                 column: {
                     component: 'RedirectsColumn',
                     custom: 'column',
-                    props: null,
                     name: 'hits',
                     label: 'Hits',
                     sortable: false,
@@ -89,7 +85,7 @@ runPluginElements({
             component: 'RedirectsWidget',
             props: {
                 widget: { name: 'redirects', component: 'RedirectsWidget', heading: 'Redirects' },
-                data: { text: '42 redirects this week' },
+                props: { text: '42 redirects this week' },
             },
             expect: [{ text: '42 redirects this week' }],
         },

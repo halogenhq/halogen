@@ -236,7 +236,7 @@ fn the_panel_shares_its_brand_name_and_navigation() {
     assert_eq!(panel["formattingLocale"], json!("vi-VN"));
     assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
     assert!(panel.get("userMenu").is_none() && panel.get("withoutUnsavedChangesAlerts").is_none());
-    assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
+    assert!(panel.get("withoutThemeSwitcher").is_none());
     assert!(panel.get("hasNavigationBadges").is_none() && panel.get("creatableResources").is_none());
     assert_eq!(panel["density"], json!("comfortable"));
 }
@@ -254,7 +254,6 @@ fn the_panel_shares_its_user_menu_and_what_it_leaves_out() {
             }]],
             ..UserMenu::default()
         }),
-        default_theme_mode: ThemeMode::Dark,
         density: Density::Compact,
         without_theme_switcher: true,
         without_unsaved_changes_alerts: true,
@@ -268,7 +267,6 @@ fn the_panel_shares_its_user_menu_and_what_it_leaves_out() {
             "groups": [[{ "label": "Profile", "url": "/profile", "icon": "user" }]],
         })
     );
-    assert_eq!(panel["defaultThemeMode"], json!("dark"));
     assert_eq!(panel["withoutThemeSwitcher"], json!(true));
     assert_eq!(panel["withoutUnsavedChangesAlerts"], json!(true));
 }

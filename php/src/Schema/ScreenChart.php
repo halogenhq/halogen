@@ -21,9 +21,10 @@ final readonly class ScreenChart extends WireObject implements ScreenPart
         public string|Absent $heading = Absent::Property,
         public ScreenInterval|Absent $interval = Absent::Property,
         public int|Absent $last = Absent::Property,
+        public string|Absent $lens = Absent::Property,
         public int|string|Absent $parent = Absent::Property,
-        public string|Absent $read = Absent::Property,
         public string|Absent $search = Absent::Property,
+        public string|Absent $tab = Absent::Property,
         public ScreenPartWidth|Absent $width = Absent::Property,
     ) {}
 }

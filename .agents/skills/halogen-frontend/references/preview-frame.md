@@ -7,6 +7,7 @@ halogenhq.dev shows each previewed sample in an `<iframe>` that draws the sample
 | `scene.tsx` | `scenePage` gives a scene its page props, and `SceneView` draws it. The corpus, the previews' test and the frame share it |
 | `main.tsx` | The frame: it loads one scene, starts Inertia on it and talks to the parent |
 | `client.ts` | `previewClient`, which answers a select's options, an action's modal and a peek from the scene, and refuses anything else |
+| `drawings.ts` | `drawingsIn`, the drawings that a server would send for the icons that a scene names |
 | `rest.ts` | `atRest`, when a scene has stopped changing |
 | `index.html` | The document, with a padding around the scene, no minimum height, and no room for the top bar that a scene doesn't have |
 

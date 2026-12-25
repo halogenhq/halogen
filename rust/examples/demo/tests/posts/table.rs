@@ -282,7 +282,6 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
         .await
         .assert_halogen()
         .equals("resource.table.searchable", true)
-        .equals("resource.table.searchMode", "fullText")
         .assert_count_table_records(2)
         .assert_can_see_table_records([notes.id, teaser.id])
         .assert_can_not_see_table_records([by_rusty.id, tips.id, party.id]);

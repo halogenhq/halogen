@@ -14,11 +14,11 @@ export default function SalePrice(field: CustomFieldProps<null, string>) {
     return (
         <div className="flex items-center gap-2">
             <Input
-                id={field.id}
+                id={field.controlId}
                 inputMode="decimal"
                 value={field.value ?? ''}
                 disabled={field.disabled}
-                aria-describedby={field.ariaDescribedBy}
+                aria-describedby={field.describedBy}
                 aria-invalid={Boolean(field.error)}
                 onBlur={field.onBlur}
                 onChange={(event) => field.onChange(event.currentTarget.value || null)}

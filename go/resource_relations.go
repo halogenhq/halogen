@@ -112,6 +112,9 @@ func (pg *resourcePages) relatedPage(r *web.Request, manager *relationManager, k
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.enterRecord(r, schema.PageComponentResourcesRelated, pg.resource, mp.owner); err != nil {
+		return web.Fail(err)
+	}
 	page := pages.ResourcesRelated{
 		Title:               tab.Label,
 		Record:              project(owner, pg.resource.namingColumns()),

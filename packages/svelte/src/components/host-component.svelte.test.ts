@@ -112,7 +112,7 @@ describe('a custom element', () => {
         await defineHalogenElement('Notice');
         const onChange = vi.fn();
         const onBlur = vi.fn();
-        const props = $state({ id: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
+        const props = $state({ controlId: 'note', props: { text: 'Old links keep working.' }, onChange, onBlur });
         draw('Notice', props);
         await tick();
         const element = screen.getByText<Notice>('Old links keep working.');

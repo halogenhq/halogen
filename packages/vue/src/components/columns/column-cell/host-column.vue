@@ -24,7 +24,7 @@ const tooltip = computed(() => cellState(record, column.name)?.tooltip ?? column
         <CellLink>
             <template v-if="$slots.link" #link="scope"><slot name="link" v-bind="scope" /></template>
             <ValueTip :text="tooltip" in-link class="relative hit-area cursor-default text-start">
-                <HostComponent :name="column.component" :props="{ column, value, record }" />
+                <HostComponent :name="column.component" :props="{ column, props: column.props, value, record }" />
             </ValueTip>
         </CellLink>
     </CellDescription>

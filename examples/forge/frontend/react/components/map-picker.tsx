@@ -25,16 +25,16 @@ const coordinates = (location: Location | null): Coordinates => ({
 });
 
 export default function MapPicker({
-    component,
+    props,
     value,
     onChange,
     onBlur,
-    id,
-    ariaDescribedBy,
+    controlId,
+    describedBy,
     error,
     disabled,
 }: CustomFieldProps<MapPickerProps, Location>) {
-    const { center, zoom, map: mapLabel, latitude, lat, longitude, lng, useCenter } = component.props;
+    const { center, zoom, map: mapLabel, latitude, lat, longitude, lng, useCenter } = props;
     // A list's filter reads its value from the query string, as text.
     const placed = value ? ([Number(value.lat), Number(value.lng)] as [number, number]) : null;
     const [text, setText] = useState(() => coordinates(value));
@@ -105,17 +105,17 @@ export default function MapPicker({
         if (lat !== null && lng !== null) onChange({ lat, lng });
         else if (next.lat.trim() === '' && next.lng.trim() === '') onChange(null);
     };
-    const coordinate = (key: keyof Location, short: string, label: string, controlId: string) => (
+    const coordinate = (key: keyof Location, short: string, label: string, id: string) => (
         <InputGroup>
             <InputGroupAddon>
                 <InputGroupText>{short}</InputGroupText>
             </InputGroupAddon>
             <InputGroupInput
-                id={controlId}
+                id={id}
                 type="number"
                 step="any"
                 aria-label={label}
-                aria-describedby={ariaDescribedBy}
+                aria-describedby={describedBy}
                 aria-invalid={!!error || (!empty && degrees(text[key]) === null)}
                 value={text[key]}
                 disabled={disabled}
@@ -135,8 +135,8 @@ export default function MapPicker({
                 className="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
             />
             <div className="grid gap-3 @md:grid-cols-2">
-                {coordinate('lat', lat, latitude, id)}
-                {coordinate('lng', lng, longitude, `${id}-lng`)}
+                {coordinate('lat', lat, latitude, controlId)}
+                {coordinate('lng', lng, longitude, `${controlId}-lng`)}
                 <Button
                     type="button"
                     variant="outline"

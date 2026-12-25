@@ -741,7 +741,7 @@ fn list_arguments(resource: &str, parent: Option<&Value>, query: &str) -> Map<St
         arguments.insert("parent".to_owned(), parent.clone());
     }
     if let Some(tab) = query.tab {
-        arguments.insert("read".to_owned(), json!(tab));
+        arguments.insert("tab".to_owned(), json!(tab));
     }
     if let Some(search) = query.search {
         arguments.insert("search".to_owned(), json!(search));

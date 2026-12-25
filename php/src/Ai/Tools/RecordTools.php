@@ -228,7 +228,8 @@ final readonly class RecordTools
         $cursor = $asked->text('cursor');
         if ($cursor === null) {
             return array_filter([
-                'read' => $asked->text('read'),
+                'tab' => $asked->text('tab'),
+                'lens' => $asked->text('lens'),
                 'search' => $asked->text('search'),
                 'filter' => $asked->map('filters'),
                 'sort' => $asked->text('sort'),

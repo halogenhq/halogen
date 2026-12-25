@@ -65,6 +65,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	pg.panel.enterPage(r, schema.PageComponentResourcesIndex)
 	query = pg.panel.accounts.GuestQuery(r, query, table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
@@ -513,6 +514,7 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 	if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
+	pg.panel.enterPage(r, schema.PageComponentResourcesCreate)
 	form, err := pg.resource.recordForm(r, nil)
 	if err != nil {
 		return web.Fail(err)
@@ -631,7 +633,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
+	if err := pg.panel.enterRecord(r, schema.PageComponentResourcesView, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := pg.resource.attributes(r, pageReader, record)
@@ -727,7 +729,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
+	if err := pg.panel.enterRecord(r, schema.PageComponentResourcesEdit, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := pg.resource.attributes(r, pageReader, record)

@@ -48,7 +48,8 @@ No guide leads to 0.7, because it is the first release. If you used `dev-main` b
 :::rust
 | You have | Follow |
 |---|---|
-| 0.6 | [Upgrade to 0.7](0-7.md) |
+| 0.7 | [Upgrade to 0.8](0-8.md) |
+| 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
 | 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
 | 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
 | 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |
@@ -59,7 +60,8 @@ If you use a commit between two releases, you only need the changes that came af
 :::go
 | You have | Follow |
 |---|---|
-| 0.6 | [Upgrade to 0.7](0-7.md) |
+| 0.7 | [Upgrade to 0.8](0-8.md) |
+| 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
 | 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
 | 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
 | 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |

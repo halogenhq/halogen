@@ -1,11 +1,13 @@
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::AssertableHalogenPage;
+use crate::schema::RenderHook;
 use crate::testing::custom_props::{validator, violations};
 
 impl<R> AssertableHalogenPage<R> {
-    /// Reloads the props of the page's render hook whose component is `component`, which
-    /// `props_with` computes in each request, asserts that they are what `schema` describes, the
+    /// Takes the props of the page's render hook whose component is `component`, which `props_with`
+    /// computes in each request, from the page or from the reload that the browser sends, asserts that they are what `schema` describes, the
     /// component's `<name>.schema.json`, and gives them back for the test's own assertions. A hook
     /// whose props are set once has them checked at boot by
     /// [`assert_custom_props`](crate::testing::assert_custom_props). It needs the `contract-checks`
@@ -47,10 +49,16 @@ impl<R> AssertableHalogenPage<R> {
         let owner = format!("render hook `{}`", hook["hook"].as_str().unwrap_or_default());
         let component = component.to_owned();
         let schema = schema.to_owned();
-        let reload = self.reload_only(&["renderHookProps"]);
+        let is_with_page = RenderHook::deserialize(&hook["hook"]).is_ok_and(RenderHook::is_above_content);
+        let prop = if is_with_page {
+            "pageHookProps"
+        } else {
+            "renderHookProps"
+        };
+        let reload = self.reload_only(&[prop]);
         async move {
             let page = reload.await;
-            let props = page.expect(&format!("renderHookProps.{key}")).clone();
+            let props = page.expect(&format!("{prop}.{key}")).clone();
             let validator = validator(&component, &schema);
             let problems: Vec<String> = violations(&validator, &owner, &props).collect();
             if !problems.is_empty() {

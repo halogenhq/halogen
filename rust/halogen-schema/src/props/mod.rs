@@ -88,9 +88,14 @@ pub struct SharedProps {
         with = "serde_with::rust::double_option"
     )]
     pub database_notifications: Option<Option<DatabaseNotificationPage>>,
-    /// The props of the render hooks' components that each visit computes for the user on the page,
-    /// with its resource and its record, by their `propsKey`, once a page that shows one of them asks
-    /// for them. A component scoped to resources has props on those resources' pages alone.
+    /// The props of the render hooks' components above the page's content that each visit computes for
+    /// the user on the page, with its resource and its record, by their `propsKey`. A component scoped
+    /// to resources or pages has props on those alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_hook_props: Option<BTreeMap<String, Value>>,
+    /// The props of the other render hooks' components that each visit computes for the user on the
+    /// page, by their `propsKey`, once a page that shows one of them asks for them. A component scoped
+    /// to resources has props on those resources' pages alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

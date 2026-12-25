@@ -166,12 +166,13 @@ A field receives these props, with the same names in every framework:
 
 | Prop | Use |
 |---|---|
-| `component.props` | The data from the server. |
+| `props` | The data from the server. |
+| `component` | The field's own settings, such as its `name` and `label`. |
 | `value` | The current value, or `null` when the field is empty. |
 | `onChange` | Call it with the next value, or with `null` when the user clears the field. |
 | `onBlur` | Call it when the user leaves the control. Halogen then sends a value that it held back, and checks the field if it uses [live validation](../forms/validation.md). |
-| `id` | Put it on the control, so that a click on the label focuses it. |
-| `ariaDescribedBy`, `error` | Put them on the control, so that a screen reader reads the help text and the error. |
+| `controlId` | Use it as the `id` of the control, so that a click on the label focuses it. |
+| `describedBy`, `error` | Use `describedBy` as the `aria-describedby` of the control, and mark the control as invalid when there is an `error`. A screen reader then reads the help text and the error. |
 | `disabled` | Don't let the user change the value while it is `true`. |
 | `options` | [Search for options](#searching-for-options), when the field offers them. |
 | `upload` | [Upload a file](#uploading-files), when the field accepts files. |
@@ -307,11 +308,11 @@ Describe the data in the column's schema, then [generate the types](#draw) again
 }
 ```
 
-A column receives `column`, `value` and `record`. Your data is in `column.props`:
+A column receives your data as `props`, with `column`, `value` and `record`:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-level.{ext}]{meta='title="resources/js/halogen/components/stock-level.{ext}"'}
 
-An entry receives `component` and `value`, with the type `CustomEntryProps`. Your data is in `component.props`. In both, `value` is `null` if the database column is empty.
+An entry receives `props`, `component` and `value`, with the type `CustomEntryProps`. In both, `value` is `null` if the database column is empty.
 
 ## Drawing a filter
 
@@ -329,9 +330,9 @@ You may write a filter with a control of your own. This slider keeps the product
 
 By default, users open the filter with the filter button. Call :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead. See [Filters](../tables/filters.md) for more.
 
-Your component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
+Your component receives `props`, `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
 
-- Read your data from `filter.props`.
+- Read your data from `props`.
 - Call `onChange` with an object whose values are strings, such as `{ min: '10', max: '50' }`. To clear the filter, call it with `undefined`.
 - Set the `aria-labelledby` attribute of the control to `labelId`.
 
@@ -351,7 +352,7 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 By default, a layout is as wide as the form. You may make it narrower using :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`], and place it using :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`]. These methods, and those that show or hide it such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`], work as they do for a [field](../forms/fields.md).
 
-Your component receives your data in `component.props` and the fields in `slots`, with the type `CustomLayoutProps`. `slots` is a list, in the order that you wrote the fields. In React, each item is an element that you put in your markup. In Vue and Svelte, each item is a component that you draw:
+Your component receives your data in `props` and the fields in `slots`, with the type `CustomLayoutProps`. `slots` is a list, in the order that you wrote the fields. In React, each item is an element that you put in your markup. In Vue and Svelte, each item is a component that you draw:
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/shelf-tag.{ext}]{meta='title="resources/js/halogen/components/shelf-tag.{ext}"'}
 

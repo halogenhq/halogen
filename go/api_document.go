@@ -266,7 +266,8 @@ func (d describedResource) list() map[string]any {
 		{"per_page", "The page's size.", map[string]any{"type": "integer", "minimum": 1}},
 		{"group", "One of the list's groups, prefixed with `-` for the groups from the highest value down.", map[string]any{"type": "string"}},
 		{"summaries", "`true` for the summaries of the columns that the list sums up.", map[string]any{"type": "boolean"}},
-		{"read", "One of the list's tabs or lenses, by name.", map[string]any{"type": "string"}},
+		{"tab", "One of the list's tabs, by name.", map[string]any{"type": "string"}},
+		{"lens", "One of the resource's lenses, by name, in place of a tab.", map[string]any{"type": "string"}},
 	} {
 		d.withParameters(operation, queryParameter(parameter.name, parameter.description, parameter.schema, "form"))
 	}
@@ -362,7 +363,8 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 						"all":     map[string]any{"const": true},
 						"filters": map[string]any{"type": "object"},
 						"search":  map[string]any{"type": "string"},
-						"read":    map[string]any{"type": "string", "description": "One of the list's tabs or lenses, by name."},
+						"tab":     map[string]any{"type": "string", "description": "One of the list's tabs, by name."},
+						"lens":    map[string]any{"type": "string", "description": "One of the resource's lenses, by name, in place of a tab."},
 						"except":  keys,
 					},
 					"required":             []string{"all"},

@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';
-import { lucideIcons } from './lucide.config.ts';
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -20,7 +19,6 @@ export default defineConfig(({ mode }) => {
             alias: [
                 { find: '@', replacement: source },
                 { find: /^cn$/, replacement: `${source}/lib/cn.ts` },
-                { find: 'lucide', replacement: lucideIcons },
             ],
             conditions: ['@halogenhq/source', ...defaultClientConditions],
         },

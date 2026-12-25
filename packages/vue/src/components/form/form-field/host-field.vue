@@ -27,21 +27,27 @@ const upload = computed(() =>
         track: context.store.trackUpload,
     }),
 );
-const control = computed<CustomFieldProps>(() => ({
-    component,
-    ...controlProps(component, field, context, true),
-    options: options.value,
-    upload: upload.value,
-}));
+const control = computed<CustomFieldProps>(() => {
+    const { id, ariaDescribedBy, ...props } = controlProps(component, field, context, true);
+    return {
+        component,
+        props: component.props,
+        ...props,
+        controlId: id,
+        describedBy: ariaDescribedBy,
+        options: options.value,
+        upload: upload.value,
+    };
+});
 </script>
 
 <template>
     <Field :data-invalid="!!control.error">
-        <FieldHeading :id="control.id" :component="component" />
+        <FieldHeading :id="control.controlId" :component="component" />
         <HostComponent :name="component.component" :props="control">
             <template #fallback><ControlPlaceholder /></template>
         </HostComponent>
-        <FieldHelperText :id="control.id" :component="component" :value="control.value" />
-        <FieldError :id="errorId(control.id)">{{ control.error }}</FieldError>
+        <FieldHelperText :id="control.controlId" :component="component" :value="control.value" />
+        <FieldError :id="errorId(control.controlId)">{{ control.error }}</FieldError>
     </Field>
 </template>

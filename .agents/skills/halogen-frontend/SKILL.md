@@ -179,7 +179,7 @@ This skill and its references name React's files and hooks. The others have them
 The layout stays mounted across visits, with the sidebar's scroll, groups and focus.
 
 - **A page resolves** with the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource. Its layout is an import of its own, so the manifest lists it and the backends preload it. Only the error page's is chosen as it resolves.
-- **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
+- **A hook with `propsKey`** above the page's content (`isAboveContent`) gets its props with the page, in `pageHookProps`. Any other gets them from the optional `renderHookProps`, once it scrolls into view.
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows a skeleton after `SLOW_VISIT_DELAY`, headed by the label of the navigation's item when it goes to one. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
@@ -323,7 +323,7 @@ Core and every official plugin maintain two complete locales, English (`en`) and
 
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react`, `@lucide/vue` and `@lucide/svelte` are of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
-- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
+- `Icon` draws a kept drawing, and a host's `custom:` one, with the `<Icon>` of Lucide's package for the framework. A name without a drawing keeps its place empty, and `reportUndrawnIcon` reports it once, unless the caller gives a `missing`. On a built-in page, that report means that a prop lacks its drawings. A host's component imports its icons from Lucide's package. `AliasedIcon` lets the panel replace a built-in's.
 
 ## The bundle
 
@@ -350,13 +350,12 @@ Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halo
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
 | A field's suggestion, a form's table of contents, the side panel's handle | With the first one that shows |
 | The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
-| An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
 A part that loads on use joins the map of its kind, so that one import serves both `lazyExport` and the early start.
 
 ### Compression
 
-`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies and none of the icons: they would grow the crate, which crates.io caps at 10 MB, for clients and files that gain little.
+`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies: they would grow the crate, which crates.io caps at 10 MB, for clients that gain little.
 
 ### Sizes
 

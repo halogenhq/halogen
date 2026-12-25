@@ -28,7 +28,8 @@ type resourceDescription struct {
 	TitleAttribute *string            `json:"titleAttribute"`
 	Parent         *parentDescription `json:"parent"`
 	Fields         []describedField   `json:"fields"`
-	Reads          []describedRead    `json:"reads"`
+	Tabs           []namedLabel       `json:"tabs"`
+	Lenses         []describedLens    `json:"lenses"`
 	listDescription
 	Create        any                       `json:"create"`
 	Update        any                       `json:"update"`
@@ -37,10 +38,10 @@ type resourceDescription struct {
 	Tools         []string                  `json:"tools"`
 }
 
-// describedRead is one of the list's tabs, or a lens, whose list offers a query of its own.
-type describedRead struct {
+// describedLens is a lens, whose list offers a query of its own.
+type describedLens struct {
 	namedLabel
-	*listDescription
+	listDescription
 }
 
 // listDescription is what a list offers a client's query.
@@ -179,7 +180,7 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 		described.Parent = &parentDescription{Resource: parent.labels.Slug, Required: true}
 	}
 	for _, tab := range shown.Table.Tabs {
-		described.Reads = append(described.Reads, describedRead{namedLabel: namedLabel{tab.Name, tab.Label}})
+		described.Tabs = append(described.Tabs, namedLabel{tab.Name, tab.Label})
 	}
 	for _, listed := range e.resource.resolved.lensLists {
 		offered, err := exposed{panel: e.panel, resource: listed, at: e.at}.describedList(r)
@@ -187,7 +188,7 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 			return resourceDescription{}, err
 		}
 		label := message(r, listed.lens.label, listed.lens.labelKey)
-		described.Reads = append(described.Reads, describedRead{namedLabel{listed.lens.name, label}, &offered})
+		described.Lenses = append(described.Lenses, describedLens{namedLabel{listed.lens.name, label}, offered})
 	}
 	access, err := e.resource.fieldAccess(r)
 	if err != nil {

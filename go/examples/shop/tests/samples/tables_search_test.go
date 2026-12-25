@@ -192,7 +192,7 @@ func TestTheEngineNarrowsTheUsersListExportAndSelection(t *testing.T) {
 
 	browser := client.ActingAs(&admin)
 	const query = "search=walnut"
-	list := halogentest.ReadList(t, browser.Get("/admin/listings?"+query).AssertOK().AssertProp("resource.table.searchMode", "engine"))
+	list := halogentest.ReadList(t, browser.Get("/admin/listings?"+query).AssertOK())
 	list.AssertCountTableRecords(1).AssertCanSeeTableRecords(own.ID).AssertCanNotSeeTableRecords(other.ID, missed.ID)
 	rows := halogentest.ExportRows(t, browser.Client, "/admin/listings", halogentest.ExportChoice{Query: query})
 	if len(rows) != 2 || !slices.Contains(rows[1], own.Name) {

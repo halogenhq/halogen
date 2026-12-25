@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** `describe-resources` lists the names of `tabs` and `lenses` apart, in place of `reads`.'
+time: 2026-12-26T15:36:00.000000+07:00

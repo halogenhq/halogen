@@ -95,7 +95,7 @@
                         "toolName": "list-records",
                         "input": {
                             "resource": "comments",
-                            "read": "spam"
+                            "tab": "spam"
                         },
                         "dynamic": true,
                         "title": "List comments"
@@ -123,7 +123,7 @@
                             "action": "delete",
                             "selection": {
                                 "all": true,
-                                "read": "spam"
+                                "tab": "spam"
                             }
                         },
                         "dynamic": true,

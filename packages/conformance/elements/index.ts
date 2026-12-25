@@ -4,7 +4,6 @@ import {
     type CustomColumn,
     type CustomEntry,
     type CustomFilter,
-    type CustomLayout,
     type FieldOptions,
     type FieldUpload,
     type FilterValue,
@@ -118,11 +117,11 @@ class ConformanceFilter extends HTMLElement {
 // Places each child, which the panel renders in its light DOM, in a slot of the names that `slotNames` lists.
 class ConformanceLayout extends HTMLElement {
     #root = this.attachShadow({ mode: 'open' });
-    #component?: CustomLayout;
+    #props?: { stamp: string };
     #slotNames: string[] = [];
 
-    set component(component: CustomLayout) {
-        this.#component = component;
+    set props(props: { stamp: string }) {
+        this.#props = props;
         this.render();
     }
 
@@ -132,7 +131,7 @@ class ConformanceLayout extends HTMLElement {
     }
 
     private render() {
-        const stamp = (this.#component?.props as { stamp?: string } | null)?.stamp ?? '';
+        const stamp = this.#props?.stamp ?? '';
         const heading = Object.assign(document.createElement('p'), { textContent: stamp });
         const slots = this.#slotNames.map((name) => Object.assign(document.createElement('slot'), { name }));
         const card = document.createElement('section');
@@ -201,20 +200,20 @@ class ConformanceEntry extends TextElement {
 
 class ConformanceWidget extends TextElement {
     #widget?: Widget;
-    #data?: { text: string };
+    #props?: { text: string };
 
     set widget(widget: Widget) {
         this.#widget = widget;
         this.render();
     }
 
-    set data(data: { text: string }) {
-        this.#data = data;
+    set props(props: { text: string }) {
+        this.#props = props;
         this.render();
     }
 
     protected text() {
-        return this.#widget && this.#data ? this.#data.text : '';
+        return this.#widget && this.#props ? this.#props.text : '';
     }
 }
 

@@ -127,14 +127,15 @@ This request reads the orders of the **Pending** tab, with the highest total fir
 
 ```sh
 curl -H "Authorization: Bearer $SHOP_TOKEN" \
-  'https://shop.example.com/admin/api/orders?read=pending&sort=-total'
+  'https://shop.example.com/admin/api/orders?tab=pending&sort=-total'
 ```
 
 These parameters shape a list:
 
 | Parameter | Does |
 |---|---|
-| `read` | Chooses a tab or a [lens](../resources/lenses.md). |
+| `tab` | Chooses one of the list's tabs. |
+| `lens` | Chooses a [lens](../resources/lenses.md) in place of a tab. |
 | `search` | Searches the searchable columns. |
 | `filter[name]` | Applies one of the table's filters. |
 | `sort` | Sorts by up to five columns. Put `-` before a column to reverse it. |
@@ -142,7 +143,7 @@ These parameters shape a list:
 | `per_page` | Asks for the size of a page, up to 50. You get the largest size your table offers within that number, or its smallest one. |
 | `page`, `cursor` | Chooses the page. Follow `next_page_url` to read on. |
 
-The tab, filters and group that your team sees by default don't apply here. A script asks for what it wants.
+A request with both `tab` and `lens` answers with a `422`. The tab, filters and group that your team sees by default don't apply here. A script asks for what it wants.
 
 To read one record, use its key in the address, as in `GET /orders/10263`. This works even if the resource has no View page. A field the user can't see is missing from the answer, while an empty one is `null`.
 
@@ -190,7 +191,7 @@ Send the records in `selection` and the values of the modal in `input`. This bod
 
 What you send in `selection` depends on the action:
 
-- For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`.
+- For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `except` and either `tab` or `lens`.
 - For an action on the whole resource, leave out `selection` or send an empty one.
 
 A bulk action always needs `selection`. Without it, the answer is a `422` that names `selection`. If the selection is empty or nothing matches it, the answer is a `200` with an empty list of records, and nothing runs.

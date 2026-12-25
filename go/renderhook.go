@@ -44,8 +44,8 @@ type renderHook struct {
 type HookPage struct {
 	// Resource is the slug of the resource whose page it is, or "".
 	Resource string
-	// RecordKey is the key of the record that a view or edit page shows,
-	// such as int64(42), as the write events carry it, once the resource's
+	// RecordKey is the key of the record that a view, edit or related page
+	// shows, such as int64(42), as the write events carry it, once the resource's
 	// policy let the user see the record; nil on another page.
 	RecordKey any
 }
@@ -70,8 +70,10 @@ func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
 }
 
 // PropsFunc computes the props that the component receives for the user on
-// the page it renders on, once a page that shows it asks for them, such as a
-// count of the user's records. An i18n.Label in them encodes as its message
+// the page it renders on, such as a count of the user's records. In a place
+// above the page's content ([schema.RenderHook.IsAboveContent]), they come
+// with the page, which waits for them. In any other, the page asks for them
+// once the component shows. An i18n.Label in them encodes as its message
 // in the request's locale, with its :name placeholders for the component to
 // fill. Guests never see it.
 func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page HookPage) (any, error)) *RenderHook[U] {
@@ -174,18 +176,45 @@ func (p *panel) hookPage(path, base string) HookPage {
 	return HookPage{Resource: slug}
 }
 
-func (p *panel) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
+// The props of the hooks for a page of component, or for one whose component
+// isn't known when it's "", in the shared prop of each kind of place.
+func (p *panel) hookProps(r *web.Request, user auth.Authenticatable, component schema.PageComponent, page HookPage) inertia.Props {
+	props := inertia.Props{}
+	compute := func(aboveContent bool) func(context.Context) (map[string]jsontext.Value, error) {
+		return func(ctx context.Context) (map[string]jsontext.Value, error) {
+			ctx, open, err := p.openPage(ctx, r, user)
+			if err != nil || !open {
+				return map[string]jsontext.Value{}, err
+			}
+
+			return p.computeHookProps(ctx, aboveContent, component, page)
+		}
+	}
+	if p.computesHookProps(true) {
+		props["pageHookProps"] = inertia.Lazy(compute(true))
+	}
+	if p.computesHookProps(false) {
+		props["renderHookProps"] = inertia.Optional(compute(false))
+	}
+
+	return props
+}
+
+func (p *panel) computeHookProps(ctx context.Context, aboveContent bool, component schema.PageComponent, page HookPage) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
 	for _, hook := range p.renderHooks {
-		if hook.props == nil {
+		if hook.props == nil || hook.item.Hook.IsAboveContent() != aboveContent || !hook.isOn(component) {
+			continue
+		}
+		slugs, renders := p.hookSlugs(hook)
+		if !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
 			continue
 		}
 		visible, err := hook.isShown(ctx, true)
 		if err != nil {
 			return nil, err
 		}
-		slugs, renders := p.hookSlugs(hook)
-		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
+		if !visible {
 			continue
 		}
 		value, err := hook.props(ctx, page)
@@ -202,25 +231,40 @@ func (p *panel) renderHookProps(ctx context.Context, page HookPage) (map[string]
 	return props, nil
 }
 
-// The panel shares the page of no record, before the record is read and authorized.
-func (p *panel) enterRecord(r *web.Request, resource *resource, record any) error {
-	if !p.hasLazyHookProps() {
-		return nil
+func (h *renderHook) isOn(component schema.PageComponent) bool {
+	return component == "" || len(h.item.Pages) == 0 || slices.Contains(h.item.Pages, component)
+}
+
+// The panel shares its hooks' props before the page's handler names its
+// component, and reads and authorizes its record.
+func (p *panel) enter(r *web.Request, component schema.PageComponent, page HookPage) {
+	user := p.users.Current(r)
+	if user == nil {
+		return
 	}
+	for key, prop := range p.hookProps(r, user, component, page) {
+		inertia.Share(r, key, prop)
+	}
+}
+
+func (p *panel) enterPage(r *web.Request, component schema.PageComponent) {
+	p.enter(r, component, p.hookPage(r.URL.Path, p.base(r)))
+}
+
+func (p *panel) enterRecord(r *web.Request, component schema.PageComponent, resource *resource, record any) error {
 	key, err := resource.recordKeyOf(record)
 	if err != nil {
 		return err
 	}
-	page := HookPage{Resource: resource.Labels().Slug, RecordKey: key}
-	inertia.Share(r, "renderHookProps", inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
-		return p.renderHookProps(ctx, page)
-	}))
+	p.enter(r, component, HookPage{Resource: resource.Labels().Slug, RecordKey: key})
 
 	return nil
 }
 
-func (p *panel) hasLazyHookProps() bool {
-	return slices.ContainsFunc(p.renderHooks, func(hook *renderHook) bool { return hook.props != nil })
+func (p *panel) computesHookProps(aboveContent bool) bool {
+	return slices.ContainsFunc(p.renderHooks, func(hook *renderHook) bool {
+		return hook.props != nil && hook.item.Hook.IsAboveContent() == aboveContent
+	})
 }
 
 func (p *panel) hookSlugs(hook *renderHook) ([]string, bool) {

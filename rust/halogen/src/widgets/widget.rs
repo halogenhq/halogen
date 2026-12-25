@@ -149,7 +149,7 @@ pub(crate) mod sealed {
 /// The props of a widget that a component of the host's asset module renders, which the asset
 /// module registers under [`COMPONENT`](Self::COMPONENT) with
 /// `registerHalogenComponent('SalesMap', lazy(() => import('./sales-map')))`, as a
-/// [`CustomField`](crate::custom::CustomField)'s. The component receives them as `data`, beside its
+/// [`CustomField`](crate::custom::CustomField)'s. The component receives them as `props`, beside its
 /// `widget`, typed by the TypeScript generated from the `<name>.schema.json` that describes them.
 ///
 /// ```ignore

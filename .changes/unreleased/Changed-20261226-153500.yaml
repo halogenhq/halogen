@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** A list in the HTTP API and the AI tools takes a `tab` or a `lens` in place of `read`, and both at once answer with a 422. The upgrade guide has a migration for the saved screens.'
+time: 2026-12-26T15:35:00.000000+07:00

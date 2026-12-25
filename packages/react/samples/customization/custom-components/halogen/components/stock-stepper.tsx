@@ -6,11 +6,11 @@ export default function StockStepper(field: CustomFieldProps<StockStepperProps, 
     return (
         <Input
             type="number"
-            id={field.id}
-            step={field.component.props.step}
+            id={field.controlId}
+            step={field.props.step}
             value={String(field.value ?? '')}
             disabled={field.disabled}
-            aria-describedby={field.ariaDescribedBy}
+            aria-describedby={field.describedBy}
             aria-invalid={Boolean(field.error)}
             onBlur={field.onBlur}
             onChange={({ currentTarget: { valueAsNumber } }) =>

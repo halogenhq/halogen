@@ -5,7 +5,7 @@ import { circleMarker, map as leafletMap, tileLayer, type CircleMarker, type Map
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { Location, MapPickerProps } from '../../../schemas/map-picker.schema';
 
-const { component, value, onChange, id, disabled } = defineProps<CustomFieldProps<MapPickerProps, Location>>();
+const { props, value, onChange, controlId, disabled } = defineProps<CustomFieldProps<MapPickerProps, Location>>();
 
 // The panel's CSP lets the page load the tiles (`src/admin/mod.rs`).
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -28,10 +28,10 @@ const coordinates = (location: Location | null) => ({
 const text = ref(coordinates(value));
 const isEmpty = computed(() => text.value.lat.trim() === '' && text.value.lng.trim() === '');
 const inputs = computed(() => {
-    const { lat, latitude, lng, longitude } = component.props;
+    const { lat, latitude, lng, longitude } = props;
     return [
-        { key: 'lat', short: lat, label: latitude, id },
-        { key: 'lng', short: lng, label: longitude, id: `${id}-lng` },
+        { key: 'lat', short: lat, label: latitude, id: controlId },
+        { key: 'lng', short: lng, label: longitude, id: `${controlId}-lng` },
     ] as const;
 });
 
@@ -78,7 +78,7 @@ function follow(isDisabled: boolean) {
 }
 
 onMounted(() => {
-    const { center, zoom } = component.props;
+    const { center, zoom } = props;
     const at = placed() ?? center;
     map = leafletMap(container.value!, { center: at, zoom, zoomControl: false });
     tileLayer(TILES, { attribution: CREDIT, maxZoom: 19 }).addTo(map);
@@ -102,7 +102,7 @@ watch(() => placed()?.join(), place);
 watch(() => disabled, follow);
 
 function useCenter() {
-    const { center, zoom } = component.props;
+    const { center, zoom } = props;
     onChange({ lat: center[0], lng: center[1] });
     map?.setView(center, zoom);
 }
@@ -114,7 +114,7 @@ function useCenter() {
         <div
             ref="map-element"
             role="region"
-            :aria-label="component.props.map"
+            :aria-label="props.map"
             class="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
         />
         <div class="grid gap-3 @md:grid-cols-2">
@@ -127,7 +127,7 @@ function useCenter() {
                     type="number"
                     step="any"
                     :aria-label="input.label"
-                    :aria-describedby="ariaDescribedBy"
+                    :aria-describedby="describedBy"
                     :aria-invalid="!!error || (!isEmpty && degrees(text[input.key]) === null)"
                     :model-value="text[input.key]"
                     :disabled="disabled"
@@ -142,7 +142,7 @@ function useCenter() {
                 :disabled="disabled"
                 @click="useCenter"
             >
-                {{ component.props.useCenter }}
+                {{ props.useCenter }}
             </Button>
         </div>
     </div>

@@ -234,7 +234,7 @@ If none of the kinds fits, you may write the component yourself. :rust[Implement
 
 ::include[../../php/examples/shop/docs/app/Widgets/PackingLine.php#widgets/index/custom-widget]{meta='title="app/Admin/Widgets/PackingLine.php"'}
 
-The component receives this data as `data`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
+The component receives this data as `props`, and the widget's heading and settings as `widget`. The panel already draws the heading, so you only draw the content:
 
 ::include[../../packages/{renderer}/samples/widgets/index/halogen/components/packing-line.{ext}]{meta='title="resources/js/halogen/components/packing-line.{ext}"'}
 

@@ -114,7 +114,7 @@ final class Panel
     /** @var list<AssetModule> */
     private array $assetModules = [];
 
-    /** @var array<string, bool|string|Density|SubNavigationPosition|ThemeMode|Width> */
+    /** @var array<string, bool|string|Density|SubNavigationPosition|Width> */
     private array $shell = [];
 
     private readonly PanelExtensions $extensions;
@@ -316,9 +316,10 @@ final class Panel
     /** The theme of a user who chose none. The system's, unless set. */
     public function defaultThemeMode(ThemeMode $mode): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->look->mode = $mode;
 
-        return $this->show(__FUNCTION__, $mode);
+        return $this;
     }
 
     /** Takes the choice of a theme out of the user menu, and shows the default to everyone. */
@@ -387,7 +388,7 @@ final class Panel
         return $this->show(__FUNCTION__, $width);
     }
 
-    private function show(string $setting, bool|string|Density|ThemeMode|Width $value): self
+    private function show(string $setting, bool|string|Density|Width $value): self
     {
         $this->plugins->sets($setting);
         $this->shell[$setting] = $value;

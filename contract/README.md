@@ -51,7 +51,7 @@ Data stays open where the application or Inertia decides it:
 
 - `OpenComponent`, `OpenColumn` and `OpenFilter` take the registered names of plugins with any props. A custom field, entry, layout or column can't take the name of a built-in component or column, nor a custom or plugin filter that of a built-in filter.
 - The host's `<name>.schema.json` defines the props of its custom field, entry, layout, column or filter. A custom page brings its own props.
-- `ResourceRecord` holds a model's attributes. A stat's value, an option form's record, a block preview's configuration, the values of `renderHookProps` and an action's `data` are the host's too.
+- `ResourceRecord` holds a model's attributes. A stat's value, an option form's record, a block preview's configuration, the values of `pageHookProps` and `renderHookProps` and an action's `data` are the host's too.
 - Inertia may add properties beside `component`, `props` and `url` on the page object.
 
 ### Distinguish omission from null
@@ -92,7 +92,7 @@ A map's keys are the icons as the values name them.
 - A custom icon, `custom:<name>`, is drawn by an icon set. A set's names start with its ID, so two sets never draw one name. Once a panel adds a set, a backend sends its drawings in every panel of the application.
 - A drawing is a list of `IconElement`s: SVG's basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over Lucide's defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
 
-A map is empty or left out when nothing in its scope names an icon. It has no drawing for a custom icon that no set draws: the host's asset module draws that one. For a Lucide name that no map covers, such as one that a host's component picks in the browser, the renderer loads Lucide's own module.
+A map is empty or left out when nothing in its scope names an icon. It has no drawing for a custom icon that no set draws: the host's asset module draws that one. A renderer keeps the place of a Lucide name that no map covers, and reports it: a host's component imports its icons from the Lucide package of its framework.
 
 ### Find an icon
 

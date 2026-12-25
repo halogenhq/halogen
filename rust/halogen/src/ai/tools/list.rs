@@ -14,8 +14,10 @@ pub(super) struct Arguments {
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// A read named by describe-resources: one of the list's tabs or lenses.
-    read: Option<String>,
+    /// A tab from describe-resources, by name.
+    tab: Option<String>,
+    /// A lens from describe-resources, by name, in place of a tab.
+    lens: Option<String>,
     /// Words that each record matches.
     #[schemars(length(max = 1000))]
     search: Option<String>,
@@ -57,7 +59,8 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
     let page = toolbox
         .records(&*resource)
         .list(ListQuery {
-            read: arguments.read,
+            tab: arguments.tab,
+            lens: arguments.lens,
             search: arguments.search,
             filters: arguments.filters,
             sort: arguments.sort,
