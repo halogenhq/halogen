@@ -1,3 +1,3 @@
 kind: Changed
-body: A select whose choices are in order reorders its chips by drag, keyboard or arrows, and lists them once.
+body: 'In a select that keeps an order, you can reorder what you chose by dragging, with the keyboard or with arrow buttons.'
 time: 2026-12-23T03:30:17.880400+07:00
