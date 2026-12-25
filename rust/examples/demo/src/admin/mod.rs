@@ -28,8 +28,8 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup,
-    NavigationItem, Panel, ResourcePage, SubNavigationPosition, ThemeColor, ability,
+    Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
 use halogen_redirects::Redirects;
