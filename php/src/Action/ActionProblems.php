@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
@@ -64,7 +65,7 @@ final readonly class ActionProblems
             try {
                 $bound[$place] = $build()->all();
             } catch (LogicException|TypeError|BindingResolutionException $error) {
-                $this->check->problems[] = "{$at}: {$error->getMessage()}";
+                $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
                 continue;
             }

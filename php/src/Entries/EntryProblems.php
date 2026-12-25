@@ -13,6 +13,7 @@ use Halogen\Action\UrlAction;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
@@ -55,7 +56,7 @@ final readonly class EntryProblems
                 array_map(fn (Item|string $action) => $this->shownAction("{$at}: ".class_basename($layout), $resource, $action), $layout->recordActions());
             }
         } catch (LogicException|TypeError|BindingResolutionException $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
         }
     }
 

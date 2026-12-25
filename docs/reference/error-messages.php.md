@@ -149,6 +149,11 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | `has the slug` | Return another `slug` from one of the two resources. |
 | `has no policy, so the panel lets nobody reach it` | Write a [policy](../users/policies.md) with `php artisan make:policy`. |
 | `asks for the ability` … `lacks` | Add this method to the policy. |
+| `names no model` | Declare the model on the resource, as in `protected string $model = Product::class;`. |
+| `is a column of a relation` | Pass it to `relationship` instead of `make`. If the builder has no such method, it only takes columns of the model itself. |
+| `is a column of the model itself` | Pass it to `make` instead of `relationship`. |
+| `is a relation` | Name a column of the related model, as in `$order->customer->name`. |
+| `is a string. Take the column` | Read the column from the variable that your method receives, as in `$product->name`. |
 | `but the resource's model is` | Take the column from the variable that your method receives. |
 | `opens the page that` … `leaves out` | Remove the action, or keep the page. |
 | `Delete buttons share one URL` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). |

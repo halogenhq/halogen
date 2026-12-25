@@ -12,6 +12,7 @@ use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Entry;
@@ -156,7 +157,7 @@ final readonly class FormProblems
         try {
             $actions = $this->check->boundActions->inLayout($resource, $items)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
             return;
         }

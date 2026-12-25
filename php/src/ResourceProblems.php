@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Action\Page as HeaderPage;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Export\Exporter;
 use Halogen\Form\FileUpload;
@@ -70,7 +71,7 @@ final readonly class ResourceProblems
                 TenantOwnership::path($resource, $this->check->tenants, $this->check->declared);
             }
         } catch (LogicException|TypeError $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
             return;
         }
@@ -148,14 +149,14 @@ final readonly class ResourceProblems
                 $this->check->tables->named($resource, $at, $column, isSearched: true);
             }
         } catch (LogicException|TypeError $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
         }
         foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
             $at = DeclarationCheck::at($resource)."::{$transfer}()";
             try {
                 $declared = $resolve();
             } catch (LogicException|TypeError $error) {
-                $this->check->problems[] = "{$at}: {$error->getMessage()}";
+                $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
                 continue;
             }

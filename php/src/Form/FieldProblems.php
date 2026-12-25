@@ -11,6 +11,7 @@ use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Entry;
@@ -54,7 +55,7 @@ final readonly class FieldProblems
             self::buildItems($items);
         } catch (TypeError $error) {
             // PHP stops at a column given for a relation, so the part's other problems wait for the next run.
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
             return false;
         }

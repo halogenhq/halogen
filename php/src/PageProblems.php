@@ -13,6 +13,7 @@ use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\Authorization\AbilityProblems;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
@@ -59,7 +60,7 @@ final readonly class PageProblems
             $bound = $this->check->boundActions->ofHeader($resource, HeaderPage::Index)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
             $bound = [];
-            $this->check->problems[] = "{$places}: {$error->getMessage()}";
+            $this->check->problems[] = "{$places}: ".MisplacedColumn::reason($error);
         }
         foreach ($bound as $action) {
             $this->check->actions->action($resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, [ActionKind::Resource, ActionKind::PageUrl], true));
@@ -85,7 +86,7 @@ final readonly class PageProblems
         try {
             $form = $resource->resolveForm();
         } catch (TypeError $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error);
 
             return;
         }
@@ -144,7 +145,7 @@ final readonly class PageProblems
             $columns = $page->columns();
             $counts = is_int($columns) ? ['default' => $columns] : Responsive::counts($columns)->entries;
         } catch (InvalidArgumentException|LogicException|TypeError $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error);
 
             return;
         }
@@ -201,7 +202,7 @@ final readonly class PageProblems
             $source = $resource->source();
             $problems = $source?->problems() ?? [];
         } catch (TypeError|BindingResolutionException $error) {
-            $this->check->problems[] = $page::class."::table(): {$error->getMessage()}";
+            $this->check->problems[] = $page::class.'::table(): '.MisplacedColumn::reason($error);
 
             return;
         }
@@ -226,7 +227,7 @@ final readonly class PageProblems
         try {
             $form = $page->resolveForm();
         } catch (TypeError $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error);
 
             return;
         }

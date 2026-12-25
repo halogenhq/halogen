@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Halogen\Tests\Fixtures\Admin\PlainRenderer;
-use Halogen\Panel;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
@@ -63,6 +61,7 @@ use Halogen\Form\TreeSelect;
 use Halogen\Form\Wizard;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\FiltersLayout;
@@ -72,7 +71,9 @@ use Halogen\Table\ColorColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Fixtures\Admin;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
 use Halogen\Tests\Fixtures\Desk;
@@ -332,8 +333,56 @@ it('reports a relation given for a column, and a column of another model', funct
     $problems = problems(fn (Declarations $declarations) => $declarations->check([$relation, $other]));
 
     expect($problems)->toHaveCount(2)
-        ->and($problems[0])->toContain('must be of type Halogen\Eloquent\Column, Halogen\Eloquent\Relation given')
+        ->and($problems[0])->toEndWith('::form(): [author] is a relation. TextInput takes a column of the model itself.')
         ->and($problems[1])->toEndWith("TextInput [name] names a column of User, but the resource's model is Post.");
+});
+
+it('names the constructor that takes the column', function (Closure $build, string $reason) {
+    $posts = new /** @extends Halogen\Resource<Post> */ class($build) extends Resource
+    {
+        protected string $model = Post::class;
+
+        /** @param Closure(Columns<Post>): mixed $build */
+        public function __construct(private readonly Closure $build) {}
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            ($this->build)($post);
+
+            return Table::make([]);
+        }
+    };
+
+    expect(problems(fn (Declarations $declarations) => $declarations->check([$posts]))[0])->toBe($posts::class."::table(): {$reason}");
+})->with([
+    "a relation's column in make()" => [fn (Columns $post) => TextColumn::make($post->author->name), '[author.name] is a column of a relation. Use TextColumn::relationship($post->author->name).'], // @phpstan-ignore argument.type, property.notFound, property.nonObject
+    "a relation's column that no constructor takes" => [fn (Columns $post) => ToggleColumn::make($post->author->name), '[author.name] is a column of a relation. ToggleColumn takes a column of the model itself.'], // @phpstan-ignore argument.type, property.notFound, property.nonObject
+    'a relation in make()' => [fn (Columns $post) => TextColumn::make($post->author), '[author] is a relation. Name one of its columns in TextColumn::relationship($post->author->...).'], // @phpstan-ignore argument.type, property.notFound
+    "the model's column in relationship()" => [fn (Columns $post) => TextColumn::relationship($post->title), '[title] is a column of the model itself. Use TextColumn::make($post->title).'], // @phpstan-ignore argument.type, property.notFound
+    'a string' => [fn () => TextColumn::make('title'), '[title] is a string. Take the column from the argument of the method: TextColumn::make($post->title).'], // @phpstan-ignore argument.type
+    'a string of a relation' => [fn () => TextColumn::make('author.name'), '[author.name] is a string. Take the column from the argument of the method: TextColumn::relationship($post->author->name).'], // @phpstan-ignore argument.type
+]);
+
+it('names a resource that has no model', function () {
+    $nameless = new /** @extends Halogen\Resource<Post> */ class extends Resource
+    {
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(fn () => $nameless->slug())->toThrow(LogicException::class, $nameless::class.' names no model. Declare it on the class, as in `protected string $model = ');
 });
 
 it('reports a model without a policy, and a policy that leaves out what the pages ask for', function () {

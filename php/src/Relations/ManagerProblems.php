@@ -15,6 +15,7 @@ use Halogen\Action\DissociateBulkAction;
 use Halogen\Action\LinkAction;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
@@ -49,7 +50,7 @@ final readonly class ManagerProblems
         try {
             $registered = $this->check->relationManagers->of($resource);
         } catch (LogicException|TypeError|BindingResolutionException $error) {
-            $this->check->problems[] = "{$at}: {$error->getMessage()}";
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
 
             return;
         }
