@@ -77,4 +77,4 @@ jobs:
     with:
       language: php
       package: halogen/permissions
-      plugin: Halogen\Permissions\Permissions::make[Halogen\Permissions\CheckUser]
+      plugin: Halogen\Permissions\CheckPermissions::make[Halogen\Permissions\CheckUser]
