@@ -1,19 +1,17 @@
-# halogen/backup
+# Halogen Backup for Laravel PHP
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over [spatie/laravel-backup](https://spatie.be/docs/laravel-backup). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. The [repository's README](../README.md) says what the page does and where the languages differ.
+See and make your application's backups in a [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup).
 
-laravel-backup itself dumps the databases, zips and encrypts the files, copies them to your disks, cleans the old ones up, checks their health, and sends the mail, Slack, Discord and webhook notifications. The plugin changes none of it. It shows what `backup:list` and `backup:monitor` say, and adds the button, the download and the delete.
+## Install
 
-## Installation
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/backup
 php artisan vendor:publish --provider="Spatie\Backup\BackupServiceProvider" --tag=backup-config
 ```
 
-Set `config/backup.php` as [Spatie documents it](https://spatie.be/docs/laravel-backup). The page shows what `monitor_backups` lists, so list each disk that you back up to, and take out the second application of the published file. Install your database's dump tool too, such as `pg_dump`, on the machine that runs the queue.
-
-Say who sees the backups, who makes and deletes them, and who downloads one, in a service provider of your application:
+Say who may see the backups, who may make and delete them, and who may download one, in a service provider:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -26,9 +24,9 @@ public function boot(): void
 }
 ```
 
-Nobody sees or changes anything until the gate defines them. An archive holds the whole database, of every tenant.
+Nobody sees the page until you define them. An archive holds the whole database, with every tenant's data.
 
-Then add the plugin to the panel, in its provider:
+Add the plugin to the panel, in its provider:
 
 ```php
 use Halogen\Backup\Backup;
@@ -38,33 +36,31 @@ return Panel::make('admin')
     ->plugins([Backup::make()->navigationGroup('Administration')]);
 ```
 
-**Back up now** tells who pressed it how it went under the bell, so the panel keeps [database notifications](https://halogenhq.dev/php/docs/0.x/panels/notifications).
+The [database notifications](https://halogenhq.dev/php/docs/0.x/panels/notifications) tell a user how their backup went.
 
-## The queue
+## Choose what to back up
 
-**Back up now** runs on the `backups` queue, where a long backup holds up no other job. Run a worker for it beside your others:
+Set `config/backup.php` as [Spatie's documentation](https://spatie.be/docs/laravel-backup) shows. The page shows the destinations in `monitor_backups`, so list each disk that you back up to there. The published file has a second application as an example. Remove it.
+
+Install your database's dump tool, such as `pg_dump`, on the machine that runs the queue.
+
+## Run the queue
+
+**Back up now** runs on the `backups` queue. Run a worker for it beside your others:
 
 ```shell
 php artisan queue:work --queue=backups
 ```
 
-A backup may take six hours. Laravel hands a job out again once the `retry_after` of its connection has passed, so set that in `config/queue.php` above the longest backup, with `timeout()` below it:
+A backup may take six hours. In `config/queue.php`, set the connection's `retry_after` higher than that, or lower the limit with `timeout()`, in seconds:
 
 ```php
 Backup::make()->timeout(1800)
 ```
 
-Laravel's default `retry_after` is 90 seconds. While it is below the timeout, the panel refuses to start with `APP_DEBUG` on, and `halogen:doctor` warns.
+`retry_after` must be higher than the timeout. If it isn't, the queue starts the same backup twice, so the panel doesn't start with `APP_DEBUG` on, and `halogen:doctor` warns.
 
-The panel and the workers share the default cache store, such as `database` or `redis`. It keeps the reading of the disks, the last failure and the locks.
-
-## Settings
-
-| Setter | What it does |
-|---|---|
-| `navigationGroup('Administration')` | Files the page in your sidebar group |
-| `cluster(BackOfficeCluster::class)` | Files it in your cluster instead |
-| `timeout(1800)` | Stops a **Back up now** that takes longer, in seconds |
+The panel and the workers must share the default cache store, such as `database` or `redis`.
 
 ## Schedule the backups
 
@@ -76,15 +72,41 @@ Schedule::command('backup:run --isolated')->daily()->at('01:30');
 Schedule::command('backup:monitor')->daily()->at('09:00');
 ```
 
-With `--isolated` a scheduled backup and **Back up now** don't run at once. Laravel keeps that lock for an hour at most. `backup:clean` deletes the old archives, so schedule it wherever people press the button.
+`--isolated` keeps a scheduled backup from running at the same time as **Back up now**, for up to an hour. `backup:clean` deletes the old archives.
 
-## What stays in the log
+## The Backups page
 
-The page says that a disk can't be read, that a check of your own fails or that a run failed, and leaves the reason to your application's log. An error may quote a disk's address or a dump's output. The disks' keys and the password of the archives show nowhere.
+- **A card for each destination** says if it's healthy, how old its newest archive is and how much space the archives take. If a check failed, the destination can't be reached or the last run failed, the card says so. The error itself is in your application's log.
+- **The list** has the archives of every destination, newest first. You can search by archive or disk.
+- **Back up now** makes a full backup, one at a time and at most five an hour for each user. The page follows it, and a notification tells the user how it went.
+- **Download** asks for the user's password first.
+- **Delete** removes an archive. The newest archive of a destination can't be deleted.
+
+The sidebar shows the number of unhealthy destinations. The page reads the disks at most once a minute.
+
+## Options
+
+| Setter | What it does |
+|---|---|
+| `navigationGroup('Administration')` | Puts the page in this sidebar group |
+| `cluster(BackOfficeCluster::class)` | Puts it in your cluster instead |
+| `timeout(1800)` | Stops a **Back up now** that takes longer, in seconds |
+
+## Roles
+
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), these are the plugin's. The gate still has to allow the user too.
+
+| Ability | Allows | Your gate's ability |
+|---|---|---|
+| `BackupPolicy::view_any` | Opening the page | `viewBackups` |
+| `BackupPolicy::view` | Seeing an archive in the list | `viewBackups` |
+| `BackupPolicy::delete` | **Delete** | `manageBackups` |
+| `BackupPolicy::back_up` | **Back up now** | `manageBackups` |
+| `BackupPolicy::download` | **Download** | `downloadBackups` |
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's `lang/<locale>.json`, which comes before the plugin's:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
@@ -92,29 +114,24 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 }
 ```
 
-[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+[`lang/vi.json`](lang/vi.json) lists every text. A text without a translation shows in English.
+
+## Limits
+
+- **Back up now** always backs up everything. A partial backup would hide that a full one is missing.
+- You can't restore a backup from the panel.
+- The panel has no button for `backup:clean`. Use the schedule.
 
 ## Compatibility
 
 | halogen/halogen | halogen/backup |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=backup vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-backup/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-backup/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

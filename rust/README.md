@@ -4,7 +4,7 @@ See your application's backups in your [Halogen](https://halogenhq.dev) panel, d
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 cargo add halogen-backup --features database-postgres
@@ -140,6 +140,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-backup |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
