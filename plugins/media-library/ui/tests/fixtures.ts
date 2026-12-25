@@ -53,11 +53,13 @@ export const photos: MediaUploadValue = [stage, programme];
 
 export function uploadField(props: Partial<MediaUploadProps> = {}) {
     return {
-        component: 'MediaUpload',
-        custom: 'field' as const,
-        name: 'photos',
-        label: 'Photos',
-        required: false,
+        component: {
+            component: 'MediaUpload',
+            custom: 'field' as const,
+            name: 'photos',
+            label: 'Photos',
+            required: false,
+        },
         props: {
             collection: 'gallery',
             maxFiles: 12,

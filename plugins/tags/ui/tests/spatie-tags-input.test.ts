@@ -12,7 +12,7 @@ afterEach(() => document.body.replaceChildren());
 function field(value: Tag[]) {
     const changes: Tag[][] = [];
     const element = Object.assign(document.createElement('spatie-tags-input'), {
-        component: topicsField(),
+        ...topicsField,
         value,
         options,
         controlId: 'topics',
