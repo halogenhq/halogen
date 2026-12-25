@@ -4,18 +4,22 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 
 ## [Unreleased]
 
-### Changed
-
-- The field keeps its height and the size of its remove buttons on Halogen 0.7, whose panel has no `--control-h` or `--hit`.
+## [0.3.0] - 2026-12-26
 
 ### Added
 
-- `halogen/tags` brings the field, the column, the entry, the filters and the page of a type to Laravel PHP, over spatie/laravel-tags.
+- Halogen for Laravel PHP: `composer require halogen/tags`, on Spatie's laravel-tags.
+
+### Changed
+
+- The plugin requires Halogen 0.7.
+- A page of tags takes its name in the sidebar from `navigation_label` in Rust and `NavigationLabel` in Go. If you set `plural_model_label("Topics")` for the sidebar, set `navigation_label("Topics")` too, and write the plural label in lowercase, as in "10 topics".
 
 ### Fixed
 
-- iOS no longer zooms in when the field is tapped, on an iPad too.
+- iOS doesn't zoom in when you tap the field, on an iPad too.
 - A suggestion's name is centered in its row on a touch screen.
+- On a phone, the input stays on the line of the last tag when there is room for it.
 
 ## [0.2.0] - 2026-12-23
 
@@ -42,6 +46,7 @@ All notable changes to `halogen-tags` are documented in this file. The format is
 - A replicated record carries its source's tags, and an import column takes a cell of names.
 - The catalog speaks English and Vietnamese, and `catalog_translations::<TagsText>` (`CatalogTranslations(tags.Catalog, ...)`) rewords it or adds a locale.
 
-[Unreleased]: https://github.com/halogenhq/halogen-tags/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen-tags/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/halogenhq/halogen-tags/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen-tags/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen-tags/releases/tag/v0.1.0

@@ -1,10 +1,10 @@
-# halogen/tags
+# Halogen Tags for Laravel PHP
 
-The tags of [spatie/laravel-tags](https://spatie.be/docs/laravel-tags) in a [Halogen](https://github.com/halogenhq/halogen) panel. A field writes the tags of one type of a record, a column, an entry and two filters read them, and a page of each type lists its tags. The [repository's README](../README.md) says how it keeps tenants apart and where the languages differ.
+Add tags to the records of your [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-tags](https://spatie.be/docs/laravel-tags).
 
-laravel-tags itself keeps the tags, their translated names and slugs, their types and their order, and takes a record's tags off it when the record is deleted. The plugin changes none of it.
+## Install
 
-## Installation
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/tags
@@ -12,7 +12,29 @@ php artisan vendor:publish --provider="Spatie\Tags\TagsServiceProvider" --tag="t
 php artisan migrate
 ```
 
-Add Spatie's `HasTags` trait to each model that carries tags, and the plugin to the panel, in its provider:
+Add Spatie's `HasTags` trait to each model that carries tags:
+
+```php
+use Spatie\Tags\HasTags;
+
+class Meetup extends Model
+{
+    use HasTags;
+}
+```
+
+Write a page for each type of tags:
+
+```php
+use Halogen\Tags\TagResource;
+
+final class TopicResource extends TagResource
+{
+    protected ?string $type = 'topic';
+}
+```
+
+Add the page and the plugin to the panel, in its provider:
 
 ```php
 use Halogen\Tags\TagsPlugin;
@@ -22,11 +44,20 @@ return Panel::make('admin')
     ->plugins([TagsPlugin::make()]);
 ```
 
-A tag needs an integer key, as in Spatie's migration. The panel refuses to boot with another.
+Say who may open the page and change the tags with a policy of the tag's model. Register it in a service provider:
 
-## The field, the column and the filters
+```php
+use Illuminate\Support\Facades\Gate;
+use Spatie\Tags\Tag;
 
-`Tags::ofType('topic')` names one type of tags, and `Tags::untyped()` those without one:
+Gate::policy(Tag::class, TagPolicy::class);
+```
+
+Without the policy, nobody can open the page.
+
+## Use tags in a resource
+
+A tag belongs to a type, such as `topic`. Name the type once, then use it in the form, the table and the record page:
 
 ```php
 use Halogen\Tags\Tags;
@@ -56,53 +87,61 @@ public function infolist(Columns $meetup): Infolist
 }
 ```
 
-- `input()` returns a field with every setter of a field. Its value is `[['id' => 3, 'name' => 'PHP']]`, and a new tag is `['name' => 'ai']`, which the save creates in the saving user's locale. It refuses a tag of another type at its place, as `topics.0`, and leaves the record's other types alone.
-- `createsTagsFor('create')` asks the policy of the tag's model, or the gate, who creates a tag by its name. Without it everyone chooses among the tags that exist.
-- `column()` and `entry()` show the names as badges, read for a page's records at once.
-- `filter()` keeps the records with any of the chosen tags, and `filterMatchingAll()` those with every one of them.
-- A `ReplicateAction` gives the copy the source's tags. `ImportColumn::make($meetup->input('topics'))` takes a cell of names separated by commas.
+`Tags::untyped()` uses the tags that have no type.
 
-## The page of a type
+| Method | What you get |
+|---|---|
+| `input($column)` | A field that searches the tags and picks them. It takes every setter of a field |
+| `column($name)` | The tags' names as badges in a list |
+| `entry($name)` | The tags' names as badges on the record page |
+| `filter($name)` | A filter that keeps the records with any of the chosen tags |
+| `filterMatchingAll($name)` | A filter that keeps the records with all of them |
 
-Extend `TagResource` for each type whose tags you manage, and add it to the panel's `resources()`:
+### Who can create a tag
 
-```php
-use Halogen\Tags\TagResource;
+Without `createsTagsFor`, everyone picks from the tags that exist. With it, a user who has that ability in the tag's policy can also type a tag that doesn't exist, and the save creates it in that user's language.
 
-final class TopicResource extends TagResource
-{
-    protected ?string $type = 'topic';
-}
-```
+### What the field sends
 
-It is a resource like your others: its class name gives it `/admin/topics` and its labels, and it overrides `navigationGroup()`, `navigationSort()` or `cluster()` as they do. It lists the type's tags in their order, which a drag changes, with how many records carry each. **Rename** names a tag in each language, and refuses a name that another tag of the type has. **Delete** takes the tag off every record.
+The value is a list, such as `[['id' => 3, 'name' => 'PHP']]`. A tag to create has no `id`: `['name' => 'ai']`.
 
-A policy of the tag's model decides who opens the page, renames, orders and deletes. Laravel finds none for a package's model by itself, so register yours, without which nobody does:
+The field changes the tags of its own type and leaves the others alone. A tag of another type gets a validation error at its place, such as `topics.0`.
 
-```php
-use Illuminate\Support\Facades\Gate;
-use Spatie\Tags\Tag;
+### Copy and import
 
-Gate::policy(Tag::class, TagPolicy::class);
-```
+- `ReplicateAction` gives the copy the same tags.
+- `ImportColumn::make($meetup->input('topics'))` takes names separated by commas.
 
-A model of your own in `config/tags.php` takes its own policy, and the plugin reads it wherever it reads a tag.
+## The Tags pages
+
+A `TagResource` is a resource like your others. `TopicResource` is at `/admin/topics` and lists the type's tags with the number of records that have each one. Users whom the policy allows can:
+
+- search the tags in their own language
+- rename a tag in each language. Two tags of a type can't share a name
+- drag the tags into another order
+- delete a tag, which takes it off every record
+
+Override `navigationLabel()`, `navigationGroup()`, `navigationSort()` or `cluster()` to place the page, as in any resource.
 
 ## Tenants
 
-Spatie's table has no tenant, so under one each type is the tenant's own, stored as `topic:publication:3` from the tenant's morph class and key. `sharedTypes()` keeps one set of a type for every tenant, and `sharedUntyped()` the tags without a type:
+Each tenant has its own tags. To share a type between all tenants, name it with `sharedTypes`. For tags without a type, call `sharedUntyped()`.
 
 ```php
 TagsPlugin::make()->sharedTypes('language')
 ```
 
-A page of a shared type changes every tenant's tags, so list it only where each user who may open it may do that. Code of your own reads a tenant's tags by the stored type.
+The page of a shared type changes the tags of every tenant. If you add one, let the policy allow only your own staff.
 
-Set a morph map before the first tag, as `topic:publication:3` changes with the class's name otherwise.
+In the `tags` table, a tenant's type has the tenant's morph class and key in it, such as `topic:publication:3`. Set a morph map before you store the first tag. Without one, the type changes when you rename the class.
+
+## Your own tag model
+
+Name your model in `config/tags.php`. The plugin reads it, and its own policy, wherever it uses a tag.
 
 ## Languages
 
-The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and your translation in your application's `lang/<locale>.json`, which comes before the plugin's:
+The plugin speaks English and Vietnamese. To add a language or change a wording, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys):
 
 ```json
 {
@@ -110,29 +149,23 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 }
 ```
 
-[`lang/vi.json`](lang/vi.json) lists every text. One without a translation shows in English.
+[`lang/vi.json`](lang/vi.json) lists every text. A text without a translation shows in English.
+
+## Limits
+
+- Two tags can't be merged into one.
+- A tag needs an integer key, as in Spatie's migration. The panel doesn't start with another.
 
 ## Compatibility
 
 | halogen/halogen | halogen/tags |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names. `dist`, `lang` and `resources/js` are what `ui/` builds, so change them there.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=tags vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-tags/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-tags/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

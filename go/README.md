@@ -4,7 +4,7 @@ Add tags to the records of your [Halogen](https://halogenhq.dev) panel, with Spa
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 go get github.com/halogenhq/halogen-tags/go
@@ -22,7 +22,7 @@ Add the plugin to the panel, in `admin/panel.go`:
 import tags "github.com/halogenhq/halogen-tags/go"
 
 halogen.NewPanel("admin", policies.ViewPanel).Plugins(
-	tags.New[models.User]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[models.Meetup](),
+	tags.New[models.User]().Page(tags.NewPage("topic").NavigationLabel("Topics")).Owner[models.Meetup](),
 )
 ```
 
@@ -88,7 +88,8 @@ The field changes the tags of its own type and leaves the others alone. A tag of
 |---|---|
 | `tags.NewUntypedPage()` | A page for the tags without a type, at `{panel}/tags` |
 | `Slug("topics")` | Moves the page to `{panel}/topics` |
-| `ModelLabel(..)`, `PluralModelLabel(..)` | Names a tag and the tags, in English |
+| `ModelLabel("topic")`, `PluralModelLabel("topics")` | Names a tag and the tags, in English |
+| `NavigationLabel("Topics")` | Names the page in your sidebar and in its heading |
 | `NavigationGroup(..)`, `NavigationSort(2)` | Places the page in your sidebar |
 | `Cluster(cluster)` | Puts the page in your cluster |
 
@@ -127,6 +128,7 @@ The plugin speaks English and Vietnamese. To add a language or change a wording,
 
 | halogen | halogen-tags |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 
