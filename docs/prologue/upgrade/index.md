@@ -3,6 +3,7 @@ title: Upgrade Guide
 description: Choose the guides you need, prepare your application and check each step before your users return.
 type: how-to
 related:
+  - prologue/upgrade/0-8
   - prologue/upgrade/0-7
   - prologue/upgrade/0-6
   - prologue/upgrade/0-5
@@ -43,7 +44,8 @@ No guide leads to 0.7, because it is the first release. If you used `dev-main` b
 :::rust
 | You have | Follow |
 |---|---|
-| 0.6 | [Upgrade to 0.7](0-7.md) |
+| 0.7 | [Upgrade to 0.8](0-8.md) |
+| 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |
 | 0.5 | [Upgrade to 0.6](0-6.md), and then each guide after it |
 | 0.4 | [Upgrade to 0.5](0-5.md), and then each guide after it |
 | 0.3 | [Upgrade to 0.4](0-4.md), and then each guide after it |
