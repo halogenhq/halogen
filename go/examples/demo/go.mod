@@ -14,7 +14,7 @@ require (
 	github.com/halogenhq/halogen-translatable/go v0.2.0
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.63.0
-	github.com/spatie/laravel-backup-go v0.1.5
+	github.com/spatie/laravel-backup-go v0.1.6
 	github.com/spatie/laravel-health-go v0.1.3
 	github.com/spatie/laravel-medialibrary-go v0.1.4
 	github.com/spatie/laravel-permission-go v0.1.5
@@ -125,6 +125,3 @@ require (
 replace halogenhq.dev/halogen => ../..
 
 replace redirects => ./plugins/redirects
-
-// Until Spatie releases for Laravel 0.5.
-replace github.com/spatie/laravel-backup-go => github.com/datlechin/laravel-backup-go v0.0.0-20261222140220-bd830c094aff
