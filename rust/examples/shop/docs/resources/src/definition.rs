@@ -87,6 +87,8 @@ pub mod clients {
 
 pub mod model_resource {
     //#region resources/definition/model-resource
+    use std::marker::PhantomData;
+
     use halogen::{
         Action, ActionDefinition, ActionResult, ModelResource, RecordAbility,
         ResourcePage,
@@ -94,9 +96,11 @@ pub mod model_resource {
     use laravel::auth::Access;
 
     #[derive(Action)]
-    pub struct Discard;
+    pub struct Discard<R>(PhantomData<fn() -> R>);
 
-    impl<R: ModelResource> Action<R> for Discard {
+    impl<R: ModelResource> Action for Discard<R> {
+        type Model = R::Model;
+        type User = R::User;
         type Input = ();
 
         fn definition(

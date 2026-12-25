@@ -46,7 +46,9 @@ pub struct RestockInput {
     pub quantity: i32,
 }
 
-impl Action<ProductResource> for Restock {
+impl Action for Restock {
+    type Model = Product;
+    type User = User;
     type Input = RestockInput;
 
     fn definition(
@@ -80,7 +82,9 @@ impl Action<ProductResource> for Restock {
 #[derive(Action)]
 pub struct ArchiveSelected;
 
-impl BulkAction<ProductResource> for ArchiveSelected {
+impl BulkAction for ArchiveSelected {
+    type Model = Product;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Product>) -> ActionDefinition<Product> {

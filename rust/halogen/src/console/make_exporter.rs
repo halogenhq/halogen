@@ -1,13 +1,10 @@
-use std::collections::HashSet;
 use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::str::Str;
-use syn::ExprPath;
-use syn::visit::Visit;
 
 use super::edit::{self, RESOURCE_HOOKS};
-use super::model::{self, Crate, Kind, Model};
+use super::model::{self, Crate, Model};
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use super::stub::resource::export_method;
 use super::stub::use_path;
@@ -37,27 +34,11 @@ pub(super) async fn make_exporter(
 pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Result<Vec<Note>, String> {
     let target = Target::read(base, model, flags, "export")?;
     let name = &target.model.name;
-    let columns: Vec<&str> = if flags.generate {
-        let shown = target.table_columns();
-        target
-            .model
-            .fields
-            .iter()
-            .filter(|f| f.relation.is_none() && !f.hidden && f.kind != Kind::PasswordHash)
-            .map(|f| f.name.as_str())
-            .filter(|column| !shown.contains(*column))
-            .collect()
-    } else {
-        Vec::new()
-    };
     let mut items = vec!["ExportAction"];
-    if !columns.is_empty() {
-        items.push("ExportColumn");
-    }
     if xlsx {
         items.push("Xlsx");
     }
-    let method = export_method(&target.project, name, &columns, xlsx);
+    let method = export_method(&target.project, name, xlsx);
     let mut notes = target.put(&method, &[("halogen::export", &items)])?;
     let panel = target.project.read(PANEL).unwrap_or_default();
     if xlsx && !panel.contains(".database_notifications::<") {
@@ -142,38 +123,6 @@ impl<'a> Target<'a> {
             "Added `fn {method}` to {resource} in {file}."
         ))])
     }
-
-    /// The model's columns that the resource's `fn table` names, as in `TextColumn::new(Post::title)`.
-    fn table_columns(&self) -> HashSet<String> {
-        let mut shown = NamedColumns {
-            model: &self.model.name,
-            columns: HashSet::new(),
-        };
-        if let Some(file) = edit::parse(&self.source)
-            && let Some(hooks) = edit::implementation(&file, RESOURCE_HOOKS, Some(&self.resource))
-            && let Some(table) = edit::method(hooks, "table")
-        {
-            shown.visit_block(&table.block);
-        }
-        shown.columns
-    }
-}
-
-/// Collects the columns of `model` that code names, such as `title` of `Post::title`.
-struct NamedColumns<'a> {
-    model: &'a str,
-    columns: HashSet<String>,
-}
-
-impl<'ast> Visit<'ast> for NamedColumns<'_> {
-    fn visit_expr_path(&mut self, expr: &'ast ExprPath) {
-        let mut segments = expr.path.segments.iter().rev();
-        if let (Some(column), Some(owner)) = (segments.next(), segments.next())
-            && owner.ident == self.model
-        {
-            self.columns.insert(column.ident.to_string());
-        }
-    }
 }
 
 #[cfg(test)]
@@ -211,10 +160,10 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn exports_the_table_or_with_generate_the_models_other_columns() {
+    fn exports_the_tables_columns_as_a_csv_file_or_a_workbook() {
         let project = blog();
 
-        let notes = make(&project.0, "Post", &Flags::with(false, false), false).unwrap();
+        let notes = make(&project.0, "Post", &Flags::default(), false).unwrap();
         assert_eq!(
             notes,
             [Note::Done(
@@ -226,28 +175,21 @@ pub(super) mod tests {
         assert!(resource.contains("fn export(action: ExportAction<Post>) -> ExportAction<Post> {"));
 
         assert_eq!(
-            make(&project.0, "Post", &Flags::with(true, false), true).unwrap_err(),
+            make(&project.0, "Post", &Flags::default(), true).unwrap_err(),
             "PostResource already has `fn export` in src/admin/resources/posts.rs. Pass --force to replace it."
         );
-        let notes = make(&project.0, "Post", &Flags::with(true, true), true).unwrap();
+        let notes = make(&project.0, "Post", &Flags::forced(), true).unwrap();
         assert!(matches!(&notes[1], Note::Warn(warning) if warning.contains("database_notifications")));
         let resource = project.read("src/admin/resources/posts.rs");
         assert_eq!(resource.matches("fn export(").count(), 1, "{resource}");
-        for column in ["id", "category_id", "excerpt", "published", "created_at"] {
-            assert!(
-                resource.contains(&format!("ExportColumn::new(Post::{column})")),
-                "{resource}"
-            );
-        }
-        assert!(!resource.contains("ExportColumn::new(Post::title)") && !resource.contains("Post::secret"));
-        assert!(resource.contains(".formats(Xlsx)"));
+        assert!(resource.contains("action.formats(Xlsx)"), "{resource}");
     }
 
     #[test]
     fn a_model_without_a_resource_is_an_error() {
         let project = blog();
         project.write("src/models/tag.rs", "#[model]\npub struct Tag {\n    pub id: i64,\n}\n");
-        let error = make(&project.0, "Tag", &Flags::with(false, false), false).unwrap_err();
+        let error = make(&project.0, "Tag", &Flags::default(), false).unwrap_err();
         assert!(
             error.ends_with("Create the resource first, with `make:halogen-resource Tag`."),
             "{error}"
@@ -259,12 +201,12 @@ pub(super) mod tests {
         let project = blog();
         project.write("src/admin/resources/posts.rs", "// Post::title\n");
         assert_eq!(
-            make(&project.0, "Post", &Flags::with(false, false), false).unwrap(),
+            make(&project.0, "Post", &Flags::default(), false).unwrap(),
             [Note::Snippet(
                 "Add `fn export` to the `impl PostResource` in src/admin/resources/posts.rs".into(),
                 format!(
                     "use halogen::export::ExportAction;\n\n{}",
-                    export_method(&project.project(), "Post", &[], false)
+                    export_method(&project.project(), "Post", false)
                 ),
             )]
         );

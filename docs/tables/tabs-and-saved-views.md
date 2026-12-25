@@ -65,7 +65,7 @@ Here is what you may check with a constraint:
 
 ### Changing the query yourself
 
-Some conditions depend on the time or on the user. In that case, change the query for each request using :rust[`query_with`]:go[`QueryFunc`]:php[the same method]. This tab shows the orders that have waited for more than three days:
+Some conditions depend on the time or on the user. In that case, change the query for each request using :rust[`scope`]:go[`QueryFunc`]:php[the same method]. This tab shows the orders that have waited for more than three days:
 
 ::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-3]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -73,7 +73,7 @@ Some conditions depend on the time or on the user. In that case, change the quer
 
 ::include[../../php/examples/shop/docs/tables/tabs-and-saved-views.php#tables/saved-views/tabs-3]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[Your function also receives the user. You may use it]:go[Your function also receives the user. You may use it]:php[You may also read the signed-in user with `Auth::user()`]:rust[ to show the orders assigned to them, for example.]:go[ to show the orders assigned to them, for example.]:php[, to show the orders assigned to them, for example.]
+:rust[To show the orders assigned to the signed-in user, for example, use `query_with`. Its function also receives the user.]:go[Your function also receives the user. You may use it]:php[You may also read the signed-in user with `Auth::user()`]:go[ to show the orders assigned to them, for example.]:php[, to show the orders assigned to them, for example.]
 
 ## Naming and counting
 
@@ -244,7 +244,7 @@ With or without saved views, the browser remembers each user's last search, filt
 | Text | `label`, `icon` | `Label`, `Icon` | `label`, `icon` | Change a tab's text and add an icon. |
 | One value | `filter` | `Filter` | `filter` | Keep the records with this value. |
 | Condition | `constraint` | `Constraint` | | Keep the records that pass a comparison. |
-| Query | `query_with` | `QueryFunc` | `queryUsing` | Change the query for the user or the time. |
+| Query | `scope`, `query_with` | `QueryFunc` | `queryUsing` | Change the query for the user or the time. |
 | Count | `badge_count`, `badge_color` | `BadgeCount`, `BadgeColor` | `badgeCount`, `badgeColor` | Show the number of records and color its badge. |
 | Views | `saved_views` | `SavedViews`, `savedviews.New` | `savedViews` | Let people save views on the panel's lists. |
 | Sharing | `share_views` | `ShareViews` | `shareViews` | Decide who may share a view. |

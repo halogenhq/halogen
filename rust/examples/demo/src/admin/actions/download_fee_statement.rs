@@ -4,7 +4,6 @@ use laravel::http::Download;
 use laravel::lang;
 use laravel::stream::{self, StreamExt};
 
-use crate::admin::resources::StaffResource;
 use crate::models::{Post, PostPolicy, User};
 
 /// Downloads what the magazine owes a freelance writer: a CSV file of their posts that carry a fee,
@@ -14,7 +13,9 @@ use crate::models::{Post, PostPolicy, User};
 #[derive(Action)]
 pub struct DownloadFeeStatement;
 
-impl Action<StaffResource> for DownloadFeeStatement {
+impl Action for DownloadFeeStatement {
+    type Model = User;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<User>) -> ActionDefinition<User> {

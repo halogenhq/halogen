@@ -120,7 +120,7 @@ The filter loads up to 50 records with the page. If there are more, your team ma
 
 ### Choosing which records to offer
 
-You may narrow the related records using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`]. In this example, the filter only offers categories that sit under another one:
+You may narrow the related records using :rust[`scope`]:go[`QueryFunc`]:php[`queryUsing`]. In this example, the filter only offers categories that sit under another one:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/select_filter.rs#tables/filters/select-filter-8]{meta='title="src/admin/resources/products.rs"'}
 
@@ -278,7 +278,7 @@ Then add a [relationship select](../forms/relationship-select.md) to the form:
 
 The select searches on the server as it does in any form. It offers the records that the customers' resource shows the user, and none if they can't open its list. If the URL names a record that the select doesn't offer, the filter does nothing.
 
-You may limit or label the records with the select's own methods, such as :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`option_label_with`]:go[`OptionLabelFunc`]:php[`optionLabelUsing`]. A select in a filter can't create a record or open a table to choose from.
+You may limit or label the records with the select's own methods, such as :rust[`scope`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`option_label_with`]:go[`OptionLabelFunc`]:php[`optionLabelUsing`]. A select in a filter can't create a record or open a table to choose from.
 
 ### Describing the active filter
 
@@ -488,7 +488,7 @@ These methods go on a filter:
 | Answers | `true_label`, `false_label` | `TrueLabel`, `FalseLabel` | `trueLabel`, `falseLabel` | Rename **Yes** and **No** in a ternary filter. |
 | Your own question | `TernaryFilter::query` | `NewQueryTernaryFilter` | `TernaryFilter::query` | Ask a yes or no question with a query you write. |
 | Time | `time` | `Time` | `time` | Add hours and minutes to a date filter. |
-| Query | `query_with` | `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
+| Query | `scope`, `query_with` | `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |
 | Form | `schema` | `NewFormQueryFilter` | `FormFilter::make` | Give a query filter several inputs. |
 | Record in a form | `Select::relationship` | `NewSelect`, `Relationship` | `Select::relationship` | Choose a related record beside the form's other inputs. |

@@ -272,11 +272,22 @@ impl<M, V: EnumColumn, R> SelectFilter<M, V, R> {
 }
 
 impl<M, R: HasQuery> SelectFilter<M, (), R> {
-    /// Narrows the related records that a relationship filter offers with `modify`, which takes the
-    /// query of the related model's records and the panel's user, as in
-    /// `query_with(|query, _user: &User| query.filter(User::role.eq(Role::Author)))`.
-    /// The options keep to the related model's resource's query scope too. A key of a record
-    /// outside them matches no record.
+    /// Narrows the related records that a relationship filter offers with `scope`, which takes the
+    /// query of the related model's records, as in
+    /// `scope(|query| query.filter(User::role.eq(Role::Author)))`. The options keep to the related
+    /// model's resource's query scope too. A key of a record outside them matches no record.
+    pub fn scope<F>(mut self, scope: F) -> Self
+    where
+        F: Fn(R::Query) -> R::Query + Send + Sync + 'static,
+    {
+        if let Some(options) = &mut self.spec.relationship {
+            options.set_scope(scope);
+        }
+        self
+    }
+
+    /// Narrows the related records for the panel's user, as [`scope`](Self::scope) does for everyone,
+    /// as in `query_with(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`.
     pub fn query_with<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,

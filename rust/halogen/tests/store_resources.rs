@@ -204,7 +204,9 @@ impl halogen::StoreHooks for ImageResource {
 #[derive(Action)]
 struct Archive;
 
-impl BulkAction<ImageResource> for Archive {
+impl BulkAction for Archive {
+    type Model = Image;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
@@ -265,7 +267,9 @@ static SHORTLISTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 #[derive(Action)]
 pub struct Shortlist;
 
-impl BulkCollectionAction<ImageResource> for Shortlist {
+impl BulkCollectionAction for Shortlist {
+    type Model = Image;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
@@ -408,7 +412,9 @@ pub struct SignatureInput {
 #[derive(Action)]
 pub struct SignRelease;
 
-impl Action<ReleaseResource> for SignRelease {
+impl Action for SignRelease {
+    type Model = Release;
+    type User = User;
     type Input = SignatureInput;
 
     fn definition(definition: ActionDefinition<Release, SignatureInput>) -> ActionDefinition<Release, SignatureInput> {
@@ -742,7 +748,9 @@ impl halogen::StoreHooks for StaffResource {
 #[derive(Action)]
 pub struct Impersonate;
 
-impl Action<TeamResource> for Impersonate {
+impl Action for Impersonate {
+    type Model = User;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {
@@ -1354,7 +1362,9 @@ pub struct PrintInput {
 #[derive(Action)]
 pub struct PrintImage;
 
-impl Action<PrintResource> for PrintImage {
+impl Action for PrintImage {
+    type Model = Image;
+    type User = User;
     type Input = PrintInput;
 
     fn definition(definition: ActionDefinition<Image, PrintInput>) -> ActionDefinition<Image, PrintInput> {

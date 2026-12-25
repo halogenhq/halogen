@@ -26,7 +26,7 @@ These examples show how a few common lines look:
 | `label('SKU')` | :rust[`label("SKU")`]:go[`Label("SKU")`]:php[`label('SKU')`] |
 | `components`, `schema` | :rust[`components` or `schema`, with the fields in a tuple or a single field in an array]:go[`form.New` or `Schema`, with the fields as arguments]:php[`Form::make` or `schema`, with a list of the fields] |
 | `'customer.name'` | :rust[`TextColumn::relationship(Order::customer, Customer::name)`]:go[`table.NewRelationshipTextColumn(&o.Customer, "name")`]:php[`TextColumn::relationship($order->customer->name)`] |
-| `Action::make('ship')` | :rust[A type that implements `Action<OrderResource>`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
+| `Action::make('ship')` | :rust[A type that implements `Action`]:go[A type with `Definition`, `Authorize` and `Handle`]:php[A class that extends `Halogen\Action\Action`] |
 | `callAction('ship')` | :rust[`call_action::<OrderResource, MarkAsShipped>`]:go[`CallAction` with `"mark-as-shipped"`]:php[`callAction(MarkAsShipped::class, $order)`] |
 | `$get('featured')` | :rust[`field(Product::featured).is_true()`]:go[`form.Field(&p.Featured).IsTrue()`]:php[`field($product->featured)->isTrue()`] |
 | `getCreateAuthorizationResponse` | The :rust[`create`]:go[`Create`]:php[`create`] check of your policy |
@@ -41,7 +41,7 @@ These examples show how a few common lines look:
 | `filament:install --panels` | `halogen:install` |
 | `make:filament-user` | `make:halogen-user` |
 | `make:filament-panel` | :rust[`make:halogen-panel`]:go[`make:halogen-panel`]:php[`halogen:install warehouse`] |
-| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product --generate`]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
+| `make:filament-resource Product --generate` | :rust[`make:halogen-resource Product`, which always reads the model and its table]:go[`make:halogen-resource Product --generate`]:php[`make:halogen-resource Product`, which always reads the table] |
 | `make:filament-resource Category --simple` | :rust[`make:halogen-resource Category --simple`]:go[`make:halogen-resource Category --simple`]:php[`make:halogen-resource Category`, then return `true` from `isSimple`] |
 | `make:filament-relation-manager` | `make:halogen-relation-manager` |
 | `make:filament-page` | `make:halogen-page` |
@@ -268,9 +268,9 @@ These methods decide which records a table shows and in which order:
 | `searchable(isIndividual: true)` | :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`], with `search_columns[name]` in the address |
 | `searchUsing`, `Scout` | :rust[`search_mode`, `SearchMode::FullText`, `SearchMode::Trigram`, `search_with`, `search_engine`]:go[`SearchMode`, `SearchModeFullText`, `SearchModeTrigram`, `SearchFunc`]:php[`searchMode`, `SearchMode::FullText`, `SearchMode::Trigram`, `searchUsing`, `searchEngine`] |
 | `defaultSort` | :rust[`default_sort_by`, `Sort::desc`]:go[`DefaultSort`]:php[`defaultSort`, `defaultSortBy`] |
-| `sortable` | :rust[`Sort::named`, `query_with`]:go[`NewNamedSort`, `QueryFunc`, `DefaultSortBy`]:php[`Sort::using`] |
+| `sortable` | :rust[`Sort::named`, `order_with`]:go[`NewNamedSort`, `QueryFunc`, `DefaultSortBy`]:php[`Sort::using`] |
 | `groups`, `defaultGroup` | :rust[`groups`, `Group`, `labels`, `default_group`]:go[`Groups`, `NewGroup`, `Labels`, `DefaultGroup`]:php[`groups`, `Group`, `labels`, `defaultGroup`] |
-| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
+| `getTabs`, `modifyQueryUsing`, `badge` | :rust[`tabs`, `Tab`, `filter`, `scope`, `query_with`, `badge_count`]:go[`Tabs`, `NewTab`, `Filter`, `QueryFunc`, `BadgeCount`]:php[`tabs`, `Tab`, `filter`, `queryUsing`, `badgeCount`] |
 | `paginated`, `paginationMode` | :rust[`paginated`, `cursor_paginate`, `simple_paginate`]:go[`Paginated`, `CursorPaginate`, `SimplePaginate`]:php[`paginated`, `cursorPaginate`, `simplePaginate`] |
 | `maxSelectableRecords`, `selectCurrentPageOnly` | :rust[`max_selectable_records`, `select_current_page_only`]:go[`MaxSelectableRecords`, `SelectCurrentPageOnly`]:php[`maxSelectableRecords`, `selectCurrentPageOnly`] |
 | `poll('10s')` | :rust[`poll(Duration::from_secs(10))`]:go[`Poll(10 * time.Second)`]:php[`poll(10)`] |
@@ -290,7 +290,7 @@ These filters narrow a table:
 | `SelectFilter`, `relationship` | :rust[`SelectFilter::relationship`]:go[`NewRelationshipSelectFilter`]:php[`SelectFilter::relationship`] |
 | A range of dates | :rust[`DateFilter`]:go[`NewDateFilter`]:php[`DateFilter`] |
 | `TrashedFilter` | :rust[`TrashedFilter`]:go[`NewTrashedFilter`]:php[`TrashedFilter`] |
-| `Filter`, `query` | :rust[`QueryFilter`, `query_with`]:go[`NewQueryFilter`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
+| `Filter`, `query` | :rust[`QueryFilter`, `scope`, `query_with`]:go[`NewQueryFilter`, `QueryFunc`]:php[`QueryFilter`, `queryUsing`] |
 | `QueryBuilder`, `constraints` | :rust[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`]:go[`NewQueryBuilder`, `Constraints`, `NewTextConstraint`, `NewNumberConstraint`]:php[`QueryBuilder`, `constraints`, `TextConstraint`, `NumberConstraint`] |
 | `filtersLayout`, `deferFilters` | :rust[`filters_layout`, `FiltersLayout::AboveContent`, `defer_filters`]:go[`FiltersLayout`, `FiltersLayoutAboveContent`, `DeferFilters`]:php[`filtersLayout`, `FiltersLayout::AboveContent`, `deferFilters`] |
 
@@ -311,7 +311,7 @@ A view page shows these entries:
 
 | In Filament | In Halogen |
 |---|---|
-| `Action`, `action` | :rust[`Action<OrderResource>`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
+| `Action`, `action` | :rust[`Action`]:go[`action.NewRecordAction`, `Definition`, `Authorize`, `Handle`]:php[`Action`, `ability`, `handle`] |
 | `schema` | :rust[`Input`, `schema`]:go[`action.Definition`, `Schema`]:php[`Input`, and `schema` in `definition`] |
 | `recordActions`, `toolbarActions` | :rust[`record_actions`, `toolbar_actions`]:go[`RecordActions`, `ToolbarActions`]:php[`recordActions`, `toolbarActions`] |
 | `getHeaderActions` | :rust[`index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions`]:go[`IndexHeaderActions`, `CreateHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`]:php[`indexHeaderActions`, `createHeaderActions`, `editHeaderActions`, `viewHeaderActions`] |

@@ -311,14 +311,14 @@ impl halogen::ResourceHooks for StaffResource {
                                 .money("VND")
                                 .visible_for(ability!(PostPolicy::view_fee)),
                         ))
-                        .default_sort_by([Sort::named("output", SortDirection::Desc).query_with(
+                        .default_sort_by([Sort::named("output", SortDirection::Desc).order_with(
                             |query: Builder<User>, direction: Direction| {
                                 query.order_by(expr(User::posts_this_quarter.count()).order(direction))
                             },
                         )])
                         .empty_state_heading("No posts this quarter yet")
                 })
-                .query_with(|query: Builder<User>, _: &User| query.has(User::posts_this_quarter)),
+                .scope(|query: Builder<User>| query.has(User::posts_this_quarter)),
         ]
     }
 

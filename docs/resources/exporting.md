@@ -28,11 +28,11 @@ By default, the file has the table's columns, except images. The dialog lets you
 
 ### Generating an export
 
-The `make:halogen-exporter` command writes an export with columns from a model:
+The `make:halogen-exporter` command adds an export to the resource of a model:
 
 :::rust
 ```sh
-laravel make:halogen-exporter Product --generate
+laravel make:halogen-exporter Product
 ```
 :::
 
@@ -49,7 +49,7 @@ php artisan make:halogen-exporter Product --generate
 :::
 
 :::rust
-The `--generate` option adds the model's columns that the table doesn't show. Without it, the export only has the table's columns. Add `--xlsx` to write an Excel workbook instead of a CSV.
+The export has the table's columns. To add others, [write them yourself](#adding-and-changing-columns). Add `--xlsx` to write an Excel workbook instead of a CSV.
 :::
 
 :::go

@@ -161,7 +161,14 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 /// route key is `key`, as in `PostResource::action_url::<Publish>(&post.id)`: the list
                 /// opens it once the server authorizes it as it would the run, and opens nothing for an
                 /// action without a modal, so that a link never runs one.
-                pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
+                pub fn action_url<A>(key: &RouteKey) -> ::laravel::Result<::std::string::String>
+                where
+                    A: ::halogen::action::ActionOf<
+                            Self,
+                            Model = <Self as ::halogen::ModelResource>::Model,
+                            User = <Self as ::halogen::ModelResource>::User,
+                        >,
+                {
                     ::core::result::Result::Ok(::halogen::macro_support::action_url(
                         ::halogen::ResourcePage::<RouteKey>::Index.url::<#user, ::halogen::Admin>(&#labels.slug)?,
                         A::NAME,

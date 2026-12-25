@@ -72,7 +72,7 @@ pub mod sort_order_no_column {
                 TextColumn::new(Order::shipped_at).date_time(),
             ))
             .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)
-                .query_with(|query: Builder<Order>, direction: Direction| {
+                .order_with(|query: Builder<Order>, direction: Direction| {
                     query
                         .order_by(expr(Order::shipped_at.is_null()).order(direction))
                         .order_by(Order::placed_at.expr().order(direction))

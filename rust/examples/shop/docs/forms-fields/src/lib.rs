@@ -5,7 +5,7 @@
 
 // The samples are the reader's app code, which names the shop's modules from its crate
 // root.
-use app::{admin, models};
+use app::models;
 
 pub mod checkbox_list;
 pub mod date_time_picker;

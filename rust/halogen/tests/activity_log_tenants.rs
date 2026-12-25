@@ -103,7 +103,9 @@ static FEATURED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 #[derive(Action)]
 pub struct Feature;
 
-impl<R: halogen::ModelResource<Model = Image, User = User>> Action<R> for Feature {
+impl Action for Feature {
+    type Model = Image;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
@@ -129,7 +131,9 @@ impl<R: halogen::ModelResource<Model = Image, User = User>> Action<R> for Featur
 #[derive(Action)]
 pub struct Retire;
 
-impl Action<ImageResource> for Retire {
+impl Action for Retire {
+    type Model = Image;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
@@ -149,7 +153,9 @@ impl Action<ImageResource> for Retire {
 #[derive(Action)]
 pub struct Shortlist;
 
-impl BulkCollectionAction<ImageResource> for Shortlist {
+impl BulkCollectionAction for Shortlist {
+    type Model = Image;
+    type User = User;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {

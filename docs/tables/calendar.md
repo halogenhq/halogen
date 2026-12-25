@@ -146,7 +146,7 @@ You may show the calendar of a resource on a [dashboard](../widgets/dashboards.m
 
 The resource's table must have a calendar of its own. The widget shows it across the width of the dashboard, to users who may list the records.
 
-You may narrow the records using :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
+You may narrow the records using :rust[`scope`]:go[`QueryFunc`]:php[`queryUsing`] and :rust[`filter`]:go[`Filter`]:php[`filter`], as in a [table widget](../widgets/dashboards.md#table-widgets).
 
 ## Available methods
 
@@ -166,5 +166,5 @@ You may narrow the records using :rust[`query_with`]:go[`QueryFunc`]:php[`queryU
 |---|---|---|---|---|
 | Widget | `CalendarWidget::new` | `NewCalendarWidget` | `CalendarWidget` | Show the calendar of a resource. |
 | First view | `view` | `View` | `view` | Open on another view than the table's. |
-| Records | `query_with` | `QueryFunc` | `queryUsing` | Narrow the records for good. |
+| Records | `scope` | `QueryFunc` | `queryUsing` | Narrow the records for good. |
 | Filter | `filter` | `Filter` | `filter` | Set a filter to start with. |

@@ -220,7 +220,7 @@ Each Forge has a test crate or package per area of the magazine. The [coverage m
 | `tenancy` | The two titles: membership, isolation, ownership |
 | `panel`, `pages` | The shell, security, localisation, plugins, the settings, the dashboards |
 | `keys` | A publisher of its own whose models have UUID keys and no `updated_at`, with its cache, workflows and batches in the database |
-| `generate.rs`, `conformance.rs` | `--generate` on real tables, and the HTTP cases |
+| `generate.rs`, `conformance.rs` | `make:halogen-resource` on real tables, and the HTTP cases |
 
 Most areas have an `api.rs` and an `mcp.rs` for what the HTTP API and the MCP server reach of them. Each includes `tests/support/mod.rs`, with `forge()`, `anvil()`, `staff(role)`, the `Masthead` of every role, `draft`, `new_post` and the query counter `Queries`.
 
