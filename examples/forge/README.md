@@ -180,7 +180,7 @@ npx playwright test
 - To test a Forge that already runs, set `BASE_URL`, and `SERVER_LOG` to the file that holds its stderr. It needs a fresh seed. The server rendering scenarios don't run then.
 - `npm run trace` measures the dashboard, the posts list and a post's form on a seed of its own, with and without server rendering. It needs no Docker, and writes `test-results/trace-<language>.json`.
 
-A pull request that changes what the Rust Forge sends to the browser runs the scenarios in Chromium. The night runs them on every Forge, with WebKit and the trace.
+A pull request that changes what the Rust Forge sends to the browser runs the scenarios in Chromium, with the renderers that its paths pick. The night runs them on every Forge with every renderer, with the trace, and the layout's in WebKit too.
 
 ## Coverage map
 

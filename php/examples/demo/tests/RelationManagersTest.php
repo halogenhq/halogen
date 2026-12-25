@@ -37,7 +37,6 @@ use Halogen\Action\DetachBulkAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Status;
-use Halogen\Testing\PanelTester;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -46,11 +45,6 @@ use Tests\TestCase;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
-
-function forge(TestCase $test): PanelTester
-{
-    return $test->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail());
-}
 
 it("lists a meetup's agenda in its order on the View page alone, each slot read-only", function () {
     actAs(Role::Editor);

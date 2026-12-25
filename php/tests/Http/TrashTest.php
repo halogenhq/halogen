@@ -21,16 +21,12 @@ use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\AssertionFailedError;
-use Symfony\Component\HttpFoundation\Response;
 
-use function Pest\Laravel\actingAs;
 use function Pest\Laravel\delete;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
@@ -38,75 +34,6 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\travel;
 
 uses(AcademyTestCase::class);
-
-/** Signs a user of both publications in, on the page of the first. */
-function academy(string $role = 'editor'): Publication
-{
-    [$forge, $anvil] = [publication('forge'), publication('anvil')];
-    $editor = editor($forge, $anvil);
-    $editor->update(['role' => $role]);
-    actingAs($editor);
-
-    return $forge;
-}
-
-/** @param array<string, mixed> $attributes */
-function course(Publication $publication, string $title = 'Rust', array $attributes = []): Course
-{
-    return Course::query()->create(['publication_id' => $publication->id, 'title' => $title, ...$attributes]);
-}
-
-function trashed(Publication $publication, string $title = 'Rust'): Course
-{
-    $course = course($publication, $title);
-    $course->delete();
-
-    return $course;
-}
-
-function become(string $role): void
-{
-    DB::table('users')->update(['role' => $role]);
-    app('auth')->guard()->user()?->refresh();
-}
-
-/**
- * @param  array<string, mixed>  $input
- * @return TestResponse<Response>
- */
-function teach(string $path, array $input = [], string $method = 'post'): TestResponse
-{
-    return from('/academy/forge/courses')->json($method, "/academy/forge/{$path}", $input, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('academy')]);
-}
-
-/** @return array<string, mixed> */
-function courses(string $query = ''): array
-{
-    return wire(propsOf(get("/academy/forge/courses{$query}"), 'ResourcesIndexProps'));
-}
-
-/** @return list<string> */
-function coursesOf(string $query = ''): array
-{
-    /** @var list<string> */
-    return data_get(courses($query), 'records.data.*.title');
-}
-
-/** @param Closure(Columns<Course>): Table $table */
-function tableOfCourses(Closure $table): void
-{
-    CourseResource::$table = $table;
-}
-
-/** The URL of the only action in the only toast. */
-function offeredByToast(string $name, bool $stays = true): string
-{
-    $toast = toasted();
-    expect(data_get($toast, 'duration'))->toBe($stays ? 'persistent' : null)->and(data_get($toast, 'actions.0.name'))->toBe($name)->and(data_get($toast, 'actions.0.close'))->toBeTrue();
-
-    /** @var string */
-    return data_get($toast, 'actions.0.runUrl');
-}
 
 it('leaves the deleted records out of the list until its filter asks for them', function () {
     $forge = academy('chief');

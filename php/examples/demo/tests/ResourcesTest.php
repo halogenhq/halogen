@@ -29,11 +29,6 @@ use function Pest\Laravel\postJson;
 
 const SCHEMAS = __DIR__.'/../../../../examples/forge/schemas';
 
-function persona(Role $role): User
-{
-    return User::query()->where('role', $role)->oldest('id')->firstOrFail();
-}
-
 it('boots with columns that its tables have', function () {
     TestCase::assertPanelBoots();
 });

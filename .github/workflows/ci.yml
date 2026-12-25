@@ -1,7 +1,8 @@
 name: ci
 
 # A pull request, and a push to main, run the jobs of the areas that they change. A push to a line such as release/0.6
-# runs them all, and so does nightly.yml, which calls this file. `ci` is the only required check (D97).
+# runs them all, and so does nightly.yml, which calls this file. The browser suite runs on a pull request here, and each
+# night. `ci` is the only required check (D97).
 
 on:
   pull_request:
@@ -27,8 +28,9 @@ jobs:
     env:
       ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     outputs:
-      # Every job but the browser suite, which nightly.yml runs whole, where no paths decide.
+      # Every job where no paths decide.
       jobs: ${{ steps.paths.outputs.changes || '["copies", "frontend", "rust-lint", "rust-test", "go-lint", "go-test", "php-lint", "php-test", "docs"]' }}
+      renderers: ${{ steps.renderers.outputs.changes || '[]' }}
     steps:
       - if: env.ON_MAIN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,18 +116,38 @@ jobs:
               - 'packages/*/package.json'
               - 'scripts/**'
               - 'package-lock.json'
-            # What the browser gets from the Rust Forge, the one that a pull request starts.
-            browser:
-              - *workflow
-              - 'contract/**'
-              - 'conformance/browser/**'
-              - 'examples/forge/**'
-              - 'packages/**'
-              - 'package-lock.json'
+      # The renderers that the browser suite draws the Rust Forge with. A filter has the name of its renderer, and React
+      # stands for them all where the change is in none.
+      - id: renderers
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            react:
+              - &every
+                - '.github/workflows/{ci,browser}.yml'
+                - '.github/actions/**'
+                - 'contract/**'
+                - 'conformance/browser/**'
+                - 'packages/core/**'
+                - 'package-lock.json'
+              - 'packages/react/**'
+              - 'examples/forge/!(frontend)/**'
+              - 'examples/forge/frontend/{*,react/**}'
               - 'rust/examples/demo/{database,plugins,public,resources,src,themes}/**'
               - 'rust/halogen/src/http/**'
               - 'rust/halogen/src/csp.rs'
-              - 'rust/halogen-*/**'
+              - 'rust/halogen-{macros,react,schema}/**'
+            vue:
+              - *every
+              - 'packages/vue/**'
+              - 'examples/forge/frontend/vue/**'
+              - 'rust/halogen-vue/**'
+            svelte:
+              - *every
+              - 'packages/svelte/**'
+              - 'examples/forge/frontend/svelte/**'
+              - 'rust/halogen-svelte/**'
 
   # The bundle, the catalogs, the stubs and the docs that every backend's tests embed, built from this commit.
   copies:
@@ -270,7 +292,7 @@ jobs:
       matrix:
         include:
           - name: the crates
-            packages: --workspace --exclude halogen-demo --exclude halogen-shop*
+            packages: --workspace --exclude halogen-demo --exclude halogen-shop* --features halogen/dev-mcp,halogen/search
           - name: Shop
             packages: -p halogen-shop
           - name: The Forge
@@ -305,9 +327,6 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      # The compile-fail cases expect the errors of the default features, which leave these two out.
-      - if: ${{ !cancelled() && matrix.name == 'the crates' }}
-        run: cargo nextest run -p halogen --lib --test search_engine --features dev-mcp,search --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() && matrix.name == 'the crates' }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Together Shop's docs crates outgrow the runner. The previews' crate reads the others, so it runs last.
@@ -480,15 +499,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-php
-      - run: vendor/bin/pest
+      # Pest alone leaves the processes on one database where Testbench is installed, as it is beside the package and Shop.
+      - run: vendor/bin/testbench package:test --parallel
         working-directory: php
       - name: The Forge
         if: ${{ !cancelled() }}
-        run: vendor/bin/pest
+        run: vendor/bin/pest --parallel
         working-directory: php/examples/demo
       - name: Shop
         if: ${{ !cancelled() }}
-        run: vendor/bin/pest
+        run: php artisan test --parallel
         working-directory: php/examples/shop
       # A process for each, since Laravel migrates once in a process and the plugins' tables differ.
       - name: The plugins
@@ -528,12 +548,13 @@ jobs:
 
   browser:
     needs: [changes, copies]
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'browser')
+    if: needs.changes.outputs.renderers != '[]'
     permissions:
       contents: read
     uses: ./.github/workflows/browser.yml
     with:
       languages: '["rust"]'
+      renderers: ${{ needs.changes.outputs.renderers }}
 
   ci:
     if: always()
