@@ -1,3 +1,3 @@
 kind: Added
-body: 'In Rust, `enum_labels`, `enum_colors` and `enum_icons` read the labels, colors and icons of a column''s enum: `TextColumn::new(Order::status).badge().enum_labels().enum_colors()`. `TextColumn` takes the first two, `IconColumn`, `TextEntry` and `IconEntry` take all three, and `ToggleButtons` takes the last two beside `enum_options`.'
+body: 'In Rust, `enum_labels`, `enum_colors` and `enum_icons` read the labels, colors and icons of a column''s enum: `TextColumn::new(Order::status).badge().enum_labels().enum_colors()`. `TextColumn`, `IconColumn`, `TextEntry` and `IconEntry` take all three, and `ToggleButtons` takes the last two beside `enum_options`.'
 time: 2026-12-26T09:00:00.000000+07:00
