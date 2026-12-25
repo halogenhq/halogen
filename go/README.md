@@ -27,16 +27,20 @@ func Products() *Resource[models.Product] {
 			ViewAny: policies.ViewAnyProducts, Create: policies.CreateProduct,
 			Update: policies.UpdateProduct, Delete: policies.DeleteProduct,
 		}).
-		Form(func(p *models.Product) *form.Form {
-			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
-		}).
-		Table(func(p *models.Product) *table.Table {
-			return table.New(table.NewTextColumn(&p.Name).Sortable().Searchable())
-		})
+		Form(productForm).
+		Table(productTable)
+}
+
+func productForm(p *models.Product) *form.Form {
+	return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
+}
+
+func productTable(p *models.Product) *table.Table {
+	return table.New(table.NewTextColumn(&p.Name).Sortable().Searchable())
 }
 ```
 
-Every field and column is a pointer to a field of your model, so a wrong name doesn't compile. The policy decides who can open the list and who can save. `panels`, `Resource` and `Policy` are the panel's own names for your user type, as in [Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/panel.go).
+A field or a column points to a field of your model, so a wrong name doesn't compile. A column of a relationship is a name, as in `table.NewRelationshipTextColumn(&p.Category, "name")`, which the panel checks when it starts. The policy decides who can open the list and who can save. `panels`, `Resource` and `Policy` are the panel's own names for your user type, as in [Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/panel.go).
 
 The [quickstart](https://halogenhq.dev/go/docs/0.x/getting-started/quickstart) builds a whole resource, with a test. Each field and column has a page under [Forms](https://halogenhq.dev/go/docs/0.x/forms) and [Tables](https://halogenhq.dev/go/docs/0.x/tables).
 

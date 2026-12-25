@@ -18,7 +18,7 @@ Define the fields in your resource's `form` method. Pass each field the column i
 :::
 
 :::go
-Define the fields in your resource's `Form` callback. It receives a probe, an empty model whose fields you point to. Pass each field a pointer to the model field it writes, then give `form.New` the fields in the order they should appear. The `panels` variable comes from your `panel.go`:
+Define the fields in a function and pass its name to your resource's `Form` method. The function receives a probe, an empty model whose fields you point to. Pass each field a pointer to the model field it writes, then give `form.New` the fields in the order they should appear. The `panels` variable comes from your `panel.go`:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/index/mod.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer form showing Ethan Carter’s details, with an asterisk beside Name, Email and Country."'}
@@ -96,6 +96,10 @@ Start from the value you want to save:
 - For a list, use a [tags input](tags-input.md), a [key-value field](key-value.md), a [repeater](repeater.md) or a [builder](builder.md).
 
 ## Arranging the form
+
+:::go
+If your form has more than ten fields, write a function for each section. The function takes the probe and returns the section, as in `func pricing(p *models.Product) *form.Section`. The form then lists them, as in `form.New(details(p), pricing(p), sale(p))`.
+:::
 
 You may arrange fields in [columns and groups](layout.md), or split a long form into [sections, tabs or steps](sections.md). If your team may leave a form unfinished, see [drafts and autosave](drafts-and-autosave.md).
 

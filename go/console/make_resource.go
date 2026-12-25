@@ -111,6 +111,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 		"Module":   module,
 		"Model":    modelName,
 		"Function": function,
+		"Var":      str.Camel(modelName),
 		"Label":    labels.Model,
 		"Plural":   labels.Plural,
 		"Slug":     labels.Slug,
