@@ -138,7 +138,7 @@ type Tab struct {
 	components []Component
 }
 
-// NewTab returns a tab whose text is label,, and whose key in the tab query
+// NewTab returns a tab whose text is label, and whose key in the tab query
 // string is the slug of its words in en.
 func NewTab[T i18n.Words](label T) *Tab {
 	words, key := messages.WordsOf(label)

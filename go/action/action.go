@@ -5,6 +5,20 @@
 //
 // An action's ID comes from its type's name by the contract's naming rule,
 // Publish's "publish", unless its definition names one.
+//
+// The actions, by where they run:
+//
+//   - On one record: [NewRecordAction], beside [NewViewAction], [NewEditAction], [NewReplicateAction],
+//     [NewDeleteAction], [NewRestoreAction] and [NewForceDeleteAction].
+//   - On the selected records: [NewBulkAction] and [NewBulkCollectionAction], beside [NewDeleteBulkAction],
+//     [NewRestoreBulkAction], [NewForceDeleteBulkAction] and [NewExportBulkAction].
+//   - On a resource: [NewResourceAction], beside [NewCreateAction], [NewExportAction] and [NewImportAction].
+//   - On a page: [NewPageAction].
+//   - On a relation: [NewAttachAction], [NewDetachAction], [NewAssociateAction], [NewDissociateAction],
+//     [NewDetachBulkAction] and [NewDissociateBulkAction].
+//   - In a form: [NewFormAction] and [NewSaveSectionAction].
+//   - In the browser alone: [NewURLAction], [NewResourceURLAction], [NewSetClientAction] and [NewCopyClientAction].
+//   - In a menu: [NewActionGroup].
 package action
 
 import (

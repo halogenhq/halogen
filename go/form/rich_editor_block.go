@@ -35,7 +35,7 @@ type CustomBlock[C any] struct {
 }
 
 // NewCustomBlock returns the block that the content stores as id, labelled
-// label,, in the custom blocks tool and its modal, whose form build lays out
+// label, in the custom blocks tool and its modal, whose form build lays out
 // over a probe of its config for each request, so its options can come from
 // the database. The form takes a form's own fields, which neither upload
 // files, choose a model's records, follow other fields nor have a policy.

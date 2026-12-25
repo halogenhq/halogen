@@ -46,7 +46,7 @@ type Cluster struct {
 	sort                              *int64
 }
 
-// NewCluster returns the cluster titled title,, at the slug that the naming
+// NewCluster returns the cluster titled title, at the slug that the naming
 // rule gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{site: callsite.Here()}

@@ -2,6 +2,22 @@
 // columns. Each column takes a pointer to a field of the probe that the
 // resource's table function receives, such as table.NewTextColumn(&p.Name),
 // which the panel resolves to the column when it registers.
+//
+// The columns and what goes with them, by what they are for:
+//
+//   - Text, numbers and dates: [NewTextColumn], and [NewComputedTextColumn] for what no column holds.
+//   - Icons, images and colors: [NewIconColumn], [NewImageColumn] and [NewColorColumn].
+//   - Progress and trends: [NewProgressColumn] and [NewSparklineColumn].
+//   - Editing in the list: [NewTextInputColumn], [NewSelectColumn], [NewToggleColumn] and [NewCheckboxColumn].
+//   - Relations: [NewRelationshipTextColumn], [NewCountTextColumn], [NewExistsIconColumn], [NewSumTextColumn] and
+//     [NewAvgTextColumn].
+//   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
+//     [NewTrashedFilter], [NewQueryFilter] and [NewQueryBuilder].
+//   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup], [NewDateGroup] and
+//     [NewRelationshipGroup].
+//   - Summaries: [NewSum], [NewAverage], [NewCount] and [NewRange].
+//   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].
+//   - Of the application's own: [NewCustomColumn] and [NewCustomFilter].
 package table
 
 import (

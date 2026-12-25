@@ -432,7 +432,7 @@ type Indicator struct {
 	field     any
 }
 
-// NewIndicator returns a chip that says label,, and which the user can't
+// NewIndicator returns a chip that says label, and which the user can't
 // remove on its own.
 func NewIndicator[T i18n.Words](label T) *Indicator {
 	return &Indicator{label: i18n.LabelOf(label)}

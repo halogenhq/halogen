@@ -3,6 +3,27 @@
 // that the resource's form function receives, such as
 // form.NewTextInput(&p.Name), which the panel resolves to the column when it
 // registers.
+//
+// The fields and layouts, by what they are for:
+//
+//   - Text: [NewTextInput], [NewTextarea], [NewPhoneInput], [NewOneTimeCodeInput], [NewRichEditor],
+//     [NewMarkdownEditor], [NewCodeEditor] and [NewSecret].
+//   - Choices: [NewSelect], [NewRadio], [NewToggleButtons], [NewCheckboxList], [NewTagsInput], [NewTreeSelect],
+//     [NewCountrySelect], [NewCurrencySelect], [NewLanguageSelect] and [NewTimeZoneSelect].
+//   - On or off: [NewToggle] and [NewCheckbox].
+//   - Dates and times: [NewDatePicker], [NewDateTimePicker], [NewTimePicker] and [NewDateRangePicker].
+//   - Files: [NewFileUpload].
+//   - Relations: [Select.Relationship], [NewBelongsToManySelect], [NewBelongsToManyCheckboxList],
+//     [NewMorphToSelect], [NewHasManyRepeater] and [NewBelongsToManyRepeater].
+//   - Lists and objects: [NewRepeater], [NewBuilder] and [NewKeyValue].
+//   - Numbers, colors and icons: [NewTextInput] over a number column, [NewSlider], [NewColorPicker] and
+//     [NewIconPicker].
+//   - Layout: [NewSection], [NewGrid], [NewFlex], [NewGroup], [NewFieldset], [NewFusedGroup], [NewTabs] and
+//     [NewWizard].
+//   - Content: [NewText], [NewCallout], [NewImage], [NewIcon] and [NewEmptyState].
+//   - Of the application's own: [NewCustomField] and [NewCustomLayout].
+//
+// A value that the user doesn't see is a [NewHidden].
 package form
 
 import (

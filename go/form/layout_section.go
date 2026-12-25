@@ -42,7 +42,7 @@ type Section struct {
 	components       []Component
 }
 
-// NewSection returns a section headed by heading,:
+// NewSection returns a section headed by heading:
 //
 //	form.NewSection("Publishing").Schema(form.NewToggle(&p.Published))
 func NewSection[T i18n.Words](heading T) *Section {

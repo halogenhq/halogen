@@ -1098,7 +1098,7 @@ type RelationGroup struct {
 	managers []RelationManagerItem
 }
 
-// NewRelationGroup returns a tab that says label,, named for its words in en
+// NewRelationGroup returns a tab that says label, named for its words in en
 // in kebab case by the contract's naming rule, as "Writing work" is
 // writing-work, holding managers.
 func NewRelationGroup[T i18n.Words](label T, managers ...RelationManagerItem) *RelationGroup {

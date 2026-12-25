@@ -127,7 +127,7 @@ func (c *Context[U, F]) ChartFilter[V Option[T], T i18n.Words](options ...V) V {
 }
 
 // Option is an option of a chart's filter: a constant of an enum type, whose
-// text is the value that the query string carries, and its label,.
+// text is the value that the query string carries, and its label.
 type Option[T i18n.Words] interface {
 	comparable
 	Label() T

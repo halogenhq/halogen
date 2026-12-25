@@ -32,7 +32,7 @@ type URLAction[M any] struct {
 	labelText string
 }
 
-// NewURLAction returns an action labelled label,, that opens a URL of a record of M, which URLFunc gives:
+// NewURLAction returns an action labelled label, that opens a URL of a record of M, which URLFunc gives:
 //
 //	action.NewURLAction[models.Post]("Open original").URLFunc(func(_ context.Context, p *models.Post) (string, error) {
 //		return p.CanonicalURL, nil

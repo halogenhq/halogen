@@ -139,7 +139,7 @@ type Step struct {
 	afterValidation func(ctx context.Context, state *State) error
 }
 
-// NewStep returns a step named label,, and whose key in the step query string
+// NewStep returns a step named label, and whose key in the step query string
 // is the slug of its words in en.
 func NewStep[T i18n.Words](label T) *Step {
 	words, key := messages.WordsOf(label)

@@ -33,7 +33,7 @@ type Callout struct {
 	footerActions  []Action
 }
 
-// NewCallout returns a notice headed by heading,:
+// NewCallout returns a notice headed by heading:
 //
 //	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
@@ -202,7 +202,7 @@ type Text struct {
 	color   schema.Color
 }
 
-// NewText returns a line of content,.
+// NewText returns a line of content.
 func NewText[T i18n.Words](content T) *Text {
 	words, key := messages.WordsOf(content)
 	t := &Text{content: words}
