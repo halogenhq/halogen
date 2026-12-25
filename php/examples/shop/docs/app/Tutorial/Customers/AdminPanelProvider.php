@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Tutorial\Customers;
 
+// #region getting-started/tutorial-orders/customers-4
 use App\Admin\CategoryResource;
 use App\Admin\CustomerResource;
 use App\Admin\Dashboards\ShopDashboard;
@@ -22,8 +23,12 @@ class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('open-admin')
+            ->brandName('Shop')
+            ->brandLogo('/logo.svg')
+            ->darkModeBrandLogo('/logo-dark.svg')
+            ->brandLogoHeight('1.75rem')
+            ->favicon('/favicon.svg')
             ->pages([ShopDashboard::class])
-            // #region getting-started/tutorial-orders/customers-4
             ->navigationGroups([
                 NavigationGroup::make('Sales')->icon(Icon::ShoppingCart),
                 NavigationGroup::make('Catalog')->icon(Icon::Store),
@@ -33,8 +38,7 @@ class AdminPanelProvider extends PanelProvider
                 CustomerResource::class,
                 ProductResource::class,
                 CategoryResource::class,
-            ])
-            // #endregion getting-started/tutorial-orders/customers-4
-            ->favicon('/favicon.svg');
+            ]);
     }
 }
+// #endregion getting-started/tutorial-orders/customers-4

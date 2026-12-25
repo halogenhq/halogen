@@ -19,9 +19,9 @@ A file upload lets your team drop a file on the form or browse for one. You may 
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs" preview="A Manual field holding aria-manual.pdf, with a button to replace it."'}
 
-::include[../../go/examples/shop/docs/forms/file-upload/admin/products.go#forms/file-upload/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/file-upload/admin/resource.go#forms/file-upload/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/FileUpload/ProductResource.php#forms/file-upload/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The column holds the file's path. The file itself goes to one of your application's [disks](#choosing-where-files-go).
 

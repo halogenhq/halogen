@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\CouponResource;
 use App\Admin\CustomerResource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
@@ -66,7 +67,7 @@ beforeEach(function () {
     Gate::policy(Customer::class, Policies\CustomerPolicy::class);
     Gate::policy(Order::class, Policies\OrderPolicy::class);
     Gate::policy(Product::class, Policies\ProductPolicy::class);
-    Gate::policy(Docs\Models\Customer::class, Trash\CustomerPolicy::class);
+    Gate::policy(Trash\Customer::class, Trash\CustomerPolicy::class);
     Gate::policy(Docs\Models\Product::class, Trash\ProductPolicy::class);
     Gate::policy(ProductPhoto::class, ProductPhotoPolicy::class);
     Gate::policy(User::class, Policies\UserPolicy::class);
@@ -127,7 +128,7 @@ it('declares what a panel can serve', function (string $class) {
 
 it('declares what a panel with stores can serve', function () {
     app(Declarations::class)->checkWithSchema([
-        new Tenancy\CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
+        new CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
     ], Store::class);
 
     expect((new Tenancy\AdminPanelProvider(app()))->panel()->definition()->tenant)->toBe(Store::class);

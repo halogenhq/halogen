@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Docs\Relations\Terms;
 
 use App\Models\Product;
-use Docs\Models\Supplier;
-use Docs\Models\Supply;
+use App\Models\Supplier;
+use App\Models\Supply;
 use Halogen\Action\AttachAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\EditAction;

@@ -24,7 +24,7 @@ For example, this row menu lets your team read an order in a side sheet, edit it
 
 ::include[../../go/examples/shop/docs/actions/reference/builtinactions/orders.go#actions/reference/built-in-actions-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/actions/placements.php#actions/reference/built-in-actions-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Actions/BuiltIn/OrderResource.php#actions/reference/built-in-actions-1]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Choosing a built-in action [#built-in-actions]
 

@@ -5,6 +5,7 @@ mod common;
 use std::process::ExitCode;
 
 use common::{Scene, form_scene, resource_page_scene_beside, run, seen_form_scene};
+use halogen::ResourceHooks;
 use halogen::form::Form;
 
 fn main() -> ExitCode {
@@ -15,7 +16,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "forms/repeater/1",
-            form_scene(forms_rich_fields::repeater::usage::form(Form::new())),
+            form_scene(forms_rich_fields::repeater::usage::CustomerResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/repeater/columns",
@@ -323,7 +326,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/date-time-picker/1",
-            form_scene(forms_fields::date_time_picker::usage::form(Form::new())),
+            form_scene(forms_fields::date_time_picker::usage::OrderResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/date-time-picker/3",
@@ -645,7 +650,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/file-upload/1",
-            form_scene(forms_rich_fields::file_upload::usage::form(Form::new())),
+            form_scene(
+                forms_rich_fields::file_upload::usage::ProductResource::form(Form::new()),
+            ),
         ),
         (
             "forms/file-upload/list",
@@ -1101,7 +1108,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/select/3",
-            form_scene(forms_fields::select::options_1::form(Form::new())),
+            form_scene(forms_fields::select::options_1::OrderResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/select/4",
@@ -1231,7 +1240,9 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/text-input/1",
-            form_scene(forms_fields::text_input::usage::form(Form::new())),
+            form_scene(forms_fields::text_input::usage::CustomerResource::form(
+                Form::new(),
+            )),
         ),
         (
             "forms/text-input/7",

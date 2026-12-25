@@ -15,9 +15,9 @@ To let your team sort a table by a column, use :rust[`sortable`]:go[`Sortable`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 with an arrow beside Total, running from $378.00 down to $64.50."'}
 
-::include[../../go/examples/shop/docs/tables/search/sort/admin/sorts.go#tables/search/sort-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/search/sort/admin/resource.go#tables/search/sort-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/sort-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Sorting/OrderResource.php#tables/search/sort-1]{meta='title="app/Admin/OrderResource.php"'}
 
 If several records share a value, your team may hold `Shift` and click another heading to break the tie. They may sort by up to five columns at once.
 

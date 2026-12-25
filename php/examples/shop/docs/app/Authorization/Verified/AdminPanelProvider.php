@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Docs\Authorization\Verified;
 
-use App\Models\User;
 // #region users-and-access/authorization/4
-use Docs\Authorization\Named\ProductResource;
+use App\Admin\ProductResource;
+use App\Models\User;
 use Halogen\Authorization\PolicyAbility;
 use Halogen\Panel;
 use Halogen\PanelProvider;
