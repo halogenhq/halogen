@@ -51,9 +51,8 @@ function panelProblems(Panel $panel): array
 {
     $definition = $panel->definition();
     $resources = PanelResources::build($definition, app());
-    $modules = new AssetModules($definition);
     try {
-        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, hasBell: $definition->notifications->isStored);
+        app(Declarations::class)->check($resources, $definition, [...NavigationProblems::of($definition, $resources), ...(new AssetModules($definition))->problems()]);
     } catch (InvalidDeclarations $invalid) {
         return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\', 'Halogen\Tests\Fixtures\Dashboards\\'], '', $problem), $invalid->problems);
     }
@@ -193,7 +192,7 @@ it('lists what keeps an export and an import from their files', function () {
     $resources = PanelResources::build($definition, app());
     config(['filesystems.disks.public' => ['driver' => 'local', 'root' => storage_path('app/public'), 'url' => '/storage', 'visibility' => 'public']]);
 
-    expect(array_map(fn (string $problem): string => str_replace(BrokenOrderResource::class, '', $problem), array_slice(panelProblems($panel), 1)))->toBe([
+    expect(array_map(fn (string $problem): string => str_replace(BrokenOrderResource::class, '', $problem), panelProblems($panel)))->toBe([
         '::export(): two formats are [csv].',
         '::export(): two columns are [reference].',
         '::export(): [packer__password] would tell what '.Editor::class.' hides.',

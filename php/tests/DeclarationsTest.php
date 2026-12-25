@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Panel;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
@@ -515,7 +517,7 @@ it('reports what a field that chooses records cannot offer', function () {
             return Table::make([]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->check([$series, new IssueResource, new TagResource, new StaffResource, new ArticleResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$series, new IssueResource, new TagResource, new StaffResource, new ArticleResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Newsroom\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         'Select [issue.title] needs a BelongsToMany relation, and issue() is a BelongsTo.',
@@ -787,7 +789,7 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 });
 
 it('passes the lists and the editors whose items the models and the tables hold', function () {
-    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local')))->toBe([]);
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition())))->toBe([]);
 });
 
 it('reports what the items of a list cannot hold', function () {
@@ -880,7 +882,7 @@ it('reports what a layout over one related record cannot hold', function () {
             return Table::make([]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], filesDisk: 'local'));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
         "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
@@ -985,7 +987,7 @@ it('names what a relation manager can\'t relate, show or run', function () {
             return Table::make([TextColumn::make($issue->title)])->recordActions([DetachAction::make()]);
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace([$resource::class, 'Halogen\Tests\Fixtures\Faults\\', 'Halogen\Tests\Fixtures\Newsroom\\'], ['It', '', ''], $problem), $problems))->toBe([
         'It::table() recordActions: [detach] works on the records of a relation: place it in a relation manager.',
@@ -1024,7 +1026,7 @@ it('refuses a write that a button could not run, and a pause of no poll', functi
             return [];
         }
     };
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Publication::class));
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->tenant(Publication::class)->definition()));
 
     expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
         'It::table(): pollingToggle() needs a poll() to pause.',
@@ -1070,7 +1072,7 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
 it('refuses a file anywhere in the form of a relation manager', function () {
     Festival\BandFestivals::$attaches = true;
     try {
-        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local'));
+        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->databaseNotifications()->filesDisk('local')->definition()));
     } finally {
         Festival\BandFestivals::$attaches = false;
     }

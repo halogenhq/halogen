@@ -79,8 +79,7 @@ final readonly class PanelChecks
             ...$this->container->make(TranslationProblems::class, ['panel' => $panel])->problems($resources),
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
-        $settings = [$checked, $panel->tenant, $problems, $panel->renderer === null ? null : $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null];
-        $withSchema ? $this->declarations->checkWithSchema(...$settings) : $this->declarations->check(...[...$settings, $served]);
+        $withSchema ? $this->declarations->checkWithSchema($checked, $panel, $problems) : $this->declarations->check($checked, $panel, $problems, $served);
 
         return $this->declarations;
     }
