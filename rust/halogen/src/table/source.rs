@@ -15,6 +15,12 @@ use crate::schema;
 use crate::schema::props::TableSummaries;
 
 /// A row of a table that a [`TableSource`] fills, which `#[derive(halogen::Row)]` implements.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a row of a table",
+    label = "derive `halogen::Row` for it",
+    note = "add `#[derive(halogen::Row, serde::Serialize)]` to `{Self}` and `#[row(key)]` to the field that tells its \
+            rows apart"
+)]
 pub trait Row: Serialize + Send + Sync + 'static {
     /// The row type's declared name, its identifier, from which a schema page's table derives its
     /// labels by the contract's naming rule: `CrawlError` rows are "crawl errors".
@@ -69,6 +75,11 @@ impl<R, T: 'static> ModelColumn<R> for RowField<R, T> {
 /// The constants say what the source can do, and the panel fails to boot when the table claims
 /// more: a sortable column that [`SORTABLE`](Self::SORTABLE) doesn't name, a search without
 /// [`SEARCHABLE`](Self::SEARCHABLE), or a filter that [`FILTERABLE`](Self::FILTERABLE) doesn't name.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a source of a table's rows for a `{U}`",
+    label = "no `impl halogen::table::TableSource<{U}>` for this type",
+    note = "implement `halogen::table::TableSource<{U}>` for `{Self}` with its `Row` and the page of rows that it reads"
+)]
 pub trait TableSource<U>: Send + Sync + 'static {
     /// The rows that the source reads.
     type Row: Row;

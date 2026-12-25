@@ -137,6 +137,7 @@ pub trait ResourceHooks: ModelResource + Sized {
     /// Narrows every query of the resource to the records that `user`, or a guest with `None`,
     /// reaches, under the registration's `configuration`. A resource that no guest reaches returns
     /// [`reaches_nothing`](crate::reaches_nothing) for `None`. Every record by default.
+    #[doc(alias = "get_eloquent_query")]
     fn query(
         query: Builder<Self::Model>,
         user: Option<&Self::User>,
@@ -182,6 +183,7 @@ pub trait ResourceHooks: ModelResource + Sized {
     }
 
     /// The relation managers under the record's form, as tabs. None by default.
+    #[doc(alias = "get_relations")]
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers
     }

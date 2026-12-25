@@ -45,6 +45,11 @@ pub struct Translation {
 /// package. Each method takes its locale, since laravel-rust keeps none of its own, and the record,
 /// a record of the resource's model, so that the package runs the model's own mutator, accessor and
 /// fallback, and dispatches its events.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a translation driver",
+    label = "no `impl halogen::form::TranslationDriver` for this type",
+    note = "implement `halogen::form::TranslationDriver` for `{Self}`, or pass the driver of a translations plugin"
+)]
 pub trait TranslationDriver: Send + Sync + 'static {
     /// Whether `column` of the model `model` holds translations, which the boot asks of each
     /// translatable field.

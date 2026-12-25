@@ -62,6 +62,11 @@ use crate::schema::{self, Icon, Operation};
 /// columns, and a config that doesn't decode into it is dropped from the content. The form takes a
 /// form's own fields, without a file upload, a relationship or `unique`, and is built for each
 /// request, so its options can come from the database.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a custom block of a rich editor",
+    label = "no `impl halogen::rich_content::CustomBlock` for this type",
+    note = "implement `halogen::rich_content::CustomBlock` for `{Self}` with its `ID`, `label` and form"
+)]
 pub trait CustomBlock: Input + Sync {
     /// What the content stores as the block's type, unique among an editor's blocks.
     const ID: &'static str;

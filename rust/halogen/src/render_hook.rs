@@ -27,6 +27,12 @@ pub use crate::schema::RenderHook;
 ///
 /// panel.render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: 301 })
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the component of a render hook",
+    label = "no `impl halogen::HookComponent` for this type",
+    note = "implement `halogen::HookComponent` for `{Self}` with the `COMPONENT` that your asset module registers and \
+            its `Props`"
+)]
 pub trait HookComponent: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;

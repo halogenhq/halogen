@@ -23,6 +23,11 @@ use crate::schema::{Color, Icon};
 ///     Published,
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no label",
+    label = "derive `halogen::HasLabel` for it",
+    note = "add `#[derive(halogen::HasLabel)]` to `{Self}`, and `#[label(\"..\")]` to a variant to word it yourself"
+)]
 pub trait HasLabel {
     /// What shows for the value, whose [`text`](Label::text) reads in the
     /// request's locale.
@@ -73,8 +78,14 @@ pub trait HasOptions: HasLabel + Clone + Sized + 'static {
 /// ```
 ///
 /// Rust has no specialization that would let a builder find out on its own whether a column's type
-/// has colors, so the enum lists them, and every builder that colors values takes the list: a
-/// badge's or an icon's [`colors`](crate::table::TextColumn::colors), and a toggle button's.
+/// has colors, so a badge, an icon or a toggle button takes them with
+/// [`enum_colors`](crate::table::TextColumn::enum_colors).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no colors",
+    label = "derive `halogen::HasColor` for it",
+    note = "add `#[derive(halogen::HasColor)]` to `{Self}` and `#[color(..)]` to each variant, such as \
+            `#[color(Success)]`"
+)]
 pub trait HasColor {
     /// The value's color.
     fn color(&self) -> Color;
@@ -93,8 +104,13 @@ pub trait HasColor {
 
 /// A value with an icon, such as an enum's variant that shows as an icon. `#[derive(HasIcon)]` gives
 /// each variant of a unit-only enum its `#[icon(..)]`, an [`Icon`] variant, which
-/// [`icons`](Self::icons) lists for an icon column, an icon entry and toggle buttons (see
-/// [`HasColor`]).
+/// an icon column, an icon entry and toggle buttons take with `enum_icons()` (see [`HasColor`]).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no icons",
+    label = "derive `halogen::HasIcon` for it",
+    note = "add `#[derive(halogen::HasIcon)]` to `{Self}` and `#[icon(..)]` to each variant, such as \
+            `#[icon(CircleCheck)]`"
+)]
 pub trait HasIcon {
     /// The value's icon.
     fn icon(&self) -> Icon;

@@ -111,6 +111,12 @@ pub trait Widget: WidgetName + Send + Sync + 'static {
 /// What a [`Widget`] shows, which names the component that renders it. The trait is sealed:
 /// Halogen renders a stats overview, a chart or a resource's table itself, and a host's
 /// [`CustomWidget`](super::CustomWidget) through its asset module.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't the content of a widget",
+    label = "no `impl halogen::widgets::CustomWidget` for this type",
+    note = "use a built-in content, such as `StatsOverviewWidget` or `ChartWidget`, or implement \
+            `halogen::widgets::CustomWidget` for `{Self}`, the props of your component"
+)]
 pub trait WidgetContent: sealed::Sealed + Send + 'static {
     /// The component that renders it.
     const COMPONENT: &'static str;
