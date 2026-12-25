@@ -50,7 +50,7 @@ import { LabelsInside } from '@/components/fields/field-label';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { ZoneContext } from '@/components/fields/zone-context';
-import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
+import { chunks, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
     HostField,
@@ -119,7 +119,7 @@ const formColumns: ResponsiveCount = { default: 1, md: 2 };
 const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
-const EntryView = lazyExport(entryChunk, 'EntryView');
+const EntryView = lazyExport(chunks.entry, 'EntryView');
 // The assistant's suggestion for a field, which only a form that got one loads.
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.

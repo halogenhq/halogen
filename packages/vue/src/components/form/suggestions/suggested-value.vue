@@ -1,8 +1,8 @@
 <script lang="ts">
-import { valueChunk } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { lazyPart } from '@/lib/lazy';
 
-const FieldValue = lazyPart(valueChunk);
+const FieldValue = lazyPart(chunks.value);
 const AnswerText = lazyPart(() => import('@/components/entries/rich-text/answer-text.vue'));
 </script>
 

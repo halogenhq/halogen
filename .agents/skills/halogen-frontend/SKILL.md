@@ -64,6 +64,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
 | `components.ts`, `custom.ts`, `elements.ts`, `host-form.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, the props that a host's component or element gets, and the form that it reads and writes |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
+| `page-parts.ts` | Which chunks start early, of the renderer's own `import()` maps: a page's by its props (`pageStarter`) and a form's by its components (`startControls`) |
 | `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
@@ -344,7 +345,7 @@ Each renderer's `vite.config.ts` builds `dist/panel`, served under `/vendor/halo
 |---|---|
 | The entry, the page and its layout | With the document: both backends write a `modulepreload` for each chunk of their static closure |
 | The panel's other pages | When the browser is idle, by the document's `prefetch` links |
-| The controls, charts and tables that the props name, a screen's chart and table, a record's discussion button, and the links to its neighbours where a list led to it | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
+| The controls, charts and tables that the props name, a screen's chart and table, a record's discussion button, and the links to its neighbours where a list led to it | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. Core's `pageStarter` picks them from the renderer's `chunks`, there and in `form/form-chunks.ts` |
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
 | The assistant | With the intent: its button's pointer down or focus, its shortcut, or the palette's item |
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |

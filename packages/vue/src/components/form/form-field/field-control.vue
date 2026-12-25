@@ -6,13 +6,13 @@ import RadioField from '@/components/fields/radio.vue';
 import TextInputField from '@/components/fields/text-input.vue';
 import TextareaField from '@/components/fields/textarea.vue';
 import { ToggleField } from '@/components/fields/toggle';
-import { chunks, valueChunk } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { lazyPart } from '@/lib/lazy';
 import type { BuiltinControl } from './context';
 import FileUploadControl from './file-upload-control.vue';
 import SelectControl from './select-control.vue';
 
-const FieldValue = lazyPart(valueChunk);
+const FieldValue = lazyPart(chunks.value);
 
 const CONTROLS: Record<BuiltinControl['component'], Component> = {
     TextInput: TextInputField,

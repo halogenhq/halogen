@@ -6,13 +6,13 @@
     import TextInputField from '@/components/fields/text-input.svelte';
     import TextareaField from '@/components/fields/textarea.svelte';
     import { ToggleField } from '@/components/fields/toggle';
-    import { chunks, valueChunk } from '@/components/form/form-chunks';
+    import { chunks } from '@/components/form/form-chunks';
     import { lazyPart } from '@/lib/lazy';
     import type { BuiltinControl } from './context';
     import FileUploadControl from './file-upload-control.svelte';
     import SelectControl from './select-control.svelte';
 
-    const FieldValue = lazyPart(valueChunk, 'FieldValue');
+    const FieldValue = lazyPart(chunks.value, 'FieldValue');
 
     const CONTROLS: Record<BuiltinControl['component'], Component<any>> = {
         TextInput: TextInputField,

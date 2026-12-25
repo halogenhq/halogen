@@ -38,7 +38,7 @@ import * as radio from '@/components/fields/radio';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
-import { chunks, valueChunk } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { ControlPlaceholder, FramedPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
@@ -111,7 +111,7 @@ const BuilderField = lazyExport(chunks.Builder, 'BuilderField');
 const RichEditorField = lazyExport(chunks.RichEditor, 'RichEditorField');
 const MarkdownEditorField = lazyExport(chunks.MarkdownEditor, 'MarkdownEditorField');
 const CodeEditorField = lazyExport(chunks.CodeEditor, 'CodeEditorField');
-const FieldValue = lazyExport(valueChunk, 'FieldValue');
+const FieldValue = lazyExport(chunks.value, 'FieldValue');
 
 // Each end is a field of the store, which writes its own column and shows its own error.
 export function RangeField({ component, context }: { component: DateRangePicker; context: FormContext }) {
