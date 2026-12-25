@@ -108,6 +108,12 @@ it('takes what the rules leave free', function () {
     ])->and(data_get(propsOf(get("/community/bookings/{$stored->id}/edit"), 'ResourcesEditProps'), 'record.price'))->toBe(20);
 });
 
+it('keeps the zero in front of a whole number that the column holds as text', function () {
+    postJson('/community/bookings', ['title' => 'Meetup', 'postal_code' => '018989'])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Booking::query()->latest('id')->value('postal_code'))->toBe('018989');
+});
+
 it('runs a tag\'s rules on each tag, and on none of a list that is too long', function () {
     postJson('/community/bookings', ['title' => 'Meetup', 'tags' => ['rust', 'c++', 'postgres']])->assertUnprocessable()->assertJson(['errors' => [
         'tags.1' => ['The tags field must only contain letters, numbers, dashes, and underscores.'],
