@@ -38,6 +38,7 @@ use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Wire\CommentLine;
+use Halogen\Tests\Fixtures\Wire\CountArticles;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\Fixtures\Wire\WiredIssueResource;
@@ -241,7 +242,7 @@ it("runs a page's action that the API opens", function () {
     WireTestCase::wire($token, 'POST', $path)->assertForbidden();
     $desk->ada->update(['role' => 'admin']);
     WireTestCase::wire($token, 'POST', $path)->assertOk();
-    WireTestCase::wire($token, 'POST', $path, ['selection' => ['keys' => ['1']]])->assertUnprocessable()->assertJsonPath('errors.*.pointer', ['/selection']);
+    WireTestCase::wire($token, 'POST', $path, ['selection' => ['keys' => ['1']]])->assertOk();
     WireTestCase::wire($token, 'POST', '/wire/forge/api/actions/purge-cache')->assertNotFound();
     WireTestCase::wire(WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read)), 'POST', $path)->assertForbidden();
 });
@@ -581,9 +582,38 @@ it('tells no record from no selection', function () {
         WireTestCase::wire($token, 'POST', '/wire/forge/api/articles/actions/move-selected', ['selection' => $none, 'input' => ['number' => $desk->issue->id]])->assertOk()->assertExactJson(['data' => null, 'records' => []]);
     }
     expect(refusedAction($token, 'move', ['selection' => ['keys' => []]]))->toBe($empty)
-        ->and(refusedAction($token, 'move-selected', []))->toBe('This action runs on records, and the call names none.')
-        ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.')
-        ->and(refusedAction($token, 'move-selected', ['selection' => ['keys' => []], 'other' => 1]))->toBe("`other` isn't a field that this takes.");
+        ->and(refusedAction($token, 'move-selected', []))->toBe('This action runs on a selection of records: send their `keys`, or `all`.')
+        ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.');
+});
+
+it('runs an action on no record with an empty selection, and refuses one that names a record', function () {
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function indexHeaderActions(): array
+        {
+            return [CountArticles::class];
+        }
+
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->action(CountArticles::class);
+        }
+    });
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/articles/actions/count-articles';
+
+    foreach ([[], ['selection' => (object) []], ['selection' => ['keys' => []]]] as $none) {
+        WireTestCase::wire($token, 'POST', $path, $none)->assertOk()->assertExactJson(['data' => null, 'records' => []]);
+    }
+    WireTestCase::wire($token, 'POST', $path, ['selection' => ['keys' => [(string) $desk->article->id]]])->assertUnprocessable()->assertJsonPath('errors.0.pointer', '/selection');
+});
+
+it('ignores what an action does not know', function () {
+    $desk = new Desk;
+    $sent = ['selection' => ['keys' => [(string) $desk->article->id]], 'input' => ['number' => $desk->issue->id, 'reason' => 'Late'], 'script' => 'sweep'];
+
+    WireTestCase::wire(WireTestCase::token($desk->ada), 'POST', '/wire/forge/api/articles/actions/move', $sent)->assertOk()->assertJsonPath('records.0.outcome', 'succeeded');
 });
 
 it('draws a trend for a program beside what the resource withholds, and writes nothing into a locked form', function () {

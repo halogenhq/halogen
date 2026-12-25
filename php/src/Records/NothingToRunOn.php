@@ -23,7 +23,7 @@ final class NothingToRunOn extends ValidationException
     /** @param ActionKind|null $kind Null for a relationship's action. */
     public static function nothingSelected(?ActionKind $kind): self
     {
-        $nothing = self::withMessages(['selection' => Catalog::current()->message('ai.errors.empty')]);
+        $nothing = self::withMessages([self::part($kind) => Catalog::current()->message('ai.errors.empty')]);
         [$nothing->isEmpty, $nothing->kind] = [true, $kind];
 
         return $nothing;
@@ -31,13 +31,18 @@ final class NothingToRunOn extends ValidationException
 
     public static function misdirected(ActionKind $kind): self
     {
-        $nothing = self::withMessages(['selection' => match ($kind) {
-            ActionKind::Bulk => 'This action runs on records, and the call names none.',
+        $nothing = self::withMessages([self::part($kind) => match ($kind) {
+            ActionKind::Bulk => 'This action runs on a selection of records: send their `keys`, or `all`.',
             ActionKind::Record => 'This action runs on one record: name its key alone.',
             default => 'This action runs on no record: name none.',
         }]);
         $nothing->kind = $kind;
 
         return $nothing;
+    }
+
+    private static function part(?ActionKind $kind): string
+    {
+        return $kind === ActionKind::Record ? 'selection.keys' : 'selection';
     }
 }

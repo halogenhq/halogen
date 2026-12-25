@@ -1,0 +1,3 @@
+kind: Changed
+body: A bulk action's call to the HTTP API without a `selection` answers `422` in place of a `200` that ran nothing. An empty selection still answers `200`.
+time: 2026-12-25T06:30:00.000000+07:00

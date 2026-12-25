@@ -20,7 +20,6 @@ final readonly class RelationshipController
     {
         $managed = $this->relations->bound($call->at, $record, $relation);
         $body = ApiCall::body($request);
-        ApiCall::refuseOthers($body, ['keys', 'input']);
         $this->relations->link($managed, self::keys($body), ApiCall::object($body, 'input'));
 
         return new Response('', 204, ['Cache-Control' => 'no-store']);
@@ -30,7 +29,6 @@ final readonly class RelationshipController
     {
         $managed = $this->relations->bound($call->at, $record, $relation);
         $body = ApiCall::body($request);
-        ApiCall::refuseOthers($body, ['keys']);
 
         return new JsonResponse(new ActionRunResult(null, $this->relations->unlink($managed, self::keys($body))), headers: ['Cache-Control' => 'no-store']);
     }

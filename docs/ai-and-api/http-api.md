@@ -180,9 +180,11 @@ Send the records in `selection` and the values of the modal in `input`. This bod
 { "selection": { "keys": ["10263"] }, "input": {} }
 ```
 
-For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`. For an action on the whole resource, leave out `selection`.
+For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`. For an action on the whole resource, leave out `selection` or send an empty one.
 
-If nothing matches the selection, the answer is still `200`, with an empty list of records. Nothing runs.
+A bulk action always needs `selection`. Without it, the answer is a `422` that names `selection`. If the selection is empty or nothing matches it, the answer is a `200` with an empty list of records, and nothing runs.
+
+If the body or `input` has a member that the action doesn't know, the API ignores it.
 
 An action that checks versions needs `If-Match` too, with one version for each key or `*`. For such an action, list the keys, because `"all": true` is refused. Any other bulk action may take as many records as the table's [own limit](../actions/bulk-actions.md#limiting-the-selection), or up to 100,000 if it runs in the background.
 

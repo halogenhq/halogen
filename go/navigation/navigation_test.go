@@ -74,7 +74,7 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 		t.Errorf("the folded group is %+v", folded)
 	}
 	// The host's group stays as it declared it.
-	if declared := newsroom.BindGroup().Schema(context.Background()); declared.Icon != "" || declared.Collapsible != nil {
+	if declared := navigation.NewBuilder().Group(newsroom).BindGroups()[0].Schema(context.Background()); declared.Icon != "" || declared.Collapsible != nil {
 		t.Errorf("the declared group became %+v", declared)
 	}
 }

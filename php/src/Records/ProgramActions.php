@@ -171,7 +171,7 @@ final readonly class ProgramActions
         $fits = match ($action->kind) {
             ActionKind::Bulk => $selected->isSent,
             ActionKind::Record => $selected->matching === null && count($selected->keys) === 1,
-            default => ! $selected->isSent,
+            default => ! $selected->isSent || $selected->isEmpty(),
         };
         if ($isEmpty || ! $fits) {
             $this->refuse($at, $action, $isEmpty ? NothingToRunOn::nothingSelected($action->kind) : NothingToRunOn::misdirected($action->kind));
@@ -270,7 +270,7 @@ final readonly class ProgramActions
             throw ValidationException::withMessages(['selection' => "The selection holds more than {$most} records."]);
         }
         $versions = $isVersioned ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
-        $values = fn (): Input => $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input));
+        $values = fn (): Input => $this->form->input($at->resource, $action, $input);
 
         return new ReadyRun($action, $keys, $versions, $values, function () use ($at, $action, $keys, $input, $versions, $values, $isQueued, $shown): ActionRunResult|string {
             $this->throttle->attempt($at->resource, $action);
@@ -302,23 +302,9 @@ final readonly class ProgramActions
      */
     private function queued(Exposed $at, BoundAction $action, array $keys, array $input, array $versions): string
     {
-        $run = Invalid::under('input', fn (): ?ActionRun => $this->queue->dispatch($at->resource, $action, $keys, $this->taken($at->resource, $action, $input), $versions, isOfProgram: true)) ?? throw new ConflictHttpException('The action is running already, and runs once at a time.');
+        $run = Invalid::under('input', fn (): ?ActionRun => $this->queue->dispatch($at->resource, $action, $keys, $input, $versions, isOfProgram: true)) ?? throw new ConflictHttpException('The action is running already, and runs once at a time.');
 
         return $run->id;
-    }
-
-    /**
-     * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<string, mixed>  $input
-     * @return array<string, mixed>
-     *
-     * @throws ValidationException
-     */
-    private function taken(Resource $resource, BoundAction $action, array $input): array
-    {
-        ProgramRecords::refuseUnknown($input, array_map(fn (Field $field): string => $field->name(), $this->form->fields($resource, $action)), '');
-
-        return $input;
     }
 
     /**
@@ -327,7 +313,7 @@ final readonly class ProgramActions
      */
     private function input(Resource $resource, BoundAction $action, array $input): ModalInput
     {
-        return $this->form->submitted($resource, $action, $this->taken($resource, $action, $input));
+        return $this->form->submitted($resource, $action, $input);
     }
 
     /**

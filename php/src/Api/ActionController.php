@@ -27,11 +27,7 @@ final readonly class ActionController
     {
         return $call->write(function () use ($request, $call, $action): JsonResponse {
             $body = ApiCall::body($request);
-            $input = function () use ($body): array {
-                ApiCall::refuseOthers($body, ['selection', 'input']);
-
-                return ApiCall::object($body, 'input');
-            };
+            $input = fn (): array => ApiCall::object($body, 'input');
             try {
                 $ran = $this->actions->ready($call->at, $action, fn (): Selection => Selection::of($body['selection'] ?? null), $input, EntityTag::versions($request))->run();
             } catch (NothingToRunOn $nothing) {
@@ -54,10 +50,6 @@ final readonly class ActionController
     {
         $body = ApiCall::body($request);
 
-        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), $this->panel->programs->actionsOf(Server::Api), $action, function () use ($body): array {
-            ApiCall::refuseOthers($body, ['input']);
-
-            return ApiCall::object($body, 'input');
-        })), headers: ['Cache-Control' => 'no-store']);
+        return new JsonResponse(new PanelActionResult($this->actions->ofPanel(ProgramEntry::of($request), $this->panel->programs->actionsOf(Server::Api), $action, fn (): array => ApiCall::object($body, 'input'))), headers: ['Cache-Control' => 'no-store']);
     }
 }

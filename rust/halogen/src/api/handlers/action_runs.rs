@@ -145,9 +145,9 @@ struct Selected {
 }
 
 impl Selected {
-    fn of(body: &Map<String, Value>) -> laravel::Result<Self> {
+    fn of(body: &Map<String, Value>) -> laravel::Result<Option<Self>> {
         let selection = match body.get("selection") {
-            None | Some(Value::Null) => return Ok(Self::default()),
+            None | Some(Value::Null) => return Ok(None),
             Some(Value::Object(selection)) => selection,
             Some(_) => {
                 return Err(InvalidInput::new()
@@ -184,15 +184,23 @@ impl Selected {
             }
         }
         if invalid.is_empty() {
-            Ok(selected)
+            Ok(Some(selected))
         } else {
             Err(invalid.into())
         }
     }
 }
 
-fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunTarget> {
+fn run_on(is_bulk: bool, selected: Option<Selected>) -> laravel::Result<RunTarget> {
     if is_bulk {
+        let Some(selected) = selected else {
+            return Err(InvalidInput::new()
+                .with(
+                    "selection",
+                    "This action runs on a selection of records: send their `keys`, or `all`.",
+                )
+                .into());
+        };
         let narrows = selected.read.is_some()
             || selected.search.is_some()
             || !selected.filters.is_empty()
@@ -219,6 +227,7 @@ fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunTarget> {
             versions: BTreeMap::new(),
         });
     }
+    let selected = selected.unwrap_or_default();
     if selected.all || selected.keys.len() > 1 {
         return Err(InvalidInput::new()
             .with("selection.keys", "This action runs on one record: name its key alone.")
@@ -302,13 +311,13 @@ mod tests {
     #[test]
     fn a_selection_is_keys_or_every_record_but_some() {
         let body = json!({ "selection": { "all": true, "read": "pending", "except": ["7", 8], "search": "spam" } });
-        let selected = Selected::of(body.as_object().unwrap()).unwrap();
+        let selected = Selected::of(body.as_object().unwrap()).unwrap().unwrap();
         assert!(selected.all);
         assert_eq!(selected.except, ["7", "8"]);
         let RunTarget::Records {
             selection: RecordSelection::All { read, search, .. },
             ..
-        } = run_on(true, selected).unwrap()
+        } = run_on(true, Some(selected)).unwrap()
         else {
             panic!("a bulk run on every record");
         };
@@ -336,18 +345,40 @@ mod tests {
     }
 
     #[test]
+    fn a_bulk_run_tells_an_empty_selection_from_none() {
+        for body in [json!({ "selection": { "keys": [] } }), json!({ "selection": {} })] {
+            let selected = Selected::of(body.as_object().unwrap()).unwrap();
+            let RunTarget::Records {
+                selection: RecordSelection::Keys(keys),
+                ..
+            } = run_on(true, selected).unwrap()
+            else {
+                panic!("{body} selects keys");
+            };
+            assert!(keys.is_empty());
+        }
+        for body in [json!({}), json!({ "selection": null })] {
+            let error = run_on(true, Selected::of(body.as_object().unwrap()).unwrap()).unwrap_err();
+            let invalid = error.downcast_ref::<InvalidInput>().unwrap();
+            assert!(invalid.errors().contains_key("selection"), "{body}");
+        }
+    }
+
+    #[test]
     fn an_action_of_one_record_takes_one_key_or_none() {
         let one = Selected {
             keys: vec!["7".into()],
             ..Selected::default()
         };
-        assert!(matches!(run_on(false, one).unwrap(), RunTarget::Record { .. }));
-        assert_eq!(run_on(false, Selected::default()).unwrap(), RunTarget::Resource);
+        assert!(matches!(run_on(false, Some(one)).unwrap(), RunTarget::Record { .. }));
+        for none in [None, Some(Selected::default())] {
+            assert_eq!(run_on(false, none).unwrap(), RunTarget::Resource);
+        }
         let two = Selected {
             keys: vec!["7".into(), "8".into()],
             ..Selected::default()
         };
-        assert!(run_on(false, two).is_err());
+        assert!(run_on(false, Some(two)).is_err());
     }
 
     #[test]
