@@ -1,1 +1,0 @@
-import{Aa as e,Yr as t,_a as n,er as r,ga as i,qr as a}from"./svelte-BsVf1Cz3.js";import{n as o}from"./markdown-C-k-SmiF.js";import{M as s}from"./app-D6weADzD.js";var c=t(`<div class="rich-content"></div>`);function l(t,l){n(l,!0);let u=s();var d=c();r(d,()=>o(l.source,u.current.path),!0),e(d),a(t,d),i()}export{l as default};
