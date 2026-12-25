@@ -1,4 +1,4 @@
-import { afterWrites, type Action, type TenantItem } from '@halogenhq/core';
+import { afterWrites, hasLoadedProp, type Action, type TenantItem } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/svelte';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context.svelte';
@@ -22,8 +22,7 @@ export function useTenantMenu() {
 // memberships. It is `undefined` until it loads.
 export function useTenants(isWanted: () => boolean): Current<readonly TenantItem[] | undefined> {
     const page = usePage();
-    // The server leaves `rescuedProps` out when it rescued none.
-    const isLoaded = $derived(page.props.tenants !== undefined || !!page.rescuedProps?.includes('tenants'));
+    const isLoaded = $derived(hasLoadedProp(page, 'tenants'));
     let fetching = false;
     $effect(() => {
         if (!isWanted() || isLoaded || fetching) return;

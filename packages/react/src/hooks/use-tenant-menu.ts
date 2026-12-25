@@ -1,4 +1,4 @@
-import { afterWrites, type Action, type PanelTenant, type TenantItem } from '@halogenhq/core';
+import { afterWrites, hasLoadedProp, type Action, type PanelTenant, type TenantItem } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -21,8 +21,7 @@ export function useTenantMenu(tenant: PanelTenant | null | undefined) {
 export function useTenants(isWanted: boolean): readonly TenantItem[] | undefined {
     const page = usePage();
     const { tenants } = page.props;
-    // The server leaves `rescuedProps` out when it rescued none.
-    const isLoaded = tenants !== undefined || new Set(page.rescuedProps).has('tenants');
+    const isLoaded = hasLoadedProp(page, 'tenants');
     const fetching = useRef(false);
     useEffect(() => {
         if (!isWanted || isLoaded || fetching.current) return;
