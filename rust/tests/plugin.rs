@@ -511,11 +511,11 @@ async fn back_up_now_makes_a_backup_on_its_queue_one_at_a_time(app: Application)
     back_up()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Back up now is running in the background.");
+        .assert_notified(Status::Info, "Back up now is running in the background");
     back_up()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Back up now is running already.");
+        .assert_notified(Status::Warning, "Back up now is running already");
     assert_eq!(queue.batches().len(), 1, "the refused press queues nothing");
     assert_eq!(queue.batches()[0].queue(), Some("backups"));
 
