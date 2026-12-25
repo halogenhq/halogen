@@ -8,11 +8,11 @@ import (
 	"go.laravel.com/model"
 )
 
-// The health checks' last three mornings. The disk ran low on the second,
-// until someone cleared the old workbooks.
+// The health checks' last three mornings before the run's date. The disk ran
+// low on the second, until someone cleared the old workbooks.
 func health(ctx context.Context) error {
 	store := checks.DatabaseStore("")
-	for _, morning := range []struct{ days, disk int }{{-2, 64}, {-1, 83}, {0, 41}} {
+	for _, morning := range []struct{ days, disk int }{{-3, 64}, {-2, 83}, {-1, 41}} {
 		finished := at(ctx, morning.days, 5, 0)
 		used := fmt.Sprintf("%d%%", morning.disk)
 		disk := checks.Result{Name: "UsedDiskSpace", Label: "UsedDiskSpace", Status: checks.OK, ShortSummary: used}

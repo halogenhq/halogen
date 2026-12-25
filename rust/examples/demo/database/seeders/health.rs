@@ -3,10 +3,10 @@ use halogen_health::spatie_health::{CheckResult, Snapshot};
 
 use super::at;
 
-/// The health checks' last three mornings. The disk ran low on the second, until someone cleared the old
-/// workbooks.
+/// The health checks' last three mornings before the run's date. The disk ran low on the second, until
+/// someone cleared the old workbooks.
 pub async fn health() -> laravel::Result<()> {
-    for (days, disk) in [(-2, 64), (-1, 83), (0, 41)] {
+    for (days, disk) in [(-3, 64), (-2, 83), (-1, 41)] {
         let used = format!("{disk}%");
         let disk = if disk > 70 {
             CheckResult::make().warning(format!("The disk is almost full ({used} used)."))
