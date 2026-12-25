@@ -139,7 +139,7 @@ Shop and The Forge are applications of their own, in `php/examples`. Run `compos
 
 A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/README.md#coverage-map), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/coverage-map.md), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
 
 ## Writing the documentation
 

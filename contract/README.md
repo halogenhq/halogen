@@ -1,10 +1,12 @@
-# Halogen’s wire contract
+# Halogen's wire contract
 
-`v1` describes every value that a Halogen backend and its clients exchange: the props of a page, the requests beside page visits, the events on broadcast channels and the answers of the HTTP API. Every implementation emits it and every renderer reads it. Expected values in the conformance cases come from these definitions and the rules below, never from one language’s output.
+Read this if you write a backend or a renderer for Halogen, or change what they send each other.
+
+`v1` describes every value that a backend and its clients exchange: the props of a page, the requests beside page visits, the events on broadcast channels and the answers of the HTTP API. Every backend emits it and every renderer reads it. The expected values of the [conformance cases](../conformance/README.md) come from these definitions and the rules below, never from one language's output.
 
 ## Load the definitions
 
-Each file is a JSON Schema 2020-12 document without an `$id`. Register it offline under its filename, and resolve a `$ref` such as `./records.schema.json#/$defs/RecordKey` relative to the file that holds it. A description beside a `$ref` belongs to that one use of the definition.
+Each file is a JSON Schema 2020-12 document without an `$id`. Register it under its filename, with no network. A `$ref` such as `./records.schema.json#/$defs/RecordKey` is relative to the file that holds it. A description beside a `$ref` is about that one use.
 
 | File | What it defines |
 |---|---|
@@ -17,7 +19,7 @@ Each file is a JSON Schema 2020-12 document without an `$id`. Register it offlin
 | [errors](v1/errors.schema.json) | Validation errors, Precognition headers and JSON errors |
 | [assistant](v1/assistant.schema.json) | The panel's assistant: a user's conversations, the requests that go on with them, and the events of a run's stream, in the AI SDK's UI message stream protocol |
 | [screens](v1/screens.schema.json) | The screens that the assistant composes: the queries that one keeps, what a viewer sees of it, and each part's data |
-| [api](v1/api.schema.json) | The HTTP API’s pages of records, action results and queued runs |
+| [api](v1/api.schema.json) | The HTTP API's pages of records, action results and queued runs |
 | [query](v1/query.schema.json) | Table state in URLs, page props and saved views |
 | [uploads](v1/uploads.schema.json) | Upload requests, tokens and file field values |
 | [broadcast](v1/broadcast.schema.json) | Channels, events and their payloads |
@@ -26,11 +28,11 @@ Each file is a JSON Schema 2020-12 document without an `$id`. Register it offlin
 
 ## Describe a value
 
-Schema keys and page props are camelCase. A record’s attributes keep their columns’ names, and a paginator keeps Laravel’s snake_case keys. An integer lies between `-9007199254740991` and `9007199254740991`. A larger identifier travels as a string, where its definition takes one.
+Schema keys and page props are camelCase. A record's attributes keep their columns' names, and a paginator keeps Laravel's snake_case keys. An integer is between `-9007199254740991` and `9007199254740991`. Send a larger identifier as a string, where its definition takes one.
 
-A flag carries its setter’s name in camelCase (D70), so `open_url_in_new_tab()` and `OpenURLInNewTab()` both write `openUrlInNewTab`. It drops the prefixes `is`, `has` and `should`. A page prop that reports a state keeps its predicate, as `canCreate` does.
+A flag has its setter's name in camelCase (D70). `open_url_in_new_tab()`, `OpenURLInNewTab()` and `openUrlInNewTab()` all write `openUrlInNewTab`. It drops the prefixes `is`, `has` and `should`. A page prop that reports a state keeps its predicate, as `canCreate` does.
 
-Leave a flag out where its default holds. A flag that turns a default off is named `withoutX`: a repeater reorders its items until it sends `"withoutReordering": true`, and a table reorders its rows once it sends `"reorderable": true`.
+Leave a flag out when its default holds. A flag that turns a default off is named `withoutX`. A repeater's items can be reordered unless it sends `"withoutReordering": true`, and a table's rows can't unless it sends `"reorderable": true`.
 
 | Number | Range |
 |---|---|
@@ -39,54 +41,58 @@ Leave a flag out where its default holds. A flag that turns a default off is nam
 | Minute and second steps | 1 to 59 |
 | Grid counts, numeric spans, `lineClamp` and the length of a one-time code | From 1 |
 
-A link between the panel’s own pages is a path, such as `/admin/posts/12`, with the tenant’s segment where the URL has one. That holds for an item of the sidebar or of a sub-navigation and for a breadcrumb. A badge of an item is keyed by the same path.
+A link between the panel's own pages is a path, such as `/admin/posts/12`, with the tenant's segment if the URL has one. This covers the items of the sidebar and of a sub-navigation, and the breadcrumbs. An item's badge is keyed by the same path.
 
-An object is closed with `additionalProperties: false`. Where several schemas share an object, such as `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`, each part stays open and the whole closes with `unevaluatedProperties: false`.
+An object is closed with `additionalProperties: false`. A part that several schemas share stays open, such as `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`. The whole object then closes with `unevaluatedProperties: false`.
 
-`BuiltinComponent`, `BuiltinColumn` and `BuiltinFilter` are unions of what Halogen ships, told apart by `component`. Each branch is closed, so a built-in carries only the props that its definition names.
+`BuiltinComponent`, `BuiltinColumn` and `BuiltinFilter` are unions of what Halogen ships, told apart by `component`. Each branch is closed: a built-in has only the props that its definition names.
 
-Data stays open where the host or Inertia decides it:
+Data stays open where the application or Inertia decides it:
 
-- `OpenComponent`, `OpenColumn` and `OpenFilter` take the registered names of plugins with any props. A custom field, entry, layout or column can’t take the name of a built-in component or column, nor a custom or plugin filter that of a built-in filter.
-- The host’s `<name>.schema.json` defines the props of its custom field, entry, layout, column or filter. A custom page brings its own props.
-- `ResourceRecord` holds a model’s attributes. A stat’s value, an option form’s record, a block preview’s configuration, the values of `renderHookProps` and an action’s `data` are the host’s too.
+- `OpenComponent`, `OpenColumn` and `OpenFilter` take the registered names of plugins with any props. A custom field, entry, layout or column can't take the name of a built-in component or column, nor a custom or plugin filter that of a built-in filter.
+- The host's `<name>.schema.json` defines the props of its custom field, entry, layout, column or filter. A custom page brings its own props.
+- `ResourceRecord` holds a model's attributes. A stat's value, an option form's record, a block preview's configuration, the values of `renderHookProps` and an action's `data` are the host's too.
 - Inertia may add properties beside `component`, `props` and `url` on the page object.
 
 ### Distinguish omission from null
 
-`required` says whether a property must arrive, and its type whether it may be `null`. A guest’s `{"user":null}` has the required `user`. Make a property optional where a partial reload or a deferred prop can leave it out, and let it be `null` only where the sender clears it.
+`required` says whether a property must arrive. Its type says whether it may be `null`. For a guest, `{"user":null}` has the required `user`. Make a property optional when a partial reload or a deferred prop can leave it out. Let it be `null` only when the sender clears it.
 
-| JSON | Rust `Option<Option<T>>` | Go `schema.Nullable[T]` |
-|---|---|---|
-| Absent | `None` | Zero value with `omitzero` |
-| Null | `Some(None)` | `schema.Null[T]()` |
-| Value | `Some(Some(value))` | `schema.NewNullable(value)` |
+| JSON | Rust `Option<Option<T>>` | Go `schema.Nullable[T]` | PHP `T\|null\|Absent` |
+|---|---|---|---|
+| Absent | `None` | Zero value with `omitzero` | `Absent::Property` |
+| Null | `Some(None)` | `schema.Null[T]()` | `null` |
+| Value | `Some(Some(value))` | `schema.NewNullable(value)` | The value |
 
-The Rust field combines serde’s `default`, `skip_serializing_if = "Option::is_none"` and `with = "serde_with::rust::double_option"`.
+The Rust field combines serde's `default`, `skip_serializing_if = "Option::is_none"` and `with = "serde_with::rust::double_option"`.
 
-The [presence suite](../conformance/contract/v1) holds a file for each definition with a property that may be absent or `null`. Its `document` is a valid value of the definition that `ref` names. Each of its `cases` puts one `field` in a `state`: `absent`, `null`, or `value` with the `value` itself. A field takes all three, so a property that is never `null` has no case here.
+The [presence suite](../conformance/contract/v1) has a file for each definition with a property that may be absent or `null`. Its `document` is a valid value of the definition that `ref` names. Each of its `cases` puts one `field` in a `state`: `absent`, `null`, or `value` with the `value` itself. Every field there takes all three, so a property that is never `null` has no case.
 
-## Send an icon’s drawing
+## Send an icon's drawing
 
-A value names its icon, and the prop that holds the value carries the drawing beside it. `IconNodes` maps icons to drawings, so a prop that names one icon fifty times draws it once. A renderer reads the maps that it has received and asks for no drawing.
+A value names its icon, and the prop that holds the value has the drawing beside it. `IconNodes` maps icons to drawings, so a prop that names one icon fifty times sends its drawing once. A renderer reads the maps that it receives and never asks for a drawing.
 
 A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, and a map whose values are icons is `icons`. Backends and tests find the icons of a value by these names.
 
 | Drawings | The icons they cover |
 |---|---|
-| The page’s `iconNodes` | Those of the page’s own props, such as `headerActions`, `actionStates` and `subNavigation` |
-| `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget’s data, a page of notifications or a JSON answer | Those of the object that holds it |
+| The page's `iconNodes` | Those of the page's own props, such as `headerActions`, `actionStates` and `subNavigation` |
+| `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget's data, a page of notifications or a JSON answer | Those of the object that holds it |
 | `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions, and that the values of its icon columns name |
-| The View page’s `iconNodes`, and a `RecordView`’s in `resource` | Those that the record’s values name in the infolist’s icon entries, too |
+| The View page's `iconNodes`, and a `RecordView`'s in `resource` | Those that the record's values name in the infolist's icon entries, too |
 | `iconNodes` in `EntryStates` | Those that the values of its icon entries name, except in the items of a repeated entry |
 | `iconNodes` beside the flashed `toasts` | Those of the toasts |
-| An icon picker’s value in `optionLabels` | The icon that the record holds, or those of a list’s items |
+| An icon picker's value in `optionLabels` | The icon that the record holds, or those of a list's items |
 
-A map loads with its own prop. Inertia keeps a once prop across visits, fetches a deferred one after the page and merges a partial reload, so one map for the whole page could lack a drawing that such a prop names later. An icon that two props name may therefore travel twice.
+A map loads with its own prop. Inertia keeps a once prop across visits, fetches a deferred one after the page and merges a partial reload. One map for the whole page could miss a drawing that such a prop names later. An icon that two props name may therefore be sent twice.
 
-A map is keyed by the icon as the value names it. A Lucide icon’s drawing comes from `lucide-static`’s `icon-nodes.json` at `LucideVersion`, and a custom icon’s, `custom:<name>`, from the icon set that draws it. A set’s names start with its ID, so two sets never draw one name, and a backend sends a set’s drawings in any panel of the application once a panel adds the set. A drawing is a list of `IconElement`s: SVG’s basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over lucide’s defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
+A map's keys are the icons as the values name them.
 
-Where nothing in its scope names an icon, a map is empty or left out. A custom icon that no set draws has no drawing in it, and the host’s asset module draws it. For a Lucide name that no map covers, such as one that a host’s component picks in the browser, the renderer loads Lucide’s own module.
+- A Lucide icon's drawing comes from `lucide-static`'s `icon-nodes.json` at `LucideVersion`.
+- A custom icon, `custom:<name>`, is drawn by an icon set. A set's names start with its ID, so two sets never draw one name. Once a panel adds a set, a backend sends its drawings in every panel of the application.
+- A drawing is a list of `IconElement`s: SVG's basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over Lucide's defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
+
+A map is empty or left out when nothing in its scope names an icon. It has no drawing for a custom icon that no set draws: the host's asset module draws that one. For a Lucide name that no map covers, such as one that a host's component picks in the browser, the renderer loads Lucide's own module.
 
 ### Find an icon
 
@@ -94,37 +100,37 @@ An icon picker asks `GET {form}/fields/{field}/options` for the icons that it of
 
 | Key | What it holds |
 |---|---|
-| `search` | The words that an icon’s name holds, split at spaces and hyphens. Case makes no difference. |
+| `search` | The words that an icon's name holds, split at spaces and hyphens. Case makes no difference. |
 | `page` | The page, from 1 |
 
-The panel’s icon sets come first, in the order that the panel adds them, then Lucide, each in the order of its names. An icon that the search names whole comes before those whose name starts with it, then those with a word that starts with each of its words, then the rest. `conformance/vectors/icon-search.json` has the cases.
+The panel's icon sets come first, in the order that the panel adds them, then Lucide, each in the order of its names. In a search, the icon with exactly that name comes first, then those whose name starts with it, then those with a word that starts with each of its words, then the rest. `conformance/vectors/icon-search.json` has the cases.
 
 ## Send the actions of a page
 
-A page’s own `headerActions` and an infolist’s actions belong to one user and one record, so they hold what that user sees there: an action whose state shows, disabled or not. A group left without one is out too. A list’s row actions, its bulk actions and a form’s actions are in `resource`, which serves every record. Their states say which of them each record shows.
+A page's own `headerActions` and an infolist's actions are for one user and one record. They hold what that user sees there: each action whose state shows, disabled or not. A group with no action left is out too. A list's row actions, its bulk actions and a form's actions are in `resource`, which serves every record. Their states say which of them each record shows.
 
 | Part | What it holds |
 |---|---|
 | `headerActions` of a page, a dashboard or a host page | The actions that `actionStates` has |
-| An entry’s `suffixAction` and an infolist section’s `headerActions`, on a record | The actions with a `state`. A URL action has one where the record gives it a URL. |
-| `recordActions`, `toolbarActions` and a form’s actions | Every action, with its states in `recordActions`, `bulkActions`, `actionStates` and `formActions` beside `resource` |
-| `importer` and `exporter` of a table | The dialog of a user who may import or export, where a page or the toolbar has the action that opens it. A relation manager’s header always has its own. |
+| An entry's `suffixAction` and an infolist section's `headerActions`, on a record | The actions with a `state`. A URL action has one where the record gives it a URL. |
+| `recordActions`, `toolbarActions` and a form's actions | Every action, with its states in `recordActions`, `bulkActions`, `actionStates` and `formActions` beside `resource` |
+| `importer` and `exporter` of a table | The dialog of a user who may import or export, where a page or the toolbar has the action that opens it. A relation manager's header always has its own. |
 
-A read-only table has no toolbar, so the page’s `actionStates` leave the toolbar’s actions out.
+A read-only table has no toolbar. The page's `actionStates` leave out the toolbar's actions.
 
 In a relation manager:
 
-- A row’s action asks its own policy, then the related record’s update. The first of them that refuses is the refusal that the row shows, as a tooltip, as a notification or by leaving the action out.
-- `DeleteAction` and `DeleteBulkAction` ask for no confirmation where the related resource keeps what it deletes, as in that resource’s own list.
-- A request for a row’s action answers for the owner first. An owner that the user may not see or change answers with its own status, whether or not the action exists.
+- A row's action asks its own policy, then the related record's update. The row shows the first refusal: as a tooltip, as a notification or by leaving the action out.
+- `DeleteAction` and `DeleteBulkAction` ask for no confirmation if the related resource keeps what it deletes, as in that resource's own list.
+- A request for a row's action checks the owner first. If the user may not see or change the owner, the answer has the owner's status, whether or not the action exists.
 
-A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
+A built-in action's default label may be in English or in the panel's locale. The renderer shows it in the words of `panel.catalogUrl` either way. It shows any other label as the backend sends it.
 
-A field’s `pattern` comes from the setters that declare one, such as `alpha_dash`, `AlphaDash` and `alphaDash`. A framework’s rule added as it is runs on the server alone, since a backend can’t read a regex off every rule.
+A field's `pattern` comes from the setters that declare one, such as `alpha_dash`, `AlphaDash` and `alphaDash`. A framework's own rule runs only on the server, since a backend can't read a regex from every rule.
 
-## Serve a locale’s messages
+## Serve a locale's messages
 
-`panel.catalogUrl` names an ES module under the panel’s path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports by default the `Catalog` of `panel.locale`: the English messages, then the host’s overrides, then the locale’s own. Its keys are sorted, so every instance of a deploy writes the same bytes and hashes them alike.
+`panel.catalogUrl` names an ES module under the panel's path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports by default the `Catalog` of `panel.locale`: the English messages, then the host's overrides, then the locale's own. Its keys are sorted, so every server of a deploy writes the same bytes and gets the same hash.
 
 | Request | Answer |
 |---|---|
@@ -132,11 +138,11 @@ A field’s `pattern` comes from the setters that declare one, such as `alpha_da
 | Another `id`, or none | `200` with the current content and `no-cache` |
 | A locale without messages | `404` |
 
-Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route asks for no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request’s nonce, and a renderer waits for it before it draws the page.
+Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route needs no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request's nonce. A renderer waits for it before it draws the page.
 
 ## Encode a table query
 
-Query keys are snake_case and nest in brackets. The table of a widget or of a relation manager prefixes its keys with its name, as in `posts[search]` and `posts[filter][status]`. These examples show the keys before URL encoding.
+Query keys are snake_case and nest in brackets. The table of a widget or of a relation manager puts its name before its keys, as in `posts[search]` and `posts[filter][status]`. The keys here aren't URL encoded.
 
 | Key | How the table reads it |
 |---|---|
@@ -145,59 +151,72 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `group` | Group before sorting. Prefix the name with `-` to reverse the groups or send an empty value to clear the default. |
 | `page`, `per_page`, `cursor` | Set the page number, page size or cursor |
 | `total` | Reuse the record count on another page |
-| `tab` | Open a list tab. The page’s `TableQuery` carries the open tab as its `tab`, apart from the filters, and a filter may take the name `tab`. |
-| `locale` | Show a table’s translatable columns in one of its content locales. The key is the page’s, never a relation manager’s, so every table and infolist of a page shows one locale. |
+| `tab` | Open a list tab. The page's `TableQuery` carries the open tab as its `tab`, apart from the filters, and a filter may take the name `tab`. |
+| `locale` | Show a table's translatable columns in one of its content locales. The key is the page's, never a relation manager's, so every table and infolist of a page shows one locale. |
 | `filter[name]`, `filter[name][]`, `filter[name][key]` | Pass a single value, a list or named fields. Each filter accepts up to 1,000 values nested at most 16 levels deep. |
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
 
 ### Select every match
 
-A bulk run with `"all": true` takes the records of the list’s query. It reads the query as the page does, with the same defaults, for the same user. A page ignores what it doesn’t read. A run refuses it, since the part left out would widen the selection to records that the list doesn’t show.
+A bulk run with `"all": true` takes the records of the list's query. It reads the query as the page does, with the same defaults, for the same user. A page ignores what it can't read. A run refuses it, since leaving that part out would select records that the list doesn't show.
 
 | In the query | A run on every match |
 |---|---|
 | No filter key, `filter[]=` or a key with a blank value | Runs, on the defaults or without a filter |
-| `sort`, `group`, `page`, `per_page`, `cursor`, `total`, `locale`, `limits` or a key that the table doesn’t define | Runs, since none narrows the list |
-| A filter that the table doesn’t have, or has and hides from the user | Refuses, with the same answer for both |
-| A filter’s value that the filter doesn’t read whole: an unknown option, alone or among others, a malformed date or number, a range without an end, a field that its form doesn’t have, or more values or levels than it accepts | Refuses |
-| `tab` or `layout` that the list doesn’t have, or a calendar’s `calendar` or `date` that isn’t one | Refuses |
-| `search` on a table that isn’t searchable, or `search_columns` of a column that doesn’t search on its own | Refuses |
+| `sort`, `group`, `page`, `per_page`, `cursor`, `total`, `locale`, `limits` or a key that the table doesn't define | Runs, since none narrows the list |
+| A filter that the table doesn't have, or has and hides from the user | Refuses, with the same answer for both |
+| A filter's value that the filter doesn't read whole: an unknown option, alone or among others, a malformed date or number, a range without an end, a field that its form doesn't have, or more values or levels than it accepts | Refuses |
+| `tab` or `layout` that the list doesn't have, or a calendar's `calendar` or `date` that isn't one | Refuses |
+| `search` on a table that isn't searchable, or `search_columns` of a column that doesn't search on its own | Refuses |
 
 The run is authorized first and the query is checked next, before any record is read. The panel answers a refused query as it answers a selection of too many records: a redirect back to the list with the toast `bulk_actions.stale_list`. The HTTP API and the tools for AI answer with an invalid input that names each part, as in `/selection/filters/status`. In their JSON, `null` leaves a filter out and an empty list is a value that no filter reads. A run on `keys` ignores the query.
 
-A page’s `query` prop leaves out the filters that its list doesn’t read, so a renderer builds the run from it. A filter whose options a host’s search finds is the exception: only a run looks its options up. The renderer sends `filter[]=` when the prop has no filter, and the prop’s `layout`, `calendar` and `date`.
+Build the run from the page's `query` prop, which leaves out the filters that its list doesn't read. The exception is a filter whose options a host's search finds: only a run looks its options up. A renderer sends `filter[]=` when the prop has no filter, and the prop's `layout`, `calendar` and `date`.
 
-### Fill a filter’s form
+### Fill a filter's form
 
-The `query` prop keeps the text of the address. For each filter with a form that the query sets, `filterForms` holds what its fields decode: a number as a number, and an object that a field of the host’s own reads. It leaves out a field without a value and one that the user doesn’t see, and `optionLabels` holds the titles of the records chosen. The prop is absent for a table without such a filter, `{}` when none is set, and has no entry for a value that the filter refuses.
+The `query` prop keeps the text of the address. `filterForms` holds the decoded values, for each filter with a form that the query sets: a number as a number, and an object that a field of the host's own reads.
 
-A select in the form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`, where `{list}` is a resource’s list, a lens or a relation manager. It reads the query and answers as a form’s own option search does, under the same policy, scope and limits. A record that it doesn’t offer refuses the filter’s value.
+- It leaves out a field without a value, and one that the user doesn't see.
+- `optionLabels` holds the titles of the records chosen.
+- It is absent for a table without such a filter, and `{}` when none is set.
+- It has no entry for a value that the filter refuses.
+
+A select in the form finds its options at `GET {list}/filters/{filter}/fields/{field}/options`, where `{list}` is a resource's list, a lens or a relation manager. It reads the query and answers as a form's own option search does, under the same policy, scope and limits. A record that it doesn't offer refuses the filter's value.
 
 ## Carry a list to its records
 
-A link from a list to a record’s Edit or View page carries the list’s query under one key, and the page’s previous and next records follow that list.
+A link from a list to a record's Edit or View page has the list's query under one key. The page's previous and next records follow that list.
 
 | Key | What it holds |
 |---|---|
-| `list` | The query string of the list’s table without its page, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
+| `list` | The query string of the list's table without its page, encoded as one value, as in `list=tab%3Dpending%26sort%3D-created_at`. It is empty for a list as it opens. |
 | `lens`, inside `list` | The lens whose list it is |
 
-The backend reads `list` as it reads the list’s own address, with the same limits and for the same user. Such a page has the optional prop `recordNavigation`, which a renderer asks for once the page shows. A renderer leaves the key out for a resource `withoutRecordNavigation`, keeps it on the links to the record’s other pages, and sends it with a save, whose redirect back to the record keeps it. An address with a query of its own, such as a signed one, stays as it is.
+The backend reads `list` as it reads the list's own address, with the same limits and for the same user. The page then has the optional prop `recordNavigation`.
+
+A renderer:
+
+- asks for `recordNavigation` once the page shows
+- leaves `list` out for a resource `withoutRecordNavigation`
+- keeps `list` on the links to the record's other pages
+- sends `list` with a save, whose redirect back to the record keeps it
+- leaves an address with a query of its own as it is, such as a signed one
 
 ## Peek at a related record
 
 | Key | What it holds |
 |---|---|
-| `entries[]` | On `GET {resource}/{key}/peek`, the names of the infolist’s entries that the card shows, in order. Without the key, it shows every entry outside a lazy section. A name that the infolist lacks or hides from the user is left out. |
+| `entries[]` | On `GET {resource}/{key}/peek`, the names of the infolist's entries that the card shows, in order. Without the key, it shows every entry outside a lazy section. A name that the infolist lacks or hides from the user is left out. |
 
 The backend writes the address that a cell or an entry carries as its peek, and a renderer sends it as it is.
 
 ## Show a stored file
 
-`FileDetails` in `records.schema.json` says what a renderer may do with a stored file. A `FileEntry`'s value is a list of them, an openable image's is one in place of its URL, and an openable file field has them in `fileDetails`, by field and path.
+`FileDetails` in `records.schema.json` says what a renderer may do with a stored file. The value of a `FileEntry` is a list of them. The value of an openable image is one, in place of its URL. An openable file field has them in `fileDetails`, by field and path.
 
-- **A backend decides `viewer` from the file's first bytes.** The name, the extension and the type that a disk reports are the uploader's to choose. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
+- **A backend decides `viewer` from the file's first bytes.** Don't trust the name, the extension or the type that a disk reports, since the uploader chooses them. `conformance/vectors/file-types.json` holds the types that open and those that never do, such as HTML, SVG and XML.
 - **`url` answers with that type** and `X-Content-Type-Options: nosniff`, inline. A file without a `viewer` has no `url`.
 - **A PDF's `url` is the panel's own**, `{panel}/uploads/pdf`, whose `file` names the file for as long as `expiresAt` says and is the authorization. Any other `file` answers `404`. The response can't carry a `sandbox` policy, in which WebKit draws no PDF.
 - **A missing file has its `name` alone.** One that the disk can't read has its `downloadUrl` and no `viewer`.
@@ -205,20 +224,20 @@ The backend writes the address that a cell or an entry carries as its peek, and 
 
 ## Open an action from a link
 
-A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.
+An address can open the modal of an action that its page shows. A notification's link and an AI client's do. The keys sit beside the table's.
 
 | Key | What the page opens |
 |---|---|
-| `action`, `record` | The action of a row or of the record page’s header, on the record of that route key |
-| `action`, `records[]` | The toolbar’s bulk action, on the records of those route keys, which the list selects |
-| `action` | The action of the page’s header or of the toolbar that runs on no record |
+| `action`, `record` | The action of a row or of the record page's header, on the record of that route key |
+| `action`, `records[]` | The toolbar's bulk action, on the records of those route keys, which the list selects |
+| `action` | The action of the page's header or of the toolbar that runs on no record |
 | `version`, `versions[key]` | With either of the first two, the version that the run sends of each record, for an action that requires one |
 
 A link runs nothing: an action without a modal asks for confirmation. A renderer takes the keys out of the address as it opens the modal.
 
 ## Derive wire IDs
 
-A wire ID comes from the name that the code declares, without its package or module. In Go that is the name on the declaration. In Rust it is the type of the action or widget, the resource’s model, or the row type of a page’s table. A page’s or a cluster’s type loses its `Page` or `Cluster` suffix.
+A wire ID comes from the name that the code declares, without its package, module or namespace. In Go that is the name on the declaration. In Rust and PHP it is the type of the action or widget, the resource's model, or the row type of a page's table. The type of a page or a cluster loses its `Page` or `Cluster` suffix.
 
 To find the words of a name:
 
@@ -240,27 +259,27 @@ To find the words of a name:
 
 Plurals follow the English rules of `pluralize`, as `pluralizer` 0.6 ports them: `people`, `categories` and `report2024s`, while `sheep`, `media` and `staff` stay as they are. A navigation label capitalizes its first letter and each letter that follows anything but a letter, a digit or an apostrophe.
 
-A host can write an ID, slug, widget name, title or label itself, such as the label `HTTP log` to keep its capitals. An ID is words of lowercase ASCII letters and digits, joined by single dashes. A name whose derived ID breaks that grammar needs a written one.
+An application can write an ID, slug, widget name, title or label itself, such as the label `HTTP log` to keep its capitals. An ID is words of lowercase ASCII letters and digits, joined by single dashes. If the derived ID breaks that rule, write one.
 
-The boot rejects an invalid ID, and two equal ones in a scope. For a panel’s slugs and a resource’s action IDs it names both declarations.
+The boot refuses an invalid ID, and two equal ones in a scope. For a panel's slugs and a resource's action IDs, the error names both declarations.
 
-A tab, a wizard step, a lazy section and a relation group can take their key from their label, as can a URL, client or notification action that declares one. Such a key joins the label’s words with dashes and keeps letters outside ASCII, so a changed label changes the key. The [naming vectors](../conformance/vectors/names.json) give `editor-s-notes` for `Editor's notes` and `bài-viết` for `Bài viết`.
+Some keys come from a label: those of a tab, a wizard step, a lazy section and a relation group, and of a URL, client or notification action that declares a label. Such a key joins the label's words with dashes and keeps letters outside ASCII. If you change the label, you change the key. The [naming vectors](../conformance/vectors/names.json) give `editor-s-notes` for `Editor's notes` and `bài-viết` for `Bài viết`.
 
 ## Change a version
 
-A resource and a page carry `"v": 1`, which a `const` holds in the schema. A product release doesn’t move it. When a backend departs from the intended format, fix the backend. When a definition describes that format wrongly, fix the definition.
+A resource and a page have `"v": 1`, a `const` in the schema. A release of Halogen doesn't change it. If a backend departs from the intended format, fix the backend. If a definition describes that format wrongly, fix the definition.
 
-Until P18 T18.6 freezes v1, a reviewed rename lands in one commit across the contract, both package copies, both backends, core, the renderer and the affected cases, with the [corpus](../conformance/corpus/v1) frozen again.
+Until P18 T18.6 freezes v1, you can rename a key after a review. Change the contract, its three copies, every backend, core, every renderer and the affected cases in one commit, and freeze the [corpus](../conformance/corpus/v1) again.
 
-The freeze leaves v1 open to additions: optional properties, definitions, built-ins, and values of an open set, with their corpus files, checksums and parity declarations. Existing files keep their hashes. These changes take a major version:
+After the freeze, you can still add optional properties, definitions, built-ins and values of an open set, with their corpus files, checksums and parity declarations. Existing files keep their hashes. These changes need a major version:
 
 - A property removed or renamed.
 - An optional key that becomes required.
 - A narrower type, or another meaning.
 
-For one, copy `v1/` to `v2/`, set `v` to 2 and keep the renderer able to read the version before.
+For one, copy `v1/` to `v2/`, set `v` to 2 and keep every renderer able to read the version before.
 
-A published package carries only its own directory, so `rust/halogen-schema`, `go/schema` and `php/resources` embed copies of `contract/v1`. PHP’s test kit checks a host’s pages against its copy. After a change, refresh all three, then generate the Go constants and the TypeScript types. Run this from the repository root.
+A published package has only its own directory, so `rust/halogen-schema`, `go/schema` and `php/resources` each hold a copy of `contract/v1`. After a change, write all three, then generate the Go constants, the PHP cases and the TypeScript types. Run this at the repository's root:
 
 ```sh
 node scripts/copies.mjs copy contract/v1
@@ -269,9 +288,9 @@ node scripts/copies.mjs copy contract/v1
 npm run contract:types --workspace @halogenhq/core
 ```
 
-`go generate` runs [gen_icons.go](../go/schema/gen_icons.go) through the directive in [scalars.go](../go/schema/scalars.go). It reads Go’s copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go), such as `schema.IconEye` for `"eye"`.
+`go generate` runs [gen_icons.go](../go/schema/gen_icons.go) through the directive in [scalars.go](../go/schema/scalars.go). It reads Go's copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go), such as `schema.IconEye` for `"eye"`.
 
-A change to the corpus before the freeze takes new checksums.
+If you change the corpus before the freeze, write its checksums again:
 
 ```sh
 (cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
@@ -288,16 +307,18 @@ One commit holds the source, the three copies, `go/schema/icons.go`, `php/src/Sc
 npm test --workspace @halogenhq/conformance
 (cd rust && cargo test -p halogen-schema && cargo test -p halogen --test parity)
 (cd go && go test ./schema/... ./halogentest/parity)
+(cd php && vendor/bin/pest tests/Contract tests/ParityTest.php)
 ```
 
-Three suites read the same corpus and presence cases, offline:
+One suite for each language reads the same corpus and presence cases, with no network:
 
 | Suite | Checks |
 |---|---|
 | Ajv 2020 | The definitions compile in strict mode, and each built-in union reserves exactly its names |
-| Rust’s `jsonschema` | Each value validates and survives a round trip through serde |
-| Go’s `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
+| Rust's `jsonschema` | Each value validates and survives a round trip through serde |
+| Go's `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
+| PHP's `opis/json-schema` | Each value validates and survives a round trip through the classes of `Halogen\Schema`, which have the properties of their definitions |
 
-Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases of expressions, field state and the rounding of a decimal average, and the codes of each standard that a select offers.
+Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases that each backend's logic answers. [Halogen's conformance data](../conformance/README.md) lists them.
 
-The [HTTP cases](../conformance/http) run against each language's Forge. `halogen::testing` with `contract-checks`, and `halogentest` in Go, validate the full pages, partial reloads, flash data, errors and JSON answers that they read.
+The [HTTP cases](../conformance/http) run against each language's Forge. The test kits check the full pages, partial reloads, flash data, errors and JSON answers that they read: `halogen::testing` with `contract-checks` in Rust, `halogentest` in Go and `Halogen\Testing` in PHP, which reads the package's own copy of the contract.

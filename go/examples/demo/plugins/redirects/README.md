@@ -1,23 +1,23 @@
 # redirects
 
-The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels, for Laravel Go: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
+A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. The plugin stores the redirects. Your website looks them up and answers with them.
 
-It is The Forge's plugin, the Go half of the Rust crate `halogen-redirects` in `rust/examples/demo/plugins/redirects`, with the same ID, schema version, settings, components and wire. It shows how a plugin module with a model of its own is laid out. A plugin that `make:halogen-plugin --module` writes is a repository, which holds such a module in `go/` and its frontend in `ui/`. Halogen's release tags only the modules that Halogen ships, so this one is never published, and its module path is a local one that The Forge's `go.mod` replaces with this directory.
+This is [The Forge](../../README.md)'s own plugin, and an example of a plugin module with a model. It isn't published: The Forge's `go.mod` replaces its path with this directory. It has the ID, schema version, settings and components of [the Rust crate](../../../../../rust/examples/demo/plugins/redirects/README.md). To write yours, see [Building a plugin](../../../../../docs/plugins/build-a-plugin.md).
 
 ## What it adds
 
-- The `Redirect` resource, with its model, its migration, its policy and a column of the post that each kept link belongs to, by the post's key.
-- The Check a link page, which tells where a link leads, pasted whole or as its path.
+- A **Redirects** resource with its model, migration and policy. Each kept link holds the key of its post.
+- **Check a link**, a page that tells you where a link leads. Paste the whole link or its path.
 - A link to the website's Search Console property, for the editors.
-- A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link and lists the old links that still lead to that post.
-- The editors' notice at the end of the sidebar's navigation of the redirects that lead nowhere, with their list as a CSV file at `GET {panel}/redirects/broken-links`.
-- The listeners that keep a renamed post's old link and refuse a new post a link that leads elsewhere, in the save's transaction.
+- A banner on a post's edit page. It tells the writer that a rename breaks no link, and lists the old links that still lead to the post.
+- A notice at the end of the sidebar, for the editors, with the number of redirects that lead nowhere. It downloads their list as a CSV file from `GET {panel}/redirects/broken-links`.
+- Listeners that run in the transaction of the save. They keep a renamed post's old link, and refuse a new post whose link already leads elsewhere.
 
-Its custom elements are plain ES modules in `dist/`, which every renderer hosts. This module embeds them, so an application builds nothing and needs no Node.
+The custom elements are plain ES modules in `dist`, which the module embeds. Every renderer hosts them, and your application builds nothing and needs no Node.
 
 ## Installation
 
-Say who keeps the links, with two methods on the application's user:
+Say who keeps the links, with two methods on your user:
 
 ```go
 func (u User) CanKeepLinks() bool { return u.Role.CanEdit() }
@@ -25,7 +25,7 @@ func (u User) CanKeepLinks() bool { return u.Role.CanEdit() }
 func (u User) CanReadLinks() bool { return u.Role.CanEdit() || u.Role == RoleViewer }
 ```
 
-Say which field a post's link follows, how the website slugs a title and which posts it serves:
+Say which field a post's link follows, how your website slugs a title, and which posts it serves:
 
 ```go
 type postLinks struct{}
@@ -37,11 +37,27 @@ func (postLinks) Slug(title string) string { return models.Slug(title) }
 func (postLinks) Slugs(ctx context.Context) ([]string, error) {
 	return model.Query[models.Post]().Pluck[string](ctx, "slug")
 }
+
+func (postLinks) Titles(ctx context.Context, ids []int64) (map[int64]string, error) {
+	posts, err := db.Table("posts").Select("id", "title").WhereIn("id", ids).Get[struct {
+		ID    int64
+		Title string
+	}](ctx)
+	if err != nil {
+		return nil, err
+	}
+	titles := make(map[int64]string, len(posts))
+	for _, post := range posts {
+		titles[post.ID] = post.Title
+	}
+
+	return titles, nil
+}
 ```
 
-The plugin takes the application's slug rule rather than `str.Slug`, which splits a word where Laravel's `Str::slug` drops the character (LG14 in Halogen's roadmap), so a kept link is the one that the website serves.
+`Slug` is your application's own rule, so a kept link is the one that the website serves. `str.Slug` splits a word where Laravel's `Str::slug` drops the character (LG14).
 
-Then add the plugin to the panel, over the resource of the posts as the panel registers it. The panel takes its access ability as the policy's function, `policies.ViewPanel`. `Cluster` files the redirects and Check a link in one of the application's clusters, under its path and in its sub-navigation, and the link to Search Console under the cluster's sidebar group:
+Then add the plugin to the panel, over the resource of the posts as the panel registers it:
 
 ```go
 posts := Posts()
@@ -51,13 +67,17 @@ halogen.NewPanel("admin", policies.ViewPanel).
 	Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 ```
 
-`NavigationGroup("Administration")` files all three under a sidebar group instead. Without either, they lead the sidebar.
+`Cluster` puts the redirects and **Check a link** in one of your clusters, and the Search Console link in that cluster's sidebar group. `NavigationGroup("Administration")` puts all three in a sidebar group. Without either, they come first in the sidebar.
 
-The panel installs the plugin's migration, its settings and its listeners in the application, once whichever of its panels add the plugin. A listener refuses a title whose link is another post's old link or an editor's redirect with a 409, which rolls the save back when the panel's writes run in a transaction, as `DatabaseTransactions` makes them. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the module imports no driver, and the application lists its own in `laravel.Options.Drivers`.
+The panel installs the plugin's settings, migration and listeners, once for the application however many of its panels add the plugin.
+
+A listener answers 409 to a title whose link is another post's old link or an editor's redirect. The save is rolled back if the panel's writes run in a transaction, as `DatabaseTransactions` makes them.
+
+The `redirects` table lives in your application's database, on PostgreSQL, MySQL, MariaDB or SQLite. The module imports no driver. Your application lists its own in `laravel.Options.Drivers`.
 
 ## Constrain the posts' keys
 
-A kept link holds its post's key in `post_id`, which the plugin's migration leaves without a foreign key, since the plugin doesn't know the application's posts table. Add the foreign key in a migration of the application's, which sorts after the plugin's, so that the database removes a deleted post's kept links and leaves the editors' own redirects:
+The plugin doesn't know your posts table, so its migration leaves `post_id` without a foreign key. Add the key in a migration of your own that sorts after the plugin's. The database then removes a deleted post's kept links and leaves the redirects that the editors wrote:
 
 ```go
 {Name: "2026_12_12_090000_constrain_redirects_to_posts", Run: func(ctx context.Context) error {
@@ -77,14 +97,14 @@ laravel migrate
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `REDIRECTS_POST_PATH` | `/posts/` | Where the website serves a post, before its slug. The application doesn't start with a path that doesn't end before a slug, or with one under the panel's own path |
-| `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The website's Search Console property, which the editors' link opens |
+| `REDIRECTS_POST_PATH` | `/posts/` | Where your website serves a post, before its slug. The application doesn't start with a path that doesn't end before a slug, or with one under the panel's own path |
+| `REDIRECTS_SEARCH_CONSOLE_PROPERTY` | `https://theforge.example/` | The Search Console property that the editors' link opens |
 
-The plugin reads them as it installs, and its pages, its listeners and its notices read them with `laravel.ServicesOf[*redirects.Config]`. The check against the panel's path runs for the panel whose plugin installed: a second panel that adds the plugin with a value of its own shares the first one's settings, and its path isn't checked.
+The plugin reads them when it installs. Your code reads them with `laravel.ServicesOf[*redirects.Config]`. If two panels add the plugin, they share the settings of the first, and only its path is checked.
 
 ## Development
 
-The tests run on an in-memory SQLite database, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names:
+The tests run on SQLite in memory, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names:
 
 ```shell
 go vet ./...
@@ -93,7 +113,9 @@ DATABASE_URL=postgres://127.0.0.1/redirects go test ./...
 DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects go test ./...
 ```
 
-The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The tests' fixtures create a posts table and add the foreign key above, as an application does, and `halogentest.AssertPluginConforms` checks the banner's and the notice's props against `resources/js/halogen`.
+- The fixtures create a posts table and add the foreign key above, as your application does.
+- `halogentest.AssertPluginConforms` checks the props of the banner and the notice against `resources/js/halogen`.
+- On MySQL and MariaDB the migration gives the paths the `utf8mb4_bin` collation, so `/Rust` and `/rust` are two links on every engine.
 
 `dist`, `lang/vi.json` and the props' schemas in `resources/js/halogen` are copies of [`examples/forge/plugins/redirects`](../../../../../examples/forge/plugins/redirects). Change them there, then run `npm run build --workspace halogen-redirects` and `node scripts/copies.mjs copy examples/forge/plugins/redirects` at the repository's root.
 

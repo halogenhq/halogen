@@ -1,19 +1,15 @@
 # The Forge in Go
 
-The Forge is Halogen's reference application: a software magazine and its community, with a panel for the staff at `/admin` and a portal for the writers at `/write`. This directory is the Go Forge, on [Laravel Go](https://laravel.com/go). [`examples/forge`](../../../examples/forge/README.md) holds what every Forge shares:
+[The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. This is the one on [Laravel Go](https://laravel.com/go), a module of its own that uses the Halogen of this repository.
 
-- [the domain](../../../examples/forge/README.md#the-domain), its roles and the publisher's two titles;
-- [the logins](../../../examples/forge/README.md#logins), each with the password `password`;
-- [the frontend](../../../examples/forge/README.md#building-the-frontend), which `public/build` links to;
-- [the coverage map](../../../examples/forge/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language. A task in its Go column is the one that brings the row here.
-
-The application is a module of its own (`replace halogenhq.dev/halogen => ../..`), and so is its Redirects plugin, in `plugins/redirects`.
+[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which leads from a feature to its code.
 
 ## Serving the app
 
-Run the commands in `go/examples/demo`, with a database that the seed may empty. `DATABASE_URL` takes SQLite, PostgreSQL, MySQL or MariaDB, from the environment or from `.env`.
+The seed empties the database that `DATABASE_URL` names. It can be SQLite, PostgreSQL, MySQL or MariaDB, set in the environment or in `.env`.
 
 ```sh
+cd go/examples/demo
 cp .env.example .env
 laravel key:generate
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -21,32 +17,40 @@ laravel migrate:fresh --seed
 laravel serve --port=8001
 ```
 
-Open `http://localhost:8001/admin`. Admins and editors need a code as well as the password: their authenticator secrets are in `database/seeders/staff.go`, as setup keys for an authenticator app. `APP_KEY` encrypts them in the database, so a new key needs a new seed.
+Open `http://localhost:8001/admin`. Log in as `test@example.com`, the admin, with the password `password` and the recovery code `forgeadmin-singlecode`. `author@example.com` needs no second factor, and also opens the writers' portal at `/write`. [Logins](../../../examples/forge/README.md#logins) lists every account.
 
-- `FORGE_RENDERER=vue laravel serve` draws the panels with Vue in place of React, and `svelte` with Svelte. The environment sets it, not `.env`, which the application loads after its panels are built.
-- Run `laravel queue:work --queue=default,mail,search,backups,media` beside the server for queued exports, imports, actions, mail, the search index, backups and the meetups' photos' thumbnails, and `laravel schedule:work` for the health checks each minute, the hourly sweep of stale files and the nightly backup. `laravel schedule-monitor:sync` gives the Schedule page the schedule's tasks, once after migrating and again when the schedule changes. The backups go to `storage/app/backups`. Dumping the database takes the engine's tool, such as `pg_dump` or `sqlite3`, and a photo's thumbnail takes ImageMagick 7's `magick`.
-- To tell the other open panels about each write, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration), and run `laravel reverb:start`. Without Reverb the lists poll.
-- "Log in with GitHub" shows once `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` name an OAuth app whose callback URL is `http://localhost:8001/admin/auth/github/callback`. It signs in staff whose verified GitHub address is theirs.
-- The Redirects plugin reads `REDIRECTS_POST_PATH`, the path that the website serves posts under, and `REDIRECTS_SEARCH_CONSOLE_PROPERTY`.
-- `laravel halogen:doctor` checks the panels, their tables and their storage.
+Start with **Posts**, then the dashboard and the meetups' calendar.
+
+`APP_KEY` encrypts the second factors in the database. After you change the key, seed again.
+
+### Options
+
+- **Another renderer.** `FORGE_RENDERER=vue laravel serve`, or `svelte`. Set it in the environment: the application builds its panels before it reads `.env`.
+- **Queued work.** `laravel queue:work --queue=default,mail,search,backups,media` runs the exports, imports, actions, mail, search index, backups and photo thumbnails. A thumbnail needs ImageMagick 7's `magick`.
+- **Scheduled work.** `laravel schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `laravel schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration), then run `laravel reverb:start`. Without Reverb the lists poll.
+- **Log in with GitHub.** Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to an OAuth app whose callback URL is `http://localhost:8001/admin/auth/github/callback`. It signs in a member of staff whose verified GitHub address is theirs.
+- **The Redirects plugin** reads the two variables that [its README](plugins/redirects/README.md#configuration) lists.
+- **A check of the whole application.** `laravel halogen:doctor` reads the panels, their tables and their storage.
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `bootstrap/app.go` | The application: its drivers, the panels, the plugin, the jobs and Halogen's commands |
+| `bootstrap/app.go` | The application: its drivers, the panels, the plugins, the jobs and Halogen's commands |
 | `admin` | The staff's panel: its resources, pages, actions and widgets |
-| `write` | The contributors' portal and its sign-up |
+| `write` | The writers' portal and its sign-up |
+| `renderers` | What `FORGE_RENDERER` picks |
 | `models`, `policies` | The records, and what each role may do |
 | `stores` | Media, a record store over the articles' images |
-| `routes`, `handlers`, `events` | The website's home page, its login page, the email verification, a post's preview, a public post, the readers' comments and the 404 at any other address |
+| `routes`, `handlers`, `events` | The website: its home page, its login, the email verification, a post, its preview and its readers' comments |
 | `services` | The application's own configuration, the address of the partners' feed |
 | `database/migrations`, `database/seeders` | The tables and the seed, with its copy of `examples/forge/media` |
 | `public` | Links to the logos, the icons and the frontend's build in `examples/forge` |
-| `lang` | The magazine's own words in Vietnamese, CI's copy of `examples/forge/lang` |
-| `resources` | The views of the website's pages and of the mails, and the magazine's wording of Halogen's messages, CI's copy of `examples/forge/lang/overrides` |
-| `plugins/redirects` | The Redirects plugin with its migration, its embedded files and its tests |
-| `themes/forge` | The house style of both panels, a theme with a copy of `examples/forge/theme/theme.css` |
+| `lang` | The magazine's own words in Vietnamese, CI's copy of `examples/forge/lang/vi.json` |
+| `resources` | The views of the website and of the mails, and CI's copy of `examples/forge/lang/overrides` |
+| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a module with its migration, its embedded files and its tests |
+| `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `tests` | The application's tests, a package for each area of the magazine |
 | `bench` | The [benchmark](#running-the-benchmark) |
 
@@ -58,25 +62,31 @@ DATABASE_URL='sqlite::memory:' go test ./...
 (cd plugins/redirects && go test ./...)
 ```
 
-With another `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo`, the tests run on that server, each in a database of its own.
+With a server's `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo`, each test gets a database of its own on that server.
 
-- `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first seeded member of a role, past the second factor, and `tests.Hire` adds a member.
-- `tests/conformance` answers the shared cases of `conformance/http`, the walks over every resource among them. `known-missing.json` lists the ones that the Go Forge doesn't answer yet, and a listed case that passes fails the run.
+- `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first member of a role, past the second factor, and `tests.Hire` adds a member.
+- `tests/conformance` answers the [shared HTTP cases](../../../conformance/http), with the walks over every resource. A case listed in its `known-missing.json` that passes fails the run.
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
-- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../examples/forge/README.md#not-placed).
+- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` cover features that the magazine has [no use for](../../../examples/forge/coverage-map.md#not-placed).
 
-A pull request runs them on PostgreSQL 19, and the night (`.github/workflows/nightly.yml`) on the other engines. `HALOGEN_LANGUAGE=go` runs [the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
+A pull request runs the tests on SQLite and PostgreSQL 19, and the night, `.github/workflows/nightly.yml`, on the other engines.
+
+To test in a browser, see [Running the browser scenarios](../../../examples/forge/README.md#running-the-browser-scenarios).
 
 ## Running the benchmark
 
-The benchmark has the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size of `BENCH_ROWS`, 10,000 by default, then times the requests that the staff make most. It reports each one's latency, queries, response size and allocations, and the plans of its queries on PostgreSQL and SQLite. It empties the database, whose name must contain `bench`.
+The benchmark times the requests that the staff make most, with the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size in `BENCH_ROWS`, 10,000 by default. It reports latency, queries, response size and allocations, and the query plans on PostgreSQL and SQLite.
+
+It empties the database, whose name must contain `bench`.
 
 ```sh
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
 ```
 
-The head of `bench/bench_test.go` lists its variables. To profile one case on the rows that a run left, name it and let `go test` write the profile:
+`BENCH_OUT` names the report to write. `BENCH_BASELINE` names an earlier one, and the run lists where a case's queries, policy calls, response size or median grew. Only a failed request fails the run. The head of `bench/bench_test.go` lists the variables.
+
+To profile one case on the rows that a run left, name it and let `go test` write the profile:
 
 ```sh
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_REUSE=1 \
@@ -84,6 +94,4 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_REUSE=1 \
 go tool pprof -top cpu.pprof
 ```
 
-`-memprofile mem.pprof -memprofilerate 1` records every allocation instead, which `go tool pprof -top -sample_index alloc_objects mem.pprof` counts by function.
-
-`BENCH_OUT` writes a report, and `BENCH_BASELINE` reads one to list where a case's queries, policy calls, response size or median grew. Only a failed request fails the run.
+To count every allocation by function instead, use `-memprofile mem.pprof -memprofilerate 1`, then `go tool pprof -top -sample_index alloc_objects mem.pprof`.

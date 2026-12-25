@@ -38,7 +38,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `conformance/previews` | The frozen scenes of the docs' live previews. Every Shop builds each and compares; nothing writes them |
 | `conformance/assistant` | `streams/`, what a run streams and the message that core builds of it; `providers/<wire>/`, what each provider sends and reads on its wire; and `script.json`, The Forge's scripted provider, which `script.schema.json` describes |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and the MCP conformance suite's authorization-server scenarios, against the Forge that `HALOGEN_LANGUAGE` names |
-| `examples/forge` | What every Forge shares: the [coverage map](examples/forge/README.md#coverage-map), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed, the public files, the house style's source and the Redirects plugin's frontend |
+| `examples/forge` | What every Forge shares: the [coverage map](examples/forge/coverage-map.md), the components and theme for each renderer (`frontend`), the props' schemas, the words, the media of the seed, the public files, the house style's source and the Redirects plugin's frontend |
 | `examples/shop` | What every Shop shares: the logos and the props' schemas |
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react`, `packages/vue`, `packages/svelte` | The renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte`, laid out alike: pages, layouts, components, hooks, the generators' stubs in `stubs/` and the docs' frontend samples in `samples/` |
@@ -182,7 +182,7 @@ Write common prose once. Use a block such as `:::rust` for a language's own proc
 ### The Forge
 
 - The Forge is a software magazine and its community. Every implementation shares the domain and seed (P43, D59). Put each feature where the magazine needs it. Never invent a model, field or resource to demonstrate a feature.
-- Maintain one [coverage map](examples/forge/README.md#coverage-map) in `examples/forge`. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
+- Maintain one [coverage map](examples/forge/coverage-map.md) in `examples/forge`. Each row gives the feature's place and purpose and points to its declaration and tests in each implementation. Update the row in the same commit that places, moves or removes the feature. Use the "Not placed" list when a feature has no honest place.
 - If the magazine needs something Halogen can't do, never fake it. Record the need and where it belongs in the owning phase's spec as a task, in `roadmap/backlog.md` or as an upstream ask.
 - Identify each persona by the `Role` its policies read. Never use an email address. Keep the seed deterministic and cover every HTTP case and browser scenario.
 - The public demo resets when a visitor chooses "Reset the demo" from the user menu and when the daily deployment replaces it. Keep its login form free of text.
