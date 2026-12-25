@@ -18,7 +18,7 @@
 <script lang="ts">
     import {
         hasLoadedProp,
-        MAX_WIDTHS,
+        pageWidth,
         navigationPlace,
         watchSlowVisits,
         type SubNavigationItem,
@@ -72,6 +72,7 @@
         docksActions = false,
         headerFilters,
         maxContentWidth,
+        formWidth,
         children,
     }: LayoutProps & { children: Snippet } = $props();
 
@@ -233,7 +234,7 @@
                     class={cn(
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-3 px-3 py-4 sm:gap-5 sm:p-6',
                         hasActions && 'max-sm:not-has-[[data-sticky-action-bar]]:pb-20',
-                        width ? MAX_WIDTHS[width] : 'max-w-7xl',
+                        pageWidth(width, formWidth),
                     )}
                     aria-busy={slowVisit || undefined}
                     inert={!hydrated.current}
