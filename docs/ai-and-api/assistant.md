@@ -48,7 +48,7 @@ You get the models and their migrations. Run `laravel migrate`, then pass the co
 laravel halogen:install --assistant
 ```
 
-You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then create the store with the name of its table and pass it to the panel's `Conversations` method:
+You get the migrations. Run `laravel migrate`, then create the store with the name of its table and pass it to the panel's `Conversations` method:
 ::::
 
 ::::php

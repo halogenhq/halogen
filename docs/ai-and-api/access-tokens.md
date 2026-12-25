@@ -63,7 +63,7 @@ You get the models and their migrations. Run `laravel migrate`, then pass the to
 :::
 
 :::go
-You get the migrations. Add the lines the command prints to `All` in `database/migrations/migrations.go` and run `laravel migrate`. Then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
+You get the migrations. Run `laravel migrate`, then pass the name of the table to `ai.NewAccessTokens`, and the result to the panel's `AccessTokens` method. This is the migration:
 :::
 
 ::include[../../rust/examples/shop/src/models/access_token.rs#integrations/access/2]{meta='title="src/models/access_token.rs"'}

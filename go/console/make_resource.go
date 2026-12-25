@@ -194,7 +194,15 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	default:
 		return err
 	}
-	c.Infof("List it with `.Resources(%s())` on the panel.", function)
+	listed, err := registerResource(base, m.dir, function)
+	if err != nil {
+		return err
+	}
+	if !listed {
+		c.Infof("List it with `.Resources(%s())` on the panel.", function)
+		return nil
+	}
+	c.Successf("Listed it in the panel's Resources in `%s`.", filepath.ToSlash(filepath.Join(m.dir, "panel.go")))
 
 	return nil
 }

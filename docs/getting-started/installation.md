@@ -133,11 +133,11 @@ go mod tidy
 laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 ```
 
-The installer writes `admin/panel.go` and a test, `admin/panel_test.go`. It doesn't overwrite files that already exist.
+The installer writes `admin/panel.go` and a test, `admin/panel_test.go`, and lists `admin.Panel()` in `Packages`. It doesn't overwrite files that already exist. If your `bootstrap/app.go` is laid out in another way, the installer leaves it alone and prints the line for you to add.
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it with `--dir`, as in `--dir office`. The name becomes the package, the panel's ID and its address, so it has to be a valid package name. Pass the same `--dir` each time you run the installer.
 
-Add `admin.Panel()` to `Packages` to make the panel available. This is how it looks in our example store:
+This is how `bootstrap/app.go` looks in our example store:
 :::
 
 :::php
@@ -217,7 +217,7 @@ Then run `laravel migrate`, and add the lines that the installer prints to your 
 :::
 
 :::go
-Add each migration to `All` in `database/migrations/migrations.go`, as the installer tells you, and run `laravel migrate`. If your panel existed already, also add the calls that the installer prints.
+The installer lists each migration in `database/migrations/migrations.go`. Run `laravel migrate` to create the tables. If your panel existed already, also add the calls that the installer prints.
 :::
 
 :::rust

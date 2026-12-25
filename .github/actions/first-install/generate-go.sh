@@ -5,7 +5,6 @@ set -euo pipefail
 
 # One build runs the rest.
 go run . make:halogen-resource User --generate </dev/null
-sed -i 's|Resources(Products())|Resources(Products(), Users())|' admin/panel.go
 grep 'Resources(Products(), Users())' admin/panel.go
 go mod tidy
 go build -o "$RUNNER_TEMP/my-app" .
@@ -57,11 +56,6 @@ sed -i \
 grep 'NewRecordAction(Welcome{})' admin/users.go
 sed -i 's|^\t\tResources(Products(), Users())$|&.\n\t\tPages(ReportsPage(), NewsletterPage(), UsagePage())|' admin/panel.go
 grep 'Pages(ReportsPage()' admin/panel.go
-for file in database/migrations/2*.go; do
-  if grep -qF "$(basename "$file" .go)" database/migrations/migrations.go; then continue; fi
-  run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
-  sed -i "s|^}\$|\t{Name: \"$(basename "$file" .go)\", Run: $run},\n&|" database/migrations/migrations.go
-done
 
 # The first run writes the resource's schema for review. The second checks it.
 go mod tidy
