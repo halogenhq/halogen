@@ -146,6 +146,52 @@ The lock needs a cache that all your servers share. Sessions kept in a cookie ha
 You may turn the lock off using :rust[`without_session_lock`]:go[`WithoutSessionLock`]:php[`withoutSessionLock`]. Two requests at once can then undo each other, which may lose a message or bring back a session that logged out.
 :::
 
+## Using read replicas
+
+If your database has read replicas, the panel reads from them and writes to the primary. A replica may be a moment behind. After a request that writes, the panel therefore reads from the primary for two seconds, in the same session. Whoever saves a record sees what they saved. Everybody else still reads from the replicas.
+
+:::rust
+List your replicas in `DB_READ_HOSTS`, separated by commas:
+
+```ini
+DATABASE_URL=postgres://shop:secret@primary.internal/shop
+DB_READ_HOSTS=replica-1.internal,replica-2.internal
+```
+
+Leave `DB_STICKY` on, which is the default. The request that writes then reads its own changes.
+:::
+
+:::go
+List your replicas in `DB_READ_HOSTS`, separated by commas:
+
+```ini
+DATABASE_URL=postgres://shop:secret@primary.internal/shop
+DB_READ_HOSTS=replica-1.internal,replica-2.internal
+```
+
+Leave `DB_STICKY` on, which is the default. The request that writes then reads its own changes.
+:::
+
+:::php
+Set the [`read` and `write` hosts](https://laravel.com/docs/13.x/database#read-and-write-connections) of the connection in `config/database.php`. Set its `sticky` option to `true`, so that the request that writes reads its own changes.
+:::
+
+If your replicas may be further behind, add Laravel's middleware to the panel with a longer time:
+
+::include[../../rust/examples/shop/docs/test-and-deploy/src/deployment.rs#production/deployment/replicas]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/test-and-deploy/deployment/admin/replicas.go#production/deployment/replicas]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Production/Replicas/AdminPanelProvider.php#production/deployment/replicas]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+Three things to know:
+
+- Only your default connection is covered. A resource on another connection may show an older record right after a save.
+- The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) have no session. A script that reads right after it writes may get the older record.
+- Work that only reads the session doesn't start the two seconds, even if it writes to the database. An upload and a message in a discussion are examples.
+
+If the cache is in the same database, every page visit writes to it, and most reads then go to the primary. Keep the cache in Redis or on a connection of its own.
+
 ## Releasing a version
 
 If a release changes the database, pause the panel while you migrate. Then check the release and bring the panel back.

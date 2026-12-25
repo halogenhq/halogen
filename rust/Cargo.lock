@@ -2693,6 +2693,7 @@ dependencies = [
  "halogen-shop-docs-integrations",
  "laravel-rust",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

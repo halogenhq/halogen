@@ -30,3 +30,4 @@ halogen = { path = "../../../../halogen", features = ["contract-checks", "testin
 # SQLite beside PostgreSQL, as Shop's own tests have it, for the engine that `DATABASE_URL`
 # names.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
+serde_json.workspace = true
