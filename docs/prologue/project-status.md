@@ -31,7 +31,7 @@ Most pull requests merge once their checks pass. The maintainer may also merge s
 
 No second person has to approve a change. If your rules ask for that, Halogen doesn't meet them. You may read the [merged pull requests](https://github.com/halogenhq/halogen/pulls?q=is%3Apr+is%3Amerged) to judge for yourself.
 
-A release has to pass more: every supported database, the browser suite, and a first installation in a fresh application. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) then waits for the maintainer's approval.
+Each night, a longer run adds every supported database, the browser suite, and a first installation in a fresh application. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) looks for a green one, and waits for the maintainer's approval. The maintainer can release without it, and did so for 0.7.0.
 
 ## What the security reviews found
 

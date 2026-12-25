@@ -60,12 +60,12 @@ const lineColor = computed(
     >
         <div>
             <div class="flex min-h-7 items-center gap-2">
-                <div role="term" class="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+                <div role="term" class="flex min-w-0 flex-1 items-center gap-2 font-medium text-muted-foreground">
                     <Icon v-if="stat.icon" :name="stat.icon" aria-hidden="true" class="size-4 shrink-0" />
                     <Link
                         v-if="stat.url"
                         :href="stat.url"
-                        class="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                        class="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                     >
                         {{ stat.label }}
                     </Link>

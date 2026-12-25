@@ -19,7 +19,7 @@ Most messages explain themselves. This page helps when you need more background.
 
 Suppose the form of an order lets your team choose a customer. Halogen checks this field at three moments:
 
-- **While you write the code.** Your editor and PHPStan know the columns of your model, so they refuse `$order->custmer`.
+- **While you write the code.** PHPStan knows the columns of your model, so it refuses `$order->custmer`.
 - **When the panel is checked.** Halogen knows every resource of the panel, so it tells you if none manages the customers. This runs in the panel's test, in `halogen:cache` and, while `APP_DEBUG` is on, with each request.
 - **When a request arrives.** Only then is the user known, so Halogen checks which customers they may choose.
 
@@ -39,7 +39,7 @@ Fix them, then run the test again. A few mistakes stop the panel before the othe
 
 The installer writes this test. It shows you the same report before you deploy:
 
-::include[../../php/examples/shop/tests/Samples/PanelBootsTest.php#reference/boot-errors/2]{meta='title="tests/Feature/AdminPanelTest.php"'}
+::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#reference/boot-errors/2]{meta='title="tests/Feature/AdminPanelTest.php"'}
 
 ## Messages of PHPStan [#compile-errors]
 
