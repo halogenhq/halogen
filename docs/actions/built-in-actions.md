@@ -16,7 +16,7 @@ api:
 
 ## Introduction
 
-Most resources need the same few actions, so Halogen comes with them. You list a built-in action beside your own, and it already knows how to do its job and which policy to ask.
+Most resources need the same few actions, so Halogen comes with them. A built-in action already knows how to do its job and which policy to ask. You only have to list it.
 
 For example, this row menu lets your team read an order in a side sheet, edit it or delete it:
 
@@ -79,15 +79,15 @@ These actions check access in their own way:
 
 ## Viewing and editing
 
-**View** and **Edit** open the record's own page. To read a record without leaving the list, call :rust[`in_modal`]:go[`InModal`]:php[`inModal`] on the view action, as the first sample does. The [slide-over](modals.md#sliding-in-from-the-side) and [width](modals.md#customizing-the-modal) methods of any modal work there too.
+**View** and **Edit** open the record's own page. If your team should read a record without leaving the list, call :rust[`in_modal`]:go[`InModal`]:php[`inModal`] on the view action, as the first example does. You may also change its [side](modals.md#sliding-in-from-the-side) and [width](modals.md#customizing-the-modal), as for any modal.
 
 If your resource [edits in a modal](../resources/listing-records.md#simple-resources), **Edit** opens that modal.
 
 ## Copying a record
 
-Suppose your team often adds a product that is almost the same as another. Use :rust[`ReplicateAction`]:go[`action.NewReplicateAction`]:php[`ReplicateAction`] to start from a copy. It goes on the product's own list and pages, not in a [relation manager](../resources/managing-relationships.md).
+If your team often adds a product that is almost the same as another, you may let them start from a copy using :rust[`ReplicateAction`]:go[`action.NewReplicateAction`]:php[`ReplicateAction`]. It goes on the product's own list and pages, not in a [relation manager](../resources/managing-relationships.md).
 
-A slug and a product code must be unique, so the copy needs values of its own. Set them with :rust[`mutate_record_data_with`]:go[`MutateRecordDataFunc`]:php[`mutateRecordDataUsing`]. Use :rust[`excluded_attributes`]:go[`ExcludedAttributes`]:php[`excludedAttributes`] for the columns that shouldn't be copied:
+A slug and a product code must be unique, so the copy needs values of its own. Set them using :rust[`mutate_record_data_with`]:go[`MutateRecordDataFunc`]:php[`mutateRecordDataUsing`]. To leave columns out of the copy, use :rust[`excluded_attributes`]:go[`ExcludedAttributes`]:php[`excludedAttributes`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/built-in-actions-2]{meta='title="src/admin/resources/products.rs" preview="A product row with an open menu offering Edit, Duplicate as a variant and Delete."'}
 
@@ -114,21 +114,15 @@ A plugin may add a value that copies itself, such as a set of files. To leave it
 A plugin may add a value that copies itself, such as a set of files. To leave it out, pass the field's pointer to `ExcludedAttributes`.
 :::
 
+:::php
+A plugin may add a value that copies itself, such as a set of files. To leave it out, name the field with `input` in `excludedAttributes`, as in `$product->input('photos')`.
+:::
+
 ## Deleting and restoring
 
 By default, **Delete** removes the record for good, so it asks for confirmation first. This is also true for a selection.
 
-:::rust
-If your resource [keeps deleted records](../resources/deleting-records.md), **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
-:::
-
-:::go
-If your resource [keeps deleted records](../resources/deleting-records.md), **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
-:::
-
-:::php
-If your resource [keeps deleted records](../resources/deleting-records.md) and its policy has `restore`, **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
-:::
+If your resource [keeps deleted records](../resources/deleting-records.md):php[ and its policy has `restore`], **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Delete permanently buttons above the table."'}
 
@@ -136,17 +130,9 @@ If your resource [keeps deleted records](../resources/deleting-records.md) and i
 
 ::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/listing-records/restore]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
-In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
-:::
+In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter).
 
-:::go
-In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
-:::
-
-:::php
-In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
-:::
+**Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also have to type how many there are.
 
 ## Customizing a built-in action
 
@@ -158,7 +144,7 @@ A built-in action has the same methods as [your own](index.md#customizing-the-bu
 
 ::include[../../php/examples/shop/docs/actions/placements.php#actions/built-in-actions/customize]{meta='title="app/Admin/OrderResource.php"'}
 
-A built-in action has a label, an icon and a question of its own. What you don't set stays in the language of the user. If you only set a label, the modal uses it too, as in “Discard “10265””.
+What you don't set keeps Halogen's words, in the language of the user. If you only set a label, the modal uses it too, as in “Discard “10265””.
 
 :rust[These words also work for an export and an import. Pass a function to `add_export_with` or `add_import_with` to set them. ]:go[These words also work for an export and an import. Call the methods on `NewExportAction` or `NewImportAction`. ]:php[These words also work for an export and an import. Call the methods on `ExportAction` or `ImportAction`. ]An edit or a view that opens a page has no modal, so only its label and icon show.
 
@@ -176,14 +162,16 @@ A built-in action may suit only some records. For example, your team may delete 
 
 The server checks the record again when the action runs. It refuses a hidden action, and a bulk action skips the records you hide it on.
 
-**View** and **Edit** open a page, which asks your [policy](../users/authorization.md) alone. To keep someone out of the page, answer in the policy.
+:::warning
+**View** and **Edit** open a page, and hiding the button doesn't close that page. To keep someone out of it, answer in the [policy](../users/authorization.md).
+:::
 
 :::go
 An action that has no record yet has no `VisibleFunc`: creating, attaching, associating, importing and exporting. Your policy decides who sees those. No built-in action has a `DisabledFunc`.
 :::
 
 :::php
-Your policy decides who sees an action that has no record yet: creating, attaching and associating.
+Your policy decides who sees an action that has no record yet: creating, attaching, associating, importing and exporting.
 :::
 
 ### Replacing how it saves
@@ -194,7 +182,9 @@ Sometimes a row shouldn't be written or deleted in the usual way. You may give o
 - :rust[`EditAction::save_with`]:go[`SaveFunc`]:php[`EditAction::saveUsing`] saves an edit made in a modal.
 - :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`] deletes the record. Give it to every Delete button of the record's row and pages.
 
-Your policy, hooks and events still run around it. See [Changing one action](../resources/lifecycle-hooks.md#changing-one-action) for an example. If the edit has a page of its own, use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] on [the resource](../resources/lifecycle-hooks.md#updating-a-record) instead.
+Your policy, hooks and events still run around it. See [Changing one action](../resources/lifecycle-hooks.md#changing-one-action) for an example.
+
+If the edit has a page of its own, use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] on [the resource](../resources/lifecycle-hooks.md#updating-a-record) instead.
 
 ## Available methods
 
