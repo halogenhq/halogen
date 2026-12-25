@@ -4,6 +4,10 @@ All notable changes to `halogen-operations` are documented in this file. The for
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/operations` brings the Queues, Failed jobs, Batches and Schedule pages to Halogen for Laravel PHP, over Laravel's own queue drivers and spatie/laravel-schedule-monitor. The application's gate says who sees the work and who changes it, and `horizon()` leaves the queued work to Horizon.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
