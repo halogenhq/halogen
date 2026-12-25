@@ -138,8 +138,8 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 			Delete:  func(*spatie.Tag) auth.Ability[U] { return manages[U] },
 			Reorder: func() auth.Ability[U] { return manages[U] },
 		}).
-		QueryFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U) *model.Builder[spatie.Tag] {
-			return query.WhereNotDistinctFrom("type", stored(ctx, tagType, shared))
+		QueryFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U) (*model.Builder[spatie.Tag], error) {
+			return query.WhereNotDistinctFrom("type", stored(ctx, tagType, shared)), nil
 		}).
 		RecordTitleFunc(func(ctx context.Context, tag *spatie.Tag) string { return nameOf(*tag, i18n.Locale(ctx)) }).
 		Table(func(t *spatie.Tag) *table.Table {
@@ -149,8 +149,8 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 				}).Label("Name"),
 				table.NewLoadedTextColumn("records", tagKey, carried).Label("Records"),
 			).
-				SearchFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U, search string) *model.Builder[spatie.Tag] {
-					return query.WhereContains("name->"+i18n.Locale(ctx), search)
+				SearchFunc(func(ctx context.Context, query *model.Builder[spatie.Tag], _ *U, search string) (*model.Builder[spatie.Tag], error) {
+					return query.WhereContains("name->"+i18n.Locale(ctx), search), nil
 				}).
 				WithoutPagination().
 				DefaultSortBy(table.NewSort(&t.OrderColumn, table.SortDirectionAsc)).
