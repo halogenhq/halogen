@@ -126,7 +126,10 @@ function HostColumnCell({
     const own = cellState(record, column.name);
     const tooltip = own?.tooltip ?? column.tooltip;
     let content: ReactNode = (
-        <HostComponent<CustomColumnProps> name={column.component} props={{ column, value, record }} />
+        <HostComponent<CustomColumnProps>
+            name={column.component}
+            props={{ column, props: column.props, value, record }}
+        />
     );
     if (tooltip) {
         content = (

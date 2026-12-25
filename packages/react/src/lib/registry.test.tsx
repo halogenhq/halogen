@@ -27,14 +27,10 @@ afterEach(() => {
 
 type Point = { lat: number; lng: number };
 
-function PointPicker({ component, value, onChange, id }: CustomFieldProps<{ center: [number, number] }>) {
+function PointPicker({ props, value, onChange, controlId }: CustomFieldProps<{ center: [number, number] }>) {
     const point = value as Point | null;
     return (
-        <button
-            id={id}
-            type="button"
-            onClick={() => onChange({ lat: component.props.center[0], lng: component.props.center[1] })}
-        >
+        <button id={controlId} type="button" onClick={() => onChange({ lat: props.center[0], lng: props.center[1] })}>
             {point ? `${point.lat},${point.lng}` : 'Pick'}
         </button>
     );
@@ -54,12 +50,12 @@ const picker = {
 // Each commit's `options`.
 const received: FieldOptions[] = [];
 
-function TopicPicker({ id, value, onChange, options }: CustomFieldProps<null, string[]>) {
+function TopicPicker({ controlId, value, onChange, options }: CustomFieldProps<null, string[]>) {
     useLayoutEffect(() => {
         received.push(options);
     });
     return (
-        <button id={id} type="button" onClick={() => onChange([...(value ?? []), '9'])}>
+        <button id={controlId} type="button" onClick={() => onChange([...(value ?? []), '9'])}>
             {(value ?? []).join(',')}
         </button>
     );

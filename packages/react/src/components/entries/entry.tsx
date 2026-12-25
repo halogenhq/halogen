@@ -168,7 +168,12 @@ function EntryContent({
     linked,
 }: Omit<Props, 'url' | 'renderSuffixAction'> & { linked: boolean }) {
     if (isCustomEntry(component)) {
-        return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
+        return (
+            <HostComponent<CustomEntryProps>
+                name={component.component}
+                props={{ component, props: component.props, value }}
+            />
+        );
     }
     switch (component.component) {
         case 'TextEntry':

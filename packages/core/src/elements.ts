@@ -17,9 +17,7 @@ import type { BreadcrumbItem } from './types';
 // again in place on each render, so the element defines a property, such as a setter that renders again, for each prop
 // it reads. The element renders into its light DOM, where the panel's label and descriptions can name its control and
 // the theme's utilities style it. The platform's `connectedCallback` and `disconnectedCallback` are its mount and
-// unmount. Three props take other names than a renderer's component gets: a field's `id` is `controlId` and a page's
-// `title` is `pageTitle`, since the element has properties of those names already, and a field's `ariaDescribedBy` is
-// `describedBy`, since a renderer may reject a camelCase `aria` prop as a misspelt ARIA attribute.
+// unmount. A page's `title` is `pageTitle`, since the element has a property of that name already.
 
 // A field or filter element dispatches it, bubbling, with its value as `detail`.
 export const HALOGEN_CHANGE = 'halogen-change';
@@ -35,10 +33,7 @@ type InForm = { form?: HostForm };
 // around it.
 export type HalogenFieldElement<P = unknown, V = FormDataConvertible> = HTMLElement &
     InForm &
-    Omit<CustomFieldProps<P, V>, 'id' | 'ariaDescribedBy' | 'onChange' | 'onBlur'> & {
-        controlId: string;
-        describedBy: CustomFieldProps<P, V>['ariaDescribedBy'];
-    };
+    Omit<CustomFieldProps<P, V>, 'onChange' | 'onBlur'>;
 
 export type HalogenColumnElement<P = unknown, V = unknown> = HTMLElement & CustomColumnProps<P, V>;
 
@@ -77,10 +72,8 @@ export function bindElement(
     props: object,
     { form, onLayout }: { form?: HostForm; onLayout?: (detail: HalogenLayoutDetail) => void } = {},
 ) {
-    const { id, title, ariaDescribedBy, onChange, onBlur, ...properties } = props as Record<string, unknown>;
-    if (id !== undefined) properties.controlId = id;
+    const { title, onChange, onBlur, ...properties } = props as Record<string, unknown>;
     if (title !== undefined) properties.pageTitle = title;
-    if (ariaDescribedBy !== undefined) properties.describedBy = ariaDescribedBy;
     if (form && takesForm(tag)) properties.form = form;
     const listeners: Record<string, (event: Event) => void> = {};
     if (typeof onChange === 'function') {

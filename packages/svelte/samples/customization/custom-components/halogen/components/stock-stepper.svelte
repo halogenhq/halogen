@@ -7,12 +7,12 @@
 </script>
 
 <Input
-    id={field.id}
+    id={field.controlId}
     type="number"
-    step={field.component.props.step}
+    step={field.props.step}
     value={String(field.value ?? '')}
     disabled={field.disabled}
-    aria-describedby={field.ariaDescribedBy}
+    aria-describedby={field.describedBy}
     aria-invalid={Boolean(field.error)}
     onblur={() => field.onBlur?.()}
     oninput={({ currentTarget: { valueAsNumber } }) =>

@@ -37,16 +37,16 @@ Each kind of element receives its own properties:
 
 | Kind | Properties |
 |---|---|
-| Field | `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled`, `form` |
-| Column | `column`, `value`, `record` |
-| Entry | `component`, `value`, and `form` inside a form |
-| Filter | `filter`, `value`, `labelId` |
-| Layout | `component`, `slotNames`, and `form` inside a form |
-| Widget | `widget`, `data` |
+| Field | `props`, `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled`, `form` |
+| Column | `props`, `column`, `value`, `record` |
+| Entry | `props`, `component`, `value`, and `form` inside a form |
+| Filter | `props`, `filter`, `value`, `labelId` |
+| Layout | `props`, `component`, `slotNames`, and `form` inside a form |
+| Widget | `props`, `widget` |
 | Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form |
 | Page | `props`, `pageTitle`, `maxContentWidth` |
 
-The data that the developer sent from the server is in the `props` of `component`, `column` or `filter`. A widget has it in `data`.
+`props` is the data that the developer sent from the server. `component`, `column`, `filter` and `widget` hold the settings that every part of that kind has, such as its name and label.
 
 A field, column or entry without a value receives `null`. A filter without one receives `undefined`.
 

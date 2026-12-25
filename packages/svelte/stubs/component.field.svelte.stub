@@ -8,19 +8,19 @@
         value,
         onChange,
         onBlur,
-        id,
-        ariaDescribedBy,
+        controlId,
+        describedBy,
         error,
         disabled,
     }: CustomFieldProps<{{ name }}Props, {{ name }}Value> = $props();
 </script>
 
 <Input
-    {id}
+    id={controlId}
     value={value ?? ''}
     onValueChange={(next) => onChange(next)}
     onblur={() => onBlur?.()}
-    aria-describedby={ariaDescribedBy}
+    aria-describedby={describedBy}
     aria-invalid={!!error}
     {disabled}
 />

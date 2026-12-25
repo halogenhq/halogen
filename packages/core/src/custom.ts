@@ -20,14 +20,24 @@ import { requestJson } from './writes';
 
 // json2ts generates the server's `Props` from the component's `<name>.schema.json`. A field's, column's or entry's `V`
 // is the server's `Value`, which the same file describes under `$defs`, and which arrives as `null` from a column that
-// holds none.
-type WithProps<C, P> = Omit<C, 'props'> & { props: P };
+// holds none. Every component receives them as `props`, beside the definition that the server gave its field, column or
+// other part.
+type Definition<C> = Omit<C, 'props'>;
 
-// The panel renders the label, the helper text and the error around a host's field.
+// The panel renders the label, the helper text and the error around a host's field: the label names the control of the
+// ID `controlId`, and `describedBy` is the IDs of the texts that describe it.
 export type CustomFieldProps<P = unknown, V = FormDataConvertible> = Omit<
-    FieldProps<WithProps<CustomField, P>>,
-    'value' | 'onChange'
-> & { value: V | null; onChange: (value: V | null) => void; options: FieldOptions; upload: FieldUpload };
+    FieldProps<Definition<CustomField>>,
+    'value' | 'onChange' | 'id' | 'ariaDescribedBy'
+> & {
+    props: P;
+    value: V | null;
+    onChange: (value: V | null) => void;
+    controlId: string;
+    describedBy?: string;
+    options: FieldOptions;
+    upload: FieldUpload;
+};
 
 // What a field that takes files, such as a plugin's media, sends each through: the panel's upload route checks the
 // file against the field's `upload`, keeps it for the save, and answers the token that the value holds in the file's
@@ -60,10 +70,15 @@ export function fieldOptions(optionsUrl: string, path: string): FieldOptions {
 }
 
 // The panel renders the entry's label around it.
-export type CustomEntryProps<P = unknown, V = unknown> = { component: WithProps<CustomEntry, P>; value: V | null };
+export type CustomEntryProps<P = unknown, V = unknown> = {
+    component: Definition<CustomEntry>;
+    props: P;
+    value: V | null;
+};
 
 export type CustomColumnProps<P = unknown, V = unknown> = {
-    column: WithProps<CustomColumn, P>;
+    column: Definition<CustomColumn>;
+    props: P;
     value: V | null;
     record: ResourceRecord;
 };
@@ -71,20 +86,24 @@ export type CustomColumnProps<P = unknown, V = unknown> = {
 // `onChange` writes the filter's value to the list's query string, which visits itself with it: an object of the fields
 // of the server's `Value`, or `undefined` to clear the filter. `labelId` names the control.
 export type CustomFilterProps<P = unknown> = {
-    filter: WithProps<CustomFilter, P>;
+    filter: Definition<CustomFilter>;
+    props: P;
     value: FilterValue | undefined;
     onChange: (value: FilterValue | undefined) => void;
     labelId: string;
 };
 
 // The panel renders the children, one slot each in their order, as the renderer's own nodes `S`.
-export type CustomLayoutProps<P = unknown, S = unknown> = { component: WithProps<CustomLayout, P>; slots: S[] };
+export type CustomLayoutProps<P = unknown, S = unknown> = {
+    component: Definition<CustomLayout>;
+    props: P;
+    slots: S[];
+};
 
-// `data` is the `CustomWidget`'s props.
-export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
+export type CustomWidgetProps<P = unknown> = { widget: Widget; props: P };
 
 // `recordKey` is the row's, in a hook of each row of a table such as `tableRecordActionsAfter`.
 export type RenderHookProps<P = unknown> = { props: P; recordKey?: string };
 
 // The panel's layout draws the page's header, with the actions that the user may see.
-export type CustomPageProps<P = unknown> = WithProps<HostPageProps, P>;
+export type CustomPageProps<P = unknown> = Omit<HostPageProps, 'props'> & { props: P };

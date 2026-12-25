@@ -439,13 +439,25 @@ export function HostField({
         () => fieldUpload({ panelPath: panel.path, target, field: path, track }),
         [panel.path, target, path, track],
     );
-    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true), options, upload };
+    const { id, ariaDescribedBy, ...control } = controlProps(component, field, context, true);
     return (
-        <Field data-invalid={!!props.error}>
-            <FieldHeading component={component} id={props.id} />
-            <HostComponent name={component.component} props={props} fallback={<ControlPlaceholder />} />
-            <FieldHelperText component={component} id={props.id} value={props.value} />
-            <FieldError id={errorId(props.id)}>{props.error}</FieldError>
+        <Field data-invalid={!!control.error}>
+            <FieldHeading component={component} id={id} />
+            <HostComponent<CustomFieldProps>
+                name={component.component}
+                props={{
+                    component,
+                    props: component.props,
+                    ...control,
+                    controlId: id,
+                    describedBy: ariaDescribedBy,
+                    options,
+                    upload,
+                }}
+                fallback={<ControlPlaceholder />}
+            />
+            <FieldHelperText component={component} id={id} value={control.value} />
+            <FieldError id={errorId(id)}>{control.error}</FieldError>
         </Field>
     );
 }

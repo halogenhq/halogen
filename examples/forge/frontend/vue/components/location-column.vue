@@ -8,7 +8,7 @@ defineProps<CustomColumnProps<LocationProps, Location>>();
 </script>
 
 <template>
-    <MapLink v-if="value" :location="value" :zoom="column.props.zoom">
+    <MapLink v-if="value" :location="value" :zoom="props.zoom">
         {{ value.lat.toFixed(4) }}, {{ value.lng.toFixed(4) }}
     </MapLink>
     <span v-else class="text-muted-foreground">—</span>
