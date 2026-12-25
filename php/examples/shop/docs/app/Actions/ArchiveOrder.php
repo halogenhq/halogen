@@ -7,14 +7,10 @@ namespace Docs\Actions;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class ArchiveOrder extends Action
 {
-    protected string $model = Order::class;
-
     // #region actions/index/denial-notification
     public function ability(): string
     {
@@ -28,7 +24,7 @@ final class ArchiveOrder extends Action
     }
     // #endregion actions/index/denial-notification
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Order $order): null
     {
         return null;
     }

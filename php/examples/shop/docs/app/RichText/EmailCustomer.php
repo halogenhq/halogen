@@ -9,18 +9,14 @@ use App\Mail\OrderMessage;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\RichEditor;
 use Halogen\Schema\RichEditorTool;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Mail;
 
 /** @extends Action<Order, OrderEmail> */
 final class EmailCustomer extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -38,9 +34,9 @@ final class EmailCustomer extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Order $order, OrderEmail $input): null
     {
-        Mail::to($record->customer)->send(new OrderMessage($record, $input->message));
+        Mail::to($order->customer)->send(new OrderMessage($order, $input->message));
 
         return null;
     }

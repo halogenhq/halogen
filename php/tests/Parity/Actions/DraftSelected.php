@@ -6,17 +6,13 @@ namespace Halogen\Tests\Parity\Actions;
 
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\RowPatch;
 use Halogen\Eloquent\Columns;
 use Halogen\Tests\Parity\Post;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Post> */
 final class DraftSelected extends BulkAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'update';
@@ -27,5 +23,5 @@ final class DraftSelected extends BulkAction
         return $action->label('Return to draft')->optimistic(fn (Columns $post): RowPatch => RowPatch::make()->set($post->status, 'draft'));
     }
 
-    public function handle(Model $record, Input $input): void {}
+    public function handle(Post $record): void {}
 }

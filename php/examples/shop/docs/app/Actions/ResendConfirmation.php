@@ -9,16 +9,12 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Mail;
 
 /** @extends Action<Order> */
 final class ResendConfirmation extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'view';
@@ -29,9 +25,9 @@ final class ResendConfirmation extends Action
         return $action->icon(Icon::MailCheck);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        Mail::to($record->customer?->email)->queue(new OrderConfirmation($record));
+        Mail::to($order->customer?->email)->queue(new OrderConfirmation($order));
 
         return ActionResult::success('Confirmation sent.');
     }

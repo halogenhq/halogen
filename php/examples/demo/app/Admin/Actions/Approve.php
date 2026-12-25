@@ -9,7 +9,6 @@ use App\Models\Comment;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\NoInput;
@@ -18,14 +17,11 @@ use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Comment, NoInput> */
 final class Approve extends Action
 {
     use Moderation;
-
-    protected string $model = Comment::class;
 
     public function definition(Definition $action): Definition
     {
@@ -48,9 +44,9 @@ final class Approve extends Action
             ->requiresVersion();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Comment $comment): ActionResult
     {
-        $this->moderate($record, CommentStatus::Approved);
+        $this->moderate($comment, CommentStatus::Approved);
 
         return ActionResult::success(__('Comment approved'));
     }

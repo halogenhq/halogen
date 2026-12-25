@@ -6,17 +6,13 @@ namespace Halogen\Tests\Fixtures\Newsroom;
 
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Article, MoveInput> */
 final class Move extends Action
 {
-    protected string $model = Article::class;
-
     public function ability(): string
     {
         return 'update';
@@ -30,7 +26,7 @@ final class Move extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Article $record, MoveInput $input): null
     {
         $record->update(['issue_id' => $input->issue_id ?? $input->number]);
 

@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Desk;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
@@ -16,8 +15,6 @@ use Halogen\Tests\Fixtures\Models\Post;
 /** @extends ResourceAction<Post, VisitInput> */
 final class SyncFeed extends ResourceAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'create';
@@ -30,7 +27,7 @@ final class SyncFeed extends ResourceAction
             ->schema(VisitInput::class, fn (Columns $input, Columns $post): array => [TextInput::make($input->url)->url()->required()]);
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(VisitInput $input): ActionResult
     {
         return ActionResult::success("Synced {$input->url}.");
     }

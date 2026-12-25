@@ -7,7 +7,6 @@ namespace Docs\Actions;
 // #region actions/placing-actions/5
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
@@ -29,7 +28,7 @@ final class ChangeMyName extends PageAction
         ]);
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(ChangeMyNameInput $input): ActionResult
     {
         Auth::user()?->forceFill(['name' => $input->name])->save();
 

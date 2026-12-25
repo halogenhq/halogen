@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Academy;
 
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -14,8 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends Action<Model, NoInput> */
 class Pin extends Action
 {
-    protected string $model = Model::class;
-
     /** @var list<string> */
     public static array $pinned = [];
 
@@ -40,7 +37,7 @@ class Pin extends Action
         return 'update';
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Model $record): ActionResult
     {
         self::$pinned[] = class_basename($this->model()).' '.self::titleOf($record);
 

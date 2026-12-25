@@ -28,7 +28,7 @@ final readonly class BoundActions
 
     /**
      * @param  list<Item|class-string<HasDefinition<*, *>>>  $items
-     * @param  class-string<Model>  $model
+     * @param  class-string<Model|Input>  $model  What the place shows: a resource's model, or the data of a page's form.
      */
     public static function of(array $items, string $model, Container $container, bool $isOfRecords = true): self
     {
@@ -52,7 +52,7 @@ final readonly class BoundActions
 
     /**
      * @param  Item|class-string<HasDefinition<*, *>>  $item
-     * @param  class-string<Model>  $model
+     * @param  class-string<Model|Input>  $model
      */
     private static function bind(Item|string $item, string $model, Container $container, bool $isOfRecords): BoundAction|BoundGroup
     {
@@ -68,7 +68,7 @@ final readonly class BoundActions
 
     /**
      * @param  class-string  $class
-     * @param  class-string<Model>  $model
+     * @param  class-string<Model|Input>  $model
      */
     private static function handler(string $class, string $model, Container $container, ?Configured $configured = null, bool $isFooter = false): BoundAction
     {
@@ -98,7 +98,7 @@ final readonly class BoundActions
             $kind,
             $definition,
             $handler,
-            $definition->schema === null || $definition->input === null ? null : Form::make(($definition->schema)(new Columns($definition->input), new Columns($model))),
+            $definition->schema === null || $definition->input === null ? null : Form::make(($definition->schema)(new Columns($definition->input), new Columns($handler->model()))),
             $footers,
         );
     }

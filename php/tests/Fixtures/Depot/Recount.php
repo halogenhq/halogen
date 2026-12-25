@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Depot;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 
@@ -23,7 +22,7 @@ final class Recount extends PageAction
         return $action->queued();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         return ActionResult::success(Order::query()->count().' on the shelf.');
     }

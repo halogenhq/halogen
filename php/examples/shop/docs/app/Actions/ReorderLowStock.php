@@ -6,7 +6,6 @@ namespace Docs\Actions;
 
 use App\Models\Product;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 
@@ -23,7 +22,7 @@ final class ReorderLowStock extends PageAction
         return Product::class;
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         return ActionResult::success('Done');
     }

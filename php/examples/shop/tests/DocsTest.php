@@ -35,7 +35,6 @@ use Docs\Tables;
 use Docs\Tenancy;
 use Docs\Trash;
 use Docs\Users\Development\AppServiceProvider;
-use Halogen\Action\NoInput;
 use Halogen\Declarations;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
@@ -292,7 +291,7 @@ it('cancels the orders that wait for their payment, for an admin alone', functio
     $old->forceFill(['status' => OrderStatus::Pending, 'placed_at' => now()->subWeeks(3)])->save();
     $waiting = Order::query()->where('status', OrderStatus::Pending)->where('placed_at', '<', now()->subWeeks(2))->count();
 
-    $result = app(Pages\Unpaid\CancelUnpaidOrders::class)->handle(new NoInput);
+    $result = app(Pages\Unpaid\CancelUnpaidOrders::class)->handle();
 
     expect(json_encode($result->notification?->toSchema()))->toContain("Cancelled {$waiting} unpaid orders.")
         ->and($old->refresh()->status)->toBe(OrderStatus::Cancelled)
@@ -304,7 +303,7 @@ it('cancels an open order', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     expect(Gate::forUser(member(Role::Staff))->allows('cancel', $order))->toBeTrue();
 
-    (new Pages\Cancel\CancelOrder)->handle($order, new NoInput);
+    (new Pages\Cancel\CancelOrder)->handle($order);
 
     expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
         ->and(Gate::forUser(member(Role::Staff))->inspect('cancel', $order)->message())->toBe('Only a pending or processing order is cancelled.');

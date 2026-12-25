@@ -132,6 +132,10 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `can't run there: it runs on` | Read the end of the message, which names the places for this action. |
+| `has no public handle()` | Add the method that the message shows. |
+| `has a handle()` … `doesn't take` | Change the type of the parameter to the one that the message names. |
+| `has a handle() that requires` | Remove the parameter, or give it a default. |
+| `returns something else than an ActionResult` | Return an `ActionResult`, or nothing. |
 | `two actions are` | Give one of them another `name`. |
 | `binds` … `Give it another key` | Choose another shortcut. The panel uses `mod+k`, `?` and `mod+s` itself, and `j` and `k` on the pages of a record. |
 | `has a key binding, which runs nothing on a selection` | Remove the shortcut. An action on selected records can't have one. |

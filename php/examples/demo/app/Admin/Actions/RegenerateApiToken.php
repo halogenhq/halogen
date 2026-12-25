@@ -21,8 +21,6 @@ use Illuminate\Support\Str;
  */
 final class RegenerateApiToken extends FormAction
 {
-    protected string $model = User::class;
-
     public function ability(): string
     {
         return 'manageApiTokens';

@@ -14,8 +14,6 @@ use Halogen\Tests\Parity\Post;
 /** @extends FormAction<Post> */
 final class CheckLinks extends FormAction
 {
-    protected string $model = Post::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->requiresConfirmation();

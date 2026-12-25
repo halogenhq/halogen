@@ -6,14 +6,10 @@ namespace Halogen\Tests\Fixtures\Kiosk;
 
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Flyer> */
 final class Reprint extends Action
 {
-    protected string $model = Flyer::class;
-
     public function __construct(private readonly FlyerStore $flyers) {}
 
     public function ability(): string
@@ -26,7 +22,7 @@ final class Reprint extends Action
         return $action->undoable();
     }
 
-    public function handle(Model $flyer, Input $input): null
+    public function handle(Flyer $flyer): null
     {
         $printed = clone $flyer;
         $printed->copies += 100;

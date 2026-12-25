@@ -9,15 +9,11 @@ use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Product> */
 final class ArchiveSelected extends BulkAction
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -32,9 +28,9 @@ final class ArchiveSelected extends BulkAction
             ->queued();
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Product $product): void
     {
-        $record->forceFill(['status' => ProductStatus::Archived])->save();
+        $product->forceFill(['status' => ProductStatus::Archived])->save();
     }
 }
 // #endregion actions/queued-actions/1

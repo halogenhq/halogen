@@ -9,7 +9,6 @@ use App\Enums\Role;
 use App\Models\User;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Notification;
 use Illuminate\Database\Eloquent\Model;
@@ -19,8 +18,6 @@ use Illuminate\Support\Str;
 /** @extends ResourceAction<Model> */
 final class RequestReview extends ResourceAction
 {
-    protected string $model = Model::class;
-
     public function ability(): string
     {
         return 'viewAny';
@@ -31,7 +28,7 @@ final class RequestReview extends ResourceAction
         return $action->label('Request review');
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $records = Str::plural(class_basename($this->model()));
 

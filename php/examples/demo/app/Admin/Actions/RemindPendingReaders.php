@@ -9,7 +9,6 @@ use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\ResourceAction;
 use Halogen\Schema\Icon;
@@ -23,8 +22,6 @@ use Halogen\Tenancy\CurrentTenant;
  */
 final class RemindPendingReaders extends ResourceAction
 {
-    protected string $model = Subscriber::class;
-
     public function ability(): string
     {
         return 'create';
@@ -42,7 +39,7 @@ final class RemindPendingReaders extends ResourceAction
             ->withoutOverlapping();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $pending = Subscriber::query()
             ->where('publication_id', app(CurrentTenant::class)->get()?->getKey())

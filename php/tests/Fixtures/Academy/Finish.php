@@ -7,15 +7,11 @@ namespace Halogen\Tests\Fixtures\Academy;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Lesson, NoInput> */
 final class Finish extends Action
 {
-    protected string $model = Lesson::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->undoable();
@@ -26,7 +22,7 @@ final class Finish extends Action
         return 'update';
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Lesson $record): ActionResult
     {
         $record->update(['done' => true]);
 

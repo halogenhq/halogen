@@ -8,7 +8,6 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BulkCollectionAction;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FormState;
 use Halogen\Form\TextInput;
@@ -18,8 +17,6 @@ use Illuminate\Database\Eloquent\Collection;
 /** @extends BulkCollectionAction<Post, VisitInput> */
 final class Digest extends BulkCollectionAction
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -32,7 +29,8 @@ final class Digest extends BulkCollectionAction
         ]);
     }
 
-    public function handle(Collection $records, Input $input): ?ActionResult
+    /** @param Collection<int, Post> $records */
+    public function handle(Collection $records, VisitInput $input): ?ActionResult
     {
         $records->each(fn (Post $post) => $post->forceFill(['title' => "{$input->url} {$post->title}"])->save());
 

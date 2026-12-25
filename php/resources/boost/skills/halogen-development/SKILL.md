@@ -58,7 +58,7 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 
 - **A column is a property of the hook's argument,** `TextInput::make($product->name)`, never a string. A relation's column follows the relation, `TextColumn::relationship($product->category->name)`. PHPStan refuses a column that the model doesn't have.
 - **A resource is a class** that extends `Halogen\Resource` and names its `$model`. `form(Columns $product)` and `table(Columns $product)` return what its pages draw, and the parent class holds every other hook with its default.
-- **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
+- **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. Its `handle(Order $order, ShipInput $input)` names your own types, and leaves out what it doesn't use. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
 - **A policy is required.** An ability that the model's policy has no method for is refused, so a resource without one shows nothing. Deny there. Hiding a field or an action from the page isn't a permission.
 
 `php artisan make:halogen-resource Product` writes a resource from the model's table. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.

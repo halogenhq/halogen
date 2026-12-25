@@ -9,17 +9,13 @@ use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Product, RestockInput> */
 final class Restock extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -40,9 +36,9 @@ final class Restock extends Action
             ->extraFooterAction(RestockAndActivate::class);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product, RestockInput $input): ActionResult
     {
-        $record->increment('stock', $input->quantity);
+        $product->increment('stock', $input->quantity);
 
         return ActionResult::success('Stock added.');
     }

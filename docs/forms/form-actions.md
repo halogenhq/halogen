@@ -62,7 +62,7 @@ To put an action before the value, use :rust[`prefix_client_action`]:go[`PrefixA
 
 Suppose your team chooses a customer while taking an order. You may give them a button that looks up the customer and fills in the shipping country.
 
-:rust[Implement `FormAction` for the model that the form edits.]:go[Implement `action.Form` for the model that the form edits.]:php[Extend `FormAction` and name the model that the form edits in `$model`.] The action has three parts:
+:rust[Implement `FormAction` for the model that the form edits.]:go[Implement `action.Form` for the model that the form edits.]:php[Extend `FormAction`, with the model that the form edits in its `@extends` line.] The action has three parts:
 
 - :rust[`definition`]:go[`Definition`]:php[`definition`] describes the button. Set its name using :rust[`label`]:go[`Label`]:php[`label`] and its icon using :rust[`icon`]:go[`Icon`]:php[`icon`]. The :rust[`icon_button`]:go[`IconButton`]:php[`iconButton`] method shows the icon alone.
 - :rust[`authorize` decides who may run the action. It receives the record on the edit page and `None` on the create page.]:go[`Authorize` decides who may run the action. It receives the record on the edit page and `nil` on the create page.]:php[`ability` is optional. By default, anyone who may save the form may run the action. To ask the policy too, return the name of one of its abilities, as the [next example](#asking-for-confirmation) does.]

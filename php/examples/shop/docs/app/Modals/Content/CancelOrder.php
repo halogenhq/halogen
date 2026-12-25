@@ -8,19 +8,15 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class CancelOrder extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -41,9 +37,9 @@ final class CancelOrder extends Action
     }
     // #endregion actions/modals/confirmation-2
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Order $order): null
     {
-        $record->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $order->forceFill(['status' => OrderStatus::Cancelled])->save();
 
         return null;
     }

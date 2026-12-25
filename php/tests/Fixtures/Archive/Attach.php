@@ -7,18 +7,14 @@ namespace Halogen\Tests\Fixtures\Archive;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Section;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Paper, AttachInput> */
 final class Attach extends Action
 {
-    protected string $model = Paper::class;
-
     public function ability(): string
     {
         return 'update';
@@ -37,7 +33,7 @@ final class Attach extends Action
             ]);
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Paper $record, AttachInput $input): null
     {
         $record->forceFill(['cover' => $input->cover ?? $record->cover, 'scans' => $input->scans, 'scan_names' => $input->names])->save();
 

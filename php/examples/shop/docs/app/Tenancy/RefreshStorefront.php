@@ -6,7 +6,6 @@ namespace Docs\Tenancy;
 
 use App\Models\Store;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 
@@ -23,7 +22,7 @@ final class RefreshStorefront extends PageAction
         return Store::class;
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         return ActionResult::success('The storefront shows the latest products.');
     }

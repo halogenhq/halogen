@@ -6,14 +6,10 @@ namespace Halogen\Tests\Fixtures\Academy;
 
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Course> */
 final class OpenSelected extends BulkAction
 {
-    protected string $model = Course::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->undoable();
@@ -24,7 +20,7 @@ final class OpenSelected extends BulkAction
         return 'update';
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Course $record): void
     {
         $record->update(['stage' => 'open']);
     }

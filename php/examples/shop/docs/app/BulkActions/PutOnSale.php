@@ -10,17 +10,13 @@ use App\Models\Product;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Product, Discount> */
 final class PutOnSale extends BulkAction
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -36,13 +32,13 @@ final class PutOnSale extends BulkAction
             ->failureNotificationTitle("The sale didn't start");
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Product $product, Discount $input): void
     {
-        if ($record->status !== ProductStatus::Active) {
-            throw new Fail("{$record->name} isn't in the store");
+        if ($product->status !== ProductStatus::Active) {
+            throw new Fail("{$product->name} isn't in the store");
         }
 
-        $record->forceFill(['sale_price' => round((float) $record->price * (100 - $input->percent) / 100, 2)])->save();
+        $product->forceFill(['sale_price' => round((float) $product->price * (100 - $input->percent) / 100, 2)])->save();
     }
 }
 // #endregion actions/bulk-actions/3

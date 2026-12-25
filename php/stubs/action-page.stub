@@ -16,7 +16,7 @@ class {{ class }} extends PageAction
         return $action{{ definition }};
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle({{ parameters }}): ActionResult
     {
         return ActionResult::success('Done');
     }

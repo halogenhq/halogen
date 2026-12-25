@@ -7,7 +7,6 @@ namespace Halogen\Tests\Fixtures\Agenda;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FormState;
 use Halogen\Form\Section;
@@ -16,15 +15,12 @@ use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Form\Wizard;
 use Halogen\Schema\Operation;
-use Illuminate\Database\Eloquent\Model;
 
 use function Halogen\Form\field;
 
 /** @extends Action<Talk, PlanInput> */
 final class Plan extends Action
 {
-    protected string $model = Talk::class;
-
     public function ability(): string
     {
         return 'update';
@@ -46,7 +42,7 @@ final class Plan extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Talk $record, PlanInput $input): ActionResult
     {
         $record->forceFill(array_filter((array) $input, fn (mixed $value): bool => $value !== null))->save();
 

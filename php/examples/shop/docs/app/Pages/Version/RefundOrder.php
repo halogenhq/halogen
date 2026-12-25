@@ -8,17 +8,13 @@ namespace Docs\Pages\Version;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order, NoInput> */
 final class RefundOrder extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -34,7 +30,7 @@ final class RefundOrder extends Action
             ->requiresVersion();
     }
 
-    public function handle(Model $record, Input $input): null
+    public function handle(Order $order): null
     {
         return null;
     }

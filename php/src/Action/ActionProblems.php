@@ -12,7 +12,7 @@ use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\PanelActionsPage;
-use Halogen\Page;
+use Halogen\Http\ResourceActions;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\ResourceProblems;
@@ -138,13 +138,18 @@ final readonly class ActionProblems
         }
         $handler = $action->handler;
         if ($handler !== null) {
-            $form = $resource instanceof PageResource && $handler instanceof FormAction && $resource->page instanceof Page ? $resource->page->data() : null;
-            if ($handler->model() !== ($form ?? $resource->model())) {
+            $model = $handler instanceof FormAction ? ResourceActions::formModel($resource) : $resource->model();
+            $isOfNoPage = $resource instanceof PageResource && $handler instanceof ResourceAction && ! $handler instanceof PageAction;
+            if ($handler->model() !== $model || $isOfNoPage) {
                 $this->check->problems[] = match (true) {
-                    $form !== null => "{$at} runs on a form of {$handler->model()}, and the page's data is {$form}.",
-                    $resource instanceof PageResource => "{$at} runs on a {$handler->model()}, and a page has no model: extend PageAction.",
+                    $model !== $resource->model() => "{$at} runs on a form of {$handler->model()}, and the page's data is {$model}.",
+                    $resource instanceof PageResource => "{$at} runs on a resource's page, and this page has none: extend PageAction.",
                     default => "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.",
                 };
+            }
+            $problem = $handler instanceof FormAction ? null : HandleMethod::problem($handler, $action->own()?->input);
+            if ($problem !== null) {
+                $this->check->problems[] = "{$at} {$problem}";
             }
             $ability = $handler->ability();
             if ($ability !== null) {

@@ -14,6 +14,7 @@ use Halogen\Action\ClientAction;
 use Halogen\Action\ExportAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\ImportAction;
+use Halogen\Action\Input;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\RestoreAction;
@@ -23,10 +24,12 @@ use Halogen\Action\UrlAction;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
+use Halogen\Page as PanelPage;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Lens;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 /**
@@ -66,7 +69,18 @@ final readonly class ResourceActions
      */
     public function inLayout(Resource $resource, array $items): BoundActions
     {
-        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction && ! $item instanceof ClientAction)), $resource->model(), $this->container, isOfRecords: false);
+        return BoundActions::of(array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof SaveSectionAction && ! $item instanceof ClientAction)), self::formModel($resource), $this->container, isOfRecords: false);
+    }
+
+    /**
+     * What a form of the resource holds: a record of its model, or the data of the page that it stands for.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return class-string<Model|Input>
+     */
+    public static function formModel(Resource $resource): string
+    {
+        return $resource instanceof PageResource && $resource->page instanceof PanelPage ? $resource->page->data() : $resource->model();
     }
 
     /**

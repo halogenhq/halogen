@@ -8,7 +8,6 @@ use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Textarea;
@@ -94,14 +93,14 @@ final class ActionMakeCommand extends GeneratorCommand
         $isBulk = (bool) $this->option('bulk');
         $asks = (bool) $this->option('input');
         $parent = $isBulk ? BulkAction::class : Action::class;
-        [$type, $uses] = $this->importing($this->on, [$parent, Definition::class, Input::class, Model::class, ...($isBulk ? [] : [ActionResult::class]), ...($asks ? [Columns::class, Textarea::class] : [])]);
+        [$type, $uses] = $this->importing($this->on, [$parent, Definition::class, ...($isBulk ? [] : [ActionResult::class]), ...($asks ? [Columns::class, Textarea::class] : [])]);
         $input = class_basename($name).'Input';
 
         return strtr(parent::buildClass($name), [
             '{{ imports }}' => $uses,
             '{{ parent }}' => class_basename($parent),
             '{{ types }}' => $asks ? "{$type}, {$input}" : $type,
-            '{{ model }}' => $type,
+            '{{ parameters }}' => "{$type} \$".Str::camel(class_basename($this->on)).($asks ? ", {$input} \$input" : ''),
             '{{ definition }}' => $this->definition($input),
             '{{ result }}' => $isBulk ? 'void' : 'ActionResult',
             '{{ handle }}' => $isBulk ? '//' : "return ActionResult::success('Done');",
@@ -123,12 +122,13 @@ final class ActionMakeCommand extends GeneratorCommand
     private function buildPageAction(string $name): string
     {
         $input = class_basename($name).'Input';
-        $imports = [PageAction::class, ActionResult::class, Definition::class, Input::class, ...($this->option('input') ? [Columns::class, Textarea::class] : [])];
+        $imports = [PageAction::class, ActionResult::class, Definition::class, ...($this->option('input') ? [Columns::class, Textarea::class] : [])];
 
         return strtr(parent::buildClass($name), [
             '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", $imports)),
             '{{ extends }}' => $this->option('input') ? "\n/** @extends PageAction<{$input}> */" : '',
             '{{ ability }}' => $this->panelAbility(),
+            '{{ parameters }}' => $this->option('input') ? "{$input} \$input" : '',
             '{{ definition }}' => $this->definition($input),
         ]);
     }

@@ -12,8 +12,6 @@ use Halogen\Form\FormState;
 /** @extends FormAction<Talk> */
 final class Waive extends FormAction
 {
-    protected string $model = Talk::class;
-
     public function ability(): string
     {
         return 'pay';

@@ -8,11 +8,9 @@ use App\Models\User;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Helps a colleague who lost their device and recovery codes.
@@ -21,8 +19,6 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ResetMultiFactorAuthentication extends Action
 {
-    protected string $model = User::class;
-
     public function ability(): string
     {
         return 'resetMultiFactorAuthentication';
@@ -40,10 +36,10 @@ final class ResetMultiFactorAuthentication extends Action
             ->visibleUsing(fn (User $member): bool => $member->hasSecondFactor());
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(User $user): ActionResult
     {
-        $record->resetMultiFactorAuthentication();
+        $user->resetMultiFactorAuthentication();
 
-        return ActionResult::success(__('Two-factor authentication reset for :name', ['name' => $record->name]));
+        return ActionResult::success(__('Two-factor authentication reset for :name', ['name' => $user->name]));
     }
 }

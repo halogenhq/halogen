@@ -31,7 +31,6 @@ use Halogen\Action\BoundActions;
 use Halogen\Action\Fail;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
-use Halogen\Action\NoInput;
 use Halogen\Action\Page;
 use Halogen\Action\Skip;
 use Halogen\Declarations;
@@ -210,15 +209,14 @@ it('shows the actions of each page that its preview shows', function () {
 it('runs what a sample does to its record', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $product = Product::query()->where('status', ProductStatus::Active)->firstOrFail();
-    $none = new NoInput;
 
-    expect((new Results\CheckParcel)->handle($order, $none)->notification?->toSchema()->title)->toBe("The payment hasn't cleared yet.");
-    (new Shop\MarkAsShipped)->handle($order, $none);
+    expect((new Results\CheckParcel)->handle($order)->notification?->toSchema()->title)->toBe("The payment hasn't cleared yet.");
+    (new Shop\MarkAsShipped)->handle($order);
     expect($order->refresh()->status)->toBe(OrderStatus::Shipped)->and($order->shipped_at)->not->toBeNull();
-    expect((new Results\CheckParcel)->handle($order, $none)->notification?->toSchema()->status)->toBe(Status::Info);
+    expect((new Results\CheckParcel)->handle($order)->notification?->toSchema()->status)->toBe(Status::Info);
     (new Modals\ChangeCustomer)->handle($order, new Modals\ChangeCustomerInput(9));
     expect($order->refresh()->customer_id)->toBe(9);
-    (new Modals\CancelOrder)->handle($order, $none);
+    (new Modals\CancelOrder)->handle($order);
     expect($order->refresh()->status)->toBe(OrderStatus::Cancelled);
 
     $stock = $product->stock;
@@ -232,7 +230,7 @@ it('runs what a sample does to its record', function () {
 });
 
 it('leaves out the orders that a refund has nothing to do for', function () {
-    $refund = fn (OrderStatus $status, string $total) => (new BulkActions\RefundSelected)->handle(Order::query()->oldest('id')->firstOrFail()->forceFill(['status' => $status, 'total' => $total]), new NoInput);
+    $refund = fn (OrderStatus $status, string $total) => (new BulkActions\RefundSelected)->handle(Order::query()->oldest('id')->firstOrFail()->forceFill(['status' => $status, 'total' => $total]));
 
     expect(fn () => $refund(OrderStatus::Pending, '10.00'))->toThrow(Skip::class, 'waiting for payment')
         ->and(fn () => $refund(OrderStatus::Shipped, '0.00'))->toThrow(Fail::class, 'nothing to refund');
@@ -259,9 +257,9 @@ it('sends what a sample sends', function () {
     Queue::fake();
     $order = Order::query()->whereHas('customer')->firstOrFail();
 
-    (new Actions\ResendConfirmation)->handle($order, new NoInput);
+    (new Actions\ResendConfirmation)->handle($order);
     (new BulkActions\EmailCustomers)->handle(Customer::query()->limit(2)->get(), new BulkActions\Message('News', 'Hello.'));
-    (new Actions\BookPickup)->handle($order, new NoInput);
+    (new Actions\BookPickup)->handle($order);
 
     Mail::assertQueued(OrderConfirmation::class);
     Mail::assertQueued(Announcement::class, fn (Announcement $mail): bool => count($mail->bcc) === 2);
@@ -270,7 +268,7 @@ it('sends what a sample sends', function () {
 
 it('writes the packing slip of an order', function () {
     $order = Order::query()->has('items')->firstOrFail();
-    $download = (new Actions\DownloadPackingSlip)->handle($order, new NoInput)->download;
+    $download = (new Actions\DownloadPackingSlip)->handle($order)->download;
     ob_start();
     $download?->sendContent();
 
@@ -281,8 +279,8 @@ it('cancels the stale orders and archives what sold out', function () {
     Order::query()->firstOrFail()->forceFill(['status' => OrderStatus::Pending, 'placed_at' => now()->subYear()])->save();
     Product::query()->firstOrFail()->forceFill(['status' => ProductStatus::Active, 'stock' => 0])->save();
 
-    (new Actions\CancelStaleOrders)->handle(new NoInput);
-    (new Actions\ArchiveSoldOut)->handle(new NoInput);
+    (new Actions\CancelStaleOrders)->handle();
+    (new Actions\ArchiveSoldOut)->handle();
     (new Actions\ChangeMyName)->handle(new Actions\ChangeMyNameInput('Olivia M.'));
 
     expect(Order::query()->where('status', OrderStatus::Pending)->where('placed_at', '<', now()->subDays(30))->exists())->toBeFalse()

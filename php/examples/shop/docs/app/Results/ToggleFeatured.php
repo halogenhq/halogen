@@ -9,17 +9,13 @@ use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\RowPatch;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Product> */
 final class ToggleFeatured extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -32,9 +28,9 @@ final class ToggleFeatured extends Action
         );
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product): ActionResult
     {
-        $record->forceFill(['featured' => ! $record->featured])->save();
+        $product->forceFill(['featured' => ! $product->featured])->save();
 
         return ActionResult::none();
     }

@@ -20,8 +20,6 @@ use Illuminate\Database\Eloquent\Model;
 /** @extends Action<Product, RestockInput> */
 final class RestockAndActivate extends Action implements FooterAction
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -41,11 +39,11 @@ final class RestockAndActivate extends Action implements FooterAction
         return $parent;
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product, RestockInput $input): ActionResult
     {
-        $record->forceFill(['status' => ProductStatus::Active, 'stock' => $record->stock + $input->quantity])->save();
+        $product->forceFill(['status' => ProductStatus::Active, 'stock' => $product->stock + $input->quantity])->save();
 
-        return ActionResult::success("{$record->name} is on sale.");
+        return ActionResult::success("{$product->name} is on sale.");
     }
 }
 // #endregion actions/modals/6

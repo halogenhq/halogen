@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Dashboards;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Tests\Fixtures\Models\Post;
 
@@ -27,7 +26,7 @@ final class ClearReports extends PageAction
         return $action->requiresConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         return ActionResult::success('Cleared.');
     }

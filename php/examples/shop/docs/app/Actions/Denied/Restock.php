@@ -9,15 +9,11 @@ use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Product> */
 final class Restock extends Action
 {
-    protected string $model = Product::class;
-
     // #region actions/modals/confirmation-5
     public function ability(): string
     {
@@ -34,10 +30,10 @@ final class Restock extends Action
     }
     // #endregion actions/modals/confirmation-5
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product): ActionResult
     {
-        $record->increment('stock', 10);
+        $product->increment('stock', 10);
 
-        return ActionResult::success("{$record->name} now has {$record->stock} units.");
+        return ActionResult::success("{$product->name} now has {$product->stock} units.");
     }
 }

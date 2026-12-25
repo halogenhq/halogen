@@ -9,17 +9,13 @@ use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 /** @extends Action<Product, Selection> */
 final class CopyCategoryToSelected extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -33,7 +29,7 @@ final class CopyCategoryToSelected extends Action
             ->accessSelectedRecords(Selection::class, fn (Columns $input) => $input->products);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $record, Selection $input): ActionResult
     {
         $copied = Product::query()
             ->whereIn('slug', $input->products)

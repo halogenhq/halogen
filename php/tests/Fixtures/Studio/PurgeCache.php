@@ -6,7 +6,6 @@ namespace Halogen\Tests\Fixtures\Studio;
 
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Select;
@@ -28,7 +27,7 @@ final class PurgeCache extends PageAction
         ]);
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(PurgeInput $input): ActionResult
     {
         return ActionResult::notify(Notification::make("Purged {$input->store}"));
     }

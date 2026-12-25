@@ -7,7 +7,6 @@ namespace Halogen\Tests\Fixtures\Desk;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Eloquent\Columns;
@@ -15,13 +14,10 @@ use Halogen\Form\DateTimePicker;
 use Halogen\Form\TextInput;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post, PublishInput> */
 final class Publish extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'publish';
@@ -45,7 +41,7 @@ final class Publish extends Action
             ->extraFooterAction(Schedule::class);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $record, PublishInput $input): ActionResult
     {
         $record->forceFill(['status' => Status::Published, 'published_at' => $input->published_at ?? now(), 'title' => $input->title])->save();
 

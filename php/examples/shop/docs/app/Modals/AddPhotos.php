@@ -9,17 +9,13 @@ use App\Models\Product;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Product, AddPhotosInput> */
 final class AddPhotos extends Action
 {
-    protected string $model = Product::class;
-
     public function ability(): string
     {
         return 'update';
@@ -37,9 +33,9 @@ final class AddPhotos extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Product $product, AddPhotosInput $input): ActionResult
     {
-        $record->forceFill(['images' => [...$record->images ?? [], ...$input->photos]])->save();
+        $product->forceFill(['images' => [...$product->images ?? [], ...$input->photos]])->save();
 
         return ActionResult::success('Photos added.');
     }

@@ -9,17 +9,13 @@ use App\Models\Post;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Notification;
 use Halogen\Schema\Status;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Post, NoInput> */
 final class SubmitForReview extends Action
 {
-    protected string $model = Post::class;
-
     public function ability(): string
     {
         return 'submitForReview';
@@ -34,10 +30,10 @@ final class SubmitForReview extends Action
             ->modalDescriptionUsing(fn (Post $post): string => __('The editors review “:title” before it\'s published', ['title' => $post->title]));
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Post $post): ActionResult
     {
-        $record->forceFill(['stage' => Stage::InReview])->save();
+        $post->forceFill(['stage' => Stage::InReview])->save();
 
-        return ActionResult::notify(Notification::make(__('Sent for review'))->body($record->title)->status(Status::Success));
+        return ActionResult::notify(Notification::make(__('Sent for review'))->body($post->title)->status(Status::Success));
     }
 }

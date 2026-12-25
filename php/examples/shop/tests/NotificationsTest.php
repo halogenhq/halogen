@@ -13,7 +13,6 @@ use Docs\Notifications\MarkAsShipped;
 use Docs\Notifications\Messages;
 use Docs\Notifications\ProductResource;
 use Docs\Notifications\Snippets;
-use Halogen\Action\NoInput;
 use Halogen\Notification;
 use Halogen\Panel;
 use Halogen\Schema\Status;
@@ -48,7 +47,7 @@ it('keeps a toast open for ten seconds, and a message unread', function () {
 
 it('says that an order shipped', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
-    $result = (new MarkAsShipped)->handle($order, new NoInput);
+    $result = (new MarkAsShipped)->handle($order);
 
     expect($order->refresh()->status)->toBe(OrderStatus::Shipped)->and($result->notification?->toArray())->toMatchArray(['title' => "Order #{$order->number} shipped."]);
 });

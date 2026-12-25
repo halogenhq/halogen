@@ -9,7 +9,6 @@ use App\Enums\ProductStatus;
 use App\Models\Product;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Icon;
@@ -34,7 +33,7 @@ final class ArchiveSoldOut extends PageAction
             ->requiresConfirmation();
     }
 
-    public function handle(Input $input): ActionResult
+    public function handle(): ActionResult
     {
         $count = Product::query()
             ->where('status', ProductStatus::Active)

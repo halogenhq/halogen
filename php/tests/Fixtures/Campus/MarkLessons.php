@@ -6,16 +6,12 @@ namespace Halogen\Tests\Fixtures\Campus;
 
 use Halogen\Action\BulkAction;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Tests\Fixtures\Academy\Lesson;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends BulkAction<Lesson, NoInput> */
 final class MarkLessons extends BulkAction
 {
-    protected string $model = Lesson::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->queued();
@@ -26,7 +22,7 @@ final class MarkLessons extends BulkAction
         return 'update';
     }
 
-    public function handle(Model $record, Input $input): void
+    public function handle(Lesson $record): void
     {
         $record->update(['done' => true]);
     }

@@ -8,23 +8,19 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionChange;
 use Halogen\Action\ActionResult;
-use Halogen\Action\Input;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Order> */
 final class RotateKey extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
     }
 
     // #region resources/activity-log/secret
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Order $order): ActionResult
     {
-        [$old, $new] = CarrierKeys::rotate($record);
+        [$old, $new] = CarrierKeys::rotate($order);
         $this->changed(ActionChange::make('carrier_key', 'Carrier key', $old, $new)->secret());
 
         return ActionResult::success('Key rotated.');

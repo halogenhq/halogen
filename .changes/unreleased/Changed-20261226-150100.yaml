@@ -1,0 +1,3 @@
+kind: Changed
+body: 'PHP: an action''s `handle` names your own model and input, as in `handle(Order $order, ShipInput $input)`, and leaves out what it doesn''t use. An action needs no `$model`. The panel''s check names a `handle` that can''t take what a run gives.'
+time: 2026-12-26T15:01:00.000000+07:00

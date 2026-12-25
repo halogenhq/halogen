@@ -8,10 +8,8 @@ use App\Models\User;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /**
@@ -22,8 +20,6 @@ use RuntimeException;
  */
 final class DownloadFeeStatement extends Action
 {
-    protected string $model = User::class;
-
     public function ability(): string
     {
         return 'downloadFeeStatement';
@@ -34,10 +30,10 @@ final class DownloadFeeStatement extends Action
         return $action->label(__('Download fee statement'))->icon(Icon::Download)->downloads();
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(User $user): ActionResult
     {
         $header = [__('Title'), __('Published at'), __('Fee (VND)')];
-        $posts = $record->posts()->whereNotNull('fee')->latest()->latest('id');
+        $posts = $user->posts()->whereNotNull('fee')->latest()->latest('id');
 
         // The rows stream as they are read, so a long-standing writer's statement never has to fit in memory.
         return ActionResult::download(response()->streamDownload(function () use ($header, $posts): void {
@@ -46,6 +42,6 @@ final class DownloadFeeStatement extends Action
             foreach ($posts->cursor() as $post) {
                 fputcsv($csv, [$post->title, $post->published_at?->toIso8601ZuluString() ?? '', (string) $post->fee], escape: '');
             }
-        }, __(':name fee statement', ['name' => $record->name]).'.csv', ['Content-Type' => 'text/csv; charset=utf-8']));
+        }, __(':name fee statement', ['name' => $user->name]).'.csv', ['Content-Type' => 'text/csv; charset=utf-8']));
     }
 }

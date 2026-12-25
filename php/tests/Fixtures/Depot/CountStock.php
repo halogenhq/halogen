@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Depot;
 
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
@@ -14,8 +12,6 @@ use Halogen\Form\TextInput;
 /** @extends ResourceAction<Order, PackInput> */
 final class CountStock extends ResourceAction
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'create';
@@ -28,7 +24,7 @@ final class CountStock extends ResourceAction
         ]);
     }
 
-    public function handle(Input $input): ?ActionResult
+    public function handle(PackInput $input): null
     {
         Order::query()->update(['note' => $input->note]);
 

@@ -15,8 +15,6 @@ use Halogen\Tests\Parity\Post;
 /** @extends FormAction<Post> */
 final class SuggestKeywords extends FormAction
 {
-    protected string $model = Post::class;
-
     public function definition(Definition $action): Definition
     {
         return $action->icon(Icon::Star)->iconButton();

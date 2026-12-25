@@ -8,17 +8,13 @@ use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\Fail;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
-use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /** @extends Action<Order, PackInput> */
 final class Weigh extends Action
 {
-    protected string $model = Order::class;
-
     public function ability(): string
     {
         return 'update';
@@ -31,7 +27,7 @@ final class Weigh extends Action
         ]);
     }
 
-    public function handle(Model $record, Input $input): ?ActionResult
+    public function handle(Order $record, PackInput $input): ?ActionResult
     {
         $record->forceFill(['note' => $input->note])->save();
 

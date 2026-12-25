@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Vault;
 
-use Halogen\Action\ActionResult;
 use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +16,7 @@ final class LearnRiddle extends PageAction
         return 'open-vault';
     }
 
-    public function handle(Input $input): ?ActionResult
+    public function handle(): null
     {
         Keeper::query()->whereKey(Auth::id())->update(['riddle' => 'wolf']);
 

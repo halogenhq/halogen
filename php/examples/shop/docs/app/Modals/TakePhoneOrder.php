@@ -11,20 +11,16 @@ use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
-use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Step;
 use Halogen\Form\TextInput;
 use Halogen\Form\Wizard;
 use Halogen\Schema\Icon;
-use Illuminate\Database\Eloquent\Model;
 
 /** @extends Action<Customer, PhoneOrderInput> */
 final class TakePhoneOrder extends Action
 {
-    protected string $model = Customer::class;
-
     public function ability(): string
     {
         return 'view';
@@ -48,10 +44,10 @@ final class TakePhoneOrder extends Action
             ->modalSubmitActionLabel('Place order');
     }
 
-    public function handle(Model $record, Input $input): ActionResult
+    public function handle(Customer $customer, PhoneOrderInput $input): ActionResult
     {
         $order = (new Order)->forceFill([
-            'customer_id' => $record->id,
+            'customer_id' => $customer->id,
             'number' => $input->number,
             'total' => $input->total,
             'shipping_country' => $input->shipping_country,
