@@ -1,17 +1,34 @@
 //! The samples of docs/infolists/image-entry.md.
 
 pub mod disk {
-    use crate::models::*;
-    use halogen::entries::*;
-    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components([
-            //#region infolists/icon-entry/image-entry-5
-            ImageEntry::new(Product::images)
+    //#region infolists/icon-entry/image-entry-5
+    use halogen::entries::{ImageEntry, Infolist};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required()])
+        }
+
+        fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+            infolist.components([ImageEntry::new(Product::images)
                 .alt("Photo of the product")
-                .disk("public"),
-            //#endregion infolists/icon-entry/image-entry-5
-        ])
+                .disk("public")])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
     }
+    //#endregion infolists/icon-entry/image-entry-5
 }
 
 pub mod decorative {

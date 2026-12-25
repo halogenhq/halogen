@@ -15,9 +15,9 @@ A section groups fields that belong together under a heading. For example, you m
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/mod.rs#forms/sections/1]{meta='title="src/admin/resources/customers.rs" preview="A Contact section with a mail icon and a description above the Email and Phone inputs."'}
 
-::include[../../go/examples/shop/docs/forms/sections/admin/forms.go#forms/sections/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/forms/sections/admin/resource.go#forms/sections/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/forms/sections.php#forms/sections/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Sections/CustomerResource.php#forms/sections/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The :rust[`description`, `icon` and `columns`]:go[`Description`, `Icon` and `Columns`]:php[`description`, `icon` and `columns`] are optional. Without columns, each field takes a full row.
 

@@ -22,7 +22,7 @@ MCP is the protocol that AI apps use to work with other software. With an MCP se
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
-::include[../../go/examples/shop/docs/integrations/mcp-server/admin/panel.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
+::include[../../go/examples/shop/docs/integrations/mcp-server/admin/mcp.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 

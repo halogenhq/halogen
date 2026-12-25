@@ -11,18 +11,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/grouping/summaries-1
-
-// StockTable adds up the units on the shelf.
-func StockTable(p *models.Product) *table.Table {
-	return table.New(
-		table.NewTextColumn(&p.Name),
-		table.NewTextColumn(&p.Stock).Summarize(table.NewSum()),
-	)
-}
-
-//#endregion tables/grouping/summaries-1
-
 //#region tables/summaries/average
 
 // AverageTable shows the average stock beside the total.

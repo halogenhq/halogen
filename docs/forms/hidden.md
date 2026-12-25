@@ -18,9 +18,9 @@ A hidden field holds a value without showing an input. In this example, customer
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/hidden.rs#forms/field-basics/hidden-3]{meta='title="src/admin/resources/orders.rs"'}
 
-::include[../../go/examples/shop/docs/forms/field-basics/hidden/admin/orders.go#forms/field-basics/hidden-3]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/field-basics/hidden/admin/resource.go#forms/field-basics/hidden-3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/hidden.php#forms/field-basics/hidden-3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Hidden/OrderResource.php#forms/field-basics/hidden-3]{meta='title="app/Admin/OrderResource.php"'}
 
 If a request leaves out the field when it creates an order, Halogen uses the default. On the edit page, the field holds the shipping method of the order.
 

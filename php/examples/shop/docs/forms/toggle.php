@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\Toggle\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Toggle;
@@ -15,11 +16,7 @@ $product = new Columns(Product::class);
 $order = new Columns(Order::class);
 
 return [
-    'forms/toggle/1' => Form::make([
-        // #region forms/toggle/1
-        Toggle::make($product->featured)->helperText("Shown on the store's home page."),
-        // #endregion forms/toggle/1
-    ]),
+    'forms/toggle/1' => (new ProductResource)->form($product),
     'forms/toggle/3' => Form::make([
         // #region forms/toggle/3
         Toggle::make($product->featured)->default(true),

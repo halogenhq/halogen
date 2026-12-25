@@ -14,8 +14,8 @@ import (
 	"shop/policies"
 )
 
-// Orders returns the shop's order resource.
-func Orders() *halogen.Resource[models.Order, models.User] {
+// PhoneOrders returns the shop's order resource.
+func PhoneOrders() *halogen.Resource[models.Order, models.User] {
 	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
@@ -54,17 +54,6 @@ func ManualForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/field-basics/hidden-2
-
-//#region forms/field-basics/hidden-3
-
-// CounterForm builds the order form.
-func CounterForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewHidden(&o.ShippingMethod).Default(models.ShippingMethodPickup),
-	)
-}
-
-//#endregion forms/field-basics/hidden-3
 
 var panels = halogen.For[models.User]()
 

@@ -172,26 +172,33 @@ pub mod products {
     }
 }
 
-pub mod enable_api {
+pub mod turn_on {
+    //#region integrations/http-api/1
     use halogen::Panel;
     use halogen::api::Api;
+
+    use crate::models::{AccessToken, User};
+
+    pub fn with_api(panel: Panel<User>) -> Panel<User> {
+        panel.access_tokens::<AccessToken>().api(Api::new())
+    }
+    //#endregion integrations/http-api/1
+}
+
+pub mod enable_api {
+    use halogen::Panel;
     use halogen_react::React;
 
     use super::orders::OrderResource;
+    use super::turn_on::with_api;
     use crate::admin::plugins::StockAlerts;
     use crate::admin::resources::{
         CategoryResource, CustomerResource, OrderItemResource, ProductResource,
         TagResource,
     };
-    use crate::models::{AccessToken, DatabaseNotification, User};
+    use crate::models::{DatabaseNotification, User};
     use crate::policies::AdminPolicy;
     use crate::translations::ShopTranslations;
-
-    //#region integrations/http-api/1
-    pub fn with_api(panel: Panel<User>) -> Panel<User> {
-        panel.access_tokens::<AccessToken>().api(Api::new())
-    }
-    //#endregion integrations/http-api/1
 
     /// Serves the orders to the scripts, for the tests that boot it.
     pub fn panel() -> Panel<User> {

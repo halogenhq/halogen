@@ -57,12 +57,10 @@ impl halogen::ResourceHooks for ProductResource {
                         .max_length(255)
                         .regex(SLUG)
                         .unique(),
-                    //#region forms/translatable-fields/field
                     TextInput::new(Product::summary)
                         .translatable()
                         .max_length(160)
                         .column_span_full(),
-                    //#endregion forms/translatable-fields/field
                     RichEditor::new(Product::description)
                         .toolbar_buttons(&[
                             &[Bold, Italic, Link],

@@ -6,6 +6,7 @@ use App\Admin\Items\Address;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\Layout\CustomerResource;
 use Halogen\Action\ClientAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;
@@ -38,15 +39,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/layout/grid-and-flex-1' => Form::make([
-        // #region forms/layout/grid-and-flex-1
-        TextInput::make($customer->name)->required(),
-        Grid::make()->schema([
-            TextInput::make($customer->email)->email()->required(),
-            TextInput::make($customer->phone)->tel()->nullable(),
-        ]),
-        // #endregion forms/layout/grid-and-flex-1
-    ]),
+    'forms/layout/grid-and-flex-1' => (new CustomerResource)->form($customer),
     'forms/layout/compose-2' => (function () use ($order): Form {
         // #region forms/layout/compose-2
         return Form::make([

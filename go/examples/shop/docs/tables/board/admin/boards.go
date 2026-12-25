@@ -6,29 +6,10 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
 )
-
-//#region tables/board/1
-
-// OrdersTable offers the orders on a board by their status.
-func OrdersTable(o *models.Order) *table.Table {
-	return table.New(
-		table.NewTextColumn(&o.Number).CardTitle(),
-		table.NewTextColumn(&o.ShippingCountry).CardBadge(),
-		table.NewTextColumn(&o.Total).Money("USD").CardMeta(),
-	).Board(table.NewBoard(&o.Status).Columns(models.OrderStatuses...))
-}
-
-// OrderForm holds the field that a move on the board writes.
-func OrderForm(o *models.Order) *form.Form {
-	return form.New(form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...).Required())
-}
-
-//#endregion tables/board/1
 
 //#region tables/board/columns
 

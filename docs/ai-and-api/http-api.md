@@ -21,7 +21,7 @@ The HTTP API lets a script work with the records of your panel. A warehouse syst
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/1]{meta='title="src/admin/panel.rs"'}
 
-::include[../../go/examples/shop/docs/integrations/http-api/admin/panel.go#integrations/http-api/1]{meta='title="admin/panel.go"'}
+::include[../../go/examples/shop/docs/integrations/http-api/admin/api.go#integrations/http-api/1]{meta='title="admin/panel.go"'}
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 

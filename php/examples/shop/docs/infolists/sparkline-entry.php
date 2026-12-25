@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Customer;
+use Docs\Infolists\SparklineEntry\CustomerResource;
 use Docs\Tables\DailyViews;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -13,14 +14,7 @@ use Halogen\Schema\Interval;
 $customer = new Columns(Customer::class);
 
 return [
-    'infolists/sparkline-entry/1' => Infolist::make([
-        // #region infolists/sparkline-entry/1
-        SparklineEntry::trend($customer->orders->placed_at)
-            ->per(Interval::Month)
-            ->last(12)
-            ->label('Orders per month'),
-        // #endregion infolists/sparkline-entry/1
-    ]),
+    'infolists/sparkline-entry/1' => (new CustomerResource)->infolist($customer),
     'infolists/sparkline-entry/days' => Infolist::make([
         // #region infolists/sparkline-entry/days
         SparklineEntry::trend($customer->orders->placed_at)->label('Orders in the last 30 days'),

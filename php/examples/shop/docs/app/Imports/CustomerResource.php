@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Imports;
 
+// #region resources/exports/imports-1
 use App\Models\Customer;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -25,7 +26,6 @@ class CustomerResource extends Resource
         return $customer->name;
     }
 
-    // #region resources/exports/imports-1
     public function import(Columns $customer): Importer
     {
         return Importer::make([
@@ -44,7 +44,6 @@ class CustomerResource extends Resource
                 ->example('Canada'),
         ])->resolveRecord($customer->email);
     }
-    // #endregion resources/exports/imports-1
 
     public function form(Columns $customer): Form
     {
@@ -64,3 +63,4 @@ class CustomerResource extends Resource
         ]);
     }
 }
+// #endregion resources/exports/imports-1

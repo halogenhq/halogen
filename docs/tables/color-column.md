@@ -18,9 +18,9 @@ A color column shows a swatch beside a CSS color such as `#2563eb`. Pass a field
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/color_column.rs#tables/color-column/swatches]{meta='preview="Two products with a Colors column: two swatches for the headphones and one for the earbuds, each beside its hex code."'}
 
-::include[../../go/examples/shop/docs/tables/icon-column/color-column/admin/products.go#tables/color-column/swatches]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/icon-column/color-column/admin/resource.go#tables/color-column/swatches]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/tables/color-column.php#tables/color-column/swatches]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/ColorColumn/ProductResource.php#tables/color-column/swatches]{meta='title="app/Admin/ProductResource.php"'}
 
 The code beside the swatch helps your team tell similar shades apart. If the field holds a single color, you may also let them [search](searching.md) for its code :rust[using `searchable`]:go[using `Searchable`]:php[using `searchable`].
 

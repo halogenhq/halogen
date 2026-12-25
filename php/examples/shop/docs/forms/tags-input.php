@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Product;
+use Docs\Forms\TagsInput\CustomerResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TagsInput;
@@ -14,11 +15,7 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 
 return [
-    'forms/tags-input/1' => Form::make([
-        // #region forms/tags-input/1
-        TagsInput::make($customer->tags),
-        // #endregion forms/tags-input/1
-    ]),
+    'forms/tags-input/1' => (new CustomerResource)->form($customer),
     'forms/tags-input/3' => Form::make([
         // #region forms/tags-input/3
         TagsInput::separated($product->keywords, ',')

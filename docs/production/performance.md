@@ -20,7 +20,7 @@ A list of thousands of records is fast without any settings. As a table grows, a
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/orders.go#test-and-deploy/performance/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/performance.php#test-and-deploy/performance/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Production/Performance/OrderResource.php#test-and-deploy/performance/1]{meta='title="app/Admin/OrderResource.php"'}
 
 The sections below explain each part, and the indexes your database needs for it.
 

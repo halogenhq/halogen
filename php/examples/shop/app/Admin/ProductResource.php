@@ -58,12 +58,10 @@ final class ProductResource extends Resource
                 ->maxLength(255)
                 ->regex(self::SLUG)
                 ->unique(),
-            // #region forms/translatable-fields/field
             TextInput::make($product->summary)
                 ->translatable()
                 ->maxLength(160)
                 ->columnSpanFull(),
-            // #endregion forms/translatable-fields/field
             ToggleButtons::enum($product->status)
                 ->colors(ProductStatus::colors())
                 ->icons(ProductStatus::icons())

@@ -3,15 +3,27 @@
 pub mod key_value;
 
 pub mod usage {
-    use crate::models::Customer;
+    //#region forms/tags-input/1
     use halogen::form::{Form, TagsInput};
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components([
-            //#region forms/tags-input/1
-            TagsInput::new(Customer::tags),
-            //#endregion forms/tags-input/1
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components([TagsInput::new(Customer::tags)])
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns([TextColumn::new(Customer::name)])
+        }
     }
+    //#endregion forms/tags-input/1
 }
 
 pub mod tagsinputseparated {

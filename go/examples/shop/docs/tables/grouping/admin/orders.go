@@ -8,18 +8,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/grouping/1
-
-// OrdersTable groups the orders by status or country.
-func OrdersTable(o *models.Order) *table.Table {
-	return table.New(
-		table.NewTextColumn(&o.Number),
-		table.NewTextColumn(&o.Total).Money("USD"),
-	).Groups(table.NewGroup(&o.Status), table.NewGroup(&o.ShippingCountry))
-}
-
-//#endregion tables/grouping/1
-
 //#region tables/grouping/label
 
 // ByDestination names the group in the team's words.

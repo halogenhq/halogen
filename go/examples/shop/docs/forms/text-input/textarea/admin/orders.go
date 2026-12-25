@@ -11,14 +11,6 @@ import (
 	"shop/models"
 )
 
-func OrderNotes(o *models.Order) *form.Form {
-	return form.New(
-		//#region forms/text-input/textarea-1
-		form.NewTextarea(&o.Notes),
-		//#endregion forms/text-input/textarea-1
-	)
-}
-
 //#region forms/text-input/textarea-3
 
 // FiveLines builds the order form.

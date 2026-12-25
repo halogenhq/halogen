@@ -19,7 +19,7 @@ If your team plans by date, a calendar is easier to read than a list. It shows e
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/products.rs" preview="November 2026 with five products on the days that their sales start, two of them on November 27."'}
 
-::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/calendar/admin/resource.go#tables/calendar/1]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/app/Tables/Calendar/ProductResource.php#tables/calendar/1]{meta='title="app/Admin/ProductResource.php"'}
 

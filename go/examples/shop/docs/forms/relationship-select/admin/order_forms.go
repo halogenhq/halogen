@@ -13,19 +13,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/relationship-select/1
-
-// CustomerForm chooses the order's customer by name.
-func CustomerForm(o *models.Order) *form.Form {
-	return form.New(
-		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
-			Label("Customer").
-			Required(),
-	)
-}
-
-//#endregion forms/relationship-select/1
-
 //#region forms/relationship-select/6
 
 // PhoneOrderForm offers Canadian customers alone, since the phone line

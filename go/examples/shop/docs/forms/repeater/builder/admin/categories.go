@@ -9,39 +9,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/repeater/builder-1
-
-// PageForm writes a category's page on the store, block by block.
-func PageForm(c *models.Category) *form.Form {
-	return form.New(
-		form.NewBuilder(&c.Page).
-			Block(form.NewBuilderBlock(models.PageBlockBanner, bannerFields)).
-			Block(form.NewBuilderBlock(models.PageBlockText, textFields)).
-			Block(form.NewBuilderBlock(models.PageBlockProduct, productFields)),
-	)
-}
-
-func bannerFields(b *models.BannerBlock) []form.Component {
-	return []form.Component{
-		form.NewTextInput(&b.Heading).Required(),
-		form.NewTextInput(&b.Subheading),
-		form.NewFileUpload(&b.Image).Image().Disk("public"),
-	}
-}
-
-func textFields(t *models.TextBlock) []form.Component {
-	return []form.Component{form.NewMarkdownEditor(&t.Content).Required()}
-}
-
-func productFields(p *models.ProductBlock) []form.Component {
-	return []form.Component{
-		form.NewSelect(&p.ProductID).Relationship(&p.Product, "name").Label("Product").Required(),
-		form.NewTextInput(&p.Note),
-	}
-}
-
-//#endregion forms/repeater/builder-1
-
 // TwoColumnProductForm puts a product block's two fields in a row.
 func TwoColumnProductForm(c *models.Category) *form.Form {
 	return form.New(

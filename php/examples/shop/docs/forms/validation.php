@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Forms\Validation\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
@@ -29,13 +30,7 @@ $product = new Columns(Product::class);
 $category = new Columns(Category::class);
 
 return [
-    'forms/validation/1' => Form::make([
-        // #region forms/validation/1
-        TextInput::make($product->name)->required()->maxLength(255),
-        TextInput::make($product->sku)->label('SKU')->required()->maxLength(32),
-        TextInput::make($product->price)->prefix('$')->required()->minValue(0),
-        // #endregion forms/validation/1
-    ]),
+    'forms/validation/1' => (new ProductResource)->form($product),
     'forms/validation/2' => Form::make([
         // #region forms/validation/2
         Select::enum($order->status),

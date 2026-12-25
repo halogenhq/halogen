@@ -15,9 +15,9 @@ A table shows a row for each record and a column for each value. If your team ne
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/heading]{meta='title="src/admin/resources/products.rs" preview="A Stock count heading over a line of text and two products with their stock."'}
 
-::include[../../go/examples/shop/docs/tables/layout/admin/products.go#tables/layout/heading]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/layout/admin/resource.go#tables/layout/heading]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/heading]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Layout/ProductResource.php#tables/layout/heading]{meta='title="app/Admin/ProductResource.php"'}
 
 To size, align or hide a single column, use the methods that [every column](columns.md) has.
 

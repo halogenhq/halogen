@@ -1,16 +1,27 @@
 //! The samples of docs/forms/textarea.md.
 
 pub mod usage {
-    use crate::models::Order;
+    //#region forms/text-input/textarea-1
     use halogen::form::{Form, Textarea};
+    use halogen::table::{Table, TextColumn};
 
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components([
-            //#region forms/text-input/textarea-1
-            Textarea::new(Order::notes),
-            //#endregion forms/text-input/textarea-1
-        ])
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([Textarea::new(Order::notes)])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion forms/text-input/textarea-1
 }
 
 pub mod rows {

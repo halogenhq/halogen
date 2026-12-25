@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Carbon\CarbonInterval;
+use Docs\Widgets\Written\Warehouses;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -30,14 +31,7 @@ $stocktake = Carbon::parse('2026-12-01 09:00', 'UTC');
 $pickup = Carbon::parse('2026-12-23 15:30', 'UTC');
 
 return [
-    'widgets/stats/2' => function (): StatsOverview {
-        // #region widgets/stats/2
-        return StatsOverview::make([
-            Stat::make('Warehouses', 2),
-            Stat::make('Carrier', 'Parcelway'),
-        ]);
-        // #endregion widgets/stats/2
-    },
+    'widgets/stats/2' => fn (): StatsOverview => (new Warehouses)->content($context),
     'widgets/stats/5' => fn (): StatsOverview => StatsOverview::make([
         // #region widgets/stats/5
         Stat::count('Customers', $context->scope(Customer::query())),

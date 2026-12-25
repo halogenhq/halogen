@@ -10,17 +10,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/tags-input/1
-
-// TagsForm labels the customer.
-func TagsForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewTagsInput(&c.Tags),
-	)
-}
-
-//#endregion forms/tags-input/1
-
 //#region forms/tags-input/3
 
 // KeywordsForm joins the search words with commas.

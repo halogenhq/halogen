@@ -19,9 +19,9 @@ A rich editor lets your team format text as they would in a word processor. You 
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A Description editor holding a sentence with bold words and a list, under a toolbar of formatting buttons."'}
 
-::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/rich-editor/admin/resource.go#forms/rich-editor/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/RichEditor/ProductResource.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
 

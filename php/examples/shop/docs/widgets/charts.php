@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
+use Docs\Widgets\Written\OrdersPerDay;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\ChartType;
 use Halogen\Schema\Color;
@@ -24,13 +25,7 @@ $context = new Context;
 $type = ChartType::Line;
 
 return [
-    'widgets/charts/2' => function (): Chart {
-        // #region widgets/charts/2
-        return Chart::bar()
-            ->labels(['Mon', 'Tue', 'Wed'])
-            ->dataset(Dataset::make('Orders', [12, 9, 15]));
-        // #endregion widgets/charts/2
-    },
+    'widgets/charts/2' => fn (): Chart => (new OrdersPerDay)->content($context),
     'widgets/charts/chart-type' => function () use ($type): Chart {
         // #region widgets/charts/chart-type
         return Chart::make($type)

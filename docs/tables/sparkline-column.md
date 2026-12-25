@@ -19,9 +19,9 @@ A count tells you how many orders a customer has placed, but not whether they st
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/sparkline_column.rs#tables/sparkline-column/1]{meta='title="src/admin/resources/customers.rs" preview="Customers beside a line of their orders per month: several peaks for Ethan Carter, and one at the end for Poppy Turner."'}
 
-::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/sparklines.go#tables/sparkline-column/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/customers.go#tables/sparkline-column/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/tables/sparkline-column.php#tables/sparkline-column/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/SparklineColumn/CustomerResource.php#tables/sparkline-column/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 The line has no axes or numbers. If your team needs to read the values, use a [chart](../widgets/charts.md). A screen reader announces the lowest, the highest and the last value.
 

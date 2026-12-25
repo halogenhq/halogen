@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'You can paste the first sample of the most read field, table and action pages into your application. It is a whole file with its imports. No sample imports a class of our example store.'
+body: 'You can paste the first sample of each page of the docs into your application. It has its imports, unless it adds a line to code you have. No sample imports a class of our example store.'
 time: 2026-12-26T10:20:00.000000+07:00

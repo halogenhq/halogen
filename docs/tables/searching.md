@@ -127,7 +127,7 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
+::include[../../go/examples/shop/database/migrations/create_unaccent_extension.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
 ::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 

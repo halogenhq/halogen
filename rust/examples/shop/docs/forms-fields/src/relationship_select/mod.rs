@@ -4,17 +4,29 @@ pub mod morph_to_select;
 pub mod tree_selects;
 
 pub mod usage {
-    use crate::models::{Customer, Order};
+    //#region forms/relationship-select/1
     use halogen::form::{Form, Select};
-    pub fn form(form: Form<Order>) -> Form<Order> {
-        form.components([
-            //#region forms/relationship-select/1
-            Select::relationship(Order::customer_id, Customer::name)
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([Select::relationship(Order::customer_id, Customer::name)
                 .label("Customer")
-                .required(),
-            //#endregion forms/relationship-select/1
-        ])
+                .required()])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
     }
+    //#endregion forms/relationship-select/1
 }
 
 pub mod default {

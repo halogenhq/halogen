@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Customer;
+use Docs\Forms\PhoneInput\CustomerResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\PhoneInput;
@@ -14,11 +15,7 @@ use Halogen\Table\TextColumn;
 $customer = new Columns(Customer::class);
 
 return [
-    'forms/phone-input/1' => Form::make([
-        // #region forms/phone-input/1
-        PhoneInput::make($customer->phone)->nullable()->defaultCountry('US'),
-        // #endregion forms/phone-input/1
-    ]),
+    'forms/phone-input/1' => (new CustomerResource)->form($customer),
     'forms/phone-input/only' => Form::make([
         // #region forms/phone-input/only
         PhoneInput::make($customer->phone)->nullable()->defaultCountry('US')->only('US', 'CA', 'GB'),

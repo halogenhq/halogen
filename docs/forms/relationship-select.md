@@ -19,9 +19,9 @@ A relationship select lets your team choose a record of another model, such as t
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/mod.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An open Customer select offering Ethan Carter, who is chosen, Hugo Fontaine and Poppy Turner."'}
 
-::include[../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/relationship-select/admin/resource.go#forms/relationship-select/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/RelationshipSelect/OrderResource.php#forms/relationship-select/1]{meta='title="app/Admin/OrderResource.php"'}
 
 :::php
 The relationship's method needs its return type, as in `customer(): BelongsTo`. Halogen reads it to tell a relationship from a column, and the models of an older application may not have it.

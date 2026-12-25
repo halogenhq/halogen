@@ -48,7 +48,11 @@ const OLD: &str = "2020-01-01-00-00-00.zip";
 const NEW: &str = "2020-01-02-00-00-00.zip";
 
 fn root() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("halogen-backup-{:?}", std::thread::current().id()));
+    let root = std::env::temp_dir().join(format!(
+        "halogen-backup-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("disk/shop")).expect("the disk");
     fs::create_dir_all(root.join("files")).expect("the files");

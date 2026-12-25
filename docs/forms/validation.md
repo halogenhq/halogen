@@ -15,9 +15,9 @@ You add validation rules to the fields themselves. They apply when your team cre
 
 ::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/1]{meta='title="src/admin/resources/products.rs" preview="A Price of -5.00 with an error below it saying it must be at least 0."'}
 
-::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/validation/admin/resource.go#forms/validation/1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Validation/ProductResource.php#forms/validation/1]{meta='title="app/Admin/ProductResource.php"'}
 
 If a value breaks a rule, nothing is saved and the error appears under the field. The server checks every rule. The browser checks many of them too, so your team often sees a mistake before sending the form.
 

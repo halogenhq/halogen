@@ -54,12 +54,10 @@ func Products() *Resource[models.Product] {
 							MaxLength(255).
 							Regex(slugPattern).
 							Unique(),
-						//#region forms/translatable-fields/field
 						form.NewTextInput(&p.Summary).
 							Translatable().
 							MaxLength(160).
 							ColumnSpanFull(),
-						//#endregion forms/translatable-fields/field
 						form.NewRichEditor(&p.Description).
 							ToolbarButtons(
 								[]schema.RichEditorTool{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolLink},

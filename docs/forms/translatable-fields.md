@@ -13,11 +13,11 @@ related:
 
 If your store sells in several languages, a product needs its summary in each of them. The :rust[`translatable`]:go[`Translatable`]:php[`translatable`] method keeps them all on one record:
 
-::include[../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/field]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/translatable_fields.rs#forms/translatable-fields/field]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/admin/products.go#forms/translatable-fields/field]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/translatable-fields/admin/resource.go#forms/translatable-fields/field]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/field]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/TranslatableFields/ProductResource.php#forms/translatable-fields/field]{meta='title="app/Admin/ProductResource.php"'}
 
 A switcher at the top of the form shows one language at a time. Your team may write the English summary, switch to Vietnamese and write that one, then save both together.
 

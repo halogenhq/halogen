@@ -1,24 +1,22 @@
 // Package admin holds the orders resource of the page "Resource pages"
-// (docs/resources/listing-records.md) under a policy with its own ability to view.
+// (docs/resources/viewing-records.md).
 package admin
 
+//#region resources/pages/view-page-3
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
-	"shop/docs/resources/pages/view-page/policies"
 	"shop/models"
+	"shop/policies"
 )
 
-//#region resources/pages/view-page-3
-
-// Orders shows an order to whoever the policy's ViewOrder lets read it.
+// Orders shows an order as its form does, read-only.
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
-			View:    policies.ViewOrder,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
 			Delete:  policies.DeleteOrder,

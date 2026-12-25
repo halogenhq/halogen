@@ -19,9 +19,9 @@ A radio shows every option at once and lets your team choose one. You may pass t
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-3]{meta='title="src/admin/resources/orders.rs" preview="A Shipping method radio offering Standard, free over $50, and Express, $12, which is chosen."'}
 
-::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-3]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/resource.go#forms/checkbox-list/radio-3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Radio/OrderResource.php#forms/checkbox-list/radio-3]{meta='title="app/Admin/OrderResource.php"'}
 
 Each option has a value and a label. Your team sees the label, and only the value is saved. When the form is submitted, the server checks that the value is one of the options.
 

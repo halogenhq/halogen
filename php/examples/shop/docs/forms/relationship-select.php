@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\RelationshipSelect\OrderResource;
 use Docs\Models\Banner;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -24,11 +25,7 @@ $category = new Columns(Category::class);
 $banner = new Columns(Banner::class);
 
 return [
-    'forms/relationship-select/1' => Form::make([
-        // #region forms/relationship-select/1
-        Select::relationship($order->customer->name)->label('Customer')->required(),
-        // #endregion forms/relationship-select/1
-    ]),
+    'forms/relationship-select/1' => (new OrderResource)->form($order),
     'forms/relationship-select/default' => Form::make([
         // #region forms/relationship-select/default
         Select::relationship($product->category->name)->label('Category')->required()->default(1),
