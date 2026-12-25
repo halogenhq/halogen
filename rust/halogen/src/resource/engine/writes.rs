@@ -23,7 +23,7 @@ use crate::form::item_passwords::ItemPasswords;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
 use crate::form::translatable::Translating;
-use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, with_attribute, word};
+use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
@@ -1020,10 +1020,11 @@ fn validate<'a>(
             (Some(record), Some(model)) => Some(model.key_value(record)?),
             _ => None,
         };
+        let page_fields = fields_of_page(form.fields(), operation);
         // The rule ignores the edited record, then the field's `unique_where` changes it. A field's `unique_in` names
         // another column, whose rule ignores the record when the column is its model's.
         let mut unique = |column: &'static str| -> Rule {
-            let field = form.fields().find(|field| field.name() == column);
+            let field = page_fields.iter().find(|field| field.name() == column);
             if let Some(rule) = field.and_then(|field| field.unique_in_rule(record.map(ErasedRecord::as_any))) {
                 return rule;
             }
