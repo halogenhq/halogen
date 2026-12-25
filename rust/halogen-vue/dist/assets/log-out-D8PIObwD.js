@@ -1,1 +1,0 @@
-import{Js as e}from"./app-Du4eKOQs.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};
