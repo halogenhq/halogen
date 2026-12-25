@@ -463,15 +463,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-php
-      - run: vendor/bin/pest
+      # Pest alone leaves the processes on one database where Testbench is installed, as it is beside the package and Shop.
+      - run: vendor/bin/testbench package:test --parallel
         working-directory: php
       - name: The Forge
         if: ${{ !cancelled() }}
-        run: vendor/bin/pest
+        run: vendor/bin/pest --parallel
         working-directory: php/examples/demo
       - name: Shop
         if: ${{ !cancelled() }}
-        run: vendor/bin/pest
+        run: php artisan test --parallel
         working-directory: php/examples/shop
 
   # The links offline, then the structure, includes and anchors of each language's pages, which lychee can't read from the

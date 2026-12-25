@@ -131,9 +131,9 @@ vendor/bin/phpstan analyse
 vendor/bin/pest tests/ParityTest.php
 ```
 
-`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. CI also runs `composer validate --strict` and `composer audit`.
+`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. To run the whole suite of the package in several processes, use `vendor/bin/testbench package:test --parallel`. CI also runs `composer validate --strict` and `composer audit`.
 
-Shop and The Forge are applications of their own, in `php/examples`. Run `composer install` and the same commands in their folders.
+Shop and The Forge are applications of their own, in `php/examples`. Run `composer install` and the same commands in their folders. Their whole suites run in several processes with `vendor/bin/pest --parallel` in The Forge and `php artisan test --parallel` in Shop.
 
 ## Showing the feature
 

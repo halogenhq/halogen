@@ -163,9 +163,9 @@ jobs:
       - if: matrix.language == 'php'
         run: |
           status=0
-          vendor/bin/pest || status=1
-          (cd examples/demo && vendor/bin/pest) || status=1
-          (cd examples/shop && vendor/bin/pest $SHOP) || status=1
+          vendor/bin/testbench package:test --parallel || status=1
+          (cd examples/demo && vendor/bin/pest --parallel) || status=1
+          (cd examples/shop && php artisan test --parallel $SHOP) || status=1
           exit "$status"
         working-directory: php
         env:
@@ -279,7 +279,7 @@ jobs:
         run: |
           composer config --unset platform.php
           composer update --no-interaction --no-progress
-          vendor/bin/pest
+          vendor/bin/testbench package:test --parallel
         working-directory: php
         env:
           COMPOSER_PREFER_LOWEST: ${{ matrix.lowest }}
