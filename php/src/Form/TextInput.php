@@ -382,12 +382,17 @@ final class TextInput extends Field
 
     public function rules(): array
     {
+        // Laravel's `integer` refuses a zero in front, which a text such as a postal code keeps.
+        $isText = $this->inputMode === InputMode::Numeric && $this->kind() !== ValueKind::Number;
+
         return [
             match ($this->mode()) {
-                InputMode::Numeric => 'integer',
+                InputMode::Numeric => $isText ? $this->refuseOtherThanDigits(...) : 'integer',
                 InputMode::Decimal => 'numeric',
                 default => 'string',
             },
+            // Laravel bounds a text's length unless a rule says that it is a number.
+            ...($isText && ($this->minValue !== null || $this->maxValue !== null) ? ['numeric'] : []),
             ...match (true) {
                 $this->isEmail => ['email'],
                 $this->inputMode === InputMode::Tel => ['regex:'.self::TEL],
@@ -476,6 +481,13 @@ final class TextInput extends Field
             Str::startsWith((string) $this->cast(), 'int') => InputMode::Numeric,
             default => InputMode::Decimal,
         };
+    }
+
+    private function refuseOtherThanDigits(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! is_scalar($value) || preg_match('/^\s*[+-]?[0-9]+\s*$/D', (string) $value) !== 1) {
+            $fail($this->refusal(RuleKind::Integer));
+        }
     }
 
     private function isNumber(): bool
