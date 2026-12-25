@@ -47,7 +47,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `app/Stores` | Media, a record store over the articles' images |
 | `app/Events` | What the mailing and the website tell the panel's lists |
 | `routes/web.php`, `app/Http`, `resources/views` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address |
-| `plugins/redirects` | The Redirects plugin, a package that Composer installs from its path |
+| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a package that Composer installs from its path |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
 | `database/migrations`, `database/seeders` | The tables, and a seeder for each desk. The seed's files are in `examples/forge/media` |
