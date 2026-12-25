@@ -37,7 +37,7 @@ Every phase with its spec. [The roadmap](../README.md) says what comes next, and
 | [P11](p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | blocked: T14.8, on a choice since U14 was closed |
-| [P43](p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
+| [P43](p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | done |
 | [P17](p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
 | [P36](p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation; CI coverage and security reviews in Y2 and Y8, and accessibility per renderer | M4; T36.8–T36.9 in M6 (Y2), T36.10–T36.12 in M7 (Y8) | M3; Y4–Y7 for T36.10–T36.12 | in progress: T36.10, T36.11 |
 | [P18](p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | in progress |
