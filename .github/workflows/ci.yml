@@ -250,7 +250,7 @@ jobs:
       matrix:
         include:
           - name: the crates
-            packages: --workspace --exclude halogen-demo --exclude halogen-shop*
+            packages: --workspace --exclude halogen-demo --exclude halogen-shop* --features halogen/dev-mcp,halogen/search
           - name: Shop
             packages: -p halogen-shop
           - name: The Forge
@@ -285,9 +285,6 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      # The compile-fail cases expect the errors of the default features, which leave these two out.
-      - if: ${{ !cancelled() && matrix.name == 'the crates' }}
-        run: cargo nextest run -p halogen --lib --test search_engine --features dev-mcp,search --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() && matrix.name == 'the crates' }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Together Shop's docs crates outgrow the runner. The previews' crate reads the others, so it runs last.

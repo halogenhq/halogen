@@ -149,6 +149,11 @@ aide = { version = "=0.16.0-alpha.4", default-features = false }
 rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
+# Its expected errors name `halogen::Searchable` in full, as the compiler does once `search` adds a trait of that name.
+[[test]]
+name = "ui"
+required-features = ["search"]
+
 [package.metadata.docs.rs]
 features = ["laravel-rust/database-postgres"]
 

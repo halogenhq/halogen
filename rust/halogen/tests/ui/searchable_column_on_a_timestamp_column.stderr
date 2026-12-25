@@ -4,9 +4,9 @@ error[E0277]: a search can't look in a column of type `laravel::time::Timestamp`
 9 |     let _ = Table::<Post>::new().columns([TextColumn::new(Post::created_at).date_time().searchable()]);
   |                                                                                         ^^^^^^^^^^ this column isn't text
   |
-  = help: the trait `Searchable` is not implemented for `laravel::time::Timestamp`
+  = help: the trait `halogen::Searchable` is not implemented for `laravel::time::Timestamp`
   = note: search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable
-help: the following other types implement trait `Searchable`
+help: the following other types implement trait `halogen::Searchable`
  --> src/model_column.rs
   |
   | impl Searchable for String {}
