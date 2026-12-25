@@ -1,5 +1,5 @@
 // `@halogenhq/core/ai-access`: what the clients and the tokens of an account may reach, in words.
-import type { AiGrantSummary } from './contract.gen';
+import type { AiGrantSummary, OauthClientInfo } from './contract.gen';
 import type { MessageKey, Translator } from './i18n';
 
 // Each scope's label, by its wire name.
@@ -9,6 +9,13 @@ const SCOPES = {
     delete: 'ai.scopes.delete',
     actions: 'ai.scopes.actions',
 } as const satisfies Record<string, MessageKey>;
+
+// The client's home page. The client names it itself, so it counts only at the host that the user is asked to trust.
+export function clientSite({ clientUri, host }: OauthClientInfo): string | undefined {
+    if (!clientUri || !URL.canParse(clientUri)) return undefined;
+    const site = new URL(clientUri);
+    return site.protocol === 'https:' && site.host === host ? site.href : undefined;
+}
 
 // The wire name for a scope that this renderer doesn't know yet.
 export function scopeText(t: Translator, scope: string) {

@@ -1,8 +1,9 @@
-import { localeMarks, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
+import { localeMarks, requiredLocales, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
 import { addressInLocale, startingLocale } from '@halogenhq/core/content-locales';
 import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { useEffect } from 'react';
+import { RequiredMark } from '@/components/fields/field-label';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { NameTip } from '@/components/patterns/tip';
 import { useFormSelector } from '@/hooks/use-form-store';
@@ -11,7 +12,7 @@ import { useTranslator } from '@/lib/i18n';
 type Mark = 'errors' | 'missing' | 'none';
 
 // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a field
-// without a value. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
+// without a value, and on each that needs one. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
 // the locale in the page's `?locale=`, as a View page's entries do, so that a reload, the relation managers' tables and
 // their modals show the same one.
 export function LocaleSwitcher({ store, inAddress = false }: { store: FormStore; inAddress?: boolean }) {
@@ -31,9 +32,18 @@ export function LocaleSwitcher({ store, inAddress = false }: { store: FormStore;
             return mark?.errors ? 'errors' : mark?.missing ? 'missing' : 'none';
         });
     });
+    const required = useFormSelector(store, (form) =>
+        form.locales ? requiredLocales(form.fields, form.states, form.operation, form.locales) : [],
+    );
     if (!locales || locale === null) return null;
     return (
-        <ContentLocaleSwitcher locales={locales.available} value={locale} onChange={store.setLocale} marks={marks} />
+        <ContentLocaleSwitcher
+            locales={locales.available}
+            value={locale}
+            onChange={store.setLocale}
+            marks={marks}
+            required={required}
+        />
     );
 }
 
@@ -57,11 +67,14 @@ export function ContentLocaleSwitcher({
     value,
     onChange,
     marks = [],
+    required = [],
 }: {
     locales: readonly ContentLocale[];
     value: string;
     onChange: (locale: string) => void;
     marks?: readonly Mark[];
+    // The codes of those that a field needs a value in.
+    required?: readonly string[];
 }) {
     const t = useTranslator();
     return (
@@ -70,12 +83,14 @@ export function ContentLocaleSwitcher({
             <Segmented aria-label={t('forms.locales.label')} size="sm" value={value} onValueChange={onChange}>
                 {locales.map(({ code, label }, index) => {
                     const mark = marks[index];
+                    const isRequired = required.includes(code);
+                    const locale = isRequired ? t('forms.locales.required', { locale: label }) : label;
                     const status =
                         mark === 'errors'
-                            ? t('forms.locales.has_errors', { locale: label })
+                            ? t('forms.locales.has_errors', { locale })
                             : mark === 'missing'
-                              ? t('forms.locales.missing', { locale: label })
-                              : label;
+                              ? t('forms.locales.missing', { locale })
+                              : locale;
                     return (
                         <NameTip
                             key={code}
@@ -88,6 +103,7 @@ export function ContentLocaleSwitcher({
                             }
                         >
                             {label}
+                            {isRequired && <RequiredMark />}
                             {mark === 'errors' ? <CircleAlertIcon aria-hidden className="text-destructive" /> : null}
                             {mark === 'missing' ? (
                                 <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground" />

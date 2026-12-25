@@ -16,4 +16,4 @@ Not sure whether the problem is in Halogen or in Laravel? Report it here, and th
 
 ## Supported versions
 
-Before 1.0, only the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) gets security fixes. The [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) has the details, and the [security guide](https://halogenhq.dev/rust/docs/0.x/production/security) says what the panel protects and what stays with your application.
+Before 1.0, the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) gets security fixes. The minor before the latest gets security fixes for 30 days after the latest came out. The [support policy](https://halogenhq.dev/rust/docs/0.x/prologue/support-policy) has the details, and the [security guide](https://halogenhq.dev/rust/docs/0.x/production/security) says what the panel protects and what stays with your application.
