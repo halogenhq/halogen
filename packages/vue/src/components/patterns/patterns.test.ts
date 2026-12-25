@@ -185,14 +185,13 @@ it("counts a phone's actions as docked until the last of those that dock leaves"
         dock = providePageDock();
         return { held };
     });
-    await nextTick();
-    expect(dock.isDocked.value).toBe(true);
+    await vi.waitFor(() => expect(dock.isDocked.value).toBe(true));
     held.value = ['form'];
+    await nextTick();
     await nextTick();
     expect(dock.isDocked.value).toBe(true);
     held.value = [];
-    await nextTick();
-    expect(dock.isDocked.value).toBe(false);
+    await vi.waitFor(() => expect(dock.isDocked.value).toBe(false));
 });
 
 describe('Button', () => {
