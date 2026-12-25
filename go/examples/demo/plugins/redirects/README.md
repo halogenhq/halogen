@@ -1,6 +1,6 @@
 # redirects
 
-A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes, and your website answers with it.
+A [Halogen](https://github.com/halogenhq/halogen) plugin that keeps a renamed post's old link. A post's link follows its title, so the plugin saves the old link as a redirect to the new one when the title changes. The plugin stores the redirects. Your website looks them up and answers with them.
 
 This is [The Forge](../../README.md)'s own plugin, and an example of a plugin module with a model. It isn't published: The Forge's `go.mod` replaces its path with this directory. It has the ID, schema version, settings and components of [the Rust crate](../../../../../rust/examples/demo/plugins/redirects/README.md). To write yours, see [Building a plugin](../../../../../docs/plugins/build-a-plugin.md).
 
