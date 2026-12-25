@@ -426,8 +426,8 @@ jobs:
           languages=(rust go php)
           own=()
           for language in "${languages[@]}"; do own+=(-x "$language" -x "$language.yml"); done
-          diff -r "${own[@]}" -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
-          diff -r "${own[@]}" -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json -x composer.json -x .gitattributes -x .gitignore plugin-rust plugin-php
+          diff -r "${own[@]}" -x README.md -x CONTRIBUTING.md -x SECURITY.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
+          diff -r "${own[@]}" -x README.md -x CONTRIBUTING.md -x SECURITY.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json -x composer.json -x .gitattributes -x .gitignore plugin-rust plugin-php
           for language in "${languages[@]:1}"; do
             diff -r plugin-rust/rust/dist "plugin-$language/$language/dist"
             diff -r plugin-rust/rust/resources "plugin-$language/$language/resources"

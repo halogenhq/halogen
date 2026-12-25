@@ -1,33 +1,19 @@
-# {{ name }}
+# Halogen {{ title }}
 
-The {{ title }} {{ kind }} of [Halogen](https://github.com/halogenhq/halogen) panels.
+The {{ title }} {{ kind }} for your [Halogen](https://halogenhq.dev) panel.
 
-| Language | Package |
-|---|---|
+## Install
+
+| Laravel | Command | Setup |
+|---|---|---|
 {{ readme_languages }}
 
-Each language's README has its installation, its settings and its tests.
+## Help
 
-{{ frontend }}
+Ask a question or report a bug in [Issues]({{ repository_url }}/issues). Report a vulnerability [privately](SECURITY.md).
 
-## Releases
-
-Every package has the {{ kind }}'s version, and one tag releases them all:
-
-```shell
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The `release` workflow publishes nothing unless `CHANGELOG.md` has a section of the version, each manifest that carries a version is at it, and every package builds.
-
-## Reporting a vulnerability
-
-Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
-
-- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The database that the language's tools read: [RustSec's](https://github.com/rustsec/advisory-db) for a crate, once it meets [the lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md), [Go's](https://go.dev/doc/security/vuln/) for a module, through an [issue](https://github.com/golang/vulndb/issues/new/choose), and [Packagist's](https://packagist.org/apidoc#list-security-advisories) for a PHP package, which takes the advisory that the repository publishes on GitHub.
+To work on the {{ kind }} itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+[MIT](LICENSE)

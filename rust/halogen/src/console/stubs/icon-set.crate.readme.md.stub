@@ -1,23 +1,23 @@
-# {{ name }}
+# Halogen {{ title }} for Laravel Rust
 
-The {{ title }} icon set of [Halogen](https://github.com/halogenhq/halogen) panels.
+The {{ title }} icon set for your [Halogen](https://halogenhq.dev) panel.
 
-## Installation
-
-Add the crate to your application:
+## Install
 
 ```shell
 cargo add {{ name }}
 ```
 
-Then add the set to the panel, in `src/admin/mod.rs`:
+Add the icon set to the panel, in `src/admin/mod.rs`:
 
 ```rust
 Panel::new(AdminPolicy::view_panel)
     .icon_set::<{{ lib }}::{{ set }}>()
 ```
 
-The set gives every place where the panel shows an icon of its own an icon of the set, under the panel's own `icons`. Its icons go wherever an icon goes, by the crate's constants, such as `{{ lib }}::BELL`. The panel's responses carry their drawings, so the application needs no Node.
+Its icons replace the panel's own. An icon that you set with `icons` on the panel wins.
+
+You may use each icon in your code too, by its constant, such as `{{ lib }}::BELL`.
 
 ## Compatibility
 
@@ -25,20 +25,10 @@ The set gives every place where the panel shows an icon of its own an icon of th
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
-## Development
+## Help
 
-`icons.json` holds the drawings, which the crate embeds. The tests check the set against a set's rules and boot a panel that adds it:
-
-```shell
-cd rust
-cargo clippy --all-targets --features database-sqlite -- -D warnings
-cargo test
-```
-
-halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
-
-crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
+Ask a question or report a bug in the [repository](../README.md#help). Report a vulnerability [privately](../SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+[MIT](LICENSE)

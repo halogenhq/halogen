@@ -102,7 +102,10 @@ final class ThemeMakeCommand extends Command
             'repository_json' => "\n    \"repository\": \"{$repository}\",",
         ], [
             'readme_part' => ['package/readme.theme.md'],
-            'frontend' => ['plugin/readme.theme.md'],
+            'contributing_tests' => ['package/contributing.md'],
+            'frontend' => ['plugin/contributing.theme.md'],
+            'contributing_release' => ['package/contributing.release.md', 'plugin/theme.contributing.release.md'],
+            'contributing_first_release' => ['package/contributing.first-release.md', 'plugin/theme.contributing.first-release.md'],
             'copies' => ['plugin/theme.package.copy.json'],
             'test_job' => ['package/ci.test.yml'],
             'dependabot_languages' => ['package/dependabot.yml', 'plugin/dependabot.ui.yml'],
