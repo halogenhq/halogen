@@ -83,7 +83,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts, with the places of a card's columns in `./table` |
 | `./rich-editor` | The rich editor's extensions, tools, triggers and value, on TipTap |
 | `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
-| `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes |
+| `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes, with a calendar's events, options and keys |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./action-items` | The actions that a header and a row show, their words, and a record's runs |

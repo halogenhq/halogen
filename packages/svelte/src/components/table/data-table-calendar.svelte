@@ -1,41 +1,23 @@
 <script lang="ts">
-    import {
-        colorClass,
-        isPanelUrl,
-        recordTitle,
-        type Calendar,
-        type RecordAbilities,
-        type Records,
-        type RecordUrls,
-        type Resource,
-        type TableQuery,
-    } from '@halogenhq/core';
+    import type { Calendar, RecordAbilities, Records, RecordUrls, Resource, TableQuery } from '@halogenhq/core';
     import {
         CALENDAR_VIEWS,
+        calendarOptions,
+        calendarRows,
         calendarZone,
-        dayAfter,
-        dayBefore,
-        daysSlot,
         dayText,
-        keyStep,
-        momentOf,
-        movedSpan,
+        focusableHours,
         periodTitle,
-        placedSpan,
-        resizedSpan,
+        refocusEvent,
+        selectedSlot,
         slotUrl,
-        SNAP_MINUTES,
-        spanOf,
         spanWords,
-        spanWrite,
-        startsWithin,
         steppedDate,
-        takesDay,
-        withSpan,
         type CalendarSpan,
+        type HeldRecord,
     } from '@halogenhq/core/calendar';
     import { nativeText } from '@halogenhq/core/date-time';
-    import { rowTarget, type ListParams } from '@halogenhq/core/table';
+    import type { ListParams } from '@halogenhq/core/table';
     import { router } from '@inertiajs/svelte';
     import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
     import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -52,14 +34,11 @@
     import { useLocale } from '@/lib/panel-context.svelte';
     import { useKept } from '@/lib/use-kept.svelte';
     import { useRecordWrite } from '@/lib/use-record-write.svelte';
-    import { appearance, DAY_GRIDS, FC_VIEWS, plugins, sizes } from './data-table-calendar/appearance';
+    import { plugins } from './data-table-calendar/plugins';
     import DayNumber from './data-table-calendar/day-number.svelte';
     import FullCalendar from './data-table-calendar/full-calendar.svelte';
     import MarkedDay from './data-table-calendar/marked-day.svelte';
     import { useMonthRoom } from './data-table-calendar/use-month-room.svelte';
-
-    // A record that the user moves with the keyboard, from where it was to where it is.
-    type Held = { key: string; from: CalendarSpan; to: CalendarSpan };
 
     const NO_EVENTS: EventInput[] = [];
 
@@ -110,9 +89,9 @@
     const isOnCard = useIsOnCard();
     let frame = $state<HTMLElement | null>(null);
     const room = useMonthRoom(() => frame);
-    const view = $derived(query.calendar ?? calendar.defaultView ?? (room.opensNarrow ? 'agenda' : 'month'));
+    const view = $derived(query.calendar ?? calendar.defaultView ?? (room.current.opensNarrow ? 'agenda' : 'month'));
     const color = $derived(calendar.color ?? 'primary');
-    const isNarrow = $derived(room.isNarrow);
+    const isNarrow = $derived(room.current.isNarrow);
     const marksDays = $derived(view === 'month' && isNarrow);
     const date = $derived(query.date!);
     const timed = $derived(!calendar.withoutTime && (view === 'week' || view === 'day'));
@@ -120,126 +99,51 @@
     const weekStart = $derived(firstDayOfWeek(locale));
     const states = $derived(new Map(rows.map((row) => [row.key, row])));
 
-    let held = $state.raw<Held | null>(null);
+    let held = $state.raw<HeldRecord | null>(null);
     let days: { start: Date; end: Date } | null = null;
     let grid = $state<HTMLElement | null>(null);
     const events = new WeakMap<Element, string>();
     // The event that holds the focus, which the calendar draws anew as its record changes.
     let focused: string | null = null;
 
-    const canWrite = (row: RowState, column: string | undefined) => !!column && edit(row, column) !== null;
-    function canMove(row: RowState) {
-        const { end } = spanOf(calendar, row.record) ?? { end: null };
-        return !calendar.withoutMoves && canWrite(row, calendar.start) && (end === null || canWrite(row, calendar.end));
-    }
-    const canResize = (row: RowState) => !calendar.withoutMoves && canWrite(row, calendar.end);
-    const titleOf = ({ record }: RowState) =>
-        calendar.title ? String(record[calendar.title] ?? '') : recordTitle(resource, record);
-    const previews = (row: RowState) => resource.table.recordClick === 'preview' && row.clicks;
-    const page = $derived({ ...resource, table: { ...resource.table, recordClick: undefined } });
-    const targetOf = (row: RowState) =>
-        previews(row)
-            ? null
-            : rowTarget({ resource: page, record: row.record, base, panelPath, recordUrls, can, list });
-
+    const shows = $derived(calendarRows({ calendar, resource, base, panelPath, can, recordUrls, list, zone, edit }));
     // The calendar draws every event anew for another array.
-    const kept = useKept(() => ({
-        events: rows.flatMap((row): EventInput[] => {
-            const span = held?.key === row.key ? held.to : spanOf(calendar, row.record);
-            if (!span) return [];
-            const url = targetOf(row)?.url;
-            return [
-                {
-                    id: row.key,
-                    title: titleOf(row),
-                    start: span.start,
-                    end: (calendar.withoutTime ? span.end && dayAfter(span.end) : span.end) ?? undefined,
-                    allDay: !!calendar.withoutTime,
-                    url,
-                    interactive: !!url || previews(row),
-                    startEditable: canMove(row),
-                    durationEditable: canResize(row),
-                },
-            ];
-        }),
-    }));
+    const kept = useKept(() => ({ events: shows.events(rows, held) }));
     const shown = $derived(kept.current.events);
 
-    const rowsOn = (day: Date) =>
-        rows.filter((row) => {
-            const span = spanOf(calendar, row.record);
-            return !!span && takesDay(calendar, span, dayText(day, zone), zone);
-        });
+    const rowsOn = (day: Date) => shows.rowsOn(rows, day);
     const wordsOf = (span: CalendarSpan) => spanWords(calendar, span, zone, locale);
-
-    function save(key: string, to: CalendarSpan): boolean {
-        const row = states.get(key);
-        const from = row && spanOf(calendar, row.record);
-        const change = from && spanWrite(calendar, from, to);
-        const cell = change && edit(row, change.column);
-        if (!cell) return false;
-        write({
-            method: 'patch',
-            url: cell.url,
-            data: () => ({ ...change.body, version: cell.version() ?? null }),
-            optimistic: (props) => ({
-                records: withSpan(props.records as Records, calendar, resource.recordRouteKeyName, key, to),
-            }),
-        });
-        return true;
-    }
-
-    function open(key: string, click: MouseEvent) {
-        const row = states.get(key);
-        if (!row) return;
-        if (previews(row)) return onPreview(key);
-        const target = targetOf(row);
-        const newTab = click.metaKey || click.ctrlKey || click.shiftKey;
-        if (!target || newTab || !isPanelUrl(target.url, panelPath)) return;
-        click.preventDefault();
-        router.visit(
-            target.url,
-            target.only ? { only: target.only, preserveState: true, preserveScroll: true } : undefined,
-        );
+    function save(change: ReturnType<typeof shows.writeTo>): boolean {
+        if (change) write(change);
+        return change !== null;
     }
 
     function release(message: 'drop' | 'cancel') {
         if (!held) return;
         const { key, from, to } = held;
-        announce(
-            t(`table.calendar.${message}`, {
-                label: titleOf(states.get(key)!),
-                when: wordsOf(message === 'drop' ? to : from),
-            }),
-        );
-        if (message === 'drop') save(key, to);
+        const row = states.get(key)!;
+        const when = wordsOf(message === 'drop' ? to : from);
+        announce(t(`table.calendar.${message}`, { label: shows.titleOf(row), when }));
+        if (message === 'drop') save(shows.writeTo(row, to));
         held = null;
     }
     function grab(event: KeyboardEvent) {
         const element = (event.target as Element).closest('[data-event]');
         const row = states.get((element && events.get(element)) ?? '');
-        const span = row && spanOf(calendar, row.record);
-        if (held || event.key !== ' ' || !span || !canMove(row)) return;
-        event.preventDefault();
-        held = { key: row.key, from: span, to: span };
-        announce(t('table.calendar.grab', { label: titleOf(row), when: wordsOf(span) }));
+        const grabbed = held ? null : shows.grabbed(event, row);
+        if (!row || !grabbed) return;
+        held = grabbed;
+        announce(t('table.calendar.grab', { label: shows.titleOf(row), when: wordsOf(grabbed.to) }));
     }
     function onHeldKey(event: KeyboardEvent) {
         const row = held && states.get(held.key);
-        if (!row || event.altKey || event.ctrlKey || event.metaKey || event.key === 'Shift') return;
-        if (event.key === 'Tab') return release('cancel');
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key === ' ' || event.key === 'Enter') return release('drop');
-        if (event.key === 'Escape') return release('cancel');
-        const step = keyStep(event.key, view, timed, place.current.direction === 'rtl');
-        if (!step || (event.shiftKey && !canResize(row))) return;
-        const to = event.shiftKey
-            ? resizedSpan(calendar, held!.to, step, zone)
-            : movedSpan(calendar, held!.to, step, zone);
-        if (!to || (days && !startsWithin(to, days))) return;
+        if (!row) return;
+        const rtl = place.current.direction === 'rtl';
+        const to = shows.heldKey(event, row, held!, { view, timed, rtl, days });
+        if (to === null) return;
+        if (to === 'drop' || to === 'cancel') return release(to);
         held = { ...held!, to };
-        announce(t('table.calendar.move', { label: titleOf(row), when: wordsOf(to) }));
+        announce(t('table.calendar.move', { label: shows.titleOf(row), when: wordsOf(to) }));
     }
     const cancel = () => release('cancel');
     const isHolding = $derived(held !== null);
@@ -259,17 +163,8 @@
         void shown;
         void view;
         const key = focused;
-        if (key === null) return;
-        // The calendar measures a new element before it shows it, so the focus waits for that.
-        let next = 0;
-        const refocus = (frames: number) => {
-            if (document.activeElement !== document.body || frames === 0) return;
-            const drawn = grid?.querySelectorAll<HTMLElement>('[data-event]') ?? [];
-            [...drawn].find((element) => events.get(element) === key)?.focus();
-            next = requestAnimationFrame(() => refocus(frames - 1));
-        };
-        next = requestAnimationFrame(() => refocus(10));
-        return () => cancelAnimationFrame(next);
+        if (key === null || !grid) return;
+        return refocusEvent(grid, (element) => events.get(element) === key);
     });
     const onFocus = ({ target }: FocusEvent) => {
         focused = events.get(target as Element) ?? null;
@@ -282,46 +177,25 @@
     const title = $derived(periodTitle(view, date, weekStart, locale));
 
     const options = $derived<CalendarOptions>({
-        ...appearance,
-        ...sizes(view),
-        blockEventClass: cn(
-            'border text-foreground hover:brightness-97 dark:hover:brightness-110',
-            colorClass(color, 'event'),
-        ),
+        ...calendarOptions(view, { timed, narrow: isNarrow, color }),
         plugins,
-        headerToolbar: false,
-        initialView: !timed && view !== 'agenda' ? DAY_GRIDS[view] : FC_VIEWS[view],
         initialDate: date,
         now: () => nativeText(new Date().toISOString(), {}, place.current.timeZone, 19),
         timeZone: zone,
         locale,
         direction: place.current.direction,
         firstDay: weekStart,
-        height: timed ? '70svh' : 'auto',
-        fixedWeekCount: false,
-        dayMaxEvents: view === 'month' ? 3 : false,
         moreLinkClick: (more) => {
             onVisit({ calendar: 'day', date: dayText(more.date, zone) });
             return 'none';
         },
         moreLinkText: (count) => t('table.calendar.more', { count }),
-        allDaySlot: false,
-        nowIndicator: true,
-        scrollTime: '08:00',
-        slotDuration: '00:30',
-        snapDuration: { minutes: SNAP_MINUTES },
-        defaultTimedEventDuration: '01:00',
-        forceEventDuration: true,
-        eventDisplay: 'block',
         noEventsText: t('table.calendar.empty'),
         allDayText: t('table.calendar.all_day'),
         events: marksDays ? NO_EVENTS : shown,
-        dayHeaderFormat: { weekday: 'short', ...(view !== 'month' && { day: 'numeric' }) },
-        eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
-        dayHeaderAlign: view === 'month' && !isNarrow ? 'start' : 'center',
         navLinks: marksDays,
         navLinkHint: (text, day) => {
-            const titles = rowsOn(day).map(titleOf);
+            const titles = rowsOn(day).map(shows.titleOf);
             return titles.length > 0 ? t('table.calendar.show_day', { date: text, titles: titles.join(', ') }) : text;
         },
         navLinkDayClick: (day) => {
@@ -329,49 +203,32 @@
             focused = rowsOn(day)[0]?.key ?? null;
             onVisit({ calendar: 'agenda', date: dayText(day, zone) });
         },
-        listDayFormat: { weekday: 'long', day: 'numeric' },
-        listDayAltFormat: { month: 'short', year: 'numeric' },
         datesSet: ({ start, end }) => {
             days = { start, end };
         },
         viewDidMount: ({ el }) => {
-            // Without an event to focus, the keyboard has nothing else to scroll the hours with.
-            for (const hours of timed ? el.querySelectorAll<HTMLElement>('div') : []) {
-                if (getComputedStyle(hours).overflowY !== 'auto') continue;
-                hours.tabIndex = 0;
-                // The table's rows may not sit in a focusable element that is no part of the table.
-                hours.closest('[role="rowgroup"]')?.setAttribute('role', 'none');
-                hours.setAttribute('role', 'rowgroup');
-                hours.classList.add('focus-visible:outline-2', 'focus-visible:-outline-offset-2');
-                hours.classList.add('focus-visible:outline-ring');
-            }
+            if (timed) focusableHours(el);
         },
         eventDidMount: ({ el, event, isMirror }) => {
             if (isMirror) return;
             const row = states.get(event.id);
             el.dataset.event = '';
             events.set(el, event.id);
-            if (row && canMove(row)) el.setAttribute('aria-describedby', instructions);
+            if (row && shows.canMove(row)) el.setAttribute('aria-describedby', instructions);
             if (row && el.tabIndex === 0 && el.tagName !== 'A') el.setAttribute('role', 'button');
         },
-        eventClick: ({ event, jsEvent }) => open(event.id, jsEvent),
+        eventClick: ({ event, jsEvent }) => {
+            const row = states.get(event.id);
+            if (row) shows.open(row, jsEvent, onPreview);
+        },
         eventDrop: ({ event, revert }) => {
-            const to = placedSpan(calendar, event);
-            const { end } = spanOf(calendar, states.get(event.id)!.record)!;
-            if (!save(event.id, end === null ? { ...to, end } : to)) revert();
+            if (!save(shows.dropped(states.get(event.id)!, event))) revert();
         },
         eventResize: ({ event, revert }) => {
-            const { start } = spanOf(calendar, states.get(event.id)!.record)!;
-            if (!save(event.id, { ...placedSpan(calendar, event), start })) revert();
+            if (!save(shows.resized(states.get(event.id)!, event))) revert();
         },
         selectable: createUrl !== null,
-        selectMirror: true,
-        select: ({ start, startStr, end, endStr, allDay }) => {
-            const slot = allDay
-                ? daysSlot(calendar, startStr.slice(0, 10), dayBefore(endStr.slice(0, 10)), zone)
-                : { start: momentOf(calendar, start, startStr), end: momentOf(calendar, end, endStr) };
-            router.visit(slotUrl(createUrl!, calendar, slot, zone));
-        },
+        select: (dates) => router.visit(slotUrl(createUrl!, calendar, selectedSlot(calendar, dates, zone), zone)),
     });
 </script>
 

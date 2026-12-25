@@ -15,7 +15,7 @@ import {
     steppedDate,
     takesDay,
     withSpan,
-} from './calendar';
+} from './calendar-span';
 import type { Calendar, Records } from './contract.gen';
 
 const HANOI = 'Asia/Ho_Chi_Minh';
