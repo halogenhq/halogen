@@ -1,4 +1,6 @@
-package halogen
+// Package assistantstream writes what happens in an assistant's run as the
+// chunks of its stream, and builds from it the message that the row keeps.
+package assistantstream
 
 import (
 	"encoding/json/jsontext"
@@ -7,10 +9,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// A runEvent is what happens in a run, in the form of
+// An Event is what happens in a run, in the form of
 // conformance/assistant/streams: the stream writes its chunks, and the row
 // keeps the message that they build.
-type runEvent struct {
+type Event struct {
 	Event      string                              `json:"event"`
 	MessageID  string                              `json:"messageId,omitzero"`
 	Metadata   *schema.ConversationMessageMetadata `json:"metadata,omitzero"`
@@ -29,14 +31,15 @@ type runEvent struct {
 	Seconds    int64                               `json:"seconds,omitzero"`
 }
 
-// A chunker writes a run's events as the AI SDK's chunks: a text's
+// A Chunker writes a run's events as the AI SDK's chunks: a text's
 // text-start before its first delta, and its text-end once another part or
 // the step's end follows.
-type chunker struct {
+type Chunker struct {
 	text string
 }
 
-func (c *chunker) chunks(event runEvent) ([]schema.MessageChunk, error) {
+// Chunks are the ones that event adds to the stream.
+func (c *Chunker) Chunks(event Event) ([]schema.MessageChunk, error) {
 	var chunks []schema.MessageChunk
 	if c.text != "" && (event.Event != "text" || event.ID != c.text) {
 		chunks = append(chunks, schema.MessageChunk{TextEnd: &schema.TextEndChunk{ID: c.text}})
@@ -93,39 +96,41 @@ func (c *chunker) chunks(event runEvent) ([]schema.MessageChunk, error) {
 	return append(chunks, chunk), nil
 }
 
-// An answer builds the message that a run's events tell, as core's reader
+// An Answer builds the message that a run's events tell, as core's reader
 // builds it from their chunks, which the row keeps.
-type answer struct {
-	message schema.ConversationMessage
+type Answer struct {
+	// Message is the answer so far.
+	Message schema.ConversationMessage
 	// text is the part that the open text writes to, by its ID.
 	text   string
 	textAt int
 }
 
-func (a *answer) apply(event runEvent) error {
+// Apply adds event to the message.
+func (a *Answer) Apply(event Event) error {
 	if a.text != "" && (event.Event != "text" || event.ID != a.text) {
-		a.message.Parts[a.textAt].Text.State = schema.TextStateDone
+		a.Message.Parts[a.textAt].Text.State = schema.TextStateDone
 		a.text = ""
 	}
 	switch event.Event {
 	case "start":
-		a.message = schema.ConversationMessage{ID: event.MessageID, Role: schema.MessageRoleAssistant, Metadata: metadataOf(event), Parts: []schema.ConversationPart{}}
+		a.Message = schema.ConversationMessage{ID: event.MessageID, Role: schema.MessageRoleAssistant, Metadata: metadataOf(event), Parts: []schema.ConversationPart{}}
 	case "status", "end":
-		a.message.Metadata = metadataOf(event)
+		a.Message.Metadata = metadataOf(event)
 	case "step-start":
-		a.message.Parts = append(a.message.Parts, schema.ConversationPart{StepStart: &schema.StepStartMessagePart{}})
+		a.Message.Parts = append(a.Message.Parts, schema.ConversationPart{StepStart: &schema.StepStartMessagePart{}})
 	case "text":
 		if a.text == "" {
-			a.text, a.textAt = event.ID, len(a.message.Parts)
-			a.message.Parts = append(a.message.Parts, schema.ConversationPart{Text: &schema.TextMessagePart{State: schema.TextStateStreaming}})
+			a.text, a.textAt = event.ID, len(a.Message.Parts)
+			a.Message.Parts = append(a.Message.Parts, schema.ConversationPart{Text: &schema.TextMessagePart{State: schema.TextStateStreaming}})
 		}
-		a.message.Parts[a.textAt].Text.Text += event.Delta
+		a.Message.Parts[a.textAt].Text.Text += event.Delta
 	case "call":
 		input, err := callInput(event)
 		if err != nil {
 			return err
 		}
-		a.message.Parts = append(a.message.Parts, schema.ConversationPart{Tool: &schema.ToolMessagePart{
+		a.Message.Parts = append(a.Message.Parts, schema.ConversationPart{Tool: &schema.ToolMessagePart{
 			ToolCallID: event.ToolCallID, ToolName: event.ToolName, Input: input, Title: textOrNone(event.Title), State: schema.ToolCallStateInputAvailable,
 		}})
 	case "proposal":
@@ -133,7 +138,7 @@ func (a *answer) apply(event runEvent) error {
 			tool.State, tool.Approval = schema.ToolCallStateApprovalRequested, &schema.ToolApproval{ID: event.ApprovalID, Descriptor: event.Proposal}
 		}
 	case "answer":
-		for _, part := range a.message.Parts {
+		for _, part := range a.Message.Parts {
 			if tool := part.Tool; tool != nil && tool.Approval != nil && tool.Approval.ID == event.ApprovalID {
 				tool.State, tool.Approval.Approved, tool.Approval.Reason = schema.ToolCallStateApprovalResponded, new(event.Approved), textOrNone(event.Reason)
 			}
@@ -160,8 +165,8 @@ func (a *answer) apply(event runEvent) error {
 }
 
 // tool is the part of the call id.
-func (a *answer) tool(id string) *schema.ToolMessagePart {
-	for _, part := range a.message.Parts {
+func (a *Answer) tool(id string) *schema.ToolMessagePart {
+	for _, part := range a.Message.Parts {
 		if part.Tool != nil && part.Tool.ToolCallID == id {
 			return part.Tool
 		}
@@ -170,7 +175,7 @@ func (a *answer) tool(id string) *schema.ToolMessagePart {
 	return nil
 }
 
-func metadataOf(event runEvent) schema.ConversationMessageMetadata {
+func metadataOf(event Event) schema.ConversationMessageMetadata {
 	if event.Metadata == nil {
 		return schema.ConversationMessageMetadata{}
 	}
@@ -178,7 +183,7 @@ func metadataOf(event runEvent) schema.ConversationMessageMetadata {
 	return *event.Metadata
 }
 
-func callInput(event runEvent) (map[string]jsontext.Value, error) {
+func callInput(event Event) (map[string]jsontext.Value, error) {
 	input := map[string]jsontext.Value{}
 	if event.Input.Kind() != '{' {
 		return input, nil
