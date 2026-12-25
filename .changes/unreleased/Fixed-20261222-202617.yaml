@@ -1,3 +1,3 @@
 kind: Fixed
-body: A select's list is as wide as its box, and its options share one inset.
+body: 'The list of a select is as wide as the select, and its options line up.'
 time: 2026-12-23T03:26:17.790082+07:00

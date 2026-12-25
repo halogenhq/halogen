@@ -23,22 +23,22 @@ A builder lets your team compose a list of blocks of different kinds. In this ex
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-1]{meta='title="app/Admin/CategoryResource.php"'}
 
-The button under the list opens a menu of the blocks, in the order that you declare them. If there is only one kind, the button adds it at once. The other examples on this page reuse these fields.
+The button under the list opens a menu of the blocks, in the order of your code. If there is only one kind, the button adds it at once. The other examples on this page reuse these fields.
 
 If every item has the same fields, use a [repeater](repeater.md). Like every field, a builder has methods for its [label, help and required mark](fields.md).
 
 ## Declaring the blocks
 
 :::rust
-The column holds the blocks as JSON, in a `Json<Vec<PageBlock>>` that may sit in an `Option`. Write a struct for each kind, then an enum that lists them and derives `halogen::Blocks`:
+The column holds the blocks as JSON. Its type is `Json<Vec<PageBlock>>`, or an `Option` of it. Write a struct for each kind, then an enum that lists them and derives `halogen::Blocks`:
 :::
 
 :::go
-The field holds the blocks as JSON, in a `db.JSON[[]PageBlock]` or a pointer to one. Give each kind its own struct. In `PageBlock`, `Type` holds the name of the kind and `Data` holds its fields:
+The field holds the blocks as JSON. Its type is `db.JSON[[]PageBlock]`, or a pointer to it. Give each kind its own struct. In `PageBlock`, `Type` holds the name of the kind and `Data` holds its fields:
 :::
 
 :::php
-The column holds the blocks as JSON, so cast it to `array` on the model. The class of each kind implements `Input`, and its constructor has a parameter for each field of the form:
+The column holds the blocks as JSON, so cast it to `array` in your model. The class of each kind implements `Input`, and its constructor has a parameter for each field of the form:
 :::
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-2]{meta='title="src/models/category.rs"'}
@@ -63,17 +63,17 @@ Pass the type and the function that returns its fields to `form.NewBuilderBlock`
 The first argument of `BuilderBlock::make` is the name of the type. A product block chooses its record with `Select::records`, since a block has no relationship.
 :::
 
-Each block is saved with its type and its data, such as `{"type": "text", "data": {"content": "..."}}`. :rust[The type is the variant's name as Serde writes it.] The type decides which fields a block shows and which rules check them. Your site reads the list and renders each type in its own way.
+Each block is saved with its type and its data, such as `{"type": "text", "data": {"content": "..."}}`. :rust[The type is the variant's name as Serde writes it. ]Your site reads the list and shows each type in its own way.
 
 :::warning
-Keep the names of the types once you have saved blocks. A stored block whose type isn't in the builder shows no fields, and the form can't be saved until someone deletes it.
+Don't rename a type once you have saved blocks of it. A saved block whose type isn't in the builder shows no fields, and nobody can save the form until they delete the block.
 :::
 
 The fields of a block follow the [same rules](repeater.md#what-an-item-may-hold) as those of a repeater's items. If a :rust[field of the struct]:go[field of the struct]:php[parameter of the class] isn't in the form, it goes back to :rust[its default. Unless it's an `Option`, give it `#[serde(default)]`, or the save fails.]:go[its zero value.]:php[its default value.]
 
 ## Arranging the fields
 
-By default, the fields of a block stack. You may put them side by side using the :rust[`columns`]:go[`Columns`]:php[`columns`] method :rust[of the block's form]:go[of the block]:php[of the block]:
+By default, the fields of a block are stacked. You may put them side by side using the :rust[`columns`]:go[`Columns`]:php[`columns`] method :rust[of the block's form]:go[of the block]:php[of the block]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-columns]{meta='title="src/admin/resources/categories.rs" preview="A product block whose two fields sit side by side."'}
 
@@ -85,7 +85,7 @@ By default, the fields of a block stack. You may put them side by side using the
 
 ### Changing the label and icon
 
-By default, a block is named after its :rust[variant, so `TwoColumns` reads "Two columns"]:go[type, so `banner` reads "Banner"]:php[type, so `banner` reads "Banner"]. You may change this using the :rust[`label`]:go[`Label`]:php[`label`] method of the block, and give it an icon using :rust[`icon`]:go[`Icon`]:php[`icon`]:
+By default, a block is named after its :rust[variant, so `TwoColumns` reads "Two columns"]:go[type, so `banner` reads "Banner"]:php[type, so `banner` reads "Banner"]. You may choose another name using the :rust[`label`]:go[`Label`]:php[`label`] method of the block, and give it an icon using :rust[`icon`]:go[`Icon`]:php[`icon`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-labels]{meta='title="src/admin/resources/categories.rs" preview="Two blocks headed Featured product 1 and Text 2, each with an icon."'}
 
@@ -93,7 +93,7 @@ By default, a block is named after its :rust[variant, so `TwoColumns` reads "Two
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-labels]{meta='title="app/Admin/CategoryResource.php"'}
 
-The menu shows the icons. The :rust[`block_icons`]:go[`BlockIcons`]:php[`blockIcons`] method of the builder shows them in the headings too.
+The icons always appear in the menu. To show them in the headings too, as here, call the :rust[`block_icons`]:go[`BlockIcons`]:php[`blockIcons`] method of the builder.
 
 ### Showing blocks as they read
 
@@ -105,7 +105,7 @@ If your team mostly reads the blocks, you may show their values rather than thei
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-previews]{meta='title="app/Admin/CategoryResource.php"'}
 
-The values look as they do on a View page. The pencil opens the form of one block. A block that was just added, or that has an error, shows its form at once.
+The values look as they do on a View page, and the pencil opens the form of one block. If someone adds a block, or if a block has an error, its form is open at once.
 
 ## Customizing the menu
 
@@ -133,7 +133,7 @@ You may add a search box to the menu using :rust[`searchable`]:go[`Searchable`]:
 
 ## Limiting the number of blocks
 
-The :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minItems` and `maxItems`] methods limit the whole list. A block has its own :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`], such as one banner for each page:
+The :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minItems` and `maxItems`] methods limit the whole list. To limit one kind, call the :rust[`max_items`]:go[`MaxItems`]:php[`maxItems`] method of its block. This page may have one banner:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-counts]{meta='title="src/admin/resources/categories.rs" preview="An open menu where Banner is disabled, since the page already has one."'}
 
@@ -141,11 +141,11 @@ The :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minIte
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-counts]{meta='title="app/Admin/CategoryResource.php"'}
 
-Once a kind reaches its limit, the menu shows it but your team can't choose it. If the list is full, or every kind has reached its limit, the add button disappears.
+Once a kind reaches its limit, the menu still shows it but your team can't choose it. If the list is full, or if every kind has reached its limit, the add button disappears.
 
 Unlike a repeater, a builder starts empty even with a minimum.
 
-By default, a list may hold 500 blocks when a record is opened or saved. With more, the server answers with a 413 error before it checks them. You may change this limit using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`]:
+By default, a list may hold 500 blocks when a record is opened or saved. If there are more, the server answers with a 413 error before it checks them. You may change this number using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-processing]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -165,7 +165,13 @@ By default, the add button says "Add to" and the field's label. You may change t
 
 ## Moving, copying and deleting blocks
 
-Your team may drag a block by its handle, or [move it from the keyboard](repeater.md#reordering-items). The :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`] method adds buttons that move a block up or down. The :rust[`cloneable`]:go[`Cloneable`]:php[`cloneable`] method adds one that copies it, and :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:php[`requiresDeleteConfirmation`] asks before a block is deleted:
+Your team may drag a block by its handle, or [move it from the keyboard](repeater.md#reordering-items). You may add more buttons to each block:
+
+- :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`] adds buttons that move it up or down.
+- :rust[`cloneable`]:go[`Cloneable`]:php[`cloneable`] adds a button that copies it. The copy appears right after the original.
+- :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:php[`requiresDeleteConfirmation`] asks your team to confirm before a block is deleted.
+
+This example uses all three:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-actions]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks, each with buttons to move, copy and delete it."'}
 
@@ -173,9 +179,7 @@ Your team may drag a block by its handle, or [move it from the keyboard](repeate
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-actions]{meta='title="app/Admin/CategoryResource.php"'}
 
-The copy appears right after the original.
-
-To keep the list as it is, remove the add button using :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`], the delete buttons using :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`] and the handles using :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`]. Your team may still edit what the blocks hold:
+You may also take buttons away. The :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`] method removes the add button, :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`] the delete buttons and :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`] the handles. Your team may still edit what the blocks hold:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/builder.rs#forms/repeater/builder-fixed]{meta='title="src/admin/resources/categories.rs" preview="Two product blocks without any buttons."'}
 
@@ -183,7 +187,7 @@ To keep the list as it is, remove the add button using :rust[`without_adding`]:g
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-fixed]{meta='title="app/Admin/CategoryResource.php"'}
 
-These methods only change what the form offers. The server accepts a list with other blocks, or in another order.
+These methods only change the form. The server still accepts a list with other blocks, or in another order.
 
 ## Folding the blocks
 

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A login, a password confirmation, an emailed code, an upload or a queued action that the user interrupts no longer blocks the next one: a queued action that runs one at a time could stay blocked for a day.'
+time: 2026-12-25T15:00:00.000000+07:00

@@ -1,1 +1,0 @@
-import{Co as e,Js as t,Or as n}from"./app-DjA_J6lq.js";import{bn as r}from"./vue-CuBI7xnz.js";function i(i,a,o){let s=n();r(n=>{let r=new URL(s.url,window.location.origin);if(!a()||!r.searchParams.has(i))return;o(),r.searchParams.delete(i);let c=!1;n(()=>c=!0),e().then(()=>{c||t.replace({url:r.pathname+r.search+r.hash,preserveScroll:!0,preserveState:!0})})})}export{i as t};

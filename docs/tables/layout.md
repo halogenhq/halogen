@@ -23,7 +23,7 @@ To size, align or hide a single column, use the methods that [every column](colu
 
 ## Styling the rows
 
-To help the eye follow a wide row, use the :rust[`striped`]:go[`Striped`]:php[`striped`] method. It shades every other record:
+To help the eye follow a wide row, you may shade every other record using :rust[`striped`]:go[`Striped`]:php[`striped`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/striped]{meta='title="src/admin/resources/products.rs" preview="Three products with a shaded row in the middle."'}
 
@@ -59,7 +59,7 @@ You may tint a row by the state of its record using :rust[`record_color_with`]:g
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/5]{meta='title="app/Admin/ProductResource.php"'}
 
-The function runs on the server for each row. Return :rust[`None`]:go[an empty string]:php[`null`] to leave a row as it is.
+The function runs on the server for each row. To leave a row as it is, return :rust[`None`]:go[an empty string]:php[`null`].
 
 ### Placing the row's actions
 
@@ -71,7 +71,7 @@ By default, a row's actions come after its last column. To put them between the 
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/record-actions-position]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`BeforeCells`]:go[`schema.RecordActionsPositionBeforeCells`]:php[`RecordActionsPosition::BeforeCells`] to put them before the checkbox as well. In each position, the actions stay in view while a wide table scrolls sideways.
+To put them before the checkbox as well, use :rust[`BeforeCells`]:go[`schema.RecordActionsPositionBeforeCells`]:php[`RecordActionsPosition::BeforeCells`]. In each position, the actions stay in view while a wide table scrolls sideways.
 
 ## Grouping columns under a heading
 
@@ -93,7 +93,7 @@ By default, the heading sits in the center on one line. You may move it with :ru
 
 ## Letting users arrange the columns [#column-manager]
 
-Your team can show, hide, reorder, pin and resize a table's columns under **Display**, once at least one column is [toggleable](columns.md):
+Your team can show, hide, reorder, pin and resize a table's columns under **Display**, once at least one column is [toggleable](columns.md#letting-users-choose-their-columns):
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/4]{meta='title="src/admin/resources/orders.rs" preview="A list of orders with a Display button, whose panel lists Number, Status and Total with a checkbox and a pin each."'}
 
@@ -101,13 +101,13 @@ Your team can show, hide, reorder, pin and resize a table's columns under **Disp
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/4]{meta='title="app/Admin/OrderResource.php"'}
 
-The table changes as the user does. The browser remembers each user's choices, and **Reset layout** brings yours back. From ten columns, the panel also has a search.
+The browser remembers each user's choices, and **Reset layout** brings yours back. If the table has ten columns or more, the panel also has a search box.
 
 ## Choosing what a click does
 
 By default, clicking a row opens the record's edit page. If the user may only view the record, it opens the view page instead.
 
-You may send the user to another address using :rust[`record_url_with`]:go[`RecordURLFunc`]:php[`recordUrlUsing`]. Here a click opens the product's page in the store:
+You may send the user to another address using :rust[`record_url_with`]:go[`RecordURLFunc`]:php[`recordUrlUsing`]. Here, a click opens the product's page in the store:
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-url]{meta='title="src/admin/resources/products.rs"'}
 
@@ -137,7 +137,7 @@ If your team reads many orders in a row, you may keep them on the list. Pass :ru
 
 ### Selecting a record
 
-If your team mostly picks rows for a [bulk action](../actions/bulk-actions.md), you may select a row with a click anywhere on it. Pass :rust[`RecordClick::Select`]:go[`schema.RecordClickSelect`]:php[`RecordClick::Select`]:
+If your team mostly picks rows for a [bulk action](../actions/bulk-actions.md), a click anywhere on a row may select it. Pass :rust[`RecordClick::Select`]:go[`schema.RecordClickSelect`]:php[`RecordClick::Select`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click-select]{meta='title="src/admin/resources/orders.rs" preview="Two orders, the first one selected, with a Delete button in the header."'}
 
@@ -149,7 +149,7 @@ The table needs a bulk action for this. Without one, you may make the table :rus
 
 ### Expanding a row
 
-Some details are only useful for one record at a time. You may put them under the row with the :rust[`expand`]:go[`Expand`]:php[`expand`] method, which takes an [infolist](../infolists/index.md):
+Some details are only useful for one record at a time. You may put them under the row using :rust[`expand`]:go[`Expand`]:php[`expand`], which takes an [infolist](../infolists/index.md):
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/expand]{meta='title="src/admin/resources/orders.rs" preview="A button before each order’s number that shows its delivery note."'}
 
@@ -157,13 +157,13 @@ Some details are only useful for one record at a time. You may put them under th
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/expand]{meta='title="app/Admin/OrderResource.php"'}
 
-Halogen loads the details when the user expands the row. A button at the start of the row expands it. In this example, a click on the row does so too.
+A button at the start of each row opens the details, and Halogen only loads them then. In this example, a click on the row opens them too.
 
-Use :rust[`expand_single`]:go[`ExpandSingle`]:php[`expandSingle`] to close one row when the user opens another.
+To close one row when the user opens another, use :rust[`expand_single`]:go[`ExpandSingle`]:php[`expandSingle`].
 
 ## Showing records as cards
 
-On a phone, each record becomes a card with its values one above the other. You may [choose which values appear](columns.md) on that card.
+On a phone, each record becomes a card with its values one above the other. You may [choose which values appear](columns.md#cards) on that card.
 
 If your team needs to compare values across records, you may keep the rows on a phone using :rust[`without_stacked_on_mobile`]:go[`WithoutStackedOnMobile`]:php[`withoutStackedOnMobile`]. The table then scrolls sideways:
 
@@ -183,7 +183,7 @@ To show cards on every screen, :rust[pass your columns to `columns_layout`]:go[p
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/split]{meta='title="app/Admin/ProductResource.php"'}
 
-The :rust[`from`]:go[`From`]:php[`from`] method sets how wide a card must be for this. Below that width, the price moves under the name. The name fills the space that the price leaves because the column uses [:rust[`grow`]:go[`Grow`]:php[`grow`]](columns.md).
+The :rust[`from`]:go[`From`]:php[`from`] method sets how wide a card must be for this. Below that width, the price moves under the name. The name fills the space that the price leaves because its column uses [:rust[`grow`]:go[`Grow`]:php[`grow`]](columns.md#fitting-the-available-space).
 
 To put parts one above the other, use a stack. You may align its parts using :rust[`alignment`]:go[`Alignment`]:php[`alignment`]:
 
@@ -197,7 +197,7 @@ A table of cards has no headings to click. If a column is sortable, the user cho
 
 ### Hiding details in a panel
 
-For details that few people need, you may use a :rust[`CollapsiblePanel`]:go[panel]:php[`Panel`]. It draws its parts on a surface of their own at the foot of the card. The :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`] method keeps it closed until the user presses **Show details**:
+For details that few people need, you may add a :rust[`CollapsiblePanel`]:go[panel]:php[`Panel`] at the foot of the card. To keep it closed until the user presses **Show details**, use :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/panel]{meta='title="src/admin/resources/products.rs" preview="A product card with its panel open on the SKU and the stock, over a card with a Show details button."'}
 
@@ -205,7 +205,7 @@ For details that few people need, you may use a :rust[`CollapsiblePanel`]:go[pan
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/panel]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] instead to start with the panel open. Without either method, the panel is always open and has no button.
+To start with the panel open, use :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] instead. Without either method, the panel is always open and has no button.
 
 ### Placing cards side by side
 
@@ -239,9 +239,11 @@ You may let some users read a table without changing it. Pass a policy ability t
 
 ::include[../../php/examples/shop/docs/tables/layout.php#tables/layout/6]{meta='title="app/Admin/ProductResource.php"'}
 
-For these users, the table has no actions, selection checkboxes or [reordering](reordering.md). [Editable columns](editable-columns.md) still show their values, but nobody can change them. Halogen checks the ability on every request and answers a refused change with a `403`.
+For these users, the table has no actions:php[ except the one that opens the view page], no checkboxes and no [reordering](reordering.md). [Editable columns](editable-columns.md) still show their values, but nobody can change them. Halogen checks the ability on every request and answers a refused change with a `403`.
 
+:::warning
 The ability covers the table, not the record's own pages. If the edit page offers an action, the user may still run it there. Halogen asks only your ability here, not the function that [answers before the policies](../users/authorization.md#answering-before-the-policies).
+:::
 
 ## Wording an empty table
 
@@ -270,11 +272,11 @@ You may offer an action that fills the list using :rust[`empty_state_action`]:go
 ::include[../../php/examples/shop/docs/app/Tables/EmptyList/SyncSupplierCatalog.php#tables/layout/empty-state-2]{meta='title="app/Admin/Actions/SyncSupplierCatalog.php"'}
 
 :::rust
-Call the method again for each action you want to add.
+To offer more than one, call the method again for each action.
 :::
 
 :::go
-Call the method again for each action you want to add.
+To offer more than one, call the method again for each action.
 :::
 
 :::php
@@ -286,11 +288,11 @@ To offer more than one, pass each action to the method.
 You may also draw the empty state with a [component of your own](../customization/custom-components.md).
 
 :::rust
-First describe the values that the component receives:
+First, describe the values that the component receives:
 :::
 
 :::go
-First describe the values that the component receives:
+First, describe the values that the component receives:
 :::
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-3]{meta='title="src/admin/components/catalog_empty.rs"'}

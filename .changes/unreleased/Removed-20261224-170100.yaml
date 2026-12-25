@@ -1,3 +1,3 @@
 kind: Removed
-body: 'The Tailwind classes that Halogen''s stylesheet added, such as `bg-inset`, `p-page`, `text-small` and `section-card`. In your components, write Tailwind''s own class, such as `bg-muted`, `p-6` or `text-xs`, or use a component of `@halogenhq/react`, such as `Section`.'
+body: 'The Tailwind classes that Halogen added, such as `bg-inset`, `p-page`, `text-small` and `section-card`, are gone. In your components, write Tailwind''s own, such as `bg-muted`, `p-6` or `text-xs`, or use a component of `@halogenhq/react`, such as `Section`. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#replacing-the-classes) lists them.'
 time: 2026-12-24T17:01:00.000000+07:00

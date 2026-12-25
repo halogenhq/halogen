@@ -26,7 +26,7 @@ A text column shows a value from each record. For example, to show the order num
 
 You may change how the value looks without changing what you store. For example, a status can appear as a badge and a total as an amount in dollars.
 
-See [columns](columns.md) for headings, visibility and links. You may also show [related or calculated values](relationship-columns.md):rust[ and [summarize a column](grouping.md) in the table footer]:go[ and [summarize a column](grouping.md) in the table footer]:php[ and [summarize a column](grouping.md) in the table footer].
+For headings, visibility and links, see [columns](columns.md). You may also show [related or calculated values](relationship-columns.md) and [summarize a column](summaries.md) below the table.
 
 ## Adding a second line
 
@@ -40,7 +40,7 @@ You may show another field below the value using :rust[`description`]:go[`Descri
 
 If a user can't see that field, Halogen leaves out the description.
 
-Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]:php[`descriptionUsing`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
+Sometimes the second line depends on several fields. In that case, pass a function to :rust[`description_with`]:go[`DescriptionFunc`]:php[`descriptionUsing`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
 
@@ -76,7 +76,7 @@ By default, an empty cell shows a dash. You may explain why a date is missing us
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/12]{meta='title="app/Admin/OrderResource.php"'}
 
-A placeholder appears in muted text. If you want the column to format a fallback just like any other value, pass it to :rust[`default`]:go[`Default`]:php[`default`] instead:
+A placeholder appears in muted text. If the column should format a fallback just like any other value, pass it to :rust[`default`]:go[`Default`]:php[`default`] instead:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/13]{meta='preview="A Phone column with +1 415 555 0142 for the first customer and Not given for the second, who has none."'}
 
@@ -88,7 +88,7 @@ For example, a default of zero in a dollar column appears as **$0.00**. Neither 
 
 ## Showing badges and labels
 
-To put a badge around a value, use the :rust[`badge`]:go[`Badge`]:php[`badge`] method:
+You may put a value in a badge using :rust[`badge`]:go[`Badge`]:php[`badge`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/24]{meta='preview="A Status column with active in a gray badge for both products."'}
 
@@ -96,7 +96,7 @@ To put a badge around a value, use the :rust[`badge`]:go[`Badge`]:php[`badge`] m
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/24]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, badges are gray. You may choose a color for the whole column using :rust[`color`]:go[`Color`]:php[`color`]:
+By default, badges are gray. To choose one color for the whole column, use :rust[`color`]:go[`Color`]:php[`color`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/25]{meta='preview="A Country column with United States and United Kingdom in blue badges."'}
 
@@ -124,7 +124,9 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]:ph
 The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
-A value without a color uses the column's color. To choose a color from the whole record, use :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`]. In this example, zero appears in red and quantities from one to nine appear in amber:
+A value without a color uses the column's color.
+
+If the color depends on more than the value, return it from :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], which receives the whole record. In this example, zero appears in red and quantities from one to nine appear in amber:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/30]{meta='preview="Three products with a stock of 0 in red, 7 in amber and 64 in the usual text color."'}
 
@@ -142,7 +144,7 @@ If a column names a person, you may show their initials before the name using :r
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/avatar]{meta='title="app/Admin/CustomerResource.php"'}
 
-The name decides the avatar's color, so a person has the same color everywhere in the panel. On a card, the avatar takes the place of the column's label.
+Halogen picks the avatar's color from the name, so a person has the same color everywhere in the panel. On a card, the avatar takes the place of the column's label.
 
 ## Adding an icon
 
@@ -166,7 +168,7 @@ To show the icon on its own, use an [icon column](icon-column.md).
 
 ## Formatting numbers and prices [#text-formatting]
 
-The :rust[`numeric`]:go[`Numeric`]:php[`numeric`] method groups the digits of a number and aligns it at the end of the cell. Pass the number of decimal places to show:
+You may group the digits of a number and align it at the end of the cell using :rust[`numeric`]:go[`Numeric`]:php[`numeric`]. Pass the number of decimal places to show:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-13]{meta='preview="Two products with the whole numbers 25 and 64 aligned at the end of the Stock column."'}
 
@@ -192,7 +194,7 @@ By default, Halogen uses the currency's decimal places. To show prices in whole 
 
 ### Changing the unit [#divide_by]
 
-The :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] method divides the number before formatting it. If you store prices in cents, divide by 100. Here, the shop counts units by the dozen:
+You may divide the number before Halogen formats it using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. If you store prices in cents, divide by 100. Here, the shop counts units by the dozen:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-15]{meta='preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."'}
 
@@ -200,7 +202,9 @@ The :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] method divides the number 
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-15]{meta='title="app/Admin/ProductResource.php"'}
 
-The divisor must be greater than zero. To shorten large numbers, use :rust[`compact`]:go[`Compact`]:php[`compact`]:
+The divisor must be greater than zero.
+
+To shorten large numbers, use :rust[`compact`]:go[`Compact`]:php[`compact`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-17]{meta='preview="A Stock column with 12,000 and 25,000 shortened to 12K and 25K."'}
 
@@ -210,7 +214,7 @@ The divisor must be greater than zero. To shorten large numbers, use :rust[`comp
 
 ### Choosing a locale
 
-By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to use a different format. Here, the totals are in euros and use German punctuation:
+By default, numbers follow the panel's locale. To use a different format, pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`]. Here, the totals are in euros and use German punctuation:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-16]{meta='preview="Three orders with their totals in euros written the German way: 378,00 €, 129,00 € and 64,50 €."'}
 
@@ -218,7 +222,7 @@ By default, numbers follow the panel's locale. You may pass a BCP 47 language ta
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-16]{meta='title="app/Admin/OrderResource.php"'}
 
-Changing the currency or locale doesn't convert an amount between currencies.
+A currency or a locale only changes how the number looks. Halogen doesn't convert the amount.
 
 ## Formatting dates and times [#time]
 
@@ -272,7 +276,7 @@ Keep the number as text and use :rust[`Order::placed_at`]:go[`&o.PlacedAt`]:php[
 
 ### Choosing how much detail to show
 
-By default, dates use the medium style and times use the short style. To spell out the month, use :rust[`date_style`]:go[`DateStyle`]:php[`dateStyle`] with the long style:
+By default, dates use the medium style and times use the short style. To spell out the month, pass the long style to :rust[`date_style`]:go[`DateStyle`]:php[`dateStyle`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-6]{meta='preview="A Placed at column with the dates written out: November 14, 2026, November 20, 2026 and November 21, 2026."'}
 
@@ -280,7 +284,7 @@ By default, dates use the medium style and times use the short style. To spell o
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-6]{meta='title="app/Admin/OrderResource.php"'}
 
-To include seconds, use :rust[`time_style`]:go[`TimeStyle`]:php[`timeStyle`] with the medium style:
+To include seconds, pass the medium style to :rust[`time_style`]:go[`TimeStyle`]:php[`timeStyle`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-7]{meta='preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."'}
 
@@ -290,7 +294,7 @@ To include seconds, use :rust[`time_style`]:go[`TimeStyle`]:php[`timeStyle`] wit
 
 ### Showing how long ago something happened
 
-When your team checks a queue, the age of an order may matter more than the date. The :rust[`since`]:go[`Since`]:php[`since`] method shows a relative time such as **3 days ago**:
+When your team checks a queue, the age of an order may matter more than the date. To show a relative time such as **3 days ago**, use :rust[`since`]:go[`Since`]:php[`since`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-5]{meta='preview="A Placed at column that says how long ago each of three orders was placed."'}
 
@@ -324,7 +328,7 @@ If the cell already shows the date, use :rust[`time_tooltip`]:go[`TimeTooltip`]:
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-10]{meta='title="app/Admin/OrderResource.php"'}
 
-Or you may show the exact date and time in the cell and use :rust[`since_tooltip`]:go[`SinceTooltip`]:php[`DateFormat::Since`] for the relative time:
+Or show the exact date and time in the cell, and use :rust[`since_tooltip`]:go[`SinceTooltip`]:php[`DateFormat::Since`] for the relative time:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-11]
 
@@ -342,7 +346,7 @@ By default, timestamps use the panel's [time zone](../panels/languages.md#time-z
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-12]{meta='title="app/Admin/OrderResource.php"'}
 
-A calendar date or a clock time alone has no time zone to convert. Halogen rejects a time zone on either kind of field.
+A calendar date or a time of day has no time zone to convert, so Halogen rejects a time zone on either kind of field.
 
 ## Showing phone numbers
 
@@ -354,11 +358,11 @@ If your team enters phone numbers with a [phone input](../forms/phone-input.md),
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-phone]{meta='title="app/Admin/CustomerResource.php"'}
 
-The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`]:php[`PhoneFormat::National`] format leaves out the calling code, as in `(415) 555-0142`. A cell with a link, an action or a tooltip of its own keeps that in place of the call. Text that isn't a phone number stays as it is.
+The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`]:php[`PhoneFormat::National`] format leaves out the calling code, as in `(415) 555-0142`. If the cell has a link, an action or a tooltip of its own, it keeps that in place of the call. Text that isn't a phone number stays as it is.
 
 ## Showing names in place of codes [#country_name]
 
-If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`]:php[`countryName`] to show the country's name in the viewer's language:
+If you store a two-letter country code such as `US`, you may show the country's name in the viewer's language using :rust[`country_name`]:go[`CountryName`]:php[`countryName`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-country-name]{meta='preview="A Country column with United States and United Kingdom for the stored codes US and GB."'}
 
@@ -394,7 +398,7 @@ By default, text stays on one line. You may limit a note to its first 60 charact
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/14]{meta='title="app/Admin/OrderResource.php"'}
 
-To stop at a word boundary, use :rust[`words`]:go[`Words`]:php[`words`] instead. Hovering over shortened text shows the full value:
+To cut it at the end of a word, use :rust[`words`]:go[`Words`]:php[`words`] instead. In both cases, hovering over the text shows the full value:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/15]{meta='preview="The first twelve words of a delivery note followed by an ellipsis."'}
 
@@ -410,7 +414,7 @@ If your team needs to read the whole note, let it continue onto another line usi
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/16]{meta='title="app/Admin/OrderResource.php"'}
 
-To allow wrapping up to a certain number of lines, use :rust[`line_clamp`]:go[`LineClamp`]:php[`lineClamp`]:
+To allow only a certain number of lines, use :rust[`line_clamp`]:go[`LineClamp`]:php[`lineClamp`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/17]{meta='preview="A Notes column with 10263’s delivery note cut after two lines with an ellipsis, and dashes for the orders without notes."'}
 
@@ -418,11 +422,11 @@ To allow wrapping up to a certain number of lines, use :rust[`line_clamp`]:go[`L
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/17]{meta='title="app/Admin/OrderResource.php"'}
 
-All three limits must be positive, and a cell may show up to 255 lines.
+All three limits must be greater than zero, and a cell may show up to 255 lines.
 
 ### Changing the size, weight and font
 
-The table uses small text by default. To fit a product code into less space, you may change its :rust[`size`]:go[`Size`]:php[`size`]:
+By default, the table uses small text. To fit a product code into less space, you may change its :rust[`size`]:go[`Size`]:php[`size`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/18]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."'}
 
@@ -430,7 +434,7 @@ The table uses small text by default. To fit a product code into less space, you
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/18]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`weight`]:go[`Weight`]:php[`weight`] to draw attention to the product name:
+To draw attention to the product name, use :rust[`weight`]:go[`Weight`]:php[`weight`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/19]{meta='preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."'}
 
@@ -438,7 +442,7 @@ Use :rust[`weight`]:go[`Weight`]:php[`weight`] to draw attention to the product 
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/19]{meta='title="app/Admin/ProductResource.php"'}
 
-If your team compares codes, a monospace font can help them spot a single different character. Choose one using :rust[`font_family`]:go[`FontFamily`]:php[`fontFamily`]:
+If your team compares codes, a monospace font can help them spot a single different character. You may choose one using :rust[`font_family`]:go[`FontFamily`]:php[`fontFamily`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/20]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."'}
 
@@ -474,7 +478,7 @@ If you store the items in one string, pass the text between them to :rust[`separ
 
 ### Limiting the number of items
 
-You may show just the first few items using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]. Pass a positive number and Halogen counts how many items are left:
+You may show the first few items and count the others using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]. The number must be greater than zero:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-20]{meta='preview="A Files column with the headphones’ first two photo paths followed by and 1 more, and the earbuds’ single path."'}
 
@@ -492,7 +496,7 @@ To let users reveal the remaining items and hide them again, use :rust[`expandab
 
 ## Showing formatted text
 
-If your notes are written in Markdown, the :rust[`markdown`]:go[`Markdown`]:php[`markdown`] method turns them into HTML on the server:
+If your notes are written in Markdown, you may show them with their formatting using :rust[`markdown`]:go[`Markdown`]:php[`markdown`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-23]{meta='preview="Delivery notes with front desk in bold and twice in italics."'}
 
@@ -508,7 +512,7 @@ If the field already holds HTML, use :rust[`html`]:go[`HTML`]:php[`html`]:
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-24]{meta='title="app/Admin/ProductResource.php"'}
 
-In both cases, the server keeps only the HTML allowed by the rich editor before sending it to the browser.
+In both cases, the server removes any HTML that the [rich editor](../forms/rich-editor.md) doesn't allow before it sends the text.:php[ The column also leaves out the images that your team attached in the editor. To show them, use a [text entry](../infolists/text-entry.md#showing-images-from-a-disk).]
 
 ## Searching and sorting text
 
@@ -546,7 +550,7 @@ If you want to search a phone number only from its own box, add :rust[`without_g
 
 ### Sorting codes
 
-By default, text sorts alphabetically, with upper and lower case together. To distinguish them when [sorting](columns.md#sorting-and-searching) a code, use :rust[`sort_collation`]:go[`SortCollation`]:php[`sortCollation`] with binary collation:
+By default, text sorts alphabetically, with upper and lower case together. To tell them apart when [sorting](columns.md#sorting-and-searching) a code, pass the binary collation to :rust[`sort_collation`]:go[`SortCollation`]:php[`sortCollation`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/4]
 
@@ -556,7 +560,7 @@ By default, text sorts alphabetically, with upper and lower case together. To di
 
 ### Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
+Your team chooses a content language above the table. To show a [translated field](../forms/translatable-fields.md) in that language, use :rust[`translatable`]:go[`Translatable`]:php[`translatable`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
 
@@ -564,7 +568,7 @@ Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [tran
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/translated]{meta='title="app/Admin/ProductResource.php"'}
 
-Configure the panel's content locales and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If the driver falls back to another language, the cell names that language.
+The panel needs its content locales and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If the driver falls back to another language, the cell names that language.
 
 If you enable sorting, Halogen sorts by the selected language. A search checks both the selected language and the fallback.
 
@@ -578,7 +582,7 @@ To explain what a total includes, you may give every cell the same :rust[`toolti
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/23]{meta='title="app/Admin/OrderResource.php"'}
 
-If the explanation varies by order, use :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here, an order without a note has no tooltip:
+If the explanation depends on the order, use :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here, an order without a note has no tooltip:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/29]
 
@@ -588,7 +592,7 @@ If the explanation varies by order, use :rust[`tooltip_with`]:go[`TooltipFunc`]:
 
 ## Copying a value
 
-The :rust[`copyable`]:go[`Copyable`]:php[`copyable`] method puts a copy button beside the value. For example, your team may need a product code to look up a shipment:
+You may put a copy button beside the value using :rust[`copyable`]:go[`Copyable`]:php[`copyable`]. For example, your team may need a product code to look up a shipment:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/22]{meta='preview="A Sku column with AUD-1001 and AUD-1002, each followed by a copy button."'}
 
@@ -606,7 +610,7 @@ To let someone select the text without opening the record, use :rust[`without_cl
 
 ## Running an action from a cell
 
-The :rust[`action`]:go[`Action`]:php[`action`] method lets a click on a cell run a [record action](../actions/index.md). Here, clicking the status lets a member of staff mark an order as shipped:
+You may run a [record action](../actions/index.md) when someone clicks a cell, using :rust[`action`]:go[`Action`]:php[`action`]. Here, a member of staff clicks the status to mark an order as shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/32]
 

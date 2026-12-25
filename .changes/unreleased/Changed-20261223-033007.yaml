@@ -1,3 +1,3 @@
 kind: Changed
-body: A delete, a restore, a permanent delete and the undo of one change say what they did to which record, as "Comment deleted" over the comment's title. `resources.deleted`, `resources.restored` and `resources.force_deleted` make way for the `resources.notifications.*` messages
+body: 'The toast after a delete, a restore or an undone change names the record, such as "Comment deleted" above the comment''s title. If you reworded `resources.deleted`, `resources.restored` or `resources.force_deleted`, use the same names under `resources.notifications`.'
 time: 2026-12-23T03:30:04.592263+07:00

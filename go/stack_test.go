@@ -1,7 +1,6 @@
 package halogen_test
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/middleware"
@@ -23,6 +21,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/turn/turntest"
 )
 
 type heldQuery struct {
@@ -96,23 +95,8 @@ func TestAVisitThatOverlapsAnotherOfItsSessionWaitsForItsLock(t *testing.T) {
 	overlap(t, func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] { return panel.WithoutSessionLock() }).AssertOK()
 }
 
-// As a database can, it takes the lock of a request that is canceled before the answer.
-type remoteLocks struct {
-	cache.Store
-	cancel context.CancelFunc
-}
-
-func (s *remoteLocks) AcquireLock(ctx context.Context, name, owner string, ttl time.Duration) (bool, error) {
-	acquired, err := s.Store.AcquireLock(context.WithoutCancel(ctx), name, owner, ttl)
-	if s.cancel != nil {
-		s.cancel()
-	}
-
-	return acquired, cmp.Or(err, ctx.Err())
-}
-
 func TestARequestCanceledWhileTheStoreTakesItsLockLeavesNone(t *testing.T) {
-	locks := &remoteLocks{Store: cache.NewMemoryStore()}
+	locks := turntest.New()
 	panel := heldPanel(heldPage{}).SessionLockWait(0)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}, Cache: locks})
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
@@ -121,13 +105,13 @@ func TestARequestCanceledWhileTheStoreTakesItsLockLeavesNone(t *testing.T) {
 	browser.Get("/admin/held").AssertOK()
 
 	browser.WithContext(func(ctx context.Context) context.Context {
-		ctx, locks.cancel = context.WithCancel(auth.WithUser(ctx, &staffer{ID: 1}))
+		ctx, locks.Cancel = context.WithCancel(auth.WithUser(ctx, &staffer{ID: 1}))
 		return ctx
 	}).Get("/admin/held")
-	if locks.cancel == nil {
+	if locks.Cancel == nil {
 		t.Fatal("the request took no lock")
 	}
-	locks.cancel = nil
+	locks.Cancel = nil
 
 	browser.Get("/admin/held").AssertOK()
 }

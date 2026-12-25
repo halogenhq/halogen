@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./toggle-group-DkSwNwrg.js";import{r as n}from"./react-BpCNb5zB.js";var r=e(n(),1);function i({value:e,onValueChange:n,...i}){return(0,r.jsx)(t,{...i,variant:`outline`,spacing:0,deselectable:!1,value:[e],onValueChange:([t])=>{t!==void 0&&t!==e&&n(t)}})}export{i as t};

@@ -100,7 +100,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     // gone. Minh's reloaded form first joins the post's channels and its article's document, as it does before anyone
     // works in it.
     await minh.waitForLoadState('networkidle');
-    await minh.getByRole('group', { name: 'Thao tác của trang' }).getByRole('button', { name: 'Thêm' }).click();
+    await minh.getByRole('group', { name: 'Thao tác của trang' }).getByRole('button', { name: 'Thao tác khác' }).click();
     await minh.getByRole('menuitem', { name: 'Xóa', exact: true }).click();
     await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa bài viết', exact: true }).click();
     await expect(linh.getByText(/Minh Nguyen.* deleted this record/)).toBeVisible();

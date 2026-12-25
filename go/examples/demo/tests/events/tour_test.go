@@ -43,7 +43,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	// The moderator reads the panel in Vietnamese.
 	reason := "Danh sách diễn giả của " + full.Title + " đã đủ."
 	halogentest.AssertNotification(t, page, halogen.NewNotification("Không phải buổi gặp mặt nào cũng nhận được diễn giả").
-		Body("Chưa thử "+open.Title+": "+reason+" "+full.Title+" không thành công: "+reason).
+		Body("Chưa xử lý "+open.Title+": "+reason+" "+full.Title+" không thành công: "+reason).
 		Status(schema.StatusDanger))
 	reread := client.Find[models.Meetup](open.ID)
 	if len(reread.Speakers.V) != before {

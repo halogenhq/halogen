@@ -8,7 +8,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -21,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/turn"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -104,7 +104,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 	}
 	var user auth.Authenticatable
 	var lockedOut, refused *web.Response
-	err = cache.Lock("halogen.login.turn:"+network, loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
+	err = turn.Run(r, "halogen.login.turn:"+network, loginTurn, loginTurn, func(context.Context) error {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {

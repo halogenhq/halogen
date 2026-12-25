@@ -17,7 +17,7 @@ api:
 
 ## Introduction
 
-The HTTP API lets a script work with the records of your panel. A warehouse system could read the open orders every morning and mark them as shipped. You turn it on using the panel's :rust[`api`]:go[`API`]:php[`api`] method:
+The HTTP API lets a script work with the records of your panel. A warehouse system, for example, could read the open orders every morning and mark them as shipped. To turn it on, use the panel's :rust[`api`]:go[`API`]:php[`api`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/1]{meta='title="src/admin/panel.rs"'}
 
@@ -25,13 +25,13 @@ The HTTP API lets a script work with the records of your panel. A warehouse syst
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The API is then at `/admin/api`. By default, every resource in it is closed. You open the operations you need on each resource.
+The API is then at `/admin/api`. By default, every resource in it is closed, and you open the operations you need on each resource.
 
-A script signs in with an [access token](access-tokens.md) or through [OAuth](oauth.md). Add at least one of them, or the panel doesn't start.:php[ The tokens need the `laravel/sanctum` package.] The request runs as the user who owns the token, so your [policies](../users/authorization.md) and validation rules apply.
+A script signs in with an [access token](access-tokens.md) or through [OAuth](oauth.md). Add at least one of them. Without one, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].:php[ The tokens need the `laravel/sanctum` package.] The request runs as the user who owns the token, so your [policies](../users/authorization.md) and validation rules apply.
 
 ## Opening a resource
 
-You choose what scripts may do in the resource's :rust[`api`]:go[`API`]:php[`api`] method. In this example, a script may read and edit orders and ship them, but not create or delete them:
+In the resource's :rust[`api`]:go[`API`]:php[`api`] method, you choose what scripts may do. Here, a script may read and edit orders and ship them, but not create or delete them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/3]{meta='title="src/admin/orders.rs"'}
 
@@ -42,16 +42,16 @@ You choose what scripts may do in the resource's :rust[`api`]:go[`API`]:php[`api
 The methods work like those that [open a resource to AI](resource-access.md), but the two are separate. Opening an operation to one doesn't open it to the other.
 
 - Start from :rust[`ApiAccess::read`]:go[`api.NewReadAccess`]:php[`ApiAccess::read`] to open the list and the records, or from :rust[`ApiAccess::none`]:go[`api.NewAccess`]:php[`ApiAccess::none`] to open nothing.
-- Add :rust[`create`, `update` and `delete`]:go[`Create`, `Update` and `Delete`]:php[`create`, `update` and `delete`] for the writes you need. To open `delete`, the resource must have a delete button on its rows or its record pages.
+- Add :rust[`create`, `update` and `delete`]:go[`Create`, `Update` and `Delete`]:php[`create`, `update` and `delete`] for the writes you need. Before you open `delete`, the resource needs a delete button on its rows or its record pages.
 - Add :rust[`action` or `bulk_action`]:go[`Action` or `BulkAction`]:php[`action` or `bulkAction`] for each action. The resource must also show it to your team.
-- Leave columns out with :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`]. Scripts can't read them, write them, or sort and filter by them. If you leave out a foreign key, its relationship goes too.
+- Leave columns out with :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`]. Scripts can't read, write, sort or filter by them. If you leave out a foreign key, its relationship goes too.
 - Say what the resource holds with :rust[`description`]:go[`Description`]:php[`description`]. The text appears in the [API's description](#export-the-api-description).
 
 A closed operation answers with a `404`, as if it didn't exist.
 
 ### Linking related records
 
-If scripts should also change which records belong together, open the [relation manager](../resources/managing-relationships.md) with the :rust[`relation_manager`]:go[`RelationManager`]:php[`relationManager`] method. Here, a script may add tags to a product and remove them:
+To let scripts change which records belong together, open the [relation manager](../resources/managing-relationships.md) with the :rust[`relation_manager`]:go[`RelationManager`]:php[`relationManager`] method. Here, a script may add tags to a product and remove them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/relationships]{meta='title="src/admin/resources/products.rs"'}
 
@@ -59,9 +59,11 @@ If scripts should also change which records belong together, open the [relation 
 
 ::include[../../php/examples/shop/docs/app/Integrations/Linked/ProductResource.php#integrations/http-api/relationships]{meta='title="app/Admin/ProductResource.php"'}
 
+The same rules apply as when you [open a manager to AI](resource-access.md#linking-related-records).
+
 ### Choosing the fields yourself
 
-By default, a script reads the columns and entries of your table and View page, and writes the fields of your form. If the panel changes, the API changes with it. For a partner who needs a fixed format, you may write a type for each direction instead. This one lets a marketplace read four values and write the price:
+By default, a script reads the columns and entries of your table and View page, and writes the fields of your form. If the panel changes, the API changes with it. For a partner who needs a fixed format, you may write a type for each direction instead. These let a marketplace read four values and write the price:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/feed]{meta='title="src/admin/products.rs"'}
 
@@ -86,7 +88,7 @@ The type you return needs `schemars::JsonSchema`, so enable the `derive` feature
 :::
 
 :::php
-Each closure must declare the type of its class: `representation` the one it returns, and `input` the one it takes. The public properties of the first are what a script reads. The array that `input` returns holds the form's values by field.
+Each closure must declare the type of its class: `representation` the one it returns, and `input` the one it takes. A script reads the public properties of the first. The array that `input` returns holds the form's values by field.
 :::
 
 :::warning
@@ -105,9 +107,9 @@ These methods belong to the API itself:
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/settings]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. The :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods change these numbers. Above them, a fixed limit allows 600 requests per minute from one network.
+By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`]. One network may send 600 requests per minute, and you can't change that limit.
 
-The :rust[`search`]:go[`Search`]:php[`search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API.
+The :rust[`search`]:go[`Search`]:php[`search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API:php[ or that have a `representation`].
 
 ### Running an action of a page or the panel
 
@@ -154,7 +156,7 @@ To read one record, use its key in the address, as in `GET /orders/10263`. This 
 
 To get the record back, the token needs the `read` scope. Without it, a `POST` answers with an empty `201` and a `PATCH` with a `204`.
 
-Someone else may edit a record between your script's read and its write. To notice this, reading a single record returns its version in the `ETag` header. A list doesn't have this header. Send the value back exactly as you got it, with its quotes, in `If-Match` when you change or delete the record:
+Someone else may edit a record between your script's read and its write. To notice this, use the version in the `ETag` header, which you get when you read a single record. A list doesn't have this header. When you change or delete the record, send the value back in `If-Match`, exactly as you got it and with its quotes:
 
 ```sh
 curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
@@ -166,7 +168,13 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
 
-If the items of a JSON list take a password, the answer leaves it out and gives each item a `_key`. Send the list back with the keys to keep the passwords. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
+:::rust
+If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
+:::
+
+:::go
+If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
+:::
 
 If your form requires something a script can't send, such as a file, a `POST` answers with a `422` that names the field. Your team can still create the record in the panel.
 
@@ -180,15 +188,18 @@ Send the records in `selection` and the values of the modal in `input`. This bod
 { "selection": { "keys": ["10263"] }, "input": {} }
 ```
 
-For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`. For an action on the whole resource, leave out `selection` or send an empty one.
+What you send in `selection` depends on the action:
+
+- For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`.
+- For an action on the whole resource, leave out `selection` or send an empty one.
 
 A bulk action always needs `selection`. Without it, the answer is a `422` that names `selection`. If the selection is empty or nothing matches it, the answer is a `200` with an empty list of records, and nothing runs.
 
 If the body or `input` has a member that the action doesn't know, the API ignores it.
 
-An action that checks versions needs `If-Match` too, with one version for each key or `*`. For such an action, list the keys, because `"all": true` is refused. Any other bulk action may take as many records as the table's [own limit](../actions/bulk-actions.md#limiting-the-selection), or up to 100,000 if it runs in the background.
+An action that [checks versions](../actions/results-and-undo.md#requiring-the-version-the-user-saw) needs `If-Match` too, with one version for each key or `*`. For such an action, list the keys, because `"all": true` is refused. Any other bulk action may take as many records as the table's [own limit](../actions/bulk-actions.md#limiting-the-selection), or up to 100,000 if it runs in the background.
 
-The answer has the action's result in `data` and what happened to each record in `records`: `succeeded`, `rejected`, `failed` or `notAttempted`. Check them even when the status is `200`. An outcome has the record's `title` if the token has the `read` scope and its user may view the record.
+The answer has the action's result in `data`. What happened to each record is in `records`: `succeeded`, `rejected`, `failed` or `notAttempted`. Check them even when the status is `200`. An outcome has the record's `title` if the token has the `read` scope and its user may view the record.
 
 A few things differ from the panel:
 
@@ -196,7 +207,7 @@ A few things differ from the panel:
 - An action that asks for the user's password answers with a `423`.
 - An action that returns a download answers with a `406`.
 
-A [queued action](../actions/queued-actions.md) answers with a `202`. Its `Location` header gives an address, such as `/runs/{id}`. Read it from time to time. The `status` is `queued` until it becomes `finished` or `cancelled`, and `progress` is the percentage that is done.
+A [queued action](../actions/queued-actions.md) answers with a `202`. Its `Location` header gives an address, such as `/runs/{id}`, which you read from time to time. The `status` is `queued` until it becomes `finished` or `cancelled`, and `progress` is the percentage that is done.
 
 ### Changing links between records
 
@@ -221,7 +232,7 @@ An error has the type `application/problem+json` and one of these statuses:
 
 ## Serving a resource without pages [#serve-a-resource-without-pages]
 
-Some records are only written by other systems, so nobody needs a list or a form for them. You may leave both out and give the resource a type to read and a type to write:
+Some records are only written by other systems, so nobody needs a list or a form for them. You may leave both out, and give the resource a type to read and a type to write:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/10]{meta='title="src/admin/resources/coupons.rs"'}
 
@@ -251,7 +262,7 @@ There is no form to check the values, so the rules come from the input's :rust[`
 A select on a form refuses a record of another store, but there is no form here. If the input holds the key of a related record, check that the record exists and belongs to the current tenant. Without this rule, a script may link to a record that its user can't see.
 :::
 
-For example, a redemption belongs to a coupon, so it only accepts the coupons of the current store:
+For example, a redemption belongs to a coupon, so it accepts only the coupons of the current store:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/related-keys]{meta='title="src/admin/resources/redemptions.rs"'}
 
@@ -263,7 +274,7 @@ For example, a redemption belongs to a coupon, so it only accepts the coupons of
 
 ## Serving a panel without pages [#serve-a-panel-without-pages]
 
-If a whole panel is for programs, turn off its pages using the :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`] method. It then serves the API, the [MCP server](mcp-server.md) or both:
+If a whole panel is for programs, turn off its pages with the :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`] method. It then serves the API, the [MCP server](mcp-server.md) or both:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/7]{meta='title="src/admin/integrations.rs"'}
 
@@ -271,13 +282,13 @@ If a whole panel is for programs, turn off its pages using the :rust[`without_ui
 
 ::include[../../php/examples/shop/docs/app/Integrations/IntegrationsPanelProvider.php#integrations/http-api/7]{meta='title="app/Providers/IntegrationsPanelProvider.php"'}
 
-Such a panel has no login page. It also can't have a renderer, pages, widgets, a menu, account features:rust[ or the API's search]:go[ or the API's search]:php[ or OAuth]. If you add one of them, the panel doesn't start and tells you which.
+Such a panel has no login page. It also can't have a renderer, pages, widgets, a menu or account features:rust[, or the API's search]:go[, or the API's search]:php[, OAuth or the assistant]. If you add one of them, the panel doesn't start and tells you which.
 
-It has no profile page either, so users can't create their own tokens. You may [create a token in code](access-tokens.md#creating-a-token-in-code) for them.
+Without a profile page, users can't create their own tokens. [Create a token in code](access-tokens.md#creating-a-token-in-code) for them instead.
 
 ## Exporting the API description [#export-the-api-description]
 
-Many tools can write a client for you if they have a description of the API. A script with a token may read it at `/admin/api/openapi.json`, in the OpenAPI 3.1 format. You may also save it from your application:
+Many tools can write a client for you from a description of the API. A script with a token may read it at `/admin/api/openapi.json`, in the OpenAPI 3.1 format. You may also save it from your application:
 
 :::rust
 ```sh
@@ -297,7 +308,7 @@ php artisan halogen:openapi --panel=admin --output=openapi.json
 ```
 :::
 
-Leave out `--output` to print it. :rust[You need `--panel` only if several of your panels have an API.]:go[You need `--panel` only if several of your panels have an API.]:php[You need `--panel` only if the ID of your panel isn't `admin`.]
+To print it, leave out `--output`. :rust[You need `--panel` only if several of your panels have an API.]:go[You need `--panel` only if several of your panels have an API.]:php[You need `--panel` only if the ID of your panel isn't `admin`.]
 
 ## Testing the API
 
@@ -317,7 +328,7 @@ You may read more about :rust[these helpers]:go[these helpers]:php[such tests] o
 
 ## Available methods
 
-The first four rows are set once for the panel, and the others on each resource.
+You set the first four rows once for the panel, and the others on each resource.
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|

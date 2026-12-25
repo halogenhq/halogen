@@ -30,15 +30,7 @@ A change in a cell is saved like a change on the edit page. This means that:
 - the user needs the :rust[`update`]:go[`Update`]:php[`update`] ability for the record
 - the callbacks that run around a save also run here
 
-If someone else changed the record after the list loaded, Halogen keeps their change. The user sees a message, and the list shows the current value.
-
-:::rust
-You may [turn this check off](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for the resource.
-:::
-
-:::go
-You may [turn this check off](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for the resource.
-:::
+If someone else changed the record after the list loaded, Halogen keeps their change. The user sees a message, and the list shows the current value.:rust[ You may [turn this check off](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for the resource.]:go[ You may [turn this check off](../resources/editing-records.md#allowing-one-save-to-overwrite-another) for the resource.]
 
 ### Waiting for the server
 
@@ -60,9 +52,9 @@ You may turn off the control for some of the records using :rust[`disabled_with`
 
 ::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/4]{meta='title="app/Admin/OrderResource.php"'}
 
-A select shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`.
+A select then shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`.
 
-The same happens if a user may not update a record. In a [read-only table](layout.md), no cell can be changed.
+The same happens if a user may not update a record. In a [read-only table](layout.md#making-a-table-read-only), nobody can change a cell.
 
 ### Testing a cell
 
@@ -120,7 +112,7 @@ A select column changes a value to one of a few choices. :rust[If the choices ar
 
 ::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/select-column-1]{meta='title="app/Admin/OrderResource.php"'}
 
-You may also list the choices yourself with the :rust[`options`]:go[`Options`]:php[`options`] method:php[ of `SelectColumn::make`]. This lets you use your own words:
+If you want your own words, list the choices with the :rust[`options`]:go[`Options`]:php[`options`] method:php[ of `SelectColumn::make`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/select_column.rs#tables/editable-cells/select-column-4]{meta='title="src/admin/resources/orders.rs" preview="Three status selects with the words On its way, Packing and Waiting for payment."'}
 
@@ -204,7 +196,7 @@ You may let your team move a product to another category from the list. :rust[Pa
 
 ::include[../../php/examples/shop/docs/tables/editable-columns.php#tables/editable-cells/select-column-7]{meta='title="app/Admin/ProductResource.php"'}
 
-The product stores the ID of the category. The choices are the records that the category resource lists. They load when the select opens, and a search asks the server. For this to work:
+The select offers the records that the category resource lists. They load when the select opens, and a search asks the server. For this to work:
 
 - the related resource must be in the same panel
 - the user needs its :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] ability
@@ -214,7 +206,7 @@ You can't add choices of your own to this select or disable some of them. If onl
 
 ## Text inputs [#text-input-column]
 
-A text input column changes text or a number. It saves when the user presses Enter or leaves the input, and Escape brings back the old value:
+A text input column changes text or a number. It saves when the user presses Enter or leaves the input. Escape brings back the old value:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/editable_cells/text_input_column.rs#tables/editable-cells/text-input-column-1]{meta='title="src/admin/resources/products.rs" preview="Products with a stock input in each row, followed by the word units."'}
 

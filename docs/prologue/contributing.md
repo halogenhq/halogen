@@ -10,7 +10,7 @@ related:
 
 ## Introduction
 
-You may help Halogen with a bug report, an idea, a better page of this documentation or a change to the code. Search the existing [issues and pull requests](https://github.com/halogenhq/halogen/issues) first.
+You may report a bug, suggest a feature, improve a page of this documentation or change the code. Search the existing [issues and pull requests](https://github.com/halogenhq/halogen/issues) first.
 
 - **For a bug**, include the smallest example that fails, so that another developer can see it too.
 - **For a feature**, describe what the user wants to do, and where it belongs in the panel.
@@ -90,7 +90,7 @@ npm run copies
 npm run copies:check
 ```
 
-Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo after a merge, so leave them out of your pull request. The copies of `contract/v1` are different: you write them yourself, and they belong in it.
+Before you commit, run `npm run copies:restore`. CI writes the built files, the messages, the index of the documentation and the build of the demo each night, so leave them out of your pull request. You write a few other copies yourself, such as those of `contract/v1`, and they belong in it. The file `scripts/copies.json` lists every copy, and `writer` says who writes it.
 
 ### Checking Rust
 

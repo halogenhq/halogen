@@ -2,7 +2,6 @@ use std::net::IpAddr;
 
 use laravel::auth::events as laravel_events;
 use laravel::auth::{Auth, Authenticatable};
-use laravel::cache;
 use laravel::hash::Password;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
@@ -17,6 +16,7 @@ use crate::accounts::{
     LOGIN_PATH, Login, REQUEST_PASSWORD_RESET_PATH, confirmation, login_form, login_key, multi_factor_authentication,
     validate,
 };
+use crate::cache_lock::locked;
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::http::precognition::Precognition;
@@ -162,34 +162,32 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         ip: request.ip(),
     };
     let request = &request;
-    let checked = cache::lock(&format!("halogen.login.turn:{network}"), TURN_SECONDS.seconds())?
-        .block(TURN_SECONDS.seconds())
-        .get(async || {
-            for (key, limit) in &buckets {
-                if let Err(too_many) = rate_limit::check(key, *limit).await? {
-                    attempt.lock_out(&too_many).await;
-                    return Err(throttled(&panel, login_field, &too_many));
+    let checked = locked(&format!("halogen.login.turn:{network}"), TURN_SECONDS, async || {
+        for (key, limit) in &buckets {
+            if let Err(too_many) = rate_limit::check(key, *limit).await? {
+                attempt.lock_out(&too_many).await;
+                return Err(throttled(&panel, login_field, &too_many));
+            }
+        }
+        attempt.begin(credentials.remember).await;
+        let (refusal, denied, reason) = match P::authenticate(data, request).await {
+            Err(refusal) => (refusal, None, LoginFailure::LoginPage),
+            Ok(()) => match auth.validate(login, &credentials.password).await? {
+                Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+                denied => {
+                    let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
+                    let reason = LoginFailure::of(denied.as_ref());
+                    (refusal.into(), denied, reason)
                 }
-            }
-            attempt.begin(credentials.remember).await;
-            let (refusal, denied, reason) = match P::authenticate(data, request).await {
-                Err(refusal) => (refusal, None, LoginFailure::LoginPage),
-                Ok(()) => match auth.validate(login, &credentials.password).await? {
-                    Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                    denied => {
-                        let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
-                        let reason = LoginFailure::of(denied.as_ref());
-                        (refusal.into(), denied, reason)
-                    }
-                },
-            };
-            for (key, limit) in &buckets {
-                rate_limit::hit(key, *limit).await?;
-            }
-            attempt.fail(denied, reason).await;
-            Ok(Err(refusal))
-        })
-        .await?;
+            },
+        };
+        for (key, limit) in &buckets {
+            rate_limit::hit(key, *limit).await?;
+        }
+        attempt.fail(denied, reason).await;
+        Ok(Err(refusal))
+    })
+    .await?;
     timebox.wait().await;
     let user = checked?;
     rate_limit::clear(&buckets[0].0).await?;

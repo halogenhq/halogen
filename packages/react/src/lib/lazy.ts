@@ -1,4 +1,4 @@
-import { onRetry, PartLoadError } from '@halogenhq/core';
+import { loadShown, onRetry, PartLoadError } from '@halogenhq/core';
 import { createElement, lazy, type ComponentType } from 'react';
 
 type Part = { name: string; load: () => Promise<unknown> };
@@ -40,25 +40,6 @@ export function lazyExport<M extends Record<K, ComponentType<any>>, K extends ke
         );
     let Lazy = start();
     return ((props: object) => createElement<object>(Lazy as unknown as ComponentType, props)) as unknown as M[K];
-}
-
-const LEAVING_MS = 10_000;
-
-// WebKit cancels the imports of a page that the user leaves, which shows until the next one answers. Its part didn't
-// fail, so it keeps waiting. A page that stays after all, as a download's does, tells of the failure late.
-async function loadShown<M>(load: () => Promise<M>): Promise<M> {
-    let isLeaving = false;
-    const leave = () => (isLeaving = true);
-    // Only while the code loads, as a page that listens to it for good may miss the browser's back cache.
-    window.addEventListener('beforeunload', leave);
-    try {
-        return await load();
-    } catch (error) {
-        if (isLeaving) await new Promise((resolve) => setTimeout(resolve, LEAVING_MS));
-        throw error;
-    } finally {
-        window.removeEventListener('beforeunload', leave);
-    }
 }
 
 // A promise suspends the component once even when its code has loaded, so React reads this thenable as it draws it.

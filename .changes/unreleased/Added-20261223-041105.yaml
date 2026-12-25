@@ -1,3 +1,3 @@
 kind: Added
-body: A list's search has a clear button, clears with Escape and takes the focus with /.
+body: 'Press `/` to search a list and Escape to clear the search. The search box has a clear button too.'
 time: 2026-12-23T04:11:00.000000+07:00

@@ -21,9 +21,11 @@ If your store sells in several languages, a product needs its summary in each of
 
 A switcher at the top of the form shows one language at a time. Your team may write the English summary, switch to Vietnamese and write that one, then save both together.
 
-This is about what your store publishes. To show the panel itself in another language, see [languages](../panels/languages.md).
+This page is about the content that your team writes. To show the panel itself in another language, see [languages](../panels/languages.md).
 
 ## Preparing the application
+
+You need three things: a column for the translations, the list of languages and a driver.
 
 ### Storing the translations
 
@@ -37,7 +39,7 @@ The column holds JSON, with one value for each language. :rust[In the model, its
 
 ### Choosing the languages [#name-the-panels-content-locales]
 
-Name the languages your team writes in using :rust[`content_locale`]:go[`ContentLocale`]:php[`contentLocale`] on the panel. Each one has a tag, such as `en` or `pt-BR`, and the name shown in the switcher:
+Name the languages your team writes in using :rust[`content_locale`]:go[`ContentLocale`]:php[`contentLocale`] on the panel. Each one has a tag, such as `en` or `pt-BR`, and the name that the switcher shows:
 
 ::include[../../rust/examples/shop/src/admin/mod.rs#forms/translatable-fields/panel]{meta='title="src/admin/mod.rs"'}
 
@@ -45,21 +47,23 @@ Name the languages your team writes in using :rust[`content_locale`]:go[`Content
 
 ::include[../../php/examples/shop/app/Providers/AdminPanelProvider.php#forms/translatable-fields/panel]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Each tag must be a valid language tag (BCP 47) that you use once, and each name must have some text. Otherwise :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's test fails].
+Each tag must be a valid language tag (BCP 47), and you may use it once.
 
-The first language is the main one. It's the one a [condition](#using-the-field-in-a-condition) reads and a required field asks for.
+The first language is the main one. It's the one that a [condition](#using-the-field-in-a-condition) reads and that a required field asks for.
 
-You also need a translation driver, which reads and writes the column. Pass it to :rust[`translation_driver`]:go[`TranslationDriver`]:php[`translationDriver`] on the panel, as above. A translations package may provide one, or you may [write your own](#write-a-driver).
+The example also passes a translation driver to :rust[`translation_driver`]:go[`TranslationDriver`]:php[`translationDriver`]. The driver reads and writes the column. A translations package may provide one, or you may [write your own](#write-a-driver).
 
-:rust[The panel doesn't start]:go[The panel doesn't start]:php[The panel's test fails] if a form has a translatable field and one of these is missing: the languages, the driver or the JSON column. :rust[It also doesn't start]:go[It also doesn't start]:php[It also fails] if the driver doesn't know the column.
+The panel doesn't start if a form has a translatable field and the languages, the driver or the JSON column is missing. It also doesn't start if the driver doesn't know the column.
 
 ## Editing the translations
 
-The form opens in the language named in the address, as in `?locale=vi`. Without one, it opens in the reader's own language if your panel lists it. If only a related one is listed, such as `pt-BR` for a reader of `pt-PT`, the form uses that. Otherwise it opens in the main language.
+The form opens in the language named in the page's address, as in `?locale=vi`, so you may share a link to one language. Without a language in the address, Halogen picks the first of these that you list:
 
-Switching languages sends nothing to the server, and the text already typed stays in the form.
+- The user's own language.
+- A related one, such as `pt-BR` for someone who reads `pt-PT`.
+- The main language.
 
-The switcher marks the languages that have an error or a missing value. Since the address of the page holds the language, you may share a link to it.
+Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher marks the languages that have an error or a missing value.
 
 When someone saves, each language is stored by itself:
 
@@ -70,7 +74,7 @@ When someone saves, each language is stored by itself:
 
 ### Requiring a translation
 
-The :rust[`required`]:go[`Required`]:php[`required`] method only asks for the main language. To ask for others, list them using :rust[`required_locales`]:go[`RequiredLocales`]:php[`requiredLocales`]:
+By default, the :rust[`required`]:go[`Required`]:php[`required`] method only asks for the main language. To ask for others, list them using :rust[`required_locales`]:go[`RequiredLocales`]:php[`requiredLocales`]:
 
 ::include[../../rust/examples/shop/docs/forms/src/translatable_fields.rs#forms/translatable-fields/required-locales]{meta='title="src/admin/resources/products.rs"'}
 
@@ -78,11 +82,11 @@ The :rust[`required`]:go[`Required`]:php[`required`] method only asks for the ma
 
 ::include[../../php/examples/shop/docs/forms/translatable-fields.php#forms/translatable-fields/required-locales]{meta='title="app/Admin/ProductResource.php"'}
 
-You don't need to call :rust[`required`]:go[`Required`]:php[`required`] as well. Each language must be one of the panel's, or :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's test fails].
+You don't need to call :rust[`required`]:go[`Required`]:php[`required`] as well. Each language must be one that the panel lists, or the panel doesn't start.
 
 ### Validating a translation
 
-The other [rules](validation.md) apply to every language. If the Vietnamese summary is longer than 160 characters, saving fails even when the form shows English. The error is under `summary.vi`, and the switcher marks Vietnamese.
+The other [rules](validation.md) apply to every language. If the Vietnamese summary is longer than its limit, the save fails even while the form shows English. The switcher marks Vietnamese, and the error is returned under `summary.vi`.
 
 A translatable field can't be unique.
 
@@ -96,7 +100,7 @@ A [condition](conditional-fields.md) on a translatable field reads the main lang
 
 ::include[../../php/examples/shop/docs/forms/translatable-fields.php#forms/translatable-fields/expression]{meta='title="app/Admin/ProductResource.php"'}
 
-The toggle doesn't change if someone only fills in the Vietnamese one.
+Filling in the Vietnamese summary alone doesn't change the toggle.
 
 ## Showing the translations
 
@@ -108,11 +112,11 @@ Call :rust[`translatable`]:go[`Translatable`]:php[`translatable`] on a [text col
 
 ::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/column]{meta='title="app/Admin/ProductResource.php"'}
 
-Your team sorts by the language they chose. Products without a value in it come last, unless you change that with :rust[`sort_nulls`]:go[`SortNulls`]:php[`sortNulls`]. A search also looks in the driver's fallback language, if your panel lists it. It ignores capitals and accents unless you use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`].
+- Your team sorts by the language they chose. Products without a value in it come last, unless you change that using :rust[`sort_nulls`]:go[`SortNulls`]:php[`sortNulls`].
+- A search looks in the chosen language, and in the driver's fallback language if your panel lists it. It ignores capitals and accents unless you use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`].
+- If a product has no translation, the column shows the fallback and names its language.
 
-If a product has no translation, the column shows the fallback and names its language.
-
-You may call the same method on the View page's [text entry](../infolists/text-entry.md):
+On the View page, a [text entry](../infolists/text-entry.md) has the same method:
 
 ::include[../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/entry]{meta='title="src/admin/resources/products.rs"'}
 
@@ -130,17 +134,17 @@ To see which products still need a translation, add :rust[an `UntranslatedFilter
 
 ::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/filter]{meta='title="app/Admin/ProductResource.php"'}
 
-The filter lists your languages. When someone picks Vietnamese, the list shows the products without a Vietnamese summary.
+The filter offers your languages. When someone picks Vietnamese, the list shows the products without a Vietnamese summary.
 
 ## Exporting and importing translations
 
 An [export](../resources/exporting.md) has one column for each language, such as `summary_en` and `summary_vi`. A missing translation is an empty cell.
 
-An [import](../resources/importing.md) reads the same columns. If you use :rust[`required_mapping`]:go[`RequiredMapping`]:php[`requiredMapping`], the file must have the column of the main language. An empty cell removes that translation, unless you use :rust[`ignore_blank_state`]:go[`IgnoreBlankState`]:php[`ignoreBlankState`].
+An [import](../resources/importing.md) reads the same columns. An empty cell removes that translation, unless you use :rust[`ignore_blank_state`]:go[`IgnoreBlankState`]:php[`ignoreBlankState`]. If you use :rust[`required_mapping`]:go[`RequiredMapping`]:php[`requiredMapping`], the file must have the column of the main language.
 
 ## Writing a driver [#write-a-driver]
 
-A driver tells Halogen how your application stores its translations. :rust[Implement the `TranslationDriver` trait for a type of your own.]:go[Implement the `halogen.TranslationDriver` interface for a type of your own.]:php[Write a class that implements the `TranslationDriver` interface.] Shop stores each product summary in a JSON object keyed by language tag, so its driver reads and writes that object:
+A driver tells Halogen how your application stores its translations. :rust[Implement the `TranslationDriver` trait for a type of your own.]:go[Implement the `halogen.TranslationDriver` interface for a type of your own.]:php[Write a class that implements the `TranslationDriver` interface.] The shop keeps each summary in a JSON object with one key for each language, so its driver reads and writes that object:
 
 ::include[../../rust/examples/shop/src/translations.rs#forms/translatable-fields/driver]{meta='title="src/translations.rs"'}
 
@@ -148,16 +152,14 @@ A driver tells Halogen how your application stores its translations. :rust[Imple
 
 ::include[../../php/examples/shop/app/Admin/ProductTranslations.php#forms/translatable-fields/driver]{meta='title="app/Admin/ProductTranslations.php"'}
 
-It answers these questions for Halogen:
+Each method answers one question or makes one change:
 
-- :rust[`is_translatable`]:go[`IsTranslatable`]:php[`isTranslatable`] says which columns have translations. The panel asks :rust[when it starts]:go[when it starts]:php[when it checks your resources].
+- :rust[`is_translatable`]:go[`IsTranslatable`]:php[`isTranslatable`] says which columns have translations.
 - :rust[`get_translation`]:go[`GetTranslation`]:php[`getTranslation`] returns the value and the language it's in. If Halogen allows a fallback, it may return another language.
 - :rust[`set_translation`]:go[`SetTranslation`]:php[`setTranslation`] and :rust[`forget_translation`]:go[`ForgetTranslation`]:php[`forgetTranslation`] change the record in memory.
-- :rust[`fallback_locale`]:go[`FallbackLocale`]:php[`fallbackLocale`] names the language to show when a translation is missing.
+- :rust[`fallback_locale`]:go[`FallbackLocale`]:php[`fallbackLocale`] names the language to show when a translation is missing. If you don't want a fallback, return :rust[`None`]:go[an empty string]:php[`null`].
 
 Don't write to the database in these methods. Halogen saves the record afterwards, together with its other fields.
-
-If you don't want a fallback, return :rust[`None`]:go[an empty string]:php[`null`] from :rust[`fallback_locale`]:go[`FallbackLocale`]:php[`fallbackLocale`].
 
 :::php
 If your models use [Spatie's laravel-translatable](https://github.com/spatie/laravel-translatable), your driver may call its `getTranslations`, `setTranslation` and `forgetTranslation` methods.

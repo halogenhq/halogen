@@ -137,6 +137,19 @@ test.describe('on a phone', () => {
             .evaluate((fact) => [fact, fact.querySelector('time')!].map((box) => box.getBoundingClientRect().right));
         expect(date[1], 'the date ends inside its fact').toBeLessThanOrEqual(date[0] + 1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), 'nothing scrolls sideways').toBe(390);
+
+        // On the narrowest list a value too wide for its label's line goes under the label, whole.
+        await page.setViewportSize({ width: 320, height: 844 });
+        await page.goto('/admin/forge/staff/lenses/top-writers');
+        const fees = page.locator('dd[data-column$="sum_fee"]');
+        await fees.first().waitFor();
+        const cut = await fees.evaluateAll(
+            (facts) =>
+                facts
+                    .flatMap((fact) => [...fact.querySelectorAll('.truncate')])
+                    .filter((value) => value.scrollWidth > value.clientWidth + 1).length,
+        );
+        expect(cut, 'an amount shows whole').toBe(0);
     });
 
     test("a card's action stands on its first fact's line, however wide the fact is", async ({ page }) => {

@@ -15,17 +15,17 @@ related:
 If you have built panels with [Filament](https://filamentphp.com), you already know most of Halogen. Both have panels, resources, forms, tables, infolists, actions and widgets, and they use many of the same names.
 
 :::rust
-What differs is what sits underneath. Filament runs on PHP and Livewire. Halogen runs on Laravel Rust, and its pages are a single-page application drawn in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
+They differ in what runs them. Filament runs on PHP and Livewire. Halogen runs on Laravel Rust and draws its pages in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
 :::
 
 :::go
-What differs is what sits underneath. Filament runs on PHP and Livewire. Halogen runs on Laravel Go, and its pages are a single-page application drawn in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
+They differ in what runs them. Filament runs on PHP and Livewire. Halogen runs on Laravel Go and draws its pages in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
 :::
 
 :::php
 Both run in your Laravel application too. They use the same models, policies and users.
 
-What differs is how a page gets to the browser. Filament renders its pages on the server, with Livewire and Blade. Halogen sends a description of the page as JSON, and its pages are a single-page application drawn in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
+They differ in where a page is drawn. Filament draws it on the server, with Livewire and Blade. Halogen sends a description of the page as JSON, and draws it in the browser. It is a separate project, so a Filament plugin or a Blade component doesn't run in it.
 
 [Both panels can run in one application](#alternatives), so you may try Halogen beside the panel you have.
 :::
@@ -74,7 +74,7 @@ And this is the same list in Halogen:
 
 ::include[../../php/examples/shop/docs/app/Introduction/CustomerResource.php#getting-started/index/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-The shape is the same. Two things are different, and both come up on every page you build.
+Two things are different, and you meet both on every page you build.
 
 ### Fields come from your model
 

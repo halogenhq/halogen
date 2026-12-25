@@ -12,9 +12,9 @@ related:
 
 ## Introduction
 
-You set up a panel in two places. What belongs to your code, such as its pages and colors, goes in the [panel's methods](panel-methods.md). What differs between your computer and your server, such as a password, goes in the environment.
+This page lists the environment variables of a panel. Use them for what differs between your computer and your server, such as a password. Everything else, such as pages and colors, goes in the [panel's methods](panel-methods.md).
 
-This page lists the environment. Laravel reads :rust[most of these variables]:go[most of these variables]:php[these variables in the files of `config`], and the panel uses the result. A plugin may [read variables of its own](#settings-of-a-plugin).
+Laravel reads :rust[most of these variables]:go[most of these variables]:php[these variables in the files of `config`], and the panel uses the result. A plugin may [read variables of its own](#settings-of-a-plugin).
 
 You may keep them in the `.env` file on your computer. After a change, :rust[restart your web server and your queue workers.]:go[restart your web server and your queue workers.]:php[restart your queue workers, and Octane if you use it. In production, run `php artisan optimize` again too, since the application reads its [cache](../production/performance.md#caching-the-panels-files).]
 
@@ -33,7 +33,7 @@ You may keep them in the `.env` file on your computer. After a change, :rust[res
 
 :rust[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `ssr`, and the script from `halogen:ssr` has to run.]:go[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `SSR`, and the script from `halogen:ssr` has to run.]:php[If a panel [draws pages on the server](../production/performance.md#server-rendering), `INERTIA_SSR_ENABLED=false` turns that off, and `INERTIA_SSR_URL` says where Node answers.]
 
-`APP_URL` doesn't limit where the panel answers.:rust[ To give the panel an address of its own, use the `domain` method.]:go[ To give the panel an address of its own, use the `Domain` method.]:php[ To give the panel an address of its own, use the `domain` method.]
+`APP_URL` doesn't limit where the panel answers. To give the panel an address of its own, use the :rust[`domain`]:go[`Domain`]:php[`domain`] method.
 
 :::rust
 Exports to Excel write a temporary file. If the usual directory is full or read-only, choose another with `TMPDIR`.
@@ -60,7 +60,7 @@ Exports to Excel write a temporary file. If the usual directory is full or read-
 | `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Tell the browser where to connect. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Limits the size of a message from the browser. The default is 10,000 bytes. |
 
-By default, the panel doesn't start with a public disk, since anyone with the address can download a file from it.:rust[ If you accept that, call `allow_public_files_disk`.]:go[ If you accept that, call `AllowPublicFilesDisk`.] See [keeping private files private](../production/queues-and-files.md#files).
+By default, the panel doesn't start with a public disk, since anyone with the address can download a file from it. If you accept that, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]:php[`allowPublicFilesDisk`]. See [keeping private files private](../production/queues-and-files.md#files).
 
 ## Logging in with another service
 
