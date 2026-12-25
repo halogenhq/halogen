@@ -91,7 +91,7 @@ final class PhoneInput extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return ['string', function (string $attribute, mixed $value, Closure $fail): void {
             $refusal = is_string($value) ? $this->numbers()->refusal($value) : 'validation.phone';

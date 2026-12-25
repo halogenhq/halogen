@@ -367,7 +367,7 @@ final class FileUpload extends Field implements HoldsFiles
         return $this->isList() ? [] : null;
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return $this->isList() ? [
             'array',

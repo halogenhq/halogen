@@ -264,7 +264,7 @@ final class RichEditor extends Field implements HoldsFiles
         };
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [$this->isDocument() ? 'array' : 'string'];
     }

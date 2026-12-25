@@ -238,7 +238,7 @@ These methods react to what the user types and check it:
 | `live(onBlur: true)`, `live(debounce: 500)` | :rust[`live_on_blur`, `live_debounced`]:go[`LiveOnBlur`, `LiveDebounced`]:php[`liveOnBlur`, `liveDebounced`] |
 | `suffixAction` | :rust[`suffix_action`]:go[`SuffixAction`, `action.NewFormAction`]:php[`suffixAction`, with a class that extends `FormAction`] |
 | `unique(ignoreRecord: true)` | :rust[`unique`]:go[`Unique`]:php[`unique`] |
-| `rules`, `regex` | :rust[`rules`, `regex`, `min_length`]:go[`Rules`, `Regex`, `MinLength`, `RulesFunc`]:php[`rule`, `regex`, `minLength`] |
+| `rules`, `regex` | :rust[`rules`, `regex`, `min_length`]:go[`Rules`, `Regex`, `MinLength`, `RulesFunc`]:php[`rules`, `regex`, `minLength`] |
 
 ## Tables
 

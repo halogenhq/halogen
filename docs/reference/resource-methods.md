@@ -148,7 +148,7 @@ These options run your code around a save, or change how it works:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
-| [Rules](../forms/validation.md#depending-on-the-user-or-the-record) | `rules()` | `RulesFunc` | A field's `rule` | Check values depending on the user or the record. |
+| [Rules](../forms/validation.md#depending-on-the-user-or-the-record) | `rules()` | `RulesFunc` | A field's `rules` | Check values depending on the user or the record. |
 | [Lock](../resources/editing-records.md#locking-the-form) | `form_locked()` | `FormLockedFunc` | `formLocked` | Stop changes to some records. |
 | [Extra values](../resources/lifecycle-hooks.md#reading-extra-input) | `input` | `FormWithExtra` | The form's `input`, `onInputs` | Ask for values that aren't columns of the model. |
 | [Before the form](../resources/lifecycle-hooks.md#changing-the-values-a-form-shows) | `mutate_before_fill()` | `MutateBeforeFill` | `mutateBeforeFill` | Change the values that the form starts with. |

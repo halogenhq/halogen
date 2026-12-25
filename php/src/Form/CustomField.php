@@ -34,7 +34,7 @@ final class CustomField extends Field implements DrawnByHost, TakesUploads
     private ?FileRules $fileRules = null;
 
     /**
-     * The value is of the column's cast. One that a cast of the host's own reads takes a `rule()` too.
+     * The value is of the column's cast. One that a cast of the host's own reads takes `rules()` too.
      *
      * @param  Column<Model|Input, mixed>  $column
      */

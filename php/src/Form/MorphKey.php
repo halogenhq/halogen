@@ -76,7 +76,7 @@ final class MorphKey extends Field implements ChoosesRecords, OpensRecords
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [];
     }

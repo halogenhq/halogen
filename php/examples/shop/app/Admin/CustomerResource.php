@@ -49,7 +49,7 @@ final class CustomerResource extends Resource
             TagsInput::make($customer->tags)
                 ->nullable()
                 ->suggestions('wholesale', 'vip', 'press')
-                ->tagRules('alpha_dash', 'max:20')
+                ->tagRules(['alpha_dash', 'max:20'])
                 ->maxItems(5),
         ]);
     }

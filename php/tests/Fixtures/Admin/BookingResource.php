@@ -59,7 +59,7 @@ final class BookingResource extends Resource
             DateTimePicker::make($booking->starts_at)->afterDate(RelativeDate::Now),
             DateTimePicker::make($booking->closes_at)->beforeOrEqual($booking->starts_at),
             DateTimePicker::make($booking->announced_on)->afterDate(RelativeDate::Today),
-            TagsInput::make($booking->tags)->maxItemsForProcessing(4)->tagRules('alpha_dash', 'max:5'),
+            TagsInput::make($booking->tags)->maxItemsForProcessing(4)->tagRules(['alpha_dash', 'max:5']),
             Textarea::make($booking->remarks)->nullable()->startsWith('Hi', 'Hello')->visibleOn(Operation::Edit),
             TextInput::make($booking->status)->default('new')->editableFor('approve'),
             TextInput::make($booking->pin)->password()->nullable()->confirmed(),

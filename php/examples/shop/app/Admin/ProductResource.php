@@ -77,7 +77,7 @@ final class ProductResource extends Resource
             CustomField::related($product->input('reorder_below'), new ReorderPoints, 'StockAlertsReorderPoint')
                 ->label('Reorder below')
                 ->helperText("Units. Empty for the shop's threshold.")
-                ->rule('min:1')
+                ->rules(['min:1'])
                 ->visibleFor('create')
                 ->disabledWhen(field($product->status)->eq(ProductStatus::Archived)),
             // #endregion extending/build-a-plugin/reorder-point-field

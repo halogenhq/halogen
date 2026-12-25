@@ -45,7 +45,7 @@ class {{ class }} extends FormPage
                 ->alphaDash()
                 ->maxLength(255)
                 ->uniqueIn((new Columns({{ tenant }}::class))->slug)
-                ->rule(new ReservedSlug),
+                ->rules([new ReservedSlug]),
         ]);
     }
 

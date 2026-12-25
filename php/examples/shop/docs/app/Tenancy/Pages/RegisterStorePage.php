@@ -48,7 +48,7 @@ final class RegisterStorePage extends FormPage
                 ->regex('^[a-z0-9]+(?:-[a-z0-9]+)*$')
                 ->maxLength(255)
                 ->uniqueIn((new Columns(Store::class))->slug)
-                ->rule(new ReservedSlug),
+                ->rules([new ReservedSlug]),
         ]);
     }
 

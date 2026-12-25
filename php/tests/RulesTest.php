@@ -24,6 +24,7 @@ use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Parity\Corpus;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\travelTo;
@@ -101,7 +102,8 @@ it('checks a text', function (Closure $rule, string $valid, string $invalid, str
     [fn (TextInput $field) => $field->doesntStartWith('/'), 'a/', '/a', 'The title field must not start with one of the following: /.'],
     [fn (TextInput $field) => $field->doesntEndWith('/'), '/a', 'a/', 'The title field must not end with one of the following: /.'],
     [fn (TextInput $field) => $field->oneOf('a,b', 'c'), 'a,b', 'a', 'The selected title is invalid.'],
-    [fn (TextInput $field) => $field->rule('lowercase'), 'abc', 'Abc', 'The title field must be lowercase.'],
+    [fn (TextInput $field) => $field->rules(['lowercase']), 'abc', 'Abc', 'The title field must be lowercase.'],
+    [fn (TextInput $field) => $field->rules(['ascii', Rule::notIn(['admin'])])->rules([['starts_with', 'a']]), 'abc', 'admin', 'The selected title is invalid.'],
     [fn (TextInput $field) => $field->maxLength(2)->validationMessage(RuleKind::Max, 'Shorten the :attribute.'), 'ab', 'abc', 'Shorten the title.'],
 ]);
 

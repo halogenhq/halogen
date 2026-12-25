@@ -423,7 +423,7 @@ The hooks around a write run in its transaction. If one throws an exception, Hal
 
 ### Adding validation rules
 
-Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rule`]:
+Rules on a field work as usual. If a rule depends on the user or the record, :rust[return it from `rules`]:go[return it from `RulesFunc`]:php[pass a function to `rules`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/rules]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -470,5 +470,5 @@ These methods build a relation manager and place it on its owner's pages.
 | Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | `saveRecord`, `deleteRecord` | Replace the write that updates or deletes a record. |
 | Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | `createdNotification`, `savedNotification` | Change the message after a write. |
 | Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |
-| Rules | `rules` | `RulesFunc` | `rule` | Add validation that depends on the user or the record. |
+| Rules | `rules` | `RulesFunc` | `rules` | Add validation that depends on the user or the record. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Make a record read-only with a reason. |

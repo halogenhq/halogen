@@ -380,7 +380,7 @@ final class TextInput extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         // Laravel's `integer` refuses a zero in front, which a text such as a postal code keeps.
         $isText = $this->inputMode === InputMode::Numeric && $this->kind() !== ValueKind::Number;

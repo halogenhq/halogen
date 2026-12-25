@@ -52,7 +52,7 @@ final class IconPicker extends Field
         return new Schema($this->base(), nullable: $this->isNullable ?: Absent::Property);
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [...$this->presence(), function (string $attribute, mixed $value, Closure $fail): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */

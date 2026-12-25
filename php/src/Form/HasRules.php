@@ -48,12 +48,14 @@ trait HasRules
 
     private ?string $validationAttribute = null;
 
-    /** Runs rules of Laravel's or of your own, each on its own, as `rule('lowercase', new ValidIsbn)` does. A blank value skips them. */
-    public function rule(string|Closure|Rule|ValidationRule|Stringable ...$rules): static
+    /**
+     * Adds rules of Laravel's or of your own, as `rules(['lowercase', new ValidIsbn])` does. A blank value skips them.
+     *
+     * @param  array<AnyRule>  $rules
+     */
+    public function rules(array $rules): static
     {
-        foreach ($rules as $rule) {
-            $this->addRule($rule);
-        }
+        array_map($this->addRule(...), $rules);
 
         return $this;
     }

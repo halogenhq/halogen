@@ -84,8 +84,12 @@ final class TagsInput extends Field
         return $this;
     }
 
-    /** Runs rules of Laravel's or of your own on each tag, as `tagRules('alpha_dash', 'max:30')` does. */
-    public function tagRules(string|Closure|Rule|ValidationRule|Stringable ...$rules): self
+    /**
+     * Adds rules of Laravel's or of your own that each tag takes, as `tagRules(['alpha_dash', 'max:30'])` does.
+     *
+     * @param  array<string|Closure|Rule|ValidationRule|Stringable>  $rules
+     */
+    public function tagRules(array $rules): self
     {
         $this->tagRules = [...$this->tagRules, ...array_values($rules)];
 
@@ -158,7 +162,7 @@ final class TagsInput extends Field
         );
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
         return [...$this->listRules(), function (string $attribute, mixed $value, Closure $fail): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */

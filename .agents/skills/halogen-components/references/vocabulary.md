@@ -359,5 +359,5 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | A chart's filter | An enum that `Context::chart_filter` reads | `filters()` of the widget, an array by value, and `$context->filter` |
 | Notification text | A `Label`, in the recipient's language | A closure, `Notification::make(fn () => __('Published'))`, since `__()` alone answers in the sender's |
 | Another model's column | `exists_in(Member::handle)` | `existsIn((new Columns(Member::class))->handle)` |
-| Rules of a value | `Rule::alpha_dash()` | Laravel's own, such as `'alpha_dash'`, `Rule::in([])` or a rule object, in `rule()` and `tagRules()` |
+| Rules of a value | `Rule::alpha_dash()` | Laravel's own, such as `'alpha_dash'`, `Rule::in([])` or a rule object, in the lists of `rules()` and `tagRules()` |
 | Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

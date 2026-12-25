@@ -283,7 +283,7 @@ To accept only some of the records, use :rust[`exists_in_where`]:go[`ExistsInWhe
 
 ## Using your own rules [#add-application-rules]
 
-You may add any Laravel rule to a field using :rust[`rule`]:go[`Rules`]:php[`rule`]. In this example, the text must be in capitals:
+You may add any Laravel rule to a field using :rust[`rule`]:go[`Rules`]:php[`rules`]. In this example, the text must be in capitals:
 
 ::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -364,7 +364,7 @@ The largest length, the largest number and the largest number of items share one
 :::php
 The largest length, the largest number and the largest number of items share the kind `RuleKind::Max`. The smallest ones share `RuleKind::Min`. If a field has two of them, your message replaces both.
 
-A rule added with `rule` has no kind. Write its message in the rule itself.
+A rule added with `rules` has no kind. Write its message in the rule itself.
 :::
 
 ## Checking a field as your team leaves it
@@ -395,7 +395,7 @@ These methods work on any field, except the one for lists:
 | Unique elsewhere | `unique_in`, `unique_in_where` | `UniqueIn`, `UniqueInWhere` | `uniqueIn`, `uniqueInWhere` | Refuse a value found in another model. |
 | Existing | `exists_in`, `exists_in_where` | `ExistsIn`, `ExistsInWhere` | `existsIn`, `existsInWhere` | Require a value found in another model. |
 | List | `distinct` | `Distinct` | `distinct` | Require a different value in each item. Only for a field inside a repeater or a builder. |
-| Laravel rules | `rule` | `Rules` | `rule` | Add a rule of Laravel or your own. |
+| Laravel rules | `rule` | `Rules` | `rules` | Add a rule of Laravel or your own. |
 | Name | `validation_attribute` | `ValidationAttribute` | `validationAttribute` | Change what messages call the field. |
 | Message | `validation_message` | `ValidationMessage` | `validationMessage` | Replace the message of a kind of rule. |
 | Timing | `live_validation`, `without_live_validation` | `LiveValidation`, `WithoutLiveValidation` | `liveValidation`, `withoutLiveValidation` | Check the field as someone leaves it, or on submission. |

@@ -85,7 +85,7 @@ trait TakesOptions
     }
 
     /** @return list<string|Closure> */
-    public function rules(): array
+    public function validationRules(): array
     {
         return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), $this->offered()];
     }

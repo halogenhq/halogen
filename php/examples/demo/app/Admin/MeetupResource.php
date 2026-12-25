@@ -297,7 +297,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->splitKeys(SplitKey::Space, SplitKey::Comma)
                             ->color(Color::Info)
                             ->maxItems(6)
-                            ->tagRules('alpha_dash', 'max:30'),
+                            ->tagRules(['alpha_dash', 'max:30']),
                         TagsInput::separated($meetup->keywords, ','),
                     ]),
                 ]),

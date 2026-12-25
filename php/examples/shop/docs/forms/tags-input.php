@@ -63,7 +63,7 @@ return [
     ]),
     'forms/tags-input/8' => Form::make([
         // #region forms/tags-input/8
-        TagsInput::make($customer->tags)->tagRules('alpha_dash', 'max:20'),
+        TagsInput::make($customer->tags)->tagRules(['alpha_dash', 'max:20']),
         // #endregion forms/tags-input/8
     ]),
     'forms/tags-input/processing' => Form::make([

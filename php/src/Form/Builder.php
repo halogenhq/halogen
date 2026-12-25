@@ -79,9 +79,9 @@ final class Builder extends ListField
         return array_find($this->blocks, fn (BuilderBlock $block): bool => $block->name === $type)?->form();
     }
 
-    public function rules(): array
+    public function validationRules(): array
     {
-        return [...parent::rules(), function (string $attribute, mixed $value, Closure $fail): void {
+        return [...parent::validationRules(), function (string $attribute, mixed $value, Closure $fail): void {
             foreach ($this->blocks as $block) {
                 $count = count(array_filter(is_array($value) ? $value : [], fn (mixed $item): bool => is_array($item) && ($item['type'] ?? null) === $block->name));
                 if ($block->maxItems !== null && $count > $block->maxItems) {

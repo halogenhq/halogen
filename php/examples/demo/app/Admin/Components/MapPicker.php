@@ -18,7 +18,7 @@ final class MapPicker
      */
     public static function make(Column $column, array $center, int $zoom): CustomField
     {
-        return CustomField::make($column, 'MapPicker')->rule(new Coordinates)->props([
+        return CustomField::make($column, 'MapPicker')->rules([new Coordinates])->props([
             'center' => $center,
             'zoom' => $zoom,
             'map' => __('Map: click to place the pin'),

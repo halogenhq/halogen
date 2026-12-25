@@ -188,16 +188,16 @@ return [
     ]),
     'forms/validation/5' => Form::make([
         // #region forms/validation/5
-        TextInput::make($product->sku)->rule('uppercase'),
+        TextInput::make($product->sku)->rules(['uppercase']),
         // #endregion forms/validation/5
     ]),
     'forms/validation/6' => Form::make([
         // #region forms/validation/6
-        Select::enum($order->status)->rule(function (string $attribute, mixed $value, Closure $fail): void {
+        Select::enum($order->status)->rules([function (string $attribute, mixed $value, Closure $fail): void {
             if ($value === OrderStatus::Cancelled->value && Auth::user()?->isAdmin() !== true) {
                 $fail('Only an admin may cancel an order.');
             }
-        }),
+        }]),
         // #endregion forms/validation/6
     ]),
     'forms/validation/7' => Form::make([
