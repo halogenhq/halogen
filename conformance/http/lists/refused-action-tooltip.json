@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An author reads the comments and moderates none. Mark as spam stays on the row, disabled with the policy's reason, and Approve, which gives none, leaves it.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "recordActions": {
+                        "139": {
+                            "approve": "$absent",
+                            "mark-as-spam": { "disabled": true, "tooltip": "Only moderators and editors moderate comments", "$etc": true },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

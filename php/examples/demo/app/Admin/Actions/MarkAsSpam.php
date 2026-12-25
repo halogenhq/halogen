@@ -29,7 +29,9 @@ final class MarkAsSpam extends Action
             ->pastLabel(__('Marked as spam'))
             ->icon(Icon::ShieldX)
             ->color(Color::Warning)
-            ->tooltip(__('Hide from the website as spam'));
+            ->tooltip(__('Hide from the website as spam'))
+            ->authorizationTooltip()
+            ->requiresVersion();
     }
 
     public function handle(Model $record, Input $input): ActionResult

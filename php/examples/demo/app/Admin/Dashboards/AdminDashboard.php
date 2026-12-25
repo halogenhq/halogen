@@ -48,7 +48,7 @@ final class AdminDashboard extends Dashboard
     {
         return Form::make([
             DateRangePicker::make($filters->from, $filters->to)->label(__('Days'))->startLabel(__('From'))->endLabel(__('To'))->withoutTime(),
-            Select::relationship((new Columns(Post::class))->category->name)->label(__('Section'))->placeholder(__('Every section'))->visibleFor('view-sections'),
+            Select::relationship((new Columns(Post::class))->category->name)->label(__('Section'))->placeholder(__('Every section'))->nullable()->visibleFor('view-sections'),
         ])->columns(2);
     }
 

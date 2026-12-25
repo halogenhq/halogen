@@ -249,7 +249,7 @@ type MarkAsSpam struct{ moderate }
 // Definition hides the action on spam, and sets it apart from a deletion
 // in the warning color.
 func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).Tooltip("Hide from the website as spam")
+	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).Tooltip("Hide from the website as spam").AuthorizationTooltip().RequiresVersion()
 }
 
 // Handle marks one comment as spam.
