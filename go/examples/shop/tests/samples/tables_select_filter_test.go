@@ -94,7 +94,7 @@ func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Categories(), shop.Tags())
 	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by"
+	const want = "halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error %v doesn't say %q", err, want)
 	}

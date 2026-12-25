@@ -53,6 +53,7 @@ import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { provideHostForm } from '@/lib/use-form-context';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import FooterAction from './footer-action.vue';
@@ -99,6 +100,7 @@ const store = useFormStore(() => ({
     },
     live: { url: `${url}/form-state` },
 }));
+provideHostForm(store);
 const processing = useFormSelector(store, (form) => form.processing);
 const busy = useFormSelector(store, (form) => form.processing || form.validating);
 const isDirty = useFormSelector(store, (form) => form.isDirty);

@@ -24,7 +24,7 @@ type Block interface {
 	// BlockID is what the content stores as the block's type, unique among
 	// an editor's blocks.
 	BlockID() string
-	// BlockLabel is what the custom blocks tool and the block's modal call it,.
+	// BlockLabel is what the custom blocks tool and the block's modal call it.
 	BlockLabel() i18n.Label
 	// BlockIcon is the icon beside its label in the custom blocks tool.
 	BlockIcon() schema.Icon

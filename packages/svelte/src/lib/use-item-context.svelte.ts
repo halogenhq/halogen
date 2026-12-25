@@ -1,5 +1,6 @@
 import type { FormStore, Operation } from '@halogenhq/core';
 import type { FormContext } from '@/components/form/form-field';
+import { provideHostForm } from '@/lib/use-form-context';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
 type Nested = {
@@ -16,6 +17,7 @@ export function useItemContext(
     store: FormStore,
     nested: () => Nested,
 ): Current<FormContext> {
+    provideHostForm(store);
     const current = $derived.by(() => {
         const around = context();
         const { idPrefix, fieldPath, operation = around.operation } = nested();

@@ -2,12 +2,18 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
 import { itemPatches, resolveForm } from './form-patches';
-import { changeField, fieldReader, type FieldSuggestion, type FormSnapshot, type FormStore } from './form-store';
+import {
+    changeField,
+    fieldReader,
+    isFieldLocked,
+    type FieldSuggestion,
+    type FormSnapshot,
+    type FormStore,
+} from './form-store';
 import {
     copyNotification,
     derivedValues,
     followers,
-    isLocked,
     runTransform,
     transformState,
     type FormValues,
@@ -216,10 +222,8 @@ function itemAt({ fields, values }: FormSnapshot, list: string, index: number): 
     };
 }
 
-function isFieldDisabled({ operation, fields, states }: FormSnapshot, name: string): boolean {
-    const field = fields.find((candidate) => candidate.name === name);
-    const state = states.get(name);
-    return !field || operation === 'view' || isLocked(field, operation) || !!state?.hidden || !!state?.disabled;
+function isFieldDisabled(form: FormSnapshot, name: string): boolean {
+    return form.operation === 'view' || isFieldLocked(form, name);
 }
 
 function errorsUnder(errors: Record<string, string>, path: string): Record<string, string> {

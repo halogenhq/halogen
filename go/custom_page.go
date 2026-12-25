@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
@@ -103,6 +105,7 @@ type CustomPage[U auth.Authenticatable] struct {
 }
 
 type customPage struct {
+	site            callsite.Site
 	user            reflect.Type
 	component       string
 	slug            string
@@ -136,6 +139,7 @@ type pageHandler struct {
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon(schema.IconCalendar).NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
 	engine := &customPage{
+		site:      callsite.Here(),
 		user:      reflect.TypeFor[U](),
 		component: page.Component(),
 		slug:      page.Slug(),
@@ -326,7 +330,7 @@ func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
 	return p
 }
 
-func (c *customPage) boot() []error {
+func (c *customPage) boot() error {
 	problems := slices.Clone(c.problems)
 	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
@@ -340,7 +344,7 @@ func (c *customPage) boot() []error {
 	bound, actionProblems := bindHeaderActions(c.actions, c.user)
 	c.bound = bound
 
-	return append(problems, actionProblems...)
+	return c.site.At(errors.Join(append(problems, actionProblems...)...))
 }
 
 func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionItem, []error) {
@@ -348,10 +352,10 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 	var problems []error
 	target := bind.ActionTarget{User: user}
 	seen := map[string]bool{}
-	for i, item := range items {
+	for _, item := range items {
 		item, err := item.BindAction(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its header action %d: %w", i+1, err))
+			problems = append(problems, callsite.Within("its header actions", err))
 			continue
 		}
 		bound = append(bound, item)
@@ -359,11 +363,11 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 			name := action.Schema.Name
 			switch {
 			case action.Kind != bind.ActionPage:
-				problems = append(problems, fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name)))
 			case seen[name]:
-				problems = append(problems, fmt.Errorf("its header actions hold the %s action twice: show it once", name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action twice: show it once", name)))
 			case queuedProblem(action) != "":
-				problems = append(problems, fmt.Errorf("its header actions hold the %s action, %s", name, queuedProblem(action)))
+				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, %s", name, queuedProblem(action))))
 			}
 			seen[name] = true
 		}

@@ -67,9 +67,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
-		ModelLabel("post").
-		PluralModelLabel("posts").
-		NavigationLabel("Posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
@@ -218,7 +215,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 								Money("VND").
 								MinValue(0).
 								VisibleFor(policies.ViewFee),
-							form.NewGrid().ResponsiveColumns(always(2)).ColumnSpanFull().Schema(
+							form.NewGrid().ResponsiveColumns(schema.NewResponsive(2)).ColumnSpanFull().Schema(
 								entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
 								entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 							),
@@ -237,7 +234,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									EnumColors(workflow...).
 									EnumIcons(workflow...).
 									Default(models.StageDraft).
-									ResponsiveColumns(always(2)),
+									ResponsiveColumns(schema.NewResponsive(2)),
 								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).

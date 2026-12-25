@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -19,6 +20,7 @@ import (
 // Tab is a tab above a table, which ?tab= chooses, and which keeps the list
 // to the records that its filters keep.
 type Tab struct {
+	site        callsite.Site
 	name        string
 	label       string
 	labelKey    *i18n.Label
@@ -69,7 +71,7 @@ func IsOneOf(values ...any) Is { return Is{op: bind.ConstraintIn, values: values
 //
 //	table.NewTab("drafts").Filter(&p.Status, "draft").BadgeCount()
 func NewTab(name string) *Tab {
-	t := &Tab{name: name, label: bind.Field{Column: name}.Label()}
+	t := &Tab{site: callsite.Here(), name: name, label: bind.Field{Column: name}.Label()}
 	if name == "" {
 		t.problems = append(t.problems, errors.New("a tab has no name, its value in ?tab="))
 	}
@@ -148,6 +150,8 @@ func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *mo
 
 	return t
 }
+
+func (t *Tab) declaredAt() callsite.Site { return t.site }
 
 func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
 	problems := t.problems

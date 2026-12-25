@@ -129,7 +129,8 @@ after() {
 &|' bootstrap/app.go
       ;;
     'go installation: laravel halogen:install --renderer '*)
-      edit 'admin.Panel()' \
+      # The latest release may print the line in place of adding it.
+      grep -qF 'admin.Panel()' bootstrap/app.go || edit 'admin.Panel()' \
         -e 's|^	"app/commands"$|	"app/admin"\
 &|' \
         -e 's|console.New\[models.User\]()|&, admin.Panel()|' bootstrap/app.go
@@ -140,6 +141,7 @@ after() {
 		DatabaseNotifications(Notifications).\
 		SavedViews(SavedViews)|' admin/panel.go
       for file in database/migrations/2*.go; do
+        if grep -qF "$(basename "$file" .go)" database/migrations/migrations.go; then continue; fi
         run=$(sed -n 's/^func \([A-Za-z]*\)(.*/\1/p' "$file")
         edit "$run" "s|^}\$|	{Name: \"$(basename "$file" .go)\", Run: $run},\\
 &|" database/migrations/migrations.go
@@ -156,7 +158,7 @@ after() {
       } > database/factories/product.go
       ;;
     'go quickstart: laravel make:halogen-resource '*)
-      edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
+      grep -qF 'Resources(Products())' admin/panel.go || edit 'Resources(Products())' 's|^		SavedViews(SavedViews)$|&.\
 		Resources(Products())|' admin/panel.go
       ;;
   esac

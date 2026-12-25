@@ -218,7 +218,7 @@ error[E0277]: a date component can't show a column of type `String`
 When the panel registers, Halogen reports:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its infolist: the infolist's component 1: the number entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds
+laravel: the package *halogen.Panel[shop/models.User]: admin/orders.go:18: halogen: the admin panel's orders resource: its infolist: the number entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds
 ```
 :::
 

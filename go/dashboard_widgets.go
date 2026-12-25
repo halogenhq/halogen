@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -102,19 +103,19 @@ func bindWidgets[I bind.WidgetItem](items []I, target bind.WidgetTarget, place s
 	for _, item := range items {
 		widget, err := item.BindWidget(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its %s: %w", place, err))
+			problems = append(problems, callsite.Within("its "+place, err))
 			continue
 		}
 		for _, page := range widget.Pages {
 			if _, ok := pageNames[widgets.Page(page)]; !ok {
-				problems = append(problems, fmt.Errorf("its %s %s shows on %q, which is no page of a resource: give On widgets.PageIndex, PageEdit or PageView", place, widget.Name, page))
+				problems = append(problems, widget.Site.At(fmt.Errorf("its %s %s shows on %q, which is no page of a resource: give On widgets.PageIndex, PageEdit or PageView", place, widget.Name, page)))
 			}
 		}
 		if other := slices.IndexFunc(bound, func(other bind.Widget) bool { return other.Name == widget.Name }); other >= 0 {
 			if bound[other].Type == widget.Type {
-				problems = append(problems, fmt.Errorf("its %ss place the %s widget twice: place it once", place, widget.Name))
+				problems = append(problems, widget.Site.At(fmt.Errorf("its %ss place the %s widget twice: place it once", place, widget.Name)))
 			} else {
-				problems = append(problems, fmt.Errorf("its %ss %s and %s share the name %s: give one of them another with a Name method", place, bound[other].Type, widget.Type, widget.Name))
+				problems = append(problems, widget.Site.At(fmt.Errorf("its %ss %s and %s share the name %s: give one of them another with a Name method", place, bound[other].Type, widget.Type, widget.Name)))
 			}
 			continue
 		}

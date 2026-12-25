@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 )
 
 // Content shows the entries that build declares over the model's probe in
@@ -39,7 +40,7 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	probe, p := bind.NewProbe[M]()
 	content, err := d.content(probe, p)
 	if err != nil {
-		return fmt.Errorf("the %s action's content: %w", name, err)
+		return callsite.Within("the "+name+" action's content", err)
 	}
 	for _, entry := range content.Entries {
 		if entry.Lazy != "" {

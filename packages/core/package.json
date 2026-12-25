@@ -327,6 +327,7 @@
         "./lang/vi.json": "./lang/vi.json",
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
+        "./controls.css": "./css/controls.css",
         "./fonts.css": "./css/fonts.css",
         "./plugin.css": "./css/plugin.css"
     },

@@ -157,7 +157,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/{renderer}
 go mod tidy
 ```
 
-It writes your panel in the `admin` package. Import it, and list the panel after the commands. `Packages` then holds these two, beside what the starter has there:
+It writes your panel in the `admin` package and lists it after the commands. `Packages` then holds these two, beside what the starter has there:
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/tutorial.rs#getting-started/tutorial/set-up-6]{meta='title="src/app.rs"'}

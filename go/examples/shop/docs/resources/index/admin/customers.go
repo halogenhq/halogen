@@ -23,20 +23,24 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			Delete:  policies.DeleteCustomer,
 		}).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
-		Form(func(c *models.Customer) *form.Form {
-			return form.New(
-				form.NewTextInput(&c.Name).Required().MaxLength(255),
-				form.NewTextInput(&c.Email).Email().Required().Unique(),
-				form.NewTextInput(&c.Country).Required().MaxLength(100),
-			)
-		}).
-		Table(func(c *models.Customer) *table.Table {
-			return table.New(
-				table.NewTextColumn(&c.Name).Sortable().Searchable(),
-				table.NewTextColumn(&c.Country).Sortable(),
-				table.NewCountTextColumn(&c.Orders).Label("Orders").Sortable(),
-			)
-		})
+		Form(customerForm).
+		Table(customerTable)
+}
+
+func customerForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewTextInput(&c.Name).Required().MaxLength(255),
+		form.NewTextInput(&c.Email).Email().Required().Unique(),
+		form.NewTextInput(&c.Country).Required().MaxLength(100),
+	)
+}
+
+func customerTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewTextColumn(&c.Name).Sortable().Searchable(),
+		table.NewTextColumn(&c.Country).Sortable(),
+		table.NewCountTextColumn(&c.Orders).Label("Orders").Sortable(),
+	)
 }
 
 //#endregion resources/index/2

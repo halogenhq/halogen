@@ -59,12 +59,12 @@ Check signatures against the installed module, for example with `go doc halogenh
 
 ## Declare over a model's fields
 
-Generate from the model's columns with `laravel make:halogen-resource Product --generate`. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help` and prints the registration line.
+Generate from the model's columns with `laravel make:halogen-resource Product --generate`. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. A resource, a panel and a migration are listed for you in `panel.go`, `bootstrap/app.go` and `migrations.go`. For the rest, or a file with another layout, the command prints the line to add.
 
 - **A column is a pointer to the model's field,** `form.NewTextInput(&p.Name)`, never a string, inside the function that the builder takes: `Form(func(p *models.Product) *form.Form { .. })`. The panel resolves it when the application starts.
 - **Constructors are `NewX` in their area's package:** `form`, `table`, `entries`, `action`, `widgets`, `export` and `imports`. Setters return the same builder, so a chain changes the value that it starts from.
 - **The panel's package writes its user type once,** beside `Panel`: `var panels = halogen.For[models.User]()`, with the aliases `Resource` and `Policy`. `panels` has the constructors of what the panel shows its users. A package of another kind, such as a test's, calls `halogen.For[models.User]()` where it needs one.
-- **A resource is a value,** `panels.NewResource[models.Product]()`, a `*Resource[models.Product]`, from a function of the panel's package. List it with the panel's `Resources`.
+- **A resource is a value,** `panels.NewResource[models.Product]()`, a `*Resource[models.Product]`, from a function of the panel's package. List it with the panel's `Resources`. Its parts are functions with names, as in `Form(productForm).Table(productTable)`, and a form of more than ten fields has a function for each section.
 - **A policy is required:** `Policy[models.Product]` holds functions for `ViewAny`, `Create`, `Update` and `Delete`, and optionally `View`. Deny there. Hiding a field or an action from the page isn't a permission.
 - **An action is a type** whose methods say what it does: `Definition`, `Authorize` and `Handle`. Place it with `RecordActions(action.NewRecordAction(MarkAsShipped{}))`.
 - **A wrong declaration stops the start.** Each builder records its problems, and the panel lists them together with the fix for each.
@@ -84,7 +84,7 @@ Use each suffix to identify the argument and where it runs.
 | `XFrom(size)` | A `schema.ContainerSize` | In the browser, by the container's width | `VisibleFrom(schema.ContainerSizeMD)` |
 
 - No setter takes a `bool`, and none takes both a value and a function.
-- A function that reads the database or the request takes a `context.Context` first and returns an `error`.
+- A function that reads the request takes a `context.Context` first, and one that loads data returns an `error` too. `QueryFunc` returns the narrowed query alone.
 - A callback for a moment is `OnX`, `BeforeX` or `AfterX`.
 - Laravel's validation rules keep their names, `RequiredIf` and `RequiredWith` among them.
 

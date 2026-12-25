@@ -55,6 +55,7 @@ afterEach(cleanup);
 
 describe('RenderHook', () => {
     it("renders the hook's components in order with their props, and tells an unregistered one", async () => {
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         render(<RenderHook hook="sidebarNavEnd" />);
         expect(await screen.findByText('Old URLs redirect')).toBeTruthy();
         expect(screen.queryByText('Elsewhere')).toBeNull();

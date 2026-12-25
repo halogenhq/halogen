@@ -24,9 +24,6 @@ import (
 // leaves the field.
 func Categories() *Resource[models.Category] {
 	return panels.NewResource[models.Category]().
-		ModelLabel("category").
-		PluralModelLabel("categories").
-		NavigationLabel("Categories").
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).

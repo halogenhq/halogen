@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"time"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -30,6 +31,8 @@ type WidgetItem interface {
 // Widget is a widget bound to its page: what its schema says, and what the
 // panel reads of it for each request.
 type Widget struct {
+	// Site is where the host declares the widget.
+	Site callsite.Site
 	// Name is the widget's name, which its prop is named by.
 	Name string
 	// Filters is the type of the filters that the widget reads.

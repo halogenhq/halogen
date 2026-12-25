@@ -173,6 +173,12 @@ A request then answers `401`. `followSession` takes care of it. If a form has un
 
 Leave a `401` to this function, also in a visit that handles other errors itself.
 
+### When the server is updated
+
+A page that is open during a release may ask for a script that is gone. Call `followVersion` once when your renderer starts, and give it the function that shows a toast. When a part doesn't load, it asks the server for its version. If the version is another one, a toast offers to reload the page. It never reloads by itself.
+
+`isPanelUpdated` then answers `true`, and `subscribeToPanelUpdate` tells you when this changes. In place of a part that didn't load, show the text of `describeUpdate` and a button that reloads the page, because trying again can't help.
+
 ## Drawing the panel
 
 Your renderer must draw every built-in component in each of its states. The [test suites](index.md#frontend-conformance) check this for you. They can't check everything, so keep these rules in mind:

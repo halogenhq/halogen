@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CustomFieldProps } from '@halogenhq/core';
+import { Input } from '@halogenhq/vue';
 import type { StockStepperProps, StockStepperValue } from '../stock-stepper.schema';
 
 const field = defineProps<CustomFieldProps<StockStepperProps, StockStepperValue>>();
@@ -11,11 +12,11 @@ function change(event: Event) {
 </script>
 
 <template>
-    <input
+    <Input
         :id="field.id"
         type="number"
         :step="field.component.props.step"
-        :value="field.value ?? ''"
+        :value="String(field.value ?? '')"
         :disabled="field.disabled"
         :aria-describedby="field.ariaDescribedBy"
         :aria-invalid="Boolean(field.error)"

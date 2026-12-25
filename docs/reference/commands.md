@@ -249,7 +249,9 @@ A command that needs no model, such as the one for a cluster, refuses the first 
 | `--dir` | Choose the panel's directory. The default is `admin`. |
 | `--force`, `-F` | Replace a file that exists. Only the commands for a panel, a cluster and the templates have it. |
 
-Each command prints the line that registers what it wrote, such as `.Resources(Products())`. Add it to your panel or resource.
+The commands add a panel to `Packages` in `bootstrap/app.go`, a migration to `All` in `database/migrations/migrations.go` and a resource to the `Resources` of `panel.go`. If one of these files is laid out in another way, the command leaves it alone and prints the line to add.
+
+For anything else, such as a page or an action, the command prints the line that registers it. Add it to your panel or resource.
 :::
 
 :::php

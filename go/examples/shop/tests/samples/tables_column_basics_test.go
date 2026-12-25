@@ -2,6 +2,7 @@ package samples
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -74,8 +75,8 @@ func TestACellLinksToNoneOfSeveralRecords(t *testing.T) {
 	})
 	options.Packages = []laravel.Package{admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(orders)}
 	_, err := laravel.New(options)
-	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated"
-	if err == nil || err.Error() != want {
+	const want = "halogen: the admin panel's orders resource: its table: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated"
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Fatalf("expected %q, got %v", want, err)
 	}
 }

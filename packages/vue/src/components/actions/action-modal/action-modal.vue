@@ -34,7 +34,8 @@ const loaded = useActionModal(() => ({
 watchPostEffect((onCleanup) => {
     if (!props.open) return;
     onCleanup(
-        router.on('location', () => {
+        router.on('location', ({ detail }) => {
+            if (detail.versionChange) return;
             emit('update:open', false);
             props.options.onSuccess?.();
         }),

@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
@@ -41,7 +42,7 @@ type QueryFilter struct {
 //
 //	table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine)
 func NewQueryFilter(name string) *QueryFilter {
-	f := &QueryFilter{filter: filter{name: name}}
+	f := &QueryFilter{filter: newFilter(name)}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a query filter has no name, its key in ?filter[name]="))
 	}
@@ -154,7 +155,7 @@ type FormQueryFilter[I any] struct {
 //		return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1))
 //	}).QueryFunc(readingTime)
 func NewFormQueryFilter[I any](name string, build func(i *I) *form.Form) *FormQueryFilter[I] {
-	f := &FormQueryFilter[I]{filter: filter{name: name}, build: build}
+	f := &FormQueryFilter[I]{filter: newFilter(name), build: build}
 	if name == "" {
 		f.problems = append(f.problems, errors.New("a query filter has no name, its key in ?filter[name]="))
 	}
@@ -236,7 +237,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 		err = bind.FormActionsProblem(bound.Actions, "it")
 	}
 	if err != nil {
-		problems = append(problems, fmt.Errorf("the %s filter's form: %w", f.name, err))
+		problems = append(problems, callsite.Within("the "+f.name+" filter's form", err))
 	}
 	f.formAdjustments, f.fields = bound.Adjustments, bound.Inputs
 	shown := schema.QueryFilter{
@@ -431,7 +432,7 @@ type Indicator struct {
 	field     any
 }
 
-// NewIndicator returns a chip that says label,, and which the user can't
+// NewIndicator returns a chip that says label, and which the user can't
 // remove on its own.
 func NewIndicator[T i18n.Words](label T) *Indicator {
 	return &Indicator{label: i18n.LabelOf(label)}

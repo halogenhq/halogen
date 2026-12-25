@@ -13,7 +13,7 @@ type ExportAction struct {
 // page's header actions.
 func NewExportAction() *ExportAction {
 	a := &ExportAction{builtin[*ExportAction]{kind: bind.BuiltinExport}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -32,7 +32,7 @@ type ImportAction struct {
 // page's header actions.
 func NewImportAction() *ImportAction {
 	a := &ImportAction{builtin[*ImportAction]{kind: bind.BuiltinImport}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -50,7 +50,7 @@ type ExportBulkAction struct {
 // NewExportBulkAction returns the built-in bulk Export.
 func NewExportBulkAction() *ExportBulkAction {
 	a := &ExportBulkAction{builtin[*ExportBulkAction]{kind: bind.BuiltinExport}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

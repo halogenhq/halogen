@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -32,13 +33,13 @@ type Callout struct {
 	footerActions  []Action
 }
 
-// NewCallout returns a notice headed by heading,:
+// NewCallout returns a notice headed by heading:
 //
 //	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
 	c := &Callout{}
 	c.heading, c.headingKey = messages.WordsOf(heading)
-	c.self = c
+	c.self, c.site = c, callsite.Here()
 
 	return c
 }
@@ -91,13 +92,9 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	what := fmt.Sprintf("the %q callout", c.heading)
 	shown, err := c.visibility(probe, outer, what)
 	controlActions, controlWords, controlErr := bindActions(probe, "", c.controlActions)
-	if controlErr != nil {
-		controlErr = fmt.Errorf("%s's control actions: %w", what, controlErr)
-	}
+	controlErr = callsite.Within(what+"'s control actions", controlErr)
 	footerActions, footerWords, footerErr := bindActions(probe, "", c.footerActions)
-	if footerErr != nil {
-		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
-	}
+	footerErr = callsite.Within(what+"'s footer actions", footerErr)
 
 	component, inputs, err := builtin(schema.BuiltinComponent{Callout: &schema.Callout{
 		Visibility:     shown.schema(),
@@ -157,7 +154,7 @@ type EmptyState struct {
 func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 	words, key := messages.WordsOf(heading)
 	e := &EmptyState{heading: words}
-	e.self = e
+	e.self, e.site = e, callsite.Here()
 	e.texts.set("heading", key)
 
 	return e
@@ -205,12 +202,12 @@ type Text struct {
 	color   schema.Color
 }
 
-// NewText returns a line of content,.
+// NewText returns a line of content.
 func NewText[T i18n.Words](content T) *Text {
 	words, key := messages.WordsOf(content)
 	t := &Text{content: words}
 	t.texts.set("content", key)
-	t.self = t
+	t.self, t.site = t, callsite.Here()
 
 	return t
 }
@@ -251,7 +248,7 @@ type Icon struct {
 // NewIcon returns the icon icon.
 func NewIcon(icon schema.Icon) *Icon {
 	i := &Icon{icon: icon}
-	i.self = i
+	i.self, i.site = i, callsite.Here()
 
 	return i
 }
@@ -306,7 +303,7 @@ func NewImage[T i18n.Words](url string, alt T) *Image {
 	words, key := messages.WordsOf(alt)
 	i := &Image{url: url, alt: words}
 	i.texts.set("alt", key)
-	i.self = i
+	i.self, i.site = i, callsite.Here()
 
 	return i
 }
@@ -380,7 +377,7 @@ func NewUnorderedList[T i18n.Words](items ...T) *UnorderedList {
 	for i, item := range items {
 		l.items[i] = l.keys.Add(strconv.Itoa(i), i18n.LabelOf(item))
 	}
-	l.self = l
+	l.self, l.site = l, callsite.Here()
 
 	return l
 }

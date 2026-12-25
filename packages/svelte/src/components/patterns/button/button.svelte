@@ -11,7 +11,7 @@
     import PendingLabel from './pending-label.svelte';
 
     // The registry's button with a pending state. A link takes the primary that reads as text, which a panel's own light
-    // primary isn't, and `data-size` is what a coarse pointer sizes it by (`app.css`).
+    // primary isn't, and `data-size` is what a coarse pointer sizes it by (core's `controls.css`).
     let {
         variant,
         size = 'default',

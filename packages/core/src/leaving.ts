@@ -1,14 +1,14 @@
-import type { PendingVisit } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
-import type { Locale } from '@/lib/panel-context';
+import { router, type PendingVisit } from '@inertiajs/core';
+import type { Locale } from './i18n';
 
-type Leaving = { visit: PendingVisit; locale: Locale; open: boolean };
+// `locale` is that of the page that the user leaves, for a renderer whose question reads it.
+type Leaving = { visit: PendingVisit; open: boolean; locale?: Locale };
 
 let leaving: Leaving | undefined;
 let discarding = false;
 const listeners = new Set<() => void>();
 
-function show(next: Leaving | undefined) {
+function show(next: Leaving) {
     leaving = next;
     for (const listener of listeners) listener();
 }
@@ -20,8 +20,9 @@ export function subscribeToLeaving(listener: () => void): () => void {
 
 export const getLeaving = () => leaving;
 
-// Whether the visit goes on. It waits for the answer of `LeavePrompt` instead, once for all the page's changed forms.
-export function mayLeave(visit: PendingVisit, locale: Locale): boolean {
+// Whether the visit goes on. It waits for the answer of the renderer's prompt instead, once for all the page's changed
+// forms.
+export function mayLeave(visit: PendingVisit, locale?: Locale): boolean {
     if (discarding) return true;
     if (leaving?.visit !== visit) show({ visit, locale, open: true });
     return false;

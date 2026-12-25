@@ -23,6 +23,9 @@
 <ErrorBoundary resetKey={name}>
     {#key tries}{@render children()}{/key}
     {#snippet fallback(retry)}
-        <FailedNotice {retry}>{t('errors.descriptions.component_threw')}</FailedNotice>
+        <FailedNotice {retry}>
+            <p>{t('errors.component_threw')} <code class="font-mono text-foreground">{name}</code></p>
+            <p>{t('errors.descriptions.component_threw')}</p>
+        </FailedNotice>
     {/snippet}
 </ErrorBoundary>
