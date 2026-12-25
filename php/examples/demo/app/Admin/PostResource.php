@@ -279,9 +279,10 @@ class PostResource extends Resource
                             ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
                             ->searchableColumns($reviewer->name, $reviewer->email)
                             ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                            ->optionImageUsing(fn (User $reviewer): ?string => $reviewer->avatarUrl())
                             ->editableFor('assignReviewer')
                             ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
-                        TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+                        TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix(__('min')),
                         TextInput::make($post->fee)
                             ->money('VND')
                             ->minValue(0)
@@ -465,7 +466,7 @@ class PostResource extends Resource
                 TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
                 ToggleColumn::make($post->featured)->onIcon(Icon::Pin)->offIcon(Icon::PinOff)->visibleFor('feature')->toggleableHiddenByDefault(),
             ]),
-            TextInputColumn::make($post->reading_time)->suffix('min')->visibleFrom(ContainerSize::ThreeXl)->toggleableHiddenByDefault(),
+            TextInputColumn::make($post->reading_time)->suffix(__('min'))->visibleFrom(ContainerSize::ThreeXl)->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->fee)->money('VND')->default(0)->summarize(Sum::make()->label(__('Fees')))->visibleFor('viewFee')->toggleableHiddenByDefault(),
             TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
@@ -498,8 +499,8 @@ class PostResource extends Resource
                 ->queryUsing(fn (Builder $query, bool $isAnswered) => $isAnswered ? $query->has('comments') : $query->doesntHave('comments')),
             FormFilter::make('reading_time', ReadingTime::class, fn (Columns $minutes): array => [
                 Grid::make()->columnSpanFull()->schema([
-                    TextInput::make($minutes->min)->label(__('From'))->integer()->minValue(1)->suffix('min'),
-                    TextInput::make($minutes->max)->label(__('To'))->integer()->minValue(1)->suffix('min'),
+                    TextInput::make($minutes->min)->label(__('From'))->integer()->minValue(1)->suffix(__('min')),
+                    TextInput::make($minutes->max)->label(__('To'))->integer()->minValue(1)->suffix(__('min')),
                 ]),
             ])
                 ->label(__('Reading time'))
@@ -634,7 +635,7 @@ class PostResource extends Resource
 
     public function editHeaderActions(Columns $post): array
     {
-        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), DeleteAction::make()];
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), $this->preview(), DeleteAction::make()];
     }
 
     private static function mayMove(Post $post, Stage $to): Response

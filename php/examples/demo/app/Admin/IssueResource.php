@@ -184,6 +184,7 @@ final class IssueResource extends Resource
                 Select::records($story->post_id, Post::class, fn (Columns $post) => $post->title)
                     ->label(__('Post'))
                     ->searchable()
+                    ->nullable()
                     ->helperText(__('Only if the magazine published it'))
                     ->afterStateUpdated(fn (FormState $state) => $this->fillStory($state, $story)),
                 TextInput::make($story->title)->required()->maxLength(150),
@@ -237,14 +238,14 @@ final class IssueResource extends Resource
     {
         return Table::make([
             TextColumn::make($issue->number)->prefix('#')->sortable(),
-            TextColumn::make($issue->subject)->searchable()->limit(60),
+            TextColumn::make($issue->subject)->searchable()->limit(60)->cardTitle(),
             TextColumn::make($issue->preheader)->translatable()->limit(60)->placeholder(__('No preheader'))->toggleableHiddenByDefault(),
             TextColumn::make($issue->status)->badge()->labels(IssueStatus::options())->colors([
                 IssueStatus::Scheduled->value => Color::Warning,
                 IssueStatus::Sent->value => Color::Success,
-            ]),
-            TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable()->sortNulls(Nulls::First),
-            TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
+            ])->cardBadge(),
+            TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable()->sortNulls(Nulls::First)->cardMeta(),
+            TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable()->cardMeta(),
             ProgressColumn::make($issue->reached)->label(__('Readers reached'))->max($issue->readers)->cardMeta(),
         ])
             // What the desk translates before an issue is scheduled.

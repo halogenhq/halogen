@@ -217,7 +217,8 @@ func Panel() *halogen.Panel[models.User] {
 				return NewLive(provider, script.For(user)), nil
 			}
 			return script.For(user), nil
-		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
+		}).Instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.").
+			SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().

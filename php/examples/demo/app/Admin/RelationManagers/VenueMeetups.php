@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\RelationManagers;
 
 use App\Admin\Actions\CancelMeetup;
+use App\Enums\MeetupKind;
 use App\Models\Meetup;
 use App\Models\Venue;
 use Halogen\Action\DeleteAction;
@@ -66,7 +67,7 @@ final class VenueMeetups extends RelationManager
     public function table(Columns $meetup): Table
     {
         return Table::make([
-            IconColumn::make($meetup->kind),
+            IconColumn::make($meetup->kind)->icons(MeetupKind::icons())->colors(MeetupKind::colors()),
             TextColumn::make($meetup->title)->searchable(),
             TextColumn::make($meetup->starts_at)->dateTime()->sortable(),
             ProgressColumn::make($meetup->reserved_seats)->label(__('Reserved'))->max($meetup->capacity)->thresholds([50 => Color::Warning, 100 => Color::Danger]),

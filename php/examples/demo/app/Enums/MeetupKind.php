@@ -36,4 +36,10 @@ enum MeetupKind: string implements HasColor, HasIcon, HasLabel
             self::Social => Icon::Coffee,
         };
     }
+
+    /** @return array<string, Icon> The icons, by value. */
+    public static function icons(): array
+    {
+        return array_combine(array_column(self::cases(), 'value'), array_map(fn (self $case): Icon => $case->icon(), self::cases()));
+    }
 }

@@ -1,0 +1,16 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor finds a reviewer by an address, drawn with the portrait that the staff list shows.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/reviewer_id/options",
+                "query": { "search": "author@example.com" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "3", "label": "An Pham (author@example.com)", "image": "/storage/avatars/an-pham.png" }] }
+        }
+    ]
+}

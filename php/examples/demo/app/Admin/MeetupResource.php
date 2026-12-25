@@ -34,6 +34,7 @@ use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TableColumn as EntryColumn;
 use Halogen\Entries\TextEntry;
+use Halogen\Files\FileVisibility;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
@@ -168,7 +169,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ])
                             ->linkProtocols('webcal')
                             ->fileAttachmentsDisk('public')
-                            ->fileAttachmentsDirectory('meetups'),
+                            ->fileAttachmentsDirectory('meetups')
+                            ->fileAttachmentsVisibility(FileVisibility::Public),
                     ]),
                     Section::make(__('When and where'))->columns(2)->schema([
                         // Venues book their rooms by the quarter hour, and the registration closes on one too.
@@ -192,6 +194,9 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                             ->nullable()
                             ->optionLabelUsing(fn (Venue $venue): string => "{$venue->name} ({$venue->city})")
                             ->preload()
+                            // A moderator books a new venue from the meetup with what the night needs, or fixes one's details.
+                            ->createOptionFormUsing(VenueResource::bookingForm(...))
+                            ->editOptionForm()
                             ->hiddenWhen(field($meetup->online)->isTrue())
                             ->prohibitedIf($meetup->online, true)
                             // A meetup fills its venue's room, and the organiser can still lower the capacity.
@@ -362,7 +367,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->iconUsing(fn (Meetup $meetup): ?Icon => $meetup->cancelled_at === null ? null : Icon::CalendarX)
                 ->tooltipUsing(fn (Meetup $meetup): ?string => $meetup->cancellation_reason)
                 ->cardMeta(),
-            TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->ends_at)->label(__('Ends'))->time()->toggleableHiddenByDefault(),
             ProgressColumn::make($meetup->reserved_seats)
                 ->max($meetup->capacity)
                 ->thresholds([50 => Color::Warning, 100 => Color::Danger])

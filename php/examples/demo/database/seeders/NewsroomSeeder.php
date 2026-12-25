@@ -175,7 +175,11 @@ final class NewsroomSeeder extends Seeder
         $sections = $this->categories($forge, self::CATEGORIES);
         $editor = $this->member('editor@example.com');
         $admin = $this->member('test@example.com');
-        $editor->categories()->attach([$sections['News'], $sections['Tutorials']]);
+        // The editor leads News, which they have covered since the magazine began, and joined Tutorials later.
+        $editor->categories()->attach([
+            $sections['News'] => ['lead_editor' => true, 'since' => '2019-04-01'],
+            $sections['Tutorials'] => ['since' => '2023-09-01'],
+        ]);
         $tags = $this->tags($forge, self::TAGS);
 
         $team = array_map($this->member(...), self::WRITERS);

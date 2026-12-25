@@ -1,0 +1,32 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor writes an article in the portal, whose form holds the text itself. The save keeps it, and the editors read it in their own panel.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts/2/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "resource": { "form": { "components": { "$contains": [{ "component": "RichEditor", "name": "content", "$etc": true }] }, "$etc": true }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/write/forge/drafts/2",
+                "from": "/write/forge/drafts/2/edit",
+                "json": { "title": "Notes from the workshop", "excerpt": null, "content": "<p>We soldered for three hours.</p>" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 2, "title": "Notes from the workshop", "content": "<p>We soldered for three hours.</p>", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The seeded editor covers two sections. Each row of the Beats tab reads its join row: whether they lead the section, and since when.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/2", "query": { "relation": "categories" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "relationManager:categories": {
+                        "records": {
+                            "data": [
+                                { "name": "News", "lead_editor": true, "since": "2019-04-01", "$etc": true },
+                                { "name": "Tutorials", "lead_editor": false, "since": "2023-09-01", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
