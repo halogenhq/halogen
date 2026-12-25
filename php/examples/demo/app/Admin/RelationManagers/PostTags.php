@@ -50,7 +50,7 @@ final class PostTags extends RelationManager
     {
         return Form::make([
             TextInput::make($tag->name)->required()->maxLength(255),
-            TextInput::make($tag->handle)->required()->alphaNum(),
+            TextInput::make($tag->handle)->stripCharacters(' ', '-')->required()->alphaNum(),
         ]);
     }
 
