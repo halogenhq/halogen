@@ -4,7 +4,7 @@ Keep your application's settings in a typed struct, edit them on a page of your 
 
 ## Install
 
-You need Halogen 0.6 on Laravel 0.5.
+You need Halogen 0.7 on Laravel 0.5.
 
 ```shell
 go get github.com/halogenhq/halogen-settings/go
@@ -95,6 +95,7 @@ In your code, `settings.LoadTenant[PaymentSettings](ctx, publication.ID)` reads 
 
 | halogen | halogen-settings |
 |---|---|
+| 0.7 | 0.3 |
 | 0.6 | 0.2 |
 | 0.5 | 0.1 |
 

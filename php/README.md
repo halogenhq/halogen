@@ -1,12 +1,10 @@
-# halogen/settings
+# Halogen Settings for Laravel PHP
 
-Settings pages for a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-settings](https://github.com/spatie/laravel-settings). You keep your settings classes, and a page edits one of them.
+Edit your application's settings on a page of your [Halogen](https://halogenhq.dev) panel, with Spatie's [laravel-settings](https://github.com/spatie/laravel-settings).
 
-laravel-settings already gives your application the typed classes, their migrations, repositories, casts, encryption, locks and cache. This package adds the page, and settings of each tenant.
+## Install
 
-## Installation
-
-Install the package, and publish laravel-settings' migration if your application hasn't yet:
+You need Halogen 0.7 on Laravel 13.
 
 ```shell
 composer require halogen/settings
@@ -14,9 +12,9 @@ php artisan vendor:publish --provider="Spatie\LaravelSettings\LaravelSettingsSer
 php artisan migrate
 ```
 
-## Add a page
+## Describe a group of settings
 
-Let your settings class implement Halogen's `Input`, so that a form can name its properties:
+Add Halogen's `Input` to your settings class, so that a form can name its properties:
 
 ```php
 use Halogen\Action\Input;
@@ -37,7 +35,7 @@ final class PaymentSettings extends Settings implements Input
 }
 ```
 
-Then write the page, and add it to the panel with `pages([PaymentsPage::class])`:
+## Edit it on a page
 
 ```php
 use Halogen\Eloquent\Columns;
@@ -70,27 +68,38 @@ final class PaymentsPage extends SettingsPage
 }
 ```
 
-Define both abilities in your gate. A user with the first alone reads the form and can't save it. The page is a Halogen `FormPage`, so it takes header actions, widgets and a place in the sidebar like any other.
+Add the page to the panel with `pages([PaymentsPage::class])`, and define both abilities in your gate. A user with only the first one can read the form but not save it.
 
-A page takes the names and types of its fields from the class's public properties. A text field whose property may be null saves an empty string, unless you add `nullable()`.
+A text field saves an empty string when it's blank. Add `nullable()` to save `null`.
 
-## Secrets
+- Two people can save at once. The second one sees what the first saved and chooses which value to keep.
+- A property that you [lock](https://github.com/spatie/laravel-settings#locking-properties) refuses a change with an error on its field.
+- A save fires laravel-settings' events and refreshes its cache.
+- The first save of the page stores a property that has a default and no settings migration.
 
-A property that laravel-settings encrypts never reaches the browser. Its field needs `password()`, and a page that would show it in another field or an entry fails with an error that names the property. A blank field keeps the stored secret, and the activity log records that it changed, without its value.
+Keep the settings on your application's default database connection, since the save runs in its transaction.
 
-The page's data isn't in the panel's API or in the tools that AI clients call.
+## Read it in your code
 
-## What a save does
+Read the class as laravel-settings documents it:
 
-- The page reads the repository, never the cache.
-- Two people who save at once don't overwrite each other: the second one's form shows what the first saved and asks which value to keep. In the database repository, the save locks the group's rows to compare them. The Redis repository has no such lock, so two saves in the same instant may both pass.
-- It fires laravel-settings' events, and its cache gets the saved values. If the save rolls back, the cache gets the stored ones again. Keep the settings on the database connection that your application uses by default, whose transaction the save runs in.
-- A property that [you locked](https://github.com/spatie/laravel-settings#locking-properties) refuses a change with an error on its field.
-- A property with a default that no settings migration added is added by the page's first save. Your own code's `save()` still needs the migration.
+```php
+$provider = app(PaymentSettings::class)->provider;
+```
 
-## Settings of each tenant
+## Keep a secret
 
-On a panel with tenants, a settings class belongs to the whole application, so give its page an ability that only your own staff have. To give each tenant settings of its own, use `PerTenant` and name the group in `name()` instead of `group()`:
+Add `#[ShouldBeEncrypted]` to an API key or a password, and give its field `password()`:
+
+- The page never sends it to the browser. A blank input keeps the stored one.
+- The activity log records that it changed, without its value.
+- A page that would show it in another field fails with an error that names the property.
+
+## Tenants
+
+Without more, a settings class belongs to the whole application, on a panel with tenants too. Open such a page only to your own staff, since a change there applies to every tenant.
+
+To give each tenant its own values, use `PerTenant`, and name the group in `name()` instead of `group()`:
 
 ```php
 use Halogen\Settings\PerTenant;
@@ -108,9 +117,9 @@ final class StoreSettings extends Settings implements Input
 }
 ```
 
-Give every property a default, since a tenant starts from those. The tenant's group is `store-` and its key.
+Give every property a default, which each tenant starts from. A tenant's group is stored as `store-` and its key.
 
-Your code reads the settings of the request's tenant from the container. Elsewhere, such as in a command, run it for a tenant:
+Outside a request of the tenant, such as in a command, run your code for one:
 
 ```php
 use Halogen\Tenancy\CurrentTenant;
@@ -118,33 +127,28 @@ use Halogen\Tenancy\CurrentTenant;
 $theme = app(CurrentTenant::class)->run('admin', $store, fn () => app(StoreSettings::class)->theme);
 ```
 
-Outside a tenant, reading or saving them is an error, and so is saving under one tenant what you read under another. `settings:clear-cache` doesn't reach the tenants' entries, so set a `ttl` in `config/settings.php` if you cache.
+Reading or saving the settings without a tenant is an error.
 
 ## Languages
 
-The package's one text, the error of a locked setting, is in English and Vietnamese. To change it, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys).
+The plugin has one text of its own, the error of a locked property, in English and Vietnamese. To change it, put the English text and yours in your application's [language files](https://laravel.com/docs/localization#using-translation-strings-as-keys).
+
+## Limits
+
+- The page's data isn't in the panel's API or in its MCP server.
+- In the Redis repository, two saves at the same instant may both pass. The database repository locks the group.
+- `settings:clear-cache` doesn't reach the tenants' values. Set a `ttl` in `config/settings.php` if you cache them.
 
 ## Compatibility
 
 | halogen/halogen | halogen/settings |
 |---|---|
-| dev-main | dev-main |
+| 0.7 | 0.3 |
 
-## Development
+## Help
 
-The repository's root holds `composer.json`, which installs into `php/vendor`. No release of Halogen has what the package needs yet, so it reads a checkout of [Halogen's repository](https://github.com/halogenhq/halogen) in `.halogen`, at the commit that the `php` workflow names.
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit
-DB_CONNECTION=pgsql DB_DATABASE=settings vendor/bin/phpunit
-```
-
-The tests run on SQLite in memory, or on the engine that `DB_CONNECTION` names, and CI runs them on SQLite, PostgreSQL, MySQL and MariaDB.
+Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report a bug in [Issues](https://github.com/halogenhq/halogen-settings/issues). Report a vulnerability [privately](https://github.com/halogenhq/halogen-settings/blob/main/SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)
