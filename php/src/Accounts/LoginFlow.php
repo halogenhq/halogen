@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts;
 
+use Halogen\Accounts\MultiFactor\FortifyChallenge;
 use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Http\PanelGuard;
@@ -11,6 +12,8 @@ use Halogen\PanelDefinition;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use SensitiveParameter;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Where a user goes once they showed who they are.
@@ -24,10 +27,22 @@ final readonly class LoginFlow
         private PanelGuard $guard,
         private SecondFactors $factors,
         private SecondFactorSession $session,
+        private FortifyChallenge $fortify,
     ) {}
 
-    /** Logs the user in, or asks for the second factor that they have. */
-    public function afterPassword(Request $request, Authenticatable $user, bool $isRemembered): RedirectResponse
+    /** Logs the user in, or asks for the second factor that they have, of the panel's before Fortify's. */
+    public function afterPassword(Request $request, Authenticatable $user, #[SensitiveParameter] string $password, bool $isRemembered): Response
+    {
+        if ($this->factors->isEnabled($user) || ! $this->fortify->isEnabled($user)) {
+            return $this->afterSocialLogin($request, $user, $isRemembered);
+        }
+        redirect()->setIntendedUrl($this->next($request));
+
+        return $this->fortify->ask($request, $user, $password, $isRemembered) ?? $this->finish($request, $user, $isRemembered);
+    }
+
+    /** Logs the user in, or asks for the second factor of the panel that they have. Fortify asks for its own after a password alone. */
+    public function afterSocialLogin(Request $request, Authenticatable $user, bool $isRemembered = false): RedirectResponse
     {
         if (! $this->factors->isEnabled($user)) {
             return $this->finish($request, $user, $isRemembered);
