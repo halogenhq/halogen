@@ -6,7 +6,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 
 | Path | Contents |
 |---|---|
-| `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
+| `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Discovery`, which finds the classes of `discover()` and caches them, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine, `SearchFolding` folds SQLite's text, and `TableColumns` reads what a table's columns take |
 | `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), the lists of items (`ListField`), whose fields `FormTree` finds by place and by path, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |

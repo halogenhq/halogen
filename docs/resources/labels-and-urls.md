@@ -154,7 +154,7 @@ Register both resources using `Resources`. To link to the queue, call its `Index
 :::
 
 :::php
-Register both resources using `resources`. Links to an order from other parts of the panel open the one you register first. To link to the queue, call `PackingQueue::indexUrl()`:
+Register both resources using `resources`. Links to an order from other parts of the panel open the one you register first. If your panel [discovers its resources](../panels/index.md#adding-pages-to-a-panel), list the default in `resources` too, since the others follow in the order of their names. To link to the queue, call `PackingQueue::indexUrl()`:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}

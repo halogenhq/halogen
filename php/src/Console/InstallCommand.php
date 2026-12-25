@@ -71,6 +71,7 @@ final class InstallCommand extends Command
             '{{ imports }}' => $this->option('assistant') ? "use Halogen\\Assistant\\Assistant;\n" : '',
             '{{ user }}' => class_basename($user),
             '{{ ability }}' => "open-{$id}",
+            '{{ directory }}' => $name,
             '{{ id }}' => $id,
             '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}".(str_ends_with($setter, ')') ? '' : '()'), array_keys(array_filter([
                 'databaseNotifications' => $hasNotifications,

@@ -304,11 +304,11 @@ php artisan make:halogen-resource Product
 :::
 
 :::php
-The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too.
+The command reads the columns of your table, so run your migrations first. It fills in the fields, the columns, the filters and the record's title. If the model has no policy, it writes one too, and asks whether nobody or everyone in the panel may manage the records.
 :::
 
 :::warning
-:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[The policy it writes refuses everyone. [Say who may do what](../users/policies.md) before you open the resource.]
+:rust[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:go[The policy it writes lets every user of the panel manage the records. [Review it](../resources/index.md#reviewing-the-policy) before you deploy.]:php[By default, the policy it writes refuses everyone. If you choose everyone, [say who may do what](../users/policies.md) before you deploy.]
 :::
 
 ### make:halogen-relation-manager
@@ -784,12 +784,12 @@ The first part of a name tells you what the template is for:
 | Name | Written by |
 |---|---|
 | `panel-provider`, `panel-test`, `phpstan*` | `halogen:install` |
-| `resource`, `relation-manager` | The commands for a resource and a relation manager |
+| `resource`, `policy`, `relation-manager` | The commands for a resource and a relation manager |
 | `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
 | `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
 | `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
 
-The policy of a resource comes from Laravel's own `make:policy`.
+A policy that refuses everyone comes from Laravel's own `make:policy`.
 :::
 
 Six more come from your panel's renderer. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.:php[ Copy the one you want to `stubs/halogen` from `vendor/halogen/halogen/react/stubs`, with `vue` or `svelte` in place of `react` if that is your renderer.]
@@ -933,7 +933,7 @@ php artisan halogen:cache
 php artisan halogen:clear
 ```
 
-`halogen:cache` checks what each panel declares and caches the files that its pages read. `halogen:clear` removes that cache. You rarely run them yourself, because Laravel's `optimize` and `optimize:clear` run them too. If a panel has a mistake, `halogen:cache` fails with its message.
+`halogen:cache` checks what each panel declares. It caches the resources and pages that the panel discovers, and the files that its pages read. `halogen:clear` removes that cache. You rarely run them yourself, because Laravel's `optimize` and `optimize:clear` run them too. If a panel has a mistake, `halogen:cache` fails with its message.
 :::
 
 ### halogen:ssr

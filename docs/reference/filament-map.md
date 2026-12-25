@@ -80,6 +80,7 @@ These methods decide where the panel is and who may sign in:
 | `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`]:php[`multiFactorAuthentication` with `MultiFactorAuthentication::make`, `app`, `email`, `passkeys`] |
 | `MultiFactorAuthenticationProvider`, `getManagementSchemaComponents` | :rust[`provider`, `actions`]:go[`Provider`, `Actions`]:php[`provider`, `actions`] |
 | `resources`, `pages` | :rust[`resource`, `page`]:go[`Resources`, `Pages`]:php[`resources`, `pages`] |
+| `discoverResources`, `discoverPages` | :rust[`resource`, `page`, for each class]:go[`Resources`, `Pages`, with each one]:php[`discover`] |
 | `plugin` | :rust[`plugin`, `plugin_with`]:go[`Plugins`]:php[`plugins`] |
 | The plugin marketplace | The [plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory) |
 
@@ -375,7 +376,7 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 :::php
 Three habits change as well:
 
-- **Listing your classes.** You name them in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
+- **Finding your classes.** One method, `discover`, finds the resources and the pages of a directory. You name the widgets in `widgets` or on their dashboard.
 - **Closures.** In Filament, most methods take a closure that sees the record or the form. In Halogen, use the method whose name ends in `Using` or `When` for that.
 - **Fields without a column.** A field takes a column of your model. Use `$order->input('notify')` for a [value that you don't save](../forms/fields.md#extra-inputs).
 :::
