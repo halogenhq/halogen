@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Flex } from '@halogenhq/core';
+import { flexRow } from '@halogenhq/core/form-layout';
 import type { HTMLAttributes } from 'vue';
 import { cn } from '@/lib/cn';
-import { rows } from './classes';
 
 defineOptions({ inheritAttrs: false });
 
@@ -14,7 +14,7 @@ const classes = 'flex flex-col gap-5 max-sm:has-data-halogen-card:gap-3';
 
 <template>
     <div data-slot="flex-container" class="@container">
-        <div data-slot="flex" v-bind="$attrs" :class="cn(classes, rows[component.from ?? 'default'], className)">
+        <div data-slot="flex" v-bind="$attrs" :class="cn(classes, flexRow(component), className)">
             <slot />
         </div>
     </div>

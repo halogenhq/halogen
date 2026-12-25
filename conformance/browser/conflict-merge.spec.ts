@@ -6,7 +6,7 @@
 // and end as the seed left them.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logInThroughForm, test, toast } from './support';
+import { expect, logInThroughForm, saveForm, test, toast } from './support';
 
 /** A logged-in session of its own, with its own cookies, whose realtime connection never reaches the server. */
 async function session(browser: Browser) {
@@ -25,16 +25,6 @@ const email = (page: Page) => page.getByLabel('Email', { exact: true });
 /** The toast of a save that went through. */
 const saved = (page: Page) => toast(page, 'Staff member saved').first();
 
-/** Saves the page's edit form and waits for the edit page it lands back on. */
-async function save(page: Page) {
-    const edit = page.url().split('?')[0];
-    const landed = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
-    );
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await landed;
-}
-
 /** Saves a form that another save overtook: it lands back, merges, and saves again without asking. */
 async function saveMerging(page: Page) {
     const saves: Record<string, unknown>[] = [];
@@ -46,7 +36,7 @@ async function saveMerging(page: Page) {
             !request.headers()['precognition'] &&
             saves.push(JSON.parse(request.postData() ?? '{}')),
     );
-    await save(page);
+    await saveForm(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
     await saved(page).waitFor();
     return saves;
@@ -67,7 +57,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
 
     // They rename the user while this session changes only the email: the save merges their name.
     await name(theirs).fill('Their Name');
-    await save(theirs);
+    await saveForm(theirs);
     await email(mine).fill(`mine-${run}@example.com`);
     const saves = await saveMerging(mine);
     expect(saves, 'the overtaken save is sent again, merged').toHaveLength(2);
@@ -81,9 +71,9 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     // Both rename the user: the save asks which name to keep, and takes theirs.
     await theirs.reload();
     await name(theirs).fill('Their Second Name');
-    await save(theirs);
+    await saveForm(theirs);
     await name(mine).fill('My Name');
-    await save(mine);
+    await saveForm(mine);
     const dialog = mine.getByRole('alertdialog');
     await expect(
         dialog.getByText('Someone else saved changes first'),
@@ -110,10 +100,10 @@ test('two sessions saving the settings', async ({ browser, run }) => {
     const seeded = await tagline(mine).inputValue();
 
     await tagline(theirs).fill(`Theirs ${run}`);
-    await save(theirs);
+    await saveForm(theirs);
     await expect(toast(theirs, 'Saved').first()).toBeVisible();
     await tagline(mine).fill(`Mine ${run}`);
-    await save(mine);
+    await saveForm(mine);
     const dialog = mine.getByRole('alertdialog');
     await expect(dialog.getByText(`Theirs ${run}`), 'the dialog shows their value').toBeVisible();
     await expect(dialog.getByText(`Mine ${run}`), 'the dialog shows mine').toBeVisible();
@@ -127,6 +117,6 @@ test('two sessions saving the settings', async ({ browser, run }) => {
     await expect(tagline(mine)).toHaveValue(`Mine ${run}`);
 
     await tagline(mine).fill(seeded);
-    await save(mine);
+    await saveForm(mine);
     await expect(toast(mine, 'Saved').first()).toBeVisible();
 });

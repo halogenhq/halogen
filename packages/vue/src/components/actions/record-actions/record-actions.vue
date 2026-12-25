@@ -1,17 +1,19 @@
 <script setup lang="ts">
+import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { computed } from 'vue';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
 import ItemTrigger from './item-trigger.vue';
-import { recordActionRun, type RecordActionsProps } from './run';
+import type { RecordActionsProps } from './run';
 
 // The built-in Edit and View are links to the record's pages. An action that the policy denies with
 // `authorizationNotification` shows the denial as a toast, and doesn't run.
 const props = defineProps<RecordActionsProps>();
 const t = useTranslator();
-const shown = computed(() => recordActionRun(props, t));
+const shown = computed(() => recordActionRun(props, t, toast));
 useActionKeyBindings(() => actionsOf(props.items), shown);
 </script>
 

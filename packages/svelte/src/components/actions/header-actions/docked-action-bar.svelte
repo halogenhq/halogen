@@ -1,9 +1,10 @@
 <script lang="ts">
     import type { Action, ActionItem } from '@halogenhq/core';
+    import { headerSlots, type PrimaryChoice } from '@halogenhq/core/action-items';
     import type { Snippet } from 'svelte';
     import { DockedActions, usePageDock } from '@/components/patterns/page-header';
     import HeaderActionBar from './header-action-bar.svelte';
-    import { headerSlots, type PrimaryChoice, type States } from './slots';
+    import type { States } from './slots';
 
     // The bar of a page's own header. A phone leaves the page's own controls beside the title, and docks the actions at
     // the bottom of the window: the main one at its width with the others in its menu, or all of them in the menu of the

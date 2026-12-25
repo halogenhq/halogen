@@ -1,4 +1,3 @@
-import { isBlankText } from '@halogenhq/core';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
@@ -21,14 +20,5 @@ export function LazyPlaceholder({ label }: { label: string }) {
             <Skeleton aria-hidden className="h-4 w-16" />
             <span className="sr-only">{t('table.lazy_value', { label })}</span>
         </span>
-    );
-}
-
-export function isBlank(value: unknown) {
-    return (
-        value === null ||
-        value === undefined ||
-        (typeof value === 'string' && isBlankText(value)) ||
-        (Array.isArray(value) && value.length === 0)
     );
 }

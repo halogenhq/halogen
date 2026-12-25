@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { modalWidth, recordTitle, type RecordView as View } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { computed, useTemplateRef } from 'vue';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import type { ViewModalProps } from '@/components/actions/view-modal.vue';
 import {
     DIALOG_BODY,

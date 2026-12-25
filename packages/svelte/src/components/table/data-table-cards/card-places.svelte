@@ -1,11 +1,17 @@
 <script lang="ts">
     import type { Column } from '@halogenhq/core';
-    import { cellDescription } from '@/components/columns/text-column';
+    import {
+        WITHOUT_TEXT,
+        cardPlaces,
+        cellDescription,
+        hasSwatch,
+        isDateColumn,
+        showsMark,
+    } from '@halogenhq/core/table';
     import { ActionsCell, useRows, type RowState } from '@/components/table/data-table-cells';
     import { cn } from '@/lib/cn';
     import CardCell from './card-cell.svelte';
     import DescriptionCell from './description-cell.svelte';
-    import { hasSwatch, isDate, placesOf, showsMark, WITHOUT_TEXT } from './places';
 
     // Its margins are the gaps, whose last one the list's own margin takes back.
     const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
@@ -18,7 +24,7 @@
     }: { columns: Column[]; linkColumn: string | undefined; state: RowState; isBrief?: boolean } = $props();
     const rows = useRows();
     const record = $derived(row.record);
-    const places = $derived(placesOf(columns, linkColumn, rows.linkColumns, record));
+    const places = $derived(cardPlaces(columns, linkColumn, rows.linkColumns, record));
     const under = $derived(places.title && cellDescription(places.title, record));
     // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line it
     // stays with the facts.
@@ -117,7 +123,7 @@
                         </dt>
                         <!-- The value cuts its own text, so a tooltip's trigger in it keeps its hit area. -->
                         <dd class="flex min-w-0" data-column={column.name}>
-                            <CardCell {column} {record} truncate={!isDate(column)} />
+                            <CardCell {column} {record} truncate={!isDateColumn(column)} />
                         </dd>
                     </div>
                 {/each}

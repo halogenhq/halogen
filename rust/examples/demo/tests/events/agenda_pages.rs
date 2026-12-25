@@ -17,7 +17,7 @@ use laravel::time::civil;
 use serde_json::{Value, json};
 
 use crate::meetup;
-use crate::support::{forge, staff};
+use crate::support::{forge, staff, with_reverb};
 
 /// A meetup called `title` with a slot of its agenda for each of `slots`, in order.
 async fn programme(title: &str, slots: &[&str]) -> laravel::Result<(Meetup, Vec<AgendaItem>)> {
@@ -277,21 +277,6 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .assert_redirect();
     assert_eq!(hanoi.agenda_items().count().await?, 1);
     Ok(())
-}
-
-/// The application as it runs with Reverb.
-fn with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
-        .create()
 }
 
 #[laravel::test(app = with_reverb)]

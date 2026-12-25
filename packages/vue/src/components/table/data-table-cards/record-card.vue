@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Column, ColumnLayout } from '@halogenhq/core';
+import { cardImage, firstColumn, isControlColumn } from '@halogenhq/core/table';
 import { computed } from 'vue';
 import {
     ActionsCell,
@@ -15,7 +16,6 @@ import CardBox from './card-box.vue';
 import CardImage from './card-image.vue';
 import CardPart from './card-part.vue';
 import CardPlaces from './card-places.vue';
-import { cardImage, firstColumn, isControl } from './places';
 
 const LINE =
     'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
@@ -36,7 +36,7 @@ const image = computed(() => (laidOut.value ? undefined : cardImage(columns, lin
 // On the middle of a control that starts the card, which is higher than a line of text.
 const startsWithControl = computed(() => {
     const first = laidOut.value ? undefined : firstColumn(columns, linkColumn, rows.linkColumns, state.record);
-    return !!first && isControl(first) && !!rows.edit(state, first.name);
+    return !!first && isControlColumn(first) && !!rows.edit(state, first.name);
 });
 </script>
 

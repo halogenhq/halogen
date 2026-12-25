@@ -6,6 +6,7 @@
         type CustomFieldProps,
         type FieldSnapshot,
     } from '@halogenhq/core';
+    import { controlProps } from '@halogenhq/core/form-control';
     import { fieldUpload } from '@halogenhq/core/upload';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
     import { ControlPlaceholder } from '@/components/form/field-placeholder';
@@ -13,7 +14,6 @@
     import { Field, FieldError } from '@/components/ui/field';
     import { usePanel } from '@/lib/panel-context.svelte';
     import type { FormContext } from './context';
-    import { controlProps } from './control-props';
 
     // A host's control has no read-only state of its own, so a read-only field shows it disabled.
     let { component, field, context }: { component: CustomField; field: FieldSnapshot; context: FormContext } =

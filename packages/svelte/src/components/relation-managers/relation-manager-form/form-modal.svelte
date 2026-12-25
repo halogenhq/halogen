@@ -1,7 +1,7 @@
 <script lang="ts">
     import { focusFirstEmpty, modalWidth, recordTitle } from '@halogenhq/core';
+    import { recordHeading } from '@halogenhq/core/action-items';
     import { untrack } from 'svelte';
-    import { recordHeading } from '@/components/actions/builtin-actions';
     import DiscardDialog from '@/components/actions/discard-dialog.svelte';
     import {
         DIALOG_BODY,

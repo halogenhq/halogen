@@ -1,6 +1,7 @@
 <script lang="ts">
     import { cellState, type ResourceRecord, type SelectColumn } from '@halogenhq/core';
-    import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+    import type { CellWrite } from '@halogenhq/core/table';
+    import { CellControl, useCellWrite } from '@/components/columns/cell-write';
     import { useRelatedSearch } from '@/components/fields/select-relationship';
     import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
     import PopupSearch from '@/components/patterns/popup-search.svelte';

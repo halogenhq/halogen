@@ -1109,10 +1109,11 @@ mod tests {
 
     use super::*;
     use crate::action::{ActionName, UrlAction};
-    use crate::entries::tests::{ready, record};
+    use crate::entries::tests::record;
     use crate::entries::{InfolistActions, TextEntry};
     use crate::form::{Fieldset, Grid, Group, Section, Tab, Tabs};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn attributes() -> Map<String, Value> {
         let Value::Object(attributes) = json!({ "title": "Hello", "created_at": "2026-12-02T10:00:00Z", "views": 7 })

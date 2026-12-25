@@ -5,14 +5,7 @@
 // leaves the seeded threads as they are. Bao and Minh read the panel in Vietnamese.
 import type { Browser, Page } from '@playwright/test';
 
-import { audit, expect, openDashboard, type Role, sessionFile, test } from './support';
-
-/** A browser of its own, with the session of the seeded staff member who has `role`. */
-async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
-    await openDashboard(page);
-    return page;
-}
+import { audit, expect, staffPage, test } from './support';
 
 /** Opens the Discussion of the page's record, which docks beside the page on a desktop's screen. */
 async function openDiscussion(page: Page) {

@@ -385,7 +385,7 @@ mod tests {
 
     use super::*;
     use crate::Icon;
-    use crate::entries::tests::ready;
+    use crate::ready::ready;
 
     struct Post {
         slug: &'static str,

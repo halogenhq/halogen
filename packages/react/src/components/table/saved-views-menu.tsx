@@ -1,6 +1,14 @@
 import { isBlankText, type SavedView, type SavedViewWrite, type SavedViews, type TableLayout } from '@halogenhq/core';
-import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type shownView } from '@halogenhq/core/table';
-import { router } from '@inertiajs/react';
+import {
+    activeView,
+    savedViewsUrl,
+    viewGroups,
+    viewQuery,
+    viewUrl,
+    writeSavedView,
+    type SavedViewNaming,
+    type shownView,
+} from '@halogenhq/core/table';
 import { BookmarkIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -45,8 +53,6 @@ type Props = {
     className?: string;
 };
 
-type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 'rename'; view: SavedView };
-
 // Lays the table out as the user's default view does when a visit without a query opens the list with it.
 export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 'url' | 'onLayout'>) {
     const layOut = useEffectEvent(() => {
@@ -71,7 +77,7 @@ export function SavedViewsMenu({
 }: Props) {
     const t = useTranslator();
     const visiting = useIsVisiting();
-    const [naming, setNaming] = useState<Naming>();
+    const [naming, setNaming] = useState<SavedViewNaming>();
     const [deleting, setDeleting] = useState<SavedView>();
     const selected = shown?.view;
     // The layout of a view that opens comes before its records.
@@ -85,7 +91,8 @@ export function SavedViewsMenu({
         if (view.state.layout) onLayout(view.state.layout);
     };
 
-    const change = (view: SavedView, body: SavedViewWrite) => write('patch', savedViewsUrl(base, view.id), body);
+    const change = (view: SavedView, body: SavedViewWrite) =>
+        writeSavedView('patch', savedViewsUrl(base, view.id), body);
 
     const groups = [
         { name: 'mine', label: t('table.views.mine'), views: mine },
@@ -196,7 +203,7 @@ export function SavedViewsMenu({
                     onSubmit={(body) =>
                         naming.kind === 'rename'
                             ? change(naming.view, { name: body.name })
-                            : write('post', savedViewsUrl(base), {
+                            : writeSavedView('post', savedViewsUrl(base), {
                                   ...body,
                                   ...(naming.kind === 'copy'
                                       ? { query: naming.view.state.query, layout: naming.view.state.layout }
@@ -212,14 +219,14 @@ export function SavedViewsMenu({
                 description={t('table.views.delete_dialog.description')}
                 submit={t('table.views.delete_dialog.confirm')}
                 danger
-                onConfirm={() => deleting && void write('delete', savedViewsUrl(base, deleting.id), {})}
+                onConfirm={() => deleting && void writeSavedView('delete', savedViewsUrl(base, deleting.id), {})}
             />
         </>
     );
 }
 
 type NameDialogProps = {
-    naming: Naming;
+    naming: SavedViewNaming;
     canShare: boolean;
     onClose: () => void;
     onSubmit: (body: SavedViewWrite) => Promise<Record<string, string> | undefined>;
@@ -318,22 +325,4 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
-}
-
-// A partial reload also keeps the server from opening the list with the user's default view.
-function write(method: 'post' | 'patch' | 'delete', url: string, data: SavedViewWrite) {
-    return new Promise<Record<string, string> | undefined>((resolve) => {
-        let failed: Record<string, string> | undefined;
-        router.visit(url, {
-            method,
-            data: { ...data, layout: data.layout && { ...data.layout } },
-            only: ['savedViews'],
-            preserveState: true,
-            preserveScroll: true,
-            onError: (errors) => {
-                failed = errors;
-            },
-            onFinish: () => resolve(failed),
-        });
-    });
 }

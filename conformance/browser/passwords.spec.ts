@@ -4,7 +4,7 @@
 // create page asks for no password.
 import type { Page } from '@playwright/test';
 
-import { expect, signIn, test } from './support';
+import { expect, saveForm, signIn, test } from './support';
 
 const password = (page: Page) => page.getByRole('textbox', { name: 'Password', exact: true });
 const confirmation = (page: Page) => page.getByLabel('Confirm password', { exact: true });
@@ -18,13 +18,8 @@ async function type(page: Page, value: string) {
 
 /** Saves the edit form, waits for the edit page it lands back on, and returns the JSON it sent. */
 async function save(page: Page) {
-    const edit = page.url().split('?')[0];
     const request = page.waitForRequest((request) => request.method() === 'PATCH');
-    const landed = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
-    );
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await landed;
+    await saveForm(page);
     return JSON.parse((await request).postData() ?? '{}');
 }
 
@@ -34,7 +29,7 @@ test("the staff form's password and its confirmation", async ({ page, browser, r
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Password Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`password-${run}@example.com`);
-    await expect(password(page), 'nobody types an invited colleague\'s password').toHaveCount(0);
+    await expect(password(page), "nobody types an invited colleague's password").toHaveCount(0);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit(\?|$)/);
     await page.getByRole('tab', { name: 'Security' }).click();

@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { countTone } from '@halogenhq/core';
 import { computed } from 'vue';
 import { SidebarMenuBadge, SidebarMenuSubButton, SidebarMenuSubItem } from '@/components/ui/sidebar';
 import { cn } from '@/lib/cn';
 import BadgeLabel from './badge-label.vue';
-import { countTone } from './count-tone';
 import NavLinkElement from './nav-link-element.vue';
 import type { NavLink } from './use-nav-links';
 

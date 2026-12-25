@@ -9,6 +9,7 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
+import type { PrimaryChoice } from '@halogenhq/core/action-items';
 import { createSelection } from '@halogenhq/core/table';
 import { router } from '@inertiajs/vue3';
 import { fireEvent, screen, within } from '@testing-library/vue';
@@ -17,12 +18,7 @@ import { cleanup, render, showPage } from '@/test/draw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import {
-    HeaderActions,
-    headerSlots,
-    ResourceHeaderActions,
-    type PrimaryChoice,
-} from '@/components/actions/header-actions';
+import { HeaderActions, ResourceHeaderActions } from '@/components/actions/header-actions';
 import FormActionsBar from '@/components/form/form-actions-bar.vue';
 import { PageActionsRegion, PageDockProvider, PageHeader } from '@/components/patterns/page-header';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
@@ -209,27 +205,6 @@ describe("A page header's actions (U8)", () => {
     const publish: Action = { name: 'publish', label: 'Publish', color: 'success', requiresConfirmation: false };
     const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
     const remove: Action = { name: 'delete', label: 'Delete', color: 'danger', requiresConfirmation: true };
-    const purge: Action = { name: 'purge', label: 'Purge', color: 'danger', requiresConfirmation: true };
-    const shown = () => true;
-
-    it('fills one primary action, sets the destructive ones apart and keeps the others in order', () => {
-        const items = [publish, remove, archive, edit, purge];
-        expect(headerSlots(items, shown, 'edit')).toEqual({
-            primary: publish,
-            rest: [archive, edit],
-            folded: [],
-            destructive: [remove, purge],
-        });
-        expect(headerSlots(items, shown, 'auto').primary).toBe(publish);
-        expect(headerSlots(items, shown, 'none')).toEqual({
-            primary: undefined,
-            rest: [publish, archive, edit],
-            folded: [],
-            destructive: [remove, purge],
-        });
-        expect(headerSlots(items, (action) => action !== publish, 'edit').primary).toBe(edit);
-        expect(headerSlots([archive, { ...publish, outlined: true }], shown, 'auto').primary).toBeUndefined();
-    });
 
     it("fills the View page's declared action in the primary, before Edit, and keeps Delete at the menu's end", async () => {
         const view = (actions: Action[]) =>

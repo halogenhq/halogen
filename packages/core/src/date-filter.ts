@@ -1,4 +1,5 @@
 import type { FilterValue } from './contract.gen';
+import type { MessageKey } from './i18n';
 
 // A date filter's value is `from..until`, and an end that the range leaves open is empty.
 export function dateRange(value: FilterValue | undefined): [string, string] {
@@ -70,3 +71,13 @@ export function presetRange(preset: DatePreset, today: string): [string, string]
             return [date(year, 1, 1), today];
     }
 }
+
+export const PRESET_LABELS: Record<DatePreset, MessageKey> = {
+    today: 'table.filters.date.today',
+    yesterday: 'table.filters.date.yesterday',
+    last_7_days: 'table.filters.date.last_7_days',
+    last_30_days: 'table.filters.date.last_30_days',
+    this_month: 'table.filters.date.this_month',
+    last_month: 'table.filters.date.last_month',
+    this_year: 'table.filters.date.this_year',
+};

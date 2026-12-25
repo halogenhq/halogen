@@ -23,8 +23,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 use serde_json::{Value, json};
 
-use crate::edit_of;
-use crate::support::{Masthead, Queries, anvil, draft, forge, names, pending_comment, staff};
+use crate::support::{Masthead, Queries, anvil, draft, edit_of, forge, names, pending_comment, staff};
 
 /// The Activity page as `member` sees it with the query `pairs`, whose brackets the URL encodes.
 async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) -> AssertableHalogenPage {

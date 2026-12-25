@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { ListAbilities } from '@halogenhq/core/list-fields';
     import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import CopyIcon from '@lucide/svelte/icons/copy';
@@ -6,7 +7,6 @@
     import ItemButton from '@/components/fields/item-button.svelte';
     import { useTranslator } from '@/lib/i18n';
     import DeleteItemButton from './delete-item-button.svelte';
-    import type { ListAbilities } from './edits.svelte';
 
     let {
         index,

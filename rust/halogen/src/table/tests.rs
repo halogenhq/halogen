@@ -8,6 +8,7 @@ use crate::action::ActionName;
 use crate::entries::tests::record;
 use crate::form::OPTIONS_LIMIT;
 use crate::model_column::fixtures::{Post, User};
+use crate::ready::ready;
 use crate::resource::{PageHeaders, TableQuery};
 use crate::schema::{Color, ColumnLayout, Icon};
 
@@ -432,14 +433,6 @@ fn a_nullable_bool_is_filtered_on_its_value() {
         table.spec.constraints(None, on([("featured", "0")])),
         [Constraint::Equals("featured", json!(false))]
     );
-}
-
-fn ready<T>(future: impl Future<Output = T>) -> T {
-    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    match std::pin::pin!(future).poll(&mut context) {
-        std::task::Poll::Ready(output) => output,
-        std::task::Poll::Pending => panic!("the future isn't ready"),
-    }
 }
 
 #[derive(Clone, serde::Serialize)]

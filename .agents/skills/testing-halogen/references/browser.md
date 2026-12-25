@@ -52,6 +52,7 @@ Import `test`, `expect` and the helpers from `support.ts`, and `words` and `fill
 - **Selectors.** `getByRole`, `getByLabel` and `getByText` first, then the public `data-halogen-*` hooks that the contract has.
 - **Words.** `words(locale)` reads Halogen's messages as the Forge shows them in a locale, its translation over Halogen's English, and `fill` puts values in a message's `:name` places. A scenario in Vietnamese names its controls through them.
 - **Shared finders.** `navigation`, `toast`, `records`, `columnHeaders`, `cards` and `audit`. The assistant's are `openAssistant`, `ask` and `answers`, and `closing` and `closingPattern` read an answer's words from the Forge's script.
+- **Shared steps.** `staffPage` opens the dashboard in a browser of a role's own, `filePending` files a comment, `saveForm` saves an edit form, `chooseLanguage` switches the profile's language, and `nextLink` waits for an emailed link.
 - **Data.** A scenario creates what it changes, with the `run` fixture in its name, counts the rows that it observes, and restores a seeded record that it edits. The scenarios run one at a time on one seed. One that changes the seed for good, with no way back that the magazine has, goes in the teardown.
 - **Errors.** The `errors` fixture fails the test on any console error, uncaught exception or request to a Vite dev server, unless `errors.allow(pattern)` names the one that the test causes.
 - **The network.** The `tiles` fixture answers the map's tiles with a blank one in every context, so no scenario leaves the machine.

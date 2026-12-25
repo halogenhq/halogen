@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import type { ActionScene } from '@halogenhq/conformance/scene';
 import { recordTitle, recordUrl, type Action } from '@halogenhq/core';
+import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
+import type { ActionScene } from '@halogenhq/conformance/scene';
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
-import { recordActionRun } from '@/components/actions/record-actions';
 import AppLayout from '@/layouts/app-layout.vue';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import { allowed } from './scene-page';
 
 // Clicks the trigger of `open`, as its modal opens. The page grows to hold the modal, which the document's height
@@ -29,7 +30,7 @@ function run(action: Action, trigger: HTMLElement | null) {
     if (!record) return resourceActions.run(action, trigger);
     const shared = { items: actions, states: states.value, resource, record, resourceUrl: base.value };
     const url = recordUrl(base.value, resource, record);
-    recordActionRun({ ...shared, recordUrl: url, runner: running.value }, t).run(action, trigger);
+    recordActionRun({ ...shared, recordUrl: url, runner: running.value }, t, toast).run(action, trigger);
 }
 
 const layout = computed(() => {

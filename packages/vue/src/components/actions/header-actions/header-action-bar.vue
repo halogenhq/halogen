@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Action, ActionItem, RecordActionState } from '@halogenhq/core';
+import { dangerOnly, groupKey, headerSlots, type PrimaryChoice } from '@halogenhq/core/action-items';
 import { computed, useTemplateRef, type HTMLAttributes } from 'vue';
 import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -7,7 +8,7 @@ import { useFoldsActions, useIsPageHeader } from '@/components/patterns/page-hea
 import { Toolbar } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useTranslator } from '@/lib/i18n';
-import { dangerOnly, groupKey, headerSlots, type PrimaryChoice, type States } from './slots';
+import type { States } from './slots';
 
 const {
     items: given,

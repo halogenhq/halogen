@@ -12,22 +12,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
-
-/// The application as it runs with Reverb.
-fn with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
-        .create()
-}
+use crate::support::{forge, staff, with_reverb};
 
 /// The answer of The Forge's endpoint, under the panel, to `user`'s subscription to the private
 /// channel `channel`.

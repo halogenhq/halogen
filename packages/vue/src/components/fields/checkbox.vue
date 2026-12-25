@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { errorId, type Checkbox } from '@halogenhq/core';
-import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
+import { hasHelperText, hasHint } from '@halogenhq/core/form-control';
+import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';

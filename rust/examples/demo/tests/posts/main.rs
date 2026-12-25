@@ -48,15 +48,3 @@ mod view;
 mod website;
 mod widgets;
 mod write_events;
-
-use app::models::Post;
-use halogen::testing::FormData;
-
-/// The post form's input for an edit of `post`, which carries the values the form requires:
-/// the title is required, and so are the excerpt of a ready post and the rights to a cover.
-fn edit_of(post: &Post) -> FormData<Post> {
-    FormData::new()
-        .set(Post::title, post.title.as_str())
-        .set(Post::excerpt, post.excerpt.clone())
-        .set(Post::cover_licensed, post.cover_licensed)
-}

@@ -1,10 +1,9 @@
 <script lang="ts">
-    import type { RenderHook as Hook, RenderHookComponent } from '@halogenhq/core';
+    import { renderHookClass, type RenderHook as Hook, type RenderHookComponent } from '@halogenhq/core';
     import { usePage, WhenVisible } from '@inertiajs/svelte';
     import HostComponent from '@/components/host-component.svelte';
     import { cn } from '@/lib/cn';
     import { useRenderHook } from './hooks.svelte';
-    import { PLACES } from './places';
 
     // A component whose props each visit computes for the user on the page waits for the optional shared prop
     // `renderHookProps`, which the page asks for once the component scrolls into view.
@@ -18,7 +17,7 @@
     } = $props();
     const page = usePage<{ renderHookProps?: Record<string, unknown> | null }>();
     const items = useRenderHook(() => hook);
-    const place = $derived(PLACES[hook]);
+    const place = $derived(renderHookClass(hook));
 
     const bound = (props: unknown) => (recordKey === undefined ? { props } : { props, recordKey });
     const loaded = (key: string) => page.props.renderHookProps?.[key];

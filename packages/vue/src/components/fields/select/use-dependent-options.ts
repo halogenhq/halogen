@@ -1,8 +1,8 @@
 import type { SelectOption } from '@halogenhq/core';
+import { toKey } from '@halogenhq/core/choices';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/vue/async-options';
 import { computed, ref, watch, type ComputedRef } from 'vue';
-import { toKey } from '@/components/fields/select-parts';
 import { getJson } from '@/lib/http';
 
 // How long a dependent select waits for its parents' values to settle.

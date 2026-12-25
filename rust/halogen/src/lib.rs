@@ -86,6 +86,8 @@ mod placement;
 mod plugin;
 mod progress;
 mod public_file;
+#[cfg(test)]
+mod ready;
 pub mod records;
 mod redaction;
 pub mod relation_manager;

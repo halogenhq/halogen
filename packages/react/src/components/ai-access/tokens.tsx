@@ -8,10 +8,11 @@ import {
     type CreatedAccessToken,
     type NewAccessTokenOptions,
 } from '@halogenhq/core';
+import { grantText, scopeText } from '@halogenhq/core/ai-access';
 import { router, usePage } from '@inertiajs/react';
 import { CopyIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { grantText, scopeText, VISIT } from '@/components/ai-access/grants';
+import { VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
 import { RequiredMark } from '@/components/fields/field-label';

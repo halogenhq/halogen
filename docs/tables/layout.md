@@ -241,7 +241,7 @@ You may let some users read a table without changing it. Pass a policy ability t
 
 For these users, the table has no actions, selection checkboxes or [reordering](reordering.md). [Editable columns](editable-columns.md) still show their values, but nobody can change them. Halogen checks the ability on every request and answers a refused change with a `403`.
 
-The ability covers the table, not the record's own pages. If the edit page offers an action, the user may still run it there.:rust[ Halogen asks only your ability here, not the panel's authorization hooks.]:go[ Halogen asks only your ability here, not the panel's authorization hooks.]
+The ability covers the table, not the record's own pages. If the edit page offers an action, the user may still run it there. Halogen asks only your ability here, not the function that [answers before the policies](../users/authorization.md#answering-before-the-policies).
 
 ## Wording an empty table
 

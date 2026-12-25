@@ -1001,10 +1001,11 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::entries::tests::{ready, record};
+    use crate::entries::tests::record;
     use crate::entries::{Alignment, EntryRelation, Infolist};
     use crate::form::{FieldAccess, Form, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
+    use crate::ready::ready;
     use crate::rich_content::tests::Quote;
 
     fn schema<V, S>(entry: &TextEntry<Post, V, S>) -> Value {

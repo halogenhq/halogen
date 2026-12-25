@@ -14,6 +14,7 @@ import {
     type ActivityEntry,
     type ActivityRestorePreview,
 } from '@halogenhq/core';
+import { activityLabel, actorName } from '@halogenhq/core/activity';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { RotateCcwIcon } from '@lucide/vue';
 import { computed, ref, shallowRef } from 'vue';
@@ -25,7 +26,6 @@ import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import ActivityChanges from './activity-changes.vue';
-import { activityLabel, actorName } from './labels';
 
 const { entry } = defineProps<{ entry: ActivityEntry }>();
 const t = useTranslator();

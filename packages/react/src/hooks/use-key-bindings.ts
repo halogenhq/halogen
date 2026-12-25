@@ -10,10 +10,10 @@ import {
     type Action,
     type RecordActionState,
 } from '@halogenhq/core';
+import { actionLabel } from '@halogenhq/core/action-items';
 import { router } from '@inertiajs/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { actionLabel } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 

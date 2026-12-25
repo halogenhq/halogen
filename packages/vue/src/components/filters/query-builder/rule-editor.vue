@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { QueryConstraint } from '@halogenhq/core';
-import { newRule, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
+import { newRule, operatorWords, operatorsOf, valueKind, type Rule } from '@halogenhq/core/query-builder';
 import { XIcon } from '@lucide/vue';
 import { computed } from 'vue';
-import { operatorWords } from './operators';
 import OptionsValue from './options-value.vue';
 import WordSelect from './word-select.vue';
 import { Button } from '@/components/patterns/button';

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { errorId, fieldOptions, type CustomField, type CustomFieldProps, type FieldSnapshot } from '@halogenhq/core';
+import { controlProps } from '@halogenhq/core/form-control';
 import { fieldUpload } from '@halogenhq/core/upload';
 import { computed } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -8,7 +9,6 @@ import HostComponent from '@/components/host-component.vue';
 import { Field, FieldError } from '@/components/ui/field';
 import { usePanel } from '@/lib/panel-context';
 import type { FormContext } from './context';
-import { controlProps } from './control-props';
 
 // A host's control has no read-only state of its own, so a read-only field shows it disabled.
 const { component, field, context } = defineProps<{

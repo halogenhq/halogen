@@ -1,7 +1,8 @@
 <script lang="ts">
     import type { Action } from '@halogenhq/core';
+    import { actionLabel } from '@halogenhq/core/action-items';
     import { DisabledTrigger } from '@/components/actions/action-trigger';
-    import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+    import { ActionIcon } from '@/components/actions/builtin-actions';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
 

@@ -6,13 +6,22 @@ const TICKS = 5;
 </script>
 
 <script setup lang="ts">
+import {
+    AXIS,
+    LINE,
+    TICK_GAP,
+    extentOf,
+    niceTicks,
+    scaleOf,
+    shownTicks,
+    type Point,
+} from '@halogenhq/core/chart-layout';
 import { VisScatter, VisXYContainer } from '@unovis/vue';
 import { computed, shallowRef } from 'vue';
 import AxisLabel from './axis-label.vue';
 import type { Hover, Tip } from './hover';
 import HoverLayer from './hover-layer.vue';
 import type { SizedProps } from './props';
-import { AXIS, extentOf, LINE, niceTicks, scaleOf, shownTicks, TICK_GAP, type Point } from './scale';
 import { plotFrame } from './use-frame';
 import { useDirection, useTranslator } from '@/lib/i18n';
 

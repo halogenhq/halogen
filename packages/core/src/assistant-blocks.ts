@@ -1,4 +1,4 @@
-import type { ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import type { ConversationMessage, ToolMessagePart } from './contract.gen';
 
 type Block = { type: 'text'; text: string; streaming: boolean } | { type: 'steps'; calls: ToolMessagePart[] };
 
@@ -19,4 +19,13 @@ export function blocksOf({ parts }: ConversationMessage): Block[] {
         }
     }
     return blocks;
+}
+
+// The newest part of an answer that shows how it goes: its text as it comes, or a call that runs.
+export function showsProgress(message: ConversationMessage | undefined): boolean {
+    const part = message?.role === 'assistant' ? message.parts.at(-1) : undefined;
+    return (
+        (part?.type === 'text' && part.state === 'streaming') ||
+        (part?.type === 'dynamic-tool' && (part.state === 'input-available' || part.state === 'approval-responded'))
+    );
 }

@@ -1,8 +1,8 @@
 import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+import { toKey } from '@halogenhq/core/choices';
 import { balancedColumns, choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { toKey } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';

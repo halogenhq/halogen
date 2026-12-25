@@ -16,12 +16,13 @@ function isColumn(component: Component): component is Group {
 
 <script setup lang="ts">
 import { shownComponents, type LayoutComponent } from '@halogenhq/core';
+import { flexColumn, flexItem } from '@halogenhq/core/form-layout';
 import { gridColumns } from '@halogenhq/core/grid';
 import { listCount, mainColumn } from '@halogenhq/core/page-cards';
 import { computed } from 'vue';
 import SectionLayout from '@/components/fields/section.vue';
 import FieldsetLayout from '@/components/layouts/fieldset.vue';
-import { flexColumn, flexItem, FlexLayout } from '@/components/layouts/flex';
+import { FlexLayout } from '@/components/layouts/flex';
 import TabsLayout from '@/components/layouts/tabs.vue';
 import { cn } from '@/lib/cn';
 import { ContextSlot, type InfolistContext } from './context';

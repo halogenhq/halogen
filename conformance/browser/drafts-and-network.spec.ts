@@ -6,7 +6,7 @@
 // pending comment named for the run, and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, navigation, records, staff, test, toast } from './support';
+import { expect, filePending, navigation, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -24,7 +24,10 @@ async function createPost(page: Page, name: string) {
 }
 
 const discard = (page: Page) =>
-    page.getByRole('alertdialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard changes' }).click();
+    page
+        .getByRole('alertdialog', { name: 'Discard your changes?' })
+        .getByRole('button', { name: 'Discard changes' })
+        .click();
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
@@ -139,16 +142,7 @@ test('offline, the banner, a failed visit and a save that waits for the network'
 test('an editable cell and an action that the network drops roll back and say so', async ({ page, errors, run }) => {
     errors.allow(/ERR_FAILED/);
     const reader = `Dropped reader ${run}`;
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(reader);
-    await page.getByLabel('Author email', { exact: true }).fill(`dropped.${run}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Pending', exact: true }).click();
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
+    await filePending(page, reader, 'en');
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = records(page.getByRole('table', { name: 'Comments', exact: true })).filter({ hasText: reader });
     await expect(row).toContainText('Pending');

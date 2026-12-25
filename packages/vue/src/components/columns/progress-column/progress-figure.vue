@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { formatNumber } from '@halogenhq/core';
 import { progressBar, type ProgressFormat } from '@halogenhq/core/progress';
+import { isBlank } from '@halogenhq/core/table';
 import { Progress, ProgressValue } from '@ui-sdk/vue/progress';
 import { computed, type HTMLAttributes } from 'vue';
-import { Placeholder, isBlank } from '@/components/columns/placeholder';
+import { Placeholder } from '@/components/columns/placeholder';
 import { BarTrack } from '@/components/patterns/progress-bar';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';

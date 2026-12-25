@@ -39,10 +39,10 @@ const CONTROLS: Record<BuiltinControl['component'], Component> = {
 
 <script setup lang="ts">
 import { chosenOptionLabel, isPresented, type FieldSnapshot } from '@halogenhq/core';
+import { controlProps, showsReadOnly } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
 import { useFormSelector } from '@/lib/use-form-store';
 import type { FormContext } from './context';
-import { controlProps, showsReadOnly } from './control-props';
 
 const { component, field, context } = defineProps<{
     component: BuiltinControl;

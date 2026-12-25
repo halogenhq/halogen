@@ -1,8 +1,14 @@
-import { builtinName, hasOwnIcon, type Action, type ActionView, type RecordActionState } from '@halogenhq/core';
-import type { Translator } from '@halogenhq/core';
-import { actionLabel } from '@/components/actions/builtin-actions';
+import {
+    builtinName,
+    hasOwnIcon,
+    type Action,
+    type ActionView,
+    type RecordActionState,
+    type Translator,
+} from '@halogenhq/core';
+import { actionLabel, onRecord } from '@halogenhq/core/action-items';
 import type { ActionButtonProps } from '@/components/patterns/action-button.svelte';
-import { ICON_UNTIL, linkOf, onRecord, type LinkTarget } from './context';
+import { ICON_UNTIL, linkOf, type LinkTarget } from './context';
 
 export type ActionTriggerProps = {
     action: Action;

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { descriptionId, type FieldBase } from '@halogenhq/core';
+import { hasHelperText } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
 import { FieldDescription } from '@/components/ui/field';
 import CharacterCount from './character-count.vue';
-import { hasHelperText } from './context';
 import LabelSlot from './label-slot.vue';
 import NoteHtml from './note-html.vue';
 

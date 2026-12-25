@@ -78,12 +78,14 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./form-session`, `./form-layout`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, which of its layouts hide and what they count, its cards, grids, steps and reordering |
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./phone`, `./collaboration` | What one kind of field needs |
-| `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
+| `./form-control`, `./choices`, `./list-fields`, `./markdown-edit` | A control's props and the focus after an error, the options of a tree, a repeater's and a builder's items, the edits of a Markdown toolbar |
+| `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts, with the places of a card's columns in `./table` |
 | `./rich-editor` | The rich editor's extensions, tools, triggers and value, on TipTap |
 | `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
 | `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
+| `./action-items` | The actions that a header and a row show, their words, and a record's runs |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
 | `./assistant-context` | What a page offers to share with a message, which the shell's button, a form and a list's selection offer and the composer reads, out of the shell's entry |
@@ -91,8 +93,9 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and what the model wrote (`renderAnswer`) |
 | `./side-panel` | The handle that sizes the side panel |
 | `./codes` | The codes of a standard by the names that `Intl` gives them, for a select of codes and for a value that shows one |
-| `./chart`, `./chart-shape` | A chart's marks, height and formats, and the rows and series that its drawing gives its library, which load with the drawing |
-| `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./chart`, `./chart-shape`, `./chart-layout` | A chart's marks, height and formats, the rows and series that its drawing gives its library, and the scale and places of a drawing without one. The last two load with the drawing |
+| `./fit` | How many controls a row has room for |
+| `./formatted-value`, `./heading`, `./activity`, `./ai-access`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.

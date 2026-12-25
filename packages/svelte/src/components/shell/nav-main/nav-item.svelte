@@ -1,9 +1,9 @@
 <script lang="ts">
+    import { countTone } from '@halogenhq/core';
     import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub } from '@/components/ui/sidebar';
     import { cn } from '@/lib/cn';
     import BadgeDot from './badge-dot.svelte';
     import BadgeLabel from './badge-label.svelte';
-    import { countTone } from './count-tone';
     import NavChild from './nav-child.svelte';
     import NavIcon from './nav-icon.svelte';
     import NavLinkElement from './nav-link-element.svelte';

@@ -1,9 +1,8 @@
 import { colorClass, splitList, type TextEntry } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import { forValue, isBlank, valueText } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { forValue } from '@/components/columns/color';
-import { isBlank } from '@/components/columns/placeholder';
 import {
     FONT_FAMILIES,
     FONT_WEIGHTS,
@@ -11,7 +10,6 @@ import {
     lines,
     TEXT_SIZES,
     TextItem,
-    valueText,
     type TextFormat,
 } from '@/components/columns/text-column';
 import { Icon } from '@/components/icon';

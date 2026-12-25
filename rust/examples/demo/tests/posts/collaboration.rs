@@ -26,22 +26,7 @@ use yrs::{
     XmlTextPrelim, XmlTextRef,
 };
 
-use crate::support::{forge, staff};
-
-/// The application as it runs with Reverb, which relays the draft's updates.
-fn with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
-        .create()
-}
+use crate::support::{forge, staff, with_reverb};
 
 /// A contributor's post in review, with the editor who reviews it.
 async fn in_review() -> laravel::Result<(User, User, Post)> {

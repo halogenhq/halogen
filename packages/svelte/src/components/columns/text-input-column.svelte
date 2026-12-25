@@ -1,7 +1,8 @@
 <script lang="ts">
     import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
     import { readNumber } from '@halogenhq/core/number-input';
-    import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+    import type { CellWrite } from '@halogenhq/core/table';
+    import { CellControl, useCellWrite } from '@/components/columns/cell-write';
     import Icon from '@/components/icon.svelte';
     import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 

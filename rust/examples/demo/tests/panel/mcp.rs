@@ -5,8 +5,6 @@
 //! access that fails at boot.
 
 use std::collections::BTreeMap;
-use std::fmt::Debug;
-use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{Publish, PublishSelected};
 use app::admin::relation_managers::CommentsRelationManager;
@@ -24,12 +22,11 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::json;
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id};
-use tracing::{Dispatch, Subscriber};
-use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing::Dispatch;
+use tracing_subscriber::layer::SubscriberExt;
 
 use crate::boot_check::boot_report;
+use crate::support::spans::Spans;
 use crate::support::{forge, staff};
 
 #[laravel::test]
@@ -220,35 +217,6 @@ async fn calls_at_the_same_moment_never_pass_the_limit_together(app: Application
     .await?;
     assert_eq!(calls.iter().filter(|admitted| **admitted).count(), 119);
     Ok(())
-}
-
-/// A span's name, with its attributes as text.
-type Recorded = (String, BTreeMap<String, String>);
-
-/// The spans that open.
-#[derive(Clone, Default)]
-struct Spans(Arc<Mutex<Vec<Recorded>>>);
-
-impl<S: Subscriber> Layer<S> for Spans {
-    fn on_new_span(&self, attributes: &Attributes<'_>, _: &Id, _: Context<'_, S>) {
-        let mut fields = Fields::default();
-        attributes.record(&mut fields);
-        let name = attributes.metadata().name().to_owned();
-        self.0.lock().unwrap().push((name, fields.0));
-    }
-}
-
-#[derive(Default)]
-struct Fields(BTreeMap<String, String>);
-
-impl Visit for Fields {
-    fn record_str(&mut self, field: &Field, value: &str) {
-        self.0.insert(field.name().to_owned(), value.to_owned());
-    }
-
-    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
-        self.0.insert(field.name().to_owned(), format!("{value:?}"));
-    }
 }
 
 #[laravel::test]

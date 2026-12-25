@@ -1,22 +1,8 @@
 // Guests get the browser's language. A staff member's saved choice takes precedence on the same browser.
 // The editor switches to English and back after creating a comment in Vietnamese.
-import type { Page } from '@playwright/test';
-
-import { CHALLENGE, enterRecoveryCode, expect, test, toast } from './support';
+import { CHALLENGE, chooseLanguage, enterRecoveryCode, expect, test, toast } from './support';
 
 test.use({ locale: 'vi-VN' });
-
-/**
- * Chooses the editor's language on their profile and saves it with the Save button of the profile's language, `save`,
- * then waits for the profile to come back in the chosen one, whose Save button reads `saved`: a visit that started
- * before the save had answered would cancel it.
- */
-async function chooseLanguage(page: Page, language: string, save: string, saved: string) {
-    await page.goto('/admin/forge/profile');
-    await page.getByRole('radio', { name: language }).check();
-    await page.getByRole('button', { name: save, exact: true }).click();
-    await page.getByRole('button', { name: saved, exact: true }).waitFor();
-}
 
 test("a Vietnamese browser and the editor's language", async ({ page, browser, run }) => {
     const html = page.getByRole('document');

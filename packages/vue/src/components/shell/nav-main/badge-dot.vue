@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { NavigationBadge } from '@halogenhq/core';
+import { countTone, type NavigationBadge } from '@halogenhq/core';
 import { cn } from '@/lib/cn';
-import { countTone } from './count-tone';
 
 // The rail has no room for the count, so a dot in its tone stands for it. It is the rail's only cue, so it keeps the
 // text's shade, which holds 3:1 on the rail where the warning's solid doesn't.

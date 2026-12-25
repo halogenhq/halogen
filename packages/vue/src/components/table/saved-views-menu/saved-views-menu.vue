@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import type { SavedView, SavedViewWrite, SavedViews, TableLayout } from '@halogenhq/core';
-import { savedViewsUrl, viewGroups, viewQuery, viewUrl, type shownView } from '@halogenhq/core/table';
+import {
+    savedViewsUrl,
+    viewGroups,
+    viewQuery,
+    viewUrl,
+    writeSavedView,
+    type SavedViewNaming,
+    type shownView,
+} from '@halogenhq/core/table';
 import { BookmarkIcon, ChevronDownIcon } from '@lucide/vue';
 import { computed, ref, shallowRef, type HTMLAttributes } from 'vue';
 import ConfirmDialog from '@/components/confirm-dialog.vue';
@@ -21,7 +29,6 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
 import NameDialog from './name-dialog.vue';
-import { write, type Naming } from './naming';
 
 // A change waits for a write or a visit in flight, which it would interrupt.
 const {
@@ -47,7 +54,7 @@ const {
 const emit = defineEmits<{ apply: [url: string]; layout: [layout: TableLayout] }>();
 const t = useTranslator();
 const visiting = useIsVisiting();
-const naming = shallowRef<Naming>();
+const naming = shallowRef<SavedViewNaming>();
 const deleting = shallowRef<SavedView>();
 const isDeleting = ref(false);
 const selected = computed(() => shown?.view);
@@ -74,14 +81,14 @@ function apply(id: string | null) {
     emit('apply', viewUrl(base, view.state.query));
     if (view.state.layout) emit('layout', view.state.layout);
 }
-const change = (view: SavedView, body: SavedViewWrite) => write('patch', savedViewsUrl(base, view.id), body);
-function submit(named: Naming, body: SavedViewWrite) {
+const change = (view: SavedView, body: SavedViewWrite) => writeSavedView('patch', savedViewsUrl(base, view.id), body);
+function submit(named: SavedViewNaming, body: SavedViewWrite) {
     if (named.kind === 'rename') return change(named.view, { name: body.name });
     const state =
         named.kind === 'copy'
             ? { query: named.view.state.query, layout: named.view.state.layout }
             : { query: viewQuery(url), layout };
-    return write('post', savedViewsUrl(base), { ...body, ...state });
+    return writeSavedView('post', savedViewsUrl(base), { ...body, ...state });
 }
 function askDelete(view: SavedView) {
     deleting.value = view;
@@ -169,6 +176,6 @@ function askDelete(view: SavedView) {
         :description="t('table.views.delete_dialog.description')"
         :submit="t('table.views.delete_dialog.confirm')"
         danger
-        @confirm="deleting && write('delete', savedViewsUrl(base, deleting.id), {})"
+        @confirm="deleting && writeSavedView('delete', savedViewsUrl(base, deleting.id), {})"
     />
 </template>

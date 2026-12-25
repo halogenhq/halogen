@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isBlankText, type SavedViewWrite } from '@halogenhq/core';
+import type { SavedViewErrors, SavedViewNaming } from '@halogenhq/core/table';
 import { computed, ref, useId } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -10,7 +11,6 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/compo
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
-import type { Naming, WriteErrors } from './naming';
 
 // As the server validates it.
 const MAX_NAME_LENGTH = 255;
@@ -20,9 +20,9 @@ const {
     canShare,
     submit: send,
 } = defineProps<{
-    naming: Naming;
+    naming: SavedViewNaming;
     canShare: boolean;
-    submit: (body: SavedViewWrite) => Promise<WriteErrors>;
+    submit: (body: SavedViewWrite) => Promise<SavedViewErrors>;
 }>();
 const emit = defineEmits<{ closed: [] }>();
 const t = useTranslator();

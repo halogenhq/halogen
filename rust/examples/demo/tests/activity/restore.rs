@@ -9,8 +9,7 @@ use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{draft, forge, staff};
+use crate::support::{draft, edit_of, forge, staff};
 
 /// The timeline's entry that changed `field`, newest first.
 fn entry_changing<'a>(timeline: &'a AssertableHalogenPage<()>, field: &str) -> &'a Value {

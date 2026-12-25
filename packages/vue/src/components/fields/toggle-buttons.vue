@@ -6,11 +6,11 @@ const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm',
 
 <script setup lang="ts">
 import { errorId, type ToggleButtons } from '@halogenhq/core';
+import { toKey } from '@halogenhq/core/choices';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
-import { toKey } from '@/components/fields/select-parts';
 import ToggleOption from '@/components/fields/toggle-option.vue';
 import { useParts } from '@/components/fields/use-parts';
 import { FieldError, FieldSet } from '@/components/ui/field';

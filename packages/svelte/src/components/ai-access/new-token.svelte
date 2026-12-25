@@ -7,6 +7,7 @@
         type CreatedAccessToken,
         type NewAccessTokenOptions,
     } from '@halogenhq/core';
+    import { scopeText } from '@halogenhq/core/ai-access';
     import { router } from '@inertiajs/svelte';
     import { untrack } from 'svelte';
     import { RequiredMark } from '@/components/fields/field-label';
@@ -29,7 +30,6 @@
     import { useTranslator } from '@/lib/i18n';
     import { toast } from '@/lib/toast';
     import CreatedToken from './created-token.svelte';
-    import { scopeText } from './grants';
 
     // The answer alone holds the token, which the modal shows once. A user who hasn't confirmed it's them recently goes
     // to the confirm page, which returns here with the modal open again.

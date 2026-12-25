@@ -345,6 +345,8 @@ mod tests {
 
     use super::*;
 
+    use crate::ready::ready;
+
     fn hook(hook: RenderHook) -> RegisteredHook<()> {
         RegisteredHook {
             item: schema::RenderHookComponent {
@@ -361,14 +363,6 @@ mod tests {
         }
     }
 
-    fn block_on<T>(future: impl Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
-
     #[test]
     fn guests_get_only_the_hooks_of_the_document_and_the_guest_pages() {
         let hooks = [
@@ -380,7 +374,7 @@ mod tests {
         ];
         let slugs = BTreeMap::new();
         let hooks_of = |member: Option<&()>| {
-            block_on(visible(&hooks, &slugs, member))
+            ready(visible(&hooks, &slugs, member))
                 .unwrap()
                 .into_iter()
                 .map(|item| item.hook)
@@ -404,7 +398,7 @@ mod tests {
         let mut scoped = hook(RenderHook::PageHeaderHeadingAfter);
         scoped.resources = vec![TypeId::of::<Posts>(), TypeId::of::<Tags>()];
         let slugs = BTreeMap::from([(TypeId::of::<Posts>(), "posts".to_owned())]);
-        let shown = block_on(visible(std::slice::from_ref(&scoped), &slugs, Some(&()))).unwrap();
+        let shown = ready(visible(std::slice::from_ref(&scoped), &slugs, Some(&()))).unwrap();
         assert_eq!(shown[0].resources, ["posts"]);
     }
 
@@ -417,10 +411,10 @@ mod tests {
         assert!(has_lazy_props(&hooks));
         let slugs = BTreeMap::new();
         assert_eq!(
-            block_on(props_on(&hooks, &slugs, &(), &HookPage::default())).unwrap(),
+            ready(props_on(&hooks, &slugs, &(), &HookPage::default())).unwrap(),
             BTreeMap::from([("0".to_owned(), json!({ "count": 3 }))])
         );
-        assert_eq!(block_on(visible(&hooks, &slugs, None)).unwrap().len(), 1);
+        assert_eq!(ready(visible(&hooks, &slugs, None)).unwrap().len(), 1);
     }
 
     #[test]
@@ -434,7 +428,7 @@ mod tests {
         }));
         let hooks = [banner];
         let slugs = BTreeMap::from([(TypeId::of::<Posts>(), "posts".to_owned())]);
-        let props_on_page = |page: HookPage| block_on(props_on(&hooks, &slugs, &(), &page)).unwrap();
+        let props_on_page = |page: HookPage| ready(props_on(&hooks, &slugs, &(), &page)).unwrap();
         assert_eq!(
             props_on_page(HookPage::record("posts", json!(42))),
             BTreeMap::from([("0".to_owned(), json!({ "post": 42 }))])

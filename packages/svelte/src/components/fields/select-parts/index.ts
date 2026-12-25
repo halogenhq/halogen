@@ -1,14 +1,4 @@
-export {
-    isLocked,
-    labelOf,
-    listData,
-    toKey,
-    toKeys,
-    toList,
-    type Choice,
-    type ListProps,
-    type SingleProps,
-} from './choice';
+export { isLocked, labelOf, listData, type Choice, type ListProps, type SingleProps } from './choice';
 export { default as Chips } from './choice-chips.svelte';
 export { default as ChosenValue } from './chosen-value.svelte';
 export { default as ClearButton } from './clear-button.svelte';

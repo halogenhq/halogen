@@ -3,30 +3,14 @@
 // works in Vietnamese. The test files two pending comments from readers named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, records, signIn, test, toast } from './support';
+import { expect, filePending, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
 
-/** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
-async function filePending(page: Page, name: string) {
-    await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
-    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
-    await page
-        .getByLabel('Email người bình luận', { exact: true })
-        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
-    await page.getByRole('option', { name: 'Đang chờ', exact: true }).click();
-    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
-}
-
 test('a moderator approves the selected comments, then undoes it from the toast', async ({ page, run }) => {
     await signIn(page, 'moderator');
-    await filePending(page, `Undo reader one ${run}`);
-    await filePending(page, `Undo reader two ${run}`);
+    await filePending(page, `Undo reader one ${run}`, 'vi');
+    await filePending(page, `Undo reader two ${run}`, 'vi');
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the Pending tab holds both comments').toHaveCount(2);
 

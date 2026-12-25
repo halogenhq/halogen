@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { Column } from '@halogenhq/core';
+import { WITHOUT_TEXT, cardPlaces, cellDescription, hasSwatch, isDateColumn, showsMark } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { cellDescription } from '@/components/columns/text-column';
 import { ActionsCell, useRows, type RowState } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import CardCell from './card-cell.vue';
 import DescriptionCell from './description-cell.vue';
-import { hasSwatch, isDate, placesOf, showsMark, WITHOUT_TEXT } from './places';
 
 // Its margins are the gaps, whose last one the list's own margin takes back.
 const FACT = 'me-3 my-0.5 inline-flex max-w-[calc(100%-var(--spacing)*3)] min-w-0 gap-1';
@@ -19,7 +18,7 @@ const { columns, linkColumn, state, isBrief } = defineProps<{
 }>();
 const rows = useRows();
 const record = computed(() => state.record);
-const places = computed(() => placesOf(columns, linkColumn, rows.linkColumns, record.value));
+const places = computed(() => cardPlaces(columns, linkColumn, rows.linkColumns, record.value));
 const under = computed(() => places.value.title && cellDescription(places.value.title, record.value));
 // A swatch is a mark for the eye to run down a list, so its column leads the line under the title. Without such a line it
 // stays with the facts.
@@ -121,7 +120,7 @@ const facts = computed(() => places.value.meta.filter((column) => column !== lea
                     </dt>
                     <!-- The value cuts its own text, so a tooltip's trigger in it keeps its hit area. -->
                     <dd :data-column="column.name" class="flex min-w-0">
-                        <CardCell :column="column" :record="record" :truncate="!isDate(column)" />
+                        <CardCell :column="column" :record="record" :truncate="!isDateColumn(column)" />
                     </dd>
                 </div>
             </dl>

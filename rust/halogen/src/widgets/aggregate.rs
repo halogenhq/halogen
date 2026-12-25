@@ -1604,13 +1604,7 @@ mod tests {
 
     use super::*;
 
-    fn ready<T>(future: impl Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
+    use crate::ready::ready;
 
     struct GiftCard;
 

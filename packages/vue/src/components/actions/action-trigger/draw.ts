@@ -1,9 +1,15 @@
-import { builtinName, hasOwnIcon, type Action, type ActionView, type RecordActionState } from '@halogenhq/core';
-import type { Translator } from '@halogenhq/core';
+import {
+    builtinName,
+    hasOwnIcon,
+    type Action,
+    type ActionView,
+    type RecordActionState,
+    type Translator,
+} from '@halogenhq/core';
+import { actionLabel, onRecord } from '@halogenhq/core/action-items';
 import type { Component } from 'vue';
-import { actionLabel } from '@/components/actions/builtin-actions';
 import type { ActionButtonProps } from '@/components/patterns/action-button.vue';
-import { ICON_UNTIL, linkOf, onRecord } from './context';
+import { ICON_UNTIL, linkOf } from './context';
 
 export interface ActionTriggerProps {
     action: Action;

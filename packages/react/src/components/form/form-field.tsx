@@ -1,14 +1,9 @@
 import {
-    changeField,
     chosenOptionLabel,
-    descriptionId,
     errorId,
     fieldOptions,
-    hintId,
     isBuiltin,
-    isDisabled,
     isPresented,
-    leaveField,
     siblingChoices,
     unreachable,
     type Component,
@@ -31,13 +26,13 @@ import {
     type SelectOption,
     type UploadTarget,
 } from '@halogenhq/core';
+import { controlProps, isControlDisabled, onPage, showsReadOnly } from '@halogenhq/core/form-control';
 import type { PerSize } from '@halogenhq/core/grid';
 import { fieldUpload } from '@halogenhq/core/upload';
-import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
-import { FieldHeading, FieldHelperText, hasHelperText, hasHint, useLabelInside } from '@/components/fields/field-label';
+import { FieldHeading, FieldHelperText, useLabelInside } from '@/components/fields/field-label';
 import * as textInput from '@/components/fields/text-input';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
@@ -455,76 +450,9 @@ export function HostField({
     );
 }
 
-function controlProps(
-    component: FormField,
-    { value, state, error }: FieldSnapshot,
-    { store, operation, idPrefix = '' }: FormContext,
-    disablesReadOnly: boolean,
-) {
-    const id = idPrefix + component.name;
-    return {
-        value,
-        onChange: (next: FormDataConvertible) => changeField(store, component, next),
-        onBlur: () => leaveField(store, component, operation),
-        id,
-        ariaDescribedBy:
-            [hasHelperText(component) && descriptionId(id), hasHint(component) && hintId(id), error && errorId(id)]
-                .filter(Boolean)
-                .join(' ') || undefined,
-        error,
-        disabled: isControlDisabled(component, state, operation, disablesReadOnly),
-    };
-}
-
-// The View page shows the form read-only, and a read-only field is disabled too when its control `disablesReadOnly`.
-function isControlDisabled(
-    component: FormField,
-    state: FieldState,
-    operation: Operation,
-    disablesReadOnly: boolean,
-): boolean {
-    return (
-        operation === 'view' ||
-        state.hidden ||
-        state.disabled ||
-        isDisabled(component, operation) ||
-        (!!component.readOnly && disablesReadOnly)
-    );
-}
-
 // Core's `inline-label` puts the label beside the control once the field's grid is `sm` wide.
 export function inlineLabel(component: FormField, context: FormContext) {
     return component.inlineLabel || context.inlineLabel ? 'inline-label' : undefined;
-}
-
-// `required` when `requiredOn` names the page or `requiredWhen` holds.
-export function onPage<C extends FormField>(component: C, operation: Operation, requiredWhen: boolean): C {
-    const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
-    return required === component.required ? component : { ...component, required };
-}
-
-// Whether the field's control shows a read-only value itself, as a text input does.
-function showsReadOnly(component: FieldComponent) {
-    switch (component.component) {
-        case 'TextInput':
-        case 'Textarea':
-        case 'Select':
-        case 'DateTimePicker':
-        case 'TimePicker':
-        case 'ColorPicker':
-        case 'PhoneInput':
-        case 'OneTimeCodeInput':
-        case 'TagsInput':
-        case 'KeyValue':
-        case 'FileUpload':
-        case 'RichEditor':
-        case 'MarkdownEditor':
-        case 'CodeEditor':
-        case 'Slider':
-            return true;
-        default:
-            return false;
-    }
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {

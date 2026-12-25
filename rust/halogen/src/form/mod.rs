@@ -569,9 +569,6 @@ tuples!(tuple_components);
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::time::civil;
     use laravel::validation::Rule;
     use serde_json::{Value, json};
@@ -580,15 +577,8 @@ mod tests {
     use crate::Icon;
     use crate::entries::TextEntry;
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
     use crate::resource::ErasedRecord;
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
-    }
 
     fn object(value: Value) -> Map<String, Value> {
         let Value::Object(map) = value else { unreachable!() };

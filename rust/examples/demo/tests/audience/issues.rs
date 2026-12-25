@@ -29,7 +29,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 
-use crate::support::{anvil, draft, forge, staff};
+use crate::support::{anvil, draft, error_names, forge, staff};
 
 fn heading(content: &str) -> IssueSection {
     IssueSection::Heading(HeadingBlock {
@@ -57,14 +57,6 @@ fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
         .acting_as_past_challenge(user)
         .precognitive()
         .header("precognition-validate-only", fields)
-}
-
-/// The names of the fields that a JSON response's errors name, in order.
-#[track_caller]
-fn error_names(response: &TestResponse) -> Vec<String> {
-    response.assert_status(422);
-    let errors = response.json()["errors"].clone();
-    errors.as_object().expect("the errors").keys().cloned().collect()
 }
 
 #[track_caller]

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { descriptionId, type FieldBase } from '@halogenhq/core';
+    import { hasHelperText } from '@halogenhq/core/form-control';
     import { FieldDescription } from '@/components/ui/field';
     import CharacterCount from './character-count.svelte';
-    import { hasHelperText } from './context';
     import LabelSlot from './label-slot.svelte';
     import NoteHtml from './note-html.svelte';
 

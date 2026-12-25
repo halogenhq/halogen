@@ -9,6 +9,7 @@ import {
     type FormStore,
     type SharedProps,
 } from '@halogenhq/core';
+import { hasHint } from '@halogenhq/core/form-control';
 import {
     getPasskey,
     isConditionalMediationAvailable,
@@ -17,7 +18,6 @@ import {
 import { Link, router, usePage } from '@inertiajs/react';
 import { FingerprintIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { hasHint } from '@/components/fields/field-label';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';

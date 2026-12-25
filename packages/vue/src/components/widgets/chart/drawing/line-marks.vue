@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import type { CartesianLayout, Size } from '@halogenhq/core/chart-layout';
 import type { ChartRow } from '@halogenhq/core/chart-shape';
 import { VisLine, VisXYContainer } from '@unovis/vue';
 import { computed } from 'vue';
-import type { CartesianLayout } from './cartesian-layout';
 import { CURVES, type Curve } from './curves';
-import type { Size } from './scale';
 import { usePointFrame } from './use-frame';
 
 const { rows, layout, size, rtl, marks } = defineProps<{

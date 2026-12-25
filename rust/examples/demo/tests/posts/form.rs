@@ -14,8 +14,7 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
-use crate::edit_of;
-use crate::support::{draft, forge, new_post, staff};
+use crate::support::{draft, edit_of, forge, new_post, staff};
 
 #[laravel::test]
 async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {

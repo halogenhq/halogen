@@ -227,7 +227,7 @@ mod tests {
         }
     }
 
-    // The default cobalt and The Forge's blue, as `go/branding_palette_test.go` derives them: solid, foreground,
+    // The default cobalt and The Forge's blue, as `go/internal/palette/palette_test.go` derives them: solid, foreground,
     // text, ring and chart, in light and dark mode.
     const SHADES: [(&str, [&str; 5], [&str; 5]); 2] = [
         (

@@ -6,7 +6,6 @@ import {
     type Action,
     type ActionGroup,
     type ContainerSize,
-    type RecordActionState,
 } from '@halogenhq/core';
 
 // A joined group's popups render beside it: its child rules would round the last popup as its last button
@@ -45,17 +44,6 @@ export const ICON_UNTIL: Record<ContainerSize, string> = {
     '6xl': '@6xl:hidden',
     '7xl': '@7xl:hidden',
 };
-
-export function onRecord(action: Action, state: RecordActionState | undefined): Action {
-    if (!state) return action;
-    return {
-        ...action,
-        label: state.label ?? action.label,
-        icon: state.icon ?? action.icon,
-        color: state.color ?? action.color,
-        badge: state.badge ?? action.badge,
-    };
-}
 
 // How an action links to its URL: through Inertia to a page of the panel, or else as a plain link.
 export type LinkTarget = { isPage: boolean; attributes: { href?: string; target?: '_blank'; rel?: string } };

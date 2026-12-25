@@ -10,8 +10,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, civil};
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{forge, new_post, staff};
+use crate::support::{edit_of, forge, new_post, staff};
 
 async fn create_page(app: &Application, user: &User) -> AssertableHalogenPage<PostResource> {
     let forge = forge().await.expect("The Forge");

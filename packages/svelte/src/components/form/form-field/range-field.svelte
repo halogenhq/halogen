@@ -7,13 +7,13 @@
 
 <script lang="ts">
     import { isBuiltin, type BuiltinComponent, type DateRangePicker } from '@halogenhq/core';
+    import { controlProps, onPage } from '@halogenhq/core/form-control';
     import { untrack } from 'svelte';
     import type { RangeEnd } from '@/components/fields/date-range-picker.svelte';
     import { RangeFieldPlaceholder } from '@/components/form/field-placeholder';
     import Suspense from '@/components/suspense.svelte';
     import { useFormField } from '@/lib/use-form-store.svelte';
     import type { FormContext } from './context';
-    import { controlProps, onPage } from './control-props';
 
     type Picker = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
 

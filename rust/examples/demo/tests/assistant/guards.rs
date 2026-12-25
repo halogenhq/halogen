@@ -1,7 +1,3 @@
-use std::collections::BTreeMap;
-use std::fmt::Debug;
-use std::sync::{Arc, Mutex};
-
 use app::models::{Comment, CommentStatus, Issue, Post, Role, User, Venue};
 use halogen::ai::Tool;
 use halogen::assistant::Assistant;
@@ -15,11 +11,10 @@ use laravel::http::{Method, client};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id};
-use tracing::{Dispatch, Subscriber};
-use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing::Dispatch;
+use tracing_subscriber::layer::SubscriberExt;
 
+use crate::support::spans::Spans;
 use crate::support::{anvil, draft, forge, pending_comment, staff};
 
 #[laravel::test]
@@ -467,35 +462,6 @@ async fn a_run_s_spans_hold_no_text(app: Application) -> laravel::Result<()> {
         );
     }
     Ok(())
-}
-
-/// A span's name with its attributes as text.
-type Span = (String, BTreeMap<String, String>);
-
-/// The spans that open.
-#[derive(Clone, Default)]
-struct Spans(Arc<Mutex<Vec<Span>>>);
-
-impl<S: Subscriber> Layer<S> for Spans {
-    fn on_new_span(&self, attributes: &Attributes<'_>, _: &Id, _: Context<'_, S>) {
-        let mut fields = Fields::default();
-        attributes.record(&mut fields);
-        let name = attributes.metadata().name().to_owned();
-        self.0.lock().unwrap().push((name, fields.0));
-    }
-}
-
-#[derive(Default)]
-struct Fields(BTreeMap<String, String>);
-
-impl Visit for Fields {
-    fn record_str(&mut self, field: &Field, value: &str) {
-        self.0.insert(field.name().to_owned(), value.to_owned());
-    }
-
-    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
-        self.0.insert(field.name().to_owned(), format!("{value:?}"));
-    }
 }
 
 fn without_a_provider() -> Application {

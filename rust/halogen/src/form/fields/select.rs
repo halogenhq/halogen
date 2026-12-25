@@ -1463,8 +1463,6 @@ pub(super) fn labelled<'a>(
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
     use laravel::db::Json;
@@ -1479,6 +1477,7 @@ mod tests {
     use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
+    use crate::ready::ready;
     use crate::resource::{Write, WriteKind};
     use crate::{HasLabel, HasOptions};
 
@@ -1671,14 +1670,6 @@ mod tests {
     #[should_panic(expected = "the default of the `tags` select isn't a value of its column")]
     fn a_list_default_is_a_list() {
         let _ = tags().default("rust");
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn errors<V: 'static, R: 'static>(select: Select<Post, V, R>, value: Value) -> Vec<String> {

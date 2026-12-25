@@ -1,3 +1,21 @@
+export { cellDescription, forValue, isBlank, valueText } from './cell-values';
+export { type CellEdit, type CellWrite, cellWrite } from './cell-write';
+export {
+    type ImageColumn,
+    type PlainColumn,
+    WITHOUT_TEXT,
+    cardImage,
+    cardPlaces,
+    factKind,
+    factTip,
+    firstColumn,
+    hasSwatch,
+    isControlColumn,
+    isDateColumn,
+    isPlainDate,
+    showsMark,
+} from './table-cards';
+export { type SavedViewErrors, type SavedViewNaming, writeSavedView } from './saved-views';
 export { savedViewsUrl, viewUrl, viewQuery, activeView, shownView, viewGroups, opensDefaultView } from './saved-views';
 export { type ListSession, type ListSessionOptions, createListSession, shownTab, carriedList } from './list-session';
 export { type RowTarget, rowTarget } from './record';

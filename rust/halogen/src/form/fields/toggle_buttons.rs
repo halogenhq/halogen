@@ -444,9 +444,6 @@ fn option_value<V: FormValue>(value: impl Serialize, multiple: bool) -> Option<V
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use laravel::db::Json;
     use laravel::validation::{Rule, ValidationError};
     use serde_json::{Map, json};
@@ -454,6 +451,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn status() -> ToggleButtons<Post, String> {
         ToggleButtons::new(Post::TITLE)
@@ -470,14 +468,6 @@ mod tests {
 
     fn schema<V: 'static>(buttons: ToggleButtons<Post, V>) -> Value {
         serde_json::to_value(buttons.spec.to_schema()).unwrap()
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     fn errors<V: 'static>(buttons: ToggleButtons<Post, V>, value: Value) -> Vec<String> {

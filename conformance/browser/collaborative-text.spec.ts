@@ -5,14 +5,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { translated } from './forge';
-import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
-
-/** A browser of its own, with the session of the seeded staff member who has `role`. */
-async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
-    await openDashboard(page);
-    return page;
-}
+import { expect, staffPage, test, toast } from './support';
 
 // Bao and Minh read the panel in Vietnamese.
 const content = (page: Page) => page.getByRole('textbox', { name: 'Nội dung' });
@@ -51,7 +44,9 @@ test('the writer and his editor type into one article and see each other', async
     await expect(content(minh).getByText('Bao Le'), "Minh sees Bao's caret, with his name").toBeVisible();
 
     // Minh puts his caret at the start of the article, its one paragraph, with a click before its first word.
-    await content(minh).getByRole('paragraph').click({ position: { x: 1, y: 4 } });
+    await content(minh)
+        .getByRole('paragraph')
+        .click({ position: { x: 1, y: 4 } });
     await minh.keyboard.type('Rule one: ');
     // Minh's caret, with his name and his role in Bao's language, stays after his words in Bao's editor.
     await expect(content(bao), "Minh's words reach Bao's editor").toContainText(

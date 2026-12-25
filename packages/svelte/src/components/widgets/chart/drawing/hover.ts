@@ -1,4 +1,4 @@
-import type { Point } from './scale';
+import type { Point } from '@halogenhq/core/chart-layout';
 
 // What the pointer or the keyboard is on, and where its tooltip points. `row` is the place of a category, a slice or a
 // point.

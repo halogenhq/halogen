@@ -27,11 +27,3 @@ export const LEGEND_ROW = 'flex-row flex-wrap items-center gap-x-4 gap-y-2 [&>le
 export const ASTERISK = '*';
 
 export const MARK = 'text-sm leading-none font-medium text-destructive';
-
-export function hasHelperText(component: FieldBase) {
-    return !!(component.helperText || component.helperTextHtml);
-}
-
-export function hasHint(component: FieldBase) {
-    return !!(component.hint || component.hintHtml || component.hintIcon);
-}

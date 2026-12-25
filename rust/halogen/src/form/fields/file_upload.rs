@@ -1841,6 +1841,7 @@ mod tests {
     use crate::action::InputField;
     use crate::form::{Form, FormComponentSpec, Operation, Repeater, TextInput};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn schema<V: 'static>(field: FileUpload<Post, V>) -> Value {
         serde_json::to_value(field.spec.to_schema()).unwrap()
@@ -2194,15 +2195,6 @@ mod tests {
         assert_eq!(paths(&json!("a.png")), BTreeSet::from(["a.png"]));
         assert_eq!(paths(&json!(["a.png", "b.png"])), BTreeSet::from(["a.png", "b.png"]));
         assert!(paths(&Value::Null).is_empty());
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = std::pin::pin!(future);
-        let waker = std::task::Waker::noop();
-        match future.as_mut().poll(&mut std::task::Context::from_waker(waker)) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future waited"),
-        }
     }
 
     #[test]

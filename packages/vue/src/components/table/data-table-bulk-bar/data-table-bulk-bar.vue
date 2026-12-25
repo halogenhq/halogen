@@ -11,6 +11,7 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
+import { actionLabel, isDestructive, linkedOnNone } from '@halogenhq/core/action-items';
 import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
 import { offerContext } from '@halogenhq/core/assistant-context';
 import {
@@ -26,8 +27,7 @@ import { computed, inject, watchPostEffect } from 'vue';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { actionLabel } from '@/components/actions/builtin-actions';
-import { isDestructive, linkedOnNone, useResourceActions } from '@/components/actions/header-actions';
+import { useResourceActions } from '@/components/actions/header-actions';
 import SelectionBar from '@/components/patterns/selection-bar.vue';
 import { Toolbar } from '@/components/patterns/toolbar';
 import { SELECTION_PLACE } from '@/components/table/selection-place';

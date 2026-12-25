@@ -21,10 +21,10 @@ import {
     type Records,
     type Resource,
 } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref, shallowRef, useId } from 'vue';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import { Button } from '@/components/patterns/button';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import PartSuspense from '@/components/suspense.vue';

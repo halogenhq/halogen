@@ -39,7 +39,6 @@ mod write_order;
 
 use app::models::Meetup;
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use serde_json::{Value, json};
 
 /// When the meetups of these tests start, as the date and time pickers send it.
@@ -68,12 +67,4 @@ fn input(title: &str, fields: Value) -> Value {
         input.as_object_mut().unwrap().extend(fields);
     }
     input
-}
-
-/// The names of the fields that a JSON response's errors name, in order.
-#[track_caller]
-fn error_names(response: &TestResponse) -> Vec<String> {
-    response.assert_status(422);
-    let errors = response.json()["errors"].clone();
-    errors.as_object().expect("the errors").keys().cloned().collect()
 }

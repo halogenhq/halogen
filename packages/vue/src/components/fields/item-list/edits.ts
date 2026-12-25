@@ -14,36 +14,6 @@ export type ListFieldProps<Name extends ListComponent['component']> = {
     disabled: boolean;
 };
 
-// By the list's options, its lock and whether it is full.
-export type ListAbilities = {
-    add: boolean;
-    delete: boolean;
-    reorder: boolean;
-    buttons: boolean;
-    clone: boolean;
-};
-
-export function listAbilities(
-    component: {
-        withoutAdding?: boolean;
-        withoutDeleting?: boolean;
-        withoutReordering?: boolean;
-        reorderableWithButtons?: boolean;
-        cloneable?: boolean;
-    },
-    disabled: boolean,
-    full: boolean,
-): ListAbilities {
-    const reorder = !disabled && !component.withoutReordering;
-    return {
-        add: !disabled && !component.withoutAdding && !full,
-        delete: !disabled && !component.withoutDeleting,
-        reorder,
-        buttons: reorder && !!component.reorderableWithButtons,
-        clone: !disabled && !!component.cloneable && !full,
-    };
-}
-
 export type ListEdits<T> = {
     move: (index: number, to: number) => void;
     // Answers the item's key.

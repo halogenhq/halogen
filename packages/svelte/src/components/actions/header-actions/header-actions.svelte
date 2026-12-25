@@ -7,16 +7,16 @@
         type Resource,
         type ResourceRecord,
     } from '@halogenhq/core';
+    import { recordActionRun, type PrimaryChoice } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { usePage } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
     import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
-    import { recordActionRun } from '@/components/actions/record-actions';
     import { useTranslator } from '@/lib/i18n';
+    import { toast } from '@/lib/toast';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { useActionKeyBindings } from '@/lib/use-action-key-bindings.svelte';
     import DockedActionBar from './docked-action-bar.svelte';
-    import type { PrimaryChoice } from './slots';
 
     // The page's address may name an action's modal as a deep link.
     let {
@@ -59,6 +59,7 @@
                 runner,
             },
             t,
+            toast,
         ),
     );
     useActionKeyBindings(

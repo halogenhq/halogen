@@ -1,6 +1,7 @@
-import { isBlankText, type FormValues, type Repeater, type Translator } from '@halogenhq/core';
+import type { FormValues } from '@halogenhq/core';
+import { itemHeading, itemLabel, type ListAbilities } from '@halogenhq/core/list-fields';
 import { computed } from 'vue';
-import { useItem, type ListAbilities, type ListEdits, type ListFieldProps } from '@/components/fields/item-list';
+import { useItem, type ListEdits, type ListFieldProps } from '@/components/fields/item-list';
 import { useTranslator } from '@/lib/i18n';
 import { useFormSelector } from '@/lib/use-form-store';
 import { useItemContext } from '@/lib/use-item-context';
@@ -23,8 +24,8 @@ export function useRow(props: Readonly<RowProps>) {
         () => props.component.name,
         () => props.index,
     );
-    const label = useFormSelector(item, (form) => itemLabelOf(form.values, props.component));
-    const heading = computed(() => headingOf(props.component, props.index, label.value, t));
+    const label = useFormSelector(item, (form) => itemLabel(form.values, props.component));
+    const heading = computed(() => itemHeading(props.component, props.index, label.value, t));
     const context = useItemContext(
         () => props.context,
         item,
@@ -34,15 +35,4 @@ export function useRow(props: Readonly<RowProps>) {
         }),
     );
     return { item, error, invalid, heading, context };
-}
-
-function itemLabelOf(item: FormValues, { itemLabel }: Repeater) {
-    const value = itemLabel ? item[itemLabel] : undefined;
-    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
-}
-
-// An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
-function headingOf({ itemNumbers }: Repeater, index: number, label: string | undefined, t: Translator) {
-    if (label === undefined) return t('forms.fields.repeater.item', { position: index + 1 });
-    return itemNumbers ? t('forms.fields.repeater.numbered', { position: index + 1, label }) : label;
 }

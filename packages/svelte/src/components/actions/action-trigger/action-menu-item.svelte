@@ -1,9 +1,10 @@
 <script lang="ts">
     import { colorClass, type Action, type RecordActionState } from '@halogenhq/core';
+    import { onRecord } from '@halogenhq/core/action-items';
     import { startsAction } from '@/components/actions/action-chunks';
     import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
     import { usePanel } from '@/lib/panel-context.svelte';
-    import { linkOf, onRecord } from './context';
+    import { linkOf } from './context';
     import LinkElement from './link-element.svelte';
     import MenuItemContent from './menu-item-content.svelte';
 

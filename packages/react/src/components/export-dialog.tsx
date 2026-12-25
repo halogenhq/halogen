@@ -7,11 +7,11 @@ import {
     type Records,
     type Resource,
 } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { chunks } from '@/components/actions/action-chunks';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';

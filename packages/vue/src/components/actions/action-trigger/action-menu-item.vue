@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { colorClass, type Action, type RecordActionState } from '@halogenhq/core';
+import { onRecord } from '@halogenhq/core/action-items';
 import { computed } from 'vue';
 import { startsAction } from '@/components/actions/action-chunks';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useIsPanelUrl } from '@/lib/use-is-panel-url';
-import { linkOf, onRecord } from './context';
+import { linkOf } from './context';
 import MenuItemContent from './menu-item-content.vue';
 
 const {

@@ -1,9 +1,10 @@
 import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
+import { headerSlots, linkedOnNone } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { HeaderActionBar, headerSlots, linkedOnNone } from '@/components/actions/header-actions';
+import { HeaderActionBar } from '@/components/actions/header-actions';
 import { usePageDock } from '@/components/patterns/page-header';
 import { useActionLink } from '@/hooks/use-action-link';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';

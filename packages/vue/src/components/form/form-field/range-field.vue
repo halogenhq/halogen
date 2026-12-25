@@ -7,13 +7,13 @@ const DateRangePickerField = lazyPart(chunks.DateRangePicker);
 
 <script setup lang="ts">
 import { isBuiltin, type BuiltinComponent, type DateRangePicker } from '@halogenhq/core';
+import { controlProps, onPage } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
 import type { RangeEnd } from '@/components/fields/date-range-picker.vue';
 import { RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import PartSuspense from '@/components/suspense.vue';
 import { useFormField } from '@/lib/use-form-store';
 import type { FormContext } from './context';
-import { controlProps, onPage } from './control-props';
 
 type Picker = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
 

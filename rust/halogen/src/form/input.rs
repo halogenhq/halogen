@@ -1288,27 +1288,17 @@ async fn step_patch<U: Send + Sync + 'static>(
 }
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use serde_json::json;
 
     use super::*;
     use crate::form::{Form, FormState, Step, TextInput, Wizard};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
     use crate::resource::WriteKind;
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
         FormInput::new(values, writable, &[])
-    }
-
-    fn ready<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waited"),
-        }
     }
 
     struct Editor;

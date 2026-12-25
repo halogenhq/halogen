@@ -1,4 +1,4 @@
-export { hasHelperText, hasHint, LABELS_INSIDE, LEGEND_ROW, useLabelInside } from './context';
+export { LABELS_INSIDE, LEGEND_ROW, useLabelInside } from './context';
 export { default as FieldHeading } from './field-heading.vue';
 export { default as FieldHelperText } from './field-helper-text.vue';
 export { default as InsideLabel } from './inside-label.vue';

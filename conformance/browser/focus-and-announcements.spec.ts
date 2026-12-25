@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { words } from './forge';
-import { answers, audit, cellsOf, closing, expect, navigation, records, staff, test } from './support';
+import { answers, audit, cellsOf, closing, expect, filePending, navigation, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -168,7 +168,6 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
 });
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
-
     // A draft offers Publish in its row, where the table has the room, a dialog with a field, which Escape closes back to its trigger.
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto('/admin/forge/posts?search=in%20practice');
@@ -289,7 +288,10 @@ test('the assistant takes the focus from its shortcut, closes from it, and reads
     await expect.poll(announced, 'the answer is read as it ends').toContain(answer);
     await expect(composer, 'the focus stays where the user put it').toBeFocused();
     const said = await announced();
-    expect(said.filter((text) => text === answer), 'the answer is read once, never a word at a time').toEqual([answer]);
+    expect(
+        said.filter((text) => text === answer),
+        'the answer is read once, never a word at a time',
+    ).toEqual([answer]);
     // UI SDK reads a message after 100 ms, in which a quick answer takes the place of the run's.
     expect(said.filter((text) => text === en['assistant.state.working']).length).toBeLessThanOrEqual(1);
 
@@ -343,16 +345,7 @@ test.describe('on a phone', () => {
     }) => {
         const [first, second] = [`First reader ${run}`, `Second reader ${run}`];
         for (const reader of [first, second]) {
-            await page.goto('/admin/forge/comments/create');
-            await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
-            await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-            await page.getByLabel('Author name', { exact: true }).fill(reader);
-            await page.getByLabel('Author email', { exact: true }).fill(`reader.${run}@example.net`);
-            await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
-            await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-            await page.getByRole('option', { name: 'Pending', exact: true }).click();
-            await page.getByRole('button', { name: 'Create', exact: true }).click();
-            await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
+            await filePending(page, reader, 'en');
         }
 
         await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);

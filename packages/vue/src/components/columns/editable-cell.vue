@@ -9,8 +9,8 @@ export type EditableColumn = Extract<
 
 <script setup lang="ts">
 import type { ResourceRecord } from '@halogenhq/core';
+import { cellWrite, type CellEdit } from '@halogenhq/core/table';
 import { computed } from 'vue';
-import { cellWrite, type CellEdit } from '@/components/columns/cell-write';
 import CheckboxColumnCell from '@/components/columns/checkbox-column.vue';
 import { SelectColumnCell } from '@/components/columns/select-column';
 import TextInputColumnCell from '@/components/columns/text-input-column.vue';

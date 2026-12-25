@@ -6,8 +6,6 @@
 // set-up, challenge and confirm pages.
 // The verification link comes from the emails that the `log` mailer writes to SERVER_LOG, as in auth-pages.spec.ts.
 // It adds a staff member whose email is unique to the run.
-import { readFileSync } from 'node:fs';
-
 import type { Page } from '@playwright/test';
 
 import {
@@ -17,6 +15,7 @@ import {
     enterRecoveryCode,
     expect,
     logInThroughForm,
+    nextLink,
     signIn,
     submitLogin,
     test,
@@ -24,16 +23,6 @@ import {
 } from './support';
 
 const SET_UP = '/admin/multi-factor-authentication/set-up';
-
-/** The newest link in the server's log that matches `pattern`, once one is there. */
-async function lastLink(pattern: RegExp) {
-    const links = () =>
-        [...readFileSync(process.env.SERVER_LOG!, 'utf8').replace(/\x1b\[[0-9;]*m/g, '').matchAll(pattern)].map(
-            (match) => match[0].replaceAll('&amp;', '&'),
-        );
-    await expect.poll(() => links().length, { message: 'a link in the server log' }).toBeGreaterThan(0);
-    return links().at(-1)!;
-}
 
 /** Logs `name` out through the user menu. */
 async function logOut(page: Page, name: string) {
@@ -54,11 +43,14 @@ async function confirmAsAdmin(page: Page) {
     await page.waitForURL('/admin/forge/profile');
 }
 
-test("a new editor sets their authenticator app up, then logs in with a code and a recovery code", async ({
+test('a new editor sets their authenticator app up, then logs in with a code and a recovery code', async ({
     page,
     browser,
     run,
+    errors,
 }) => {
+    // The login page asks for a passkey's options, which the session's lock refuses while a slow password check holds it.
+    errors.allow(/status of 423/);
     const email = `mfa-${run}@example.com`;
     const name = `Second Factor ${run}`;
 
@@ -87,8 +79,8 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await submitLogin(page, email, 'a-long-password');
     await page.waitForURL('/admin/verify-email');
     await page.getByRole('button', { name: 'Send again' }).click();
-    await toast(page, "New link sent").waitFor();
-    await page.goto(await lastLink(/https?:\/\/[^\s"'\\]+\/verify-email\/verify\?[^\s"'<\\]+/g));
+    await toast(page, 'New link sent').waitFor();
+    await page.goto(await nextLink(/https?:\/\/[^\s"'\\]+\/verify-email\/verify\?[^\s"'<\\]+/g));
     await page.waitForURL(SET_UP);
     await page.goto('/admin/forge/posts');
     await page.waitForURL(SET_UP);

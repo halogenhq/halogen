@@ -1,7 +1,6 @@
 <script lang="ts">
+    import { isBlank, valueText } from '@halogenhq/core/table';
     import CopyIcon from '@lucide/svelte/icons/copy';
-    import { isBlank } from '@/components/columns/placeholder';
-    import { valueText } from '@/components/columns/text-column';
     import { Button } from '@/components/patterns/button';
     import { copyText } from '@/lib/clipboard';
     import { useTranslator } from '@/lib/i18n';

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { RECORDS_CHANGED, type Component, type Filter, type FormStore } from '@halogenhq/core';
-import { http, router } from '@inertiajs/vue3';
-import { waitFor } from '@testing-library/vue';
+import { router } from '@inertiajs/vue3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { getJson, useJson } from '@/lib/http';
 import type { Presence } from '@/lib/use-field-focus';
 import { useFilterLabels } from '@/lib/use-filter-labels';
 import { useFormField, useFormStore } from '@/lib/use-form-store';
@@ -16,14 +14,6 @@ import { page } from '@/test/page';
 import { run } from '@/test/render';
 
 afterEach(() => void vi.restoreAllMocks());
-
-function client(request: (config: Parameters<ReturnType<typeof http.getClient>['request']>[0]) => Promise<unknown>) {
-    const mocked = vi.fn(request);
-    vi.spyOn(http, 'getClient').mockReturnValue({ request: mocked } as unknown as ReturnType<typeof http.getClient>);
-    return mocked;
-}
-
-const answer = (data: unknown) => Promise.resolve({ status: 200, data: JSON.stringify(data), headers: {} });
 
 describe('useFormStore', () => {
     it("keeps the session's values as its options change, and saves them", async () => {
@@ -120,56 +110,5 @@ describe('useNavigation', () => {
         expect(has.value).toBe(true);
         unmount();
         expect(has.value).toBe(false);
-    });
-});
-
-describe('getJson', () => {
-    it('reads the JSON of a GET', async () => {
-        const request = client(() => answer([{ value: '7', label: 'Ann' }]));
-        expect(await getJson('/admin/posts/fields/tags/options', { params: { search: 'an' } })).toEqual([
-            { value: '7', label: 'Ann' },
-        ]);
-        expect(request).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({
-                method: 'get',
-                url: '/admin/posts/fields/tags/options',
-                params: { search: 'an' },
-                headers: { Accept: 'application/json' },
-            }),
-        );
-    });
-});
-
-describe('useJson', () => {
-    it('reads the JSON of its URL and params, and aborts the read that a change replaces', async () => {
-        const signals: AbortSignal[] = [];
-        // The first record's read never answers, so only an abort ends it.
-        const request = client(({ params, signal }) => {
-            signals.push(signal as AbortSignal);
-            return params?.record === '1' ? new Promise<never>(() => {}) : answer({ record: params?.record });
-        });
-        const record = ref('1');
-        const { result } = run(() =>
-            useJson<{ record: string }>('/admin/categories/options', { params: () => ({ record: record.value }) }),
-        );
-        expect(result.loading.value).toBe(true);
-        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
-        record.value = '2';
-        await waitFor(() => expect(result.data.value).toEqual({ record: '2' }));
-        expect(result.loading.value).toBe(false);
-        expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
-    });
-
-    it('holds a failure, reads again on reload, and reads nothing without a URL', async () => {
-        let online = false;
-        const request = client(() => (online ? answer({ ok: true }) : Promise.reject(new Error('offline'))));
-        const { result } = run(() => useJson<{ ok: boolean }>('/admin/categories/news/record-view'));
-        await waitFor(() => expect(result.error.value).toBeInstanceOf(Error));
-        online = true;
-        result.reload();
-        await waitFor(() => expect(result.data.value).toEqual({ ok: true }));
-        expect(request).toHaveBeenCalledTimes(2);
-        const { result: idle } = run(() => useJson(null));
-        expect([idle.data.value, idle.loading.value]).toEqual([undefined, false]);
     });
 });

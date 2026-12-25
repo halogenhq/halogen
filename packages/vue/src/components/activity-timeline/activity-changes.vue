@@ -1,24 +1,9 @@
 <script lang="ts">
 import type { ActivityChange } from '@halogenhq/core';
-
-// In characters. A longer value shows behind a toggle.
-const LONG_TEXT = 120;
-
-function isLong(change: ActivityChange): boolean {
-    switch (change.component?.component) {
-        case 'Textarea':
-        case 'RichEditor':
-        case 'MarkdownEditor':
-        case 'CodeEditor':
-        case 'KeyValue':
-            return true;
-        default:
-            return [change.old, change.new].some((value) => typeof value === 'string' && value.length > LONG_TEXT);
-    }
-}
 </script>
 
 <script setup lang="ts">
+import { isLongChange } from '@halogenhq/core/activity';
 import { ArrowRightIcon, RotateCcwIcon } from '@lucide/vue';
 import type { HTMLAttributes } from 'vue';
 import { Button } from '@/components/patterns/button';
@@ -61,7 +46,7 @@ const t = useTranslator();
             </dt>
             <dd class="min-w-0">
                 <span v-if="change.masked" class="text-muted-foreground italic">{{ t('activity.changed') }}</span>
-                <Collapsible v-else-if="isLong(change)">
+                <Collapsible v-else-if="isLongChange(change)">
                     <CollapsibleTrigger>
                         <template #render="{ props, children }">
                             <Button variant="link" size="sm" class="h-auto p-0" v-bind="props">

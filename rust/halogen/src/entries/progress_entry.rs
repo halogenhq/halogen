@@ -140,9 +140,9 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::entries::tests::ready;
     use crate::entries::{Infolist, TextEntry};
     use crate::form::{Form, TextInput};
+    use crate::ready::ready;
     use crate::schema::{MAX_VALUES, Operation};
 
     #[derive(serde::Serialize)]

@@ -1,5 +1,5 @@
 import type { BuiltinColumn } from '@halogenhq/core';
-import { cellWrite, type CellEdit } from '@/components/columns/cell-write';
+import { cellWrite, type CellEdit } from '@halogenhq/core/table';
 import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { SelectColumnCell } from '@/components/columns/select-column';

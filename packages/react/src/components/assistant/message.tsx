@@ -1,11 +1,5 @@
-import {
-    type ApprovalsWrite,
-    type ConversationMessage,
-    type ToolApproval,
-    type ToolMessagePart,
-    type ToolSummary,
-} from '@halogenhq/core';
-import { argumentRows, stepLine, toolCall, undoTimeLeft } from '@halogenhq/core/assistant';
+import type { ApprovalsWrite, ConversationMessage, ToolApproval, ToolMessagePart, ToolSummary } from '@halogenhq/core';
+import { argumentRows, blocksOf, stepLine, toolCall, undoTimeLeft } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
@@ -43,27 +37,6 @@ type Props = {
     conversationsUrl: string;
     onAnswer: (answers: ApprovalsWrite['answers']) => void;
 };
-
-type Block = { type: 'text'; text: string; streaming: boolean } | { type: 'steps'; calls: ToolMessagePart[] };
-
-// The message's texts and its runs of calls, in order. A call that waits for an answer is in the card, not among the
-// steps, and one that shows a screen ends its run, so that the screen follows its line.
-function blocksOf({ parts }: ConversationMessage): Block[] {
-    const blocks: Block[] = [];
-    let open = false;
-    for (const part of parts) {
-        if (part.type === 'text' && part.text.trim() !== '') {
-            blocks.push({ type: 'text', text: part.text, streaming: part.state === 'streaming' });
-            open = false;
-        } else if (part.type === 'dynamic-tool' && part.state !== 'approval-requested') {
-            const last = blocks.at(-1);
-            if (open && last?.type === 'steps') last.calls.push(part);
-            else blocks.push({ type: 'steps', calls: [part] });
-            open = !(part.output && 'screen' in part.output);
-        }
-    }
-    return blocks;
-}
 
 // A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each
 // call, and one card for the proposals that wait. The card goes once it is answered, and the line that takes its place

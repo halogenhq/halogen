@@ -5,7 +5,6 @@ import {
     type Board,
     type BoardColumnRecords,
     type Column,
-    type Flash,
     type Records,
     type Resource,
     type TableQuery,
@@ -18,6 +17,7 @@ import {
     laneOf,
     leavesList,
     movedOrder,
+    tellLeft,
     withMovedCard,
     type BoardLane,
     type BoardMove,
@@ -282,16 +282,6 @@ export function DataTableBoard({
             )}
         </WithSnapshot>
     );
-}
-
-// The save's own toast says it in place of the record's name. One in the host's words stays as it is, beside another.
-function tellLeft(flash: Flash, label: string, body: string) {
-    const toasts = flash.toasts ?? [];
-    if (toasts.some(({ status }) => status === 'danger')) return;
-    const own = toasts.find((toast) => toast.body === label);
-    flash.toasts = own
-        ? toasts.map((toast) => (toast === own ? { ...own, body } : toast))
-        : [...toasts, { status: 'info', title: body }];
 }
 
 type LaneProps = Pick<Props, 'resource' | 'query' | 'loading' | 'onVisit'> & {

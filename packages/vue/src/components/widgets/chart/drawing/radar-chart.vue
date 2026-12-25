@@ -6,13 +6,13 @@ const COS_45 = Math.cos(Math.PI / 4);
 </script>
 
 <script setup lang="ts">
+import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, type Point } from '@halogenhq/core/chart-layout';
 import { radarRows, seriesKey } from '@halogenhq/core/chart-shape';
 import { computed, shallowRef } from 'vue';
 import AxisLabel from './axis-label.vue';
 import type { Hover, Tip } from './hover';
 import HoverLayer from './hover-layer.vue';
 import type { SizedProps } from './props';
-import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, type Point } from './scale';
 
 // The radar's rings and spokes, without the values along them.
 const { data, marks, format, size } = defineProps<SizedProps>();

@@ -7,13 +7,13 @@ const THINNEST = 0.04;
 </script>
 
 <script setup lang="ts">
+import { anchorBeside, onCircle, type Point } from '@halogenhq/core/chart-layout';
 import { chartSlices, type ChartSlice } from '@halogenhq/core/chart-shape';
 import { VisCircularBar, VisDonut, VisSingleContainer } from '@unovis/vue';
 import { computed, shallowRef } from 'vue';
 import type { Hover, Tip } from './hover';
 import HoverLayer from './hover-layer.vue';
 import type { SizedProps } from './props';
-import { anchorBeside, onCircle, type Point } from './scale';
 
 const { data, marks, format, size } = defineProps<SizedProps>();
 

@@ -1,24 +1,9 @@
 <script module lang="ts">
     import type { ActivityChange } from '@halogenhq/core';
-
-    // In characters. A longer value shows behind a toggle.
-    const LONG_TEXT = 120;
-
-    function isLong(change: ActivityChange): boolean {
-        switch (change.component?.component) {
-            case 'Textarea':
-            case 'RichEditor':
-            case 'MarkdownEditor':
-            case 'CodeEditor':
-            case 'KeyValue':
-                return true;
-            default:
-                return [change.old, change.new].some((value) => typeof value === 'string' && value.length > LONG_TEXT);
-        }
-    }
 </script>
 
 <script lang="ts">
+    import { isLongChange } from '@halogenhq/core/activity';
     import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
     import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
     import { Button } from '@/components/patterns/button';
@@ -74,7 +59,7 @@
                 <dd class="min-w-0">
                     {#if change.masked}
                         <span class="text-muted-foreground italic">{t('activity.changed')}</span>
-                    {:else if isLong(change)}
+                    {:else if isLongChange(change)}
                         <Collapsible>
                             <CollapsibleTrigger>
                                 {#snippet render({ props })}

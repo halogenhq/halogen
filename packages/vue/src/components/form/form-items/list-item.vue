@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { onPage } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
-import { inGroup, ListField, onPage, type FormContext, type ListComponent } from '@/components/form/form-field';
+import { inGroup, ListField, type FormContext, type ListComponent } from '@/components/form/form-field';
 import { useFormSelector } from '@/lib/use-form-store';
 import FieldBox from './field-box.vue';
 

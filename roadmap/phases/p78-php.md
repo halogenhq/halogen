@@ -1,6 +1,6 @@
 # P78: Halogen for Laravel PHP
 
-- **Status:** in progress. PHP is written on `main` and has no release: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' PHP halves (T78.45), the release (T78.53, T78.54), Vue and Svelte (T78.55), and what T78.1, T78.40 and T78.42 name.
+- **Status:** in progress. PHP is written on `main` and has no release: the package, its docs, and The Forge and Shop in PHP. No builder is on the known-missing list. Left are the plugins' PHP halves (T78.45), the release (T78.53, T78.54), and what T78.1, T78.40 and T78.42 name.
 - **Effort:** about 178 lane-days (estimate): PH0 8, PH1 16, PH2 14, PH3 12, PH4 14, PH5 13, PH6 13, PH7 13, PH8 12, PH9 12, PH10 14, PH11 12, PH12 18, PH13 4, PH14 3. P70 estimates 203 for the same scope in Go. PHP saves where Laravel PHP has the facility (Precognition, session blocking, maintenance mode, Passport, Socialite, the AI SDK, MCP, Spatie's packages) and pays for its declarations' checks (T78.3) and its per-request boot (T78.27).
 - **Source:** D85, D86 and D62; `roadmap/research/php-2026-12-21.md`; P69's suites; P70's spec, whose notes record each place where a port departs from Rust; the spec of each Rust phase that a wave ports; Laravel PHP's docs (`https://laravel.com/php/docs/<page>/full.md`) and the source in `vendor/` at the versions that `php/composer.json` resolves.
 - **Milestone:** Halogen for Laravel PHP
@@ -301,7 +301,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
-| T78.55 | **The Vue and Svelte renderers in PHP,** with P71 T71.8 and T71.10, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
+| T78.55 | **The Vue and Svelte renderers in PHP,** with P71 T71.8 and T71.10, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | done: with P71 |
 
 **T78.1 notes**
 - **The package:** `halogen/halogen` requires PHP `^8.4`, `laravel/framework` at the floor minor of the day and `inertiajs/inertia-laravel` `^3.8`. Development requires Orchestra Testbench 11, Pest 5, PHPStan 2 with Larastan 3 and Pint. Every version is the newest that D76 allows when the task starts.

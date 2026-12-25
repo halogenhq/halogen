@@ -4,7 +4,7 @@
 // bring them.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, hold, staff, test } from './support';
+import { expect, hold, staff, test, withPage } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -31,14 +31,7 @@ async function changeProps(page: Page, change: (props: Props) => void) {
                 return JSON.stringify(answer);
             };
             if (response.headers()['x-inertia']) return route.fulfill({ response, body: changed(text) });
-            return route.fulfill({
-                response,
-                body: text.replace(
-                    /(<script data-page="app"[^>]*>)([\s\S]*?)(<\/script>)/,
-                    (_, open: string, json: string, close: string) =>
-                        open + changed(json).replaceAll('<', '\\u003c') + close,
-                ),
-            });
+            return route.fulfill({ response, body: withPage(text, changed) });
         },
     );
 }

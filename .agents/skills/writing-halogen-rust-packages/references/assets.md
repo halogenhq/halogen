@@ -15,7 +15,7 @@ The host's files in `public/` that the panel's pages load get routes too: the th
 
 - **`PublicFile`** (`public_file.rs`) reads a file once, hashes it, and compresses it with Brotli for the first browser that asks. With `APP_DEBUG` it reads the file on every request and leaves the compression to the middleware.
 - A chunk is immutable at its own name, any other file at its `?id=` alone.
-- Two panels that load one file share its route (`routes_once` in `panel/provider.rs`), since a router refuses a second one.
+- Two panels that load one file share its route (`RoutedFiles` in `panel/provider.rs`), since a router refuses a second one.
 - A public file that no page names stays the framework's to serve.
 
 A locale's messages are a module that no file holds: `export default` and the messages as JSON, sorted by key, with the host's `Panel::translations` over Halogen's `en` (`Translator::module` in `i18n/mod.rs`).

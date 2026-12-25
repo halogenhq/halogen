@@ -5,10 +5,10 @@ import {
     type RecordActionState,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { isRowClick, type RowTarget, type Selection } from '@halogenhq/core/table';
+import type { RowSlots } from '@halogenhq/core/action-items';
+import { isRowClick, type CellEdit, type RowTarget, type Selection } from '@halogenhq/core/table';
 import { inject, type InjectionKey } from 'vue';
-import type { RecordRunProps, RowSlots } from '@/components/actions/record-actions';
-import type { CellEdit } from '@/components/columns/cell-write';
+import type { RecordRunProps } from '@/components/actions/record-actions';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
 // the row's actions, which read their record through `ROW` and what the rows share through `ROWS`.

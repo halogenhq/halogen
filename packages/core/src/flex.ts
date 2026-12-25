@@ -1,9 +1,9 @@
-import type { ContainerSize, Flex } from '@halogenhq/core';
+import type { ContainerSize, Flex } from './contract.gen';
 
 type From = ContainerSize | 'default';
 
 // Whole class names, so that Tailwind finds them.
-export const rows: Record<From, string> = {
+const rows: Record<From, string> = {
     default: 'flex-row items-start',
     xs: '@xs:flex-row @xs:items-start',
     sm: '@sm:flex-row @sm:items-start',
@@ -66,6 +66,10 @@ const columns: Record<From, string> = {
     '6xl': 'contents @6xl:flex @6xl:flex-col @6xl:gap-5',
     '7xl': 'contents @7xl:flex @7xl:flex-col @7xl:gap-5',
 };
+
+export function flexRow(flex: Flex) {
+    return rows[flex.from ?? 'default'];
+}
 
 // A component whose `grow` is `false` keeps the aside's width, and the others share the room that is left.
 export function flexItem(flex: Flex, component: { grow?: boolean | null }) {

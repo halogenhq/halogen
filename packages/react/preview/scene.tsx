@@ -15,7 +15,9 @@ import {
     type TableQuery,
     managerProp,
 } from '@halogenhq/core';
+import { recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
+import { withLazyStates } from '@halogenhq/core/table';
 import {
     isScene,
     sceneKind,
@@ -32,12 +34,10 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import messages from '@halogenhq/core/lang/en.json';
-import { withLazyStates } from '@halogenhq/core/table';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
-import { recordActionRun } from '@/components/actions/record-actions';
 import { DataTable } from '@/components/table/data-table';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { HostElement } from '@/components/host-element';
@@ -505,6 +505,7 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
                 runner,
             },
             t,
+            toast,
         ).run;
     const run = recordRun ?? resourceActions.run;
     const [height, setHeight] = useState(0);

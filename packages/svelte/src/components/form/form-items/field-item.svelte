@@ -1,7 +1,8 @@
 <script lang="ts">
     import { isCustomField, type CustomField } from '@halogenhq/core';
+    import { onPage } from '@halogenhq/core/form-control';
     import { untrack } from 'svelte';
-    import { BuiltinField, HostField, inGroup, onPage, type BuiltinControl } from '@/components/form/form-field';
+    import { BuiltinField, HostField, inGroup, type BuiltinControl } from '@/components/form/form-field';
     import { useFormField } from '@/lib/use-form-store.svelte';
     import FieldBox from './field-box.svelte';
     import type { ItemProps } from './props';

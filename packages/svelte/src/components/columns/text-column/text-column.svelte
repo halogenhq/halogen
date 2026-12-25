@@ -1,15 +1,14 @@
 <script lang="ts">
     import { cellState, splitList, type ResourceRecord, type TextColumn } from '@halogenhq/core';
-    import { awaitsLazyState } from '@halogenhq/core/table';
+    import { awaitsLazyState, isBlank, valueText } from '@halogenhq/core/table';
     import CopyIcon from '@lucide/svelte/icons/copy';
     import CellLink, { type CellLinkSnippet } from '@/components/columns/cell-link.svelte';
-    import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
+    import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
     import Icon from '@/components/icon.svelte';
     import { Button } from '@/components/patterns/button';
     import { copyText } from '@/lib/clipboard';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
-    import { valueText } from './text';
     import TextBlock from './text-block.svelte';
 
     let {

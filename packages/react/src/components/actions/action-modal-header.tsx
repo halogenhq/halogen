@@ -1,7 +1,6 @@
-import { colorClass, type Action, type ActionModal as RecordModal, type Translator } from '@halogenhq/core';
-import { postRun, type RunOptions } from '@halogenhq/core/action-run';
+import { colorClass, type Action, type Translator } from '@halogenhq/core';
+import { postRun } from '@halogenhq/core/action-run';
 import type { ActionModalProps } from '@/components/actions/action-modal';
-import { actionLabel } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -33,20 +32,6 @@ export function ModalIcon({ action }: { action: Action }) {
 // The line that the record's own description takes once it arrives.
 export function DescriptionSkeleton() {
     return <Skeleton aria-hidden="true" className="my-0.5 h-4 w-2/3" />;
-}
-
-// The record's wording wins over the action's, and the action's over the page's.
-export function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
-    const label = actionLabel(action, t, options.selection !== undefined);
-    return {
-        heading:
-            modal?.heading ??
-            action.modalHeading ??
-            options.heading ??
-            (options.record ? t('actions.modal.heading_record', { label, record: options.record }) : label),
-        description: modal?.description ?? action.modalDescription ?? options.description,
-        submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
-    };
 }
 
 // The page shows the outcome at once, so the modal closes as the run starts.

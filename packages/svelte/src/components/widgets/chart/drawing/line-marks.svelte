@@ -1,6 +1,6 @@
 <script lang="ts">
+    import type { CartesianLayout } from '@halogenhq/core/chart-layout';
     import { Spline } from 'layerchart/svg';
-    import type { CartesianLayout } from './cartesian-layout';
     import { CURVES, type Curve } from './curves';
     import type { Place } from './place';
 

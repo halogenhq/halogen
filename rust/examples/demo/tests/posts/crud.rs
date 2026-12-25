@@ -11,8 +11,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Map;
 
-use crate::edit_of;
-use crate::support::{Queries, draft, forge, staff};
+use crate::support::{Queries, draft, edit_of, forge, staff};
 
 #[laravel::test]
 async fn posts_are_created_through_the_model_hooks_and_events(app: Application) -> laravel::Result<()> {

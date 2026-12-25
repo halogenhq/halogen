@@ -1,16 +1,22 @@
-// The places of a chart's ticks and labels, by the rules of the React renderer's library, so that both renderers'
-// charts read the same. Unovis draws the marks over them.
+// The places of a chart's ticks and labels, for a renderer whose library leaves them to it, so that a chart reads the
+// same in every renderer.
 
 export type Size = { width: number; height: number };
+
 export type Point = { x: number; y: number };
+
 // In pixels, within the drawing.
 export type Plot = Size & { left: number; top: number };
+
 export type Tick = { value: number; text: string; at: number };
+
 export type Measure = (text: string) => number;
 
 // The height of a line of an axis's text.
 export const LINE = 18;
+
 export const TICK_GAP = 14;
+
 // The axis of the categories, or the values, under the plot.
 export const AXIS = 30;
 

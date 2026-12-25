@@ -6,9 +6,9 @@
 
 <script lang="ts">
     import { errorId, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+    import { toKey } from '@halogenhq/core/choices';
     import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import { toKey } from '@/components/fields/select-parts';
     import { FieldError, FieldSet } from '@/components/ui/field';
     import { ToggleGroup } from '@/components/ui/toggle-group';
     import { cn } from '@/lib/cn';

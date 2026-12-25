@@ -32,8 +32,7 @@ use laravel::{notification, queue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{forge, staff};
+use crate::support::{edit_of, forge, staff};
 
 #[laravel::test]
 async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {

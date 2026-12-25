@@ -6,9 +6,9 @@
 </script>
 
 <script lang="ts">
+    import { barPlaces, type CartesianLayout } from '@halogenhq/core/chart-layout';
     import type { CartesianShape } from '@halogenhq/core/chart-shape';
     import { Rect } from 'layerchart/svg';
-    import { barPlaces, type CartesianLayout } from './cartesian-layout';
 
     let {
         shape,

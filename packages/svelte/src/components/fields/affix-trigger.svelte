@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { FormAction, RecordActionState } from '@halogenhq/core';
-    import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+    import { actionLabel } from '@halogenhq/core/action-items';
+    import { ActionIcon } from '@/components/actions/builtin-actions';
     import { PendingLabel } from '@/components/patterns/button';
     import { InputGroupButton } from '@/components/ui/input-group';
     import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';

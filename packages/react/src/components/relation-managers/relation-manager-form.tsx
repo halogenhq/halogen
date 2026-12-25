@@ -18,12 +18,12 @@ import {
     modalWidth,
     focusFirstEmpty,
 } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
-import { recordHeading } from '@/components/actions/builtin-actions';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { hasWizard, MODAL_FOOTER, WizardActions } from '@/components/layouts/wizard-actions';

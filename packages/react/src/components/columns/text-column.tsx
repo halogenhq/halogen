@@ -4,27 +4,24 @@ import {
     trimEnd,
     cellState,
     colorClass,
-    type Column,
     type FontFamily,
     type FontWeight,
     formatNumber,
     limitWords,
     type Records,
-    type ResourceRecord,
     splitList,
     type TextColumn,
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
 import { codeName } from '@halogenhq/core/codes';
-import { formatDate } from '@halogenhq/core/formatted-date';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
-import { awaitsLazyState } from '@halogenhq/core/table';
+import { formatDate } from '@halogenhq/core/formatted-date';
+import { awaitsLazyState, forValue, isBlank, valueText } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';
 import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
-import { forValue } from '@/components/columns/color';
-import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
+import { LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
@@ -77,13 +74,6 @@ export const CELL_DESCRIPTION =
 
 // A table narrows a text that wraps to its longest word before it scrolls, so the text keeps a readable measure.
 const WRAPPED = 'whitespace-normal group-data-fluid/cell:min-w-64';
-
-// The muted line under a cell's value: the server's own for the record, or another of its fields.
-export function cellDescription(column: Column, record: ResourceRecord) {
-    const field = 'description' in column && typeof column.description === 'string' ? column.description : undefined;
-    const description = cellState(record, column.name)?.description ?? (field && record[field]);
-    return isBlank(description) ? undefined : valueText(description);
-}
 
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
@@ -444,10 +434,6 @@ function formatted(
         );
     }
     return <Cut text={valueText(item)} options={options} />;
-}
-
-export function valueText(value: unknown) {
-    return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
 function Cut({ text, options: { words, limit } }: { text: string; options: TextFormat }) {

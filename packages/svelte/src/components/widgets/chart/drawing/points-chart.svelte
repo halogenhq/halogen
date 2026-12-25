@@ -6,13 +6,22 @@
 </script>
 
 <script lang="ts">
+    import {
+        AXIS,
+        LINE,
+        TICK_GAP,
+        extentOf,
+        niceTicks,
+        scaleOf,
+        shownTicks,
+        type Point,
+    } from '@halogenhq/core/chart-layout';
     import { Circle } from 'layerchart/svg';
     import { useDirection, useTranslator } from '@/lib/i18n';
     import AxisLabel from './axis-label.svelte';
     import type { Hover, Tip } from './hover';
     import HoverLayer from './hover-layer.svelte';
     import type { SizedProps } from './props';
-    import { AXIS, extentOf, LINE, niceTicks, scaleOf, shownTicks, TICK_GAP, type Point } from './scale';
 
     // A scatter's and a bubble's points, a bubble's area as large as its size.
     let { data, name, marks, format, size, measure }: SizedProps = $props();

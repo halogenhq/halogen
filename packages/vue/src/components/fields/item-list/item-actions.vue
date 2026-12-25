@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import type { ListAbilities } from '@halogenhq/core/list-fields';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon } from '@lucide/vue';
 import ItemButton from '@/components/fields/item-button.vue';
 import { useTranslator } from '@/lib/i18n';
 import DeleteItemButton from './delete-item-button.vue';
-import type { ListAbilities } from './edits';
 
 // The slot comes before them, such as a block's Edit.
 defineProps<{ index: number; count: number; heading: string; can: ListAbilities; confirm: boolean }>();

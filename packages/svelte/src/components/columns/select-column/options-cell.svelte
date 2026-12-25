@@ -1,8 +1,9 @@
 <script lang="ts">
     import type { ResourceRecord, SelectColumn } from '@halogenhq/core';
+    import type { CellWrite } from '@halogenhq/core/table';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { SelectTrigger } from '@ui-sdk/svelte/select';
-    import { CellControl, useCellWrite, type CellWrite } from '@/components/columns/cell-write';
+    import { CellControl, useCellWrite } from '@/components/columns/cell-write';
     import { ComboboxEmpty } from '@/components/patterns/combobox-empty';
     import PopupSearch from '@/components/patterns/popup-search.svelte';
     import { Combobox, ComboboxContent, ComboboxItem, ComboboxList } from '@/components/ui/combobox';

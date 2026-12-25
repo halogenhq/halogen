@@ -1,5 +1,6 @@
 <script lang="ts">
     import { isBlankText, type SavedViewWrite } from '@halogenhq/core';
+    import type { SavedViewErrors, SavedViewNaming } from '@halogenhq/core/table';
     import { untrack } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -10,7 +11,6 @@
     import { Input } from '@/components/ui/input';
     import { useTranslator } from '@/lib/i18n';
     import { useIsVisiting } from '@/lib/writes';
-    import type { Naming, WriteErrors } from './naming';
 
     // As the server validates it.
     const MAX_NAME_LENGTH = 255;
@@ -21,9 +21,9 @@
         submit: send,
         onClosed,
     }: {
-        naming: Naming;
+        naming: SavedViewNaming;
         canShare: boolean;
-        submit: (body: SavedViewWrite) => Promise<WriteErrors>;
+        submit: (body: SavedViewWrite) => Promise<SavedViewErrors>;
         onClosed: () => void;
     } = $props();
 

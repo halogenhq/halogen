@@ -1,4 +1,5 @@
 import type { Color, NavigationBadge, NavigationGroup, NavigationItem, Panel, SubNavigationItem } from './contract.gen';
+import { colorClass } from './color-map';
 import type { BreadcrumbItem } from './types';
 
 // In the topbar, the sidebar opens over the page on a small screen alone.
@@ -82,4 +83,11 @@ export function recordCrumb(
     const isRecord =
         tabs.some((tab) => tab.url === href) && tabs.every(({ url }) => url === href || url.startsWith(`${href}/`));
     return isRecord ? crumb : undefined;
+}
+
+// A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
+// own, so that the primary marks only what is current.
+export function countTone(badge: NavigationBadge, own?: string): string | undefined {
+    const { color } = badge;
+    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : own;
 }

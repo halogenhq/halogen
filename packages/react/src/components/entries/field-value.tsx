@@ -11,8 +11,8 @@ import {
     type TextEntry,
 } from '@halogenhq/core';
 import { editorUrl } from '@halogenhq/core/rich-content';
+import { isBlank } from '@halogenhq/core/table';
 import { BrowserSuspense } from '@/components/suspense';
-import { isBlank } from '@/components/columns/placeholder';
 import type { TextFormat } from '@/components/columns/text-column';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';

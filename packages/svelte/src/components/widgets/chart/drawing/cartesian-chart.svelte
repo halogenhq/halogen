@@ -1,15 +1,14 @@
 <script lang="ts">
+    import { TICK_GAP, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
     import { cartesianShape, isListed } from '@halogenhq/core/chart-shape';
     import { useDirection, useTranslator } from '@/lib/i18n';
     import AreaMarks from './area-marks.svelte';
     import AxisLabel from './axis-label.svelte';
     import BarMarks from './bar-marks.svelte';
-    import { cartesianLayout, totalOf } from './cartesian-layout';
     import type { Hover, Tip } from './hover';
     import HoverLayer from './hover-layer.svelte';
     import LineMarks from './line-marks.svelte';
     import type { SizedProps } from './props';
-    import { TICK_GAP, type Point } from './scale';
 
     // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
     // its first label on the right. The line that leads to the bucket still in progress is dashed, to a hollow dot, over no

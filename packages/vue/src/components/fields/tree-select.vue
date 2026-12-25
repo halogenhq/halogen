@@ -2,49 +2,20 @@
 import type { SelectOption } from '@halogenhq/core';
 import type { TreeItemData } from '@ui-sdk/vue/tree';
 
-// Each option goes under the one whose value is its `parent`.
-export function nest(options: SelectOption[]): TreeItemData[] {
-    const children = new Map<string | null, SelectOption[]>();
-    for (const option of options) {
-        const parent = option.parent ?? null;
-        children.set(parent, [...(children.get(parent) ?? []), option]);
-    }
-    // Only what hangs from the root shows, so an option whose parent is missing leaves with its own children.
-    const under = (parent: string | null): TreeItemData[] =>
-        (children.get(parent) ?? []).map((option) => {
-            const nested = under(option.value);
-            return nested.length > 0
-                ? { value: option.value, label: option.label, children: nested }
-                : { value: option.value, label: option.label };
-        });
-    return under(null);
-}
-
 function branches(items: TreeItemData[]): string[] {
     return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
-}
-
-// They start expanded, so that the chosen option shows.
-function ancestors(options: SelectOption[], value: string | null): string[] {
-    const parents = new Map(options.map((option) => [option.value, option.parent ?? null]));
-    const above: string[] = [];
-    let parent = value === null ? null : (parents.get(value) ?? null);
-    while (parent !== null && !above.includes(parent)) {
-        above.push(parent);
-        parent = parents.get(parent) ?? null;
-    }
-    return above;
 }
 </script>
 
 <script setup lang="ts">
 import { errorId, type TreeSelect } from '@halogenhq/core';
+import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
 import { ChevronDownIcon } from '@lucide/vue';
 import { Tree } from '@ui-sdk/vue/tree';
 import { computed, ref, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
-import { ClearButton, toKey } from '@/components/fields/select-parts';
+import { ClearButton } from '@/components/fields/select-parts';
 import TreeOptions from '@/components/fields/tree-options.vue';
 import SelectButton from '@/components/patterns/select.vue';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
@@ -78,7 +49,7 @@ const {
 });
 const options = computed(() => (Array.isArray(data.value) ? (data.value as SelectOption[]) : []));
 const failed = computed(() => loadError.value !== undefined || (!loading.value && !Array.isArray(data.value)));
-const items = computed(() => nest(options.value));
+const items = computed(() => nestOptions(options.value));
 
 const chosen = computed(() => toKey(value));
 const label = computed(() =>
@@ -134,7 +105,7 @@ function clear() {
                         :aria-label="component.label"
                         :items="items"
                         :value="chosen"
-                        :default-expanded="component.expanded ? branches(items) : ancestors(options, chosen)"
+                        :default-expanded="component.expanded ? branches(items) : optionAncestors(options, chosen)"
                         :expand-on-press="false"
                         @value-change="choose"
                     >

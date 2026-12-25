@@ -4,7 +4,7 @@
 - **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
-- **Depends on:** D85 for the word `language`.
+- **Depends on:** D85 for the word `language`, and P71 for T79.9's frontend of each renderer.
 - **Priority:** must-v1
 - **Goal:** each language's folder holds only what is that language's, every list of languages in the tooling and CI is data that a third language extends by one entry, and no file takes every pull request's changes.
 
@@ -23,9 +23,9 @@
 | T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace for every renderer, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and every Forge reads or links `examples/forge`, or embeds a copy of it. | `examples/`, `rust/examples`, `go/examples`, `php/examples`, the Copies table | done |
 | T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo: one cluster at a time |
 | T79.11 | **One name for the account area.** Rust's `halogen::auth` becomes `halogen::accounts`, the name Go's package has, in 0.6.0, with its upgrade note. | `rust/halogen/src/accounts`, docs, the skills | done |
-| T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | in progress: the removals from the public API are done in both languages, and the 0.6 upgrade guide lists them. The rest at any time |
+| T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | done |
 
-**Order.** T79.10 can start at any time, one cluster a pull request. T79.12's rest runs beside other work.
+**Order.** T79.10 can start at any time, one cluster a pull request.
 
 **Record**
 
@@ -50,3 +50,7 @@
 - **T79.9:** One npm workspace, `examples/forge/frontend`, builds the components and the theme of the three renderers into one `dist`, so each Forge has one link, `public/build`, and the addresses stay the same. A workspace for each renderer would need three links in each language and three rows in `copies.json` for the same build. The themes came out byte for byte the same, and the modules but for the source paths in their comments.
   - **Links:** Laravel Rust's `ServeDir`, Laravel Go's `public` handler and PHP's servers follow a link under `public`. Go's `//go:embed` refuses one and reads nothing above its module, so what Go embeds stays a copy. Shop's schemas are links in every language, since only tests read them.
   - **The deploy's image** took its files with `git archive`, which keeps a link as a link and `public/build` as the commit has it. `prepare.sh` follows the links to the files that the run built.
+- **T79.12:** The removals from the public API shipped in 0.6.0, and its upgrade guide lists them. The rest removes no public API and changes no behaviour.
+  - **The renderers** each held a copy of logic that names no UI framework: 4,700 lines in the three, 1,800 in core with one set of tests. A static class stays with its component, as do a hook's binding and the tables that each renderer generates.
+  - **The tests** share their helpers: the browser suite's steps in `support.ts`, the Rust crate's `ready` and the Rust Forge's `tests/support`.
+  - **What has no caller:** a scan of each language's exported names, the scripts and the composite actions found nothing to remove outside the public API.

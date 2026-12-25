@@ -1,11 +1,10 @@
 <script lang="ts">
     import { cellState, type Column, type ResourceRecord } from '@halogenhq/core';
-    import { isBlank } from '@/components/columns/placeholder';
+    import { WITHOUT_TEXT, factTip, isBlank, isPlainDate } from '@halogenhq/core/table';
     import { Tip } from '@/components/patterns/tip';
-    import { CardCell, WITHOUT_TEXT } from '@/components/table/data-table-cards';
+    import { CardCell } from '@/components/table/data-table-cards';
     import { cn } from '@/lib/cn';
     import CardDay from './card-day.svelte';
-    import { isPlainDate, tipOf } from './facts';
 
     let { column, record, labelled }: { column: Column; record: ResourceRecord; labelled: boolean } = $props();
     const own = $derived(cellState(record, column.name));
@@ -15,7 +14,7 @@
             ? { column, value }
             : undefined,
     );
-    const tip = $derived(labelled || day || own?.peek || own?.tooltip ? undefined : tipOf(column, value));
+    const tip = $derived(labelled || day || own?.peek || own?.tooltip ? undefined : factTip(column, value));
 </script>
 
 <!-- A day of the panel's own format is short, so the days of a column line up at its end, where one moves for the

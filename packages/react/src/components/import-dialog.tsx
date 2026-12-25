@@ -1,4 +1,5 @@
 import { errorsUnder, resourceCacheTag, type Action, type FormStore, type Importer } from '@halogenhq/core';
+import { recordHeading } from '@halogenhq/core/action-items';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
 import { DownloadIcon } from 'lucide-react';
@@ -23,7 +24,6 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import { recordHeading } from '@/components/actions/builtin-actions';
 
 const TransferOptions = lazyExport(chunks.transferOptions, 'TransferOptions');
 

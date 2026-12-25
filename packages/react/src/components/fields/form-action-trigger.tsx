@@ -1,7 +1,8 @@
 import { colorClass, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
+import { actionLabel } from '@halogenhq/core/action-items';
 import { useId, useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { ActionIcon } from '@/components/actions/builtin-actions';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,

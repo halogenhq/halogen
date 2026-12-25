@@ -8,10 +8,10 @@ const BuilderField = lazyPart(chunks.Builder);
 
 <script setup lang="ts">
 import type { FieldState } from '@halogenhq/core';
+import { isControlDisabled } from '@halogenhq/core/form-control';
 import { computed } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
 import type { FormContext, ListComponent } from './context';
-import { isControlDisabled } from './control-props';
 import FieldPlaceholder from './field-placeholder.vue';
 
 // Each item follows its own values, so the list draws again only as its items come, go or move.

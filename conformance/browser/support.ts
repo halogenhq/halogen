@@ -6,7 +6,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
+import {
+    test as base,
+    expect,
+    type Browser,
+    type BrowserContext,
+    type Locator,
+    type Page,
+    type Route,
+} from '@playwright/test';
 
 import { translated, words } from './forge';
 
@@ -336,6 +344,97 @@ export async function openDashboard(page: Page) {
     await page.goto('/admin/forge');
     await dashboardReady(page);
 }
+
+/** The dashboard in a browser of its own, with the session of the seeded staff member who has `role`. */
+export async function staffPage(browser: Browser, role: Role) {
+    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
+    await openDashboard(page);
+    return page;
+}
+
+/**
+ * Chooses the user's language on their profile and saves it with the Save button of the profile's language, `save`,
+ * then waits for the profile to come back in the chosen one, whose Save button reads `saved`: a visit that started
+ * before the save had answered would cancel it, or find the language they had.
+ */
+export async function chooseLanguage(page: Page, language: string, save: string, saved: string) {
+    await page.goto('/admin/forge/profile');
+    await page.getByRole('radio', { name: language }).check();
+    await page.getByRole('button', { name: save, exact: true }).click();
+    await page.getByRole('button', { name: saved, exact: true }).waitFor();
+}
+
+/** Saves the page's edit form with its button, which `label` names, and waits for the edit page it lands back on. */
+export async function saveForm(page: Page, label = 'Save changes') {
+    const edit = page.url().split('?')[0];
+    const landed = page.waitForResponse(
+        (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
+    );
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await landed;
+}
+
+const COMMENT_FORM = {
+    en: {
+        post: 'Post',
+        name: 'Author name',
+        email: 'Author email',
+        body: 'Body',
+        status: 'Status',
+        pending: 'Pending',
+        create: 'Create',
+    },
+    vi: {
+        post: 'Bài viết',
+        name: 'Tên người bình luận',
+        email: 'Email người bình luận',
+        body: 'Nội dung',
+        status: 'Trạng thái',
+        pending: 'Đang chờ',
+        create: 'Tạo',
+    },
+};
+
+/** Files a pending comment from `name` on a seeded post, in the user's `language`, which leads to its edit page. */
+export async function filePending(
+    page: Page,
+    name: string,
+    language: keyof typeof COMMENT_FORM,
+    body = 'Thanks for the write-up.',
+) {
+    const label = COMMENT_FORM[language];
+    await page.goto('/admin/forge/comments/create');
+    await page.getByRole('combobox', { name: label.post, exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel(label.name, { exact: true }).fill(name);
+    await page.getByLabel(label.email, { exact: true }).fill('reader@example.net');
+    await page.getByLabel(label.body, { exact: true }).fill(body);
+    await page.getByRole('combobox', { name: label.status, exact: true }).click();
+    await page.getByRole('option', { name: label.pending, exact: true }).click();
+    await page.getByRole('button', { name: label.create, exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit(\?|$)/);
+}
+
+/** The links that match `pattern` in the emails that the server's log holds, oldest first. */
+export function emailedLinks(pattern: RegExp) {
+    const log = readFileSync(process.env.SERVER_LOG!, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
+    return [...log.matchAll(pattern)].map((match) => match[0].replaceAll('&amp;', '&'));
+}
+
+/** Waits for an emailed link that matches `pattern`, past the first `count`. */
+export async function nextLink(pattern: RegExp, count = 0) {
+    await expect
+        .poll(() => emailedLinks(pattern).length, { message: `a new link in ${process.env.SERVER_LOG}` })
+        .toBeGreaterThan(count);
+    return emailedLinks(pattern).at(-1)!;
+}
+
+/** The document `html` with its page object as `change` returns it. */
+export const withPage = (html: string, change: (json: string) => string) =>
+    html.replace(
+        /(<script data-page="app"[^>]*>)([\s\S]*?)(<\/script>)/,
+        (_, open: string, json: string, close: string) => open + change(json).replaceAll('<', '\\u003c') + close,
+    );
 
 /** Fills the login form with `email` and `password` and sends it, without waiting for where it leads. */
 export async function submitLogin(page: Page, email: string, password = 'password') {

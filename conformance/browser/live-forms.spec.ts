@@ -6,31 +6,11 @@
 // is held back stays too. Each scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
-
-/** A browser of its own, with the session of the seeded staff member who has `role`. */
-async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
-    await openDashboard(page);
-    return page;
-}
+import { expect, saveForm, staffPage, test, toast } from './support';
 
 // Linh reads the panel in English, and Minh in Vietnamese, whose editor's Heading tools share the title's label.
 const title = (page: Page) => page.getByRole('textbox', { name: /^(Title|Tiêu đề)$/ });
 const excerpt = (page: Page) => page.getByLabel(/^(Excerpt|Đoạn trích)$/);
-
-/**
- * Saves the page's edit form with its button, which `label` names in the user's language, and waits for the edit page
- * it lands back on.
- */
-async function save(page: Page, label = 'Save changes') {
-    const edit = page.url().split('?')[0];
-    const landed = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
-    );
-    await page.getByRole('button', { name: label, exact: true }).click();
-    await landed;
-}
 
 /** Linh and Minh, each in a browser of their own, on the edit form of a draft that Linh writes. */
 async function twoEditors(browser: Browser, draft: string) {
@@ -65,7 +45,7 @@ test('a title typed while the record reloads stays', async ({ browser, run }) =>
     );
 
     await excerpt(minh).fill('A first teaser.');
-    await save(minh, 'Lưu thay đổi');
+    await saveForm(minh, 'Lưu thay đổi');
     await answered;
     await title(linh).fill(`Slow reload ${run}, retitled`);
     await expect(excerpt(linh), 'the response is held back').toHaveValue('');
@@ -74,7 +54,7 @@ test('a title typed while the record reloads stays', async ({ browser, run }) =>
     await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
     await expect(title(linh), 'the title typed meanwhile stays').toHaveValue(`Slow reload ${run}, retitled`);
     await expect(linh.getByRole('button', { name: 'Review changes' }), 'nothing conflicts').toHaveCount(0);
-    await save(linh);
+    await saveForm(linh);
     await expect(toast(linh, /saved/i).first()).toBeVisible();
     await minh.reload();
     await expect(title(minh)).toHaveValue(`Slow reload ${run}, retitled`);
@@ -86,7 +66,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     // Linh retitles the post while Minh, who reads the panel in Vietnamese, writes its excerpt and saves.
     await title(linh).fill(`Live draft ${run}, retitled`);
     await excerpt(minh).fill('A first teaser.');
-    await save(minh, 'Lưu thay đổi');
+    await saveForm(minh, 'Lưu thay đổi');
     await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
     await expect(title(linh), "the title being typed keeps the user's value").toHaveValue(
         `Live draft ${run}, retitled`,
@@ -96,7 +76,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     // Both change the excerpt: Linh's form keeps hers and says who saved theirs.
     await excerpt(linh).fill('My teaser.');
     await excerpt(minh).fill('Their teaser.');
-    await save(minh, 'Lưu thay đổi');
+    await saveForm(minh, 'Lưu thay đổi');
     const review = linh.getByRole('button', { name: 'Review changes' });
     await expect(review, 'the conflict shows a banner').toBeVisible();
     await expect(linh.getByText(/Minh Nguyen.* saved this/)).toBeVisible();
@@ -109,7 +89,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     await expect(review).toHaveCount(0);
 
     // The choice adopted the saved version: the save goes through without asking again.
-    await save(linh);
+    await saveForm(linh);
     await expect(toast(linh, /saved/i).first()).toBeVisible();
     await expect(linh.getByRole('alertdialog')).toHaveCount(0);
     await minh.reload();

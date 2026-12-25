@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { colorClass, modalWidth } from '@halogenhq/core';
+import { modalText } from '@halogenhq/core/action-items';
 import { postRun } from '@halogenhq/core/action-run';
 import { isTypedCount } from '@halogenhq/core/table';
 import { computed, ref, useId, useTemplateRef } from 'vue';
 import type { ModalEmits, ModalProps } from '@/components/actions/action-modal';
-import {
-    alignmentOf,
-    DescriptionSkeleton,
-    ModalIcon,
-    modalText,
-    optimistically,
-} from '@/components/actions/action-modal-header';
+import { alignmentOf, DescriptionSkeleton, ModalIcon, optimistically } from '@/components/actions/action-modal-header';
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,

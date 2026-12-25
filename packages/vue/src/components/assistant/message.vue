@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { ApprovalsWrite, ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import { blocksOf } from '@halogenhq/core/assistant';
 import { computed, useTemplateRef, watch } from 'vue';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { Message as MessageRow, MessageContent } from '@/components/ui/message';
 import { useTranslator } from '@/lib/i18n';
 import AnswerText from './answer-text.vue';
-import { blocksOf } from './message-blocks';
 import MessageSteps from './message-steps.vue';
 
 // A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each

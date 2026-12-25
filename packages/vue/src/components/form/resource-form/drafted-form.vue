@@ -20,6 +20,7 @@ import {
     type FormEndpoint,
     type FormValues,
 } from '@halogenhq/core';
+import { fieldOf, focusError } from '@halogenhq/core/form-control';
 import { cardsWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/vue3';
 import { computed, h, provide, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
@@ -38,8 +39,7 @@ import PartSuspense from '@/components/suspense.vue';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { fieldOf, useFieldFocus } from '@/lib/use-field-focus';
-import { focusError } from '@/lib/use-focus-first-error';
+import { useFieldFocus } from '@/lib/use-field-focus';
 import { useFormStatus } from '@/lib/use-form-status';
 import { useFormSelector, useFormStore } from '@/lib/use-form-store';
 import { useKeyBindings } from '@/lib/use-key-bindings';

@@ -42,13 +42,12 @@
         type Flex,
         type LayoutComponent,
     } from '@halogenhq/core';
-    import { isToggleRow } from '@halogenhq/core/form-layout';
+    import { flexItem, isToggleRow } from '@halogenhq/core/form-layout';
     import { gridItem, type PerSize } from '@halogenhq/core/grid';
     import { sharedZone } from '@halogenhq/core/page-cards';
     import { setContext } from 'svelte';
     import { ZONE_CONTEXT, type SharedZone } from '@/components/fields/zone-context';
     import { ZoneItem, type BuiltinControl, type FormContext, type ListComponent } from '@/components/form/form-field';
-    import { flexItem } from '@/components/layouts/flex';
     import UnknownComponent from '@/components/unknown-component.svelte';
     import { cn } from '@/lib/cn';
     import { styleOf } from '@/lib/style';

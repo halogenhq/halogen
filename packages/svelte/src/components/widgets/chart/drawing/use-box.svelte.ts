@@ -1,5 +1,5 @@
+import type { Measure, Size } from '@halogenhq/core/chart-layout';
 import { getStringWidth } from 'layerchart/utils/string';
-import type { Measure, Size } from './scale';
 
 // Before the first measure, and where nothing lays the page out.
 const INITIAL: Size = { width: 320, height: 200 };

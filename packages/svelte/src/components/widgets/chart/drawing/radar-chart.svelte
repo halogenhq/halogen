@@ -6,12 +6,12 @@
 </script>
 
 <script lang="ts">
+    import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, type Point } from '@halogenhq/core/chart-layout';
     import { radarRows, seriesKey } from '@halogenhq/core/chart-shape';
     import AxisLabel from './axis-label.svelte';
     import type { Hover, Tip } from './hover';
     import HoverLayer from './hover-layer.svelte';
     import type { SizedProps } from './props';
-    import { anchorBeside, extentOf, niceTicks, onCircle, scaleOf, type Point } from './scale';
 
     // The radar's rings and spokes, without the values along them.
     let { data, name, marks, format, size }: SizedProps = $props();

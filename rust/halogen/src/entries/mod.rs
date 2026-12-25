@@ -298,20 +298,10 @@ pub(crate) use {entry, entry_component, form_entry};
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use crate::model_column::fixtures::Post;
     use crate::resource::ErasedRecord;
 
     pub(crate) fn record(post: &Post) -> ErasedRecord<'_> {
         ErasedRecord::new("posts", post)
-    }
-
-    pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the future waits"),
-        }
     }
 }

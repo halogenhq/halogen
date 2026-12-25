@@ -24,13 +24,12 @@ use laravel::db::Json;
 use laravel::foundation::Providers;
 use laravel::mail::{self, Message};
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{notification, queue};
 use serde_json::{Value, json};
 
-use crate::support::{anvil, draft, forge, names, staff};
+use crate::support::{anvil, draft, error_names, forge, names, staff};
 
 async fn publication() -> laravel::Result<()> {
     Settings {
@@ -43,14 +42,6 @@ async fn publication() -> laravel::Result<()> {
 
 async fn site_name() -> laravel::Result<String> {
     Ok(Settings::load().await?.site_name)
-}
-
-/// The names of the fields that a JSON response's errors name, in order.
-#[track_caller]
-fn error_names(response: &TestResponse) -> Vec<String> {
-    response.assert_status(422);
-    let errors = response.json()["errors"].clone();
-    errors.as_object().expect("the errors").keys().cloned().collect()
 }
 
 fn settings(site_name: &str, structured_data: &str) -> FormData<Settings> {

@@ -1,6 +1,7 @@
 import {
-    colorClass,
+    countTone,
     hasActiveChild,
+    isPanelUrl,
     isWriting,
     linkCacheTags,
     matches,
@@ -13,7 +14,6 @@ import {
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
-    isPanelUrl,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
@@ -391,13 +391,6 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
         </SidebarMenuSubItem>
     );
 }, sameItem);
-
-// A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
-// own, so that the primary marks only what is current.
-function countTone(badge: NavigationBadge, own?: string): string | undefined {
-    const { color } = badge;
-    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : own;
-}
 
 // What the count counts is its tooltip, which assistive technology reads with the item.
 function BadgeLabel({ badge }: { badge: NavigationBadge }) {

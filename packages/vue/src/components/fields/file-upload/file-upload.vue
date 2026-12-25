@@ -12,16 +12,6 @@ const uploaded = new Map<string, { name: string; preview?: string }>();
 
 let nextKey = 0;
 
-function sizeProblem(file: File, { minSize, maxSize }: FileUpload) {
-    if (maxSize != null && file.size > maxSize * 1024) {
-        return { message: 'forms.fields.file_upload.too_large', size: maxSize } as const;
-    }
-    if (minSize != null && file.size < minSize * 1024) {
-        return { message: 'forms.fields.file_upload.too_small', size: minSize } as const;
-    }
-    return undefined;
-}
-
 function toValues(value: FormDataConvertible): string[] {
     if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
     return typeof value === 'string' && value !== '' ? [value] : [];
@@ -32,7 +22,7 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 <script setup lang="ts">
 import { avatarClass, errorId, initials, type FileDetails } from '@halogenhq/core';
-import { canShow } from '@halogenhq/core/files';
+import { canShow, sizeProblem } from '@halogenhq/core/files';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { UserIcon } from '@lucide/vue';

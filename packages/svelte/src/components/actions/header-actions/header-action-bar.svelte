@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Action, ActionItem } from '@halogenhq/core';
+    import { dangerOnly, groupKey, headerSlots, type PrimaryChoice } from '@halogenhq/core/action-items';
     import type { Snippet } from 'svelte';
     import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
     import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -7,7 +8,7 @@
     import { Toolbar } from '@/components/patterns/toolbar';
     import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
     import { useTranslator } from '@/lib/i18n';
-    import { dangerOnly, groupKey, headerSlots, type PrimaryChoice, type States } from './slots';
+    import type { States } from './slots';
 
     let {
         items: given,

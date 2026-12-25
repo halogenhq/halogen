@@ -26,8 +26,8 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
 
-use crate::support::{forge, staff};
-use crate::{error_names, meetup};
+use crate::meetup;
+use crate::support::{error_names, forge, staff};
 
 fn speaker(name: &str, minutes: i32, email: Option<&str>) -> Speaker {
     Speaker {

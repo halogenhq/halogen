@@ -5,6 +5,7 @@
 
 <script lang="ts">
     import type { AccessTokenItem, AiAccessState } from '@halogenhq/core';
+    import { grantText } from '@halogenhq/core/ai-access';
     import { router } from '@inertiajs/svelte';
     import ConfirmDialog from '@/components/confirm-dialog.svelte';
     import CredentialRow from '@/components/credential-row.svelte';
@@ -16,7 +17,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useDay } from '@/lib/use-day';
     import { useResumed } from '@/lib/use-resumed.svelte';
-    import { grantText, VISIT } from './grants';
+    import { VISIT } from './grants';
     import NewToken from './new-token.svelte';
 
     let { state: access, url }: { state: AiAccessState; url: string } = $props();

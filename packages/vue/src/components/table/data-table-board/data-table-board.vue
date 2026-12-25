@@ -16,6 +16,7 @@ import {
     laneOf,
     leavesList,
     movedOrder,
+    tellLeft,
     withMovedCard,
     type BoardMove,
     type BoardOptions,
@@ -31,7 +32,6 @@ import { useRecordWrite } from '@/lib/use-record-write';
 import { useNavigation } from '@/lib/use-row-navigation';
 import BoardItem from './board-item.vue';
 import BoardLane from './board-lane.vue';
-import { tellLeft } from './flash';
 import { Root, type BoardRoot } from './parts';
 
 type PageProps = { records: Records; boardColumns?: BoardColumnRecords[] | null };

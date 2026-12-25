@@ -2,47 +2,18 @@
     import type { SelectOption } from '@halogenhq/core';
     import type { TreeItemData } from '@ui-sdk/svelte/tree';
 
-    // Each option goes under the one whose value is its `parent`.
-    export function nest(options: SelectOption[]): TreeItemData[] {
-        const children = new Map<string | null, SelectOption[]>();
-        for (const option of options) {
-            const parent = option.parent ?? null;
-            children.set(parent, [...(children.get(parent) ?? []), option]);
-        }
-        // Only what hangs from the root shows, so an option whose parent is missing leaves with its own children.
-        const under = (parent: string | null): TreeItemData[] =>
-            (children.get(parent) ?? []).map((option) => {
-                const nested = under(option.value);
-                return nested.length > 0
-                    ? { value: option.value, label: option.label, children: nested }
-                    : { value: option.value, label: option.label };
-            });
-        return under(null);
-    }
-
     function branches(items: TreeItemData[]): string[] {
         return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
-    }
-
-    // They start expanded, so that the chosen option shows.
-    function ancestors(options: SelectOption[], value: string | null): string[] {
-        const parents = new Map(options.map((option) => [option.value, option.parent ?? null]));
-        const above: string[] = [];
-        let parent = value === null ? null : (parents.get(value) ?? null);
-        while (parent !== null && !above.includes(parent)) {
-            above.push(parent);
-            parent = parents.get(parent) ?? null;
-        }
-        return above;
     }
 </script>
 
 <script lang="ts">
     import { errorId, type FieldProps, type TreeSelect } from '@halogenhq/core';
+    import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { Tree } from '@ui-sdk/svelte/tree';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import { ClearButton, toKey } from '@/components/fields/select-parts';
+    import { ClearButton } from '@/components/fields/select-parts';
     import SelectButton from '@/components/patterns/select.svelte';
     import { Field, FieldDescription, FieldError } from '@/components/ui/field';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -82,7 +53,7 @@
     });
     const options = $derived(Array.isArray(loaded.data) ? (loaded.data as SelectOption[]) : []);
     const failed = $derived(loaded.error !== undefined || (!loaded.loading && !Array.isArray(loaded.data)));
-    const items = $derived(nest(options));
+    const items = $derived(nestOptions(options));
 
     const chosen = $derived(toKey(value));
     const label = $derived(
@@ -138,7 +109,7 @@
                         aria-label={component.label}
                         {items}
                         bind:value={() => chosen, choose}
-                        defaultExpanded={component.expanded ? branches(items) : ancestors(options, chosen)}
+                        defaultExpanded={component.expanded ? branches(items) : optionAncestors(options, chosen)}
                         expandOnPress={false}
                     >
                         <TreeOptions {items} />
