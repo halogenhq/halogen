@@ -43,7 +43,7 @@ The installer writes this test. It shows you the same report before you deploy:
 
 ## Messages of PHPStan [#compile-errors]
 
-PHPStan reads your resources without running them. With Larastan installed, `halogen:install` sets it up for you.
+PHPStan reads your resources without running them. This needs Larastan, which `halogen:install` offers to install and sets up for you.
 
 | Message | What to do |
 |---|---|

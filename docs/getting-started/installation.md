@@ -157,7 +157,7 @@ The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a t
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
 
-If you use Larastan, the installer also sets up PHPStan, so that it knows the type of each column that you pass to a field.
+The installer offers to install [Larastan](https://github.com/larastan/larastan), and then sets up PHPStan. With both, a wrong column in a form or a table shows up before you run anything. If you say no, you may add it later with `composer require --dev larastan/larastan`.
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}

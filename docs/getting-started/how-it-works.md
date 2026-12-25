@@ -100,7 +100,7 @@ A text input accepts both text and numbers, so the compiler can't check all of i
 :::
 
 :::php
-[PHPStan](https://phpstan.org) knows the columns of your model, so it points out `$product->skuu` before you run anything. With Larastan installed, `halogen:install` sets this up.
+[PHPStan](https://phpstan.org) knows the columns of your model, so it points out `$product->skuu` before you run anything. This needs Larastan, which `halogen:install` offers to install and sets up.
 
 If you put a toggle on the product's name, PHPStan points that out too, since a toggle needs a boolean. PHP itself checks neither, so the [test of your panel](#when-the-application-starts) looks for both again.
 :::

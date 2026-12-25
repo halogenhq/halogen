@@ -107,7 +107,7 @@ It writes `admin/panel.go` and its test. Add the line it prints to `bootstrap/ap
 php artisan halogen:install --renderer='Halogen\{Renderer}\{Renderer}'
 ```
 
-`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`.
+`--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel. The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.php.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 :::
@@ -840,7 +840,7 @@ php artisan halogen:doctor --strict
 | `--strict` | Exit with `1` when it finds something. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, it tells you what PHPStan needs to check your columns. This is advice only, so `--strict` still passes. For known security problems in your packages, use `composer audit`.
 :::
 
 You may run it in a test, so that a mistake never reaches production:
