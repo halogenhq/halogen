@@ -6,8 +6,7 @@ use laravel::str::Str;
 
 use super::edit;
 use super::make_plugin::{
-    CrateOptions, HALOGEN_MINOR, copies, copy_rustfmt, dependabot_with_ui, last_segment, part, repository_files,
-    ui_files,
+    CrateOptions, HALOGEN_MINOR, copy_rustfmt, dependabot_with_ui, last_segment, part, repository_files, ui_files,
 };
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use super::unreleased::Unreleased;
@@ -180,6 +179,9 @@ fn make_crate(
         // The check runs on every renderer's stylesheet.
         ("renderers", ""),
         ("mode", "\n      mode: theme"),
+        ("language", "rust"),
+        ("repository_url", options.repository_url()),
+        ("advisory_check", ""),
     ];
     let both = |crate_stub: &str, package_stub: &str, separator: &str| {
         format!(
@@ -193,7 +195,31 @@ fn make_crate(
             "readme_languages",
             part(&project, "plugin.crate.readme.language.md.stub", &values),
         ),
-        ("frontend", part(&project, "plugin/readme.theme.md.stub", &values)),
+        (
+            "contributing_tests",
+            part(&project, "plugin.crate.contributing.md.stub", &values),
+        ),
+        ("frontend", part(&project, "plugin/contributing.theme.md.stub", &values)),
+        (
+            "contributing_release",
+            both(
+                "plugin.crate.contributing.release.md.stub",
+                "plugin/theme.contributing.release.md.stub",
+                "\n",
+            ),
+        ),
+        (
+            "contributing_first_release",
+            both(
+                "plugin.crate.contributing.first-release.md.stub",
+                "plugin/theme.contributing.first-release.md.stub",
+                "\n",
+            ),
+        ),
+        (
+            "advisory_languages",
+            part(&project, "plugin.crate.security.md.stub", &values),
+        ),
         ("dependabot_languages", dependabot_with_ui(&project, &values)),
         (
             "compatibility_languages",
@@ -211,10 +237,7 @@ fn make_crate(
             "release_jobs",
             both("plugin.crate.release.yml.stub", "plugin/theme.release.yml.stub", "\n\n"),
         ),
-        (
-            "copies",
-            copies(&project, "plugin/theme.package.copy.json.stub", &values),
-        ),
+        ("copies", part(&project, "plugin/theme.package.copy.json.stub", &values)),
     ];
     let values: Vec<_> = values
         .into_iter()
@@ -379,6 +402,17 @@ mod tests {
             readme.contains(".theme_preset::<halogen_soft_theme::Soft>()"),
             "{readme}"
         );
+        let contributing = project.read(&format!("{root}/CONTRIBUTING.md"));
+        for line in [
+            "The build copies `ui/src/` into `rust/dist/`.",
+            "**npm:** set the version in `ui/package.json`",
+            "npm publish --access public",
+        ] {
+            assert!(contributing.contains(line), "{line}\n{contributing}");
+        }
+        assert!(!contributing.contains("DATABASE_URL"), "{contributing}");
+        let security = project.read(&format!("{root}/SECURITY.md"));
+        assert!(!security.contains("halogen:doctor"), "{security}");
         let package = project.read(&format!("{root}/ui/README.md"));
         assert!(
             package.contains("@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';"),
@@ -425,7 +459,7 @@ mod tests {
         }
         let changelog = project.read(&format!("{root}/CHANGELOG.md"));
         assert!(changelog.ends_with("- The Soft theme.\n"), "{changelog}");
-        for file in [&manifest, &lib, &test, &readme] {
+        for file in [&manifest, &lib, &test, &readme, &contributing, &security, &package] {
             assert!(!file.contains("{{ "), "{file}");
         }
 

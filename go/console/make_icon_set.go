@@ -107,22 +107,27 @@ func (m *makeIconSetCommand) Run(ctx context.Context, c *console.Console) error 
 		c.Successf("Created `%s`.", file[0])
 	}
 	values := map[string]string{
-		"name":      module,
-		"kind":      "icon set",
-		"module":    modulePath,
-		"package":   pkg,
-		"id":        id,
-		"title":     title,
-		"renderers": "",
-		"mode":      "\n      mode: icon-set",
+		"name":           module,
+		"kind":           "icon set",
+		"module":         modulePath,
+		"package":        pkg,
+		"id":             id,
+		"title":          title,
+		"renderers":      "",
+		"repository_url": "https://" + repositoryPath,
+		"advisory_check": "",
+		"mode":           "\n      mode: icon-set",
 	}
 	addRequirement(values)
 	if err := addParts(base, values, map[string][]string{
-		"frontend":                {"plugin/readme.icon-set.md.stub"},
-		"compatibility_languages": {"plugin.module.compatibility.yml.stub"},
-		"dependabot_languages":    {"plugin.module.dependabot.yml.stub"},
-		"release_checks":          {"plugin.module.release.check.yml.stub"},
-		"release_jobs":            {"plugin.module.release.yml.stub"},
+		"frontend":                   {"plugin/contributing.icon-set.md.stub"},
+		"contributing_tests":         {"plugin.module.contributing.md.stub"},
+		"contributing_release":       {"plugin.module.contributing.release.md.stub"},
+		"contributing_first_release": {"plugin.module.contributing.first-release.md.stub"},
+		"compatibility_languages":    {"plugin.module.compatibility.yml.stub"},
+		"dependabot_languages":       {"plugin.module.dependabot.yml.stub"},
+		"release_checks":             {"plugin.module.release.check.yml.stub"},
+		"release_jobs":               {"plugin.module.release.yml.stub"},
 	}); err != nil {
 		return err
 	}

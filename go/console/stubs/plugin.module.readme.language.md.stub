@@ -1,1 +1,1 @@
-| [Laravel Go](go/README.md) | [`{{ module }}`](https://pkg.go.dev/{{ module }}) |
+| Go | `go get {{ module }}` | [Guide](go/README.md) |

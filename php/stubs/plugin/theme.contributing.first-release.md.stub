@@ -1,0 +1,1 @@
+- **npm:** npm only trusts a workflow for a package that exists. Log in with `npm login`, and run `npm publish --access public` in `ui/`. Then add a trusted publisher in the package's settings on npm, with your repository, the workflow `release.yml` and the environment `release`, and allow `npm publish`.

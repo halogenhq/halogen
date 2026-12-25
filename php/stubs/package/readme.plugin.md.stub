@@ -1,10 +1,1 @@
-Laravel discovers the package's service provider, which brings the plugin's settings{{ readme_installs }}. The package holds the files that the browser loads, so the application needs no Node.
-
-## Configuration
-
-The settings hold for every panel of the application. Publish them to change one in code:
-
-```shell
-php artisan vendor:publish --tag={{ id }}-config
-```
-{{ readme_database }}
+{{ readme_database }}Laravel finds the plugin's service provider by itself.

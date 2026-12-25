@@ -1,0 +1,10 @@
+## Change the theme
+
+The theme is `ui/src/theme.css`. Put its fonts beside it, in `ui/src/`. After a change there, run:
+
+```shell
+cd ui
+npm run build
+```
+
+The build copies `ui/src/` into `{{ language }}/dist/`. Commit the copies, and don't edit them by hand. CI checks that they match.

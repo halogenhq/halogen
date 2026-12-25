@@ -1,3 +1,1 @@
-## Migrations
-
-The plugin's tables come from its migrations in `database/migrations`, which the plugin registers, so the application's `migrate` creates them with its own, in the order of their names. They run on the application's engine, whichever it is, and its CI runs the tests on SQLite, PostgreSQL, MySQL and MariaDB.
+Then run `laravel migrate`, which creates the plugin's table.

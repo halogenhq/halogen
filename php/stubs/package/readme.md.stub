@@ -1,16 +1,14 @@
-# {{ package }}
+# Halogen {{ title }} for Laravel PHP
 
-The {{ title }} {{ kind }} of [Halogen](https://github.com/halogenhq/halogen) panels.
+The {{ title }} {{ kind }} for your [Halogen](https://halogenhq.dev) panel.
 
-## Installation
-
-Install the package in your application:
+## Install
 
 ```shell
 composer require {{ package }}
 ```
 
-Then add the {{ kind }} to the panel, in its provider:
+Add the {{ kind }} to the panel, in its provider:
 
 ```php
 use {{ namespace }}\{{ class }};
@@ -23,26 +21,14 @@ return Panel::make('admin')
 
 ## Compatibility
 
-| {{ package }} | halogen/halogen |
+| halogen/halogen | {{ package }} |
 |---|---|
-| 0.1.0 | {{ halogen }} |
+| {{ halogen }} | 0.1.0 |
 
-The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each release of Halogen that `composer.json` allows. It waits while `composer.json` takes Halogen from a branch or a checkout.
+## Help
 
-## Development
-
-The repository's root holds `composer.json`, which installs into `php/vendor`:
-
-```shell
-composer install
-cd php
-vendor/bin/pint
-vendor/bin/phpstan analyse
-vendor/bin/phpunit{{ readme_engines }}
-```{{ readme_checkout }}
-
-Packagist reads each version from the {{ kind }}'s tag `vX.Y.Z`, as soon as the tag is on GitHub. Submit the repository [to Packagist](https://packagist.org/packages/submit) once, before the first tag.
+Ask a question or report a bug in the [repository](../README.md#help). Report a vulnerability [privately](../SECURITY.md).
 
 ## License
 
-Licensed under the [MIT license](../LICENSE).
+[MIT](../LICENSE)

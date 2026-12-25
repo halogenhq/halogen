@@ -1,1 +1,1 @@
-| [Laravel Rust](rust/README.md) | [`{{ name }}`](https://crates.io/crates/{{ name }}) |
+| Rust | `cargo add {{ name }}` | [Guide](rust/README.md) |
