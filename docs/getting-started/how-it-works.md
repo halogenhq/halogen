@@ -100,7 +100,7 @@ A text input accepts both text and numbers, so the compiler can't check all of i
 :::
 
 :::php
-Your editor and [PHPStan](https://phpstan.org) know the columns of your model, so they point out `$product->skuu` before you run anything. With Larastan installed, `halogen:install` sets this up.
+[PHPStan](https://phpstan.org) knows the columns of your model, so it points out `$product->skuu` before you run anything. With Larastan installed, `halogen:install` sets this up.
 
 PHP itself doesn't check the type of a column. If you put a toggle on the product's name, the [test of your panel](#when-the-application-starts) finds it.
 :::
@@ -115,7 +115,7 @@ Some mistakes only show when the whole panel is put together, such as two resour
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/type-safety/tests/panel_test.go#getting-started/how-it-works/type-safety-8]{meta='title="tests/panel_test.go"'}
 
-::include[../../php/examples/shop/tests/Samples/PanelBootsTest.php#getting-started/how-it-works/type-safety-8]{meta='title="tests/Feature/AdminPanelTest.php"'}
+::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#getting-started/how-it-works/type-safety-8]{meta='title="tests/Feature/AdminPanelTest.php"'}
 
 :::rust
 The boot check doesn't look at your database. For that, run the [doctor](../production/health-checks.md), which compares each resource with its table.
