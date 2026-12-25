@@ -1,4 +1,4 @@
-import { holdUnsavedForm, isVisitingConfirmation } from '@halogenhq/core';
+import { holdUnsavedForm, isLeavingForUpdate, isVisitingConfirmation } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import { mayLeave } from '@/lib/leaving';
 import { useLocale, usePanel } from '@/lib/panel-context.svelte';
@@ -16,7 +16,9 @@ export function useUnsavedChanges(isDirty: () => boolean) {
 
     $effect(() => {
         if (panel.current.withoutUnsavedChangesAlerts || !isDirty()) return;
-        const unload = (event: BeforeUnloadEvent) => event.preventDefault();
+        const unload = (event: BeforeUnloadEvent) => {
+            if (!isLeavingForUpdate()) event.preventDefault();
+        };
         window.addEventListener('beforeunload', unload);
         const stop = router.on('before', ({ detail: { visit } }) => {
             const leaves =

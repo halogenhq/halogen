@@ -64,10 +64,10 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
 | `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
-| `part-load-error.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, the field that a dialog's form focuses, the prop of a related table |
+| `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
-| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `panel-update.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
@@ -283,6 +283,15 @@ A write and a request that only reads the session get a `401` once the session h
 - **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
 - **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
 - **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile`, `createActionModal` and the conversation do.
+
+### A server that runs another version
+
+A tab that is open over a deploy asks for chunks that are gone. `followVersion` (`panel-update.ts`) hears Vite's `vite:preloadError` and asks for the version with the smallest reload. Inertia answers a different version with its `location` event:
+
+- **A visit of the user** goes on, and the browser loads the page in full, unless it would reload the page under a form that isn't saved.
+- **A request that the page sends by itself**, such as a poll, stops there. One toast offers to reload, and `FailedNotice` offers the same in place of Try again.
+- **A write's redirect** always goes on. `useUnsavedChanges` drops the browser's prompt when it leads to another page (`isLeavingForUpdate`). To the same page the prompt stays, since the answer doesn't say whether the save was refused.
+- **A listener of `location`** has to look at `versionChange`, or it takes a poll for a download.
 
 ### Realtime
 

@@ -263,9 +263,19 @@ php artisan queue:restart
 ```
 :::
 
+### What an open tab does
+
+A tab that is open during a release keeps the scripts of the version it loaded:
+
+- When the user opens another page, the browser loads it in full, with the scripts of the release.
+- When a part of the page comes from a script that is gone, the panel says that it was updated, with a **Reload page** button. A list or a counter that refreshes itself shows the same message.
+- A form with unsaved changes stays on the page. The message asks the user to save first.
+
+If your web server or a CDN serves the panel's scripts, keep the files of the last release beside the next ones for a day. Their names change with their content, so they don't clash, and an open tab still finds its parts.
+
 ### Running two versions at once
 
-If you replace your servers one by one, two versions answer behind one address for a while. A page from one version may ask for a script that only the other has. When a server gets a request from a page of another version, it asks the browser to load the page in full. This can happen on several visits in a row, and the user may lose unsaved changes in a form.
+If you replace your servers one by one, two versions answer behind one address for a while. A page from one version may ask for a script that only the other has. When a server gets a visit from a page of another version, it asks the browser to load the page in full, as in [an open tab](#what-an-open-tab-does). Between two servers, this can happen on several visits in a row.
 
 To avoid this, pause the panel until every server has the same version. If you can't pause it:
 

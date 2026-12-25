@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { followVersion } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -51,6 +52,12 @@ afterEach(() => {
 function Failing({ when }: { when: () => boolean }) {
     if (when()) throw new Error('no title');
     return <p>The posts</p>;
+}
+
+// As Inertia tells of a server that runs another version of the panel.
+function update() {
+    const detail = { url: new URL(window.location.href), versionChange: true };
+    document.dispatchEvent(new CustomEvent('inertia:location', { detail, cancelable: true }));
 }
 
 describe("the page's boundary", () => {
@@ -106,6 +113,24 @@ describe('a part whose code fails to load', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('A chart')).toBeTruthy();
         expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers to reload once the server has updated the panel', async () => {
+        const stop = followVersion(vi.fn());
+        const Chart = lazyExport(() => Promise.reject<{ Chart: () => ReactNode }>(new Error('404')), 'Chart');
+        render(
+            <PanelProvider>
+                <Suspense>
+                    <Chart />
+                </Suspense>
+            </PanelProvider>,
+        );
+        await screen.findByRole('button', { name: 'Try again' });
+        act(update);
+        expect(screen.getByRole('alert').textContent).toContain('The panel was updatedReload the page to go on.');
+        expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+        stop();
     });
 
     it('says nothing on a page that the user leaves, whose imports the browser cancels', async () => {

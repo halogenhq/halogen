@@ -181,6 +181,13 @@ export { previewRestore, restorableFields, restoreWrite } from './activity-resto
 export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth, modalWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
+export {
+    describeUpdate,
+    followVersion,
+    isLeavingForUpdate,
+    isPanelUpdated,
+    subscribeToPanelUpdate,
+} from './panel-update';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
 export { managerProp } from './relation-managers';
 export { reportFailure } from './report-failure';
