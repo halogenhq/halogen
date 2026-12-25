@@ -18,7 +18,10 @@ test("a venue's amenities keep their gap, and its postal code and city share one
     page,
 }) => {
     await venueForm(page);
-    const amenities = page.getByRole('group', { name: 'Amenities' }).last();
+    const amenities = page
+        .getByRole('group', { name: 'Amenities' })
+        .filter({ has: page.getByRole('button') })
+        .last();
     expect(
         await amenities.evaluate((group) => getComputedStyle(group).columnGap),
         'separate buttons keep the toggle group gap',
