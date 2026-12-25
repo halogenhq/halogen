@@ -63,7 +63,7 @@ If you changed the icons, also run `go generate ./schema` in `go/` and `composer
 
 ## Checking your change
 
-You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The rest run each night on `main`.
+You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The other databases, the other versions of Laravel and WebKit run each night on `main`.
 
 ### Checking the frontend
 
@@ -155,7 +155,7 @@ npm run test:docs
 
 ## Opening a pull request
 
-Make one commit for each change, and start its message with a verb, as in "Add a filter for dates". Include the documentation and the demo. In the description, write what the feature does, whether it breaks existing code and what you checked. The tests in a browser start by themselves when your change can affect them.
+Make one commit for each change, and start its message with a verb, as in "Add a filter for dates". Include the documentation and the demo. In the description, write what the feature does, whether it breaks existing code and what you checked. If your change can affect what a browser shows, the tests in a browser start by themselves, with the renderer that you changed.
 
 If users notice your change, add an entry for the changelog:
 

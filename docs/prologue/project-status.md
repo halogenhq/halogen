@@ -25,13 +25,13 @@ Changes land through pull requests, which anyone can read. Each one runs the lin
 
 - Every language answers the same HTTP requests in the tests, and their builders are compared with the same [stored output](https://github.com/halogenhq/halogen/tree/main/conformance).
 - The code samples on these pages come from an [example store](../getting-started/index.md#example-apps) in each language, which is built and tested too.
-- The browser suite, with its accessibility checks, runs each night and before a release. A pull request runs it when it changes what a browser shows.
+- The browser suite, with its accessibility checks, runs on a pull request that changes what a browser shows. Each night, and before a release, it runs for every language with every renderer.
 
 Most pull requests merge once their checks pass. The maintainer may also merge sooner, and does so at times. The checks then run on the merged code.
 
 No second person has to approve a change. If your rules ask for that, Halogen doesn't meet them. You may read the [merged pull requests](https://github.com/halogenhq/halogen/pulls?q=is%3Apr+is%3Amerged) to judge for yourself.
 
-A release has to pass more: every supported database, the browser suite, and a first installation in a fresh application. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) then waits for the maintainer's approval.
+A release has to pass more: every supported database, the browser suite in Chromium, and a first installation in a fresh application. WebKit, the engine of Safari, runs beside them and holds back no release. The [release workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/release.yml) then waits for the maintainer's approval.
 
 ## What the security reviews found
 
@@ -80,7 +80,7 @@ Halogen follows the rules of the [support policy](support-policy.md#what-a-relea
 
 - **Breaking changes.** Until 1.0, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
 - **Few users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
-- **Nightly checks.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/nightly.yml).
+- **Nightly checks.** Each night, the checks of a release run on the development branch, and some nights fail. Look at the [latest results](https://github.com/halogenhq/halogen/actions/workflows/nightly.yml).
 :::rust
 - **The time of an edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
 :::

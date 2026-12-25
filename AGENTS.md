@@ -104,19 +104,21 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend, the docs and the browser suite against the Rust Forge |
-| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | `ci.yml`'s jobs, the other database engines and framework versions, the browser suite with WebKit and the trace against every Forge, the first installs, the packages, a generated plugin and a report of the links on the web |
-| `browser.yml` | Called by the two above | The browser suite, sharded |
+| `ci.yml` | A pull request, and a push to `main` or to a line such as `release/0.6` | Each language's lints and tests, the frontend and the docs. A pull request runs the browser suite too, against the Rust Forge |
+| `nightly.yml` | Each night on `main`, a push to `release/X.Y.Z`, and by hand | What a release waits for, and a report |
+| `browser.yml` | Called by the two above | The browser suite in one browser, for each Forge and renderer that the caller names, sharded |
 | `build.yml` | Each night on `main`, and by hand | Commits CI's [copies](#copies) as Halogen Bot |
 | `deploy.yml` | Each day, and by hand | Deploys The Forge |
 | `release.yml` | By hand, and a push to `release/X.Y.Z` | [A release](roadmap/README.md#releasing) |
 | `security.yml` | A change to `.github`, and each week | zizmor |
 
 - **Changed paths decide the jobs** of a pull request, and of a push to `main` since its last green run. The filters are in `ci.yml`'s `changes` job, each named after its job. A push to a line runs every job but the browser suite.
+- **Changed paths pick the browser suite's renderers** on a pull request, by the filters named after them. A renderer's package runs that renderer, core, the contract and the suite itself run all three, and a backend or The Forge runs React.
 - **Tests run on PostgreSQL 19** in `ci.yml`, and Go Shop on SQLite too. The night has the other engines.
+- **The night's `ci` check** joins what a release waits for: `ci.yml`'s jobs, the other database engines and framework versions, the browser suite in Chromium with the trace against every Forge, the first installs, the packages and a generated plugin.
+- **The night's report** is the jobs outside that check: WebKit, the frameworks' `0.x` and the links on the web. A red one is a bug to fix or the next minor's port. It holds back no release.
 - **Runs on `main`** go one at a time. Never cancel one.
-- **Before you merge what a pull request doesn't test,** such as another engine or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
-- **A red `Laravel Rust 0.x` or `Laravel Go 0.x`** at night is work for the next minor's port. It never blocks a release.
+- **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
 - **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
 
 ## Rules
