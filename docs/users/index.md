@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Users
 description: Decide who may open your panel, and choose the login, account and store features your team needs.
 type: explanation
 related:
