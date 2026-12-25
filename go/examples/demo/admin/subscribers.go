@@ -58,9 +58,6 @@ type SubscriberImportOptions struct {
 // since the double opt-in mail that a create sends mustn't wait on one.
 func Subscribers() *Resource[models.Subscriber] {
 	return panels.NewResource[models.Subscriber]().
-		ModelLabel("subscriber").
-		PluralModelLabel("subscribers").
-		NavigationLabel("Subscribers").
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).

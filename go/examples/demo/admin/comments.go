@@ -44,9 +44,6 @@ func Comments() *Resource[models.Comment] {
 		return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
 	}
 	return comments.
-		ModelLabel("comment").
-		PluralModelLabel("comments").
-		NavigationLabel("Comments").
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		// Two moderators work the queue at once, and an edit never undoes a colleague's decision.
