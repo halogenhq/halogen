@@ -571,7 +571,7 @@ type HostPageProps struct {
 	MaxContentWidth Nullable[Width] `json:"maxContentWidth,omitzero"`
 	// Props is the page's own props, as its `Props` serializes them.
 	Props jsontext.Value `json:"props"`
-	// HeaderActions is the actions in the page's header that the user may see.
+	// HeaderActions is the actions in the page's header that the user sees.
 	HeaderActions []ActionItem `json:"headerActions"`
 	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
 	// the page loads after it shows: an action with nothing to show has none. Absent when no action
@@ -911,7 +911,7 @@ type ResourcesCreateProps struct {
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// FormActions is what each of the form's actions that run on the server is for the user, by name.
 	FormActions map[string]RecordActionState `json:"formActions"`
-	// HeaderActions is the header's actions, which run on no record.
+	// HeaderActions is the header's actions that the user sees, which run on no record.
 	HeaderActions []ActionItem `json:"headerActions"`
 	// Heading is what the page shows above its content in place of its title, heading, subheading and
 	// last breadcrumb, as the resource sets them.
@@ -957,7 +957,8 @@ type ResourcesEditProps struct {
 	FooterWidgets []Widget `json:"footerWidgets"`
 	// FormActions is what each of the form's actions that run on the server is on the record, by name.
 	FormActions map[string]RecordActionState `json:"formActions"`
-	// HeaderActions is the header's actions, by default the built-in View and Delete.
+	// HeaderActions is the header's actions that the user sees on the record, by default the
+	// built-in View and Delete.
 	HeaderActions []ActionItem `json:"headerActions"`
 	// HeaderWidgets is the widgets above the form that the user may see, which read the record's key.
 	HeaderWidgets []Widget `json:"headerWidgets"`
@@ -1034,7 +1035,8 @@ type ResourcesIndexProps struct {
 	FooterWidgets []Widget `json:"footerWidgets"`
 	// Groups is the groups of the page's records, in order, when the query groups them.
 	Groups Nullable[[]RecordGroup] `json:"groups,omitzero"`
-	// HeaderActions is the header's actions, such as the import, which run on no record.
+	// HeaderActions is the header's actions that the user sees, such as the import, which run on
+	// no record.
 	HeaderActions []ActionItem `json:"headerActions"`
 	// HeaderWidgets is the widgets above the table that the user may see, which read its query.
 	HeaderWidgets []Widget `json:"headerWidgets"`
@@ -1162,7 +1164,8 @@ type ResourcesViewProps struct {
 	// HasActivity is whether the page shows the record's timeline of the panel's activity log, which
 	// the user may see: the resource's policy's `view_activity`, or else its `view`, allows them.
 	HasActivity *bool `json:"hasActivity,omitzero"`
-	// HeaderActions is the header's actions, by default the built-in Edit.
+	// HeaderActions is the header's actions that the user sees on the record, by default the
+	// built-in Edit.
 	HeaderActions []ActionItem `json:"headerActions"`
 	// HeaderWidgets is the widgets above the record that the user may see, which read its key.
 	HeaderWidgets []Widget `json:"headerWidgets"`

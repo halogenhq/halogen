@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use app::models::User;
+use app::models::{Order, OrderStatus, User};
 use app::policies::AdminPolicy;
 use halogen::action::{Actions, BulkActions};
 use halogen::form::Form;
@@ -219,6 +219,23 @@ where
         Value::String(key) => key.clone(),
         key => key.to_string(),
     };
+    // The seed gives an order the status of its age, which the actions on it depend on.
+    if let (Some(number), Ok(status)) = (
+        scene["record"]["number"].as_str(),
+        serde_json::from_value::<OrderStatus>(scene["record"]["status"].clone()),
+    ) {
+        let order = Order::query()
+            .filter(Order::number.eq(number))
+            .first()
+            .await;
+        if let Some(mut order) = order.map_err(|error| error.to_string())? {
+            order
+                .update()
+                .status(status)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+    }
     let request = match scene["resourcePage"].as_str() {
         Some("index") => app.halogen::<User>().index::<R>(),
         Some("create") => app.halogen::<User>().create::<R>(),

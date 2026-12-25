@@ -701,10 +701,10 @@ fn actions_are_found_in_groups_with_their_label_and_color() {
 }
 
 #[test]
-fn header_and_page_actions_are_shown_by_their_states() {
+fn header_and_page_actions_are_those_that_the_page_sends() {
     page_of(
         "Halogen/Resources/Edit",
-        json!({ "headerActions": [{ "name": "publish" }, { "name": "archive" }], "actionStates": { "publish": {} } }),
+        json!({ "headerActions": [{ "name": "publish" }], "actionStates": { "publish": {} } }),
     )
     .assert_header_action_visible::<Publish>()
     .assert_header_action_hidden::<Archive>();

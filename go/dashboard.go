@@ -478,16 +478,16 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 		declared.Title = panel.trans(r, "pages.dashboard.title", nil)
 	}
 	declared.Widgets = shown
-	pg := &resourcePages{panel: panel}
-	states := map[string]schema.RecordActionState{}
-	for _, action := range bind.Actions(d.boundActions) {
-		state, err := pg.actionState(r, action, nil)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if state != nil {
-			states[action.Schema.Name] = *state
-		}
+	states, err := headerActionStates(panel, r, d.boundActions)
+	if err != nil {
+		return web.Fail(err)
+	}
+	header, err := headerSchema(r, d.boundActions, states)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(header) > 0 {
+		declared.HeaderActions = header
 	}
 	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),

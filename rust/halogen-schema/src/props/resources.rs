@@ -149,7 +149,7 @@ pub struct ResourcesIndexProps {
     /// Whether the user may create a record.
     #[serde(default)]
     pub can_create: bool,
-    /// The header's actions, such as the import, which run on no record.
+    /// The header's actions that the user sees, such as the import, which run on no record.
     #[serde(default)]
     pub header_actions: Vec<ActionItem>,
     /// What each action of the header and the table's toolbar that runs on no record is for the
@@ -213,7 +213,7 @@ pub struct ResourcesCreateProps {
     /// What each of the form's actions that run on the server is for the user, by name.
     #[serde(default)]
     pub form_actions: BTreeMap<String, RecordActionState>,
-    /// The header's actions, which run on no record.
+    /// The header's actions that the user sees, which run on no record.
     #[serde(default)]
     pub header_actions: Vec<ActionItem>,
     /// What each of the header's actions is for the user, by name.
@@ -266,7 +266,7 @@ pub struct ResourcesEditProps {
     /// The URLs that the record's entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,
-    /// The header's actions, by default the built-in View and Delete.
+    /// The header's actions that the user sees on the record, by default the built-in View and Delete.
     #[serde(default)]
     pub header_actions: Vec<ActionItem>,
     /// What each of the header's actions is on the record, by name.
@@ -395,7 +395,7 @@ pub struct ResourcesViewProps {
         with = "serde_with::rust::double_option"
     )]
     pub lazy_entries: Option<Option<BTreeMap<String, EntryStates>>>,
-    /// The header's actions, by default the built-in Edit.
+    /// The header's actions that the user sees on the record, by default the built-in Edit.
     #[serde(default)]
     pub header_actions: Vec<ActionItem>,
     /// What each of the header's actions is on the record, by name.

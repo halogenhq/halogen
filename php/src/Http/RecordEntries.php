@@ -9,7 +9,6 @@ use Halogen\Action\Action;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Item;
-use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
@@ -416,7 +415,7 @@ final readonly class RecordEntries
     }
 
     /**
-     * The resource's own actions as the record's header shows them. A link without a URL on the record shows nowhere.
+     * Those of the resource's own actions that the record offers its user.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Item|class-string<Action<*, *>>>  $items
@@ -431,8 +430,8 @@ final readonly class RecordEntries
                 continue;
             }
             $state = $this->actionStates->of($resource, [$action], $record)->entries[$action->name] ?? null;
-            if ($state !== null || ! $action->definition instanceof UrlAction) {
-                $drawn[] = new EntryAction($this->actionSchema->one($resource, $action), $state ?? Absent::Property);
+            if ($state !== null) {
+                $drawn[] = new EntryAction($this->actionSchema->one($resource, $action), $state);
             }
         }
 

@@ -716,12 +716,8 @@ func (pg *resourcePages) shownRecordAction(r *web.Request, what string, named re
 		return nil, fmt.Errorf("halogen: %s's action %s isn't one of the resource's record actions", what, named)
 	}
 	state, err := pg.actionState(r, items[0].Action, record)
-	if err != nil {
+	if state == nil || err != nil {
 		return nil, err
-	}
-	// A URL action that the record gives no URL shows nowhere.
-	if state == nil && items[0].Action.Kind == bind.ActionURL {
-		return nil, nil
 	}
 	shown, err := actionSchema(r, items)
 	if err != nil || len(shown) == 0 || shown[0].Action == nil {

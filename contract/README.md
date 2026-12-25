@@ -99,6 +99,21 @@ An icon picker asks `GET {form}/fields/{field}/options` for the icons that it of
 
 The panel’s icon sets come first, in the order that the panel adds them, then Lucide, each in the order of its names. An icon that the search names whole comes before those whose name starts with it, then those with a word that starts with each of its words, then the rest. `conformance/vectors/icon-search.json` has the cases.
 
+## Send the actions of a page
+
+A page’s own `headerActions` and an infolist’s actions belong to one user and one record, so they hold what that user sees there: an action whose state shows, disabled or not. A group left without one is out too. A list’s row actions, its bulk actions and a form’s actions are in `resource`, which serves every record. Their states say which of them each record shows.
+
+| Part | What it holds |
+|---|---|
+| `headerActions` of a page, a dashboard or a host page | The actions that `actionStates` has |
+| An entry’s `suffixAction` and an infolist section’s `headerActions`, on a record | The actions with a `state`. A URL action has one where the record gives it a URL. |
+| `recordActions`, `toolbarActions` and a form’s actions | Every action, with its states in `recordActions`, `bulkActions`, `actionStates` and `formActions` beside `resource` |
+| `importer` and `exporter` of a table | The dialog of a user who may import or export |
+
+A built-in action’s default label may be in English or in the panel’s locale. The renderer shows it in the words of `panel.catalogUrl` either way, and any other label as the backend sends it.
+
+A field’s `pattern` comes from the setters that declare one, such as `alpha_dash`, `AlphaDash` and `alphaDash`. A framework’s rule added as it is runs on the server alone, since a backend can’t read a regex off every rule.
+
 ## Serve a locale’s messages
 
 `panel.catalogUrl` names an ES module under the panel’s path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports by default the `Catalog` of `panel.locale`: the English messages, then the host’s overrides, then the locale’s own. Its keys are sorted, so every instance of a deploy writes the same bytes and hashes them alike.

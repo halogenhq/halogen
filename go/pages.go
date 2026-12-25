@@ -73,7 +73,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerActions, err := actionSchema(r, pg.placed(placeIndexHeader))
+	headerActions, err := headerSchema(r, pg.placed(placeIndexHeader), headerStates)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -517,11 +517,11 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerActions, err := actionSchema(r, pg.placed(placeCreateHeader))
+	actionStates, err := pg.recordLessStates(r, placeCreateHeader)
 	if err != nil {
 		return web.Fail(err)
 	}
-	actionStates, err := pg.recordLessStates(r, placeCreateHeader)
+	headerActions, err := headerSchema(r, pg.placed(placeCreateHeader), actionStates)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -650,7 +650,13 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
 		return pg.actionStates(r, pg.placed(placeViewHeader), record)
 	})
-	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) { return actionSchema(r, pg.placed(placeViewHeader)) })
+	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) {
+		states, err := actionStates()
+		if err != nil {
+			return nil, err
+		}
+		return headerSchema(r, pg.placed(placeViewHeader), states)
+	})
 	page := pages.ResourcesView{
 		Record:                   attributes,
 		CanView:                  true,
@@ -746,7 +752,13 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	formActions := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
 		return pg.formActionStates(r, schema.OperationEdit, record)
 	})
-	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) { return actionSchema(r, pg.placed(placeEditHeader)) })
+	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) {
+		states, err := actionStates()
+		if err != nil {
+			return nil, err
+		}
+		return headerSchema(r, pg.placed(placeEditHeader), states)
+	})
 	page := pages.ResourcesEdit{
 		Record:        pages.Value(attributes),
 		EntryURLs:     entryURLs,

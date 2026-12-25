@@ -134,7 +134,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         {
             actions.set_version(&mut states, &version);
         }
-        page.header_actions = actions.schema_for(user).await?;
+        page.header_actions = actions.header_for(user, &states).await?;
         page.action_badges = actions.badges(user, &states);
         page.action_states = states;
         Ok(())

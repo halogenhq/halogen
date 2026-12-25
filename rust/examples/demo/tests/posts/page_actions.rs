@@ -31,8 +31,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
         .assert_header_action_visible::<Publish>()
         .assert_header_action_visible::<ChangeAuthor>()
         .assert_header_action_visible::<DeleteAction>()
-        .equals("headerActions.2.name", "open-original")
-        .equals("headerActions.3.name", "preview")
+        .equals("headerActions.2.name", "preview")
         .missing("actionStates.open-original");
 
     // The contributor's own draft waits for an editor, who publishes it and hands it over.

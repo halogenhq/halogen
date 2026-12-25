@@ -8,7 +8,13 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { hasShownAction, recordActionRun, rowSlots, type SelectedRecords } from '@halogenhq/core/action-items';
+import {
+    actionLabel,
+    hasShownAction,
+    recordActionRun,
+    rowSlots,
+    type SelectedRecords,
+} from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import { isRowClick, ROW_PROPS, rowTint, type RowRules, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/vue-table';
@@ -253,7 +259,7 @@ export function useRowsContext(
                 toast,
             );
             if (!states[name] || states[name].disabled) return null;
-            return { label: action.label, run: (trigger) => run(action, trigger) };
+            return { label: actionLabel(action, t), run: (trigger) => run(action, trigger) };
         },
         get expands() {
             return expansion.expands.value;

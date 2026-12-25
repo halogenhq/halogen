@@ -456,7 +456,8 @@ type Dashboard struct {
 	// FiltersInModal is whether the filters open in a modal from the page's header, rather than above
 	// the widgets.
 	FiltersInModal *bool `json:"filtersInModal,omitzero"`
-	// HeaderActions is the actions in the dashboard's header, which run on no record.
+	// HeaderActions is the actions in the dashboard's header that the user sees, which run on no
+	// record.
 	HeaderActions []ActionItem `json:"headerActions,omitzero"`
 	// PersistFilters is whether the browser remembers the filters that the user applied last, which a
 	// visit without filters in its query string returns to.
@@ -1227,7 +1228,7 @@ type Page struct {
 	Form Form `json:"form"`
 	// Submit is whether the page submits its form. A page that doesn't shows its form read-only.
 	Submit *bool `json:"submit,omitzero"`
-	// HeaderActions is the actions in the page's header, which run on no record.
+	// HeaderActions is the actions in the page's header that the user sees, which run on no record.
 	HeaderActions []ActionItem `json:"headerActions,omitzero"`
 	// MaxContentWidth is how wide the page's content is at most, or the panel's `maxContentWidth`.
 	MaxContentWidth Width `json:"maxContentWidth,omitzero"`
@@ -1630,7 +1631,8 @@ type Table struct {
 	// Expansion is what an expanded row shows of its record, whose entries load as the row expands.
 	Expansion *Infolist `json:"expansion,omitzero"`
 	// Exporter is the export of the list's records, or of the selected ones, which the built-in
-	// `export` action's dialog chooses the columns and the kind of file of.
+	// `export` action's dialog chooses the columns and the kind of file of. Nil for a user who may
+	// not export.
 	Exporter *Exporter `json:"exporter,omitzero"`
 	// ExtremePaginationLinks is whether the pages' links lead to the first and the last page as well.
 	ExtremePaginationLinks *bool `json:"extremePaginationLinks,omitzero"`
@@ -1662,7 +1664,7 @@ type Table struct {
 	// Heading is the heading above the table.
 	Heading *string `json:"heading,omitzero"`
 	// Importer is the import that writes the list's records from a CSV file, which the built-in
-	// `import` action opens wherever the resource places it.
+	// `import` action opens wherever the resource places it. Nil for a user who may not import.
 	Importer *Importer `json:"importer,omitzero"`
 	// InfiniteScroll is whether the list pages by cursor and loads the next page as its end scrolls
 	// into view, the records of each joining those above them.
