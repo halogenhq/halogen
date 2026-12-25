@@ -151,6 +151,7 @@ export { type Place, placeOf, renderHookClass, renderHooksAt } from './render-ho
 export { foldSearch, startsWords } from './search-fold';
 export { isPageVisit, watchPageVisits, watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
+export { watchScrollEdges } from './scroll-edges';
 export { getLeaving, keepEditing, leave, mayLeave, subscribeToLeaving } from './leaving';
 export {
     MIN_COLUMN_WIDTH,
