@@ -244,7 +244,7 @@ The path is relative to `public/`. :rust[You may also load a stylesheet from ano
 
 If a component throws an error or its file doesn't load, the panel shows a short notice in its place, with a **Try again** button. The rest of the page keeps working, so users can still fill in and save the form.
 
-You find the error in the browser's console.
+The notice names your component. You find the error in the browser's console, and the window gets it as an `error` event. An error tracker in the browser, such as Sentry, therefore reports it by itself.
 
 ## Drawing a column or an entry
 

@@ -35,7 +35,7 @@ function open(url: string) {
 
 beforeEach(() => {
     open('/admin/posts');
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -102,7 +102,7 @@ describe('a part whose code fails to load', () => {
         cancel();
         await after(() => vi.advanceTimersByTimeAsync(9_000));
         expect(screen.queryByRole('alert')).toBeNull();
-        expect(console.error).not.toHaveBeenCalled();
+        expect(window.reportError).not.toHaveBeenCalled();
 
         // A download leaves the page where it is.
         await after(() => vi.advanceTimersByTimeAsync(1_000));

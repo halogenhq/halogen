@@ -183,6 +183,7 @@ export { MAX_WIDTHS, fieldWidth, modalWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export { loadShown, PartLoadError, onRetry, resetFailedParts } from './part-load-error';
 export { managerProp } from './relation-managers';
+export { reportFailure } from './report-failure';
 export {
     visitOptions,
     trackVisits,

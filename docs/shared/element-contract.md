@@ -166,7 +166,7 @@ The application doesn't start if the entry or a file that it imports is missing,
 A module may still fail in the browser, for example when the network is gone. The rest of the page must keep working:
 
 - In place of a component, show a short notice. In place of a page, show the notice inside the panel.
-- Do the same when a component throws an error. Give both notices a button to try again.
+- Do the same when a component throws an error. Give both notices a button to try again, and pass the error to `reportFailure`, so the console and the application's error tracker get it.
 - Write the notice with `describeMissing`. It says whether the module failed to load, didn't register the name, or was never added to the panel.
 - If only a stylesheet fails, draw the component without it.
 

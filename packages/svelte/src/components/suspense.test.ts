@@ -34,7 +34,7 @@ it('draws a part whose code has loaded at once', async () => {
 });
 
 it("shows a notice in the place of a part whose code didn't load, which loads it again", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(window, 'reportError').mockImplementation(() => {});
     const load = vi.fn<() => Promise<{ default: typeof Name }>>();
     load.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ default: Name });
     const { container } = render(Lazy, { Part: lazyPart(load, 'Name') });

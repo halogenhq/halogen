@@ -1,4 +1,4 @@
-import { PartLoadError, resetFailedParts } from '@halogenhq/core';
+import { PartLoadError, reportFailure, resetFailedParts } from '@halogenhq/core';
 import { Component, use, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
@@ -25,6 +25,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
     static getDerivedStateFromProps({ resetKey }: Props, state: State): Partial<State> | null {
         return resetKey === state.resetKey ? null : { failure: null, resetKey };
+    }
+
+    override componentDidCatch(error: unknown) {
+        if (!this.props.passes?.(error)) reportFailure(error);
     }
 
     retry = () => {
