@@ -16,9 +16,11 @@ Keep your application's settings in a typed class or struct, edit them on a page
 
 | Laravel | Command | Setup |
 |---|---|---|
+| PHP | `composer require halogen/settings` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-settings` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-settings/go` | [Guide](go/README.md) |
 
+In PHP, your settings are the classes of [Spatie's laravel-settings](https://github.com/spatie/laravel-settings).
 
 ## Help
 
