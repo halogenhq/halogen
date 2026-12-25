@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { chunks as parts, startChunks } from '@/lib/page-chunks';
 
-const narrow = vi.hoisted(() => ({ value: false }));
+const narrow = vi.hoisted(() => ({ value: false as boolean | undefined }));
 vi.mock('@/hooks/use-breakpoint', () => ({ isBelow: () => narrow.value }));
 
 // The chunks that a call starts, by their maps' names.
@@ -112,6 +112,9 @@ describe("a page's chunks", () => {
             'chart',
             'chartDrawing',
         ]);
+        // WebKit runs the bundle before the theme's stylesheet has given the breakpoint its width.
+        narrow.value = undefined;
+        expect(start('Halogen/Resources/Index', props)).toEqual([]);
         narrow.value = false;
     });
 

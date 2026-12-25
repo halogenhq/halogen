@@ -86,7 +86,8 @@ const starts: { [Name in PageComponent]?: (props: Props<Name> & SharedProps, url
     'Halogen/Resources/Index': (props) => {
         const { resource, query, recordModal, headerWidgets, footerWidgets } = props;
         const band = resource && countsBandChart(resource.table, headerWidgets);
-        const folded = band && !isBandOpen(props, isBelow(BAND_FOLDS_BELOW)) ? band : undefined;
+        // While the window's class isn't known, the chart waits for the band to draw it.
+        const folded = band && !isBandOpen(props, isBelow(BAND_FOLDS_BELOW) ?? true) ? band : undefined;
         startWidgets([...headerWidgets, ...footerWidgets].filter((widget) => widget !== folded));
         startLocales(resource?.table);
         if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();

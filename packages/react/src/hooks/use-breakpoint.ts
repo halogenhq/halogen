@@ -17,9 +17,9 @@ function mediaBelow(breakpoint: Breakpoint): MediaQueryList | undefined {
     return media;
 }
 
-// What `useIsBelow` reads, once, outside a component.
-export function isBelow(breakpoint: Breakpoint): boolean {
-    return mediaBelow(breakpoint)?.matches ?? false;
+// What `useIsBelow` reads, once, outside a component. Undefined while the breakpoint has no width.
+export function isBelow(breakpoint: Breakpoint): boolean | undefined {
+    return mediaBelow(breakpoint)?.matches;
 }
 
 // As Tailwind's `max-*` variants match, from the first render on. The server's markup is a wide window's, so a page
@@ -50,7 +50,7 @@ export function useIsBelow(breakpoint: Breakpoint): boolean {
     );
     return useSyncExternalStore(
         subscribe,
-        () => isBelow(breakpoint),
+        () => isBelow(breakpoint) ?? false,
         () => false,
     );
 }
