@@ -71,7 +71,7 @@ it("adds the speakers' decks beside those that a meetup holds", function () {
 
 it("streams a writer's fees to the admins alone", function () {
     actAs(Role::Admin);
-    $writer = member(Role::Contributor);
+    $writer = persona(Role::Contributor);
     Post::query()->whereBelongsTo($writer)->update(['fee' => null]);
     Post::query()->whereBelongsTo($writer)->oldest('id')->firstOrFail()->forceFill(['title' => 'Rust, "in" the kernel', 'fee' => 1_500_000, 'published_at' => '2026-10-01 02:00:00'])->save();
     $url = (string) post("/admin/forge/staff/{$writer->id}/actions/download-fee-statement", headers: ['X-Inertia' => 'true'])->assertStatus(409)->headers->get('X-Inertia-Location');

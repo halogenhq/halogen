@@ -80,6 +80,7 @@ These methods decide where the panel is and who may sign in:
 | `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`]:php[`multiFactorAuthentication` with `MultiFactorAuthentication::make`, `app`, `email`, `passkeys`] |
 | `MultiFactorAuthenticationProvider`, `getManagementSchemaComponents` | :rust[`provider`, `actions`]:go[`Provider`, `Actions`]:php[`provider`, `actions`] |
 | `resources`, `pages` | :rust[`resource`, `page`]:go[`Resources`, `Pages`]:php[`resources`, `pages`] |
+| `discoverResources`, `discoverPages` | :rust[`resource`, `page`, for each class]:go[`Resources`, `Pages`, with each one]:php[`discover`] |
 | `plugin` | :rust[`plugin`, `plugin_with`]:go[`Plugins`]:php[`plugins`] |
 | The plugin marketplace | The [plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory) |
 
@@ -370,12 +371,12 @@ A few parts of Filament have no counterpart with the same name. This is what to 
 | Strict authorization | Always on. Every resource has a [policy](../users/authorization.md). |
 | `make:filament-livewire-form`, `make:filament-livewire-table`, `make:filament-livewire-schema` | A resource or a page |
 | `make:filament-rich-content-custom-block` | :rust[`CustomBlock`]:go[`form.NewCustomBlock`]:php[`CustomBlock`] |
-| The Spatie plugins and Shield | Your own models and policies |
+| The Spatie plugins and Shield | Plugins from the [directory](https://halogenhq.dev/plugins) |
 
 :::php
 Three habits change as well:
 
-- **Listing your classes.** You name them in `resources`, `pages` and `widgets`. Halogen has no `discoverResources`.
+- **Finding your classes.** One method, `discover`, finds the resources and the pages of a directory. You name the widgets in `widgets` or on their dashboard.
 - **Closures.** In Filament, most methods take a closure that sees the record or the form. In Halogen, use the method whose name ends in `Using` or `When` for that.
 - **Fields without a column.** A field takes a column of your model. Use `$order->input('notify')` for a [value that you don't save](../forms/fields.md#extra-inputs).
 :::
@@ -386,7 +387,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 
 | To | Use |
 |---|---|
-| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[Your editor and PHPStan], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
+| Catch a wrong field type | :rust[The compiler]:go[The compiler]:php[PHPStan and the test of your panel], since a field takes :rust[a typed column]:go[a pointer to a field]:php[the column of the model] |
 | Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.rust.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | :rust[`renderer::<React>()`, `renderer::<Vue>()`, `renderer::<Svelte>()`]:go[`Renderer(react.New())`, `Renderer(vue.New())`, `Renderer(svelte.New())`]:php[`renderer(React::class)`, `renderer(Vue::class)`, `renderer(Svelte::class)`] |

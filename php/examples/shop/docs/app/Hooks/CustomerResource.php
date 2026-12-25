@@ -41,6 +41,7 @@ final class CustomerResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function beforeDelete(Model $customer): void
     {
         $open = $customer->orders()->whereIn('status', [OrderStatus::Pending, OrderStatus::Processing])->count();

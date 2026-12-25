@@ -85,18 +85,6 @@ function seriesPage(Series $series, string $tenant = 'forge'): array
     return wire(propsOf(get("/newsroom/{$tenant}/series/{$series->id}/edit"), 'ResourcesEditProps'));
 }
 
-/** @return array<string, array<string, mixed>> */
-function shownFields(mixed $components): array
-{
-    $fields = [];
-    /** @var list<array{name?: string, children?: mixed}> $components */
-    foreach ($components as $component) {
-        $fields = [...$fields, ...(isset($component['name']) ? [$component['name'] => $component] : shownFields($component['children'] ?? []))];
-    }
-
-    return $fields;
-}
-
 /**
  * @param  array<string, array<string, mixed>>  $fields
  * @return list<string>

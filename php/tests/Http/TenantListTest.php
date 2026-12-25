@@ -3,9 +3,6 @@
 declare(strict_types=1);
 
 use Halogen\Tests\Fixtures\Newsroom\Article;
-use Halogen\Tests\Fixtures\Newsroom\Editor;
-use Halogen\Tests\Fixtures\Newsroom\Issue;
-use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Support\Facades\DB;
@@ -19,27 +16,6 @@ use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 
 uses(NewsroomTestCase::class);
-
-/**
- * Two records of the publication, of the values that every other publication's have too, and what both belong to.
- *
- * @return array{list<int>, Issue|Tag}
- */
-function written(string $slug, Publication $publication, Editor $author): array
-{
-    if ($slug === 'tags') {
-        $parent = Tag::query()->create(['publication_id' => $publication->id, 'name' => 'Languages']);
-        $tags = array_map(fn (string $name): Tag => Tag::query()->create(['publication_id' => $publication->id, 'parent_id' => $parent->id, 'name' => $name, 'featured' => true]), ['Rust one', 'Rust two']);
-
-        return [array_map(fn (Tag $tag): int => $tag->id, $tags), $parent];
-    }
-    $issue = issue($publication, 'Spring');
-    $articles = array_map(fn (string $title): Article => Article::query()->create([
-        'issue_id' => $issue->id, 'author_id' => $author->id, 'title' => $title, 'featured' => true, 'printed_at' => now(),
-    ]), ['Rust one', 'Rust two']);
-
-    return [array_map(fn (Article $article): int => $article->id, $articles), $issue];
-}
 
 it("lists the open tenant's records alone, whatever the query asks", function (string $slug, string $query) {
     [$forge, $anvil] = [publication('forge'), publication('anvil')];

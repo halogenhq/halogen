@@ -10,7 +10,7 @@ import {
     type PagesShowProps,
 } from '@halogenhq/core';
 import { sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth } from '@halogenhq/core/page-cards';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -281,5 +281,13 @@ Show.layout = (props: Props & SharedProps): PageLayout => [
                 </Suspense>
             ) : undefined,
         maxContentWidth: props.page.maxContentWidth,
+        formWidth: formPageWidth(props.page.form, props.page.submit ? 'edit' : 'view', [
+            props.isProfile,
+            props.aiAccess,
+            props.table,
+            props.headerWidgets,
+            props.footerWidgets,
+            props.subNavigation,
+        ]),
     },
 ];

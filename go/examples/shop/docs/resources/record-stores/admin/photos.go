@@ -2,7 +2,6 @@
 // (docs/resources/custom-data-sources.md).
 package admin
 
-//#region resources/record-stores/2
 import (
 	"context"
 
@@ -17,6 +16,8 @@ import (
 	"shop/models"
 	"shop/policies"
 )
+
+//#region resources/record-stores/2
 
 // Photos lists the photos that the product form uploads, which arrive and
 // change through that form, largest first.

@@ -74,8 +74,8 @@ pub mod schema {
     }
     //#endregion tables/filters/price-range
 
+    //#region tables/filters/query-filter-5
     pub fn price() -> QueryFilter<Product, PriceRange> {
-        //#region tables/filters/query-filter-5
         QueryFilter::new("price")
             .label("Price")
             .schema(|form: Form<PriceRange>| {
@@ -95,8 +95,8 @@ pub mod schema {
                         })
                 },
             )
-        //#endregion tables/filters/query-filter-5
     }
+    //#endregion tables/filters/query-filter-5
 
     pub fn table(table: Table<Product>) -> Table<Product> {
         table
@@ -106,35 +106,31 @@ pub mod schema {
 
     pub fn chips(table: Table<Product>) -> Table<Product> {
         table.columns((TextColumn::new(Product::name),)).filters((
-            price()
-                //#region tables/filters/indicators
-                .indicators_with(|range: &PriceRange| {
-                    let mut chips = Vec::new();
-                    if let Some(min) = &range.min {
-                        chips.push(
-                            Indicator::new(format!("From ${min}"))
-                                .removing(PriceRange::min),
-                        );
-                    }
-                    if let Some(max) = &range.max {
-                        chips.push(
-                            Indicator::new(format!("Up to ${max}"))
-                                .removing(PriceRange::max),
-                        );
-                    }
-                    chips
-                }),
+            //#region tables/filters/indicators
+            price().indicators_with(|range: &PriceRange| {
+                let mut chips = Vec::new();
+                if let Some(min) = &range.min {
+                    chips.push(
+                        Indicator::new(format!("From ${min}")).removing(PriceRange::min),
+                    );
+                }
+                if let Some(max) = &range.max {
+                    chips.push(
+                        Indicator::new(format!("Up to ${max}")).removing(PriceRange::max),
+                    );
+                }
+                chips
+            }),
             //#endregion tables/filters/indicators
         ))
     }
 
     pub fn whole_filter(table: Table<Product>) -> Table<Product> {
         table.columns((TextColumn::new(Product::name),)).filters((
-            price()
-                //#region tables/filters/indicator-removable
-                .indicators_with(|_range: &PriceRange| {
-                    vec![Indicator::new("In the price range").removable()]
-                }),
+            //#region tables/filters/indicator-removable
+            price().indicators_with(|_range: &PriceRange| {
+                vec![Indicator::new("In the price range").removable()]
+            }),
             //#endregion tables/filters/indicator-removable
         ))
     }

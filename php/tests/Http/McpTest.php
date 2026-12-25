@@ -36,34 +36,6 @@ const PAGES = ['elicitation' => ['url' => new stdClass]];
 const TASKS = ['extensions' => ['io.modelcontextprotocol/tasks' => new stdClass]];
 
 /**
- * @param  array<string, mixed>  $params
- * @param  array<string, mixed>  $client  Its capabilities.
- * @return TestResponse<Response>
- */
-function mcp(string $token, string $method, array $params = [], array $client = [], string $path = '/wire/forge/mcp'): TestResponse
-{
-    $name = $params['name'] ?? $params['taskId'] ?? null;
-
-    return WireTestCase::wire($token, 'POST', $path, [
-        'jsonrpc' => '2.0',
-        'id' => 1,
-        'method' => $method,
-        'params' => [...$params, '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => (object) $client]],
-    ], ['Mcp-Protocol-Version' => '2026-07-28', 'Mcp-Method' => $method, ...(is_string($name) ? ['Mcp-Name' => $name] : [])]);
-}
-
-/**
- * @param  array<string, mixed>  $arguments
- * @param  array<string, mixed>  $with  The rest of the call's params.
- * @param  array<string, mixed>  $client
- * @return TestResponse<Response>
- */
-function tool(string $token, string $name, array $arguments = [], array $with = [], array $client = [], string $path = '/wire/forge/mcp'): TestResponse
-{
-    return mcp($token, 'tools/call', ['name' => $name, 'arguments' => (object) $arguments, ...$with], $client, $path);
-}
-
-/**
  * @param  TestResponse<Response>  $asked
  * @param  array<string, bool>  $content
  * @return array<string, mixed>

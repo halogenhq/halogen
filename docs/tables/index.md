@@ -1,5 +1,5 @@
 ---
-title: Introduction
+title: Tables
 description: Build a table your team can search, sort and filter on a resource's list page.
 type: explanation
 related:
@@ -45,7 +45,7 @@ Each column takes a pointer to the field it reads, such as `&p.Price`. Halogen c
 :::php
 The resource's `table` method receives the columns of your model. Pass the ones you want to show to `Table::make`, in the order they should appear.
 
-Each column takes a property such as `$product->price`. Halogen checks each one when the panel starts, so a misspelled name stops it from starting.
+Each column takes a property such as `$product->price`. If you misspell one in local development, the resource's pages show an error with the name you probably meant.
 :::
 
 Choose a column by what your team needs to see:

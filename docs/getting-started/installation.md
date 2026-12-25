@@ -157,7 +157,7 @@ The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a t
 
 The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
 
-If you use Larastan, the installer also sets up PHPStan, so that it knows the type of each column that you pass to a field.
+The installer offers to install [Larastan](https://github.com/larastan/larastan), and then sets up PHPStan. With both, a wrong column in a form or a table shows up before you run anything. If you say no, you may add it later with `composer require --dev larastan/larastan`.
 :::
 
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
@@ -327,6 +327,25 @@ php artisan serve
 :::
 
 Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+
+## Setting up your editor
+
+Your editor can show a mistake as you type, such as a column that your model doesn't have.
+
+:::rust
+Use an editor with [rust-analyzer](https://rust-analyzer.github.io). It needs nothing else, because each column is a constant of your model.
+:::
+
+:::go
+Use an editor with [gopls](https://go.dev/gopls/), such as VS Code with the Go extension. It needs nothing else, because each column is a field of your model.
+:::
+
+:::php
+[PHPStan](https://phpstan.org) finds these mistakes. Install [Larastan](https://github.com/larastan/larastan) with Composer, and run the installer again if your application has no `phpstan.neon` yet. It writes one that knows Halogen.
+
+- **PhpStorm** finds PHPStan in `vendor/bin`. Its settings are under **PHP**, **Quality Tools**, **PHPStan**.
+- **VS Code** needs an extension that runs PHPStan, such as [phpstan-vscode](https://github.com/SanderRonde/phpstan-vscode).
+:::
 
 ## Choosing who may open the panel
 

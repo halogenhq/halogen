@@ -61,7 +61,7 @@ Models, migrations, queues, mail and the framework's other topics belong to Lara
 - **An action is a class** that extends `Action`, `BulkAction` or `ResourceAction`. A resource names it by its class, `MarkAsShipped::class`, and so do its tests.
 - **A policy is required.** An ability that the model's policy has no method for is refused, so a resource without one shows nothing. Deny there. Hiding a field or an action from the page isn't a permission.
 
-`php artisan make:halogen-resource Product --generate` writes a resource from the model's columns. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
+`php artisan make:halogen-resource Product` writes a resource from the model's table. The other generators are `make:halogen-*`, each with `--help`. Prefer one to a file from scratch.
 
 ## Read a setter's name
 
@@ -86,7 +86,7 @@ Filament's method may have another name here. Look it up in the docs, then in th
 ## Check the change
 
 1. PHPStan, where the application has it. It rejects a column that the model doesn't have and a component that can't show the column's type.
-2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination, each with its fix.
+2. The panel's boot test, `tests/Feature/AdminPanelTest.php`, which calls `assertPanelBoots()` of `Halogen\Testing\InteractsWithPanels`. It lists every invalid combination and every column that a table lacks, each with its fix.
 3. A test of the behaviour that you changed, through `panel()` of the same trait, with a user for each role that should be refused.
 4. `php artisan halogen:doctor`, or the `doctor` tool, when the database or the deployment's configuration changed.
 

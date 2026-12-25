@@ -16,7 +16,7 @@ class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->brandName('Shop')
             ->brandLogo('/logo.svg')
             ->darkModeBrandLogo('/logo-dark.svg')

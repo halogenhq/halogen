@@ -17,7 +17,7 @@ final class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/branding/icons-2
             ->iconSet(
                 IconSet::make('shop-icons', resource_path('icons.json'))

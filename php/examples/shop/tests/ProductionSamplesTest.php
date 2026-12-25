@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Admin\CustomerResource;
+use App\Admin\OrderResource;
+use App\Admin\ProductResource;
 use App\Enums\Role;
 use App\Listeners\ReportLockout;
 use App\Models\Product;
@@ -11,6 +14,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Middleware\PreventStaleDatabaseReads;
 use Illuminate\Http\Middleware\TrustHosts;
@@ -50,6 +54,23 @@ it('keeps the revenue, and sends the overview with the page', function () {
     $page = $this->panel()->get('');
     expect($page->prop('deferredProps'))->toBeNull()
         ->and($page->prop('dashboard.widgets'))->toHaveCount(3);
+});
+
+it('works with models that load no relation by themselves', function () {
+    /** @var TestCase $this */
+    ServesPanel::signIn(Role::Admin);
+    Model::shouldBeStrict();
+
+    try {
+        foreach ([CustomerResource::class, OrderResource::class, ProductResource::class] as $resource) {
+            $pages = $this->panel()->resource($resource);
+            $record = app($resource)->model()::query()->firstOrFail();
+            expect($pages->index()->prop('records.data'))->not->toBeEmpty()
+                ->and($pages->edit($record)->prop('record'))->not->toBeEmpty();
+        }
+    } finally {
+        Model::shouldBeStrict(false);
+    }
 });
 
 it('holds a session longer, and waits for it less', function () {

@@ -3,24 +3,27 @@
 pub mod text_formatting;
 
 pub mod usage {
-    use crate::models::{Order, OrderPolicy};
-    use halogen::form::Form;
+    //#region tables/text-column/1
+    use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
 
-    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
     impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
-            form
+            form.components((TextInput::new(Order::number).required(),))
         }
 
         fn table(table: Table<Order>) -> Table<Order> {
-            table.columns((
-                //#region tables/text-column/1
-                TextColumn::new(Order::number),
-                //#endregion tables/text-column/1
-            ))
+            table.columns((TextColumn::new(Order::number),))
         }
     }
+    //#endregion tables/text-column/1
 }
 
 pub mod sort_collation {

@@ -1,0 +1,3 @@
+kind: Added
+body: 'PHP: while `APP_DEBUG` is on, a resource''s page stops at a misspelled column and names the one that you probably meant. The panel''s test and `halogen:doctor` suggest it too.'
+time: 2026-12-26T10:00:00.000000+07:00

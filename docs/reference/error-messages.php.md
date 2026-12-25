@@ -19,8 +19,8 @@ Most messages explain themselves. This page helps when you need more background.
 
 Suppose the form of an order lets your team choose a customer. Halogen checks this field at three moments:
 
-- **While you write the code.** Your editor and PHPStan know the columns of your model, so they refuse `$order->custmer`.
-- **When the panel is checked.** Halogen knows every resource of the panel, so it tells you if none manages the customers. This runs in the panel's test, in `halogen:cache` and, while `APP_DEBUG` is on, with each request.
+- **While you write the code.** PHPStan knows the columns of your model, so it refuses `$order->custmer`.
+- **When the panel is checked.** Halogen knows every resource of the panel, so it tells you if none manages the customers. This runs in the panel's test, in `halogen:cache` and, while `APP_DEBUG` is on, with each request. The test also compares every resource with its tables, and a request looks there for misspelled columns of the resource it opens.
 - **When a request arrives.** Only then is the user known, so Halogen checks which customers they may choose.
 
 A mistake of the last kind has no message here. If a field is missing for one user, look at [who may see it](../users/authorization.md#field-authorization), and [test the form](../testing/resources.md#testing-permissions) as that user.
@@ -39,18 +39,18 @@ Fix them, then run the test again. A few mistakes stop the panel before the othe
 
 The installer writes this test. It shows you the same report before you deploy:
 
-::include[../../php/examples/shop/tests/Samples/PanelBootsTest.php#reference/boot-errors/2]{meta='title="tests/Feature/AdminPanelTest.php"'}
+::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#reference/boot-errors/2]{meta='title="tests/Feature/AdminPanelTest.php"'}
 
 ## Messages of PHPStan [#compile-errors]
 
-PHPStan reads your resources without running them. With Larastan installed, `halogen:install` sets it up for you.
+PHPStan reads your resources without running them. This needs Larastan, which `halogen:install` offers to install and sets up for you.
 
 | Message | What to do |
 |---|---|
 | `Access to an undefined property` … `Columns` | Check the spelling of the column. Larastan reads the columns of a table from your migrations, so a column needs one. |
 | `extends generic class Halogen\Resource but does not specify its types` | Name the model above the class of your resource, as in `@extends \Halogen\Resource<Product>`. |
 
-A field that doesn't suit the type of its column isn't found here, but in the panel's test.
+PHPStan also refuses a field that doesn't suit the type of its column, such as a toggle on a name. The message starts with `Parameter #1 $column` and ends with the types that the field expects and the one it was given.
 
 ## The panel
 
@@ -149,6 +149,11 @@ A field that doesn't suit the type of its column isn't found here, but in the pa
 | `has the slug` | Return another `slug` from one of the two resources. |
 | `has no policy, so the panel lets nobody reach it` | Write a [policy](../users/policies.md) with `php artisan make:policy`. |
 | `asks for the ability` … `lacks` | Add this method to the policy. |
+| `names no model` | Declare the model on the resource, as in `protected string $model = Product::class;`. |
+| `is a column of a relation` | Pass it to `relationship` instead of `make`. If the builder has no such method, it only takes columns of the model itself. |
+| `is a column of the model itself` | Pass it to `make` instead of `relationship`. |
+| `is a relation` | Name a column of the related model, as in `$order->customer->name`. |
+| `is a string. Take the column` | Read the column from the variable that your method receives, as in `$product->name`. |
 | `but the resource's model is` | Take the column from the variable that your method receives. |
 | `opens the page that` … `leaves out` | Remove the action, or keep the page. |
 | `Delete buttons share one URL` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). |
@@ -206,7 +211,7 @@ A field or a table that shows records of another model needs a resource for that
 |---|---|
 | `may be left blank, and its column takes no null` | Make the field `required`, or give it a `default`. If the column may be empty, make it nullable in a migration. |
 | `takes` … `and the column holds` | Choose a field for this type, or give the model a cast. A `Toggle` needs a boolean, for example. |
-| `has no column` | Run your migrations. If the name is wrong, correct it. |
+| `has no column` | If the message ends with `Did you mean`, check the spelling. Otherwise run your migrations, or correct the name. |
 | `two fields write` | Keep one of the two, or show each on another page with `visibleOn`. |
 | `so the form never settles` | Two fields wait for each other, such as when each is visible only while the other is filled. Remove one of the [conditions](../forms/conditional-fields.md). |
 | `has a rule that reads` | Add the field that the rule compares with. |

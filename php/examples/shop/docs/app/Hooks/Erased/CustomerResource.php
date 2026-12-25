@@ -39,6 +39,7 @@ final class CustomerResource extends Resource
         ]);
     }
 
+    #[\Override]
     public function deleteRecord(Model $customer): bool
     {
         return $customer->forceFill([

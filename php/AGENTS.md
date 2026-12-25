@@ -6,7 +6,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 
 | Path | Contents |
 |---|---|
-| `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
+| `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Discovery`, which finds the classes of `discover()` and caches them, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations`. A `DeclarationCheck` holds what one check found, and a class of each area, such as `Form/FormProblems` and `Table/TableProblems`, looks for it |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine, `SearchFolding` folds SQLite's text, and `TableColumns` reads what a table's columns take |
 | `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), the lists of items (`ListField`), whose fields `FormTree` finds by place and by path, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |
@@ -57,7 +57,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | Install | `composer install` |
 | Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
-| Tests | `vendor/bin/pest`, or one file's path |
+| Tests | `vendor/bin/pest` with a file's path. The whole suite runs in several processes, each with its own database: `vendor/bin/testbench package:test --parallel` in the package, `vendor/bin/pest --parallel` in The Forge, `php artisan test --parallel` in Shop. A process loads its own files alone, so a function that two of them call goes in the package's `tests/Helpers` or an application's `tests/Pest.php` |
 | The Forge and Shop | The same Pint, PHPStan and Pest in `examples/demo` and `examples/shop`, each after its own `composer install` |
 | After a change to the contract's icons | `composer icons` |
 

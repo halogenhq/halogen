@@ -24,9 +24,7 @@ class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('open-admin')
-            ->resources([
-                //
-            ]);
+            ->discover(app_path('Admin'));
     }
 }
 // #endregion getting-started/installation/4

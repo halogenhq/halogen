@@ -32,14 +32,6 @@ uses(WorkshopTestCase::class);
 
 beforeEach(fn () => actingAs(user('editor')));
 
-/** What a page that shows already asks for again. */
-function again(string $query, string $only): mixed
-{
-    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('workshop'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => $only];
-
-    return get("/workshop/repairs?{$query}", $headers)->assertOk()->json();
-}
-
 /** @return list<mixed> */
 function titlesFound(string $query): array
 {

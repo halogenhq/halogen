@@ -35,16 +35,6 @@ use function Pest\Laravel\getJson;
 
 uses(AcademyTestCase::class);
 
-function exercise(Course $course, bool $isInTrash = false): Exercise
-{
-    $exercise = Exercise::query()->create(['course_id' => $course->id, 'title' => 'Scales']);
-    if ($isInTrash) {
-        $exercise->delete();
-    }
-
-    return $exercise;
-}
-
 it('keeps the trash of a parent under its own URL', function () {
     $forge = academy('chief');
     [$course, $other] = [course($forge), course($forge, 'Go')];

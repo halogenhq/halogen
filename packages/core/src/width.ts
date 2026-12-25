@@ -14,6 +14,28 @@ export const MAX_WIDTHS: Record<Width, string> = {
     full: 'max-w-none',
 };
 
+// A page's around a form of the width, with the page's own padding.
+const FORM_PAGE_WIDTHS: Record<Width, string> = {
+    sm: 'max-w-[calc(var(--container-sm)+(--spacing(12)))]',
+    md: 'max-w-[calc(var(--container-md)+(--spacing(12)))]',
+    lg: 'max-w-[calc(var(--container-lg)+(--spacing(12)))]',
+    xl: 'max-w-[calc(var(--container-xl)+(--spacing(12)))]',
+    '2xl': 'max-w-[calc(var(--container-2xl)+(--spacing(12)))]',
+    '3xl': 'max-w-[calc(var(--container-3xl)+(--spacing(12)))]',
+    '4xl': 'max-w-[calc(var(--container-4xl)+(--spacing(12)))]',
+    '5xl': 'max-w-[calc(var(--container-5xl)+(--spacing(12)))]',
+    '6xl': 'max-w-[calc(var(--container-6xl)+(--spacing(12)))]',
+    '7xl': 'max-w-[calc(var(--container-7xl)+(--spacing(12)))]',
+    full: 'max-w-none',
+};
+
+// A page's content, within the width that the host sets and, where a form is all that it shows, the form's.
+export function pageWidth(set: Width | null | undefined, form: Width | undefined): string {
+    const widths = Object.keys(MAX_WIDTHS);
+    if (form && widths.indexOf(form) < widths.indexOf(set ?? '7xl')) return FORM_PAGE_WIDTHS[form];
+    return MAX_WIDTHS[set ?? '7xl'];
+}
+
 // A modal's, which override the dialog's and the sheet's own from the `sm` breakpoint up.
 const MODAL_WIDTHS: Record<Width, string> = {
     sm: 'sm:max-w-sm!',

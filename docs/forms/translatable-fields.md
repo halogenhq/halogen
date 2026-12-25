@@ -161,9 +161,7 @@ Each method answers one question or makes one change:
 
 Don't write to the database in these methods. Halogen saves the record afterwards, together with its other fields.
 
-:::php
-If your models use [Spatie's laravel-translatable](https://github.com/spatie/laravel-translatable), your driver may call its `getTranslations`, `setTranslation` and `forgetTranslation` methods.
-:::
+If your models use Spatie's laravel-translatable, you don't need to write a driver. The [Translatable plugin](https://halogenhq.dev/plugins/translatable) has one.
 
 ## Available methods
 

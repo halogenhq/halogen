@@ -143,7 +143,7 @@ The simplest way is a column with the store's key, such as `store_id`. :rust[Pas
 
 ::include[../../go/examples/shop/docs/users-and-access/tenancy/ownership/coupons/coupons.go#users-and-access/tenancy/ownership-2]{meta='title="admin/coupons.go"'}
 
-::include[../../php/examples/shop/docs/app/Tenancy/CouponResource.php#users-and-access/tenancy/ownership-2]{meta='title="app/Admin/CouponResource.php"'}
+::include[../../php/examples/shop/docs/admin/CouponResource.php#users-and-access/tenancy/ownership-2]{meta='title="app/Admin/CouponResource.php"'}
 
 Halogen fills the column when a user creates a coupon. :rust[The user can't choose it, so the panel fails to boot if a form field, a filter, or a searchable or editable column uses it.]:go[The user can't choose it, so the panel fails to boot if a form field, a filter, or a searchable or editable column uses it.]:php[The user can't choose it, so the panel's test fails if a form field writes it.]
 

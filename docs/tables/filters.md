@@ -16,9 +16,9 @@ Filters let your team narrow a [table](index.md) without typing a search. Pass t
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel over a list of orders, with a Status select on All, empty From and To dates under Placed, and an Apply button."'}
 
-::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/filters/admin/resource.go#tables/filters/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Filters/OrderResource.php#tables/filters/1]{meta='title="app/Admin/OrderResource.php"'}
 
 By default, Halogen names each filter after its column. You may choose another name using :rust[`label`]:go[`Label`]:php[`label`], as the date filter does.
 

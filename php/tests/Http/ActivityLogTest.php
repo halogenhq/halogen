@@ -62,15 +62,6 @@ function entriesOf(string $path): array
     return timeline($path)->json('props.activity.data');
 }
 
-/**
- * @param  array<string, mixed>  $query
- * @return array<string, mixed>
- */
-function activity(array $query = [], string $panel = 'ledger'): array
-{
-    return wire(propsOf(get("/{$panel}/activity?".http_build_query($query)), 'ActivityIndexProps'));
-}
-
 it('logs each write with what it changed, for those who read the record', function () {
     $ada = user('admin');
     $post = article(['fee' => 90]);
