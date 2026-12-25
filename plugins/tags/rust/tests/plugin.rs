@@ -339,7 +339,7 @@ async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: App
     assert_eq!(attached.len(), 1);
     assert_eq!(attached[0].name.0["en"], "Rust");
 
-    app.get("/admin/meetups/1/edit")
+    app.get(&format!("/admin/meetups/{}/edit", meetup.id))
         .acting_as(&bao())
         .await
         .assert_ok()
@@ -347,7 +347,7 @@ async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: App
         .equals("record.topics", json!([{ "id": attached[0].id, "name": "Rust" }]));
     // Bao chooses among the topics that exist, and no field attaches a tag of another type.
     for topics in [json!([{ "name": "Go" }]), json!([{ "id": role.id, "name": "admin" }])] {
-        app.patch("/admin/meetups/1")
+        app.patch(&format!("/admin/meetups/{}", meetup.id))
             .json(json!({ "title": "Rust Hanoi", "topics": topics }))
             .acting_as(&bao())
             .await
