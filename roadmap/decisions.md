@@ -812,7 +812,7 @@ Why: each slow path has one root cause in how Halogen declares its data, cuts it
 ### D75: Each Halogen minor names the Laravel minor it requires
 
 The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel announced 0.4.0 for both editions, and untied the numbers on 2026-12-20 (D83):
-- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 on Laravel 0.5. Halogen's number doesn't follow Laravel's.
+- **Each Halogen minor names one Laravel minor,** which its upgrade guide and the compatibility pages state: Halogen 0.4 and 0.5 run on Laravel 0.4, and Halogen 0.6 and 0.7 on Laravel 0.5 (D98). Halogen's number doesn't follow Laravel's.
 - **Each Laravel minor starts a Halogen minor,** since it can break a host. The commit that moves `main` onto it writes the next minor's development version (D81).
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
@@ -1071,6 +1071,8 @@ Amends:
 
 ### D91: Halogen 0.7 on Laravel 1.0, and 1.0 after outside use
 
+Its first point is replaced by [D98](#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte).
+
 On 2026-12-22 the maintainer decided:
 - **Halogen 0.7.0 is the release on Laravel 1.0.** It ships as soon as Laravel tags 1.0. If more Laravel minors come first, each takes a Halogen minor (D83), and the number moves.
 - **Halogen 1.0 has its own date.** It follows a release candidate held for four weeks and an application by somebody else in each language.
@@ -1079,6 +1081,17 @@ On 2026-12-22 the maintainer decided:
 Why: Laravel targets its stable release for January 2027, before Halogen has users who could show that its API holds. Reviewers name haste as their first doubt, and a 1.0 on the same day would confirm it. A host on Laravel 1.0 still needs a Halogen at once, which a 0.x can give.
 
 Amends D79, whose first point tied Halogen's 1.0 to Laravel's, and D85's order for PHP, which had no date.
+
+### D98: Halogen 0.7.0 ships on Laravel 0.5 with PHP, Vue and Svelte
+
+On 2026-12-25 the maintainer decided:
+- **Halogen 0.7.0 runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later 13 releases.** It is the first release for Laravel PHP and the first with the Vue and Svelte renderers.
+- **Laravel 1.0 goes to the next minor,** 0.8.0, as soon as Laravel tags it.
+- **A Halogen minor names one major of Laravel PHP,** with the oldest minor it runs on, since a minor of Laravel PHP doesn't break a host.
+
+Why: the PHP package and both renderers are written, and Laravel 1.0 has a target and no tag. Waiting would hold finished work for a date that Halogen doesn't set.
+
+Amends D91's first point, and D75: a Laravel minor still starts a Halogen minor, and a Halogen minor may also stay on the Laravel of the one before it.
 
 ## Frontend and tooling
 
