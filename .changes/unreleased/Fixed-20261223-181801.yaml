@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'An AI app that runs an action without choosing a record gets the error `empty` instead of `not_found`. If it chooses the wrong kind of target, the error says what the action runs on.'
-time: 2026-12-23T18:00:00.000000+07:00

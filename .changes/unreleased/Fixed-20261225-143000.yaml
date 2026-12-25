@@ -1,3 +1,0 @@
-kind: Fixed
-body: On Safari, a page that you leave no longer says for a moment that a part didn't load, even when that part starts loading after you left.
-time: 2026-12-25T14:30:00.000000+07:00

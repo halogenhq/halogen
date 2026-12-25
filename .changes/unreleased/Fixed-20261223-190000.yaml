@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A bulk action, a detach or a dissociate accepts a record''s key only as Halogen writes it: `7`, not `07` or `+7`. In Go, the same record could run twice. If you select every match but leave out more records than one run may take, the run is refused. In Rust, some of the records that you left out were still included.'
-time: 2026-12-23T19:00:00.000000+07:00

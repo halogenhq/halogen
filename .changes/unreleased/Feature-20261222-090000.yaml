@@ -1,5 +1,0 @@
-kind: Feature
-body: 'You can build your panel in Laravel PHP. Run `composer require halogen/halogen` in an application on Laravel 13.47 or later and PHP 8.4 or later. You get the same panel as in Rust and Go, and PHPStan checks the columns that you name. See [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation).'
-custom:
-  Title: 'Laravel PHP'
-time: 2026-12-22T09:00:00.000000+07:00

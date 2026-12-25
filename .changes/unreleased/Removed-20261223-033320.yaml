@@ -1,3 +1,0 @@
-kind: Removed
-body: 'A confirmation without a description shows only its heading. The message `actions.modal.confirmation` is gone: set `modal_description` (`ModalDescription` in Go, `modalDescription` in PHP) on an action that needs a sentence.'
-time: 2026-12-23T03:33:20.000000+07:00

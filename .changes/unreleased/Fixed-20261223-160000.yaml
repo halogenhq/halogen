@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Rust and Go: you can duplicate a record that has files or attached images. The copy starts without them. It failed with a `422`.'
-time: 2026-12-23T16:00:00.000000+07:00

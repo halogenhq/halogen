@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A row''s action that has a label stays beside the row''s menu at every width. If the table is too narrow, its columns scroll under the actions.'
-time: 2026-12-24T17:10:00.000000+07:00

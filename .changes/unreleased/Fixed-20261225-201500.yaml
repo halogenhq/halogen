@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'After a save, text that another user writes in a collaborative field starts no autosave, which could make their own save a conflict.'
-time: 2026-12-25T20:15:00.000000+07:00

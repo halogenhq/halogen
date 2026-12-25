@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A table that fits no longer scrolls sideways, and text no longer shows through the columns that stay in place on a colored row. The names of groups and summaries line up with the cells.'
-time: 2026-12-24T18:15:00.000000+07:00

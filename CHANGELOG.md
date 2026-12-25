@@ -2,6 +2,272 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-26
+
+Upgrade to 0.7 in [Rust](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7) and [Go](https://halogenhq.dev/go/docs/0.x/prologue/upgrade/0-7). It runs on Laravel 0.5 in both, and on Laravel 13.47 or later in PHP.
+
+### Laravel PHP
+
+You can build your panel in Laravel PHP. Run `composer require halogen/halogen` in an application on Laravel 13.47 or later and PHP 8.4 or later. You get the same panel as in Rust and Go, and PHPStan checks the columns that you name. See [Installation](https://halogenhq.dev/php/docs/0.x/getting-started/installation).
+
+### Look at a file without leaving the page
+
+A `FileEntry` lists a record's files on its View page, with their name, type and size. Click an image, a PDF, a sound or a video to open it over the page. You can zoom an image, go to the next file with the arrow keys, download a file or open it in a tab.
+
+Use `openable` on an `ImageEntry`, an `ImageColumn` or a `FileUpload` to open its files the same way (`entries.NewFileEntry` and `Openable` in Go). HTML, SVG and XML files only download. See [File Entry](https://halogenhq.dev/rust/docs/0.x/infolists/file-entry).
+
+### Phone numbers
+
+A `PhoneInput` (`form.NewPhoneInput` in Go) takes a phone number of any country and saves it in one format, E.164. Users choose the country from a list, or paste a number and the input finds it. The server checks each number.
+
+Set the country to start with using `default_country` (`DefaultCountry` in Go, `defaultCountry` in PHP), and the countries to accept using `only` (`Only`). On a text column or a text entry, `phone` (`Phone`) shows a number that you click to call. In Rust, the field needs the `phone` feature, which is on by default. See [Phone Input](https://halogenhq.dev/rust/docs/0.x/forms/phone-input).
+
+### Vue
+
+Your panel can use Vue instead of React. Install the crate `halogen-vue`, the Go package `halogenhq.dev/halogen/vue` or, in PHP, choose `Halogen\Vue\Vue` as the renderer. It draws the same pages, with server rendering too. The generators write Vue components, and you build them with the npm package `@halogenhq/vue`. See [choosing a renderer](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#choosing-a-renderer).
+
+### Svelte
+
+Your panel can use Svelte instead of React. Install the crate `halogen-svelte`, the Go package `halogenhq.dev/halogen/svelte` or, in PHP, choose `Halogen\Svelte\Svelte` as the renderer. It draws the same pages, with server rendering too. The generators write Svelte components, and you build them with the npm package `@halogenhq/svelte`. See [choosing a renderer](https://halogenhq.dev/rust/docs/0.x/getting-started/installation#choosing-a-renderer).
+
+### Security
+
+- Rust: Halogen requires `ammonia` 4.2.7, which fixes RUSTSEC-2026-0716. The rich editor's own elements were not affected.
+
+### Added
+
+- `EmptyState` in `@halogenhq/react` takes `size="compact"` for a small area, and `end` for content after its actions.
+- Before all the records that match are deleted permanently, the panel asks you to type how many there are.
+- Click a calendar's heading to pick any month and year. An empty date input shows the format that it expects.
+- The command palette also finds your profile, the appearance, the language, your tenants and Log out.
+- You can hide the widgets above a list with a button. Your browser remembers the choice. Charts there are shorter, so the list starts higher.
+- If you delete a repeater item, a block or a key-value row by mistake, a toast lets you put it back. When you add an item, you can type in its first field right away.
+- On a phone, or with the sidebar hidden, the top bar shows the page's name once you scroll past its heading.
+- The buttons of the editors' toolbars show their name and keyboard shortcut when you point at them. The buttons of a repeater's items and of the icon picker show their name.
+- Press `/` to search a list and Escape to clear the search. The search box has a clear button too.
+- Click the label of an active filter to change that filter. **Add filter** sits after the last label.
+- Go: `form.NewCheckbox` accepts a `*bool` field too, for a column whose default the database sets.
+- Give a filter that your team uses all day a button of its own beside the search with `promoted` (`Promoted` in Go). A table takes up to three, and each applies at once.
+- The activity log also records changes to an account: a new password, email address, passkey or recovery codes, two-factor authentication turned on or off, acting as another user, and access tokens and connected apps. Each entry has the user and the IP address, and never a secret.
+- Listen for `PasswordChanged` and `RecoveryCodesRegenerated` to know when a user changes their password on the profile or replaces their recovery codes.
+- `EmailChangeRequested`, `ImpersonationStopped` and the events of access tokens and connected apps hold the IP address. `AccessTokenRevoked` also holds the token's name, and the events of connected apps the app's name (`ip` and `name` in Rust, `IP` and `Name` in Go).
+- You can move a card on a board from its menu, with **Move to**.
+- If a filter hides the card that you just moved on a board, the board tells you.
+- You can use a board from the keyboard: the arrow keys move between cards, Enter opens one, and Space or X selects it. The shortcuts of a card's actions work on it too.
+- Rust and Go: a relationship select in a [filter's form](https://halogenhq.dev/rust/docs/0.x/tables/filters#schema) searches the server as you type, as it does in a record's form.
+- Go: if you write a renderer of your own, `RendererBundle.Serve` serves its files, compressed and with the right cache headers.
+- Show a person's initials before their name with `avatar` (`Avatar` in Go) on a text column or a text entry. A person has the same color everywhere in the panel, and `avatarClass` in `@halogenhq/core` gives your own components that color.
+- Show a square of color before the value of a select column with `color_with` (`ColorFunc` in Go, `colorUsing` in PHP).
+- Your components can use more of `@halogenhq/react`: the parts of `Empty`, `Item` and `Progress`, as well as `Spinner`, `CardFooter` and `AlertAction`. `StatusBadge` takes `solid` for a filled badge.
+- Checkboxes, radio buttons and switches that are off have a stronger edge, which you can color with the `--control` token. The edges of fields are softer. If your system asks for more contrast, every edge is strong.
+- Go: `RepeatableEntry.ResponsiveColumns` sets how many columns an item has at each size, as in Rust.
+- A section of a View page that holds one list shows how many items it has beside its heading.
+- Draw a calendar's records in another color than your primary one with `color` on the calendar (`Color` in Go).
+- Give each value of a text entry an icon with `icons` (`Icons` or `EnumIcons` in Go). Hide the label of a date range picker with `hidden_label` (`HiddenLabel` in Go, `hiddenLabel` in PHP).
+- If you write a renderer of your own, `@halogenhq/core` has more of the work done: `./rich-editor`, `./rich-editor-collaboration`, `./chart-shape` and `./form-layout` are new entries, and `./table`, `./calendar` and `./chart` lay out what a list, a calendar and a chart draw.
+- `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set` also write a `CONTRIBUTING.md`, with the steps to test and release the package, and a `SECURITY.md`. If you copied the templates with `halogen:stubs`, run it again with `--force`, then repeat your own changes to them.
+
+### Changed
+
+- When a grouped list sums up one column, the total is in the group's heading instead of a row below its records.
+- An empty tab says which tab it is, such as "No posts in Drafts".
+- A list that fits on one page reads "4 venues" instead of "1 to 4 of 4".
+- A sidebar item, a tab or a column's sort shows as chosen as soon as you click it, before the page loads.
+- On a phone, the command palette fills the screen and has a close button. On a larger screen, it's wider.
+- If you leave a form with unsaved changes, the panel's own dialog asks whether to discard them, instead of the browser's.
+- A select that you edit in a table, and the range of a stat, look like text until you point at them or focus them. On a touch screen, they always show their box.
+- An empty select reads "Choose an option", unless you give it a placeholder.
+- A field's character count is on the same line as its helper text.
+- A file field shows its limits on one line, such as "Up to 4 MB · 16:9 · at least 1200 px wide".
+- An error toast stays until the user closes it. If one should leave by itself, set its duration. The same error twice shows one toast.
+- After you ask for a password reset, the page tells you to check your email and lets you send the link again. It was a toast that left after five seconds.
+- The card on the login pages stays in place from step to step. It only grows downward.
+- The login page says "Log in with a passkey" instead of "Sign in with a passkey", and shows a failed passkey under its button. The message `auth.login.description` is gone.
+- The error page of a record takes you back to its list, such as Posts, instead of the dashboard.
+- With three recovery codes or fewer left, your profile warns you to make new ones.
+- Each form on the profile is in a card of its own, with links to every section at the top.
+- A notification in the bell's drawer shows its actions as links in one row, beside small buttons to mark it as read and remove it. **Clear all** is in a menu.
+- Every button that confirms a deletion, a discard or the end of an app's access is solid red.
+- A screen reader says which record each row, checkbox and menu of a list belongs to.
+- The sidebar, assistant and notification buttons in the top bar show their name and shortcut when you point at them.
+- If a record has tabs that lead to its View and Edit pages, the default View and Edit buttons leave the header. A button that your resource declares itself stays.
+- The gray outline of a loading page only shows after 200 ms, so a fast page doesn't flash.
+- The toast after a delete, a restore or an undone change names the record, such as "Comment deleted" above the comment's title. If you reworded `resources.deleted`, `resources.restored` or `resources.force_deleted`, use the same names under `resources.notifications`.
+- The activity log says what someone did: "Restored" for a built-in action and "Ran Approve" for one of yours. Give yours words of its own with `past_label` (`PastLabel` in Go, `pastLabel` in PHP).
+- The titles of dialogs, cards and sections have one size and weight, and the text of a small button is 14 px.
+- In dark mode, buttons have the same thin edge as in light mode, so you can tell them from the fields beside them.
+- A field that you can't change has a thin edge and no fill. A dashed edge always means a place to drop files.
+- In a select that keeps an order, you can reorder what you chose by dragging, with the keyboard or with arrow buttons.
+- On a View page, a short entry such as a text, an icon, an image or a progress bar takes one column instead of the whole row. Long texts, lists, code, repeated records and your own entries still take the row. Open each View page once, and give an entry the whole row again with `column_span_full` (`ColumnSpanFull` in Go, `columnSpanFull` in PHP).
+- On a screen between 1024 and 1280 px wide, the sidebar shrinks to its icons while the assistant or a discussion is open.
+- A wizard in a modal has its Cancel, Back and Next buttons at the foot of the modal.
+- A group that you collapse still shows its totals, in its heading.
+- In a table, a long text wraps at a readable width. The long name of a related record is cut, and shows whole when you point at it.
+- A line or area chart draws the current day, week or month as a dashed line, and its tooltip says "so far".
+- When a page from the navigation loads slowly, its title shows right away.
+- A tree select marks the chosen record with a check mark, and shows where the keyboard is.
+- In a narrow space, a calendar opens as a list of events. If you or your user chose a view, it opens in that one.
+- On a phone, a record's card leaves out empty values and shows its badge at the start of its last line.
+- With a mouse, a board's card shows its handle and checkbox when you point at it.
+- On a dashboard with filters, Reset only shows once a filter is set, and Apply stands out less.
+- A resource that you generate has a checkbox for a boolean column instead of a switch. Your existing resources don't change.
+- The drop zone of a file upload looks like a field, and lights up when you point at it.
+- A form shows beside its buttons whether it's saving, whether your changes are saved, and how many fields have an error. Click the number to go to the next one. Wizards and your own pages with a form show it too.
+- If you reworded `resources.form.autosaving` or `resources.form.autosave_failed`, use `resources.form.saving` and `resources.form.not_saved`. Translate `resources.form.unreachable` too, which shows when the server can't be reached.
+- Empty places in forms and discussions look like the ones in the rest of the panel.
+- A form is at most 48 rem wide, and a select without a search 20 rem. A form with a column at the side, or a section of repeaters or editors alone, still fills the page. To let another form fill it, set `max_width` (`MaxWidth` in Go, `maxWidth` in PHP) to the full width.
+- You can always click Apply under a list's filters. If you changed nothing, it closes them.
+- A date filter names its two ends From and To, and marks the range that you chose with a check.
+- Filters beside a list stay in view as you scroll, with Apply below them.
+- **Display** has one list of a table's columns. Drag one to move it, or search when there are ten or more. The table changes at once.
+- The sort menu says what the default order is, such as "Default (Stage, then Published at)".
+- Saved views have a menu of their own, **Views**, at the end of a list's tabs or beside **Display**. It names the view that you're in and says when you changed the list since.
+- You switch between a list, its board and its calendar from the toolbar. The **View** button is called **Display**.
+- The switches for a list's layout and density, a form's languages and an image's shape look the same.
+- When you select records, a bar over the table's header holds what you can do with them. It stays in view as you scroll, and Escape clears the selection. If you reworded `table.selection.select_all`, write `:count` for `:records`.
+- A list with few records has no page size select. The sort icon of a column shows only when you point at it or focus it, unless the list is sorted by it.
+- An image column shows a gray tile instead of a dash for a record without an image.
+- The panel doesn't start if a resource's Delete buttons have different `delete_with` functions (`DeleteFunc` in Go). All of them used to run the row's. The Edit page has a Delete button by default, so [give it the same function](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#checking-your-delete-buttons).
+- Rust: if you build an `AssertionRequest` yourself, add the app's name as `client_name`.
+- A board's cards are shorter. Their actions are in one menu, and dates have no time.
+- The Filters button is beside the search.
+- If you filter a board by its columns, the other columns are hidden.
+- On a phone, the name of the environment, such as Staging, is in the sidebar.
+- A password reset ends the user's access tokens and connected apps in every panel with the same user type, and tells them so. Changing the password on the profile keeps them. If a script must keep working, create its token as a user made for that script.
+- Rust and Go: the panel doesn't start if a filter's form has a `unique` rule, a file upload, a hook that runs on a change, or an option with a form or a table of its own. No filter can use them, so remove them.
+- The panel's texts are shorter, in English and in Vietnamese. Buttons say **Add existing** and **Remove** for linked records, **Duplicate** instead of Replicate, and **Delete permanently** instead of Force delete. If you reword or translate messages, or your tests look for them, see [the messages that changed](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#renaming-the-messages-you-changed).
+- In `@halogenhq/react`, write `size="default"` for `size="md"` on `Toolbar`. `loginLabel`, `watchSlowVisits` and `AutosaveStatus` changed too: see [updating your components](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#updating-your-components).
+- The panel's HTML has changed. If your CSS selects the panel's own classes or a `data-slot` attribute, use the [CSS hooks](https://halogenhq.dev/rust/docs/0.x/customization/design-tokens#css-hooks) instead. They are the same as before.
+- The page sits in a frame beside a darker sidebar. Charts, stats and your own widgets sit in the same card as a page's sections, with a chart's filter and toggle in its header.
+- A list is one card with its tabs, toolbar, rows and pages. If its tabs have badges and a chart stands above it, the counts show beside the chart.
+- A row's action that has a label stays beside the row's menu at every width. If the table is too narrow, its columns scroll under the actions.
+- On a phone, the actions of a list are in a bar at the bottom of the screen. On other pages, they move there once you scroll past the heading. A row above the cards selects the whole page.
+- A form's buttons stay at the bottom of the window as you scroll, with the number of errors. On a phone, the page's other actions are there too.
+- On a record's page, related lists sit below the main column, so the side column stays beside them.
+- A record's discussion is as wide as the assistant, and opens from the bottom of the screen on a phone.
+- In a page's header, actions are neutral whatever color you gave them. `danger` stays red.
+- The chosen option of toggle buttons is filled with its color.
+- A board's columns share one card, and so do the figures of a stats overview. A chart's legend is beside its heading.
+- A calendar shows the whole title of an event, and its agenda groups events by day. On a phone, dots mark the days with events. Tap a day to open it.
+- When a dangerous action asks you to confirm, the focus starts on Cancel. On a phone, the question opens from the bottom of the screen. It has an icon only if the action sets one.
+- You can resize the assistant, which starts at 400 px wide. Its answers list records by title and badge.
+- A record that opens in a modal uses its form's `max_width` (`MaxWidth` in Go, `maxWidth` in PHP), unless the action sets a width of its own.
+- Each filter of a dashboard shows its label inside its control.
+- A section with several date and time inputs names their time zone once, after the last one. On a phone, joined toggle buttons fill the width of their field.
+- The link in a verification email opens a page of the panel, so it works in every language. In Go, you can remove the `verification.verify` route from your application. In Rust, `auth.discover("halogen")` in `with_auth` can take the place of your own verification page, which keeps working if you leave it.
+- A page's title uses all the room beside its actions before it wraps.
+- On a touch screen, you can tap anywhere on the row of a checkbox or a radio button.
+- A script that runs a bulk action through the HTTP API must [send a `selection`](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#sending-a-selection-to-a-bulk-action). Without one, the answer is a `422`. It was a `200`, although nothing ran. An empty selection still answers with a `200`.
+- If you read the page props yourself, `headerActions` and an infolist's actions hold only the actions that the user sees. A table has an `importer` or `exporter` only if the user may use it and the list has a button for it.
+
+### Removed
+
+- A confirmation without a description shows only its heading. The message `actions.modal.confirmation` is gone: set `modal_description` (`ModalDescription` in Go, `modalDescription` in PHP) on an action that needs a sentence.
+- Remove `column_manager_layout` and `column_manager_columns` (`ColumnManagerLayout` and `ColumnManagerColumns` in Go). A table's columns are always in one list under **Display**.
+- The panel uses the token names of shadcn/ui, and Halogen's own names are gone. In your CSS, write `--destructive` for `--danger`, `--muted` for `--inset` and `--row-hover`, `--control` for `--border-strong`, `--header-height` for `--topbar-height`, and `--spacing` for heights, gaps and paddings. Remove the names that end in `-hover` or `-subtle`. A theme in a package must set its contract version to 3. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#replacing-the-tokens) lists every token.
+- The Tailwind classes that Halogen added, such as `bg-inset`, `p-page`, `text-small` and `section-card`, are gone. In your components, write Tailwind's own, such as `bg-muted`, `p-6` or `text-xs`, or use a component of `@halogenhq/react`, such as `Section`. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/prologue/upgrade/0-7#replacing-the-classes) lists them.
+- Go: `BindGroup` is gone from `*navigation.Group`. Remove a call to it.
+
+### Fixed
+
+- The search box of a list that searches more than two columns reads "Search", since their names were cut off.
+- The sidebar scrolls to the current page's item when it's out of view.
+- The command palette finds pages that are nested under another item of the navigation.
+- A long record title leaves room for the other breadcrumbs. On a phone, only the back arrow stays if the title doesn't fit.
+- A form with several languages makes clear which one you're writing in.
+- On a phone, the arrow of a collapsible section with actions stays in the corner.
+- The fields of a form no longer show through the bar with its buttons.
+- If the connection drops while you edit a value in a list or run an action, the panel says that nothing was saved.
+- A section or a tab of a View page uses the number of columns that you set on it.
+- A form that you can only read shows times as lists do, puts a space before a unit such as "min", and shows one dash for an empty group of fields.
+- A select with a search says when it finds nothing, when it's loading and when its options can't be loaded.
+- When you type in a select that already has a value, you search instead of adding to the old text.
+- The first column of a table with checkboxes no longer gets too narrow when it has a summary.
+- The headings of a table show every column that the list is sorted by, with a number when there are several.
+- The dialog that creates or edits a select's option puts you in the first field to fill.
+- The list of a select is as wide as the select, and its options line up.
+- The buttons of the import and export dialogs stay in view when there are many columns.
+- A button keeps its width while it waits for the server.
+- Buttons in the top bar, in dialogs and in dark mode show when you point at them and while their menu is open.
+- A short dialog no longer has a line above and below its text.
+- A link or a tab that you reach with the keyboard shows one outline instead of two.
+- The lines between a table's rows also show under columns that stay in place as you scroll.
+- The list of keyboard shortcuts includes the sidebar's, and no longer says that a page has none when its rows have some.
+- A record that opens in a modal opens at once, and its fields fill in when they arrive.
+- A list that loads more records as you scroll has no extra gap under its toolbar.
+- The table of a chart's data scrolls inside the chart, so opening it no longer stretches the widgets beside it.
+- The names of the command palette's groups line up with its rows.
+- Three stats fit in one row on a narrow page. A stat left alone in the last row fills it.
+- In high contrast mode, you can see which view of the calendar is open.
+- The command palette no longer says that nothing matches when it has found pages or actions.
+- An empty text input with a copy button no longer looks disabled.
+- The sidebar fades at its edge when there's more to scroll to. On a phone, the tenant switcher is as wide as the menu.
+- On a phone, the fields of a repeater's table are stacked under their labels instead of cut off.
+- On a phone, a list keeps the Filters button beside its search. The rest of the toolbar opens from an icon.
+- If a save finds a mistake in a closed tab, the form opens that tab and takes you to the field.
+- When a save fails, the reason shows beside the form's buttons, with **Try again**. The form no longer says that you're offline when only the server can't be reached.
+- A select, radio buttons, toggle buttons, an icon picker or a date picker for a column that can't be empty is marked as required. If you leave it empty, the message says so instead of calling the value invalid.
+- A list of options says when nothing matches your search. On a phone, its search is one field.
+- When you add or remove a rule in the query builder, the focus goes to the new rule or to the next one.
+- In a list with tabs, a filter that takes several values no longer shows all of its options as checked.
+- A filter that searches the server shows the name of the option that you chose, instead of its key, before you apply it.
+- On a phone, you can scroll to all of a list's tabs.
+- If a list loses a filter, an option, a tab or a search while you have every matching record selected, a bulk action runs on none of them. It ran on more records than you saw. The HTTP API, the MCP server and the assistant say which filter is gone.
+- Rust and Go: you can duplicate a record that has files or attached images. The copy starts without them. It failed with a `422`.
+- Rust and Go: a widget with `cache` (`Cache` in Go) keeps separate data for each page and time zone.
+- Rust and Go: a stat shows every digit of a very large whole number.
+- Rust: a notification with an action fails to send if the action's URL is neither relative nor `http` or `https`, as in Go and PHP.
+- A form's action that asks for your password opens the page to confirm it, instead of an error toast.
+- The release workflow of a new theme from `make:halogen-theme` publishes without npm's cache. In a theme that you already have, set `package-manager-cache: false` on the `setup-node` step of `.github/workflows/release.yml`.
+- When you undo what the assistant did, the conversation says so and the assistant knows about it. **Undo** goes away once you've used it, or after ten minutes.
+- An AI app that runs an action without choosing a record gets the error `empty` instead of `not_found`. If it chooses the wrong kind of target, the error says what the action runs on.
+- A bulk action, a detach or a dissociate accepts a record's key only as Halogen writes it: `7`, not `07` or `+7`. In Go, the same record could run twice. If you select every match but leave out more records than one run may take, the run is refused. In Rust, some of the records that you left out were still included.
+- Dropping a card on a board no longer opens its record, and dragging one in Safari no longer selects text.
+- On a phone, you can drag a card to any column of a board. The board scrolls when you reach its edge.
+- A screen reader hears the right number of cards in a board's column, and only the keys that work there.
+- Escape clears the selection on a board, a calendar and a list of cards.
+- On a phone, a page of a record, such as a post's comments, shows the record's name above its heading.
+- On a touch screen, the buttons of the top bar and the links on a card are larger, at least 44 px.
+- You can click anywhere on a record's card to open it, not only on its text.
+- Rust: the headings and descriptions of `FiltersSection` and the heading of a `ColumnGroup` are in the language of each user. They were in the language that the panel started in.
+- Rust: a resource over a store without a View page shows its private files on the edit page to everyone who may view the record.
+- On a phone, the filters' heading, Close and Apply stay in view while you scroll through the filters.
+- A date filter in a narrow column no longer cuts off its dates.
+- The command palette fits on a phone held sideways.
+- A number field fits a long placeholder.
+- Press Enter on a table's row to open its record.
+- Rust: a shared draft that holds an image can still be saved after a save that couldn't update the draft. Every later save was refused.
+- Rust and Go: a field of your own in a filter's form gets its value in the type that it declares, such as a number, instead of as text.
+- The rich editor keeps every image that you attach. Each one used to replace the one before.
+- The keyboard goes to the step that you open in a wizard and to the filter that you add. It returns to the button that you came from when you close New token or Add passkey. A discussion stays open when you post in it.
+- A long key or value in a key-value entry wraps, a long choice in a select ends in an ellipsis, and the selected tab stays fully visible.
+- The error page says when the page has expired, and which tenant has no subscription, instead of "Something went wrong".
+- A table that fits no longer scrolls sideways, and text no longer shows through the columns that stay in place on a colored row. The names of groups and summaries line up with the cells.
+- What you add with a render hook keeps a space from what stands beside it, everywhere in the panel.
+- In a form, a select's prefix and suffix are inside its box, the end of a date range is marked when it has an error, and the texts of a file field stay readable beside an error.
+- When the rich editor is narrow, the buttons of its toolbar that don't fit are in a menu.
+- A long name wraps or is cut inside a confirmation, a select's chip and an actions menu instead of running over the edge.
+- "Return to your account" works while the page that you leave is still loading.
+- The page no longer jumps when the figures of a stats overview load.
+- Your own wide buttons no longer squeeze a page's title or hide the top bar's buttons on a phone. Beside a title they wrap, and in the top bar they scroll.
+- With server rendering, a page no longer loses parts that it already shows if you change something before it has fully loaded.
+- A screen reader reads the name of a built-in action in a cell, such as Edit, in the panel's language.
+- Go: an error page outside a tenant shows no navigation.
+- Rust: Delete in a relation manager doesn't ask you to confirm if the record can be restored. The toast has Undo.
+- Rust: an action with `authorization_tooltip` or `authorization_notification` also says why it's refused in a relation manager.
+- Rust and Go: if you leave a page while it loads, the next one no longer waits 10 seconds or says that the panel is busy.
+- On a 320 px screen, the link back keeps its title in the top bar. The assistant's button leaves the bar there. Open the assistant from the command palette.
+- On Safari, a page that you leave no longer says for a moment that a part didn't load, even when that part starts loading after you left.
+- Rust and Go: a login, a password confirmation, an emailed code, an upload or a queued action that the user interrupts no longer blocks the next one. A queued action that runs one at a time could stay blocked for a day.
+- Go: An impersonation ends in every panel once the admin may no longer open the panel where they started it.
+- In a row of stats, the lines stand all beside their figures or all under them. One long figure no longer moves only its own.
+- As you scroll a wide table sideways, no sliver of a column shows past the pinned actions.
+- A form may have one rich editor or upload for the create page and another for the edit page, both writing the same column.
+- The sidebar marks one item as current: on the page that your own item links to, that item instead of the resource's.
+- After a save, text that another user writes in a collaborative field starts no autosave, which could make their own save a conflict.
+
+[0.7.0]: https://github.com/halogenhq/halogen/compare/v0.6.3...v0.7.0
+
 ## [0.6.3] - 2026-12-24
 
 ### Fixed
