@@ -82,7 +82,7 @@ func TestTheDoctorFindsALargeTable(t *testing.T) {
 		t.Skipf("the engine's insert: %v", err)
 	}
 	found := report(t, client)
-	assertFinds(t, found, "rows, which each page of the list counts")
+	assertFinds(t, found, "rows or more, which each page of the list counts")
 }
 
 func TestTheDoctorFindsThePanelsOwnDefaultsAndTables(t *testing.T) {
