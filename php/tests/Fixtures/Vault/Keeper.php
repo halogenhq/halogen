@@ -7,11 +7,12 @@ namespace Halogen\Tests\Fixtures\Vault;
 use Halogen\Accounts\MultiFactorAuthenticatable;
 use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 #[Table('users')]
 final class Keeper extends User
 {
-    use MultiFactorAuthenticatable;
+    use MultiFactorAuthenticatable, TwoFactorAuthenticatable;
 
     /** @param array<string, mixed> $with */
     public static function join(string $email = 'ada@example.com', array $with = []): self

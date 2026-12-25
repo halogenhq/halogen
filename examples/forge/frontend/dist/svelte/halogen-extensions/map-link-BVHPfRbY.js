@@ -1,7 +1,7 @@
 import "svelte/internal/init-operations";
 import "svelte/internal/disclose-version";
 import * as e from "svelte/internal/client";
-// resources/svelte/components/map-link.svelte
+// svelte/components/map-link.svelte
 var t = e.from_html("<a target=\"_blank\" rel=\"noreferrer\" class=\"relative hit-area underline underline-offset-4\"><!></a>");
 function n(n, r) {
 	e.push(r, !0);

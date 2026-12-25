@@ -47,7 +47,10 @@ test('a new editor sets their authenticator app up, then logs in with a code and
     page,
     browser,
     run,
+    errors,
 }) => {
+    // The login page asks for a passkey's options, which the session's lock refuses while a slow password check holds it.
+    errors.allow(/status of 423/);
     const email = `mfa-${run}@example.com`;
     const name = `Second Factor ${run}`;
 

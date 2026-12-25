@@ -63,6 +63,17 @@ The user has ten minutes to answer, and five tries per minute across all their f
 The page is at `{panel}/multi-factor-authentication/challenge`. A JSON request gets a `403` until the user has answered.
 :::
 
+:::php
+Your application may have the [two-factor authentication of Laravel Fortify](https://laravel.com/docs/fortify#two-factor-authentication) too, as Laravel's starter kits do. After a password, a user answers one challenge and not two:
+
+- If they turned on a factor of the panel, the panel asks for it.
+- If they only turned on Fortify's, the panel sends them to your application's challenge page. The right code leads them back to the panel.
+
+A user who [logs in with a passkey](#sign-in-with-a-passkey) skips both. If the panel requires a factor, Fortify's doesn't count as one.
+
+This needs Fortify's `twoFactorAuthentication` feature, and the same guard in `config/fortify.php` as your panel's. Fortify only asks after a password, so a user who logs in with a [social account](social-login.md) isn't asked for its code. If they need a second step there too, [require a factor of the panel](#requiring-a-second-factor).
+:::
+
 ## Requiring a second factor
 
 By default, each user decides whether to turn a factor on. If everyone must have one, use the :rust[`required`]:go[`Required`]:php[`required`] method:

@@ -61,7 +61,7 @@
         "@halogenhq/core": "0.6.0"
     },
     "devDependencies": {
-        "@inertiajs/core": "^3.11.0",
+        "@inertiajs/core": "^3.12.0",
         "@testing-library/dom": "^10.4.2",
         "@types/node": "^26.6.12",
         "ajv": "^8.20.0",
