@@ -697,7 +697,7 @@ These belong to the plugin:
 | Services | `providers` | `Install` | A service provider | Register migrations, listeners and commands. |
 | Startup | `boot` | `Boot` | `Panel::onBoot` | Stop the application if something is wrong. |
 | Own settings | `boot` | `CheckSettings` | `Panel::onBoot` | Check the values that the panel set. |
-| Release | `VERSION` | Not needed | Not needed | Tell `halogen:doctor` the version. |
+| Release | `VERSION` | | | Tell `halogen:doctor` the version. |
 | Schemas | `MANIFEST_DIR` | An argument of the test | An argument of the test | Say where the JSON Schemas are, for the test. |
 
 These help you write one:

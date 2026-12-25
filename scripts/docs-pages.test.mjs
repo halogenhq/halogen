@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { frontmatter } from "fumadocs-core/content/md/frontmatter";
 import { remarkGfm } from "fumadocs-core/mdx-plugins/remark-gfm";
 import { remarkHeading } from "fumadocs-core/mdx-plugins/remark-heading";
+import { toString } from "mdast-util-to-string";
 import { remark } from "remark";
 import remarkDirective from "remark-directive";
 
@@ -127,6 +128,7 @@ function analyze(markdown, file) {
     includes: [],
     sequence: [],
     links: [],
+    tables: [],
     loose: [],
   };
   walk(tree, (node) => {
@@ -144,6 +146,10 @@ function analyze(markdown, file) {
       page.sequence.push({ line: line(node), lang: node.lang ?? "", value: node.value });
     } else if (node.type === "link" || node.type === "image" || node.type === "definition") {
       page.links.push({ url: node.url, image: node.type === "image", line: line(node) });
+    } else if (node.type === "table") {
+      const [head, ...rows] = node.children;
+      const names = head.children.map((cell) => toString(cell));
+      page.tables.push({ line: line(node), names, rows: rows.length });
     } else if (node.type === "paragraph" && content.startsWith("::", node.position.start.offset)) {
       page.loose.push(line(node));
     }
@@ -660,6 +666,21 @@ function missingHeadings(file, page, language) {
   return cut;
 }
 
+test("a table shows a reader no other language’s column, and at least one row", () => {
+  const problems = [];
+  const titles = languages.map(({ title }) => title);
+  for (const [language, pages] of renderings) {
+    for (const { file, tables } of pages.values()) {
+      for (const { line, names, rows } of tables) {
+        if (language !== "shared" && names.some((name) => titles.includes(name)))
+          problems.push(`${from(file, line, language)}: ${names.join(" | ")}`);
+        if (rows === 0) problems.push(`${from(file, line, language)}: the table has no row`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("each language’s rendering of a page has its headings", () => {
   const problems = [];
   for (const { file } of written.filter(({ file }) => isRendered(file) && !variantOf(file))) {
@@ -824,6 +845,49 @@ test("a page renders each language’s blocks, spans, includes and links", () =>
       sourceLine(page, "go", file, 9),
     ],
     [7, 14, 16],
+  );
+});
+
+test("a table with a column for each language keeps the reader’s", () => {
+  const file = join(docs, "widgets", "stats.md");
+  const page = [
+    "Text.",
+    "",
+    "| Option | Rust | Go | PHP | Does |",
+    "|---|---|:--|--:|---|",
+    "| Limit | `max_items` | `MaxItems` | `maxItems` | :rust[One.]:go[Two \\| three.]:php[Four.] |",
+    "| Lock | `lock` | | `lock` | Locks. |",
+    "",
+    "| Place | Rust | Go | PHP |",
+    "|---|---|---|---|",
+    "| Top | `Place::Top` | `PlaceTop` | |",
+    "",
+    "| Halogen | Laravel Rust | Laravel Go |",
+    "|---|---|---|",
+    "| 0.7 | 0.5 | 0.5 |",
+    "",
+  ].join("\n");
+  const support = page.split("\n").slice(-4).join("\n");
+  assert.equal(
+    render(page, "go", file),
+    [
+      "Text.",
+      "",
+      "| Option | Method | Does |",
+      "|---|:--|---|",
+      "| Limit | `MaxItems` | Two \\| three. |",
+      "",
+      "| Place | In code |",
+      "|---|---|",
+      "| Top | `PlaceTop` |",
+      "",
+      support,
+    ].join("\n"),
+  );
+  assert.match(render(page, "php", file), /^\| Limit \| `maxItems` \| Four\. \|\n\| Lock \| `lock` \| Locks\. \|$/m);
+  assert.deepEqual(
+    [sourceLine(page, "go", file, 5), sourceLine(page, "go", file, 9)],
+    [5, 10],
   );
 });
 

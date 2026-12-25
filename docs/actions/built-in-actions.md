@@ -32,12 +32,12 @@ For example, this row menu lets your team read an order in a side sheet, edit it
 
 | Action | Rust | Go | PHP | Asks the policy for |
 |---|---|---|---|---|
-| View | `ViewAction` | `NewViewAction` | `ViewAction` | `view`, or `update` if there is no view check |
-| Edit | `EditAction` | `NewEditAction` | `EditAction` | `update` |
-| Copy | `ReplicateAction` | `NewReplicateAction` | `ReplicateAction` | `view` and `create`, then `replicate` if there is one |
-| Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `DeleteAction`, `DeleteBulkAction` | `delete`, for each record |
-| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `RestoreAction`, `RestoreBulkAction` | `restore`, for each record |
-| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `ForceDeleteAction`, `ForceDeleteBulkAction` | `force_delete`, for each record |
+| View | `ViewAction` | `NewViewAction` | `ViewAction` | :rust[`view`]:go[`View`]:php[`view`], or :rust[`update`]:go[`Update`]:php[`update`] if there is no view check |
+| Edit | `EditAction` | `NewEditAction` | `EditAction` | :rust[`update`]:go[`Update`]:php[`update`] |
+| Copy | `ReplicateAction` | `NewReplicateAction` | `ReplicateAction` | :rust[`view`]:go[`View`]:php[`view`] and :rust[`create`]:go[`Create`]:php[`create`], then :rust[`replicate`]:go[`Replicate`]:php[`replicate`] if there is one |
+| Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `DeleteAction`, `DeleteBulkAction` | :rust[`delete`]:go[`Delete`]:php[`delete`], for each record |
+| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `RestoreAction`, `RestoreBulkAction` | :rust[`restore`]:go[`Restore`]:php[`restore`], for each record |
+| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `ForceDeleteAction`, `ForceDeleteBulkAction` | :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`], for each record |
 
 The names that contain `Bulk` go in the toolbar and run on the [selected records](bulk-actions.md). The others go in a row, a menu or the header of a record's page.
 
