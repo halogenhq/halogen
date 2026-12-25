@@ -70,7 +70,7 @@ Your user model must implement `laravel::auth::MustVerifyEmail`. If your models 
 
 ## What the user sees
 
-The user logs in to the panel as usual. A page then names the app, shows its address and asks what to allow. The user may:
+The user logs in to the panel as usual. A page then names the app, shows its address and asks what to allow. If the app names its home page at that address, the address links to it. The user may:
 
 - take away some of what the app asks for, such as writing
 - limit it to some resources
@@ -128,10 +128,13 @@ Publish a JSON document about your app on a public HTTPS address, and use that a
 {
   "client_id": "https://app.example.com/oauth/client.json",
   "client_name": "Warehouse",
+  "client_uri": "https://app.example.com",
   "redirect_uris": ["https://app.example.com/callback"],
   "token_endpoint_auth_method": "none"
 }
 ```
+
+The `client_uri` is your app's home page, and you may leave it out. The user gets a link to it if it's on the same host as the `client_id`.
 
 The document must follow these rules:
 
