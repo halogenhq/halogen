@@ -49,3 +49,30 @@ jobs:
       language: go
       package: github.com/halogenhq/halogen-media-library/go
       plugin: medialibrary.New[medialibrary.CheckUser]
+
+  # Whether composer.json takes Halogen from a branch or a checkout, as it does while no release has what the package needs.
+  php-manifest:
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.halogen.outputs.released }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: halogen
+        run: |
+          if jq -e 'has("repositories") or (.require["halogen/halogen"] | startswith("dev-"))' composer.json >/dev/null; then
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The check installs Halogen's releases, so it waits until the package requires one.
+  php:
+    needs: php-manifest
+    if: needs.php-manifest.outputs.released == 'true'
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v2 # zizmor: ignore[unpinned-uses] v2 follows Halogen's releases
+    with:
+      language: php
+      package: halogen/media-library
+      plugin: Halogen\MediaLibrary\CheckMediaLibrary::make
