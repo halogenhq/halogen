@@ -55,7 +55,7 @@ function clear() {
             class="text-ellipsis"
             @keydown.esc="onEscape"
         />
-        <InputGroupAddon>
+        <InputGroupAddon class="@max-xs/list:hidden">
             <AliasedIcon alias="tablesSearchField" :fallback="SearchIcon" aria-hidden="true" />
         </InputGroupAddon>
         <InputGroupAddon v-if="value !== ''" align="inline-end">
