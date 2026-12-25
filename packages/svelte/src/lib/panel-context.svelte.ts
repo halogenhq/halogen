@@ -1,4 +1,4 @@
-import { directionOf, placeOf, translator, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
+import { localeOf, placeOf, type Auth, type Locale, type Panel, type Place } from '@halogenhq/core';
 import { usePage } from '@inertiajs/svelte';
 import { getContext } from 'svelte';
 import { useKept } from '@/lib/use-kept.svelte';
@@ -22,7 +22,7 @@ export function panelContext(): PanelContext {
     const place = useKept(() => placeOf(page));
     let last: { source: string; locale: Locale } | undefined;
     const locale = $derived.by(() => {
-        const { locale: tag, catalogUrl, timezone, formattingLocale } = panel.current ?? {};
+        const { locale: tag, catalogUrl, timezone, formattingLocale } = panel.current ?? ({} as Panel);
         const source = JSON.stringify([tag, catalogUrl, timezone, formattingLocale]);
         if (last?.source !== source) {
             last = { source, locale: localeOf({ locale: tag, catalogUrl, timezone, formattingLocale }) };
@@ -44,17 +44,6 @@ export function panelContext(): PanelContext {
 // The context that the app mounts with.
 export function providePanel(): Map<symbol, PanelContext> {
     return new Map([[PANEL_CONTEXT, panelContext()]]);
-}
-
-function localeOf(panel: Partial<Pick<Panel, 'locale' | 'catalogUrl' | 'timezone' | 'formattingLocale'>>): Locale {
-    const t = translator({ panel: { locale: panel.locale, catalogUrl: panel.catalogUrl } });
-    return {
-        t,
-        language: panel.locale ?? '',
-        timeZone: panel.timezone ?? '',
-        formattingLocale: panel.formattingLocale ?? '',
-        direction: directionOf(t),
-    };
 }
 
 export function usePanel(): Current<Panel> {

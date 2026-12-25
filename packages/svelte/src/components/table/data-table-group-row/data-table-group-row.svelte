@@ -1,6 +1,7 @@
 <script lang="ts">
+    import { CELL } from '@halogenhq/core/table';
     import type { Snippet } from 'svelte';
-    import { CELL } from '@/components/table/data-table-cells';
+
     import { TableCell, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import GroupTitle from './group-title.svelte';

@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { offerContext, sharedFormValues } from '@halogenhq/core/assistant-context';
 import { useEffect } from 'react';
-import { valueChunk } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { Banner } from '@/components/patterns/banner';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -18,7 +18,7 @@ import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
-const FieldValue = lazyExport(valueChunk, 'FieldValue');
+const FieldValue = lazyExport(chunks.value, 'FieldValue');
 const AnswerText = lazyExport(() => import('@/components/entries/rich-text'), 'AnswerText');
 
 // The form offers its values to a message, and takes the assistant's suggestions for its record while it shows. A locked

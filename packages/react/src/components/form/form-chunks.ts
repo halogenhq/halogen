@@ -1,13 +1,4 @@
-import {
-    isBuiltin,
-    isContent,
-    isEntry,
-    isLayout,
-    isPresented,
-    type Component,
-    type BuiltinComponent,
-    type Operation,
-} from '@halogenhq/core';
+import { startControls, type Component, type FormPart, type Operation } from '@halogenhq/core';
 
 // The controls that weigh less than a request, which are the text input, the textarea, the checkbox, its list, the radio
 // and the toggle, render with the form, as do the light layouts and the content. Every other control, the tabs and the
@@ -39,24 +30,10 @@ export const chunks = {
     Wizard: () => import('@/components/layouts/wizard'),
     // Only the profile places the user's AI access.
     AiAccess: () => import('@/components/ai-access'),
-} satisfies Partial<Record<BuiltinComponent['component'], () => Promise<unknown>>>;
-export const entryChunk = () => import('@/components/entries/entry');
-export const valueChunk = () => import('@/components/entries/field-value');
+    entry: () => import('@/components/entries/entry'),
+    value: () => import('@/components/entries/field-value'),
+} satisfies Partial<Record<FormPart, () => Promise<unknown>>>;
 
-// On a View page, a field that shows its value loads the values' chunk rather than its control's. The promise settles
-// once every chunk has loaded or failed.
 export function preload(components: Component[], operation: Operation): Promise<unknown> {
-    const started: Promise<unknown>[] = [];
-    for (const component of components) {
-        if (!isBuiltin(component)) continue;
-        if (isEntry(component)) started.push(entryChunk());
-        else if (operation === 'view' && !isLayout(component) && !isContent(component) && isPresented(component))
-            started.push(valueChunk());
-        else if (Object.hasOwn(chunks, component.component))
-            started.push(chunks[component.component as keyof typeof chunks]());
-        if ('children' in component) started.push(preload(component.children, operation));
-        if (component.component === 'Builder')
-            for (const block of component.blocks) started.push(preload(block.children, operation));
-    }
-    return Promise.allSettled(started);
+    return startControls(chunks, components, operation);
 }

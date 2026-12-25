@@ -9,17 +9,26 @@
 
 <script lang="ts">
     import type { ResourceRecord } from '@halogenhq/core';
-    import { ariaSort, columnClass, isSelecting, SELECT, underGroupClass } from '@halogenhq/core/table';
+    import {
+        ariaSort,
+        columnClass,
+        isSelecting,
+        SELECT,
+        underGroupClass,
+        CELL,
+        HEAD_SURFACE,
+        SELECT_CELL,
+    } from '@halogenhq/core/table';
     import { FlexRender, type Header } from '@tanstack/svelte-table';
     import { getContext } from 'svelte';
     import { Button } from '@/components/patterns/button';
     import Suspense from '@/components/suspense.svelte';
-    import { CELL, FixedWidth, SortIcon, useRows } from '@/components/table/data-table-cells';
+    import { FixedWidth, SortIcon, useRows } from '@/components/table/data-table-cells';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
     import { TableHead } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
     import type { ListFeatures } from '@/lib/table-features';
-    import { cellStyles, HEAD_SURFACE, SELECT_CELL, type CellLayout } from './cell-styles';
+    import { cellStyles, type CellLayout } from './cell-styles';
 
     let {
         header,
@@ -62,7 +71,7 @@
         header.column.id === SELECT ? SELECT_CELL : columnClass(column),
         grouped && !rowSpan && !isFirst && underGroupClass(column),
         column?.wrapHeader && 'whitespace-normal',
-        styles.pinnedClassName(header.column, 'z-4', ''),
+        styles.pinnedClass(header.column, 'z-4', ''),
     )}
     rowspan={rowSpan}
     data-column={column ? header.column.id : undefined}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import translations from '../lang/en.json';
 import vietnamese from '../lang/vi.json';
 import { wordsOf } from '../test/words';
-import { directionOf, localeName, translator } from './i18n';
+import { directionOf, localeName, localeOf, translator } from './i18n';
 
 describe('localeName', () => {
     it('names each language in its own words', () => {
@@ -17,6 +17,19 @@ describe('directionOf', () => {
         expect(directionOf(wordsOf({ 'layout.direction': 'rtl' }, 'ar'))).toBe('rtl');
         expect(directionOf(wordsOf(translations))).toBe('ltr');
         expect(directionOf(translator({}))).toBe('ltr');
+    });
+});
+
+describe('localeOf', () => {
+    it("holds what the panel's words, numbers and dates are written in", () => {
+        const panel = { locale: 'vi', catalogUrl: '', timezone: 'Asia/Ho_Chi_Minh', formattingLocale: 'vi-VN' };
+        expect(localeOf(panel)).toEqual({
+            t: expect.any(Function),
+            language: 'vi',
+            timeZone: 'Asia/Ho_Chi_Minh',
+            formattingLocale: 'vi-VN',
+            direction: 'ltr',
+        });
     });
 });
 

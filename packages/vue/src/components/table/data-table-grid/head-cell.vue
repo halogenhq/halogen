@@ -6,17 +6,27 @@ const HeaderTooltip = lazyPart(() => import('@/components/table/data-table-heade
 
 <script setup lang="ts">
 import type { ResourceRecord } from '@halogenhq/core';
-import { ariaSort, columnClass, isSelecting, SELECT, underGroupClass } from '@halogenhq/core/table';
+import {
+    ariaSort,
+    columnClass,
+    isSelecting,
+    SELECT,
+    underGroupClass,
+    CELL,
+    cellStyles,
+    HEAD_SURFACE,
+    SELECT_CELL,
+} from '@halogenhq/core/table';
 import { FlexRender, type Header } from '@tanstack/vue-table';
 import { computed, inject } from 'vue';
 import { Button } from '@/components/patterns/button';
 import PartSuspense from '@/components/suspense.vue';
-import { CELL, FixedWidth, SortIcon, useRows } from '@/components/table/data-table-cells';
+import { FixedWidth, SortIcon, useRows } from '@/components/table/data-table-cells';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
 import { TableHead } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import type { ListFeatures } from '@/lib/table-features';
-import { cellStyles, HEAD_SURFACE, SELECT_CELL, type CellLayout } from './cell-styles';
+import type { CellLayout } from './cell-layout';
 
 const { header, layout, levels, rowSpan, grouped, isFirst } = defineProps<{
     header: Header<ListFeatures, ResourceRecord, unknown>;
@@ -58,7 +68,7 @@ const tabIndex = computed(() => (bar?.shows() && isSelecting(rows.selected) ? -1
                 header.column.id === SELECT ? SELECT_CELL : columnClass(column),
                 grouped && !rowSpan && !isFirst && underGroupClass(column),
                 column?.wrapHeader && 'whitespace-normal',
-                styles.pinnedClassName(header.column, 'z-4', ''),
+                styles.pinnedClass(header.column, 'z-4', ''),
             )
         "
         :style="styles.cellStyle(header.column)"
