@@ -21,7 +21,7 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { sectionHeadings } from '@halogenhq/core/form-layout';
-import { cardsWidth } from '@halogenhq/core/page-cards';
+import { cardsWidth, formPageWidth } from '@halogenhq/core/page-cards';
 import { LockIcon } from '@lucide/vue';
 import { computed, h, provide, shallowRef, type FunctionalComponent } from 'vue';
 import FileProps from '@/components/files/file-props.vue';
@@ -62,7 +62,18 @@ type Props = PagesShowProps;
 // The table's query lives under `table` in the address, and its visits reload it alone. A record page's slug is its
 // path under its record.
 defineOptions({
-    layout: ({ page, breadcrumbs, actionStates, discussion }: Props & SharedProps): PageLayout => [
+    layout: ({
+        page,
+        breadcrumbs,
+        actionStates,
+        discussion,
+        isProfile,
+        aiAccess,
+        table,
+        headerWidgets,
+        footerWidgets,
+        subNavigation,
+    }: Props & SharedProps): PageLayout => [
         AppLayout,
         {
             title: page.title,
@@ -79,6 +90,14 @@ defineOptions({
                       )
                     : undefined,
             maxContentWidth: page.maxContentWidth,
+            formWidth: formPageWidth(page.form, page.submit ? 'edit' : 'view', [
+                isProfile,
+                aiAccess,
+                table,
+                headerWidgets,
+                footerWidgets,
+                subNavigation,
+            ]),
         },
     ],
 });

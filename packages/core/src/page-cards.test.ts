@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldComponent } from './components';
-import { listCount, mainColumn, pageCards, sharedZone } from './page-cards';
-import type { Component, FieldBase } from './contract.gen';
+import { formPageWidth, listCount, mainColumn, pageCards, sharedZone } from './page-cards';
+import type { Component, FieldBase, Form } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 
 function field(component: FieldComponent['component'], props: Partial<FieldComponent> = {}): FieldComponent {
     return { ...base, ...props, component } as FieldComponent;
 }
+
+describe('formPageWidth', () => {
+    const form = (components: Component[], props = {}) => ({ components, columns: 1, ...props }) as Form;
+    const plain = form([field('TextInput')]);
+
+    it('is the form’s when nothing beside the form needs the page', () => {
+        expect(formPageWidth(plain, 'edit', [[], undefined])).toBe('3xl');
+        expect(formPageWidth(form(plain.components, { maxWidth: 'lg' }), 'edit', [])).toBe('lg');
+        expect(formPageWidth(plain, 'edit', [[{ name: 'comments' }]])).toBeUndefined();
+        expect(formPageWidth(form([field('RichEditor')]), 'edit', [])).toBeUndefined();
+    });
+});
 
 describe('pageCards', () => {
     const title = field('TextInput', { name: 'title' });
