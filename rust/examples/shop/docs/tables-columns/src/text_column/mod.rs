@@ -414,6 +414,7 @@ pub mod icon_2 {
 
 pub mod icon_of_record {
     //#region tables/text-column/icon-of-record
+    use halogen::Icon;
     use halogen::table::*;
 
     use crate::models::*;
