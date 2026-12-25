@@ -20,9 +20,9 @@ An icon column shows an icon in place of a value. For example, you may show a cl
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
-::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/icon-column/admin/resource.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/IconColumn/OrderResource.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
 If your enum derives `HasIcon`, you don't need to list the icons again. The `enum_icons` method reads the icon of each variant. The `enum_colors` and `enum_labels` methods do the same for the color and the label.

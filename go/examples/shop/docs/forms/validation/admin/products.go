@@ -11,19 +11,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/validation/1
-
-// ProductForm checks a product's name, SKU and price.
-func ProductForm(p *models.Product) *form.Form {
-	return form.New(
-		form.NewTextInput(&p.Name).Required().MaxLength(255),
-		form.NewTextInput(&p.SKU).Label("SKU").Required().MaxLength(32),
-		form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
-	)
-}
-
-//#endregion forms/validation/1
-
 //#region forms/validation/required-unless
 
 // CostForm needs the cost of a product once it leaves the drafts.

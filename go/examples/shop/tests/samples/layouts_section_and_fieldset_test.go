@@ -26,8 +26,9 @@ import (
 )
 
 func TestEachSectionFormBoots(t *testing.T) {
+	halogentest.AssertResourceBoots(t, section.Customers())
 	for name, build := range map[string]func(c *models.Customer) *form.Form{
-		"heading": section.ContactForm, "aside": section.AsideForm, "compact": section.CompactForm,
+		"aside": section.AsideForm, "compact": section.CompactForm,
 		"secondary": section.SecondaryForm, "collapsible": section.CollapsibleForm, "collapsed": section.CollapsedForm,
 		"fieldset": section.FieldsetForm, "borderless": section.BorderlessForm,
 	} {

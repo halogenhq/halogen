@@ -7,17 +7,6 @@ import (
 	"shop/models"
 )
 
-//#region tables/icon-column/image-column-3
-
-// DescribedPhotos describes each of the product's photos.
-func DescribedPhotos(p *models.Product) *table.ImageColumn {
-	return table.NewImageColumn(&p.Images).
-		Alt("Product photo").
-		Disk("public")
-}
-
-//#endregion tables/icon-column/image-column-3
-
 //#region tables/icon-column/image-column-4
 
 // CoverPhoto shows the product's cover beside its name, which describes it.

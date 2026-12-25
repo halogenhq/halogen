@@ -17,7 +17,7 @@ An order stores the ID of its customer, but your team wants to see a name. A rel
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/RelationshipColumns/OrderResource.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
 
 Halogen reads the related records of a page together, so a long page doesn't mean a query for each row.
 

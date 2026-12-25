@@ -20,9 +20,9 @@ A text entry shows a value of the record as text. For example, to show a custome
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/customers.rs" preview="An entry labelled Name showing Ethan Carter."'}
 
-::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/1]{meta='title="admin/customers.go"'}
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/resource.go#infolists/text-entry/1]{meta='title="admin/customers.go"'}
 
-::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/TextEntry/CustomerResource.php#infolists/text-entry/1]{meta='title="app/Admin/CustomerResource.php"'}
 
 You may change how a value looks without changing what you store. For example, a status may appear as a badge and a total as an amount in dollars.
 

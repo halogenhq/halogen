@@ -22,9 +22,9 @@ Pass the field to :rust[`CodeEntry::new`]:go[`entries.NewCodeEntry`]:php[`CodeEn
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/code_entry.rs#infolists/icon-entry/code-entry-1]{meta='title="src/admin/resources/products.rs" preview="Highlighted JSON with the product’s type, brand and barcode."'}
 
-::include[../../go/examples/shop/docs/infolists/icon-entry/admin/code_entry.go#infolists/icon-entry/code-entry-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/resource.go#infolists/icon-entry/code-entry-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/infolists/code-and-key-value-entries.php#infolists/icon-entry/code-entry-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/CodeAndKeyValueEntries/ProductResource.php#infolists/icon-entry/code-entry-1]{meta='title="app/Admin/ProductResource.php"'}
 
 JSON is the only language that Halogen highlights. Without a language, the entry shows plain text in a monospace font.
 

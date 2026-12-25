@@ -9,15 +9,6 @@ import (
 	"shop/models"
 )
 
-// CodeForm writes a product's structured data as plain code.
-func CodeForm(p *models.Product) *form.Form {
-	return form.New(
-		//#region forms/rich-editor/code-editor-1
-		form.NewCodeEditor(&p.StructuredData),
-		//#endregion forms/rich-editor/code-editor-1
-	)
-}
-
 // JSONForm writes a product's structured data as JSON.
 func JSONForm(p *models.Product) *form.Form {
 	return form.New(

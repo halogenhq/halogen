@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Category;
+use Docs\Forms\IconPicker\CategoryResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\IconPicker;
@@ -11,11 +12,7 @@ use Halogen\Schema\Icon;
 $category = new Columns(Category::class);
 
 return [
-    'forms/icon-picker/1' => Form::make([
-        // #region forms/icon-picker/1
-        IconPicker::make($category->icon)->nullable()->helperText("The shelf's icon in the store's menu."),
-        // #endregion forms/icon-picker/1
-    ]),
+    'forms/icon-picker/1' => (new CategoryResource)->form($category),
     'forms/icon-picker/only' => Form::make([
         // #region forms/icon-picker/only
         IconPicker::make($category->icon)->nullable()->only(Icon::Headphones, Icon::Speaker, Icon::Watch, Icon::Camera),

@@ -17,9 +17,9 @@ A file entry lists the files of a record, such as a product's manual. Pass the f
 
 ::include[../../rust/examples/shop/docs/infolists/src/file_entry.rs#infolists/file-entry/manual]{meta='title="src/admin/resources/products.rs" preview="A Manual entry that lists 9f2c61d4.pdf, a PDF of 1.2 MB, with a button to download it."'}
 
-::include[../../go/examples/shop/docs/infolists/file-entry/admin/products.go#infolists/file-entry/manual]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/infolists/file-entry/admin/resource.go#infolists/file-entry/manual]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/infolists/file-entry.php#infolists/file-entry/manual]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Infolists/FileEntry/ProductResource.php#infolists/file-entry/manual]{meta='title="app/Admin/ProductResource.php"'}
 
 Your team sees the name, type and size of the file. If they click the name, [the file opens over the page](#opening-a-file).
 

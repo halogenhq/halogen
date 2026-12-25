@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Product;
+use Docs\Tables\ImageColumn\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
 use Halogen\Schema\Icon;
@@ -14,11 +15,7 @@ $product = new Columns(Product::class);
 $noPhoto = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='40'><rect width='48' height='40' fill='silver'/><path d='M4 32 18 14 26 24 32 18 44 32Z' fill='gray'/></svg>";
 
 return [
-    'tables/icon-column/image-column-3' => Table::make([
-        // #region tables/icon-column/image-column-3
-        ImageColumn::make($product->images)->alt('Product photo')->disk('public'),
-        // #endregion tables/icon-column/image-column-3
-    ]),
+    'tables/icon-column/image-column-3' => (new ProductResource)->table($product),
     'tables/icon-column/image-column-4' => Table::make([
         // #region tables/icon-column/image-column-4
         ImageColumn::make($product->images)->decorative()->disk('public')->limit(1),

@@ -14,9 +14,9 @@ Grouping puts records with the same value together under a heading. You may offe
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders under the headings France, United Kingdom and United States, one order in each."'}
 
-::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/tables/grouping/admin/resource.go#tables/grouping/1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/tables/grouping.php#tables/grouping/1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Grouping/OrderResource.php#tables/grouping/1]{meta='title="app/Admin/OrderResource.php"'}
 
 Your team chooses a group under **Display**, in the **Group by** select. The table isn't grouped until they do.
 

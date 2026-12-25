@@ -2,7 +2,9 @@
 // page "Importing" (docs/resources/importing.md).
 package admin
 
+//#region resources/exports/imports-1
 import (
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/table"
@@ -12,16 +14,15 @@ import (
 )
 
 // Customers is the shop's customers, whom a spreadsheet adds and updates.
-func Customers() *Resource[models.Customer] {
+func Customers() *halogen.Resource[models.Customer, models.User] {
 	return panels.NewResource[models.Customer]().
-		Policy(Policy[models.Customer]{
+		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,
 			Delete:  policies.DeleteCustomer,
 		}).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
-		//#region resources/exports/imports-1
 		Import(func(c *models.Customer) *imports.Importer {
 			return imports.New(
 				imports.NewColumn(&c.Name).RequiredMapping().Example("Olivia Martin"),
@@ -33,7 +34,6 @@ func Customers() *Resource[models.Customer] {
 				imports.NewColumn(&c.Country).RequiredMapping().Example("Canada"),
 			).ResolveRecord(&c.Email)
 		}).
-		//#endregion resources/exports/imports-1
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
@@ -46,3 +46,5 @@ func Customers() *Resource[models.Customer] {
 			return table.New(table.NewTextColumn(&c.Name).Searchable(), table.NewTextColumn(&c.Email))
 		})
 }
+
+//#endregion resources/exports/imports-1

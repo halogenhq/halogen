@@ -10,6 +10,53 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Product, ProductPolicy, Tag, User};
 
+pub mod orders {
+    //#region integrations/resource-access/orders
+    use halogen::action::{Actions, BulkActions, DeleteAction};
+    use halogen::ai::AiAccess;
+    use halogen::form::{Form, Textarea};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+    use crate::models::{Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([Textarea::new(Order::notes)])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number),
+                TextColumn::new(Order::status),
+            ))
+        }
+
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<MarkAsShipped>().add::<DeleteAction>()
+        }
+
+        fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+            actions.add::<MarkSelectedAsShipped>()
+        }
+
+        fn ai() -> AiAccess<Self> {
+            AiAccess::read()
+                .description("Orders awaiting shipment or already with the carrier.")
+                .delete()
+                .action::<MarkAsShipped>()
+                .bulk_action::<MarkSelectedAsShipped>()
+                .without_fields([Order::notes])
+        }
+    }
+    //#endregion integrations/resource-access/orders
+}
+
 pub mod writes {
     use halogen::ai::AiAccess;
     use halogen::form::{Form, TextInput};

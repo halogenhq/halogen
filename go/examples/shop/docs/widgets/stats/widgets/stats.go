@@ -14,15 +14,6 @@ import (
 	"shop/models"
 )
 
-//#region widgets/stats/2
-
-// Warehouses is the shop's warehouses and its carrier.
-func Warehouses() *widgets.StatsOverview {
-	return widgets.NewStatsOverview(widgets.NewStat("Warehouses", 2), widgets.NewStat("Carrier", "Parcelway"))
-}
-
-//#endregion widgets/stats/2
-
 //#region widgets/stats/4
 
 // Carrier is the carrier that ships the orders.

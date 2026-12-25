@@ -19,9 +19,9 @@ A Markdown editor lets your team write Markdown, with buttons for the common for
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/markdown_editor.rs#forms/rich-editor/markdown-editor-1]{meta='title="src/admin/resources/orders.rs" preview="A Notes editor holding Markdown with bold words and a list, with Write and Preview tabs above its toolbar."'}
 
-::include[../../go/examples/shop/docs/forms/rich-editor/markdown-editor/admin/notes.go#forms/rich-editor/markdown-editor-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/rich-editor/markdown-editor/admin/resource.go#forms/rich-editor/markdown-editor-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/markdown-editor.php#forms/rich-editor/markdown-editor-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/MarkdownEditor/OrderResource.php#forms/rich-editor/markdown-editor-1]{meta='title="app/Admin/OrderResource.php"'}
 
 Your team writes in the **Write** tab and sees the result in the **Preview** tab. They may press Ctrl+B for bold, Ctrl+I for italic and Ctrl+K for a link, or use the Command key on a Mac. A shortcut only works if its button is in the toolbar.
 

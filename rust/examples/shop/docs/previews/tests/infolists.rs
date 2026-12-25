@@ -177,7 +177,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/icon-entry/8",
-            preview!(infolist: Order, OrderPolicy, infolists::icon_entry::icons::infolist),
+            infolist_scene::<infolists::icon_entry::icons::OrderResource>(),
         ),
         (
             "infolists/icon-entry/9",
@@ -205,7 +205,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/icon-entry/image-entry-5",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::image_entry::disk::infolist),
+            infolist_scene::<infolists::icon_entry::image_entry::disk::ProductResource>(),
         ),
         (
             "infolists/icon-entry/image-entry-7",
@@ -237,7 +237,8 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/icon-entry/color-entry-1",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::color_entry::usage::infolist),
+            infolist_scene::<infolists::icon_entry::color_entry::usage::ProductResource>(
+            ),
         ),
         (
             "infolists/color-and-progress-entries/copyable",
@@ -265,7 +266,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/icon-entry/code-entry-1",
-            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::code_entry::usage::infolist),
+            infolist_scene::<infolists::icon_entry::code_entry::usage::ProductResource>(),
         ),
         (
             "infolists/code-and-key-value-entries/copyable",
@@ -296,7 +297,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/file-entry/manual",
-            preview!(infolist: Product, ProductPolicy, infolists::file_entry::manual::infolist),
+            infolist_scene::<infolists::file_entry::manual::ProductResource>(),
         ),
         (
             "infolists/file-entry/list",
@@ -357,11 +358,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "infolists/repeatable-entry/addresses",
-            view_page!(
-                CustomerResource,
-                Customer::name,
-                CustomerPolicy,
-                infolists::repeatable_entry::addresses::infolist
+            resource_page_scene::<infolists::repeatable_entry::addresses::CustomerResource>(
             ),
         ),
         (

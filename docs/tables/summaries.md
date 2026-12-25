@@ -14,9 +14,9 @@ A summary shows a result below a column, such as a total. You may add one using 
 
 ::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/grouping/summaries-1]{meta='title="src/admin/resources/products.rs" preview="Two products with 1240 and 6 in stock, above a Sum of 1,246 for This page and 1,366 for All products."'}
 
-::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/grouping/summaries-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/resource.go#tables/grouping/summaries-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/tables/summaries.php#tables/grouping/summaries-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/Summaries/ProductResource.php#tables/grouping/summaries-1]{meta='title="app/Admin/ProductResource.php"'}
 
 The first row covers the page your team is looking at. The second covers every record that matches the search, the filters and the current tab. If all the records fit on one page, only the second row appears.
 

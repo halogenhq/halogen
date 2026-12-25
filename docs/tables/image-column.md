@@ -19,9 +19,9 @@ An image column shows a photo or a list of photos in each row. Pass the field to
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-3]{meta='preview="Two pairs of headphones side by side in the Images column."'}
 
-::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/icon-column/image-column-3]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/tables/icon-column/image-column/photos/admin/resource.go#tables/icon-column/image-column-3]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/tables/image-column.php#tables/icon-column/image-column-3]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Tables/ImageColumn/ProductResource.php#tables/icon-column/image-column-3]{meta='title="app/Admin/ProductResource.php"'}
 
 A screen reader announces the description in place of each photo. If the row already says what the photo shows, you may use :rust[`decorative`]:go[`Decorative`]:php[`decorative`] to let screen readers skip it:
 

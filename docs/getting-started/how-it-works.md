@@ -45,7 +45,7 @@ Here is a small form with a text field and a select:
 
 ::include[../../go/examples/shop/docs/getting-started/how-it-works/schema-and-renderers/admin/products.go#getting-started/how-it-works/schema-and-renderers-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/how-it-works.php#getting-started/how-it-works/schema-and-renderers-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/HowItWorks/Form/ProductResource.php#getting-started/how-it-works/schema-and-renderers-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Halogen turns this into a **schema**, a description in JSON. It says that there is a text field with a limit of 32 characters, and a select with a search box.
 

@@ -8,18 +8,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/phone-input/1
-
-// PhoneForm asks for a customer's phone number, in the United States
-// unless they say otherwise.
-func PhoneForm(c *models.Customer) *form.Form {
-	return form.New(
-		form.NewPhoneInput(&c.Phone).DefaultCountry("US"),
-	)
-}
-
-//#endregion forms/phone-input/1
-
 //#region forms/phone-input/only
 
 // DeliveryPhoneForm takes the numbers of the countries that the shop delivers to.
