@@ -33,8 +33,7 @@ export function activeItem(groups: NavigationGroup[], url: string): NavigationIt
     return navigationItems(groups)
         .filter((item) => matches(item.activePattern, url))
         .reduce<NavigationItem | undefined>(
-            (closest, item) =>
-                closest && closest.activePattern.length >= item.activePattern.length ? closest : item,
+            (closest, item) => (closest && closest.activePattern.length >= item.activePattern.length ? closest : item),
             undefined,
         );
 }
