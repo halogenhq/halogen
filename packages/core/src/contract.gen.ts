@@ -4198,7 +4198,7 @@ export type HostPageProps = SharedProps & {
      */
     props: unknown;
     /**
-     * The actions in the page's header that the user may see.
+     * The actions in the page's header that the user sees.
      */
     headerActions: ActionItem[];
     /**
@@ -4515,7 +4515,7 @@ export type ResourcesIndexProps = SharedProps & {
      */
     groups?: RecordGroup[] | null;
     /**
-     * The header's actions, such as the import, which run on no record.
+     * The header's actions that the user sees, such as the import, which run on no record.
      */
     headerActions: ActionItem[];
     /**
@@ -4650,7 +4650,7 @@ export type ResourcesCreateProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
-     * The header's actions, which run on no record.
+     * The header's actions that the user sees, which run on no record.
      */
     headerActions: ActionItem[];
     /**
@@ -4736,7 +4736,7 @@ export type ResourcesEditProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
-     * The header's actions, by default the built-in View and Delete.
+     * The header's actions that the user sees on the record, by default the built-in View and Delete.
      */
     headerActions: ActionItem[];
     /**
@@ -4873,7 +4873,7 @@ export type ResourcesViewProps = SharedProps & {
      */
     hasActivity?: boolean;
     /**
-     * The header's actions, by default the built-in Edit.
+     * The header's actions that the user sees on the record, by default the built-in Edit.
      */
     headerActions: ActionItem[];
     /**
@@ -8561,7 +8561,7 @@ export type Section = Visibility & {
     grow?: boolean;
     /**
      * The actions in the section's header, beside its heading: a form section's form actions, or
-     * an infolist section's record actions with their states on the record.
+     * those of an infolist section's record actions that the record offers the user.
      */
     headerActions?: SectionHeaderAction[];
     /**
@@ -12205,7 +12205,7 @@ export interface EntryBase {
      */
     placeholder?: string;
     /**
-     * The action whose button follows the value.
+     * The action whose button follows the value. Absent on a record that doesn't offer it to the user.
      */
     suffixAction?: EntryAction;
     /**
@@ -12226,7 +12226,7 @@ export interface EntryAction {
      */
     action: Action;
     /**
-     * What the action is on the record. None when the record hides it.
+     * What the action is on the record. None where no record is, as in the resource's schema.
      */
     state?: RecordActionState;
 }
@@ -13764,7 +13764,7 @@ export interface Dashboard {
      */
     filtersInModal?: boolean;
     /**
-     * The actions in the dashboard's header, which run on no record.
+     * The actions in the dashboard's header that the user sees, which run on no record.
      */
     headerActions?: ActionItem[];
     /**
@@ -14318,7 +14318,7 @@ export interface Page {
      */
     form: Form;
     /**
-     * The actions in the page's header, which run on no record.
+     * The actions in the page's header that the user sees, which run on no record.
      */
     headerActions?: ActionItem[];
     /**
@@ -14635,7 +14635,7 @@ export interface Table {
     expansion?: Infolist;
     /**
      * The export of the list's records, or of the selected ones, which the built-in `export`
-     * action's dialog chooses the columns and the kind of file of.
+     * action's dialog chooses the columns and the kind of file of. Absent for a user who may not export.
      */
     exporter?: Exporter;
     /**
@@ -14687,7 +14687,7 @@ export interface Table {
     heading?: string;
     /**
      * The import that writes the list's records from a CSV file, which the built-in `import` action
-     * opens wherever the resource places it.
+     * opens wherever the resource places it. Absent for a user who may not import.
      */
     importer?: Importer;
     /**

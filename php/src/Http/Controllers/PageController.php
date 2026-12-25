@@ -317,7 +317,7 @@ final readonly class PageController
         $badges = $this->states->badges($header->all(), $states);
 
         return [
-            'headerActions' => $this->actionSchema->of($this->resource, $header),
+            'headerActions' => $this->actionSchema->header($this->resource, $header, $states),
             'actionStates' => $states,
             ...($badges === null ? [] : ['actionBadges' => Inertia::defer($badges)]),
         ];

@@ -312,6 +312,7 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
 		return schema.Resource{}, err
 	}
+	answer.Exports, answer.Imports = d.export != nil, d.imports != nil
 	if err := answer.transfers(ctx, d); err != nil {
 		return schema.Resource{}, err
 	}

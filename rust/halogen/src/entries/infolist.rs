@@ -1012,7 +1012,7 @@ struct Places<'a, U> {
     record: &'a ErasedRecord<'a>,
     places: &'a [&'a ActionsSpec<U>],
     version: Option<&'a Value>,
-    found: BTreeMap<&'static str, schema::EntryAction>,
+    found: BTreeMap<&'static str, Option<schema::EntryAction>>,
 }
 
 impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
@@ -1042,13 +1042,14 @@ impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
             Some(SuffixAction::Named(name)) => name,
         };
         if let Some(action) = self.found.get(name) {
-            return Ok(Some(action.clone()));
+            return Ok(action.clone());
         }
         let Some(action) = self.find(name).await? else {
             return Err(laravel::abort_with(500, unknown_action(&what(), name)));
         };
-        self.found.insert(name, action.clone());
-        Ok(Some(action))
+        let shown = Some(action).filter(|action| action.state.is_some());
+        self.found.insert(name, shown.clone());
+        Ok(shown)
     }
 
     async fn find(&self, name: &str) -> laravel::Result<Option<schema::EntryAction>> {

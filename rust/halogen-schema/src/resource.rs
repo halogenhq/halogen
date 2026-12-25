@@ -125,7 +125,7 @@ pub struct Page {
     /// Why the user may not submit the page's form, which shows above the form, read-only and without
     /// its submit button, when the page submits but its `authorize_submit` denies the user.
     pub submit_denial: Option<String>,
-    /// The actions in the page's header, which run on no record.
+    /// The actions in the page's header that the user sees, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
     /// How wide the page's content is at most, or the panel's `maxContentWidth`.

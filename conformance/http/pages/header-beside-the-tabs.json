@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A meetup's tabs lead to its View and edit pages, so the default View and Edit stay out of its pages' headers. The edit page keeps Delete.",
+    "description": "A meetup's tabs lead to its View and edit pages, so the default View and Edit stay out of its pages' headers. The edit page keeps Delete for a meetup without a confirmed slot, which each seeded one has.",
     "persona": "admin",
     "steps": [
         {
@@ -16,7 +16,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "headerActions": [{ "name": "delete", "$etc": true }], "$etc": true }
+                "props": { "headerActions": [], "$etc": true }
             }
         }
     ]

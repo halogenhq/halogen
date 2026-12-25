@@ -402,7 +402,7 @@ final readonly class ResourceController
         $states = $this->states->of($this->resource, $actions, $record);
         $badges = $this->states->badges($actions, $states);
 
-        $schema = $this->actionSchema->of($this->resource, $header);
+        $schema = $this->actionSchema->header($this->resource, $header, $states);
         $icons = IconDrawings::in($schema, $states);
 
         return [
