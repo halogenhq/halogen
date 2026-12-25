@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,8 +16,11 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 )
 
 // Sold out is for the user, and the order is for the developer who reads the log.
@@ -54,5 +58,36 @@ func TestAnActionsErrorTellsTheUserWhatItsAuthorWroteForThem(t *testing.T) {
 	failed.AssertStatus(http.StatusInternalServerError)
 	if body := failed.Body; strings.Contains(body, "stock_levels") {
 		t.Errorf("the answer tells the server's error: %s", body)
+	}
+}
+
+func titled(field *string) *form.TextInput { return form.NewTextInput(field) }
+
+func TestEachBootProblemStartsWithTheLineThatDeclaresItsBuilder(t *testing.T) {
+	outside := ""
+	posts := panels.NewResource[post]().Policy(open[post]()).
+		Form(func(*post) *form.Form { return form.New(form.NewSection("Post").Schema(titled(&outside))) }).
+		Table(func(p *post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title)).Filters(table.NewSelectFilter(&outside)).
+				Tabs(table.NewTab(""))
+		})
+	entries := panels.NewResource[entry]().Slug("Entries").Policy(open[entry]()).
+		Table(func(e *entry) *table.Table {
+			return table.New(table.NewTextColumn(&e.Title), table.NewTextColumn(&outside))
+		})
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(posts, entries).
+		NavigationItems(navigation.NewItem(""))
+
+	lines := strings.Split(boot(t, panel), "\n")
+	places := make([]string, len(lines))
+	for i, line := range lines {
+		place, _, _ := strings.Cut(strings.TrimPrefix(line, "laravel: the package *halogen.Panel[halogenhq.dev/halogen_test.user]: "), ": halogen: ")
+		places[i] = place
+	}
+	want := []string{"go/error_messages_test.go:81", "go/error_messages_test.go:64", "go/error_messages_test.go:71", "go/error_messages_test.go:71", "go/error_messages_test.go:76", "go/error_messages_test.go:74"}
+	if !slices.Equal(places, want) {
+		t.Errorf("the problems start at %v, not %v:\n%s", places, want, strings.Join(lines, "\n"))
 	}
 }

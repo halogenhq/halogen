@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -48,7 +49,7 @@ func NewSection[T i18n.Words](heading T) *Section {
 	words, key := messages.WordsOf(heading)
 	s := &Section{heading: words}
 	s.texts.set("heading", key)
-	s.self = s
+	s.self, s.site = s, callsite.Here()
 
 	return s
 }
@@ -193,30 +194,30 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		shown.lazy = names.Kebab(s.heading)
 		lazy = &shown.lazy
 	}
-	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
+	children, inputs, childErr := bindChildren(probe, shown, s.components)
 	var formHeader []Action
 	var recordHeader []bind.HeaderAction
 	var problems []error
-	for i, action := range s.headerActions {
+	for _, action := range s.headerActions {
 		record, ok := action.(RecordHeaderAction)
 		if !ok {
 			formHeader = append(formHeader, action)
 			continue
 		}
 		if !outer.infolist {
-			problems = append(problems, fmt.Errorf("%s's header action %d is a record action, which only an infolist's section shows: add a form action", what, i+1))
+			problems = append(problems, fmt.Errorf("%s's header has a record action, which only an infolist's section shows: add a form action", what))
 			continue
 		}
 		bound, err := record.BindHeaderAction(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s's header action %d: %w", what, i+1, err))
+			problems = append(problems, callsite.Within(what+"'s header action", err))
 			continue
 		}
 		recordHeader = append(recordHeader, bound)
 	}
 	formActions, words, headerErr := bindActions(probe, "", formHeader)
 	if headerErr != nil {
-		problems = append(problems, fmt.Errorf("%s's header actions: %w", what, headerErr))
+		problems = append(problems, callsite.Within(what+"'s header actions", headerErr))
 	}
 	var headerActions []schema.SectionHeaderAction
 	for _, action := range formActions {
@@ -224,7 +225,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	}
 	footerActions, footerWords, footerErr := s.bindFooter(probe)
 	if footerErr != nil {
-		problems = append(problems, fmt.Errorf("%s's footer actions: %w", what, footerErr))
+		problems = append(problems, callsite.Within(what+"'s footer actions", footerErr))
 	}
 
 	component, _, err := builtin(schema.BuiltinComponent{Section: &schema.Section{
@@ -301,10 +302,10 @@ func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, a
 	var footer []schema.SectionFooterAction
 	var words actionWords
 	var problems []error
-	for i, action := range s.footerActions {
+	for _, action := range s.footerActions {
 		bound, err := action.BindFormAction(probe, runState)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("action %d: %w", i+1, err))
+			problems = append(problems, err)
 			continue
 		}
 		if bound.Section != "" {
@@ -340,7 +341,7 @@ func NewFieldset[T i18n.Words](label T) *Fieldset {
 	words, key := messages.WordsOf(label)
 	f := &Fieldset{label: words, columns: grid.Columns(2)}
 	f.texts.set("label", key)
-	f.self = f
+	f.self, f.site = f, callsite.Here()
 
 	return f
 }

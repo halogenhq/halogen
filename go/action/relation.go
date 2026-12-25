@@ -29,7 +29,7 @@ type CreateAction struct {
 // "New".
 func NewCreateAction() *CreateAction {
 	a := &CreateAction{builtin: builtin[*CreateAction]{kind: bind.BuiltinCreate}}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -128,7 +128,7 @@ type AttachAction struct {
 // NewAttachAction returns a relation manager's built-in Attach.
 func NewAttachAction() *AttachAction {
 	a := &AttachAction{builtin: builtin[*AttachAction]{kind: bind.BuiltinAttach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -162,7 +162,7 @@ type AssociateAction struct {
 // NewAssociateAction returns a relation manager's built-in Associate.
 func NewAssociateAction() *AssociateAction {
 	a := &AssociateAction{builtin: builtin[*AssociateAction]{kind: bind.BuiltinAssociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -186,7 +186,7 @@ type DetachAction struct {
 // NewDetachAction returns a relation manager's built-in Detach.
 func NewDetachAction() *DetachAction {
 	a := &DetachAction{builtin: builtin[*DetachAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -206,7 +206,7 @@ type DetachBulkAction struct {
 // NewDetachBulkAction returns a relation manager's built-in bulk Detach.
 func NewDetachBulkAction() *DetachBulkAction {
 	a := &DetachBulkAction{builtin: builtin[*DetachBulkAction]{kind: bind.BuiltinDetach}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -228,7 +228,7 @@ type DissociateAction struct {
 // NewDissociateAction returns a relation manager's built-in Dissociate.
 func NewDissociateAction() *DissociateAction {
 	a := &DissociateAction{builtin: builtin[*DissociateAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -249,7 +249,7 @@ type DissociateBulkAction struct {
 // Dissociate.
 func NewDissociateBulkAction() *DissociateBulkAction {
 	a := &DissociateBulkAction{builtin: builtin[*DissociateBulkAction]{kind: bind.BuiltinDissociate}}
-	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.self, a.actionBinding = a, a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }

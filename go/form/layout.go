@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -134,14 +135,14 @@ func setProps(component *schema.Component, props map[string]any) error {
 	return nil
 }
 
-func bindChildren(probe *bind.Probe, outer visibility, what string, components []Component) ([]schema.Component, []bind.Input, error) {
+func bindChildren(probe *bind.Probe, outer visibility, components []Component) ([]schema.Component, []bind.Input, error) {
 	children := []schema.Component{}
 	var inputs []bind.Input
 	var problems []error
-	for i, component := range components {
+	for _, component := range components {
 		child, bound, err := component.bindWithin(probe, outer)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s's component %d: %w", what, i+1, err))
+			problems = append(problems, component.declaredAt().At(err))
 			continue
 		}
 		gate(&child, component, outer)
@@ -259,10 +260,13 @@ func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (
 
 type shown[C any] struct {
 	self        C
+	site        callsite.Site
 	hiddenOn    []schema.Operation
 	visibleWhen []*Expression
 	hiddenWhen  []*Expression
 }
+
+func (s *shown[C]) declaredAt() callsite.Site { return s.site }
 
 // HiddenOn hides it, with the components it holds, on the pages of
 // operations.

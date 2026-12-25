@@ -52,7 +52,7 @@ type RecordAction[M, U, I any] struct {
 //	action.NewRecordAction(Feature{}).Badge().Color(schema.ColorInfo)
 func NewRecordAction[M, U, I any](action Record[M, U, I]) *RecordAction[M, U, I] {
 	a := &RecordAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -118,7 +118,7 @@ type BulkAction[M, U, I any] struct {
 // NewBulkAction returns the bulk action that action declares.
 func NewBulkAction[M, U, I any](action Bulk[M, U, I]) *BulkAction[M, U, I] {
 	a := &BulkAction[M, U, I]{action: action}
-	a.trigger.self, a.modal.self, a.actionBinding = a, a, a.bindAction
+	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
 }
@@ -190,7 +190,7 @@ type FormAction[M, U any] struct {
 // NewFormAction returns the form action that action declares.
 func NewFormAction[M, U any](action Form[M, U]) *FormAction[M, U] {
 	a := &FormAction[M, U]{action: action}
-	a.formActionBinding = a.bindFormAction
+	a.formActionBinding = bind.PlacedWith(a.bindFormAction)
 
 	return a
 }

@@ -9,6 +9,7 @@ import (
 	"maps"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -78,14 +79,14 @@ func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.F
 	var bound []schema.FormAction
 	var words actionWords
 	var problems []error
-	for i, action := range actions {
+	for _, action := range actions {
 		form, err := action.BindFormAction(probe, runState)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("action %d: %w", i+1, err))
+			problems = append(problems, err)
 			continue
 		}
 		if form.Section != "" {
-			problems = append(problems, fmt.Errorf("action %d saves a section: put it in a section's FooterActions", i+1))
+			problems = append(problems, fmt.Errorf("the %s action saves a section: put it in a section's FooterActions", form.Section))
 			continue
 		}
 		form.Field = column
@@ -109,7 +110,7 @@ type Actions struct {
 //	form.NewActions(action.NewFormAction(CheckLinks{}))
 func NewActions(actions ...Action) *Actions {
 	a := &Actions{actions: actions}
-	a.self = a
+	a.self, a.site = a, callsite.Here()
 
 	return a
 }
@@ -165,7 +166,7 @@ func (a *fieldActions) apply(probe *bind.Probe, column string, base *schema.Fiel
 	} {
 		bound, words, err := bindActions(probe, column, place.actions)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s's %s actions: %w", column, place.what, err))
+			problems = append(problems, callsite.Within(column+"'s "+place.what+" actions", err))
 		}
 		*place.bound = bound
 		if len(words) > 0 && a.words == nil {

@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
@@ -60,7 +61,7 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 			}
 			creates, unsaved := related.creatingWith(*input.CreateForm)
 			for _, problem := range unsaved {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: its %s select creates a record through a form that the %s resource can't save: %w", p.id, r.Labels().Slug, input.Field.Column, related.Labels().Slug, problem))
+				problems = append(problems, callsite.Within(fmt.Sprintf("halogen: the %s panel's %s resource: its %s select creates a record through a form that the %s resource can't save", p.id, r.Labels().Slug, input.Field.Column, related.Labels().Slug), problem))
 			}
 			if creates == nil {
 				continue

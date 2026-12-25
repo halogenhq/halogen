@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
@@ -159,6 +160,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 		user:    reflect.TypeFor[U](),
 		filters: reflect.TypeFor[F](),
 		bound: bind.Widget{
+			Site:        callsite.Here(),
 			Name:        names.Kebab(bind.TypeName(t)),
 			Filters:     reflect.TypeFor[F](),
 			Type:        t,
@@ -167,7 +169,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			Model:       content.model(),
 		},
 	}
-	item.widgetBinding = item.bindWidget
+	item.widgetBinding = bind.Placed(item.bindWidget)
 	if named, ok := w.(interface{ Name() string }); ok {
 		item.bound.Name = named.Name()
 		if !names.IsKebab(item.bound.Name) {

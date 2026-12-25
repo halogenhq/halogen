@@ -21,6 +21,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -51,6 +52,7 @@ const (
 // the host's, and the direction that it sorts the records in, which
 // [Table.DefaultSortBy] takes.
 type Sort struct {
+	site      callsite.Site
 	field     any
 	direction SortDirection
 	name      string
@@ -63,7 +65,7 @@ type Sort struct {
 //
 //	table.NewSort(&p.PublishedAt, table.SortDirectionDesc)
 func NewSort[V any](field *V, direction SortDirection) *Sort {
-	return &Sort{field: field, direction: direction}
+	return &Sort{site: callsite.Here(), field: field, direction: direction}
 }
 
 // NewNamedSort returns the level of a default sort by an order that no
@@ -76,7 +78,7 @@ func NewSort[V any](field *V, direction SortDirection) *Sort {
 //			return query.OrderByRaw("coalesce(next_at, starts_at)")
 //		})
 func NewNamedSort(name string, direction SortDirection) *Sort {
-	return &Sort{name: name, direction: direction}
+	return &Sort{site: callsite.Here(), name: name, direction: direction}
 }
 
 // QueryFunc orders the list's query in a direction for a named sort, which
@@ -173,12 +175,13 @@ type Column interface {
 	bind(probe *bind.Probe) (bound, error)
 	options() columnOptions
 	requestTexts() texts
+	declaredAt() callsite.Site
 }
 
 // New returns a table of columns.
 func New(columns ...Column) *Table {
 	t := &Table{columns: columns}
-	t.tableBinding = t.bindTable
+	t.tableBinding = bind.PlacedWith(t.bindTable)
 
 	return t
 }
@@ -556,10 +559,10 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	var columns []bound
 	var hidden []string
 	names := map[Column]string{}
-	for i, declared := range t.columns {
+	for _, declared := range t.columns {
 		column, err := declared.bind(probe)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the table's column %d: %w", i+1, err))
+			problems = append(problems, declared.declaredAt().At(err))
 			continue
 		}
 		column.texts = declared.requestTexts()
@@ -569,11 +572,11 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			continue
 		}
 		if slices.ContainsFunc(columns, func(other bound) bool { return other.base.Name == column.base.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name))
+			problems = append(problems, declared.declaredAt().At(fmt.Errorf("the table has two columns of %s's %s column: keep one", probe.Model(), column.base.Name)))
 			continue
 		}
 		names[declared] = column.base.Name
-		problems = append(problems, matching(&table, column, options), list(&table, column))
+		problems = append(problems, declared.declaredAt().At(errors.Join(matching(&table, column, options), list(&table, column))))
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage, Openable: column.opensImages})
 		}
@@ -631,7 +634,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if related, ok := ptr.(*RelatedSearch); ok {
 			column, err := related.bind(probe)
 			if err != nil {
-				problems = append(problems, fmt.Errorf("the table's search: %w", err))
+				problems = append(problems, related.site.At(callsite.Within("the table's search", err)))
 				continue
 			}
 			if !slices.Contains(table.SearchRelated, column) {
@@ -644,7 +647,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		field, err := probe.Resolve(ptr)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the table's search: %w", err))
+			problems = append(problems, callsite.Within("the table's search", err))
 			continue
 		}
 		if slices.Contains(hidden, field.Column) {
@@ -715,16 +718,16 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.defaultPageSize != 0 && !slices.Contains(pageSizes, t.defaultPageSize) {
 		problems = append(problems, fmt.Errorf("the table's default page size, %d, isn't one of its sizes %v", t.defaultPageSize, pageSizes))
 	}
-	for i, level := range t.defaultSort {
-		problems = append(problems, level.problems...)
+	for _, level := range t.defaultSort {
+		problems = append(problems, level.site.At(errors.Join(level.problems...)))
 		column := level.name
 		switch {
 		case level.name != "" && level.order == nil:
-			problems = append(problems, fmt.Errorf("the table's default sort, level %d, orders by %s, which has no function: give it one with QueryFunc", i+1, level.name))
+			problems = append(problems, level.site.At(fmt.Errorf("the table's default sort orders by %s, which has no function: give it one with QueryFunc", level.name)))
 			continue
 		case level.name != "":
 			if cursor {
-				problems = append(problems, fmt.Errorf("the table pages by cursor, which can't sort by %s, an order that no column holds: page by number", level.name))
+				problems = append(problems, level.site.At(fmt.Errorf("the table pages by cursor, which can't sort by %s, an order that no column holds: page by number", level.name)))
 			}
 			if table.NamedSorts == nil {
 				table.NamedSorts = map[string]bind.NamedSort{}
@@ -734,7 +737,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		default:
 			field, err := probe.Resolve(level.field)
 			if err != nil {
-				problems = append(problems, fmt.Errorf("the table's default sort, level %d: %w", i+1, err))
+				problems = append(problems, level.site.At(callsite.Within("the table's default sort", err)))
 				continue
 			}
 			column = field.Column
@@ -790,11 +793,12 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	for _, declared := range t.tabs {
 		tab, bound, err := declared.bind(probe)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, declared.declaredAt().At(err))
 			continue
 		}
+		bound.Site = declared.declaredAt()
 		if slices.ContainsFunc(table.Tabs, func(other bind.Tab) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two tabs named %s: keep one", bound.Name))
+			problems = append(problems, declared.declaredAt().At(fmt.Errorf("the table has two tabs named %s: keep one", bound.Name)))
 			continue
 		}
 		table.Schema.Tabs = append(table.Schema.Tabs, tab)
@@ -810,22 +814,23 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	for _, declared := range t.filters {
 		filter, bound, err := declared.bind(probe)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, declared.declaredAt().At(err))
 			continue
 		}
+		bound.Site = declared.declaredAt()
 		isHidden := func(name string) bool { return slices.Contains(hidden, name) }
 		if isHidden(bound.Column) || slices.ContainsFunc(bound.Tells, isHidden) {
 			continue
 		}
 		if len(hidden) > 0 && bound.WithoutColumns != nil {
-			problems = append(problems, bound.WithoutColumns(&bound, hidden))
+			problems = append(problems, declared.declaredAt().At(bound.WithoutColumns(&bound, hidden)))
 			filter.Props["constraints"] = bound.Constraints
 		}
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
 		}
 		if slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two filters named %s: keep one", bound.Name))
+			problems = append(problems, declared.declaredAt().At(fmt.Errorf("the table has two filters named %s: keep one", bound.Name)))
 			continue
 		}
 		table.Schema.Filters = append(table.Schema.Filters, filter)
@@ -856,7 +861,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			Options: options, Labels: labels, Summaries: summaries, HostProps: props,
 		})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.board.bind(probe, &table), t.calendar.bind(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.bindBoard(probe, &table), t.bindCalendar(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)

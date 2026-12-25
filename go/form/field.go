@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -28,6 +29,7 @@ var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit
 
 type field[F any] struct {
 	self F
+	site callsite.Site
 	ptr  any
 	// column, when set, resolves the field's column in place of ptr, as a relationship's field does.
 	column func(probe *bind.Probe) (bind.Field, error)
@@ -108,8 +110,10 @@ type field[F any] struct {
 }
 
 func newField[F any](self F, ptr any) field[F] {
-	return field[F]{self: self, ptr: ptr}
+	return field[F]{self: self, site: callsite.Here(), ptr: ptr}
 }
+
+func (f *field[F]) declaredAt() callsite.Site { return f.site }
 
 // Label sets the field's label in place of the one its column's name gives,
 // "Created at" for created_at:
@@ -652,6 +656,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		attribute = f.attribute.Message(context.Background())
 	}
 	input := bind.Input{
+		Site:         f.site,
 		Field:        column,
 		Label:        label,
 		Attribute:    attribute,

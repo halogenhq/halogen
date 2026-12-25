@@ -56,7 +56,7 @@ func NewLoadedSparklineColumn[M any, K comparable](name string, key func(record 
 }
 
 func (c *TextColumn) forSparkline(self *SparklineColumn) column[*SparklineColumn] {
-	return column[*SparklineColumn]{self: self, kind: c.kind, name: c.name, model: c.model, computed: c.computed, state: c.state, load: c.load}
+	return column[*SparklineColumn]{self: self, site: c.site, kind: c.kind, name: c.name, model: c.model, computed: c.computed, state: c.state, load: c.load}
 }
 
 // Count draws how many related records each bucket holds, which is the

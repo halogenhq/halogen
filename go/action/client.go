@@ -33,7 +33,7 @@ type ClientAction struct {
 func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, using schema.DeriveTransform) *ClientAction {
 	a := &ClientAction{transform: schema.FormTransformTypeSet, field: field, from: from, using: using}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self, a.formActionBinding = a, a.bindFormAction
+	a.self, a.formActionBinding = a, bind.PlacedWith(a.bindFormAction)
 
 	return a
 }
@@ -43,7 +43,7 @@ func NewSetClientAction[L i18n.Words, V, F any](label L, field *V, from *F, usin
 func NewCopyClientAction[L i18n.Words, V any](label L, field *V) *ClientAction {
 	a := &ClientAction{transform: schema.FormTransformTypeCopy, field: field}
 	a.labelText, a.labelKey = messages.WordsOf(label)
-	a.self, a.formActionBinding = a, a.bindFormAction
+	a.self, a.formActionBinding = a, bind.PlacedWith(a.bindFormAction)
 
 	return a
 }
@@ -84,7 +84,7 @@ type SaveSectionAction struct{ formActionBinding }
 //	form.NewSection("Search").FooterActions(action.NewSaveSectionAction())
 func NewSaveSectionAction() *SaveSectionAction {
 	a := &SaveSectionAction{}
-	a.formActionBinding = a.bindFormAction
+	a.formActionBinding = bind.PlacedWith(a.bindFormAction)
 
 	return a
 }

@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -33,6 +34,7 @@ func NewResourceRelationManager[M any, U auth.Authenticatable](nested *Resource[
 	engine := nested.engine
 
 	return &ResourceRelationManager{&relationManager{
+		site:     callsite.Here(),
 		of:       engine.model,
 		declared: engine,
 		nested:   engine,
@@ -99,10 +101,10 @@ func (m *relationManager) resolveNested() []error {
 	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet = nil
 	var problems []error
-	for i, item := range append(m.header, m.defaultTransfers()...) {
+	for _, item := range append(m.header, m.defaultTransfers()...) {
 		bound, err := item.BindAction(target)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("its header action %d: %w", i+1, err))
+			problems = append(problems, callsite.Within("its header actions", err))
 			continue
 		}
 		m.headerSet = append(m.headerSet, bound)

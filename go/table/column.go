@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -21,6 +22,7 @@ import (
 
 type column[C any] struct {
 	self C
+	site callsite.Site
 	ptr  any
 	kind columnKind
 	// The related model's column that a relationship's column shows, sums or averages.
@@ -107,8 +109,10 @@ const (
 var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
 
 func newColumn[C any](self C, ptr any) column[C] {
-	return column[C]{self: self, ptr: ptr}
+	return column[C]{self: self, site: callsite.Here(), ptr: ptr}
 }
+
+func (c *column[C]) declaredAt() callsite.Site { return c.site }
 
 // Label sets the column's header in place of the one its column's name gives,
 // "Created at" for created_at:

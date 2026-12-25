@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/search"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -125,6 +126,7 @@ func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *mod
 // each record, which [Table.Searchable] makes the table's search look in
 // whether a column shows it or not.
 type RelatedSearch struct {
+	site     callsite.Site
 	relation any
 	column   string
 }
@@ -137,7 +139,7 @@ type RelatedSearch struct {
 //
 //	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Customer, "email"))
 func NewRelatedSearch[F any](relation *F, column string) *RelatedSearch {
-	return &RelatedSearch{relation: relation, column: column}
+	return &RelatedSearch{site: callsite.Here(), relation: relation, column: column}
 }
 
 func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {

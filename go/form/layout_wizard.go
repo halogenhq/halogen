@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -34,7 +35,7 @@ type Wizard struct {
 //	form.NewWizard().Step(form.NewStep("Draft").Schema(...)).Step(form.NewStep("Publish").Schema(...))
 func NewWizard() *Wizard {
 	w := &Wizard{}
-	w.self = w
+	w.self, w.site = w, callsite.Here()
 
 	return w
 }
@@ -96,7 +97,7 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 	for _, step := range w.steps {
 		child, bound, err := step.bindStep(probe, shown)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, step.site.At(err))
 			continue
 		}
 		gate(&child, step, shown)
@@ -144,7 +145,7 @@ func NewStep[T i18n.Words](label T) *Step {
 	words, key := messages.WordsOf(label)
 	s := &Step{label: words}
 	s.texts.set("label", key)
-	s.self = s
+	s.self, s.site = s, callsite.Here()
 
 	return s
 }
@@ -224,7 +225,7 @@ func (s *Step) key() string {
 func (s *Step) bindStep(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q step", s.label)
 	shown, err := s.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
+	children, inputs, childErr := bindChildren(probe, shown, s.components)
 	if s.afterValidation != nil {
 		if !probe.AllowsStepHooks() {
 			childErr = errors.Join(childErr, fmt.Errorf("%s can't run its AfterValidation: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, run it", what))

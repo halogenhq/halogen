@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -120,10 +121,10 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			continue
 		}
 		r.resolved.actions.bound[place] = nil
-		for i, item := range r.actions.declared[place] {
+		for _, item := range r.actions.declared[place] {
 			bound, err := item.BindAction(target)
 			if err != nil {
-				problems = append(problems, fmt.Errorf("its %s action %d: %w", what[place], i+1, err))
+				problems = append(problems, callsite.Within("its "+what[place]+" actions", err))
 				continue
 			}
 			// An action that a package other than action binds, as accounts.ImpersonateAction, asks the grants too.
@@ -137,31 +138,31 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
-				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place])))
 			}
 			if r.pages.withoutView && action.Builtin == bind.BuiltinView {
-				problems = append(problems, fmt.Errorf("its %s actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what[place]))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what[place])))
 			}
 			if problem := placeProblem(place, action); problem != "" {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if seen[action.Schema.Name] {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name)))
 			}
 			if problem := r.bindTransfer(action); problem != "" {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if problem := uploadProblem(action); problem != "" {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if problem := queuedProblem(action); problem != "" {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if problem := excludedProblem(action, form); problem != "" {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
 			}
 			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
-				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what[place]))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what[place])))
 			}
 			seen[action.Schema.Name] = true
 		}
@@ -341,10 +342,10 @@ func (r *resource) managedProblems() error {
 	for place := range places {
 		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			if action.Builtin == bind.BuiltinReplicate {
-				problems = append(problems, errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages"))
+				problems = append(problems, action.Site.At(errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages")))
 			}
 			if slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
-				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name)))
 			}
 		}
 	}

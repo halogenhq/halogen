@@ -3,6 +3,7 @@ package form_test
 import (
 	"context"
 	"encoding/json/v2"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/form"
@@ -46,7 +47,7 @@ func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 func TestAFormRefusesTwoFieldsThatWriteOneColumnOnOnePage(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
 	_, err := form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Name).Label("Title").HiddenOn(schema.OperationCreate)).BindForm(probe)
-	if err == nil || err.Error() != "the form has two fields that write product's name column on one page: keep one, or hide one there" {
+	if err == nil || !strings.HasSuffix(err.Error(), "the form has two fields that write product's name column on one page: keep one, or hide one there") {
 		t.Errorf("the error is %v", err)
 	}
 

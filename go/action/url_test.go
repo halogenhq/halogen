@@ -3,6 +3,7 @@ package action
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -46,7 +47,7 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
 		VisibleFor(edits).
 		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip](), User: reflect.TypeFor[comment]()})
-	if want := "the open-clip action takes the user type action.editor, not the panel's, action.comment: write its functions over *action.comment"; err == nil || err.Error() != want {
+	if want := "the open-clip action takes the user type action.editor, not the panel's, action.comment: write its functions over *action.comment"; err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Errorf("an ability over another user binds with %v", err)
 	}
 }

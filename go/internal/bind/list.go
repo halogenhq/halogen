@@ -14,6 +14,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/fulltext"
 	"halogenhq.dev/halogen/internal/rows"
@@ -22,6 +23,8 @@ import (
 
 // Filter is a table's filter, which ?filter[name]= sets.
 type Filter struct {
+	// Site is where the host declares it.
+	Site callsite.Site
 	// WithoutColumns narrows a query builder and its schema together for this request.
 	WithoutColumns func(filter *Filter, withheld []string) error
 	Constraints    jsontext.Value
@@ -86,6 +89,8 @@ type Filter struct {
 // Tab is a table's tab, which ?tab= chooses, and which keeps the list to
 // its constraints.
 type Tab struct {
+	// Site is where the host declares it.
+	Site        callsite.Site
 	Name        string
 	Constraints []Constraint
 	// BadgeCount is whether the list counts the records that the tab keeps,

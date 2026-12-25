@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
@@ -32,6 +33,8 @@ import (
 type Cluster struct {
 	clusterItem
 
+	site callsite.Site
+
 	title      string
 	slug       string
 	label      string
@@ -46,7 +49,7 @@ type Cluster struct {
 // NewCluster returns the cluster titled title,, at the slug that the naming
 // rule gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
-	c := &Cluster{}
+	c := &Cluster{site: callsite.Here()}
 	c.clusterItem = bind.ClusterItemOf(c)
 	c.title, c.titleKey = messages.WordsOf(title)
 	c.slug = names.Kebab(c.title)
@@ -324,13 +327,13 @@ func (p *panel) clusterProblems() []error {
 	clusters := p.clusters()
 	for i, c := range clusters {
 		if c.navigationLabel(context.Background()) == "" {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster at %q has an empty label: give NewCluster a title", p.id, c.slug))
+			problems = append(problems, c.site.At(fmt.Errorf("halogen: the %s panel's cluster at %q has an empty label: give NewCluster a title", p.id, c.slug)))
 		}
 		if !names.IsKebab(c.slug) {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster %q has the slug %q, which isn't in kebab case: set one with Slug, such as %q", p.id, c.title, c.slug, names.Kebab(c.slug)))
+			problems = append(problems, c.site.At(fmt.Errorf("halogen: the %s panel's cluster %q has the slug %q, which isn't in kebab case: set one with Slug, such as %q", p.id, c.title, c.slug, names.Kebab(c.slug))))
 		}
 		if other := slices.IndexFunc(clusters[:i], func(o *Cluster) bool { return o.slug == c.slug }); other >= 0 {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's clusters %q and %q share the slug %q: give one another", p.id, clusters[other].title, c.title, c.slug))
+			problems = append(problems, c.site.At(fmt.Errorf("halogen: the %s panel's clusters %q and %q share the slug %q: give one another", p.id, clusters[other].title, c.title, c.slug)))
 		}
 	}
 	for _, resource := range p.resources {
@@ -339,14 +342,14 @@ func (p *panel) clusterProblems() []error {
 			continue
 		}
 		if resource.isNested() {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is nested under a parent's records and joins the cluster %q: its pages live under its parent record, so let its parent join the cluster instead", p.id, resource.Labels().Slug, c.title))
+			problems = append(problems, resource.site.At(fmt.Errorf("halogen: the %s panel's %s resource is nested under a parent's records and joins the cluster %q: its pages live under its parent record, so let its parent join the cluster instead", p.id, resource.Labels().Slug, c.title)))
 		}
 		name := "the " + resource.Labels().Slug + " resource"
 		if parent := resource.navigation.parent; parent != nil {
-			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation doesn't nest: drop its parent, %s", name, p.id, c.title, targetName(parent)))
+			problems = append(problems, resource.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation doesn't nest: drop its parent, %s", name, p.id, c.title, targetName(parent))))
 		}
 		if resource.navigation.active != "" {
-			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon", name, p.id, c.title))
+			problems = append(problems, resource.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon", name, p.id, c.title)))
 		}
 	}
 	for _, member := range p.clusterMembers() {
