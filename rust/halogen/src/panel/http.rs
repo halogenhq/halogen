@@ -248,11 +248,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Answers `GET {path}/ready` with the checks of `halogen:doctor`: `503 Service Unavailable`
-    /// when a table or a column that the panel reads is missing, or its files disk can't be written
-    /// to, and `204 No Content` otherwise. The command alone tells what is wrong, and what is only
-    /// advice. A deploy's readiness probe reads it. Each request inspects every resource's table and
-    /// counts its rows, so a probe asks seldom, and the route allows 6 requests a minute.
+    /// Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that
+    /// the panel reads and its files disk takes a file, and with a 503 before. A deploy's readiness
+    /// probe asks it, without a session and 6 times a minute at most, and `halogen:doctor` tells
+    /// what is wrong.
     pub fn readiness_route(mut self) -> Self {
         self.http.has_readiness_route = true;
         self

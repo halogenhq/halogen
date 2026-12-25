@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Publication;
 use App\Models\User;
 use Composer\InstalledVersions;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\LazyCollection;
 use Tests\OctaneWorker;
 
 use function Pest\Laravel\actingAs;
@@ -104,6 +106,34 @@ it('advises an index that the list lacks, which leaves the panel ready', functio
     expect(data_get(doctor(), 'panels.0.resources.0.findings'))->toBe(['[posts.title] sorts the list with no index on it after [publication_id], so each sort reads the whole table.']);
     get('/admin/ready')->assertNoContent();
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
+
+// The tags' list counts and searches its rows, so its table's growth is worth a note, which stops no release.
+it('stops no release over a table that grew', function () {
+    $forge = Publication::query()->where('slug', 'forge')->sole()->id;
+    $row = fn (string $name): array => ['publication_id' => $forge, 'name' => $name, 'handle' => $name];
+    LazyCollection::range(1, 99_999 - DB::table('post_tags')->count())->chunk(1_000)
+        ->each(fn (LazyCollection $names) => DB::table('post_tags')->insert(array_values($names->map(fn (int $at): array => $row("bulk{$at}"))->all())));
+    expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0)->and(Artisan::output())->not->toContain('grows');
+
+    DB::table('post_tags')->insert($row('last'));
+    expect(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(0);
+    $report = doctor();
+    $tags = array_find((array) data_get($report, 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
+    expect(data_get($report, 'problems'))->toBe(0)->and(data_get($tags, 'findings'))->toBe([])->and(data_get($tags, 'growth'))->toBe([
+        "[post_tags] holds 100,000 rows or more with no index in the list's default order, so each page sorts the rows it matches: index (publication_id, id).",
+        '[post_tags.name] is searched in 100,000 rows or more, each of which a search reads: choose a searchMode() that reads an index.',
+        '[post_tags] holds 100,000 rows or more, which each page of the list counts: countLimit() bounds the count, and simplePaginate() and cursorPaginate() skip it.',
+    ]);
+});
+
+it('counts no rows to tell that it is ready', function () {
+    $sql = '';
+    DB::listen(function (QueryExecuted $query) use (&$sql): void {
+        $sql .= "{$query->sql}\n";
+    });
+    get('/admin/ready')->assertNoContent();
+    expect($sql)->not->toBe('')->not->toContain('count(');
+});
 
 it('advises a production application to cache what it boots', function () {
     app()->detectEnvironment(fn (): string => 'production');

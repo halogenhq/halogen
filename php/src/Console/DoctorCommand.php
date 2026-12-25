@@ -51,6 +51,10 @@ final class DoctorCommand extends Command
         foreach ($report['resources'] as $resource) {
             $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], $policy['method']], $resource['policy']));
             $this->findings($resource['findings']);
+            if (isset($resource['growth'])) {
+                $this->components->info("As [{$resource['slug']}] grows");
+                $this->components->bulletList($resource['growth']);
+            }
         }
         foreach ($report['untranslated'] ?? [] as $untranslated) {
             $this->components->info("Words without a translation in [lang/{$untranslated['locale']}.json]");

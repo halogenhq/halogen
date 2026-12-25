@@ -26,7 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/maintenance"
 )
 
-// Each request inspects every resource's table and counts its rows.
+// Each request inspects every resource's table and writes to the files disk.
 var readinessThrottle = middleware.ThrottlePerMinute(6).WithBucket("halogen.ready")
 
 // ID returns the panel's ID, such as admin.
@@ -47,8 +47,8 @@ func (p *panel) UserType() reflect.Type {
 // missing, or its files disk can't be written to, and 204 No Content
 // otherwise. The command alone tells what is wrong, and what is only advice.
 // A deploy's readiness probe reads it. Each request inspects every
-// resource's table and counts its rows, so a probe asks seldom, and the
-// route allows 6 requests a minute.
+// resource's table, without counting its rows, and writes a file, so a probe
+// asks seldom, and the route allows 6 requests a minute.
 func (p *Panel[U]) ReadinessRoute() *Panel[U] {
 	p.engine.readiness = true
 
@@ -64,7 +64,7 @@ func (p *panel) readinessRoute(route *routing.Router) {
 }
 
 func (p *panel) ready(r *web.Request) *web.Response {
-	report, err := p.Checkup(r.Context())
+	report, err := p.checkup(r.Context(), false)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -78,32 +78,36 @@ func (p *panel) ready(r *web.Request) *web.Response {
 // Checkup checks each of the panel's resources against its model's table,
 // as the database on ctx has it, with the policy function that decides each
 // of its abilities, and the panel against the defaults that are unsafe
-// outside local development: what halogen:doctor reports and the readiness
-// route answers with.
+// outside local development: what halogen:doctor reports.
 func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
-	findings, err := p.doctorFindings(ctx)
+	report, err := p.checkup(ctx, true)
+	if err != nil {
+		return doctor.Report{}, err
+	}
+	report.Untranslated, err = p.untranslated(ctx)
+
+	return report, err
+}
+
+// Without counts, the report lacks what only the rows of a table tell, none of which keeps the panel from serving.
+func (p *panel) checkup(ctx context.Context, counts bool) (doctor.Report, error) {
+	findings, err := p.doctorFindings(ctx, counts)
 	if err != nil {
 		return doctor.Report{}, err
 	}
 	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Themes: p.themeReports(), IconSets: p.iconSetReports(), Resources: []doctor.Resource{}}
 	for _, resource := range p.resources {
-		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []doctor.Finding{}}
-		findings, policy, err := resource.inspect(ctx)
+		inspected, err := resource.inspect(ctx, counts)
 		if err != nil {
 			return doctor.Report{}, err
 		}
-		checked.Policy = policy
-		checked.Findings = append(checked.Findings, findings...)
-		report.Resources = append(report.Resources, checked)
-	}
-	if report.Untranslated, err = p.untranslated(ctx); err != nil {
-		return doctor.Report{}, err
+		report.Resources = append(report.Resources, inspected)
 	}
 
 	return report, nil
 }
 
-func (p *panel) doctorFindings(ctx context.Context) ([]doctor.Finding, error) {
+func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Finding, error) {
 	cfg := config.From(ctx)
 	findings := []doctor.Finding{}
 	isDevelopment := cfg.App.Env == config.Local || cfg.App.Env == config.Testing
@@ -135,7 +139,7 @@ func (p *panel) doctorFindings(ctx context.Context) ([]doctor.Finding, error) {
 	if p.notifications.others != nil {
 		findings = append(findings, p.bellFinding())
 	}
-	findings = append(findings, p.credentialFindings(ctx)...)
+	findings = append(findings, p.credentialFindings(ctx, counts)...)
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {
@@ -335,9 +339,10 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 // A field that implements it reads the database's value itself, NULL included.
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
-func (r *resource) inspect(ctx context.Context) ([]doctor.Finding, []doctor.Policy, error) {
+func (r *resource) inspect(ctx context.Context, counts bool) (doctor.Resource, error) {
+	report := doctor.Resource{Slug: r.Labels().Slug, Policy: r.policyFunctions(), Findings: []doctor.Finding{}}
 	if !r.records.inDatabase() {
-		return nil, r.policyFunctions(), nil
+		return report, nil
 	}
 	t := r.model.Type()
 	var inspection inspection.Resource
@@ -378,12 +383,14 @@ func (r *resource) inspect(ctx context.Context) ([]doctor.Finding, []doctor.Poli
 			inspection.Sorted = append(inspection.Sorted, column)
 		}
 	}
-	inspection.Searched = slices.DeleteFunc(slices.Clone(r.resolved.list.Searchable), func(column string) bool { return !own(column) })
-	inspection.Counted = !r.resolved.list.Cursor && !r.resolved.list.Simple
+	if r.resolved.list.SearchMode == "" {
+		inspection.Searched = slices.DeleteFunc(slices.Clone(r.resolved.list.Searchable), func(column string) bool { return !own(column) })
+	}
+	inspection.Counted = !r.resolved.list.Cursor && !r.resolved.list.Simple && r.resolved.list.CountLimit == 0
 	inspection.WholeRecords = r.wholeRecords
 	order, err := r.resolved.list.DefaultOrder(ctx, r.resolved.keyColumn, r.trash.column)
 	if err != nil {
-		return nil, nil, err
+		return report, err
 	}
 	var scope []string
 	if inspection.TenantKey != "" {
@@ -391,10 +398,14 @@ func (r *resource) inspect(ctx context.Context) ([]doctor.Finding, []doctor.Poli
 	}
 	inspection.OrderIndex = order.MissingIndex(scope)
 	if err := inspection.Read(ctx, bind.TableOf(t)); err != nil {
-		return nil, nil, err
+		return report, err
+	}
+	report.Findings = append(report.Findings, inspection.Findings()...)
+	if counts {
+		report.Growth, err = inspection.Growth(ctx)
 	}
 
-	return inspection.Findings(), r.policyFunctions(), nil
+	return report, err
 }
 
 // The View page asks Update unless the policy sets View, as Rust's doctor names it.

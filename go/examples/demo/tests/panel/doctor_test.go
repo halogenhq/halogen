@@ -3,8 +3,10 @@ package panel
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 
+	"demo/bootstrap"
 	"demo/database/migrations"
 	"demo/models"
 	"demo/tests"
@@ -78,6 +81,61 @@ func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 	client.Command("halogen:doctor").AssertSuccessful().AssertErrorOutputContains(flagged)
 	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains(flagged)
 	client.Get("/admin/ready").AssertNoContent()
+}
+
+// The tags' list counts and searches its rows, so its table's growth is worth a note, which stops no release.
+func TestATableThatGrewStopsNoRelease(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	stored, err := db.Table("post_tags").Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	rows := make([]db.Values, 0, 1_000)
+	add := func(name string) {
+		rows = append(rows, db.Values{"publication_id": forge.ID, "name": name, "handle": name, "created_at": now, "updated_at": now})
+	}
+	insert := func() {
+		if err := db.Table("post_tags").Insert(ctx, rows...); err != nil {
+			t.Fatal(err)
+		}
+		rows = rows[:0]
+	}
+	for i := range 99_999 - stored {
+		if add(fmt.Sprintf("bulk%05d", i)); len(rows) == cap(rows) {
+			insert()
+		}
+	}
+	insert()
+	counted := "`post_tags` holds 100,000 rows or more, which each page of the list counts"
+	client.Command("halogen:doctor --strict").AssertSuccessful().AssertOutputMissing(counted)
+
+	add("last")
+	insert()
+	client.Command("halogen:doctor --strict").AssertSuccessful().
+		AssertOutputContains(counted).
+		AssertOutputContains("`post_tags.name` is searched in 100,000 rows or more").
+		AssertErrorOutputContains("No problems found.")
+}
+
+// The queries on the catalog bind a table's name, so SQL that names one reads its rows.
+func TestReadinessCountsNoRows(t *testing.T) {
+	var queries []string
+	options := bootstrap.Options()
+	options.QueryListener = func(_ context.Context, query db.ExecutedQuery) { queries = append(queries, query.SQL) }
+	client := tests.NewOf(t, options)
+	queries = nil
+	client.Get("/admin/ready").AssertNoContent()
+	if len(queries) == 0 {
+		t.Error("the readiness route ran no query")
+	}
+	for _, sql := range queries {
+		if strings.Contains(sql, "posts") || strings.Contains(sql, "post_tags") || strings.Contains(sql, "access_tokens") {
+			t.Errorf("the readiness route ran %s", sql)
+		}
+	}
 }
 
 func TestTokensWithoutAPanelAreCounted(t *testing.T) {

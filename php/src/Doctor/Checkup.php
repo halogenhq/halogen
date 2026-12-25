@@ -31,7 +31,7 @@ use Throwable;
  * readiness route answers with.
  *
  * @phpstan-type PluginReport array{id: string, name: class-string<Plugin>, version: string|null, schema: int, assetModules: list<array{module: string, renderer: string|null}>}
- * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>}
+ * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>, growth?: non-empty-list<string>}
  * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
  *
  * @internal
@@ -174,10 +174,13 @@ final readonly class Checkup
             }
             $model = new ($resource->model());
             $hasTable = $resource->recordStore() === null && $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            $inspection = $hasTable ? new TableInspection($resource, $tenants) : null;
+            $growth = $inspection?->growth() ?? [];
             $reports[] = [
                 'slug' => $resource->slug(),
                 'policy' => $this->methods->ofResource($resource),
-                'findings' => $hasTable ? (new TableInspection($resource, $tenants))->findings() : [],
+                'findings' => $inspection?->findings() ?? [],
+                ...($growth === [] ? [] : ['growth' => $growth]),
             ];
         }
 
