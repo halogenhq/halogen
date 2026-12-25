@@ -1,0 +1,1 @@
+import{Dr as e,_a as t,ga as n}from"./svelte-BsVf1Cz3.js";import{kt as r}from"./table-SG_-T-0d.js";function i(i,a){t(a,!0),e(()=>{let e=r(a.views.views,a.url);e?.isDefault&&e.isOwn&&e.state.layout&&a.onLayout(e.state.layout)}),n()}export{i as default};

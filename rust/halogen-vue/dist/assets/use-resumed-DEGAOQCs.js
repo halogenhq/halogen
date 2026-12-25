@@ -1,0 +1,1 @@
+import{Or as e,To as t,Xs as n}from"./app-DiEFs8Uj.js";import{bn as r}from"./vue-CuBI7xnz.js";function i(i,a,o){let s=e();r(e=>{let r=new URL(s.url,window.location.origin);if(!a()||!r.searchParams.has(i))return;o(),r.searchParams.delete(i);let c=!1;e(()=>c=!0),t().then(()=>{c||n.replace({url:r.pathname+r.search+r.hash,preserveScroll:!0,preserveState:!0})})})}export{i as t};
