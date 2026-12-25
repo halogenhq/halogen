@@ -62,11 +62,12 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'plugins/{*.mjs,*/ui/**}'
               - 'scripts/**'
             copies:
               - *shared
               - 'conformance/browser/**'
-              - '{rust,go,php}/**'
+              - '{rust,go,php,plugins}/**'
             frontend:
               - *shared
               - 'conformance/browser/**'
@@ -74,22 +75,30 @@ jobs:
             rust-lint:
               - *workflow
               - 'examples/**'
+              - 'plugins/*/rust/**'
               - 'rust/**'
+              - 'rustfmt.toml'
             rust-test:
               - *shared
+              - 'plugins/*/rust/**'
               - 'rust/**'
             go-lint:
               - *workflow
+              - '.golangci.yml'
               - 'go/**'
+              - 'plugins/*/go/**'
             go-test:
               - *shared
               - 'go/**'
+              - 'plugins/*/go/**'
             php-lint:
               - *workflow
               - 'php/**'
+              - &php-plugins 'plugins/{*,*/composer.json,*/php/**}'
             php-test:
               - *shared
               - 'php/**'
+              - *php-plugins
             docs:
               - *workflow
               - 'docs/**'
@@ -226,7 +235,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
       - if: ${{ !cancelled() }}
-        run: cargo machete
+        run: cargo machete . ../plugins
       - if: ${{ !cancelled() }}
         run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
         env:
@@ -235,6 +244,17 @@ jobs:
         run: cargo deny check advisories licenses sources
       - if: ${{ !cancelled() }}
         run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
+      # cargo-deny gives a plugin the features that The Forge turns on, its drivers' among them. Cargo resolves each alone.
+      - if: ${{ !cancelled() }}
+        name: Check that no plugin picks the database driver
+        run: |
+          for plugin in ../plugins/*/rust; do
+            crates=$(cargo tree --manifest-path "$plugin/Cargo.toml" --edges no-dev --prefix none --locked)
+            if grep -E '^(tokio-postgres|mysql_async|rusqlite) ' <<< "$crates"; then
+              echo "::error::$plugin depends on a database driver, which the application picks."
+              exit 1
+            fi
+          done
 
   # A build of the whole workspace's tests outgrows the runner, so each leg builds its own packages.
   rust-test:
@@ -311,13 +331,13 @@ jobs:
     permissions:
       contents: read
     env:
-      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
+      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects plugins/*/go
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l go)"
+      - run: test -z "$(gofmt -l go plugins)"
       - name: Check that the icon constants match the contract
         run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
       - uses: ./.github/actions/use-copies
@@ -334,6 +354,9 @@ jobs:
         uses: ./.github/actions/golangci-lint
         with:
           module: go/examples/demo/plugins/redirects
+      # The action leaves the linter on the path.
+      - if: ${{ !cancelled() }}
+        run: for module in plugins/*/go; do (cd "$module" && golangci-lint run ./...) || exit 1; done
       - if: ${{ !cancelled() }}
         run: >-
           for module in $MODULES; do
@@ -380,6 +403,13 @@ jobs:
         working-directory: go/examples/demo/plugins/redirects
         env:
           DATABASE_URL: ${{ env.FORGE_URL }}
+      - if: ${{ !cancelled() && matrix.name != 'Shop' }}
+        run: |
+          status=0
+          for module in plugins/*/go; do (cd "$module" && go test ./...) || status=1; done
+          exit "$status"
+        env:
+          DATABASE_URL: ${{ env.FORGE_URL }}
       - if: matrix.name == 'Shop'
         run: go test ./...
         working-directory: go/examples/shop
@@ -423,6 +453,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
         working-directory: php/examples/shop
+      - name: The plugins
+        if: ${{ !cancelled() }}
+        run: |
+          for manifest in composer.json */composer.json; do composer validate --strict "$manifest" || exit 1; done
+          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress && composer audit
+        working-directory: plugins
 
   php-test:
     needs: [changes, copies]
@@ -454,6 +490,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: vendor/bin/pest
         working-directory: php/examples/shop
+      # A process for each, since Laravel migrates once in a process and the plugins' tables differ.
+      - name: The plugins
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for plugin in */php; do vendor/bin/phpunit "$plugin/tests" || status=1; done
+          exit "$status"
+        working-directory: plugins
 
   # The links offline, then the structure, includes and anchors of each language's pages, which lychee can't read from the
   # site's heading IDs and language blocks.
