@@ -482,6 +482,18 @@ it('boots the panels of files', function () {
     $this->assertPanelBoots('reading');
 });
 
+it('stores an upload once where the create page and the edit page have a field each for its column', function () {
+    actingAs(user('editor'));
+    postJson('/reading/papers', ['title' => 'Summer', 'cover' => token(sent(png()), panel: 'reading')])->assertRedirect()->assertSessionHasNoErrors();
+    $paper = Paper::query()->sole();
+    $first = (string) $paper->cover;
+    expect(Storage::disk('local')->allFiles('covers'))->toBe([$first]);
+
+    patchJson("/reading/papers/{$paper->id}", ['title' => 'Autumn', 'cover' => token(sent(png(), 'autumn.png'), panel: 'reading')])->assertRedirect()->assertSessionHasNoErrors();
+    $second = (string) $paper->refresh()->cover;
+    expect($second)->not->toBe($first)->and($paper->cover_name)->toBe('autumn.png')->and(Storage::disk('local')->allFiles('covers'))->toBe([$second]);
+});
+
 it('deletes the files of a record that a relation manager deletes, which its own form leaves out', function () {
     $label = kept('labels', 'a', 'png');
     Storage::disk('local')->put($label, png());
