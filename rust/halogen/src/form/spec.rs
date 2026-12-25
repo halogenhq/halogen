@@ -378,6 +378,20 @@ pub(crate) fn format_states<'a>(
     Ok(())
 }
 
+/// `fields` with one for each column: of two that write it, each on a page of its own, the one that `operation`'s page
+/// shows.
+pub(crate) fn fields_of_page<'a>(fields: impl IntoIterator<Item = &'a Field>, operation: Operation) -> Vec<&'a Field> {
+    let mut chosen: Vec<&Field> = Vec::new();
+    for field in fields {
+        match chosen.iter_mut().find(|other| other.name() == field.name()) {
+            Some(other) if other.is_hidden_on(operation) => *other = field,
+            Some(_) => {}
+            None => chosen.push(field),
+        }
+    }
+    chosen
+}
+
 pub(crate) fn fields_json_schema<'a>(
     fields: impl Iterator<Item = &'a Field>,
     operation: Operation,

@@ -23,7 +23,7 @@ use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
 use crate::file_details::all_file_details;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field};
+use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field, fields_of_page};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::props::{FileDetailsByPath, FileUrls};
@@ -1366,7 +1366,13 @@ pub(crate) async fn store_files(
         replaced: Vec::new(),
         attached: Vec::new(),
     };
-    for field in form.fields() {
+    let operation = if record.is_some() {
+        Operation::Edit
+    } else {
+        Operation::Create
+    };
+    let fields = fields_of_page(form.fields(), operation);
+    for &field in &fields {
         let Some(upload) = field.upload() else {
             continue;
         };
@@ -1387,8 +1393,8 @@ pub(crate) async fn store_files(
             replace(&mut settling, upload, stored, &kept);
         }
     }
-    let lists: Vec<&Field> = form
-        .fields()
+    let lists: Vec<&Field> = fields
+        .into_iter()
         .filter(|field| field.items().is_some() && values.contains_key(field.name()))
         .collect();
     let mut kept = BTreeMap::new();
@@ -1695,6 +1701,7 @@ pub(crate) fn upload_rules(
     path: &str,
     operation: Operation,
 ) -> laravel::Result<FileRules> {
+    let fields = fields_of_page(fields.iter().copied(), operation);
     let (field, locked) = located(fields.iter().copied(), access, path)
         .filter(|(field, _)| field.upload().is_some() || field.related_uploads().is_some())
         .ok_or_else(|| laravel::abort(404))?;
@@ -2134,6 +2141,22 @@ mod tests {
         fn name(&self) -> &'static str {
             "gallery"
         }
+    }
+
+    #[test]
+    fn an_upload_takes_the_rules_of_its_pages_field() {
+        let form = Form::<Post>::new().components((
+            FileUpload::new(Post::BODY).hidden_on(Operation::Edit),
+            FileUpload::new(Post::BODY).image().hidden_on(Operation::Create),
+        ));
+        let fields: Vec<&Field> = form.fields().collect();
+        let is_image = |operation| {
+            upload_rules(&fields, &FieldAccess::default(), "body", operation)
+                .unwrap()
+                .image
+        };
+        assert!(!is_image(Operation::Create));
+        assert!(is_image(Operation::Edit));
     }
 
     #[test]

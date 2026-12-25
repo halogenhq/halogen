@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
@@ -30,7 +31,7 @@ func (r *resource) activityFields() []string {
 	}
 	var fields []string
 	for _, input := range r.resolved.inputs {
-		if input.Link == nil && input.Children == nil && !input.Field.Extra && !input.Password && !input.CurrentPassword && input.Upload == nil {
+		if input.Link == nil && input.Children == nil && !input.Field.Extra && !input.Password && !input.CurrentPassword && input.Upload == nil && !slices.Contains(fields, input.Field.Column) {
 			fields = append(fields, input.Field.Column)
 		}
 	}

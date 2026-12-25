@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, FormSpec, FormValue, IntoInput, Operation, item_form_fields};
+use super::{Field, FieldAccess, FormSpec, FormValue, IntoInput, Operation, fields_of_page, item_form_fields};
 use crate::icon_nodes;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
@@ -290,11 +290,10 @@ fn update_in<'a>(
     Box::pin(async move {
         let reach = Reach::new(fields, access, operation);
         let shown = |name: &str| {
-            fields
-                .iter()
+            fields_of_page(fields.iter().copied(), operation)
+                .into_iter()
                 .find(|candidate| candidate.name() == name)
                 .filter(|_| reach.is_shown(name))
-                .copied()
                 .ok_or_else(|| laravel::abort(404))
         };
         let Some((list, path)) = field.split_once('.') else {

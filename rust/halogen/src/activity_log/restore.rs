@@ -10,7 +10,7 @@ use super::store::{StoredActivity, key_text};
 use super::timeline::{self, Narrowing};
 use crate::events::{FieldChange, MASKED};
 use crate::form::passwords::Passwords;
-use crate::form::{Field, FieldStates, Operation, format_states};
+use crate::form::{Field, FieldStates, Operation, fields_of_page, format_states};
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
 use crate::resource::{PageReader, Seen};
@@ -89,7 +89,7 @@ impl Restorer {
         let empty = Map::new();
         let values = record.values().as_object().unwrap_or(&empty);
         let access = record.access();
-        let fields = resource.schema().form_fields();
+        let fields = fields_of_page(resource.schema().form_fields(), Operation::Edit);
         let locked = |field: &Field| {
             !field.is_writable_on(Operation::Edit) || access.is_none_or(|access| access.is_locked(field.name()))
         };

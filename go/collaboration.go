@@ -138,15 +138,18 @@ func isCollaborative(input bind.Input) bool {
 
 // The user may join when they could write the field now: the policy, the form's lock and the field's conditions allow it.
 func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (string, error) {
-	at := slices.IndexFunc(r.resolved.inputs, func(input bind.Input) bool { return input.Field.Column == field && isCollaborative(input) })
-	if at < 0 {
+	if !slices.Contains(r.collaborativeFields(), field) {
 		return "", web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	forbidden := web.Errorf(http.StatusForbidden, "Forbidden")
-	input := r.resolved.inputs[at]
-	if !input.Writes(schema.OperationEdit) {
+	// The create page may write the column through a field of its own.
+	at := slices.IndexFunc(r.resolved.inputs, func(input bind.Input) bool {
+		return input.Field.Column == field && isCollaborative(input) && input.Writes(schema.OperationEdit)
+	})
+	if at < 0 {
 		return "", forbidden
 	}
+	input := r.resolved.inputs[at]
 	record, err := r.find(ctx, routeKey)
 	if err != nil {
 		return "", err

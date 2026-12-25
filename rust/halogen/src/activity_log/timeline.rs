@@ -276,6 +276,13 @@ struct Shown {
     related: Option<Vec<Shown>>,
 }
 
+impl Shown {
+    fn is_hidden_on_edit(&self) -> bool {
+        let hidden = self.component.props.get("hiddenOn").and_then(Value::as_array);
+        hidden.is_some_and(|operations| operations.iter().any(|operation| operation == "edit"))
+    }
+}
+
 /// The slugs of the pages of `record` that `user`, whom the resource's policy lets view it, may open on it.
 pub async fn opened_pages<U>(
     resource: &dyn Resource<U>,
@@ -305,6 +312,7 @@ impl Narrowing {
         for component in &form.components {
             shown_fields(component, &mut fields);
         }
+        let fields = one_for_each_column(fields);
         let schema = resource.schema().declared();
         let actions = [
             &schema.table.record_actions,
@@ -364,6 +372,7 @@ impl Narrowing {
         for component in &shown.components {
             shown_fields(component, &mut fields);
         }
+        let fields = one_for_each_column(fields);
         Ok(Self {
             fields,
             unseen: Unseen::between(&form.to_schema(), &shown)?,
@@ -536,6 +545,19 @@ fn content_locales() -> Vec<schema::ContentLocale> {
     translatable::current()
         .map(|locales| locales.available)
         .unwrap_or_default()
+}
+
+// Of two fields that write one column, each on a page of its own, the edit page's tells of its changes.
+fn one_for_each_column(fields: Vec<Shown>) -> Vec<Shown> {
+    let mut chosen: Vec<Shown> = Vec::new();
+    for field in fields {
+        match chosen.iter_mut().find(|other| other.name == field.name) {
+            Some(other) if other.is_hidden_on_edit() => *other = field,
+            Some(_) => {}
+            None => chosen.push(field),
+        }
+    }
+    chosen
 }
 
 // A repeater's children are its items, not fields of the record.

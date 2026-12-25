@@ -247,7 +247,11 @@ class PostResource extends Resource
                             ->requiredIf($post->stage, Stage::Ready)
                             ->helperText(__('Required before the post is ready'))
                             ->belowContent(Slot::characterCount()),
-                        $this->content($post),
+                        $this->content($post)->hiddenOn(Operation::Edit),
+                        $this->content($post)
+                            ->hiddenOn(Operation::Create)
+                            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
+                            ->hint(__('Locked while the post is Ready')),
                         // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
                         // cover slot is 16:9 and 640 pixels wide.
                         FileUpload::make($post->cover)
@@ -329,7 +333,8 @@ class PostResource extends Resource
     }
 
     /**
-     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen.
+     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen, which
+     * the edit page's editor adds.
      *
      * @param  Columns<Post>  $post
      */
@@ -338,8 +343,6 @@ class PostResource extends Resource
         return RichEditor::make($post->content)
             ->nullable()
             ->collaborative()
-            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
-            ->hint(__('Locked while the post is Ready'))
             ->toolbarButtons([
                 [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Strike, RichEditorTool::Code, RichEditorTool::Highlight, RichEditorTool::Small, RichEditorTool::Link],
                 [ToolbarButtonGroup::make(__('Heading'), [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])->textualButtons(), RichEditorTool::Lead],

@@ -1,0 +1,74 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor rewrites a post's content, which one field of the form writes on the create page and another on the edit page. The post's timeline tells of the change once, and offers to restore it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": {
+                    "title": "TypeScript 6 in practice",
+                    "content": "<p>Rewritten.</p>",
+                    "version": 0
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/5/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "hasActivity": true,
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5",
+                "partial": {
+                    "component": "Halogen/Resources/View",
+                    "only": ["activity"]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "activity": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "event": "updated",
+                                    "changes": [
+                                        {
+                                            "field": "content",
+                                            "new": "<p>Rewritten.</p>",
+                                            "restorable": true,
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

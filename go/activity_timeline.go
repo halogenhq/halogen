@@ -315,8 +315,14 @@ func (pr *activityProjection) formLabels(ctx context.Context, actions []bind.For
 
 func (pr *activityProjection) collect(components []schema.Component) {
 	for _, c := range components {
-		if bind.FieldOf(c) != "" {
-			pr.fields = append(pr.fields, c)
+		if name := bind.FieldOf(c); name != "" {
+			// Of two fields that write one column, each on a page of its own, the edit page's tells of its changes.
+			at := slices.IndexFunc(pr.fields, func(other schema.Component) bool { return bind.FieldOf(other) == name })
+			if at < 0 {
+				pr.fields = append(pr.fields, c)
+			} else if isHiddenOnEdit(pr.fields[at]) {
+				pr.fields[at] = c
+			}
 			continue
 		}
 		var children []schema.Component
@@ -324,6 +330,11 @@ func (pr *activityProjection) collect(components []schema.Component) {
 			pr.collect(children)
 		}
 	}
+}
+
+func isHiddenOnEdit(c schema.Component) bool {
+	var operations []schema.Operation
+	return json.Unmarshal(c.Props["hiddenOn"], &operations) == nil && slices.Contains(operations, schema.OperationEdit)
 }
 
 // What an action changed beyond the form's fields follows the form's changes under its own label, which no field's

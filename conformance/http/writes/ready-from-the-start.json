@@ -1,0 +1,44 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor creates a post that is ready from the start, and its content is saved: the lock on a ready post's content holds on the edit page alone, where a save leaves the content as it was.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts",
+                "inertia": true,
+                "from": "/admin/forge/posts/create",
+                "json": {
+                    "title": "Ready from the start",
+                    "excerpt": "An article that was written elsewhere.",
+                    "content": "<p>Written elsewhere.</p>",
+                    "stage": "ready",
+                    "visibility": "public"
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/67/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/67",
+                "inertia": true,
+                "from": "/admin/forge/posts/67/edit",
+                "json": { "title": "Ready from the start", "stage": "ready", "content": "<p>Rewritten.</p>", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/67/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/67/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 67, "stage": "ready", "content": "<p>Written elsewhere.</p>", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
