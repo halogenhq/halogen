@@ -26,7 +26,7 @@ A record page has a form of its own. Describe the data of the form with a :rust[
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/pages/stock.rs" preview="The form of the Stock page, with a field for the number of units."'}
 
-::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/1]{meta='title="admin/stock.go"'}
+::include[../../go/examples/shop/docs/resources/record-pages/stock/stock_page.go#resources/record-pages/1]{meta='title="admin/stock.go"'}
 
 ::include[../../php/examples/shop/docs/app/RecordPages/StockLevel.php#resources/record-pages/1]{meta='title="app/Admin/StockLevel.php"'}
 

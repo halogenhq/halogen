@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Exports;
 
+// #region resources/exports/1
 use App\Models\Product;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -22,12 +23,10 @@ class ProductResource extends Resource
         return $product->name;
     }
 
-    // #region resources/exports/1
     public function export(Columns $product): Exporter
     {
         return Exporter::make();
     }
-    // #endregion resources/exports/1
 
     public function form(Columns $product): Form
     {
@@ -46,3 +45,4 @@ class ProductResource extends Resource
         ]);
     }
 }
+// #endregion resources/exports/1

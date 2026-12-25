@@ -4,8 +4,10 @@ import type { Editor } from '@tiptap/react';
 import { http } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RichEditorField } from '@/components/fields/rich-editor';
-import { base, controlled } from '@/test/fields';
+import { RichEditorField as BareRichEditorField } from '@/components/fields/rich-editor';
+import { base, controlled, framed } from '@/test/fields';
+
+const RichEditorField = framed(BareRichEditorField);
 
 afterEach(cleanup);
 
@@ -67,7 +69,7 @@ describe('RichEditorField', () => {
         expect([readOnly.framed, disabled.framed]).toEqual([true, true]);
         // A locked editor is as tall as its text, with no room kept for writing.
         expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
-        expect((await look(body)).minHeight).toBe('10rem');
+        expect((await look(body)).minHeight).toBe('var(--editor-min-height)');
     });
 
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {

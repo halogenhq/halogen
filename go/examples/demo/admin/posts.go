@@ -68,8 +68,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 
 	return posts.
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		// The list's many columns and the form's two use the whole window.
-		MaxContentWidth(schema.WidthFull).
 		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 			// The list colors each post's section.
 			query = query.With("category")

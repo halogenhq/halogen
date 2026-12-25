@@ -72,7 +72,7 @@
                 </div>
             {/if}
             {#if description}
-                <p class="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1">
+                <p class="col-span-full text-sm text-pretty text-muted-foreground sm:col-span-1 sm:col-start-1">
                     <Content of={description} />
                 </p>
             {/if}

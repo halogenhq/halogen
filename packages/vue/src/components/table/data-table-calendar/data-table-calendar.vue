@@ -52,7 +52,7 @@ import { useTranslator } from '@/lib/i18n';
 import { useLocale } from '@/lib/panel-context';
 import { useKept } from '@/lib/use-kept';
 import { useRecordWrite } from '@/lib/use-record-write';
-import { appearance, DAY_GRIDS, FC_VIEWS, plugins } from './appearance';
+import { appearance, DAY_GRIDS, FC_VIEWS, plugins, sizes } from './appearance';
 import DayNumber from './day-number.vue';
 import MarkedDay from './marked-day.vue';
 import { useMonthRoom } from './use-month-room';
@@ -265,6 +265,7 @@ const title = computed(() => periodTitle(view.value, date.value, weekStart.value
 
 const options = computed((): CalendarOptions => ({
     ...appearance,
+    ...sizes(view.value),
     blockEventClass: cn(
         'border text-foreground hover:brightness-97 dark:hover:brightness-110',
         colorClass(color.value, 'event'),

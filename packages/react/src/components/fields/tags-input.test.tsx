@@ -3,9 +3,11 @@ import type { FieldBase } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TagsInputField } from '@/components/fields/tags-input';
-import { base, classes, controlled, field } from '@/test/fields';
+import { TagsInputField as BareTagsInputField } from '@/components/fields/tags-input';
+import { base, classes, controlled, field, framed } from '@/test/fields';
 import { announced, checkCombobox, vietnamese } from '@/test/combobox';
+
+const TagsInputField = framed(BareTagsInputField);
 
 afterEach(cleanup);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Infolists\Entries\ProductResource;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\CodeEntry;
@@ -22,12 +23,7 @@ $order = new Columns(Order::class);
 $product = new Columns(Product::class);
 
 return [
-    'infolists/entry-basics/1' => Infolist::make([
-        // #region infolists/entry-basics/1
-        TextEntry::make($product->name),
-        TextEntry::make($product->price)->money('USD'),
-        // #endregion infolists/entry-basics/1
-    ]),
+    'infolists/entry-basics/1' => (new ProductResource)->infolist($product),
     'infolists/entry-basics/2' => Infolist::make([
         // #region infolists/entry-basics/2
         TextEntry::make($product->sku)->label('SKU'),

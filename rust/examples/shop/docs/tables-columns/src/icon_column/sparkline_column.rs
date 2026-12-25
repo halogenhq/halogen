@@ -1,22 +1,24 @@
 //! The samples of docs/tables/sparkline-column.md.
 
 pub mod trend {
-    use halogen::form::Form;
-    use halogen::table::{Table, TextColumn};
+    //#region tables/sparkline-column/1
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{SparklineColumn, Table, TextColumn};
+    use halogen::widgets::Interval;
 
     use crate::models::{Customer, CustomerPolicy, Order};
 
-    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form
+            form.components([TextInput::new(Customer::name).required()])
         }
 
-        //#region tables/sparkline-column/1
         fn table(table: Table<Customer>) -> Table<Customer> {
-            use halogen::table::SparklineColumn;
-            use halogen::widgets::Interval;
-
             table.columns((
                 TextColumn::new(Customer::name),
                 SparklineColumn::trend(Customer::orders, Order::placed_at)
@@ -25,8 +27,8 @@ pub mod trend {
                     .label("Orders per month"),
             ))
         }
-        //#endregion tables/sparkline-column/1
     }
+    //#endregion tables/sparkline-column/1
 }
 
 pub mod weeks {

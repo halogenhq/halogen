@@ -1,9 +1,9 @@
 <script lang="ts">
 import { lazyPart } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 
-// Loaded when first opened, since a page shows neither until the user asks for it.
-const CommandPalette = lazyPart(() => import('@/components/shell/command-palette/command-palette.vue'));
-const ShortcutSheet = lazyPart(() => import('@/components/shell/shortcut-sheet/shortcut-sheet.vue'));
+const CommandPalette = lazyPart(chunks.commandPalette);
+const ShortcutSheet = lazyPart(chunks.shortcutSheet);
 
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
@@ -122,6 +122,10 @@ const headingWaits = computed(
 
 const palette = reactive({ open: false, loaded: false });
 const sheet = reactive({ open: false, loaded: false });
+onMounted(() => {
+    void chunks.commandPalette();
+    void chunks.shortcutSheet();
+});
 const openPalette = () => Object.assign(palette, { open: true, loaded: true });
 const openSheet = () => Object.assign(sheet, { open: true, loaded: true });
 useKeyBindings(() => [

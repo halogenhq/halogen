@@ -15,7 +15,7 @@ use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, Indicator, ProgressColumn,
     QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
-use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, Width};
+use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation};
 use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::lang;
@@ -104,7 +104,6 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
     navigation_group = Desk::Events,
     navigation_sort = 1,
     record_title_attribute = Meetup::title,
-    max_content_width = Width::Full,
     globally_searchable_attributes = [Meetup::title]
 )]
 impl halogen::ResourceHooks for MeetupResource {
@@ -526,7 +525,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .size(IconSize::Small)
                     .toggleable_hidden_by_default(),
-                topics().column("topic_names").label("Topics").toggleable(),
+                topics()
+                    .column("topic_names")
+                    .label("Topics")
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Meetup::hashtags)
                     .bulleted()
                     .limit_list(2)

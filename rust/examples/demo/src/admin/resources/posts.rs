@@ -137,7 +137,6 @@ impl ResourceConfiguration for Shelf {
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = Post::title,
-    max_content_width = Width::Full,
     autosave = Duration::from_secs(5),
     globally_searchable_attributes = [Post::title, Post::excerpt],
     configuration = Shelf
@@ -570,7 +569,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge()
                     .enum_labels()
                     .enum_colors()
-                    .icons(Stage::icons())
+                    .enum_icons()
                     .toggleable()
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)

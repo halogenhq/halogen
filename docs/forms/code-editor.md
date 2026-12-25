@@ -19,9 +19,9 @@ A code editor lets your team edit code with line numbers. In this example, it ho
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/code_editor.rs#forms/rich-editor/code-editor-1]{meta='title="src/admin/resources/products.rs" preview="A Structured data editor holding six numbered lines of code."'}
 
-::include[../../go/examples/shop/docs/forms/rich-editor/code-editor/admin/products.go#forms/rich-editor/code-editor-1]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/rich-editor/code-editor/admin/resource.go#forms/rich-editor/code-editor-1]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/code-editor.php#forms/rich-editor/code-editor-1]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/CodeEditor/ProductResource.php#forms/rich-editor/code-editor-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Long lines wrap, and the text is saved as your team wrote it. :rust[If the column can be null, an empty editor saves null.]:go[If the column can be null, an empty editor saves null.]:php[If you call the `nullable` method, an empty editor saves null.]
 

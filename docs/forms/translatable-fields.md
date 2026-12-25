@@ -13,11 +13,11 @@ related:
 
 If your store sells in several languages, a product needs its summary in each of them. The :rust[`translatable`]:go[`Translatable`]:php[`translatable`] method keeps them all on one record:
 
-::include[../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/field]{meta='title="src/admin/resources/products.rs"'}
+::include[../../rust/examples/shop/docs/forms/src/translatable_fields.rs#forms/translatable-fields/field]{meta='title="src/admin/resources/products.rs"'}
 
-::include[../../go/examples/shop/admin/products.go#forms/translatable-fields/field]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/translatable-fields/admin/resource.go#forms/translatable-fields/field]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/app/Admin/ProductResource.php#forms/translatable-fields/field]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/TranslatableFields/ProductResource.php#forms/translatable-fields/field]{meta='title="app/Admin/ProductResource.php"'}
 
 A switcher at the top of the form shows one language at a time. Your team may write the English summary, switch to Vietnamese and write that one, then save both together.
 
@@ -63,7 +63,7 @@ The form opens in the language named in the page's address, as in `?locale=vi`, 
 - A related one, such as `pt-BR` for someone who reads `pt-PT`.
 - The main language.
 
-Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher marks the languages that have an error or a missing value.
+Switching languages sends nothing to the server, and the text already typed stays in the form. The switcher has an asterisk beside each language that a field requires. It also marks the languages that have an error or a missing value.
 
 When someone saves, each language is stored by itself:
 

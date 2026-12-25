@@ -374,6 +374,28 @@
           }
         ],
         "component": "TextColumn",
+        "icons": [
+          {
+            "icon": "clock",
+            "value": "pending"
+          },
+          {
+            "icon": "package",
+            "value": "processing"
+          },
+          {
+            "icon": "truck",
+            "value": "shipped"
+          },
+          {
+            "icon": "package-check",
+            "value": "delivered"
+          },
+          {
+            "icon": "circle-x",
+            "value": "cancelled"
+          }
+        ],
         "label": "Status",
         "labels": [
           {

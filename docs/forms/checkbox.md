@@ -19,9 +19,9 @@ A checkbox lets your team answer yes or no. You may add one by passing a boolean
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/toggle/checkbox.rs#forms/toggle/checkbox-1]{meta='title="src/admin/resources/orders.rs" preview="A checked Gift wrap checkbox with a line about the packing slip under its label."'}
 
-::include[../../go/examples/shop/docs/forms/toggle/checkbox/admin/orders.go#forms/toggle/checkbox-1]{meta='title="admin/orders.go"'}
+::include[../../go/examples/shop/docs/forms/toggle/checkbox/admin/resource.go#forms/toggle/checkbox-1]{meta='title="admin/orders.go"'}
 
-::include[../../php/examples/shop/docs/forms/checkbox.php#forms/toggle/checkbox-1]{meta='title="app/Admin/OrderResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/Checkbox/OrderResource.php#forms/toggle/checkbox-1]{meta='title="app/Admin/OrderResource.php"'}
 
 A checked box saves `true`, and an unchecked box saves `false`.
 

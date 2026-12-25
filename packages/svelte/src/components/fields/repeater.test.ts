@@ -245,8 +245,9 @@ describe('RepeaterField', () => {
             return () => part(FormRenderer, { store, resourceUrl: '/admin/teams' });
         });
         draw(() => part(Form));
-        const [name] = await screen.findAllByRole('textbox', { name: 'Name' });
-        expect(name?.getAttribute('aria-readonly')).toBe('true');
+        const [name] = await screen.findAllByRole('group', { name: 'Name' });
+        expect(name?.textContent).toContain('Ada');
+        expect(screen.queryByRole('textbox')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Add to Members' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Delete Ada' })).toBeNull();
     });

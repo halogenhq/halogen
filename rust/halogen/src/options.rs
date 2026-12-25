@@ -104,7 +104,7 @@ pub trait HasColor {
 
 /// A value with an icon, such as an enum's variant that shows as an icon. `#[derive(HasIcon)]` gives
 /// each variant of a unit-only enum its `#[icon(..)]`, an [`Icon`] variant, which
-/// an icon column, an icon entry and toggle buttons take with `enum_icons()` (see [`HasColor`]).
+/// a column, an entry and toggle buttons take with `enum_icons()` (see [`HasColor`]).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no icons",
     label = "derive `halogen::HasIcon` for it",
@@ -346,7 +346,10 @@ mod tests {
         assert_eq!(
             table(
                 Table::new().columns((
-                    TextColumn::new(column::<Option<Status>>()).enum_labels().enum_colors(),
+                    TextColumn::new(column::<Option<Status>>())
+                        .enum_labels()
+                        .enum_colors()
+                        .enum_icons(),
                     IconColumn::new(column::<Status>())
                         .enum_labels()
                         .enum_colors()
@@ -357,7 +360,8 @@ mod tests {
                 Table::new().columns((
                     TextColumn::new(column::<Option<Status>>())
                         .labels(Status::options())
-                        .colors(Status::colors()),
+                        .colors(Status::colors())
+                        .icons(Status::icons()),
                     IconColumn::new(column::<Status>())
                         .labels(Status::options())
                         .colors(Status::colors())

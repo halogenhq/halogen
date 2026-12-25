@@ -10,14 +10,6 @@ import (
 	"shop/models"
 )
 
-func ProductCode(p *models.Product) *form.Form {
-	return form.New(
-		//#region forms/field-basics/1
-		form.NewTextInput(&p.SKU).Label("SKU").Required(),
-		//#endregion forms/field-basics/1
-	)
-}
-
 //#region forms/field-basics/3
 
 // NameSectionForm names the product in a section headed Product name, whose

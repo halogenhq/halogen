@@ -43,6 +43,7 @@ Every toolchain reads the neutral files in place. A package that needs to ship o
 | `packages/core` | `@halogenhq/core`: the types generated from the contract, the logic that every renderer runs, the registry, the custom elements' contract, the design tokens' CSS and the `en` catalog |
 | `packages/react`, `packages/vue`, `packages/svelte` | The renderers `@halogenhq/react`, `@halogenhq/vue` and `@halogenhq/svelte`, laid out alike: pages, layouts, components, hooks, the generators' stubs in `stubs/` and the docs' frontend samples in `samples/` |
 | `packages/conformance` | `@halogenhq/conformance`: the suites that a renderer passes, over the corpus and the element fixtures |
+| `plugins` | The [official plugins](#the-official-plugins), one directory each |
 | `docs` | Each page once, in `<section>/<page>.md`, rendered for each language (D89). `meta.json` orders the sections and each section's `meta.json` its pages. `shared/` has its own sidebar and names no language. `known-missing.json` lists the pages and sections that a language doesn't render yet, each with its task |
 | `.changes` | The [changelog](#changelog): an entry a file in `unreleased/`, a file for each release, and `header.md`. `.changie.yaml` holds the format |
 | `roadmap` | The roadmap, the phases' specs, the decisions, the research and the spikes' records |
@@ -70,11 +71,13 @@ Published packages contain only their own directories. Each backend therefore ke
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | CI |
 | `docs`, each language's rendering of its pages with the shared ones as Markdown with their samples (`scripts/docs.mjs`) | CI |
 | `examples/forge/lang` and `examples/forge/frontend`: The Forge's translations, its themes and its asset modules | CI |
+| `plugins/<name>/ui`, for the plugins that have elements: the built modules, the words and the props' schemas | CI |
 | `contract/v1` | You |
 | `conformance/vectors/codes.json`, `conformance/dev-mcp/server.json` and `conformance/assistant/script.json` | You |
 | `packages/core/css/contrast.json` and `packages/core/css/theme-contract.json` | You |
 | `examples/forge/media`, `examples/forge/theme/theme.css` and `examples/forge/plugins/redirects`: what The Forge's applications, themes and plugins embed | You |
 | `rust/halogen/src/console/stubs`: `plugin`, the files of a plugin's repository, and `element.*.js.stub`, the custom elements, which every implementation writes the same | You |
+| `plugins/<name>/rust/lang`, where Go says what Rust does | You |
 
 - Write the copies that are yours in the commit that changes their source, with `node scripts/copies.mjs copy <source>`.
 - Keep build output and all CI-managed copies out of pull requests. `build.yml` commits them to `main` as Halogen Bot, [each night and by hand](#ci).
@@ -88,6 +91,7 @@ Check formatting, lints and types for the areas you touched. Catching a failure 
 |---|---|
 | `packages/`, `conformance/`, `contract/` or a host's frontend code | `npm run check` and `npm run types:check` |
 | `.changes/` or `.changie.yaml` | `npm run changelog:check` |
+| `plugins/<name>/ui` | `npm run check --workspace halogen-<name>` and `npm test --workspace halogen-<name>` |
 | `.github/` | `zizmor --config .github/zizmor.yml .github` |
 
 ### Changelog
@@ -121,6 +125,24 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Before you merge what a pull request doesn't test,** such as another engine, WebKit or the Go or PHP Forge in a browser, run the night on the branch: `gh workflow run nightly.yml --ref <branch>`.
 - **The committed copies** are a day behind at most, and only a clone or a dependency on `main` reads them. CI and the deploy build their own.
 
+## The official plugins
+
+Backup, Health, Media library, Operations, Permissions, Settings, Tags and Translatable live in `plugins/<name>`, and a change to Halogen goes in with the change that a plugin needs (D99).
+
+| Path in `plugins/` | Contents |
+|---|---|
+| `<name>/rust` | The crate `halogen-<name>`, a member of the workspace in `rust/` |
+| `<name>/go` | The module `github.com/halogenhq/halogen-<name>/go`. Its `replace` takes this repository's Halogen, which an application ignores |
+| `<name>/php`, `<name>/composer.json` | The package `halogen/<name>` |
+| `<name>/ui` | The elements of a plugin that has some, an npm workspace. CI copies its build into each language |
+| `<name>/.github` | What the [plugin directory](https://github.com/halogenhq/plugins) reads: each package's plugin, for its check |
+| `composer.json`, `phpunit.xml.dist`, `phpstan.neon.dist` | The project that tests the PHP packages, over path repositories |
+
+- **They have Halogen's version** and its changelog. Each crate takes `version.workspace`, and a release writes the version into each `go.mod`.
+- **`halogenhq/halogen-<name>` is a read-only copy,** from which Go's proxy and Packagist serve the plugin. A release pushes one commit and its tags there. Never push to it, and never change its address, a crate's name or a module's path.
+- **No plugin names a database driver,** as Halogen doesn't.
+- Each language's guide has the commands. PHP's run in `plugins/`, after `composer install`: `vendor/bin/pint --test`, `vendor/bin/phpstan analyse` and `vendor/bin/phpunit <name>/php/tests`, a plugin at a time.
+
 ## Rules
 
 - **Verify facts at the source.** Never rely on memory for a version, API or feature. Check the registries, GitHub, the Go module proxy and the latest official docs, and the docs and source of the framework's resolved version, which each language's guide locates.
@@ -132,7 +154,7 @@ The only required check is `ci`. Auto-merge lands the pull request when it passe
 - **Each Halogen minor names the Laravel minor it requires (D75, D83).** Support exactly one minor of Laravel Rust and Go, and one major of Laravel PHP, per Halogen minor. Name them in the upgrade guide and the support policy. Halogen 0.6 and 0.7 run on Laravel 0.5, and 0.7 on Laravel PHP 13.47 or later too. The minor after 0.7 moves to Laravel 1.0 (D98).
   - `main` builds on the release tags of the Laravel minor that the next Halogen minor requires. To build on a Laravel minor before its tag, pin a commit of `0.x`, and take the tag once it is out. A release always builds on tags, from its release branch if `main` has moved ahead. Pull requests test the minimum, and `nightly.yml` the latest patch and `0.x`.
   - Moving to another Laravel minor starts a Halogen minor. Set its development version in the same commit (D81). Keep patches compatible. When Laravel adds a facility, remove Halogen's equivalent in the first minor that requires that Laravel release. Keep the user-facing parts Laravel lacks.
-- **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on.
+- **One version for every package (D8).** Each release tags the crates and npm packages with `vX.Y.Z` and the Go module with `go/vX.Y.Z` on the same commit. The PHP package has the same version, from 0.7.0 on, and so do the official plugins, whose releases for Halogen 0.7 are 0.3 (D99).
 - **Use the newest stable release of everything else (D76)** once it's a week old. Never fall back to an older release.
 - **Run the panel on Halogen's own middleware stack.** Never use the host's web group. Nested Inertia middlewares disagree on the asset version and return a 409 for every visit (LG1).
 - **Keep UI frameworks inside renderers (D57).** Never name one in code, comments, data or tests in the contract, conformance data, a backend's packages other than its renderer's, `@halogenhq/core` or `@halogenhq/conformance`. Oxlint's base config refuses a UI framework's import outside a renderer, and `npm run neutrality:check` checks that core and the conformance package depend on none. Move framework-independent code to core and leave no alias behind.

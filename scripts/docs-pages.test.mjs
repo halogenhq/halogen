@@ -554,6 +554,42 @@ test("a sample is code of the reader’s application", () => {
   assert.deepEqual(problems, []);
 });
 
+// A setter for the panel that the reader has, which a page shows without the file around it.
+const isPanelChain = ({ meta, text }) =>
+  /(?:PanelProvider\.php|\/panel\.(?:go|rs)|admin\/mod\.rs)$/.test(meta?.title ?? "") &&
+  /^\s*(?:return \$panel\b|->|\.|[A-Z]\w*[([])/.test(text);
+// The other first samples without imports, with their reason.
+const withoutImports = {
+  "plugins/publish-a-plugin": { php: "a configuration file needs none" },
+  "production/queues-and-files": { rust: "a macro writes the whole migration" },
+  "reference/configuration": { php: "a configuration file needs none" },
+  "tutorial/actions-and-dashboard": {
+    rust: "a method for a policy that the reader has",
+    go: "a function for a file of policies that the reader has",
+    php: "a method for a policy that the reader has",
+  },
+  "tutorial/catalog": { go: "a type of strings needs none", php: "an enum needs none" },
+};
+
+test("a page’s first sample is one that a reader can paste, with its imports", () => {
+  const imports = { rust: /^ *(?:pub )?use /m, go: /^import /m, php: /^use /m };
+  const problems = [];
+  for (const language of slugs) {
+    for (const [page, { includes }] of renderings.get(language)) {
+      const first = includes.find(({ file }) => languageOfFile(file));
+      if (isUpgradeGuide(page) || !first) continue;
+      const { line, text } = regionOf(first.file, first.region);
+      const lacks = !imports[language].test(text) && !isPanelChain({ meta: first.meta, text });
+      const reason = withoutImports[page]?.[language];
+      if (lacks && !reason) {
+        problems.push(`${at(first.file, line)}: the first sample of ${page} lacks its imports`);
+      }
+      if (!lacks && reason) problems.push(`${page} (${language}): withoutImports lists it, but it needs no exception`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("every region of a Shop is a sample of a page", () => {
   const problems = [];
   const included = new Set();

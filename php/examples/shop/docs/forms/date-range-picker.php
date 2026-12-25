@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
+use Docs\Forms\DateRangePicker\ProductResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\Form;
@@ -16,11 +17,7 @@ use function Halogen\Form\field;
 $product = new Columns(Product::class);
 
 return [
-    'forms/date-time-picker/date-range-picker-1' => Form::make([
-        // #region forms/date-time-picker/date-range-picker-1
-        DateRangePicker::make($product->sale_starts_at, $product->sale_ends_at),
-        // #endregion forms/date-time-picker/date-range-picker-1
-    ]),
+    'forms/date-time-picker/date-range-picker-1' => (new ProductResource)->form($product),
     'forms/date-time-picker/date-range-picker-3' => Form::make([
         // #region forms/date-time-picker/date-range-picker-3
         DateRangePicker::make($product->sale_starts_at, $product->sale_ends_at)->label('Sale window'),

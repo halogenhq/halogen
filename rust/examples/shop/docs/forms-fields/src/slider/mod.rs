@@ -5,16 +5,28 @@ pub mod icon_picker;
 pub mod phone_input;
 
 pub mod usage {
-    use crate::models::Customer;
+    //#region forms/slider/1
     use halogen::form::{Form, Slider};
-    pub fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components([
-            //#region forms/slider/1
-            Slider::new(Customer::discount)
-                .helper_text("Percent off every order the customer places."),
-            //#endregion forms/slider/1
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, CustomerPolicy};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components([Slider::new(Customer::discount)
+                .helper_text("Percent off every order the customer places.")])
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns([TextColumn::new(Customer::name)])
+        }
     }
+    //#endregion forms/slider/1
 }
 
 pub mod max_value {

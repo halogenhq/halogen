@@ -7,6 +7,7 @@ use App\Enums\ProductStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Forms\ConditionalFields\OrderResource;
 use Docs\Models\Parcel;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;
@@ -32,13 +33,7 @@ $product = new Columns(Product::class);
 $parcel = new Columns(Parcel::class);
 
 return [
-    'forms/expressions/1' => Form::make([
-        // #region forms/expressions/1
-        Select::enum($order->status),
-        DateTimePicker::make($order->shipped_at)
-            ->visibleWhen(field($order->status)->isIn([OrderStatus::Shipped, OrderStatus::Delivered])),
-        // #endregion forms/expressions/1
-    ]),
+    'forms/expressions/1' => (new OrderResource)->form($order),
     'forms/expressions/filled' => Form::make([
         // #region forms/expressions/filled
         TextInput::make($product->sale_price)->nullable()->prefix('$'),

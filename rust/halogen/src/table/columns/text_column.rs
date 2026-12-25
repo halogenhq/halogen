@@ -16,7 +16,7 @@ use crate::model_column::{
     DateTime, HasRelation, LocaleMap, MappedValue, Marker, ModelColumn, Numeric, RelationSource, RelationValue,
     Searchable, StandardCode, Text, TimeOfDay,
 };
-use crate::options::{EnumColumn, HasColor, HasOptions};
+use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
@@ -631,9 +631,24 @@ impl<M, V, S> TextColumn<M, V, S> {
     #[track_caller]
     pub fn icons<K: MappedValue<V, Kind>, Kind>(mut self, icons: impl IntoIterator<Item = (K, Icon)>) -> Self {
         for (value, icon) in icons {
-            let value = self.spec.column.value(value.into_mapped());
-            self.spec.builtin.icons.retain(|entry| entry.value != value);
-            self.spec.builtin.icons.push(ValueIcon { value, icon });
+            self.spec.set_icon(value.into_mapped(), icon);
+        }
+        self
+    }
+
+    /// Shows the icon that each value's enum gives it with [`HasIcon`](crate::HasIcon), as [`icons`](Self::icons)
+    /// does with `Status::icons()`.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_icons(mut self) -> Self
+    where
+        V: EnumColumn<Enum: HasIcon>,
+    {
+        for (value, icon) in V::Enum::icons() {
+            self.spec.set_icon(value, icon);
         }
         self
     }
@@ -1200,6 +1215,13 @@ impl TextColumnSpec {
         let value = self.column.value(value);
         self.builtin.colors.retain(|entry| entry.value != value);
         self.builtin.colors.push(ValueColor { value, color });
+    }
+
+    #[track_caller]
+    fn set_icon(&mut self, value: impl Serialize, icon: Icon) {
+        let value = self.column.value(value);
+        self.builtin.icons.retain(|entry| entry.value != value);
+        self.builtin.icons.push(ValueIcon { value, icon });
     }
 
     #[track_caller]

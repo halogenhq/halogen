@@ -5,6 +5,7 @@ import { announce } from '@ui-sdk/core';
 import { ArrowRightIcon, SquarePenIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, type ReactNode, type RefCallback } from 'react';
 import { Composer } from '@/components/assistant/composer';
+import { ConversationHistory } from '@/components/assistant/conversation-history';
 import { Message } from '@/components/assistant/message';
 import { StateLine } from '@/components/assistant/state-line';
 import { useConversation } from '@/components/assistant/use-conversation';
@@ -31,8 +32,8 @@ type Props = {
 // A conversation with the assistant, in the side panel. The newest text stays in view while the user is at the end, and
 // what the user sends or answers brings it back there. A run and its finished answer are announced once, never each
 // word, and the state line under the last message says that a proposal waits, so the thread's own log says nothing. While the run
-// works, a line at the answer's place says so, until the answer shows its own progress. New conversation sits in the
-// side panel's header, through `tools`. A button that sends, or that clears the conversation, leaves the page as it
+// works, a line at the answer's place says so, until the answer shows its own progress. New conversation and the user's
+// earlier ones sit in the side panel's header, through `tools`. A button that sends, or that clears the conversation, leaves the page as it
 // acts, so the composer takes the focus.
 export function Assistant(props: Props) {
     return (
@@ -80,25 +81,35 @@ function Conversation({ tools, composer: given }: Props) {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
-            {messages.length > 0 &&
-                tools(
-                    <NameTip
-                        name={t('assistant.new')}
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => {
-                                    focusComposer();
-                                    conversation.restart();
-                                }}
-                                disabled={reading}
-                            />
-                        }
-                    >
-                        <SquarePenIcon aria-hidden="true" />
-                    </NameTip>,
-                )}
+            {tools(
+                <>
+                    {messages.length > 0 && (
+                        <NameTip
+                            name={t('assistant.new')}
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={() => {
+                                        focusComposer();
+                                        conversation.restart();
+                                    }}
+                                    disabled={reading}
+                                />
+                            }
+                        >
+                            <SquarePenIcon aria-hidden="true" />
+                        </NameTip>
+                    )}
+                    <ConversationHistory
+                        conversationsUrl={assistant!.conversationsUrl}
+                        current={conversation.conversation?.id}
+                        onOpen={conversation.open}
+                        onDeleted={conversation.restart}
+                        focusComposer={focusComposer}
+                    />
+                </>,
+            )}
             <div className="flex min-h-0 flex-1 flex-col">
                 {messages.length > 0 ? (
                     <MessageScroller>

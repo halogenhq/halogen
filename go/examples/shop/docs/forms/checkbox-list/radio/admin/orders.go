@@ -12,20 +12,6 @@ import (
 	"shop/models"
 )
 
-//#region forms/checkbox-list/radio-3
-
-// Rates offers two methods, each with its price.
-func Rates(o *models.Order) *form.Form {
-	return form.New(
-		form.NewRadio(&o.ShippingMethod).Options(
-			form.Option("standard", "Standard, free over $50"),
-			form.Option("express", "Express, $12"),
-		),
-	)
-}
-
-//#endregion forms/checkbox-list/radio-3
-
 //#region forms/checkbox-list/radio-4
 
 var shippingMethods = []models.ShippingMethod{

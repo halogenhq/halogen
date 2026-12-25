@@ -158,6 +158,11 @@
     --tw-ring-color: var(--ring);
 }
 
+/* The registry underlines the open tab of a line of tabs in the text's colour. The panel marks it in its accent. */
+[data-slot='tabs-list'][data-variant='line'] [data-slot='tabs-tab']::after {
+    background-color: var(--ring);
+}
+
 /* A field that the user reads but never writes lies on the muted surface. */
 [data-halogen-form]
     :where(

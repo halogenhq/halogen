@@ -20,9 +20,9 @@ Use :rust[`ClientAction::copy`]:go[`action.NewCopyClientAction`]:php[`ClientActi
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/field-basics/form-actions-5]{meta='title="src/admin/resources/products.rs" preview="A copy button at the end of the input holding AUD-1001."'}
 
-::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/field-basics/form-actions-5]{meta='title="admin/products.go"'}
+::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/resource.go#forms/field-basics/form-actions-5]{meta='title="admin/products.go"'}
 
-::include[../../php/examples/shop/docs/forms/form-actions.php#forms/field-basics/form-actions-5]{meta='title="app/Admin/ProductResource.php"'}
+::include[../../php/examples/shop/docs/app/Forms/FormActions/ProductResource.php#forms/field-basics/form-actions-5]{meta='title="app/Admin/ProductResource.php"'}
 
 This action runs in the browser, without a request. If you need to look something up, [run the action on the server](#running-an-action-on-the-server).
 

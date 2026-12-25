@@ -182,7 +182,7 @@ A plugin may read its own settings. This one reads the stock level below which i
 
 ::include[../../rust/examples/shop/docs/reference/src/configuration.rs#reference/configuration/1]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-::include[../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
+::include[../../go/examples/shop/docs/extending/build-a-plugin/settings/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
 ::include[../../php/examples/shop/config/stock-alerts.php#reference/configuration/1]{meta='title="config/stock-alerts.php"'}
 

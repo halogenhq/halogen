@@ -60,6 +60,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
 | Tests | `vendor/bin/pest` with a file's path. The whole suite runs in several processes, each with its own database: `vendor/bin/testbench package:test --parallel` in the package, `vendor/bin/pest --parallel` in The Forge, `php artisan test --parallel` in Shop. A process loads its own files alone, so a function that two of them call goes in the package's `tests/Helpers` or an application's `tests/Pest.php` |
 | The Forge and Shop | The same Pint, PHPStan and Pest in `examples/demo` and `examples/shop`, each after its own `composer install` |
+| The official plugins | In `../plugins`, as the [root guide](../AGENTS.md#the-official-plugins) says |
 | After a change to the contract's icons | `composer icons` |
 
 `tests/Http`, `react/tests`, `vue/tests` and `svelte/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.

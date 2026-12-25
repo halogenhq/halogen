@@ -2,8 +2,10 @@
 import { EditorView } from '@codemirror/view';
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CodeEditorField } from '@/components/fields/code-editor';
-import { base, controlled } from '@/test/fields';
+import { CodeEditorField as BareCodeEditorField } from '@/components/fields/code-editor';
+import { base, controlled, framed } from '@/test/fields';
+
+const CodeEditorField = framed(BareCodeEditorField);
 
 afterEach(cleanup);
 

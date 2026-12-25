@@ -1,7 +1,5 @@
-import { errorId, type FieldProps, type TimePicker } from '@halogenhq/core';
+import { type FieldProps, type TimePicker } from '@halogenhq/core';
 import { TimeControl } from '@/components/fields/date-time-picker';
-import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 // No time zone shifts a time of day. The store keeps the record's own value until the user changes the input, so that
@@ -12,8 +10,7 @@ export function TimePickerField(props: FieldProps<TimePicker>) {
     const time = typeof value === 'string' && value !== '' ? value : null;
 
     return (
-        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
-            <FieldHeading component={component} id={id} />
+        <>
             {component.native ? (
                 <Input
                     id={id}
@@ -45,8 +42,6 @@ export function TimePickerField(props: FieldProps<TimePicker>) {
                     disabled={disabled}
                 />
             )}
-            <FieldHelperText component={component} id={id} value={value} />
-            <FieldError id={errorId(id)}>{error}</FieldError>
-        </Field>
+        </>
     );
 }

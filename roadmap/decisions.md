@@ -234,7 +234,7 @@ Why: a string carries no model, so a rule has to guess it from where the call st
 
 On 2026-12-23 the maintainer decided:
 - **`composer require halogen/halogen`.** The official plugins take the same vendor, as in `halogen/tags`. GitHub and npm stay `halogenhq`.
-- **Packagist lists it before its first release,** from `halogenhq/halogen-php`, the read-only split of `php/`. It has no tag, so a plain `composer require` finds no version.
+- **Packagist lists it** from `halogenhq/halogen-php`, the read-only split of `php/`, to which each release adds a commit and its tag (D99).
 
 Why: a package's name can't change, and Packagist protects a vendor once it has a package. Its guide [recommends](https://packagist.org/about) the same vendor and package name for a project with a name of its own. `filament/filament` and `moonshine/moonshine` do so from organizations with longer names, and the crate is `halogen`.
 
@@ -851,8 +851,8 @@ On 2026-12-16 the maintainer decided that Halogen builds on the newest stable re
 ### D81: While a minor is in work, `main` is its development version
 
 On 2026-12-17, so that the official plugins (P66) build on what `main` holds before 0.5.0, the maintainer's lane decided:
-- **`main` carries the next minor's version with `-dev.0`** from the commit that starts that minor, such as the one that moves `main` to a new Laravel minor: `0.5.0-dev.0` until 0.5.0. Until that commit it keeps the last release's version. The Forge takes the official plugins from crates.io, and their `halogen = "0.7.0"` doesn't match `0.7.1-dev.0`, so a patch's development version would leave The Forge without a build (2026-12-26, in place of Craft's `postReleaseBump: patch`). The Go module has no version in a file: a commit of `main` is a pseudo-version, `v0.0.0-…` before its first tag and above the last tag after it.
-- **A plugin on `main` requires that version** (`halogen = "0.5.0-dev.0"`), which crates.io never has, and patches Halogen's crates from git, pinned to a commit with `rev`, with its `Cargo.lock` committed, so that every build and CI run builds the commit that its tests passed on. In Go it requires that commit's pseudo-version. `make:halogen-plugin` and `make:halogen-theme` write the patch from the commit that the application's lock holds.
+- **`main` carries the next minor's version with `-dev.0`** from the commit that starts that minor, such as the one that moves `main` to a new Laravel minor: `0.5.0-dev.0` until 0.5.0. Until that commit it keeps the last release's version. The official plugins take it with the workspace (D99). The Go module has no version in a file: a commit of `main` is a pseudo-version, `v0.0.0-…` before its first tag and above the last tag after it.
+- **Another repository's plugin on `main` requires that version** (`halogen = "0.5.0-dev.0"`), which crates.io never has, and patches Halogen's crates from git, pinned to a commit with `rev`, with its `Cargo.lock` committed, so that every build and CI run builds the commit that its tests passed on. In Go it requires that commit's pseudo-version. `make:halogen-plugin` and `make:halogen-theme` write the patch from the commit that the application's lock holds.
 - **What needs crates.io waits for the release.** A package and a dependency leave `[patch]` out, so a plugin's `package` and `semver` jobs and the directory's Rust compatibility check skip while its manifest patches crates.io, and its release refuses a patched manifest. Once the release is out, the plugin requires it and drops the patch.
 
 Why:
@@ -1095,6 +1095,36 @@ On 2026-12-25 the maintainer decided:
 Why: the PHP package and both renderers are written, and Laravel 1.0 has a target and no tag. Waiting would hold finished work for a date that Halogen doesn't set.
 
 Amends D91's first point, and D75: a Laravel minor still starts a Halogen minor, and a Halogen minor may also stay on the Laravel of the one before it.
+
+### D99: The official plugins live in Halogen's repository, at its version
+
+On 2026-12-26, after two reviews of how Halogen is built and run, the maintainer decided:
+- **`plugins/<name>` holds each of the eight,** with its history, and their tests run with Halogen's in one pull request. A change to a builder goes in with the change that a plugin needs.
+- **They have Halogen's version,** from the release after 0.7.0, whose plugins are 0.3.0. One changelog says what changes.
+- **No address changes.** The crates' names, `halogen/<name>` on Packagist, `github.com/halogenhq/halogen-<name>/go` and its `go/vX.Y.Z` tags stay. `halogenhq/halogen-<name>` is a read-only copy.
+- **Each ecosystem's own means join them.** The crates are members of the workspace in `rust/`, whose `path` and `version` requirement Cargo publishes as the version. A plugin's `go.mod` replaces Halogen with the directory, which only the main module's build reads. Composer's path repositories are in `plugins/composer.json`, the project that tests the eight, so that each package's own `composer.json` holds what a host reads. The elements are npm workspaces.
+- **A release adds one commit to each split,** the files of the directory at the tag, on the split's `main`, and pushes it with its tags at once. `php/` goes the same way.
+
+Why one repository: a Halogen minor broke `main` until eight repositories had released, since The Forge took the plugins from crates.io, and each repository had six workflows, a lint configuration and a Dependabot file of its own. Filament, Laravel and OpenTelemetry Go keep their packages in one repository and serve them from splits or from tags with the directory's name.
+
+Why a commit for each release, measured on 2026-12-26 on this repository's 14,487 commits:
+
+| Way | One split | What it does here |
+|---|---|---|
+| `git subtree split` right after `git subtree add` | 5 s | Continues the plugin's history |
+| The same, once a branch cut before the plugins has merged | Unfinished after 6 minutes | Walks the history that it leaves out one commit at a time |
+| `git subtree split --ignore-joins --onto=<main>` | 263 s on a busy laptop | Continues the plugin's history |
+| `git subtree split --prefix=php` | 42 s in 0.7.0's release | Takes in each plugin's own `php/` too, through the history that `git subtree add` joined, and would push it to `halogen-php` |
+| splitsh-lite, Laravel's binary | 1 s for a plugin, 6 s for `php/` | Ignores what `git subtree add` joined, so a plugin's split starts anew and can't follow its `main`. Its version 2 has no binaries |
+| `git commit-tree` at the release, as Filament's split does | 2 s for all nine | Follows `main` in every case, with a commit for each release |
+
+The history of a line stays in this repository, which the split's commit names.
+
+Amends:
+- **D8:** one version covers the plugins. `go/vX.Y.Z` is also a tag of each plugin's split.
+- **D32 and D61:** an official plugin is still a package per language, developed here. Another author's plugin keeps a repository of its own, as `make:halogen-plugin` writes it.
+- **D81:** the official plugins take `main`'s development version with the workspace, and patch nothing from git.
+- **D97:** the plugins' jobs are steps of each language's, picked by the paths under `plugins/`, and `nightly.yml` runs them on the other engines.
 
 ## Frontend and tooling
 

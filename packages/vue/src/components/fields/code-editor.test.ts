@@ -4,8 +4,10 @@ import { screen } from '@testing-library/vue';
 import { act, cleanup } from '@/test/draw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import CodeEditorField from '@/components/fields/code-editor.vue';
-import { base, controlled } from '@/test/fields';
+import BareCodeEditorField from '@/components/fields/code-editor.vue';
+import { base, controlled, framed } from '@/test/fields';
+
+const CodeEditorField = framed(BareCodeEditorField);
 
 afterEach(cleanup);
 

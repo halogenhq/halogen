@@ -1,4 +1,5 @@
 import {
+    WIDGETS_FOLD,
     readJson,
     trim,
     writeJson,
@@ -23,7 +24,7 @@ import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
-import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useIsBelow, type Breakpoint } from '@/hooks/use-breakpoint';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePolling } from '@/hooks/use-polling';
 import { useRememberedKey } from '@/hooks/use-query-key';
@@ -105,15 +106,15 @@ export const Widgets = memo(function Widgets({
     return aboveList ? <Folding widgets={widgets}>{grid}</Folding> : grid;
 });
 
-// Open as the user last left it in this browser. Until then, a phone starts folded.
-export function useFold() {
-    const phone = useIsBelow('sm');
-    const remembered = useRememberedKey('header-widgets');
+// Open as the user last left it in this browser. Until then, it starts folded below a width of the window.
+export function useFold(below: Breakpoint = 'sm') {
+    const narrow = useIsBelow(below);
+    const remembered = useRememberedKey(WIDGETS_FOLD);
     const [chosen, setChosen] = useBrowserState<string | null>(
         () => null,
         () => (remembered ? readJson(remembered, 'text') : null),
     );
-    const shown = chosen ? chosen === 'open' : !phone;
+    const shown = chosen ? chosen === 'open' : !narrow;
     const toggle = () => {
         const next = shown ? 'collapsed' : 'open';
         setChosen(next);

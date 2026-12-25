@@ -56,25 +56,27 @@ pub mod usage {
 }
 
 pub mod label {
-    use halogen::form::Form;
-    use halogen::table::*;
+    //#region tables/column-basics/2
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
 
-    use crate::models::*;
+    use crate::models::{Customer, CustomerPolicy};
 
-    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
     impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
-            form
+            form.components([TextInput::new(Customer::name).required()])
         }
 
         fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns([
-                //#region tables/column-basics/2
-                TextColumn::count(Customer::orders).label("Orders"),
-                //#endregion tables/column-basics/2
-            ])
+            table.columns([TextColumn::count(Customer::orders).label("Orders")])
         }
     }
+    //#endregion tables/column-basics/2
 }
 
 pub mod header_tooltip {

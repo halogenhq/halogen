@@ -181,11 +181,6 @@ class PostResource extends Resource
         return true;
     }
 
-    public function maxContentWidth(): Width
-    {
-        return Width::Full;
-    }
-
     /** An editor's AI client checks the posts, tags them and publishes the ready ones. What a writer earns never reaches one. */
     public function ai(Columns $post): AiAccess
     {

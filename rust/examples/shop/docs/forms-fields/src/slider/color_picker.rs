@@ -1,15 +1,27 @@
 //! The samples of docs/forms/color-picker.md.
 
 pub mod usage {
-    use crate::models::Category;
+    //#region forms/slider/color-picker-1
     use halogen::form::{ColorPicker, Form};
-    pub fn form(form: Form<Category>) -> Form<Category> {
-        form.components([
-            //#region forms/slider/color-picker-1
-            ColorPicker::new(Category::color),
-            //#endregion forms/slider/color-picker-1
-        ])
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Category, CategoryPolicy};
+
+    #[halogen::resource(
+        model = Category,
+        policy = CategoryPolicy,
+        record_title_attribute = Category::name
+    )]
+    impl halogen::ResourceHooks for CategoryResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.components([ColorPicker::new(Category::color)])
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table.columns([TextColumn::new(Category::name)])
+        }
     }
+    //#endregion forms/slider/color-picker-1
 }
 
 pub mod format {

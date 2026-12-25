@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Results;
 
+// #region actions/results-and-undo/outcomes
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use Halogen\Action\Action;
@@ -19,7 +20,6 @@ final class CheckParcel extends Action
         return 'view';
     }
 
-    // #region actions/results-and-undo/outcomes
     public function handle(Order $order): ActionResult
     {
         return match ($order->status) {
@@ -30,5 +30,5 @@ final class CheckParcel extends Action
             default => ActionResult::none(),
         };
     }
-    // #endregion actions/results-and-undo/outcomes
 }
+// #endregion actions/results-and-undo/outcomes

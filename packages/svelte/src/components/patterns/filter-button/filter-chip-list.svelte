@@ -28,13 +28,13 @@
     const t = useTranslator();
 </script>
 
-<ul class="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
+<ul class="flex min-w-0 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-2" aria-label={t('table.filters.label')}>
     {#each chips as chip (chip.key)}
         {#snippet label()}<span class="min-w-0 truncate">{chip.label}</span>{/snippet}
         <li
             class={cn(
                 badgeVariants({ variant: 'outline' }),
-                'relative h-6 max-w-full justify-start pe-0.5',
+                'relative h-6 max-w-full justify-start overflow-visible pe-0.5 pointer-coarse:h-9',
                 chip.class,
             )}
         >

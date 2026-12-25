@@ -7,8 +7,10 @@ import { fireEvent } from '@/test/events';
 import { act, cleanup, draw } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part } from '@/test/parts';
-import { MarkdownEditorField } from '@/components/fields/markdown-editor';
-import { base, controlled } from '@/test/fields';
+import { MarkdownEditorField as BareMarkdownEditorField } from '@/components/fields/markdown-editor';
+import { base, controlled, framed } from '@/test/fields';
+
+const MarkdownEditorField = framed(BareMarkdownEditorField);
 
 afterEach(() => {
     cleanup();
