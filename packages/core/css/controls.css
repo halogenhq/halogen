@@ -22,6 +22,22 @@
     }
 }
 
+/*
+ * The registry's input, as a class for the control of a custom element, which has no component to compose. It holds the
+ * utilities of the renderers' `Input`, which a test compares.
+ */
+@layer components {
+    .halogen-input {
+        @apply h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base
+            transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring
+            focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none
+            disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive
+            aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30
+            dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50
+            dark:aria-invalid:ring-destructive/40;
+    }
+}
+
 /* A link in the text, which draws no focus of its own as a button, a menu's item or a stretched link does. */
 @layer base {
     a:focus-visible,
@@ -53,6 +69,7 @@
     :where(
         [data-slot='toggle-group'] > [data-slot='toggle']:not([data-size='sm']),
         [data-slot='input'],
+        .halogen-input,
         [data-slot='select-trigger'],
         [data-slot='input-group'],
         [data-slot='password-input'],
@@ -145,6 +162,7 @@
 [data-halogen-form]
     :where(
         [data-slot='input'][readonly],
+        .halogen-input[readonly],
         [data-slot='input-group']:has(> [readonly]),
         [data-slot='select-trigger'][aria-readonly='true']
     ) {

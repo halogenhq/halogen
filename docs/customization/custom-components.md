@@ -160,6 +160,8 @@ Your component shows `field.value`, and calls `field.onChange` when the user cha
 
 ::include[../../packages/{renderer}/samples/customization/custom-components/halogen/components/stock-stepper.{ext}]{meta='title="resources/js/halogen/components/stock-stepper.{ext}"'}
 
+`Input` is the panel's own input, so your field has the size, focus and error style of the fields around it. [Panel Controls](panel-controls.md) lists the other controls that you may use.
+
 A field receives these props, with the same names in every framework:
 
 | Prop | Use |

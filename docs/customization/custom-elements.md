@@ -79,6 +79,7 @@ class StockStepper extends HTMLElement {
     constructor() {
         super();
         this.#input.type = 'number';
+        this.#input.className = 'halogen-input';
         this.#input.addEventListener('input', () => {
             const units = this.#input.valueAsNumber;
             this.dispatchEvent(new CustomEvent('halogen-change', {
@@ -107,6 +108,8 @@ customElements.define('app-stock-stepper', StockStepper);
 ```
 
 When the user changes the value, dispatch a `halogen-change` event with the value in `detail`, or `null` if the field is empty. Set `bubbles: true`, or the panel doesn't receive the event. The panel notices by itself when the user leaves the field.
+
+The `halogen-input` class gives a text input the look of the panel's own fields, with their focus, error and disabled styles.
 
 Follow these rules when you write an element:
 
@@ -193,6 +196,8 @@ customElements.define('app-shelf-tag', ShelfTag);
 
 ## Styling the element
 
-The panel's stylesheet applies to your element. You may use its [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
+The panel's stylesheet applies to your element. Give a text input, such as one for a name, a number or a time, the `halogen-input` class, and it looks like the panel's own on every screen size.
+
+For everything else, you may use the [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
 
 To use Tailwind classes, [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that reads your files. In a plugin, [ship your own CSS](../plugins/build-a-plugin.md#styling-the-plugin) with the module.
