@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/spatie/laravel-health-go v0.1.2
 	go.laravel.com v0.5.0
-	halogenhq.dev/halogen v0.6.0
+	halogenhq.dev/halogen v0.7.0
 )
 
 require (
