@@ -287,6 +287,8 @@ jobs:
             npm view "$(jq --raw-output .name "$package")" name
           done
       - uses: ./.github/actions/setup-rust
+      # Craft bumps `main` to the next development version once the release merges.
+      - run: cargo install cargo-edit --version "$CARGO_EDIT" --locked --no-default-features --features set-version
       # Craft reads a Cargo workspace at the repository's root only, so Cargo publishes the crates itself. crates.io's token
       # lives 30 minutes, so they are verified before the job asks for it.
       - name: Verify the crates
