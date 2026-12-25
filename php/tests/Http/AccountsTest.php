@@ -261,7 +261,7 @@ describe('a verification link', function () {
         post('/lounge/verify-email');
         $mail = Notification::sent($ada, VerifyEmailLink::class)->sole();
         assert($mail instanceof VerifyEmailLink);
-        expect($mail->url)->not->toContain('ada');
+        expect(rawurldecode($mail->url))->not->toContain($ada->email);
 
         get($mail->url)->assertRedirect('/lounge');
         get($mail->url)->assertRedirect('/lounge');
