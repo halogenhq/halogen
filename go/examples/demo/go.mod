@@ -26,7 +26,7 @@ require (
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0
-	halogenhq.dev/halogen v0.6.0
+	halogenhq.dev/halogen v0.7.0
 	redirects v0.0.0
 )
 
