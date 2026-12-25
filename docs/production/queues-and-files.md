@@ -97,12 +97,12 @@ The workflow tables keep each run and its steps:
 :::
 
 :::go
-Add the lines it prints to `database/migrations/migrations.go`. The workflow tables keep each run and its steps:
+Add the line it prints to `database/migrations/migrations.go`. The workflow tables keep each run and its steps:
 :::
 
 ::include[../../rust/examples/shop/database/migrations/2026_12_10_019001_create_workflow_tables.rs#test-and-deploy/workers/3]{meta='title="database/migrations/2026_12_10_019001_create_workflow_tables.rs"'}
 
-::include[../../go/examples/shop/database/migrations/migrations.go#test-and-deploy/workers/3]{meta='title="database/migrations/migrations.go"'}
+::include[../../go/examples/shop/docs/test-and-deploy/workers/migrations/migrations.go#test-and-deploy/workers/3]{meta='title="database/migrations/migrations.go"'}
 
 :rust[Another table notes every row that was written. If a step runs twice, the import skips the rows it already wrote:]:go[Another table notes every row that was written. If a step runs twice, the import skips the rows it already wrote:]:php[The migration creates a table that notes every row that was written. If a job runs twice, the import skips the rows it already wrote.]
 
@@ -174,7 +174,7 @@ Then schedule two commands:
 
 ::include[../../go/examples/shop/bootstrap/schedule.go#test-and-deploy/workers/6]{meta='title="bootstrap/schedule.go"'}
 
-::include[../../php/examples/shop/docs/routes/console.php#test-and-deploy/workers/6]{meta='title="routes/console.php"'}
+::include[../../php/examples/shop/docs/routes/commands.php#test-and-deploy/workers/6]{meta='title="routes/console.php"'}
 
 If you would rather keep a process running than use cron, use `schedule:work`.
 
