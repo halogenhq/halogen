@@ -18,7 +18,7 @@ class ShopDashboard extends Dashboard
 
     public function ability(): string
     {
-        return 'view-panel';
+        return 'open-admin';
     }
 
     public function widgets(): array

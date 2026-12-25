@@ -23,7 +23,7 @@ class AdminPanelProvider extends PanelProvider
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->pages([ShopDashboard::class])
             ->navigationGroups([
                 NavigationGroup::make('Sales')->icon(Icon::ShoppingCart),

@@ -192,7 +192,7 @@ The checks of a policy already have names. :rust[A check of your own needs one t
 A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, :rust[the panel fails to boot]:go[the panel fails to boot]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].
 
 :::php
-The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `view-panel` is `Gate::view_panel`.
+The owner is the policy's class without its namespace, and `viewCost` becomes `view_cost`. An ability that you define with `Gate::define` has `Gate` as its owner, so `open-admin` is `Gate::open_admin`.
 
 Some checks only have a name if the policy has the method. For example, the panel asks `viewAny` who may export, unless the policy has an `export` method. Add the method to let a role decide it.
 :::

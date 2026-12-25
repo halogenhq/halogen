@@ -110,7 +110,7 @@ it('links to the pages of an order', function () {
 });
 
 it('links to an order in the panel of the warehouse', function () {
-    ServesPanel::serve(Panel::make('warehouse')->path('warehouse')->renderer(React::class)->accessFor('view-panel')->resources([Pages\Reading\OrderResource::class]));
+    ServesPanel::serve(Panel::make('warehouse')->path('warehouse')->renderer(React::class)->accessFor('open-admin')->resources([Pages\Reading\OrderResource::class]));
     $order = Order::query()->firstOrFail();
 
     expect((new WarehouseLinks)->to($order))->toBe([

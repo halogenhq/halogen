@@ -18,7 +18,7 @@ final class SuppliersPanelProvider extends PanelProvider
         return Panel::make('suppliers')
             ->path('suppliers')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             ->plugins([StockAlerts::make()->renderHook(RenderHook::SidebarNavStart)]);
     }
 }

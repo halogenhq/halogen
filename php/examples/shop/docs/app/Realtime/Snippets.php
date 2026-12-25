@@ -14,7 +14,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/realtime/1
             ->broadcasting();
         // #endregion panels/realtime/1
@@ -24,7 +24,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/notifications/broadcast-1
             ->databaseNotifications()
             ->broadcasting();
@@ -35,7 +35,7 @@ final class Snippets
     {
         return Panel::make('admin')
             ->renderer(React::class)
-            ->accessFor('view-panel')
+            ->accessFor('open-admin')
             // #region panels/realtime/presence-1
             ->broadcasting()
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->name})")
