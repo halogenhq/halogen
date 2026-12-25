@@ -1,9 +1,7 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
-// venues, the newsletter's readers and issues, and the staff, as far as
-// Halogen's Go implementation declares them. The coverage map, in
-// examples/forge/README.md, names what this panel doesn't have yet, with
-// the task that brings it.
+// venues, the newsletter's readers and issues, and the staff. The coverage
+// map, examples/forge/coverage-map.md, leads from each feature to its code.
 package admin
 
 import (

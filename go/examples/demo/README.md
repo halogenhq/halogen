@@ -2,7 +2,7 @@
 
 [The Forge](https://demo.halogenhq.dev) is a software magazine and Halogen's reference application. This is the one on [Laravel Go](https://laravel.com/go), a module of its own that uses the Halogen of this repository.
 
-[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/README.md#coverage-map), which leads from a feature to its code.
+[`examples/forge`](../../../examples/forge/README.md) describes what every Forge shares: [the domain](../../../examples/forge/README.md#the-domain), [the seed](../../../examples/forge/README.md#the-seed), [the frontend](../../../examples/forge/README.md#building-the-frontend) and [the coverage map](../../../examples/forge/coverage-map.md), which leads from a feature to its code.
 
 ## Serving the app
 
@@ -67,7 +67,7 @@ With a server's `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_d
 - `tests/tests.go` starts the application on its seed. `tests.As(t, client, models.RoleEditor)` is a browser of the first member of a role, past the second factor, and `tests.Hire` adds a member.
 - `tests/conformance` answers the [shared HTTP cases](../../../conformance/http), with the walks over every resource. A case listed in its `known-missing.json` that passes fails the run.
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
-- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` cover features that the magazine has [no use for](../../../examples/forge/README.md#not-placed).
+- `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` cover features that the magazine has [no use for](../../../examples/forge/coverage-map.md#not-placed).
 
 A pull request runs the tests on SQLite and PostgreSQL 19, and the night, `.github/workflows/nightly.yml`, on the other engines.
 
