@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { resetFailedParts } from '@halogenhq/core';
+import { reportFailure, resetFailedParts } from '@halogenhq/core';
 import { onErrorCaptured, shallowRef, watch } from 'vue';
 
 // Keeps what a part throws as it draws in the part's place, where the user may try it again.
@@ -31,7 +31,7 @@ const FROM_LISTENER = /event handler$|#runtime-[56]$/;
 onErrorCaptured((error, _, source) => {
     // The server leaves a page that fails to the browser (`ssr.ts`), whose boundaries draw it.
     if (import.meta.env.SSR || FROM_LISTENER.test(source) || passes?.(error)) return;
-    console.error(error);
+    reportFailure(error);
     failure.value = { error };
     return false;
 });

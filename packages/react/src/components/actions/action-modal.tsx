@@ -53,7 +53,12 @@ export function ActionModal(props: ActionModalProps) {
     });
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     const downloaded = useEffectEvent(() => succeeded(props));
-    useEffect(() => (open ? router.on('location', () => downloaded()) : undefined), [open]);
+    useEffect(() => {
+        if (!open) return;
+        return router.on('location', ({ detail }) => {
+            if (!detail.versionChange) downloaded();
+        });
+    }, [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
     return <Suspense>{hasForm(action) ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />}</Suspense>;
 }

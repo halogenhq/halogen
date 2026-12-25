@@ -106,7 +106,7 @@ describe('the custom elements', () => {
     });
 
     it('resolve to their tag once the module defines it, or to nothing when it fails or defines none', async () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const define = vi.fn(async () => customElements.define('forge-pull-quote', class extends HTMLElement {}));
         registerHalogenElement('PullQuote', 'forge-pull-quote', define);
         registerHalogenElement('Sidebar', 'forge-sidebar', () => Promise.resolve());
@@ -159,7 +159,7 @@ describe("a page's asset modules", () => {
     it("link a module's stylesheets before the panel's own, and load each module once", async () => {
         document.head.innerHTML =
             '<meta name="halogen-module-stylesheets" content=""><link rel="stylesheet" href="/panel.css">';
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const loading = loadAssetModules([tags]);
         const link = document.head.querySelector<HTMLLinkElement>('link[href="/vendor/tags/tags.css?id=2"]');
         expect(link?.nextElementSibling?.getAttribute('name')).toBe('halogen-module-stylesheets');
@@ -169,12 +169,13 @@ describe("a page's asset modules", () => {
         expect(moduleLoading('SpatieTagsInput', assetModules)).toBeUndefined();
         expect(moduleLoading('RedirectsNotice', assetModules)).toBe(moduleLoading('RedirectsNotice', assetModules));
         expect(document.head.querySelectorAll('link[href="/vendor/tags/tags.css?id=2"]')).toHaveLength(1);
+        await moduleLoading('RedirectsNotice', assetModules);
     });
 });
 
 describe('a part that failed to load', () => {
     it("asks for a custom element's code again", async () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const load = vi
             .fn()
             .mockRejectedValueOnce(new Error('offline'))
@@ -189,7 +190,7 @@ describe('a part that failed to load', () => {
     });
 
     it('imports an asset module again', async () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
         const modules = [{ url: 'data:text/javascript,throw new Error("offline")', components: ['Chart'] }];
         await loadAssetModules(modules);
         expect(hasFailedModule('Chart', modules)).toBe(true);

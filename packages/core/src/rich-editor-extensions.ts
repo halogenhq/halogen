@@ -13,6 +13,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import type { MergeTag, RichEditorBlock, TextColor } from './contract.gen';
 import { registeredEditorExtensions } from './registry';
+import { reportFailure } from './report-failure';
 import { MentionNode, mergeTagNode, triggerMenuKeys } from './rich-editor-mentions';
 
 declare module '@tiptap/core' {
@@ -313,13 +314,16 @@ export function loadEditorExtensions(names: string[]): Promise<AnyExtension[]> {
             names.map((name) => {
                 const loader = registeredEditorExtensions(name);
                 if (!loader) {
-                    console.error(`halogen: the rich editor extension ${name} registered no TipTap extensions`);
+                    reportFailure(
+                        new Error(`halogen: the rich editor extension ${name} registered no TipTap extensions`),
+                    );
                     return [];
                 }
                 return loader().then(
                     (module) => module.default as AnyExtension[],
-                    (error: unknown) => {
-                        console.error(`halogen: the rich editor extension ${name} failed to load:`, error);
+                    (cause: unknown) => {
+                        const failure = `halogen: the rich editor extension ${name} failed to load`;
+                        reportFailure(new Error(failure, { cause }));
                         return [];
                     },
                 );

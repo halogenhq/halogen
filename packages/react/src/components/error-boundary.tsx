@@ -1,8 +1,9 @@
-import { PartLoadError, resetFailedParts } from '@halogenhq/core';
+import { describeUpdate, PartLoadError, reportFailure, resetFailedParts } from '@halogenhq/core';
 import { Component, use, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { LocaleContext } from '@/lib/panel-context';
+import { useIsPanelUpdated } from '@/lib/panel-update';
 
 type Props = {
     children: ReactNode;
@@ -27,6 +28,10 @@ export class ErrorBoundary extends Component<Props, State> {
         return resetKey === state.resetKey ? null : { failure: null, resetKey };
     }
 
+    override componentDidCatch(error: unknown) {
+        if (!this.props.passes?.(error)) reportFailure(error);
+    }
+
     retry = () => {
         resetFailedParts();
         this.setState({ failure: null });
@@ -41,16 +46,32 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 }
 
+// A part of a panel that the server has updated since the page loaded comes with a reload alone.
 export function FailedNotice({ children, retry }: { children: ReactNode; retry: () => void }) {
     const t = useTranslator();
+    const isUpdated = useIsPanelUpdated();
     return (
         <div
             role="alert"
             className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3 text-start text-sm text-muted-foreground"
         >
-            <div className="min-w-0 wrap-anywhere">{children}</div>
-            <Button type="button" variant="outline" size="sm" onClick={retry}>
-                {t('errors.actions.retry')}
+            <div className="min-w-0 wrap-anywhere">
+                {isUpdated ? (
+                    <>
+                        <p>{t('errors.updated')}</p>
+                        <p>{describeUpdate(t)}</p>
+                    </>
+                ) : (
+                    children
+                )}
+            </div>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={isUpdated ? () => window.location.reload() : retry}
+            >
+                {t(isUpdated ? 'errors.actions.reload' : 'errors.actions.retry')}
             </Button>
         </div>
     );

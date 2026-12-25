@@ -1,14 +1,12 @@
 import {
     UNDO_ACTION,
-    forgetUndo,
     keepIconNodes,
     requestToaster,
+    toastOptions,
     toastPanelPath,
-    undoUrl,
     type Color,
-    type Notification,
     type Status,
-    type ToastButton,
+    type ToastNotification,
 } from '@halogenhq/core';
 import { createRawSnippet, type Component, type ComponentProps } from 'svelte';
 import type Icon from '@/components/icon.svelte';
@@ -28,9 +26,6 @@ export type ToastData = {
     actions?: Drawn<typeof NotificationActions>;
 };
 
-// UI SDK's type of each status, which a danger toast's `error` has announced assertively.
-const TYPES = { success: 'success', warning: 'warning', danger: 'error', info: 'info' } as const;
-
 // Loads the code of the toasts ahead of the first one, as the panel's layout does once it has painted, so that a toast
 // still shows after the network is gone, such as the one of a visit that it failed.
 export function preloadToasts(): void {
@@ -47,21 +42,8 @@ const htmlOf = (html: string) => createRawSnippet(() => ({ render: () => `<div c
 //
 // A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`. One
 // with the `id` of a toast that still shows takes its place, and so does a danger one that repeats its words.
-export async function toast(notification: Notification & { id?: string; button?: ToastButton }): Promise<void> {
-    const {
-        id: ownId,
-        status,
-        title,
-        body,
-        bodyHtml,
-        icon,
-        iconColor,
-        color,
-        duration,
-        actions,
-        iconNodes,
-        button,
-    } = notification;
+export async function toast(notification: ToastNotification): Promise<void> {
+    const { status, body, bodyHtml, icon, iconColor, color, actions, iconNodes } = notification;
     keepIconNodes({ iconNodes });
     requestToaster();
     const [{ toaster }, parts] = await Promise.all([
@@ -71,8 +53,7 @@ export async function toast(notification: Notification & { id?: string; button?:
             : null,
     ]);
     const [iconModule, actionsModule] = parts ?? [];
-    const undo = undoUrl({ actions });
-    let undone = false;
+    const { onAction, ...options } = toastOptions(notification);
     const data: ToastData = {
         status,
         icon: icon && iconModule ? { Component: iconModule.default, props: { name: icon } } : undefined,
@@ -85,10 +66,7 @@ export async function toast(notification: Notification & { id?: string; button?:
                       props: {
                           actions,
                           panelPath: toastPanelPath(),
-                          onAction: (action, _event, run) => {
-                              if (action.name === UNDO_ACTION) undone = true;
-                              run?.();
-                          },
+                          onAction,
                           // Its toast closed with the press, and the server keeps an undo that it rolled back.
                           onFailure: (action) => {
                               if (action.name === UNDO_ACTION) void toast(notification);
@@ -98,21 +76,9 @@ export async function toast(notification: Notification & { id?: string; button?:
                   }
                 : undefined,
     };
-    const isDanger = status === 'danger';
     const id: string = toaster({
-        id: ownId ?? (isDanger ? JSON.stringify([title, body, bodyHtml]) : undefined),
-        type: TYPES[status],
-        title,
+        ...options,
         description: bodyHtml ? htmlOf(bodyHtml) : (body ?? undefined),
-        duration: duration === 'persistent' ? Infinity : (duration ?? (isDanger ? Infinity : undefined)),
-        action: button && { label: button.label, onAction: button.onClick },
-        // A run's action closes its toast before it tells which action it is, so the check waits for the click to end.
-        onDismiss: undo
-            ? () =>
-                  queueMicrotask(() => {
-                      if (!undone) void forgetUndo(undo);
-                  })
-            : undefined,
         data,
     });
 }
