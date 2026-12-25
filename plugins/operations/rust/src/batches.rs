@@ -1,3 +1,4 @@
+use std::marker::PhantomData;
 use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
@@ -244,7 +245,7 @@ impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<ViewAction>().add::<CancelBatch>()
+        actions.add::<ViewAction>().add::<CancelBatch<U>>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -252,15 +253,17 @@ impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
     }
 
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<CancelBatch>()
+        actions.add::<CancelBatch<U>>()
     }
 }
 
 /// Cancels a batch: its jobs that haven't run are skipped.
 #[derive(Action)]
-pub struct CancelBatch;
+pub struct CancelBatch<U>(PhantomData<fn() -> U>);
 
-impl<U: OperationsUser> Action<BatchResource<U>> for CancelBatch {
+impl<U: OperationsUser> Action for CancelBatch<U> {
+    type Model = Batch;
+    type User = U;
     type Input = ();
 
     fn definition(definition: ActionDefinition<Batch, ()>) -> ActionDefinition<Batch, ()> {

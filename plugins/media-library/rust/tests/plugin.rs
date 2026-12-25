@@ -207,7 +207,7 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
     };
 
     panel
-        .call_action::<MediaPage, RenameMedia>(stage.id, rename())
+        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
         .acting_as(&bao())
         .await
         .assert_forbidden();
@@ -218,7 +218,7 @@ async fn whoever_manages_the_library_renames_and_deletes(app: Application) -> la
         .assert_forbidden();
 
     panel
-        .call_action::<MediaPage, RenameMedia>(stage.id, rename())
+        .call_action::<MediaPage, RenameMedia<User>>(stage.id, rename())
         .acting_as(&ada())
         .await;
     let library = laravel::resolve::<MediaLibrary>().await?;
@@ -241,7 +241,7 @@ async fn an_original_downloads_and_its_conversions_regenerate_on_the_queue(app: 
     let panel = app.halogen::<User>();
 
     let started = panel
-        .call_action::<MediaPage, DownloadMedia>(stage.id, ())
+        .call_action::<MediaPage, DownloadMedia<User>>(stage.id, ())
         .acting_as(&bao())
         .header("x-inertia", "true")
         .await;
@@ -255,12 +255,12 @@ async fn an_original_downloads_and_its_conversions_regenerate_on_the_queue(app: 
 
     let queue = queue::fake();
     panel
-        .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+        .call_action::<MediaPage, RegenerateConversions<User>>(stage.id, ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
     panel
-        .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+        .call_action::<MediaPage, RegenerateConversions<User>>(stage.id, ())
         .acting_as(&ada())
         .await;
     queue.assert_pushed_times::<RegenerateMedia>(1);
@@ -274,7 +274,7 @@ async fn a_user_regenerates_a_media_s_conversions_three_times_an_hour(app: Appli
     let panel = app.halogen::<User>();
     let regenerate = || {
         panel
-            .call_action::<MediaPage, RegenerateConversions>(stage.id, ())
+            .call_action::<MediaPage, RegenerateConversions<User>>(stage.id, ())
             .acting_as(&ada())
     };
 

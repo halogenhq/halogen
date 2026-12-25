@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
+use std::marker::PhantomData;
 
 use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction};
 use halogen::cluster::ClusterInfo;
@@ -242,7 +243,7 @@ impl<U: TagsUser, T: TagsModel> halogen::ResourceHooks for TagResource<U, T> {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<RenameTag>().add::<DeleteAction>()
+        actions.add::<RenameTag<U, T>>().add::<DeleteAction>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -287,7 +288,7 @@ async fn carried(ids: Vec<i64>) -> laravel::Result<HashMap<i64, i64>> {
 /// A blank name keeps the tag's name in that language, and a name that another tag of the type has in that language
 /// is refused.
 #[derive(Action)]
-pub struct RenameTag;
+pub struct RenameTag<U, T>(PhantomData<fn() -> (U, T)>);
 
 /// The tag's names by language, as `{"en": "Rust", "vi": "Rust"}`.
 #[derive(Input, Serialize, Deserialize)]
@@ -295,7 +296,9 @@ pub struct RenameTagInput {
     pub names: Json<BTreeMap<String, String>>,
 }
 
-impl<U: TagsUser, T: TagsModel> Action<TagResource<U, T>> for RenameTag {
+impl<U: TagsUser, T: TagsModel> Action for RenameTag<U, T> {
+    type Model = T;
+    type User = U;
     type Input = RenameTagInput;
 
     fn definition(definition: ActionDefinition<T, RenameTagInput>) -> ActionDefinition<T, RenameTagInput> {
