@@ -1,0 +1,1 @@
+import{Xs as e}from"./app-xronv7d9.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};
