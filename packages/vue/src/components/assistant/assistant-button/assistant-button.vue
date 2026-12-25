@@ -24,10 +24,12 @@ const isOpen = useIsSidePanelOpen('assistant');
         :keys="availableKeys(keysOf(assistant)) || undefined"
         :container="body"
     >
+        <!-- The narrowest screen's bar keeps its room for the link back: the command palette has the assistant. -->
         <template #render="{ props, children }">
             <Button
                 variant="ghost"
                 size="icon-sm"
+                class="pointer-coarse:max-xs:hidden"
                 :aria-expanded="isOpen"
                 v-bind="props"
                 @click="toggleAssistant"
