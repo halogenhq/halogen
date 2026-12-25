@@ -31,13 +31,7 @@ The form only accepts two kinds of files: those already on the record, and those
 
 Like every field, a file upload has methods for its [label, help and required mark](fields.md).
 
-:::rust
 To attach files through Spatie's media library, use the [Media Library plugin](https://halogenhq.dev/plugins/media-library).
-:::
-
-:::go
-To attach files through Spatie's media library, use the [Media Library plugin](https://halogenhq.dev/plugins/media-library).
-:::
 
 ## Uploading several files [#multiple]
 

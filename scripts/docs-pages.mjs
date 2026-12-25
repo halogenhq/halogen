@@ -1,9 +1,10 @@
 // The docs' pages in each language. A page, `docs/<section>/<page>.md`, is written once and rendered for each language:
 // a block `:::rust` and a span `:rust[…]` show in Rust alone, an include shows in its file's language, a table with a
-// column for each language keeps the reader's, and `<page>.<language>.md` is one language's whole page. A page or a section that `docs/known-missing.json` lists for a
-// language isn't in that language's docs. An include of `packages/{renderer}/samples` and a fence that names
-// `{renderer}` show once for each renderer, as tabs. `docs/shared` names no language. `writing-halogen-docs` describes
-// the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev read the pages through this module.
+// column for each language keeps the reader's, and `<page>.<language>.md` is one language's whole page. A page or a
+// section that `docs/known-missing.json` lists for a language isn't in that language's docs. An include of
+// `packages/{renderer}/samples` and a fence that names `{renderer}` show once for each renderer, as tabs. `docs/shared`
+// names no language. `writing-halogen-docs` describes the format; `docs.mjs`, `docs-pages.test.mjs` and halogenhq.dev
+// read the pages through this module.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
@@ -95,10 +96,10 @@ const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 
 // `markdown`, the page at `file`, as `language` reads it: its blocks and spans without their markers and
 // no other language's, its tables without the other languages' columns, its includes of this language's files and of
-// files that every language shows, and its links to another language's page turned to this language's. A sample of the renderers becomes a tab for each of `shown`.
-// Another language's include of a region that has a preview gives this language's include of that region the same
-// preview, once, after the last file of the region. A section that `missing` lists for this language goes, and a link
-// to it or to a page that waits keeps its text alone.
+// files that every language shows, and its links to another language's page turned to this language's. A sample of the
+// renderers becomes a tab for each of `shown`. Another language's include of a region that has a preview gives this
+// language's include of that region the same preview, once, after the last file of the region. A section that `missing`
+// lists for this language goes, and a link to it or to a page that waits keeps its text alone.
 export function render(markdown, language, file, missing = knownMissing, shown = renderers) {
     const { matter, body, edits } = plan(markdown, language, file, missing, shown);
     let out = body;

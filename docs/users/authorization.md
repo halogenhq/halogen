@@ -257,16 +257,10 @@ If you write this as a plugin, you may add a button that edits a user's role to 
 
 ## Using Spatie's roles and permissions [#roles-and-permissions]
 
-:::rust
-The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles in the tables of [Spatie's laravel-permission](https://spatie.be/docs/laravel-permission-rust). It adds a page where an admin chooses the abilities of each role, and gives a user their roles on your users resource.
-:::
-
-:::go
 The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles in the tables of Spatie's laravel-permission. It adds a page where an admin chooses the abilities of each role, and gives a user their roles on your users resource.
-:::
 
 :::php
-If your application uses [Spatie's laravel-permission](https://spatie.be/docs/laravel-permission), your policies may ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
+You may also use [Spatie's package](https://spatie.be/docs/laravel-permission) without the plugin. Your policies then ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
 
 Don't give a permission the name of a policy's method, such as `update`. The package answers before your policies, so a user with that permission could update every kind of record.
 :::
