@@ -17,6 +17,7 @@ Give roles to the users of your [Halogen](https://halogenhq.dev) panel and choos
 
 | Laravel | Command | Setup |
 |---|---|---|
+| PHP | `composer require halogen/permissions` | [Guide](php/README.md) |
 | Rust | `cargo add halogen-permissions` | [Guide](rust/README.md) |
 | Go | `go get github.com/halogenhq/halogen-permissions/go` | [Guide](go/README.md) |
 
